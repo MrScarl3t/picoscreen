@@ -39,25 +39,32 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     bool compact = ps_breakpoint_compact(ctx->bp);
     ps_card_parts card = ps_ui_card(parent, compact ? NULL : "Quick Actions", M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
-    lv_obj_set_height(card.card, compact ? 60 : 182);
+    lv_obj_set_height(card.card, compact ? 60 : (ctx->bp == PS_BP_PORTRAIT ? 150 : 182));
     if (compact)
         ps_ui_pad(card.card, 6, 4, 4);
     lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *move = m3e_button_create(row, "Move/Home", M3E_BUTTON_TONAL);
+    lv_obj_t *move = m3e_button_create(row, "Move", M3E_BUTTON_TONAL);
     lv_obj_t *preheat = m3e_button_create(row, "Preheat", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(move, 1);
     lv_obj_set_flex_grow(preheat, 1);
+    ps_ui_dense(move);
+    ps_ui_dense(preheat);
     lv_obj_set_height(move, ps_breakpoint_compact(ctx->bp) ? 34 : 50);
     lv_obj_set_height(preheat, ps_breakpoint_compact(ctx->bp) ? 34 : 50);
+    ps_ui_button_fit(move);
+    ps_ui_button_fit(preheat);
     lv_obj_add_event_cb(move, move_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(preheat, preheat_pressed, LV_EVENT_CLICKED, (void *)ctx);
 
     if ((ctx->model->caps.flags & PS_CAP_CAMERA) && !ps_breakpoint_compact(ctx->bp)) {
         lv_obj_t *camera = m3e_button_create(card.footer, "Camera", M3E_BUTTON_TONAL);
         lv_obj_set_width(camera, LV_PCT(100));
+        ps_ui_dense(camera);
+        lv_obj_set_height(camera, 44);
+        ps_ui_button_fit(camera);
         lv_obj_add_event_cb(camera, camera_pressed, LV_EVENT_CLICKED, NULL);
     }
 }
@@ -107,6 +114,10 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
     lv_obj_set_flex_grow(queue, 1);
     lv_obj_set_flex_grow(next, 1);
+    ps_ui_dense(queue);
+    ps_ui_dense(next);
+    lv_obj_set_height(queue, 44);
+    lv_obj_set_height(next, 44);
     lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, NULL);
 }
 
@@ -114,6 +125,13 @@ static lv_obj_t *temp_chip(lv_obj_t *parent, lv_subject_t *subject, const char *
     lv_obj_t *chip = ps_ui_chip(parent, "", M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE);
     lv_label_bind_text(chip, subject, fmt);
     return chip;
+}
+
+static lv_obj_t *legend(lv_obj_t *parent, m3e_role_t role, const char *text) {
+    lv_obj_t *row = ps_ui_row(parent);
+    ps_ui_dot(row, role, 8);
+    ps_ui_label(row, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    return row;
 }
 
 static void graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -126,25 +144,32 @@ static void graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (ctx->bp == PS_BP_COMPACT)
         lv_obj_set_height(card.card, 88);
     else if (ctx->bp == PS_BP_PORTRAIT || ctx->bp == PS_BP_TINY)
-        h = LV_PCT(30);
+        h = LV_PCT(20);
     if (ctx->bp != PS_BP_COMPACT)
         lv_obj_set_height(card.card, h);
     ps_ui_card_fill(&card);
 
     lv_obj_t *chips = ps_ui_row(card.body);
     lv_obj_set_width(chips, LV_PCT(100));
-    ps_ui_pad(chips, 0, 0, m3e_space(1));
-    temp_chip(chips, ps_subj_hotend, "T0 %d C");
-    temp_chip(chips, ps_subj_bed, "Bed %d C");
+    ps_ui_pad(chips, 0, 0, m3e_space(2));
+    legend(chips, M3E_ROLE_ERROR, "T0");
+    legend(chips, M3E_ROLE_PRIMARY, "Bed");
     if (ctx->model->caps.flags & PS_CAP_CHAMBER)
-        temp_chip(chips, ps_subj_chamber, "Chm %d C");
+        legend(chips, M3E_ROLE_TERTIARY, "Chm");
 
     lv_obj_t *graph = m3e_temp_graph_create(card.body, 0, 280);
     lv_obj_set_width(graph, LV_PCT(100));
     lv_obj_set_flex_grow(graph, 1);
+    m3e_graph_series_t *t0 = m3e_graph_add_series(graph, M3E_ROLE_ERROR);
+    m3e_graph_series_t *bed = m3e_graph_add_series(graph, M3E_ROLE_PRIMARY);
+    m3e_graph_series_t *chm = m3e_graph_add_series(graph, M3E_ROLE_TERTIARY);
     int32_t base = (int32_t)(ctx->model->snap.hotend.current_c);
-    for (int i = 0; i < 30; i++)
-        m3e_temp_graph_push(graph, base + ((i % 6) - 3));
+    for (int i = 0; i < 30; i++) {
+        int32_t wave = (i % 6) - 3;
+        m3e_graph_push_series(t0, base + wave);
+        m3e_graph_push_series(bed, (int32_t)ctx->model->snap.bed.current_c + wave / 2);
+        m3e_graph_push_series(chm, (int32_t)ctx->model->snap.chamber.current_c + wave / 3);
+    }
 }
 
 lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -172,6 +197,25 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             graph_card(root, ctx);
         }
         ps_home_tiles(root, ctx);
+        if (!compact) {
+            ps_card_parts lib = ps_ui_card(root, NULL, M3E_CARD_STANDARD);
+            lv_obj_set_width(lib.card, LV_PCT(100));
+            lv_obj_set_height(lib.card, 76);
+            ps_ui_pad(lib.card, m3e_space(2), 0, 0);
+            lv_obj_t *row = ps_ui_row(lib.body);
+            lv_obj_set_width(row, LV_PCT(100));
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            lv_obj_t *name =
+                ps_ui_bind_str(row, ps_subj_filename, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+            lv_label_set_long_mode(name, LV_LABEL_LONG_CLIP);
+            lv_obj_set_width(name, LV_PCT(44));
+            lv_obj_t *queue = m3e_button_create(row, "Queue", M3E_BUTTON_TONAL);
+            lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
+            ps_ui_dense(queue);
+            ps_ui_dense(next);
+            lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, NULL);
+        }
         return root;
     }
 

@@ -124,7 +124,7 @@ static void test_breakpoints(void) {
     PS_CHECK(ps_breakpoint_resolve(320, 240) == PS_BP_TINY);
     PS_CHECK(!ps_breakpoint_bottom_nav(PS_BP_LANDSCAPE));
     PS_CHECK(ps_breakpoint_bottom_nav(PS_BP_PORTRAIT));
-    PS_CHECK(ps_breakpoint_bottom_nav(PS_BP_SQUARE));
+    PS_CHECK(!ps_breakpoint_bottom_nav(PS_BP_SQUARE));
     PS_CHECK(ps_breakpoint_compact(PS_BP_COMPACT));
     PS_CHECK(!ps_breakpoint_compact(PS_BP_LANDSCAPE));
     PS_CHECK(strcmp(ps_breakpoint_name(PS_BP_SQUARE), "square") == 0);

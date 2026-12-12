@@ -134,6 +134,44 @@ void ps_ui_text_center(lv_obj_t *obj) {
         lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
 }
 
+void ps_ui_dense(lv_obj_t *obj) {
+    if (!obj)
+        return;
+    lv_obj_set_style_min_height(obj, 34, 0);
+    lv_obj_set_style_min_width(obj, 0, 0);
+    lv_obj_set_style_pad_ver(obj, 4, 0);
+    lv_obj_set_style_pad_hor(obj, 8, 0);
+    lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, 0);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *child = lv_obj_get_child(obj, (int32_t)i);
+        if (child && lv_obj_check_type(child, &lv_label_class))
+            lv_obj_set_style_text_font(child, &lv_font_montserrat_14, 0);
+    }
+}
+
+void ps_ui_button_fit(lv_obj_t *button) {
+    if (!button)
+        return;
+    lv_obj_t *label = lv_obj_get_child(button, 0);
+    if (!label)
+        return;
+    lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(label, LV_PCT(100));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+}
+
+lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size) {
+    lv_obj_t *dot = lv_obj_create(parent);
+    lv_obj_set_size(dot, size, size);
+    lv_obj_set_scrollable(dot, false);
+    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot, m3e_color(role), 0);
+    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(dot, 0, 0);
+    lv_obj_set_style_pad_all(dot, 0, 0);
+    return dot;
+}
+
 void ps_ui_input_style(lv_obj_t *textarea) {
     if (!textarea)
         return;
@@ -161,6 +199,5 @@ void ps_ui_single_line(lv_obj_t *label) {
     if (!label)
         return;
     lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
-    lv_obj_set_width(label, LV_PCT(100));
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
 }

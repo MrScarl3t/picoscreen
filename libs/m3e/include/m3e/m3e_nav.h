@@ -32,6 +32,9 @@ int32_t m3e_nav_selected(const lv_obj_t *nav);
 void m3e_nav_refresh(lv_obj_t *nav);
 void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb);
 
+/* Hides item labels and enlarges the symbol for a 44 px icon-only rail. */
+void m3e_nav_set_icon_only(lv_obj_t *nav, bool icon_only);
+
 #ifdef __cplusplus
 }
 #endif

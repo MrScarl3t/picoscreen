@@ -52,7 +52,7 @@ const char *ps_breakpoint_name(ps_breakpoint bp) {
 }
 
 bool ps_breakpoint_bottom_nav(ps_breakpoint bp) {
-    return bp == PS_BP_PORTRAIT || bp == PS_BP_SQUARE || bp == PS_BP_TINY || bp == PS_BP_COMPACT;
+    return bp == PS_BP_PORTRAIT;
 }
 
 bool ps_breakpoint_compact(ps_breakpoint bp) {

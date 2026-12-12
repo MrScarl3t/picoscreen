@@ -174,6 +174,7 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(top, LV_PCT(100));
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
+    bool compact = ps_breakpoint_compact(ctx->bp);
     lv_obj_t *tabs = ps_ui_row(top);
     ps_ui_pad(tabs, 0, 0, m3e_space(1));
     const char *tab_names[] = {"Terminal", "Tune", "Calibrate"};
@@ -184,14 +185,17 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_add_event_cb(btn, tab_selected, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     lv_obj_t *fw = m3e_button_create(
-        top, ctx->guard.firmware == PS_FIRMWARE_KALICO ? "Kalico" : "Klipper", M3E_BUTTON_TONAL);
-    lv_obj_set_height(fw, 40);
+        top, ctx->guard.firmware == PS_FIRMWARE_KALICO ? "Kalico" : "Klipper", M3E_BUTTON_OUTLINED);
+    lv_obj_set_height(fw, compact ? 34 : 40);
+    if (compact)
+        ps_ui_dense(fw);
     lv_obj_t *macros = m3e_button_create(top, "Macros", M3E_BUTTON_TONAL);
-    lv_obj_set_height(macros, 44);
+    lv_obj_set_height(macros, compact ? 34 : 44);
+    if (compact)
+        ps_ui_dense(macros);
 
     lv_obj_t *chips = m3e_chip_bar_create(root);
     lv_obj_set_width(chips, LV_PCT(100));
-    bool compact = ps_breakpoint_compact(ctx->bp);
     const char *chips_text[] = {"STATUS", "M105", "GET_POSITION", "QUERY_ENDSTOPS", "HELP"};
     int chip_count = compact ? 3 : 5;
     for (int i = 0; i < chip_count; i++) {

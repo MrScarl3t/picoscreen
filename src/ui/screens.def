@@ -6,7 +6,7 @@
  * Related: src/ui/screens.def consumers, docs/WIDGET_GUIDE.md
  */
 /* X(id, title, symbol, guard, tier) */
-X(home, "Home", "H", "always", eco)
-X(print, "Print", "P", "always", eco)
-X(console, "Console", ">", "always", eco)
-X(system, "System", "S", "always", eco)
+X(home, "Home", LV_SYMBOL_HOME, "always", eco)
+X(print, "Print", LV_SYMBOL_FILE, "always", eco)
+X(console, "Console", LV_SYMBOL_KEYBOARD, "always", eco)
+X(system, "System", LV_SYMBOL_SETTINGS, "always", eco)

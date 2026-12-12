@@ -8,14 +8,22 @@
 #ifndef M3E_VIZ_H
 #define M3E_VIZ_H
 
+#include "m3e/m3e_tokens.h"
+
 #include "lvgl.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+typedef struct m3e_graph_series m3e_graph_series_t;
+
 lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max);
 void m3e_temp_graph_push(lv_obj_t *graph, int32_t value);
+
+/* Multi-series lines without point markers (up to 4 series per chart). */
+m3e_graph_series_t *m3e_graph_add_series(lv_obj_t *graph, m3e_role_t role);
+void m3e_graph_push_series(m3e_graph_series_t *series, int32_t value);
 
 lv_obj_t *m3e_mesh_create(lv_obj_t *parent, int32_t cols, int32_t rows);
 void m3e_mesh_set_point(lv_obj_t *mesh, int32_t col, int32_t row, float z);

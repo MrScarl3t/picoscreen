@@ -42,8 +42,15 @@ static void apply_variant(lv_obj_t *btn, m3e_button_variant_t variant) {
     default:
         break;
     }
-    if (variant != M3E_BUTTON_TEXT)
+    if (variant == M3E_BUTTON_ESTOP) {
+        lv_obj_set_style_bg_color(btn, lv_color_hex(0xDC2626), 0);
+        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+        lv_obj_t *label = lv_obj_get_child(btn, 0);
+        if (label)
+            lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
+    } else if (variant != M3E_BUTTON_TEXT) {
         m3e_style_apply_bg(btn, bg);
+    }
     m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
     lv_obj_set_style_text_color(btn, m3e_color(fg), 0);
     lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
@@ -78,6 +85,9 @@ lv_obj_t *m3e_button_create(lv_obj_t *parent, const char *label, m3e_button_vari
         fg = M3E_ROLE_PRIMARY;
         break;
     case M3E_BUTTON_DANGER:
+        fg = M3E_ROLE_ON_ERROR;
+        break;
+    case M3E_BUTTON_ESTOP:
         fg = M3E_ROLE_ON_ERROR;
         break;
     case M3E_BUTTON_FILLED:

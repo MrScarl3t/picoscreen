@@ -19,7 +19,8 @@ typedef enum {
     M3E_BUTTON_TONAL,
     M3E_BUTTON_OUTLINED,
     M3E_BUTTON_TEXT,
-    M3E_BUTTON_DANGER
+    M3E_BUTTON_DANGER,
+    M3E_BUTTON_ESTOP
 } m3e_button_variant_t;
 
 lv_obj_t *m3e_button_create(lv_obj_t *parent, const char *label, m3e_button_variant_t variant);

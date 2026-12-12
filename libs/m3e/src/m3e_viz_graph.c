@@ -11,9 +11,18 @@
 
 #define M3E_GRAPH_POINTS 30
 
+#define M3E_GRAPH_MAX_SERIES 4
+
+struct m3e_graph_series {
+    lv_obj_t *chart;
+    lv_chart_series_t *series;
+};
+
 typedef struct {
     lv_chart_series_t *series;
     int32_t min, max;
+    uint8_t extra_count;
+    m3e_graph_series_t extra[M3E_GRAPH_MAX_SERIES];
 } graph_state_t;
 
 static void graph_delete(lv_event_t *e) {
@@ -39,6 +48,7 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
     graph_state_t *st = lv_malloc(sizeof(*st));
     if (!st)
         return chart;
+    lv_memset(st, 0, sizeof(*st));
     st->series = lv_chart_add_series(chart, m3e_color(M3E_ROLE_PRIMARY), LV_CHART_AXIS_PRIMARY_Y);
     if (!st->series) {
         lv_free(st);
@@ -52,6 +62,31 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
         lv_chart_set_next_value(chart, st->series, min);
     }
     return chart;
+}
+
+m3e_graph_series_t *m3e_graph_add_series(lv_obj_t *graph, m3e_role_t role) {
+    graph_state_t *st = graph ? lv_obj_get_user_data(graph) : NULL;
+    if (!st || st->extra_count >= M3E_GRAPH_MAX_SERIES)
+        return NULL;
+    lv_chart_series_t *series =
+        lv_chart_add_series(graph, m3e_color(role), LV_CHART_AXIS_PRIMARY_Y);
+    if (!series)
+        return NULL;
+    lv_obj_set_style_size(graph, 0, 0, LV_PART_ITEMS);
+    lv_obj_set_style_size(graph, 0, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_opa(graph, LV_OPA_TRANSP, LV_PART_ITEMS);
+    lv_obj_set_style_line_width(graph, 3, LV_PART_ITEMS);
+    m3e_graph_series_t *slot = &st->extra[st->extra_count++];
+    slot->chart = graph;
+    slot->series = series;
+    lv_chart_set_axis_range(graph, LV_CHART_AXIS_PRIMARY_Y, st->min, st->max);
+    return slot;
+}
+
+void m3e_graph_push_series(m3e_graph_series_t *series, int32_t value) {
+    if (!series || !series->chart || !series->series)
+        return;
+    lv_chart_set_next_value(series->chart, series->series, value);
 }
 
 void m3e_temp_graph_push(lv_obj_t *graph, int32_t value) {

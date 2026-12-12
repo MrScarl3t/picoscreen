@@ -45,12 +45,17 @@ static void estop_pressed(lv_event_t *e) {
     ps_shell_banner("EMERGENCY STOP requested - command layer arrives in M4", true);
 }
 
-static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width) {
-    lv_obj_t *btn = m3e_button_create(parent, "E-STOP", M3E_BUTTON_DANGER);
+static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool compact) {
+    lv_obj_t *btn =
+        m3e_button_create(parent, compact ? LV_SYMBOL_POWER : "E-STOP", M3E_BUTTON_ESTOP);
     if (full_width)
         lv_obj_set_width(btn, LV_PCT(100));
     else
         lv_obj_set_size(btn, 96, 48);
+    if (compact) {
+        ps_ui_dense(btn);
+        lv_obj_set_size(btn, 44, 44);
+    }
     lv_obj_add_event_cb(btn, estop_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_set_ext_click_area(btn, 4);
     return btn;
@@ -60,7 +65,10 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
                     ps_shell_nav_cb on_nav) {
     (void)model;
     s_on_nav = on_nav;
-    bool bottom = ps_breakpoint_bottom_nav(bp);
+    lv_display_t *disp = lv_display_get_default();
+    int32_t disp_w = lv_display_get_horizontal_resolution(disp);
+    int32_t disp_h = lv_display_get_vertical_resolution(disp);
+    bool bottom = disp_h > disp_w;
     bool compact = ps_breakpoint_compact(bp);
 
     lv_obj_t *root = lv_obj_create(parent);
@@ -72,7 +80,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
 
     if (!bottom) {
         lv_obj_t *side = ps_ui_col(root);
-        lv_obj_set_size(side, compact ? 68 : 84, LV_PCT(100));
+        lv_obj_set_size(side, compact ? 44 : 84, LV_PCT(100));
         lv_obj_set_flex_grow(side, 0);
         lv_obj_set_flex_align(side, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -80,10 +88,11 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         s_nav = m3e_nav_create(side, k_items, PS_SCREEN_COUNT);
         m3e_nav_set_adaptive(s_nav, false);
         m3e_nav_set_layout(s_nav, M3E_NAV_RAIL);
+        m3e_nav_set_icon_only(s_nav, compact);
         lv_obj_set_width(s_nav, LV_PCT(100));
         lv_obj_set_flex_grow(s_nav, 1);
         m3e_nav_set_change_cb(s_nav, nav_changed);
-        s_estop = build_estop(side, true);
+        s_estop = build_estop(side, true, compact);
     }
 
     s_content = ps_ui_col(root);
@@ -117,7 +126,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         m3e_nav_set_layout(s_nav, M3E_NAV_BAR);
         lv_obj_set_flex_grow(s_nav, 1);
         m3e_nav_set_change_cb(s_nav, nav_changed);
-        s_estop = build_estop(bottom_row, false);
+        s_estop = build_estop(bottom_row, false, false);
     }
 }
 

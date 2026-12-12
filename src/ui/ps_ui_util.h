@@ -53,6 +53,15 @@ void ps_ui_input_style(lv_obj_t *textarea);
 
 /* Small square button for steppers: clears the 64 px minimum and horizontal padding. */
 void ps_ui_compact_button(lv_obj_t *button, int32_t size);
+
+/* Compact viewport density: 14 px font, 32-36 px controls. */
+void ps_ui_dense(lv_obj_t *obj);
+
+/* Keeps a button's label on one line and centred. */
+void ps_ui_button_fit(lv_obj_t *button);
+
+/* Small filled circle in a token role colour (legend dot / colour swatch). */
+lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size);
 void ps_ui_single_line(lv_obj_t *label);
 
 /* Pill chip label with token colours (no click behaviour). */

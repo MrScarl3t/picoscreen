@@ -16,6 +16,7 @@ typedef struct {
     int32_t selected;
     m3e_nav_layout_t layout;
     bool adaptive;
+    bool icon_only;
 } nav_state_t;
 
 static void style_item(nav_state_t *st, size_t i, bool selected) {
@@ -173,6 +174,28 @@ int32_t m3e_nav_selected(const lv_obj_t *nav) {
 
 void m3e_nav_refresh(lv_obj_t *nav) {
     apply_layout(nav);
+}
+
+void m3e_nav_set_icon_only(lv_obj_t *nav, bool icon_only) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (!st)
+        return;
+    st->icon_only = icon_only;
+    for (size_t i = 0; i < st->count; i++) {
+        lv_obj_t *btn = st->buttons[i];
+        if (!btn)
+            continue;
+        lv_obj_t *sym = lv_obj_get_child(btn, 0);
+        lv_obj_t *txt = lv_obj_get_child(btn, 1);
+        if (txt)
+            lv_obj_set_hidden(txt, icon_only);
+        if (sym) {
+            lv_obj_set_style_text_font(
+                sym, icon_only ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
+            lv_obj_center(sym);
+        }
+        lv_obj_set_height(btn, icon_only ? 44 : 56);
+    }
 }
 
 void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb) {
