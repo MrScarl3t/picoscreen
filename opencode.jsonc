@@ -89,7 +89,7 @@
       "model": "opencode-go/kimi-k3.1-pro"
     },
     "explore": {
-      "model": "opencode-go/hy4-flash",
+      "model": "opencode-go/subq-savant-1.4-free",
       "steps": 12,
       "permissions": [
         { "action": "edit", "resource": "*", "effect": "deny" },
@@ -97,13 +97,13 @@
       ]
     },
     "title": {
-      "model": "opencode-go/hy4-flash"
+      "model": "opencode-go/subq-savant-1.4-free"
     },
     "summary": {
-      "model": "opencode-go/hy4-flash"
+      "model": "opencode-go/subq-savant-1.4-free"
     },
     "compaction": {
-      "model": "opencode-go/hy4-flash"
+      "model": "opencode-go/subq-savant-1.4-free"
     }
   }
 }

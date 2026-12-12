@@ -19,13 +19,12 @@ commands.
 ## Token discipline
 - Discovery, symbol search, repo exploration: delegate to `@explore`. Return paths and line ranges only.
 - Read targeted line ranges, not whole files. Never re-read an unchanged file.
-- Pipe verbose build/test output through error-only filters (`| tail -n 60`) before reading it.
+- Pipe verbose build/test output through error-only filters (`| tail -n 60`).
 - No full rebuild after a trivial edit.
 - Start a fresh session at ~65-70% context or when switching to an unrelated task.
 
 ## Code organization
 - Single-source X-macro registries: `widgets.def`, `screens.def`, `settings.def`.
-  Adding a widget or setting must update one registry, not scattered boilerplate.
 - Keep `.c` files modular and <= 300 lines where practical.
 - Screens/widgets compose `m3e_*` primitives and bind via `lv_subject`. No raw
   `lv_obj_set_style_*` or duplicated colors/layouts in `src/ui/screens/`.
@@ -34,29 +33,31 @@ commands.
 - Keep `docs/ARCHITECTURE.md`, `docs/M3E_CATALOG.md`, and
   `docs/WIDGET_GUIDE.md` current at every milestone.
 
-## Agents
+## Agents and parallelism
 - `@explore`: search, read, map. Cheap model. Max 12 steps.
 - `@ui-builder`: LVGL 9.6 UI, `m3e` components, layouts, snapshots. Runs UI checks via WSL.
 - `@backend-builder`: raw POSIX Moonraker, single-owner `poll()` state, storage. Offline mock tests only.
 - `@reviewer`: read-only diff review. Cannot edit or run mutating shell.
 - Commands: `/check`, `/ship`, `/deploy-printer`.
+- Parallel subagents ONLY for read-only tasks or strictly disjoint directories.
+  Never run parallel edits to `CMakeLists.txt`; the parent build agent owns it.
 
 ## Git workflow
 - Branch per change: `feat/`, `fix/`, `chore/`, `refactor/`, `docs/`. Never commit to `main`/`master` directly.
 - Run `/check` (native bash in WSL) before every commit.
+- Auto-commit every completed milestone/sub-milestone once `/check` passes.
+  Never push automatically; never commit secrets or build caches.
 - Review `git diff --staged` before committing. Never stage secrets (`.env*`, `*.pem`, `*.key`) or build output (`build/`, `dist/`, CMake cache dirs).
 - Conventional commits: `type(scope): imperative summary`, under 72 chars.
 - Push feature branches freely. Ask before pushing `main`/`master` or rebasing, merging, or tagging.
 - Details and PR template: `.opencode/rules/git.md`.
 
 ## Printer policy (`192.168.178.141`)
-- Read-only probes allowed during development: Moonraker `GET` (`/server/info`,
-  `/printer/info`, `/printer/objects/query`) and non-mutating SSH (`uptime`,
-  `free -h`, `systemctl status`, `ls`, checksum reads). Keep them minimal and
-  never print tokens or credentials.
-- All mutations and deploys remain gated: `POST`/`PUT`/`DELETE`, `scp`/`rsync`,
-  file writes, service restarts, and `/deploy-printer` require explicit user
-  approval for that exact command.
+- Read-only probes allowed: Moonraker `GET` (`/server/info`, `/printer/info`,
+  `/printer/objects/query`) and non-mutating SSH (`uptime`, `free -h`,
+  `systemctl status`, `ls`, checksum reads). Minimal, never print secrets.
+- All mutations and deploys gated: `POST`/`PUT`/`DELETE`, `scp`/`rsync`, file
+  writes, service restarts, and `/deploy-printer` need explicit approval.
 - Offline-first: tests and CI never contact the printer; they use mocks.
 - Details: `.opencode/rules/printer-deploy.md`.
 

@@ -231,26 +231,38 @@ for targets that build and inspect successfully.
 
 ### M2 - libs/m3e, LVGL 9.6, universal display/input, simulator, and layout engine
 
-- Build `libs/m3e` as a standalone library with all nine modules, its SDL2
-  `gallery`, and headless RGB565 snapshot tests.
-- Integrate LVGL 9.6 with RGB565, 1/10-screen partial buffering, Linux fbdev and
-  evdev, disabled FreeType, and build-time subsetted bitmap fonts/alpha-8 icons.
-- Implement framebuffer pixel formats, touch discovery plus 5-point
-  calibration, backlight discovery, and the host SDL2 adapter in `hal`.
-- Implement `m3e_tokens` HCT global styles, tiered `m3e_motion` springs, Home
-  and screen shells, the SDL2 Dev Toolbar, `layout.toml`, `hw_guard`, and
-  `picoscreen.cfg` import against the reference HTML.
-- Add headless framebuffer snapshot tests at all six breakpoints; inspect
-  deterministic RGB565 images. SDL2 is never required by headless or production
-  tests.
-- Publish `docs/M3E_CATALOG.md` and `docs/WIDGET_GUIDE.md` with the implemented
-  component and registry surface.
+M2 is split into two independently verifiable sub-milestones; each is committed
+only after `/check` passes.
+
+#### M2a - Foundation
+
+- Capture HTML reference screenshots from the visual-authority template into
+  `docs/reference/screenshots/` (home, temp-modal, print-files, print-active,
+  console, system; `800x480` dark/light plus `532x300`, `480x320`, `480x800`,
+  `720x720` dark).
+- Vendor and configure LVGL 9.6 with `LV_COLOR_DEPTH 16`, 1/10-screen partial
+  draw buffer, `lv_subject`/`lv_observer`, no FreeType/SVG/blur.
+- Build `libs/m3e` standalone (zero imports from `src/`) with `m3e_tokens`,
+  `m3e_motion`, buttons, cards, nav, progress, modal, inputs, and viz; ship its
+  SDL2 gallery and headless RGB565 dumper in Dark and Light modes.
+- Publish `docs/M3E_CATALOG.md` with the implemented component surface.
+
+#### M2b - Application UI
+
+- Implement framebuffer pixel formats, touch discovery plus 5-point calibration,
+  backlight discovery, and the host SDL2 adapter in `hal`.
+- Implement Home and screen shells, the SDL2 Dev Toolbar, `layout.toml`,
+  `hw_guard`, and `picoscreen.cfg` import against the reference HTML.
+- Add headless framebuffer snapshot tests at all six breakpoints.
 
 Exit criteria: m3e gallery and snapshot matrices inspected; LVGL configuration
 and dependency inspection prove the required memory/display constraints;
 config/guard, calibration, and pixel-conversion tests pass; screens contain no
 raw style calls or duplicated tokens; no device claim without an on-device
 render.
+
+UI milestones close only with captured HTML reference screenshots and
+side-by-side LVGL RGB565 diffs reviewed at every claimed breakpoint.
 
 ### M3 - Live session, lightweight WebSocket, and introspection
 

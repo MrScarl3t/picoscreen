@@ -68,6 +68,14 @@ springs), `m3e_button` (groups, split button, hold-to-wobble), `m3e_card`,
   rebuilding screens/lists. Bound caches and stop work for hidden modules.
 - Production has no X11/Wayland/SDL2 dependency. SDL2 is host-simulator-only.
 
+## Visual acceptance (UI milestones)
+- Capture HTML reference screenshots from
+  `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html` into
+  `docs/reference/screenshots/` before implementing a visual milestone.
+- A UI milestone closes only after side-by-side reference screenshot vs LVGL
+  RGB565 diff review at every claimed breakpoint and mode.
+- Never claim visual parity from code inspection alone.
+
 ## Fast UI check loop (WSL)
 - Configure/build only the affected CMake target where possible; see `wsl-build.md`.
 - Run `libs/m3e` gallery and headless RGB565 snapshot tests with deterministic
