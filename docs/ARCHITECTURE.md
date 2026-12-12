@@ -1,7 +1,7 @@
 # PicoScreen Architecture
 
-Status: M1 implemented (pure C11 read-only foundation); UI, m3e, LVGL 9.6, and
-live WebSocket work start in M2. Keep this file current at every milestone.
+Status: M2b implemented (offline eco UI, layout engine, simulator). Live
+WebSocket/session work starts in M3. Keep this file current at every milestone.
 
 ## Module graph
 
@@ -44,7 +44,18 @@ filesystem, or network knowledge.
 - `src/net` publishes immutable `PrinterSnapshot` values into a fixed-capacity
   queue. It never touches UI objects.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
-  typed `Intent` values. It never performs I/O.
+  typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
+  shell (rail/bar + E-STOP), screen switching, and theme retheming; screens live
+  in `src/ui/screens/` and compose only `m3e_*` primitives.
+- `src/layout` owns `layout.toml` (tile order/visibility/rotation), the bounded
+  `hw_guard` AST parser/evaluator, and breakpoint resolution. Invalid guards and
+  unknown widget ids fail closed.
+- LVGL uses a 256 KiB builtin heap (`third_party/lvgl/lv_conf.h`), sized for the
+  eco Home grid plus modal overlays; the simulator renders into one RGB565 full
+  framebuffer allocated outside the LVGL heap.
+- `sim/` provides the SDL2 interactive preview and the headless
+  `--snapshot <view> <WxH> <dark|light> <out.png>` RGB565 CLI; both use the same
+  UI and deterministic mock model, with no printer contact.
 - `src/core` validates intents against capabilities, operating bounds, tier
   policy, and 2 s snapshot freshness. The session performs one attempt and never
   retries an uncertain command.

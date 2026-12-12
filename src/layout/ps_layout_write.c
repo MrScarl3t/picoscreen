@@ -1,0 +1,54 @@
+/*
+ * Purpose: Serialises the layout model and replaces config/layout.toml atomically.
+ * Ownership: Writes only the caller's path; never retains file handles.
+ * Threading: Caller serialises writes; uses a tmp file plus rename.
+ * Lifetime: Bounded 4 KiB output buffer, no heap.
+ * Related: layout/ps_layout.c, config/layout.toml
+ */
+#include "layout/ps_layout.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
+    if (!layout || !path)
+        return false;
+    char tmp[512];
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    if (n < 0 || (size_t)n >= sizeof(tmp))
+        return false;
+
+    FILE *f = fopen(tmp, "wb");
+    if (!f)
+        return false;
+
+    fprintf(f, "# PicoScreen layout (generated; safe to edit while stopped)\n");
+    fprintf(f, "version = 1\n");
+    fprintf(f, "rotation = %d\n", (int)layout->rotation);
+    for (uint8_t i = 0; i < layout->count; i++) {
+        const ps_layout_tile *tile = &layout->tiles[i];
+        fprintf(f, "\n[[tile]]\n");
+        fprintf(f, "id = \"%s\"\n", tile->id);
+        fprintf(f, "visible = %s\n", tile->visible ? "true" : "false");
+        fprintf(f, "guard = \"%s\"\n", tile->guard_text);
+    }
+
+    bool ok = true;
+    if (fflush(f) != 0)
+        ok = false;
+    if (ok && fsync(fileno(f)) != 0)
+        ok = false;
+    if (fclose(f) != 0)
+        ok = false;
+    if (!ok) {
+        remove(tmp);
+        return false;
+    }
+    if (rename(tmp, path) != 0) {
+        remove(tmp);
+        return false;
+    }
+    return true;
+}

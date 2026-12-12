@@ -1,0 +1,19 @@
+/*
+ * Purpose: Single source of truth for Home tile ids, titles, guards, and tier.
+ * Ownership: Included by layout/ps_layout.c and ui/ps_home.c; no include guard.
+ * Threading: Compile-time registry; no runtime state.
+ * Lifetime: String literals only.
+ * Related: src/ui/widgets.def consumers, docs/WIDGET_GUIDE.md
+ */
+/* X(id, title, guard, tier) */
+X(quick, "Quick Actions", "always", eco)
+X(graph, "Temperature", "always", eco)
+X(library, "Print Library", "always", eco)
+X(light, "Light", "always", eco)
+X(fans, "Fans", "always", eco)
+X(colors, "Colors", "has(mmu)", eco)
+X(alerts, "Alerts", "always", eco)
+X(toolhead, "Toolhead", "has(extruder)", eco)
+X(bed, "Bed", "has(bed)", eco)
+X(chamber, "Chamber", "has(chamber)", eco)
+X(cooldown, "Cooldown", "always", eco)

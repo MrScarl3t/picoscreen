@@ -42,6 +42,17 @@ lv_obj_t *m3e_ring_create(lv_obj_t *parent, int32_t size) {
     return root;
 }
 
+void m3e_ring_bind_value(lv_obj_t *ring, lv_subject_t *subject) {
+    if (!ring || !subject)
+        return;
+    lv_obj_t *arc = lv_obj_get_child(ring, 0);
+    lv_obj_t *label = lv_obj_get_child(ring, 1);
+    if (arc)
+        lv_arc_bind_value(arc, subject);
+    if (label)
+        lv_label_bind_text(label, subject, "%d%%");
+}
+
 void m3e_ring_set_value(lv_obj_t *ring, int32_t percent) {
     if (!ring)
         return;

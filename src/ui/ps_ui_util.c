@@ -1,0 +1,143 @@
+/*
+ * Purpose: Implements shared container, card, label, and subject-binding helpers.
+ * Ownership: Creates LVGL children under the caller's parent.
+ * Threading: Single UI thread only.
+ * Lifetime: Borrowed object pointers; no heap beyond LVGL objects.
+ * Related: ui/ps_ui_util.h, libs/m3e/m3e_tokens.h
+ */
+#include "ui/ps_ui_util.h"
+
+#include <string.h>
+
+typedef struct ps_bool_text {
+    lv_obj_t *label;
+    const char *on_text;
+    const char *off_text;
+} ps_bool_text;
+
+lv_obj_t *ps_ui_row(lv_obj_t *parent) {
+    lv_obj_t *row = lv_obj_create(parent);
+    lv_obj_set_scrollable(row, false);
+    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_transparent(row);
+    return row;
+}
+
+lv_obj_t *ps_ui_col(lv_obj_t *parent) {
+    lv_obj_t *col = lv_obj_create(parent);
+    lv_obj_set_scrollable(col, false);
+    lv_obj_set_size(col, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    ps_ui_transparent(col);
+    return col;
+}
+
+void ps_ui_transparent(lv_obj_t *obj) {
+    if (!obj)
+        return;
+    lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(obj, 0, 0);
+    lv_obj_set_style_pad_all(obj, 0, 0);
+}
+
+void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap) {
+    if (!obj)
+        return;
+    lv_obj_set_style_pad_all(obj, all, 0);
+    lv_obj_set_style_pad_row(obj, row_gap, 0);
+    lv_obj_set_style_pad_column(obj, col_gap, 0);
+}
+
+ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant) {
+    ps_card_parts parts = {0};
+    parts.card = m3e_card_create(parent, variant);
+    parts.header = m3e_card_header(parts.card);
+    parts.body = m3e_card_body(parts.card);
+    parts.footer = m3e_card_footer(parts.card);
+    if (title)
+        m3e_card_set_title(parts.card, title);
+    lv_obj_set_flex_grow(parts.body, 0);
+    return parts;
+}
+
+void ps_ui_card_fill(ps_card_parts *parts) {
+    if (parts && parts->body)
+        lv_obj_set_flex_grow(parts->body, 1);
+}
+
+lv_obj_t *ps_ui_label(lv_obj_t *parent, const char *text, m3e_text_role_t text_role,
+                      m3e_role_t color_role) {
+    return m3e_label_create(parent, text ? text : "", text_role, color_role);
+}
+
+lv_obj_t *ps_ui_bind_int(lv_obj_t *parent, lv_subject_t *subject, const char *fmt,
+                         m3e_text_role_t text_role, m3e_role_t color_role) {
+    lv_obj_t *label = ps_ui_label(parent, "", text_role, color_role);
+    lv_label_bind_text(label, subject, fmt);
+    return label;
+}
+
+lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
+                         m3e_role_t color_role) {
+    lv_obj_t *label = ps_ui_label(parent, "", text_role, color_role);
+    lv_label_bind_text(label, subject, NULL);
+    return label;
+}
+
+lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_role) {
+    return m3e_label_create(parent, text, M3E_TEXT_LABEL, color_role);
+}
+
+lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role) {
+    lv_obj_t *chip = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg_role);
+    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(chip, m3e_color(bg_role), 0);
+    lv_obj_set_style_radius(chip, m3e_shape_radius(M3E_SHAPE_FULL), 0);
+    lv_obj_set_style_pad_hor(chip, m3e_space(2), 0);
+    lv_obj_set_style_pad_ver(chip, m3e_space(1), 0);
+    return chip;
+}
+
+static void bool_text_cb(lv_observer_t *observer, lv_subject_t *subject) {
+    ps_bool_text *ctx = lv_observer_get_user_data(observer);
+    if (!ctx || !ctx->label)
+        return;
+    lv_label_set_text(ctx->label, lv_subject_get_int(subject) ? ctx->on_text : ctx->off_text);
+}
+
+static void bool_text_delete(lv_event_t *e) {
+    ps_bool_text *ctx = lv_event_get_user_data(e);
+    if (ctx)
+        lv_free(ctx);
+}
+
+void ps_ui_bind_bool_text(lv_obj_t *label, lv_subject_t *subject, const char *on_text,
+                          const char *off_text) {
+    if (!label || !subject)
+        return;
+    ps_bool_text *ctx = lv_malloc(sizeof(*ctx));
+    if (!ctx)
+        return;
+    ctx->label = label;
+    ctx->on_text = on_text;
+    ctx->off_text = off_text;
+    lv_subject_add_observer_obj(subject, bool_text_cb, label, ctx);
+    lv_obj_add_event_cb(label, bool_text_delete, LV_EVENT_DELETE, ctx);
+    lv_label_set_text(label, lv_subject_get_int(subject) ? on_text : off_text);
+}
+
+void ps_ui_text_center(lv_obj_t *obj) {
+    if (obj)
+        lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
+}
+
+void ps_ui_single_line(lv_obj_t *label) {
+    if (!label)
+        return;
+    lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(label, LV_PCT(100));
+    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+}

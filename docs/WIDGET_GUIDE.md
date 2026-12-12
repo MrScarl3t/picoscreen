@@ -4,11 +4,15 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
 
 ## Single-source registries
 
-- `widgets.def`: widget id, constructor, capability/`hw_guard`, tier, module.
-- `screens.def`: screen id, title, factory, nav metadata.
-- `settings.def`: setting id, key, type, default, bounds, section, legacy alias;
-  plus module id, key, legacy section, and default. M1 ships this registry and
-  its bounded `picoscreen.cfg` parser.
+- `src/ui/widgets.def`: `X(id, title, guard, tier)` — Home tile id, caption,
+  default `hw_guard`, and tier. Included by `src/layout/ps_layout.c` (defaults,
+  id validation) and `src/ui/screens/ps_home_tiles.c` (captions).
+- `src/ui/screens.def`: `X(id, title, symbol, guard, tier)` — screen id,
+  navigation label/symbol, guard, tier. Included by `src/ui/ps_shell.c` (nav
+  items) and `src/ui/ps_ui.c` (factory table `ps_screen_<id>`).
+- `src/config/settings.def`: setting id, key, type, default, bounds, section,
+  legacy alias; plus module id, key, legacy section, and default. M1 ships this
+  registry and its bounded `picoscreen.cfg` parser.
 
 Add a widget/screen/setting by editing its registry and implementing the
 factory; never copy switch tables or boilerplate lists into multiple files.
@@ -46,7 +50,8 @@ Related: module or catalog entry.
 - Registry is the only list source; no duplicated switch tables.
 - No raw styles/colors in `src/ui/screens/`.
 - 48 px touch targets and 4 px spacing grid.
-- All six breakpoints considered: 480x320, 532x300, 800x480, 1024x600,
-  480x800, 720x720.
+- All breakpoints: `tiny` (<=360 wide), `compact` (480x320, 532x300),
+  `landscape` (800x480), `portrait` (480x800), `square` (720x720), and `large`
+  (1024x600). Compact uses the bottom navigation bar and a dense tile row.
 - Snapshot or device evidence exists before visual acceptance.
 - File <= 300 lines where practical; warnings clean.

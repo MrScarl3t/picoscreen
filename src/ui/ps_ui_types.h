@@ -1,0 +1,67 @@
+/*
+ * Purpose: Defines the immutable UI view model handed from the session to screens.
+ * Ownership: Caller owns the struct; UI copies what it needs.
+ * Threading: Values are passed on the UI thread only.
+ * Lifetime: Fixed arrays with bounded strings; no pointers inside.
+ * Related: ui/ps_subjects.c, ui/ps_shell.c, sim/ps_mock.c
+ */
+#ifndef PS_UI_TYPES_H
+#define PS_UI_TYPES_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "core/ps_types.h"
+#include "m3e/m3e_tokens.h"
+
+#define PS_UI_FILES_MAX 8
+#define PS_UI_ALERTS_MAX 4
+#define PS_UI_COLORS_MAX 6
+#define PS_UI_CONSOLE_LINES 8
+#define PS_UI_CONSOLE_WIDTH 96
+#define PS_UI_FANS_MAX 3
+
+typedef struct ps_ui_file {
+    char name[PS_FILENAME_MAX];
+    uint32_t minutes;
+    float grams;
+} ps_ui_file;
+
+typedef struct ps_ui_model {
+    ps_snapshot snap;
+    ps_capabilities caps;
+    ps_firmware firmware;
+    uint8_t toolheads;
+
+    float z_offset;
+    uint16_t layer;
+    uint16_t layers;
+    uint32_t eta_s;
+    int32_t pid_temp;
+    int32_t pid_target;
+
+    bool light_on;
+    uint8_t fans[PS_UI_FANS_MAX];
+    uint8_t fan_count;
+
+    char colors[PS_UI_COLORS_MAX][24];
+    uint8_t color_count;
+    uint8_t active_color;
+
+    char alerts[PS_UI_ALERTS_MAX][PS_MESSAGE_MAX];
+    uint8_t alert_count;
+
+    ps_ui_file files[PS_UI_FILES_MAX];
+    uint8_t file_count;
+
+    char console[PS_UI_CONSOLE_LINES][PS_UI_CONSOLE_WIDTH];
+    uint8_t console_count;
+
+    char gcode[96];
+    m3e_mode_t theme;
+    uint32_t seed;
+    int32_t rotation;
+    int32_t active_screen;
+} ps_ui_model;
+
+#endif /* PS_UI_TYPES_H */

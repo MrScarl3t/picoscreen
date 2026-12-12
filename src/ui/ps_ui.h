@@ -1,0 +1,47 @@
+/*
+ * Purpose: Public UI facade: builds the shell, screens, subjects, and theme.
+ * Ownership: Module owns the model copy and widget tree under the given parent.
+ * Threading: Single UI thread; no I/O, no backend calls.
+ * Lifetime: Model is copied; layout is read-only; widgets are LVGL-owned.
+ * Related: ui/ps_shell.c, ui/screens, layout/ps_layout.h
+ */
+#ifndef PS_UI_H
+#define PS_UI_H
+
+#include <stdint.h>
+
+#include "layout/ps_breakpoint.h"
+#include "layout/ps_hw_guard.h"
+#include "layout/ps_layout.h"
+#include "ui/ps_ui_types.h"
+
+#include "lvgl.h"
+
+typedef struct ps_ui_ctx {
+    const ps_ui_model *model;
+    const ps_layout *layout;
+    ps_guard_ctx guard;
+    ps_breakpoint bp;
+} ps_ui_ctx;
+
+void ps_ui_init(void);
+void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model);
+void ps_ui_set_model(const ps_ui_model *model);
+void ps_ui_apply(void);
+void ps_ui_show_screen(int32_t index);
+void ps_ui_rebuild(void);
+void ps_ui_theme_toggle(void);
+void ps_ui_set_seed(uint32_t seed);
+int32_t ps_ui_screen_count(void);
+const ps_ui_model *ps_ui_model_get(void);
+ps_breakpoint ps_ui_breakpoint(void);
+lv_obj_t *ps_ui_layer(void);
+const ps_ui_ctx *ps_ui_ctx_get(void);
+
+/* Screen factories; one per screens.def entry. */
+lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx);
+lv_obj_t *ps_screen_print(lv_obj_t *parent, const ps_ui_ctx *ctx);
+lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx);
+lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx);
+
+#endif /* PS_UI_H */

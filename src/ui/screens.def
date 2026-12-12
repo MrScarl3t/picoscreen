@@ -1,0 +1,12 @@
+/*
+ * Purpose: Single source of truth for screen ids, nav titles, symbols, and tier.
+ * Ownership: Included by ui/ps_shell.c; no include guard.
+ * Threading: Compile-time registry; no runtime state.
+ * Lifetime: String literals only.
+ * Related: src/ui/screens.def consumers, docs/WIDGET_GUIDE.md
+ */
+/* X(id, title, symbol, guard, tier) */
+X(home, "Home", "H", "always", eco)
+X(print, "Print", "P", "always", eco)
+X(console, "Console", ">", "always", eco)
+X(system, "System", "S", "always", eco)

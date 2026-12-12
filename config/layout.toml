@@ -1,0 +1,58 @@
+# PicoScreen layout (generated; safe to edit while stopped)
+version = 1
+rotation = 0
+
+[[tile]]
+id = "quick"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "graph"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "library"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "light"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "fans"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "colors"
+visible = true
+guard = "has(mmu)"
+
+[[tile]]
+id = "alerts"
+visible = true
+guard = "always"
+
+[[tile]]
+id = "toolhead"
+visible = true
+guard = "has(extruder)"
+
+[[tile]]
+id = "bed"
+visible = true
+guard = "has(bed)"
+
+[[tile]]
+id = "chamber"
+visible = true
+guard = "has(chamber)"
+
+[[tile]]
+id = "cooldown"
+visible = true
+guard = "always"

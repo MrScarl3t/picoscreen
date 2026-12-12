@@ -16,6 +16,7 @@ extern "C" {
 
 lv_obj_t *m3e_ring_create(lv_obj_t *parent, int32_t size);
 void m3e_ring_set_value(lv_obj_t *ring, int32_t percent);
+void m3e_ring_bind_value(lv_obj_t *ring, lv_subject_t *subject);
 int32_t m3e_ring_value(const lv_obj_t *ring);
 
 lv_obj_t *m3e_bar_create(lv_obj_t *parent);

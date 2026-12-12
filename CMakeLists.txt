@@ -109,7 +109,11 @@ add_library(ps_core STATIC
   src/config/ps_settings.c
   src/config/ps_settings_parse.c
   src/config/ps_cfg.c
-  src/config/ps_cfg_write.c)
+  src/config/ps_cfg_write.c
+  src/layout/ps_hw_guard.c
+  src/layout/ps_breakpoint.c
+  src/layout/ps_layout.c
+  src/layout/ps_layout_write.c)
 target_include_directories(ps_core PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 
 add_library(ps_yyjson STATIC third_party/yyjson/yyjson.c)
@@ -150,10 +154,44 @@ set(M3E_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
 set(M3E_BUILD_DUMPER OFF CACHE BOOL "" FORCE)
 add_subdirectory(libs/m3e)
 
+add_library(ps_ui STATIC
+  src/ui/ps_ui.c
+  src/ui/ps_shell.c
+  src/ui/ps_subjects.c
+  src/ui/ps_ui_util.c
+  src/ui/screens/ps_home.c
+  src/ui/screens/ps_home_tiles.c
+  src/ui/screens/ps_print.c
+  src/ui/screens/ps_console.c
+  src/ui/screens/ps_system.c
+  src/ui/screens/ps_modals.c)
+target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
+target_link_libraries(ps_ui PUBLIC m3e ps_core)
+
+add_executable(picoscreen-sim
+  sim/picoscreen_sim.c
+  sim/ps_mock.c
+  libs/m3e/gallery/m3e_png.c)
+target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/m3e/gallery"
+                                                 "${CMAKE_CURRENT_SOURCE_DIR}/sim")
+target_link_libraries(picoscreen-sim PRIVATE ps_ui m)
+
+if(NOT CMAKE_CROSSCOMPILING)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(SDL2 QUIET IMPORTED_TARGET sdl2)
+  endif()
+  if(SDL2_FOUND)
+    target_compile_definitions(picoscreen-sim PRIVATE PS_SIM_HAVE_SDL=1)
+    target_link_libraries(picoscreen-sim PRIVATE PkgConfig::SDL2)
+    target_link_options(picoscreen-sim PRIVATE -Wl,--allow-shlib-undefined)
+  endif()
+endif()
+
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
-  foreach(_ps_test core cfg http moonraker)
+  foreach(_ps_test core cfg http moonraker layout)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)
@@ -163,6 +201,16 @@ if(PS_BUILD_TESTS)
     target_link_libraries(test_${_ps_test} PRIVATE ps_net Threads::Threads m)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
+
+  add_executable(test_ui
+    tests/test_ui.c
+    sim/ps_mock.c
+    tests/ps_test_util.c)
+  target_include_directories(test_ui PRIVATE tests sim)
+  target_compile_definitions(test_ui PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_ui PRIVATE ps_ui ps_net Threads::Threads m)
+  add_test(NAME ui COMMAND test_ui)
 
   add_executable(test_m3e
     tests/test_m3e.c

@@ -1,0 +1,59 @@
+/*
+ * Purpose: Shared non-screen helpers so screens never call raw LVGL style APIs.
+ * Ownership: Helpers create children of the caller's parent; caller owns the tree.
+ * Threading: Single UI thread only.
+ * Lifetime: Returns borrowed LVGL objects; no module state.
+ * Related: ui/screens, libs/m3e
+ */
+#ifndef PS_UI_UTIL_H
+#define PS_UI_UTIL_H
+
+#include <stdint.h>
+
+#include "m3e/m3e_card.h"
+#include "m3e/m3e_tokens.h"
+
+#include "lvgl.h"
+
+typedef struct ps_card_parts {
+    lv_obj_t *card;
+    lv_obj_t *header;
+    lv_obj_t *body;
+    lv_obj_t *footer;
+} ps_card_parts;
+
+/* Containers with transparent background and no border/padding. */
+lv_obj_t *ps_ui_row(lv_obj_t *parent);
+lv_obj_t *ps_ui_col(lv_obj_t *parent);
+void ps_ui_transparent(lv_obj_t *obj);
+void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap);
+
+/* Card with a title and a body slot ready for content. */
+ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
+
+/* Lets the body expand inside cards with a fixed or growing height. */
+void ps_ui_card_fill(ps_card_parts *parts);
+
+/* Labels bound to int/string subjects (LVGL observers auto-detach with the label). */
+lv_obj_t *ps_ui_label(lv_obj_t *parent, const char *text, m3e_text_role_t text_role,
+                      m3e_role_t color_role);
+lv_obj_t *ps_ui_bind_int(lv_obj_t *parent, lv_subject_t *subject, const char *fmt,
+                         m3e_text_role_t text_role, m3e_role_t color_role);
+lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
+                         m3e_role_t color_role);
+
+/* Small uppercase caption used above tile values. */
+lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_role);
+
+/* Forces a label to a single clipped line with centered alignment. */
+void ps_ui_text_center(lv_obj_t *obj);
+void ps_ui_single_line(lv_obj_t *label);
+
+/* Pill chip label with token colours (no click behaviour). */
+lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role);
+
+/* Binds an int subject to two strings: non-zero -> on_text, zero -> off_text. */
+void ps_ui_bind_bool_text(lv_obj_t *label, lv_subject_t *subject, const char *on_text,
+                          const char *off_text);
+
+#endif /* PS_UI_UTIL_H */
