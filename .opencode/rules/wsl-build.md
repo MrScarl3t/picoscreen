@@ -26,13 +26,17 @@ Status: M1 implemented. `CMakeLists.txt`, `cmake/toolchains/*.cmake`, core,
 config, net, probe, and host tests are present. Verify targets and options
 before changing commands.
 
-## Path translation
-- Windows: `C:\Users\Thijs\Documents\Projects\opencode\picoscreen`
-- WSL: `/mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen`
+## Execution environment
+- OpenCode and this shell run natively inside WSL2 Ubuntu, so commands run
+  directly in bash.
+- Never prefix with `wsl -e bash -lc "..."`, `wsl.exe`, PowerShell, or `cmd`.
+- The shell's working directory is already the repo root:
+  `/mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen`.
+  Windows path for reference: `C:\Users\Thijs\Documents\Projects\opencode\picoscreen`.
 
 ## Command template
 ```
-wsl -e bash -lc "cd /mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen && <cmd> 2>&1 | tail -n 60"
+<cmd> 2>&1 | tail -n 60
 ```
 
 Use Linux-native build directories under `$HOME/.cache/picoscreen-build`.

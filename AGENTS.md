@@ -7,9 +7,12 @@ library. Lean C++20 is allowed only with `-fno-exceptions -fno-rtti` and a
 documented reason. Verify `CMakeLists.txt` and toolchain files before assuming
 commands.
 
-## WSL-mandatory execution
-- All compile, lint, test, and Linux tooling runs in WSL, never native Windows.
-- Template: `wsl -e bash -lc "cd /mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen && <cmd>"`
+## Native WSL execution
+- OpenCode runs natively inside WSL2 Ubuntu. Every build, test, format, git,
+  and Linux tooling command runs directly in bash.
+- Never wrap commands in `wsl -e bash -lc "..."`, `wsl.exe`, PowerShell, or `cmd`.
+- Working directory is already the repo root:
+  `/mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen`.
 - Linux-native build root: `$HOME/.cache/picoscreen-build` (avoids NTFS `/mnt/c` I/O).
 - Details: `.opencode/rules/wsl-build.md`.
 
@@ -40,7 +43,7 @@ commands.
 
 ## Git workflow
 - Branch per change: `feat/`, `fix/`, `chore/`, `refactor/`, `docs/`. Never commit to `main`/`master` directly.
-- Run `/check` (WSL) before every commit.
+- Run `/check` (native bash in WSL) before every commit.
 - Review `git diff --staged` before committing. Never stage secrets (`.env*`, `*.pem`, `*.key`) or build output (`build/`, `dist/`, CMake cache dirs).
 - Conventional commits: `type(scope): imperative summary`, under 72 chars.
 - Push feature branches freely. Ask before pushing `main`/`master` or rebasing, merging, or tagging.
