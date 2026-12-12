@@ -66,7 +66,9 @@ enum ps_capability_flag {
     PS_CAP_GCODE_MOVE = 1u << 13,
     PS_CAP_PRINT_STATS = 1u << 14,
     PS_CAP_VIRTUAL_SDCARD = 1u << 15,
-    PS_CAP_EXCLUDE_OBJECT = 1u << 16
+    PS_CAP_EXCLUDE_OBJECT = 1u << 16,
+    PS_CAP_FAN = 1u << 17,
+    PS_CAP_LIGHT = 1u << 18
 };
 
 typedef struct ps_capabilities {
@@ -101,6 +103,7 @@ typedef struct ps_snapshot {
     uint32_t print_duration_s;
     uint32_t estimated_total_s;
     uint32_t file_position;
+    uint8_t homed_axes;
     uint64_t sequence;
     int64_t updated_monotonic_ms;
     char filename[PS_FILENAME_MAX];
@@ -109,6 +112,7 @@ typedef struct ps_snapshot {
 
 const char *ps_print_state_name(ps_print_state state);
 ps_print_state ps_print_state_from_string(const char *text);
+bool ps_print_state_is_active(ps_print_state state);
 const char *ps_firmware_name(ps_firmware firmware);
 
 #endif

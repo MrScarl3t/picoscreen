@@ -13,6 +13,7 @@
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
@@ -97,6 +98,11 @@ static void open_bed(lv_event_t *e) {
     ps_modal_temp(ps_ui_layer(), ctx, "Bed", (int)ctx->model->snap.bed.target_c);
 }
 
+static void open_chamber(lv_event_t *e) {
+    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
+    ps_modal_temp(ps_ui_layer(), ctx, "Chamber", (int)ctx->model->snap.chamber.target_c);
+}
+
 static void open_light(lv_event_t *e) {
     ps_modal_light(ps_ui_layer(), lv_event_get_user_data(e));
 }
@@ -116,8 +122,7 @@ static void open_colors(lv_event_t *e) {
 
 static void cooldown_pressed(lv_event_t *e) {
     (void)e;
-    ps_modal_confirm(ps_ui_layer(), "Turn off heaters?",
-                     "Hotend and bed targets will be set to 0 C. Requires M4 intents.", "Cooldown");
+    (void)ps_ui_intent_submit(ps_intent_cooldown());
 }
 
 static void pop_value(ps_tile t, const char *text) {
@@ -172,6 +177,8 @@ static void tile_fill(ps_tile t, const char *id, const ps_ui_ctx *ctx) {
         set_icon(t, LV_SYMBOL_DRIVE);
         bind_int(t, ps_subj_chamber, "%d C");
         bind_sub(t, ps_subj_chamber_tgt, "Tgt %d");
+        if (m->caps.flags & PS_CAP_CHAMBER)
+            lv_obj_add_event_cb(t.card.card, open_chamber, LV_EVENT_CLICKED, (void *)ctx);
     } else if (strcmp(id, "cooldown") == 0) {
         set_icon(t, LV_SYMBOL_POWER);
         pop_value(t, "0 C");

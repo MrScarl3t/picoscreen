@@ -1,7 +1,7 @@
 # PicoScreen Architecture
 
-Status: M3 implemented (non-blocking Moonraker WebSocket session). Keep this
-file current at every milestone.
+Status: M4 implemented (typed command intents, authorization gate, and Moonraker
+encoder). Keep this file current at every milestone.
 
 ## Module graph
 
@@ -35,7 +35,11 @@ filesystem, or network knowledge.
   bounded TX queue, so `step()` never waits on the network. `ps_session` owns
   the DISCONNECTED/CONNECTING/DISCOVERING/SUBSCRIBING/LIVE/BACKOFF state machine
   with capped 500 ms-10 s backoff, re-discovery, re-subscribe, keepalive, and
-  2 s staleness detection.
+  2 s staleness detection. `ps_cmd` encodes validated intents into
+  `printer.gcode.script`, `printer.print.*`, and `printer.emergency_stop`
+  JSON-RPC params with strict JSON escaping. The session accepts at most one
+  in-flight mutating request (bounded two-entry queue), and a disconnect or
+  timeout before the ACK surfaces `PS_ERR_UNCERTAIN` without resending.
 - `src/probe`: sanitized read-only CLI. URL comes from argv or
   `PICOSCREEN_MOONRAKER_URL`; `PICOSCREEN_MOONRAKER_TOKEN` is optional and never
   printed.
@@ -63,10 +67,11 @@ filesystem, or network knowledge.
   `--snapshot <view> <WxH> <dark|light> <out.png>` RGB565 CLI; both use the same
   UI and deterministic mock model. Interactive mode accepts
   `--url http://host:port` for a read-only live session and otherwise uses the
-  offline mock by default.
+  offline mock by default; transmitting commands additionally requires
+  `--allow-control`, never used in tests or against the printer.
 - `src/core` validates intents against capabilities, operating bounds, tier
-  policy, and 2 s snapshot freshness. The session performs one attempt and never
-  retries an uncertain command.
+  policy, and 2 s snapshot freshness. `PS_ERR_UNCERTAIN` is reported instead of
+  retrying, and `ESTOP` bypasses only the freshness/print-state gates.
 - `src/hal` discovers `/dev/fb*`, `/dev/input/event*`, and
   `/sys/class/backlight/*`, converts pixels, and applies touch calibration.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
@@ -95,7 +100,9 @@ only for native targets.
 - Offline fixtures and POSIX loopback servers only; no live printer in tests.
 - `libs/m3e` will have its own SDL2 gallery and headless RGB565 snapshots.
 - CTest gates: core validation/freshness, cfg round-trip and legacy aliases,
-  loopback success/timeout/malformed/oversized/chunked/disconnect cases.
+  intent encoding and authorization (read-only, stale, generation replay,
+  capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
+  and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
 
 ## Documentation map

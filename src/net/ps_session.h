@@ -12,8 +12,10 @@
 #include <stdint.h>
 
 #include "core/ps_err.h"
+#include "core/ps_intent.h"
 #include "core/ps_snapshot.h"
 #include "core/ps_types.h"
+#include "net/ps_cmd.h"
 #include "net/ps_http.h"
 #include "net/ps_json.h"
 #include "net/ps_url.h"
@@ -25,6 +27,8 @@
 #define PS_SESSION_DISCOVERY_MS 5000u
 #define PS_SESSION_PING_MS 10000u
 #define PS_SESSION_PONG_MS 5000u
+#define PS_CMD_TIMEOUT_MS 5000u
+#define PS_CMD_QUEUE_MAX 2u
 
 typedef enum ps_session_state {
     PS_SESSION_DISCONNECTED = 0,
@@ -43,6 +47,16 @@ typedef enum ps_session_pending {
     PS_SESSION_PENDING_SUBSCRIBE = 4
 } ps_session_pending;
 
+typedef enum ps_cmd_state {
+    PS_CMD_IDLE = 0,
+    PS_CMD_INFLIGHT = 1,
+    PS_CMD_UNCERTAIN = 2
+} ps_cmd_state;
+
+typedef struct ps_session_queue_entry {
+    ps_command_intent intent;
+} ps_session_queue_entry;
+
 typedef struct ps_session_status {
     ps_session_state state;
     bool connected;
@@ -55,6 +69,10 @@ typedef struct ps_session_status {
     int64_t last_status_monotonic_ms;
     double eventtime_s;
     uint64_t sequence;
+    ps_cmd_state command_state;
+    ps_err_t command_result;
+    uint32_t accepted_commands;
+    uint32_t rejected_commands;
     char error[64];
 } ps_session_status;
 
@@ -82,6 +100,15 @@ typedef struct ps_session {
     uint32_t ping_interval_ms;
     uint32_t pong_timeout_ms;
     uint32_t stale_ms;
+    uint64_t generation;
+    bool control_enabled;
+    ps_cmd_state cmd_state;
+    uint32_t cmd_id;
+    int64_t cmd_deadline_ms;
+    ps_err_t cmd_result;
+    ps_intent_gate gate;
+    ps_session_queue_entry cmd_queue[PS_CMD_QUEUE_MAX];
+    uint8_t cmd_queue_count;
     uint8_t arena[PS_JSON_ARENA_BYTES];
     char tx[PS_SESSION_TX_BYTES];
 } ps_session;
@@ -96,5 +123,15 @@ const ps_session_status *ps_session_status_get(const ps_session *session);
 const ps_snapshot *ps_session_snapshot_get(const ps_session *session);
 bool ps_session_is_stale(const ps_session *session, int64_t now);
 const char *ps_session_state_name(ps_session_state state);
+const char *ps_cmd_state_name(ps_cmd_state state);
+
+/* Control is opt-in; an unconfigured session rejects every mutating intent. */
+void ps_session_set_control(ps_session *session, bool enabled);
+bool ps_session_control_enabled(const ps_session *session);
+uint64_t ps_session_generation_get(const ps_session *session);
+
+/* Validates, encodes, and transmits at most once; never retries after a drop. */
+ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *intent,
+                                  int64_t now);
 
 #endif /* PS_SESSION_H */

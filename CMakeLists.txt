@@ -106,6 +106,8 @@ add_library(ps_core STATIC
   src/core/ps_types.c
   src/core/ps_snapshot.c
   src/core/ps_budget.c
+  src/core/ps_intent.c
+  src/core/ps_intent_validate.c
   src/config/ps_settings.c
   src/config/ps_settings_parse.c
   src/config/ps_cfg.c
@@ -134,6 +136,10 @@ add_library(ps_net STATIC
   src/net/ps_session.c
   src/net/ps_session_parse.c
   src/net/ps_session_merge.c
+  src/net/ps_session_cmd.c
+  src/net/ps_session_request.c
+  src/net/ps_session_state.c
+  src/net/ps_cmd.c
   src/net/ps_moonraker.c
   src/net/ps_moonraker_parse.c
   src/net/ps_moonraker_query.c)
@@ -164,6 +170,7 @@ add_subdirectory(libs/m3e)
 
 add_library(ps_ui STATIC
   src/ui/ps_ui.c
+  src/ui/ps_ui_intent.c
   src/ui/ps_shell.c
   src/ui/ps_subjects.c
   src/ui/ps_ui_util.c
@@ -201,7 +208,7 @@ endif()
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
-  foreach(_ps_test core cfg http moonraker layout ws ws_backoff)
+  foreach(_ps_test core cfg http moonraker layout intent ws ws_cmd ws_backoff)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)
@@ -212,6 +219,7 @@ if(PS_BUILD_TESTS)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
   target_sources(test_ws PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
+  target_sources(test_ws_cmd PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
 
   add_executable(test_ui
     tests/test_ui.c

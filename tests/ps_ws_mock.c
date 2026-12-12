@@ -189,6 +189,19 @@ static void serve_client(ps_ws_mock *mock, int client) {
                     close(client);
                     return;
                 }
+            } else if (mock->config.accept_commands) {
+                size_t length = strlen(text);
+                size_t copy = length < sizeof(mock->last_command) - 1
+                                  ? length
+                                  : sizeof(mock->last_command) - 1;
+                atomic_fetch_add(&mock->commands, 1);
+                memcpy(mock->last_command, text, copy);
+                mock->last_command[copy] = '\0';
+                if (mock->config.disconnect_on_command && atomic_load(&mock->commands) == 1) {
+                    close(client);
+                    return;
+                }
+                (void)ps_ws_mock_send_result(client, id, "{\"result\":\"ok\"}");
             }
         }
     }

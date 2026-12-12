@@ -7,9 +7,12 @@
  */
 #include "ui/ps_shell.h"
 
+#include "core/ps_intent.h"
+
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_nav.h"
 
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
 static lv_obj_t *s_content;
@@ -42,7 +45,7 @@ static void nav_changed(lv_event_t *e) {
 
 static void estop_pressed(lv_event_t *e) {
     (void)e;
-    ps_shell_banner("EMERGENCY STOP requested - command layer arrives in M4", true);
+    (void)ps_ui_intent_submit(ps_intent_estop(PS_ESTOP_PROMPT));
 }
 
 static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool compact) {

@@ -26,6 +26,14 @@ const char *ps_err_name(ps_err_t err) {
         return "stale";
     case PS_ERR_INCOMPLETE:
         return "incomplete";
+    case PS_ERR_READ_ONLY:
+        return "read-only";
+    case PS_ERR_CONFIRM_REQUIRED:
+        return "confirm-required";
+    case PS_ERR_UNCERTAIN:
+        return "uncertain";
+    case PS_ERR_BUSY:
+        return "busy";
     default:
         return "unknown";
     }

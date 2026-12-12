@@ -42,8 +42,13 @@ bool ps_live_refresh(ps_ui_model *model, ps_session *session, int64_t now, uint6
     }
     link = link_state(session, now);
     stale = link == PS_LINK_STALE;
-    if (snapshot->sequence == *sequence && link == *link_seen && stale == *stale_seen) {
-        return false;
+    {
+        bool meta_changed = model->generation != session->generation ||
+                            model->control_enabled != session->control_enabled;
+        if (snapshot->sequence == *sequence && link == *link_seen && stale == *stale_seen &&
+            !meta_changed) {
+            return false;
+        }
     }
     if (snapshot->sequence != *sequence) {
         m3e_mode_t theme = model->theme;
@@ -59,6 +64,8 @@ bool ps_live_refresh(ps_ui_model *model, ps_session *session, int64_t now, uint6
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;
     }
+    model->generation = session->generation;
+    model->control_enabled = session->control_enabled;
     model->link_state = link;
     model->link_stale = stale;
     *sequence = snapshot->sequence;

@@ -71,6 +71,8 @@ typedef struct ps_ui_model {
     int32_t active_screen;
     int32_t link_state;
     bool link_stale;
+    uint64_t generation;
+    bool control_enabled;
 } ps_ui_model;
 
 #endif /* PS_UI_TYPES_H */

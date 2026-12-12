@@ -46,6 +46,7 @@ ps_err_t ps_session_fail(ps_session *session, ps_err_t cause, const char *messag
     session->pending = PS_SESSION_PENDING_NONE;
     session->pending_id = 0;
     session->discovery_deadline_ms = 0;
+    ps_session_cmd_fail(session);
     if (message != NULL) {
         snprintf(session->status.error, sizeof(session->status.error), "%s", message);
     } else {
@@ -53,43 +54,6 @@ ps_err_t ps_session_fail(ps_session *session, ps_err_t cause, const char *messag
     }
     schedule_backoff(session, now);
     return cause;
-}
-
-ps_err_t ps_session_send_request(ps_session *session, const char *method, const char *params) {
-    int written;
-    uint32_t id;
-    if (session == NULL || method == NULL || !ps_ws_is_open(&session->ws)) {
-        return PS_ERR_INVALID;
-    }
-    if (ps_ws_tx_pending(&session->ws)) {
-        ps_err_t pending = ps_ws_flush(&session->ws);
-        if (pending == PS_ERR_INCOMPLETE) {
-            return PS_ERR_INCOMPLETE;
-        }
-        if (pending != PS_OK) {
-            return pending;
-        }
-    }
-    id = ++session->next_id;
-    written = snprintf(session->tx, sizeof(session->tx),
-                       "{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"%s\"%s%s}", id, method,
-                       params == NULL ? "" : ",\"params\":", params == NULL ? "" : params);
-    if (written < 0 || (size_t)written >= sizeof(session->tx)) {
-        return PS_ERR_TOO_LARGE;
-    }
-    session->pending_id = id;
-    if (strcmp(method, "server.info") == 0) {
-        session->pending = PS_SESSION_PENDING_SERVER;
-    } else if (strcmp(method, "printer.info") == 0) {
-        session->pending = PS_SESSION_PENDING_PRINTER;
-    } else if (strcmp(method, "printer.objects.list") == 0) {
-        session->pending = PS_SESSION_PENDING_OBJECTS;
-    } else if (strcmp(method, "printer.objects.subscribe") == 0) {
-        session->pending = PS_SESSION_PENDING_SUBSCRIBE;
-    } else {
-        session->pending = PS_SESSION_PENDING_NONE;
-    }
-    return ps_ws_send_text(&session->ws, session->tx, (size_t)written, session->timeouts.write_ms);
 }
 
 static void start_connect(ps_session *session, int64_t now) {
@@ -199,6 +163,7 @@ void ps_session_init(ps_session *session) {
     session->ping_interval_ms = PS_SESSION_PING_MS;
     session->pong_timeout_ms = PS_SESSION_PONG_MS;
     session->stale_ms = PS_SNAPSHOT_FRESH_MS;
+    session->status.command_result = PS_OK;
 }
 
 ps_err_t ps_session_configure(ps_session *session, const char *url, const char *token,
@@ -271,6 +236,7 @@ void ps_session_step(ps_session *session, int64_t now) {
         (void)ps_session_update_staleness(session, now);
         keepalive(session, now);
     }
+    ps_session_cmd_step(session, now);
 }
 
 void ps_session_shutdown(ps_session *session) {
@@ -278,6 +244,7 @@ void ps_session_shutdown(ps_session *session) {
         return;
     }
     session->started = false;
+    ps_session_cmd_fail(session);
     if (ps_ws_is_open(&session->ws)) {
         (void)ps_ws_send_close(&session->ws, 1000u, 200u);
     }

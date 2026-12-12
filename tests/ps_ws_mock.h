@@ -28,6 +28,8 @@ typedef struct ps_ws_mock_config {
     bool send_invalid_json;
     bool send_fragmented;
     bool disconnect_after_subscribe;
+    bool accept_commands;
+    bool disconnect_on_command;
 } ps_ws_mock_config;
 
 typedef struct ps_ws_mock {
@@ -39,6 +41,8 @@ typedef struct ps_ws_mock {
     atomic_bool stop;
     atomic_int connections;
     atomic_int pongs;
+    atomic_int commands;
+    char last_command[256];
 } ps_ws_mock;
 
 ps_err_t ps_ws_mock_start(ps_ws_mock *mock, const ps_ws_mock_config *config);

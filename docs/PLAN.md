@@ -281,13 +281,18 @@ read-only.
 
 ### M4 - Typed controls, authorization, and calibration parity
 
+Status: implemented for command intents and authorization. Typed intents,
+`ps_cmd` encoding, generator-bound validation, single-flight submission, and
+mock-only loopback tests are in place. Calibration views (bed mesh, Input
+Shaper, Probe/Sheets, PID, MPC) remain follow-up work in this milestone.
+
 - Typed intents for Console/Tune, home/move/extrude, heaters, fans/lights,
-  print start/pause/resume/cancel, emergency stop, probe/sheets, PID, and MPC.
+  print start/pause/resume/cancel, and emergency stop.
 - Capability and `hw_guard` gating, operating bounds, single-use generation
   binding, 2 s freshness, mandatory confirmation, and no retry after an
   uncertain submission.
-- Complete bed-mesh 2D/3D, Input Shaper, Probe/Sheets, PID, and Kalico MPC
-  views with tier-appropriate rendering and no invented controls.
+- Remaining: complete bed-mesh 2D/3D, Input Shaper, Probe/Sheets, PID, and
+  Kalico MPC views with tier-appropriate rendering and no invented controls.
 
 Exit criteria: mock-only tests cover encoding, authorization, stale/read-only
 rejection, uncertain outcomes, and unsupported capabilities. No live command

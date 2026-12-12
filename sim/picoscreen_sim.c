@@ -19,6 +19,7 @@
 #include "m3e_png.h"
 
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_modals.h"
 
 #include "ps_live.h"
@@ -143,7 +144,11 @@ static bool s_key(int32_t sym, char key) {
     return sym == (int32_t)key || sym == (int32_t)(key - 'a' + 'A');
 }
 
-static int run_interactive(const char *url) {
+static ps_err_t session_sink(const ps_command_intent *intent, void *user_data) {
+    return ps_session_submit_intent((ps_session *)user_data, intent, ps_now_ms());
+}
+
+static int run_interactive(const char *url, bool allow_control) {
     static ps_session s_session;
     bool live = url != NULL && url[0] != '\0';
     int32_t last_link = -1;
@@ -156,7 +161,14 @@ static int run_interactive(const char *url) {
             return 2;
         }
         ps_session_start(&s_session, ps_now_ms());
-        fprintf(stderr, "live read-only mode: %s\n", url);
+        ps_session_set_control(&s_session, allow_control);
+        if (allow_control) {
+            ps_ui_intent_set_sink(session_sink, &s_session);
+            ps_ui_intent_set_control(true);
+            fprintf(stderr, "live control mode: %s\n", url);
+        } else {
+            fprintf(stderr, "live read-only mode: %s\n", url);
+        }
     }
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
@@ -263,21 +275,29 @@ static int run_interactive(const char *url) {
 
 int main(int argc, char **argv) {
     const char *url = NULL;
+    bool allow_control = false;
     int index;
     if (argc > 1 && strcmp(argv[1], "--snapshot") == 0)
         return run_snapshot(argc, argv);
     for (index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--url") == 0 && index + 1 < argc) {
             url = argv[++index];
+        } else if (strcmp(argv[index], "--allow-control") == 0) {
+            allow_control = true;
         } else {
-            fprintf(stderr, "usage: %s [--url http://host:port]\n", argv[0]);
+            fprintf(stderr, "usage: %s [--url http://host:port] [--allow-control]\n", argv[0]);
             return 2;
         }
     }
+    if (allow_control && (url == NULL || url[0] == '\0')) {
+        fprintf(stderr, "--allow-control requires --url\n");
+        return 2;
+    }
 #ifdef PS_SIM_HAVE_SDL
-    return run_interactive(url);
+    return run_interactive(url, allow_control);
 #else
     (void)url;
+    (void)allow_control;
     fprintf(stderr, "built without SDL2; use --snapshot <view> <WxH> <dark|light> <out.png>\n");
     return 2;
 #endif

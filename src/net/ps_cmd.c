@@ -1,0 +1,266 @@
+/*
+ * Purpose: Serializes command intents into strict JSON-RPC parameter objects.
+ * Ownership: Mutates only caller-provided buffers; no persistent state.
+ * Threading: Pure; called from the single session owner thread.
+ * Lifetime: Encoded text lives in the caller's params buffer.
+ * Related: net/ps_cmd.h, net/ps_session_cmd.c.
+ */
+#include "net/ps_cmd.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+typedef struct cmd_writer {
+    char *buffer;
+    size_t capacity;
+    size_t used;
+    bool ok;
+} cmd_writer;
+
+static void writer_text(cmd_writer *out, const char *text) {
+    size_t length;
+    if (!out->ok) {
+        return;
+    }
+    length = strlen(text);
+    if (out->used + length >= out->capacity) {
+        out->ok = false;
+        return;
+    }
+    memcpy(out->buffer + out->used, text, length);
+    out->used += length;
+    out->buffer[out->used] = '\0';
+}
+
+static void writer_format(cmd_writer *out, const char *format, ...) {
+    va_list args;
+    int written;
+    if (!out->ok) {
+        return;
+    }
+    va_start(args, format);
+    written = vsnprintf(out->buffer + out->used, out->capacity - out->used, format, args);
+    va_end(args);
+    if (written < 0 || (size_t)written >= out->capacity - out->used) {
+        out->ok = false;
+        return;
+    }
+    out->used += (size_t)written;
+}
+
+static void writer_json_string(cmd_writer *out, const char *text) {
+    writer_text(out, "\"");
+    while (*text != '\0' && out->ok) {
+        unsigned char character = (unsigned char)*text++;
+        if (character == '"' || character == '\\') {
+            writer_format(out, "\\%c", character);
+        } else if (character == '\n') {
+            writer_text(out, "\\n");
+        } else if (character == '\r') {
+            writer_text(out, "\\r");
+        } else if (character == '\t') {
+            writer_text(out, "\\t");
+        } else if (character < 0x20u) {
+            writer_format(out, "\\u%04x", (unsigned)character);
+        } else {
+            writer_format(out, "%c", character);
+        }
+    }
+    writer_text(out, "\"");
+}
+
+static void script_format(char *script, size_t capacity, const char *format, ...) {
+    va_list args;
+    size_t used = strlen(script);
+    if (used >= capacity) {
+        return;
+    }
+    va_start(args, format);
+    (void)vsnprintf(script + used, capacity - used, format, args);
+    va_end(args);
+}
+
+static const char *home_axis_suffix(ps_home_axes axes) {
+    switch (axes) {
+    case PS_HOME_X:
+        return " X";
+    case PS_HOME_Y:
+        return " Y";
+    case PS_HOME_Z:
+        return " Z";
+    case PS_HOME_XY:
+        return " X Y";
+    case PS_HOME_ALL:
+    default:
+        return "";
+    }
+}
+
+static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilities *caps,
+                             char *script, size_t capacity) {
+    unsigned duty;
+    const ps_material_preset *preset;
+    script[0] = '\0';
+    switch (intent->kind) {
+    case PS_INTENT_HOME:
+        script_format(script, capacity, "G28%s", home_axis_suffix(intent->data.home.axes));
+        return PS_OK;
+    case PS_INTENT_JOG:
+        script_format(script, capacity,
+                      "SAVE_GCODE_STATE NAME=picoscreen\nG91\nG1 %c%.3f F%u\n"
+                      "RESTORE_GCODE_STATE NAME=picoscreen",
+                      intent->data.jog.axis, (double)intent->data.jog.delta_mm,
+                      (unsigned)intent->data.jog.feedrate);
+        return PS_OK;
+    case PS_INTENT_MOTORS_OFF:
+        script_format(script, capacity, "M84");
+        return PS_OK;
+    case PS_INTENT_EXTRUDE:
+        script_format(script, capacity,
+                      "SAVE_GCODE_STATE NAME=picoscreen\nM83\nG1 E%.3f F%u\n"
+                      "RESTORE_GCODE_STATE NAME=picoscreen",
+                      (double)intent->data.extrude.delta_mm,
+                      (unsigned)(intent->data.extrude.speed_mm_s * 60.0f + 0.5f));
+        return PS_OK;
+    case PS_INTENT_SET_HEATER:
+        if (intent->data.heater.target == PS_HEATER_BED) {
+            script_format(script, capacity, "M140 S%.1f", (double)intent->data.heater.target_c);
+        } else if (intent->data.heater.target == PS_HEATER_CHAMBER) {
+            script_format(script, capacity, "M141 S%.1f", (double)intent->data.heater.target_c);
+        } else {
+            script_format(script, capacity, "M104 S%.1f", (double)intent->data.heater.target_c);
+        }
+        return PS_OK;
+    case PS_INTENT_PREHEAT:
+        preset = ps_intent_preset(intent->data.preheat.preset);
+        if (preset == NULL) {
+            return PS_ERR_INVALID;
+        }
+        script_format(script, capacity, "M104 S%.1f\nM140 S%.1f", (double)preset->toolhead_c,
+                      (double)preset->bed_c);
+        return PS_OK;
+    case PS_INTENT_COOLDOWN:
+        script_format(script, capacity, "M104 S0");
+        if (caps != NULL && (caps->flags & PS_CAP_HEATER_BED) != 0) {
+            script_format(script, capacity, "\nM140 S0");
+        }
+        if (caps != NULL && (caps->flags & PS_CAP_CHAMBER) != 0) {
+            script_format(script, capacity, "\nM141 S0");
+        }
+        return PS_OK;
+    case PS_INTENT_SET_FAN:
+        duty = ((unsigned)intent->data.level.percent * 255u + 50u) / 100u;
+        script_format(script, capacity, "M106 P%u S%u", (unsigned)intent->data.level.index, duty);
+        return PS_OK;
+    case PS_INTENT_SET_LIGHT:
+        script_format(script, capacity, "SET_LED LED=light%u WHITE=%.2f",
+                      (unsigned)intent->data.level.index,
+                      (double)intent->data.level.percent / 100.0);
+        return PS_OK;
+    case PS_INTENT_TUNE_SPEED:
+        script_format(script, capacity, "M220 S%u", (unsigned)intent->data.tune.percent);
+        return PS_OK;
+    case PS_INTENT_TUNE_FLOW:
+        script_format(script, capacity, "M221 S%u", (unsigned)intent->data.tune.percent);
+        return PS_OK;
+    case PS_INTENT_TUNE_ZOFFSET:
+        script_format(script, capacity, "SET_GCODE_OFFSET Z_ADJUST=%.3f MOVE=1",
+                      (double)intent->data.zoffset.delta_mm);
+        return PS_OK;
+    case PS_INTENT_ESTOP:
+        if (intent->data.estop.mode == PS_ESTOP_SAFE) {
+            script_format(script, capacity, "M112");
+            return PS_OK;
+        }
+        return PS_ERR_INVALID;
+    default:
+        return PS_ERR_INVALID;
+    }
+}
+
+const char *ps_cmd_method_name(ps_cmd_method method) {
+    switch (method) {
+    case PS_CMD_PRINT_START:
+        return "printer.print.start";
+    case PS_CMD_PRINT_PAUSE:
+        return "printer.print.pause";
+    case PS_CMD_PRINT_RESUME:
+        return "printer.print.resume";
+    case PS_CMD_PRINT_CANCEL:
+        return "printer.print.cancel";
+    case PS_CMD_EMERGENCY_STOP:
+        return "printer.emergency_stop";
+    case PS_CMD_GCODE_SCRIPT:
+    default:
+        return "printer.gcode.script";
+    }
+}
+
+ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *caps,
+                       ps_cmd_method *method, char *params, size_t capacity, size_t *length) {
+    cmd_writer out;
+    char script[PS_CMD_SCRIPT_MAX];
+    ps_err_t error = PS_OK;
+    if (intent == NULL || method == NULL || params == NULL || capacity == 0 || length == NULL) {
+        return PS_ERR_INVALID;
+    }
+    out.buffer = params;
+    out.capacity = capacity;
+    out.used = 0;
+    out.ok = true;
+    params[0] = '\0';
+    switch (intent->kind) {
+    case PS_INTENT_PRINT_START:
+        if (intent->data.print_start.truncated) {
+            return PS_ERR_INVALID;
+        }
+        *method = PS_CMD_PRINT_START;
+        writer_text(&out, "{\"filename\":");
+        writer_json_string(&out, intent->data.print_start.filename);
+        writer_text(&out, "}");
+        break;
+    case PS_INTENT_PRINT_PAUSE:
+        *method = PS_CMD_PRINT_PAUSE;
+        writer_text(&out, "{}");
+        break;
+    case PS_INTENT_PRINT_RESUME:
+        *method = PS_CMD_PRINT_RESUME;
+        writer_text(&out, "{}");
+        break;
+    case PS_INTENT_PRINT_CANCEL:
+        *method = PS_CMD_PRINT_CANCEL;
+        writer_text(&out, "{}");
+        break;
+    case PS_INTENT_ESTOP:
+        if (intent->data.estop.mode == PS_ESTOP_SAFE) {
+            *method = PS_CMD_GCODE_SCRIPT;
+            error = encode_gcode(intent, caps, script, sizeof(script));
+            writer_text(&out, "{\"script\":");
+            writer_json_string(&out, script);
+            writer_text(&out, "}");
+        } else if (intent->data.estop.mode == PS_ESTOP_PROMPT ||
+                   intent->data.estop.mode == PS_ESTOP_HARD) {
+            *method = PS_CMD_EMERGENCY_STOP;
+            writer_text(&out, "{}");
+        } else {
+            return PS_ERR_INVALID;
+        }
+        break;
+    default:
+        *method = PS_CMD_GCODE_SCRIPT;
+        error = encode_gcode(intent, caps, script, sizeof(script));
+        writer_text(&out, "{\"script\":");
+        writer_json_string(&out, script);
+        writer_text(&out, "}");
+        break;
+    }
+    if (error != PS_OK) {
+        return error;
+    }
+    if (!out.ok) {
+        return PS_ERR_TOO_LARGE;
+    }
+    *length = out.used;
+    return PS_OK;
+}

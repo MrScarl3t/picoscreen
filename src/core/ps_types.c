@@ -47,6 +47,10 @@ ps_print_state ps_print_state_from_string(const char *text) {
     return PS_PRINT_UNKNOWN;
 }
 
+bool ps_print_state_is_active(ps_print_state state) {
+    return state == PS_PRINT_PRINTING || state == PS_PRINT_PAUSED;
+}
+
 const char *ps_firmware_name(ps_firmware firmware) {
     switch (firmware) {
     case PS_FIRMWARE_KLIPPER:

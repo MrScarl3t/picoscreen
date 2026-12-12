@@ -116,6 +116,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     yyjson_val *display = object_at(status, "display_status");
     yyjson_val *sdcard = object_at(status, "virtual_sdcard");
     yyjson_val *gcode = object_at(status, "gcode_move");
+    yyjson_val *toolhead = object_at(status, "toolhead");
     yyjson_val *webhooks = object_at(status, "webhooks");
     char message[PS_MESSAGE_MAX];
     char state[32];
@@ -168,6 +169,23 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         }
         if (isfinite(flow) && flow >= 0.0 && flow <= 10.0) {
             snapshot->flow_factor = (float)flow;
+        }
+    }
+    if (toolhead != NULL) {
+        char homed[16];
+        if (string_at(toolhead, "homed_axes", homed, sizeof(homed))) {
+            uint8_t axes = 0;
+            const char *cursor;
+            for (cursor = homed; *cursor != '\0'; cursor++) {
+                if (*cursor == 'x') {
+                    axes |= 0x01u;
+                } else if (*cursor == 'y') {
+                    axes |= 0x02u;
+                } else if (*cursor == 'z') {
+                    axes |= 0x04u;
+                }
+            }
+            snapshot->homed_axes = axes;
         }
     }
     if (webhooks != NULL) {

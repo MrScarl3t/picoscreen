@@ -197,6 +197,15 @@ static uint32_t capability_for(const char *name) {
     if (strcmp(name, "exclude_object") == 0) {
         return PS_CAP_EXCLUDE_OBJECT;
     }
+    if (strcmp(name, "fan") == 0 || strstr(name, "fan_generic") != NULL ||
+        strcmp(name, "heater_fan") == 0 || strcmp(name, "controller_fan") == 0 ||
+        strstr(name, "fan") != NULL) {
+        return PS_CAP_FAN;
+    }
+    if (strstr(name, "led") != NULL || strstr(name, "neopixel") != NULL ||
+        strstr(name, "dotstar") != NULL) {
+        return PS_CAP_LIGHT;
+    }
     return 0;
 }
 

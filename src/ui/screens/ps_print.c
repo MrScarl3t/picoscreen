@@ -15,6 +15,7 @@
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
@@ -26,9 +27,7 @@ static lv_obj_t *temp_chip(lv_obj_t *parent, lv_subject_t *subject, const char *
 
 static void file_selected(lv_event_t *e) {
     const char *name = lv_event_get_user_data(e);
-    char message[160];
-    snprintf(message, sizeof(message), "Queue %s for printing? Commands arrive in M4.", name);
-    ps_modal_confirm(ps_ui_layer(), "Start print?", message, "Queue");
+    (void)ps_ui_intent_submit(ps_intent_print_start(name));
 }
 
 static void view_toggle(lv_event_t *e) {
@@ -69,6 +68,10 @@ static lv_obj_t *files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_transparent(grid);
     ps_ui_pad(grid, 0, m3e_space(2), m3e_space(2));
 
+    if (m->file_count == 0 && m->generation != 0) {
+        ps_ui_label(grid, "No G-code files discovered", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+        return root;
+    }
     uint8_t count = m->file_count ? m->file_count : 4;
     for (uint8_t i = 0; i < count && i < PS_UI_FILES_MAX; i++) {
         const char *name = m->file_count ? m->files[i].name : "model_part.gcode";
@@ -97,18 +100,46 @@ static lv_obj_t *files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 static void pause_pressed(lv_event_t *e) {
+    const ps_ui_model *model = ps_ui_model_get();
     (void)e;
-    ps_toast(ps_ui_layer(), "Pause requires M4 typed intents");
+    if (model != NULL && model->snap.state == PS_PRINT_PAUSED) {
+        (void)ps_ui_intent_submit(ps_intent_print(PS_INTENT_PRINT_RESUME));
+    } else {
+        (void)ps_ui_intent_submit(ps_intent_print(PS_INTENT_PRINT_PAUSE));
+    }
 }
 
 static void cancel_pressed(lv_event_t *e) {
     (void)e;
-    ps_modal_confirm(ps_ui_layer(), "Cancel print?",
-                     "The current job will stop and cannot be resumed.", "Cancel print");
+    (void)ps_ui_intent_submit(ps_intent_print(PS_INTENT_PRINT_CANCEL));
 }
 
-static void control_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
-                        const char *fmt) {
+static void tune_pressed(lv_event_t *e) {
+    uintptr_t code = (uintptr_t)lv_event_get_user_data(e);
+    ps_intent_kind kind = (ps_intent_kind)(code >> 1);
+    const ps_ui_model *model = ps_ui_model_get();
+    int percent = 100;
+    if (model != NULL) {
+        percent = kind == PS_INTENT_TUNE_SPEED ? (int)(model->snap.speed_factor * 100.0f)
+                                               : (int)(model->snap.flow_factor * 100.0f);
+    }
+    percent += (code & 1u) != 0 ? 5 : -5;
+    if (percent < 1) {
+        percent = 1;
+    } else if (percent > (int)PS_INTENT_MAX_PERCENT) {
+        percent = (int)PS_INTENT_MAX_PERCENT;
+    }
+    (void)ps_ui_intent_submit(kind == PS_INTENT_TUNE_SPEED ? ps_intent_tune_speed((uint8_t)percent)
+                                                           : ps_intent_tune_flow((uint8_t)percent));
+}
+
+static void zoffset_pressed(lv_event_t *e) {
+    intptr_t direction = (intptr_t)lv_event_get_user_data(e);
+    (void)ps_ui_intent_submit(ps_intent_zoffset(direction > 0 ? 0.01f : -0.01f));
+}
+
+static void control_row(lv_obj_t *parent, const char *label, lv_subject_t *subject, const char *fmt,
+                        ps_intent_kind kind) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, 4);
@@ -122,8 +153,9 @@ static void control_row(lv_obj_t *parent, const char *label, lv_subject_t *subje
     ps_ui_text_center(value);
     lv_obj_t *plus = m3e_button_create(row, "+", M3E_BUTTON_OUTLINED);
     ps_ui_compact_button(plus, 44);
-    lv_obj_add_event_cb(minus, view_toggle, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(plus, view_toggle, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(minus, tune_pressed, LV_EVENT_CLICKED, (void *)((uintptr_t)kind << 1));
+    lv_obj_add_event_cb(plus, tune_pressed, LV_EVENT_CLICKED,
+                        (void *)(((uintptr_t)kind << 1) | 1u));
 }
 
 static lv_obj_t *active_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -194,8 +226,8 @@ static lv_obj_t *active_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(ctrl.card, 1);
     ps_ui_card_fill(&ctrl);
     ps_ui_pad(ctrl.body, 0, 6, 0);
-    control_row(ctrl.body, "Speed", ps_subj_speed, "%d%%");
-    control_row(ctrl.body, "Flow", ps_subj_flow, "%d%%");
+    control_row(ctrl.body, "Speed", ps_subj_speed, "%d%%", PS_INTENT_TUNE_SPEED);
+    control_row(ctrl.body, "Flow", ps_subj_flow, "%d%%", PS_INTENT_TUNE_FLOW);
     lv_obj_t *zrow = ps_ui_row(ctrl.body);
     lv_obj_set_width(zrow, LV_PCT(100));
     ps_ui_pad(zrow, 0, 0, 4);
@@ -209,8 +241,8 @@ static lv_obj_t *active_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_text_center(zval);
     lv_obj_t *zplus = m3e_button_create(zrow, "+", M3E_BUTTON_OUTLINED);
     ps_ui_compact_button(zplus, 44);
-    lv_obj_add_event_cb(zminus, view_toggle, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(zplus, view_toggle, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(zminus, zoffset_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
+    lv_obj_add_event_cb(zplus, zoffset_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)1);
     lv_obj_t *tail = ps_ui_row(ctrl.footer);
     lv_obj_set_width(tail, LV_PCT(100));
     lv_obj_t *exclude = m3e_button_create(tail, "Exclude", M3E_BUTTON_TONAL);

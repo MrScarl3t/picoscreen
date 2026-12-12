@@ -1,0 +1,276 @@
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "core/ps_intent.h"
+#include "core/ps_snapshot.h"
+#include "net/ps_cmd.h"
+#include "ps_test_util.h"
+
+static ps_snapshot snap;
+static ps_capabilities caps;
+static ps_intent_context context;
+static ps_intent_gate gate;
+
+static void setup(void) {
+    memset(&snap, 0, sizeof(snap));
+    ps_snapshot_init(&snap);
+    snap.state = PS_PRINT_STANDBY;
+    snap.hotend.present = true;
+    snap.hotend.current_c = 220.0f;
+    snap.bed.present = true;
+    snap.bed.current_c = 60.0f;
+    snap.chamber.present = true;
+    snap.chamber.current_c = 30.0f;
+    snap.homed_axes = 0x07u;
+    ps_snapshot_touch(&snap, 1000);
+    memset(&caps, 0, sizeof(caps));
+    caps.flags = 0xFFFFFFFFu;
+    gate.session_gen = 7;
+    gate.accepted_gen = 0;
+    context.snapshot = &snap;
+    context.caps = &caps;
+    context.now_ms = 1500;
+    context.session = PS_INTENT_CONTROL;
+}
+
+static ps_err_t check_intent(ps_command_intent intent) {
+    intent.snapshot_gen = 7;
+    return ps_intent_validate(&intent, &context, &gate);
+}
+
+static void test_valid_kinds(void) {
+    ps_command_intent intent;
+    setup();
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 3000)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_jog('Z', -1.5f, 600)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_motors_off()) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_BED, 60.0f)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_CHAMBER, 40.0f)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_preheat(0)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_cooldown()) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_fan(0, 100)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_light(0, 50)) == PS_OK);
+    intent = ps_intent_print_start("benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_estop(PS_ESTOP_PROMPT);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    snap.state = PS_PRINT_PRINTING;
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_PAUSE)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_tune_speed(100)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_tune_flow(100)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_zoffset(0.01f)) == PS_OK);
+    intent = ps_intent_print(PS_INTENT_PRINT_CANCEL);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_motors_off();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    snap.state = PS_PRINT_PAUSED;
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_RESUME)) == PS_OK);
+    PS_CHECK(gate.accepted_gen == 7);
+}
+
+static void test_session_and_freshness(void) {
+    setup();
+    context.session = PS_INTENT_READ_ONLY;
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_ERR_READ_ONLY);
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_HARD)) == PS_ERR_READ_ONLY);
+    context.session = PS_INTENT_OFFLINE;
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_ERR_IO);
+    setup();
+    context.now_ms = 3001;
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_ERR_STALE);
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_HARD)) == PS_OK);
+    setup();
+    context.now_ms = 9000;
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_PROMPT)) == PS_ERR_CONFIRM_REQUIRED);
+}
+
+static void test_generation(void) {
+    ps_command_intent intent = ps_intent_home(PS_HOME_ALL);
+    setup();
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_INVALID);
+    intent.snapshot_gen = 6;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_STALE);
+    intent.snapshot_gen = 8;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_STALE);
+    intent.snapshot_gen = 7;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_OK);
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_OK);
+    gate.accepted_gen = 8;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_STALE);
+    setup();
+    context.caps = NULL;
+    PS_CHECK(check_intent(ps_intent_fan(0, 50)) == PS_ERR_UNSUPPORTED);
+}
+
+static void test_capabilities(void) {
+    setup();
+    caps.flags = PS_CAP_GCODE_MOVE | PS_CAP_EXTRUDER | PS_CAP_HEATER_BED;
+    PS_CHECK(check_intent(ps_intent_fan(0, 50)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_light(0, 50)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_CHAMBER, 40.0f)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_PAUSE)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_OK);
+}
+
+static void test_bounds(void) {
+    ps_command_intent intent;
+    setup();
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_TOOLHEAD, 301.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_BED, 121.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_CHAMBER, 71.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_heater(PS_HEATER_TOOLHEAD, -1.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_fan(0, 101)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_light(3, 50)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_tune_speed(0)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_zoffset(6.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_jog('X', 101.0f, 3000)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 0)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_jog('A', 10.0f, 3000)) == PS_ERR_INVALID);
+    snap.homed_axes = 0;
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 3000)) == PS_ERR_INVALID);
+    snap.homed_axes = 0x01u;
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 3000)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_jog('Z', 10.0f, 3000)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_OK);
+    snap.hotend.current_c = 20.0f;
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_extrude(0, -5.0f, 5.0f)) == PS_OK);
+    snap.hotend.current_c = 220.0f;
+    PS_CHECK(check_intent(ps_intent_extrude(0, 0.0f, 5.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 0.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 0.05f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_extrude(1, 5.0f, 5.0f)) == PS_ERR_UNSUPPORTED);
+    snap.state = PS_PRINT_PRINTING;
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 3000)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_ERR_INVALID);
+    snap.state = PS_PRINT_PAUSED;
+    PS_CHECK(check_intent(ps_intent_jog('X', 10.0f, 3000)) == PS_OK);
+    intent = ps_intent_estop(PS_ESTOP_HARD);
+    intent.confirmed = true;
+    intent.data.estop.mode = (ps_estop_mode)99;
+    PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
+}
+
+static void test_filenames(void) {
+    char name[140];
+    setup();
+    PS_CHECK(check_intent(ps_intent_print_start("../secret.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("sub/benchy.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("sub\\benchy.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("bad\tname.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("a\"b.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    memset(name, 'a', sizeof(name) - 1);
+    name[sizeof(name) - 1] = '\0';
+    PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_INVALID);
+    name[PS_FILENAME_MAX - 1] = '\0';
+    PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_CONFIRM_REQUIRED);
+}
+
+static void test_confirmation(void) {
+    ps_command_intent intent;
+    setup();
+    PS_CHECK(check_intent(ps_intent_print_start("benchy.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_print_start("benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_CANCEL)) == PS_ERR_INVALID);
+    snap.state = PS_PRINT_PRINTING;
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_CANCEL)) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(check_intent(ps_intent_motors_off()) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_PROMPT)) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_SAFE)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_estop(PS_ESTOP_HARD)) == PS_OK);
+    PS_CHECK(!ps_intent_needs_confirm(&(ps_command_intent){0}, PS_PRINT_PRINTING));
+}
+
+static void test_print_state(void) {
+    setup();
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_PAUSE)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_RESUME)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_tune_speed(100)) == PS_ERR_INVALID);
+    snap.state = PS_PRINT_PAUSED;
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_PAUSE)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print(PS_INTENT_PRINT_RESUME)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_print_start("other.gcode")) == PS_ERR_INVALID);
+}
+
+static void expect_text(ps_command_intent intent, ps_cmd_method method, const char *params) {
+    ps_cmd_method got = PS_CMD_GCODE_SCRIPT;
+    char buffer[PS_CMD_PARAMS_MAX];
+    size_t length = 0;
+    PS_CHECK(ps_cmd_encode(&intent, &caps, &got, buffer, sizeof(buffer), &length) == PS_OK);
+    PS_CHECK(got == method);
+    PS_CHECK(strcmp(buffer, params) == 0);
+    PS_CHECK(length == strlen(params));
+}
+
+static void test_encoding(void) {
+    setup();
+    expect_text(ps_intent_home(PS_HOME_ALL), PS_CMD_GCODE_SCRIPT, "{\"script\":\"G28\"}");
+    expect_text(ps_intent_home(PS_HOME_XY), PS_CMD_GCODE_SCRIPT, "{\"script\":\"G28 X Y\"}");
+    expect_text(ps_intent_jog('X', 10.0f, 3000), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SAVE_GCODE_STATE NAME=picoscreen\\nG91\\nG1 X10.000 F3000\\n"
+                "RESTORE_GCODE_STATE NAME=picoscreen\"}");
+    expect_text(ps_intent_motors_off(), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M84\"}");
+    expect_text(ps_intent_extrude(0, 5.0f, 5.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SAVE_GCODE_STATE NAME=picoscreen\\nM83\\nG1 E5.000 F300\\n"
+                "RESTORE_GCODE_STATE NAME=picoscreen\"}");
+    expect_text(ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"M104 S200.0\"}");
+    expect_text(ps_intent_heater(PS_HEATER_BED, 60.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"M140 S60.0\"}");
+    expect_text(ps_intent_heater(PS_HEATER_CHAMBER, 40.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"M141 S40.0\"}");
+    expect_text(ps_intent_preheat(0), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"M104 S205.0\\nM140 S60.0\"}");
+    expect_text(ps_intent_cooldown(), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"M104 S0\\nM140 S0\\nM141 S0\"}");
+    expect_text(ps_intent_fan(0, 100), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M106 P0 S255\"}");
+    expect_text(ps_intent_fan(1, 50), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M106 P1 S128\"}");
+    expect_text(ps_intent_light(0, 50), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SET_LED LED=light0 WHITE=0.50\"}");
+    expect_text(ps_intent_tune_speed(110), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M220 S110\"}");
+    expect_text(ps_intent_tune_flow(95), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M221 S95\"}");
+    expect_text(ps_intent_zoffset(-0.02f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SET_GCODE_OFFSET Z_ADJUST=-0.020 MOVE=1\"}");
+    expect_text(ps_intent_print_start("benchy.gcode"), PS_CMD_PRINT_START,
+                "{\"filename\":\"benchy.gcode\"}");
+    expect_text(ps_intent_print_start("a\"b.gcode"), PS_CMD_PRINT_START,
+                "{\"filename\":\"a\\\"b.gcode\"}");
+    expect_text(ps_intent_print(PS_INTENT_PRINT_PAUSE), PS_CMD_PRINT_PAUSE, "{}");
+    expect_text(ps_intent_print(PS_INTENT_PRINT_RESUME), PS_CMD_PRINT_RESUME, "{}");
+    expect_text(ps_intent_print(PS_INTENT_PRINT_CANCEL), PS_CMD_PRINT_CANCEL, "{}");
+    expect_text(ps_intent_estop(PS_ESTOP_PROMPT), PS_CMD_EMERGENCY_STOP, "{}");
+    expect_text(ps_intent_estop(PS_ESTOP_HARD), PS_CMD_EMERGENCY_STOP, "{}");
+    expect_text(ps_intent_estop(PS_ESTOP_SAFE), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M112\"}");
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_GCODE_SCRIPT), "printer.gcode.script") == 0);
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_PRINT_CANCEL), "printer.print.cancel") == 0);
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_EMERGENCY_STOP), "printer.emergency_stop") == 0);
+    PS_CHECK(strcmp(ps_intent_kind_name(PS_INTENT_ESTOP), "estop") == 0);
+    PS_CHECK(ps_intent_preset(0) != NULL && ps_intent_preset(9) == NULL);
+    PS_CHECK(ps_intent_preset_index("PETG") == 1);
+    PS_CHECK(ps_intent_preset_index("nope") == -1);
+}
+
+int main(void) {
+    test_valid_kinds();
+    test_session_and_freshness();
+    test_generation();
+    test_capabilities();
+    test_bounds();
+    test_filenames();
+    test_confirmation();
+    test_print_state();
+    test_encoding();
+    return ps_test_report("intent");
+}

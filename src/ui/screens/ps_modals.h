@@ -11,6 +11,7 @@
 #include "ui/ps_ui.h"
 
 void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title, int initial);
+void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx);

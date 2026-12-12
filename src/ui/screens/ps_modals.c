@@ -17,13 +17,16 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_shell.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
-static void applied_float(float value, void *user_data) {
-    (void)user_data;
-    char msg[64];
-    snprintf(msg, sizeof(msg), "Target set to %d C (preview only)", (int)(value + 0.5f));
-    ps_shell_banner(msg, false);
+static uint8_t s_preheat_preset;
+static lv_obj_t *s_fan_sliders[PS_UI_FANS_MAX];
+static uint8_t s_fan_sliders_count;
+
+static void temp_applied(float value, void *user_data) {
+    ps_heater_target target = (ps_heater_target)(uintptr_t)user_data;
+    (void)ps_ui_intent_submit(ps_intent_heater(target, value));
 }
 
 void ps_toast(lv_obj_t *parent, const char *text) {
@@ -31,9 +34,15 @@ void ps_toast(lv_obj_t *parent, const char *text) {
 }
 
 void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title, int initial) {
+    ps_heater_target target = PS_HEATER_TOOLHEAD;
     (void)ctx;
+    if (title != NULL && strcmp(title, "Bed") == 0) {
+        target = PS_HEATER_BED;
+    } else if (title != NULL && strstr(title, "hamber") != NULL) {
+        target = PS_HEATER_CHAMBER;
+    }
     lv_obj_t *dialog = m3e_temp_dialog_create(parent, title ? title : "Temperature", (float)initial,
-                                              applied_float, NULL);
+                                              temp_applied, (void *)(uintptr_t)target);
     m3e_temp_dialog_set_value(dialog, (float)initial);
 }
 
@@ -41,31 +50,34 @@ static void close_modal(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
 }
 
+static void preheat_chip(lv_event_t *e) {
+    s_preheat_preset = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+}
+
 static void preheat_apply(lv_event_t *e) {
     (void)e;
-    ps_shell_banner("Preheat queued: PLA preset (preview only)", false);
+    (void)ps_ui_intent_submit(ps_intent_preheat(s_preheat_preset));
 }
 
 void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *dialog = m3e_modal_create(parent, "Preheat");
     lv_obj_t *body = m3e_modal_body(dialog);
     (void)ctx;
+    s_preheat_preset = 0;
     lv_obj_t *caption = ps_ui_caption(body, "MATERIAL PRESET", M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(caption, LV_PCT(100));
     lv_obj_t *chips = m3e_chip_bar_create(body);
     lv_obj_set_width(chips, LV_PCT(100));
-    m3e_chip_bar_add(chips, "PLA 205/60", true, NULL, NULL);
-    m3e_chip_bar_add(chips, "PETG 240/80", false, NULL, NULL);
-    m3e_chip_bar_add(chips, "ABS 260/100", false, NULL, NULL);
+    m3e_chip_bar_add(chips, "PLA 205/60", true, preheat_chip, (void *)(uintptr_t)0);
+    m3e_chip_bar_add(chips, "PETG 240/80", false, preheat_chip, (void *)(uintptr_t)1);
+    m3e_chip_bar_add(chips, "ABS 260/100", false, preheat_chip, (void *)(uintptr_t)2);
+    m3e_chip_bar_add(chips, "TPU 230/50", false, preheat_chip, (void *)(uintptr_t)3);
 
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_t *hot = ps_ui_chip(row, "Hotend 205 C", M3E_ROLE_SECONDARY_CONTAINER,
+    lv_obj_t *hot = ps_ui_chip(row, "Toolhead + bed", M3E_ROLE_SECONDARY_CONTAINER,
                                M3E_ROLE_ON_SECONDARY_CONTAINER);
-    lv_obj_t *bed =
-        ps_ui_chip(row, "Bed 60 C", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
     (void)hot;
-    (void)bed;
 
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
@@ -73,6 +85,11 @@ void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(apply, preheat_apply, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
+}
+
+static void light_apply(lv_event_t *e) {
+    lv_obj_t *slider = lv_event_get_user_data(e);
+    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_value(slider)));
 }
 
 void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -83,18 +100,19 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(state, LV_PCT(100));
     lv_obj_t *caption = ps_ui_caption(body, "BRIGHTNESS", M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(caption, LV_PCT(100));
-    lv_obj_t *slider = m3e_slider_create(body, 0, 100, 80);
+    lv_obj_t *slider = m3e_slider_create(body, 0, 100, ctx->model->light_on ? 80 : 0);
     lv_obj_set_width(slider, LV_PCT(100));
 
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_t *cancel = m3e_button_create(footer, "Close", M3E_BUTTON_TEXT);
     lv_obj_t *apply =
-        m3e_button_create(footer, ctx->model->light_on ? "Turn Off" : "Turn On", M3E_BUTTON_TONAL);
+        m3e_button_create(footer, ctx->model->light_on ? "Set" : "Turn On", M3E_BUTTON_TONAL);
     lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(apply, light_apply, LV_EVENT_CLICKED, slider);
     lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
 }
 
-static void fan_slider(lv_obj_t *body, const char *label, int32_t value) {
+static lv_obj_t *fan_slider(lv_obj_t *body, const char *label, int32_t value) {
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -106,19 +124,103 @@ static void fan_slider(lv_obj_t *body, const char *label, int32_t value) {
     (void)pct;
     lv_obj_t *slider = m3e_slider_create(body, 0, 100, value);
     lv_obj_set_width(slider, LV_PCT(100));
+    return slider;
+}
+
+static void fans_apply(lv_event_t *e) {
+    uint8_t index;
+    (void)e;
+    for (index = 0; index < s_fan_sliders_count; index++) {
+        (void)ps_ui_intent_submit(
+            ps_intent_fan(index, (uint8_t)m3e_slider_get_value(s_fan_sliders[index])));
+    }
 }
 
 void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *dialog = m3e_modal_create(parent, "Fans");
     lv_obj_t *body = m3e_modal_body(dialog);
-    fan_slider(body, "Part cooling", ctx->model->fans[0]);
-    fan_slider(body, "Hotend fan", ctx->model->fan_count > 1 ? ctx->model->fans[1] : 100);
-    fan_slider(body, "Controller", ctx->model->fan_count > 2 ? ctx->model->fans[2] : 60);
+    uint8_t active_fans = ctx->model->fan_count;
+    s_fan_sliders_count = 0;
+    s_fan_sliders[0] = fan_slider(body, "Part cooling", ctx->model->fans[0]);
+    s_fan_sliders[1] =
+        fan_slider(body, "Hotend fan", ctx->model->fan_count > 1 ? ctx->model->fans[1] : 100);
+    s_fan_sliders[2] =
+        fan_slider(body, "Controller", ctx->model->fan_count > 2 ? ctx->model->fans[2] : 60);
+    if (active_fans == 0 || active_fans > PS_UI_FANS_MAX) {
+        active_fans = 1;
+    }
+    s_fan_sliders_count = active_fans;
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_t *cancel = m3e_button_create(footer, "Close", M3E_BUTTON_TEXT);
     lv_obj_t *apply = m3e_button_create(footer, "Apply", M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(apply, fans_apply, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
+}
+
+static void motion_jog(lv_event_t *e) {
+    uintptr_t code = (uintptr_t)lv_event_get_user_data(e);
+    char axis = (char)('X' + (int)(code >> 1));
+    float delta = (code & 1u) != 0 ? 10.0f : -10.0f;
+    uint32_t feedrate = axis == 'Z' ? 600u : 3000u;
+    (void)ps_ui_intent_submit(ps_intent_jog(axis, delta, feedrate));
+}
+
+static void motion_home(lv_event_t *e) {
+    (void)ps_ui_intent_submit(ps_intent_home((ps_home_axes)(uintptr_t)lv_event_get_user_data(e)));
+}
+
+static void motion_extrude(lv_event_t *e) {
+    (void)ps_ui_intent_submit(
+        ps_intent_extrude(0, (float)(intptr_t)lv_event_get_user_data(e), 5.0f));
+}
+
+static void motion_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, uintptr_t code) {
+    lv_obj_t *button = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
+    ps_ui_dense(button);
+    lv_obj_set_flex_grow(button, 1);
+    lv_obj_set_height(button, 44);
+    lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, (void *)code);
+}
+
+void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    static const char AXES[] = "XYZ";
+    lv_obj_t *dialog = m3e_modal_create(parent, "Move / Extrude");
+    lv_obj_t *body = m3e_modal_body(dialog);
+    int axis;
+    (void)ctx;
+    lv_obj_t *home_caption = ps_ui_caption(body, "HOME", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(home_caption, LV_PCT(100));
+    lv_obj_t *home_row = ps_ui_row(body);
+    lv_obj_set_width(home_row, LV_PCT(100));
+    motion_button(home_row, "X", motion_home, (uintptr_t)PS_HOME_X);
+    motion_button(home_row, "Y", motion_home, (uintptr_t)PS_HOME_Y);
+    motion_button(home_row, "Z", motion_home, (uintptr_t)PS_HOME_Z);
+    motion_button(home_row, "All", motion_home, (uintptr_t)PS_HOME_ALL);
+
+    lv_obj_t *jog_caption = ps_ui_caption(body, "JOG 10 MM", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(jog_caption, LV_PCT(100));
+    for (axis = 0; axis < 3; axis++) {
+        char label[4];
+        lv_obj_t *row = ps_ui_row(body);
+        lv_obj_set_width(row, LV_PCT(100));
+        snprintf(label, sizeof(label), "%c", AXES[axis]);
+        lv_obj_t *name = ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_set_width(name, 32);
+        motion_button(row, "-", motion_jog, (uintptr_t)(axis << 1));
+        motion_button(row, "+", motion_jog, (uintptr_t)((axis << 1) | 1));
+    }
+
+    lv_obj_t *extrude_caption = ps_ui_caption(body, "EXTRUDER", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(extrude_caption, LV_PCT(100));
+    lv_obj_t *extrude_row = ps_ui_row(body);
+    lv_obj_set_width(extrude_row, LV_PCT(100));
+    motion_button(extrude_row, "Extrude 10", motion_extrude, (uintptr_t)10);
+    motion_button(extrude_row, "Retract 10", motion_extrude, (uintptr_t)-10);
+
+    lv_obj_t *footer = m3e_modal_footer(dialog);
+    lv_obj_t *close = m3e_button_create(footer, "Close", M3E_BUTTON_TONAL);
+    lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
 }
 
 void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {

@@ -20,7 +20,11 @@ typedef enum ps_err {
     PS_ERR_AUTH = 8,
     PS_ERR_HTTP = 9,
     PS_ERR_STALE = 10,
-    PS_ERR_INCOMPLETE = 11
+    PS_ERR_INCOMPLETE = 11,
+    PS_ERR_READ_ONLY = 12,
+    PS_ERR_CONFIRM_REQUIRED = 13,
+    PS_ERR_UNCERTAIN = 14,
+    PS_ERR_BUSY = 15
 } ps_err_t;
 
 const char *ps_err_name(ps_err_t err);

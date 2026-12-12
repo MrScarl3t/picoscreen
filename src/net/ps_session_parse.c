@@ -170,6 +170,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
         if (yyjson_obj_get(status, "webhooks") == NULL) {
             session->status.klippy_ready = true;
         }
+        session->generation++;
         session->state = PS_SESSION_LIVE;
         session->status.state = PS_SESSION_LIVE;
         session->status.connected = true;
@@ -188,7 +189,7 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     yyjson_val *root;
     yyjson_val *id;
     yyjson_val *method;
-    ps_err_t error;
+    ps_err_t error = PS_OK;
     if (session == NULL || data == NULL || length == 0 || length > PS_WS_MAX_MESSAGE) {
         return PS_ERR_PROTOCOL;
     }
@@ -206,7 +207,12 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     id = yyjson_obj_get(root, "id");
     method = yyjson_obj_get(root, "method");
     if (yyjson_is_int(id)) {
-        if ((uint32_t)yyjson_get_int(id) == session->pending_id) {
+        uint32_t reply_id = (uint32_t)yyjson_get_int(id);
+        if (ps_session_cmd_handle_result(session, reply_id, root)) {
+            ps_json_release(&document);
+            return PS_OK;
+        }
+        if (reply_id == session->pending_id) {
             error = handle_result(session, root, data, length, now);
         }
     } else if (yyjson_is_str(method)) {
@@ -240,25 +246,6 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     }
     ps_json_release(&document);
     return error;
-}
-
-const char *ps_session_state_name(ps_session_state state) {
-    switch (state) {
-    case PS_SESSION_DISCONNECTED:
-        return "disconnected";
-    case PS_SESSION_CONNECTING:
-        return "connecting";
-    case PS_SESSION_DISCOVERING:
-        return "discovering";
-    case PS_SESSION_SUBSCRIBING:
-        return "subscribing";
-    case PS_SESSION_LIVE:
-        return "live";
-    case PS_SESSION_BACKOFF:
-        return "backoff";
-    default:
-        return "unknown";
-    }
 }
 
 bool ps_session_update_staleness(ps_session *session, int64_t now) {

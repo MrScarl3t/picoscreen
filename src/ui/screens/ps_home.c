@@ -16,14 +16,14 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
 void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
 static void move_pressed(lv_event_t *e) {
-    (void)e;
-    ps_shell_banner("Move/Home controls become available with typed intents in M4", false);
+    ps_modal_motion(ps_ui_layer(), lv_event_get_user_data(e));
 }
 
 static void preheat_pressed(lv_event_t *e) {
@@ -56,7 +56,7 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_height(preheat, ps_breakpoint_compact(ctx->bp) ? 34 : 50);
     ps_ui_button_fit(move);
     ps_ui_button_fit(preheat);
-    lv_obj_add_event_cb(move, move_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(move, move_pressed, LV_EVENT_CLICKED, (void *)ctx);
     lv_obj_add_event_cb(preheat, preheat_pressed, LV_EVENT_CLICKED, (void *)ctx);
 
     if ((ctx->model->caps.flags & PS_CAP_CAMERA) && !ps_breakpoint_compact(ctx->bp)) {
@@ -70,10 +70,14 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 static void start_next_pressed(lv_event_t *e) {
-    (void)e;
-    ps_modal_confirm(ps_ui_layer(), "Start next print?",
-                     "Queue entry PicoScreen_Benchy.gcode will start after the current job.",
-                     "Start");
+    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
+    const char *name =
+        ctx->model->file_count > 0 ? ctx->model->files[0].name : ctx->model->snap.filename;
+    if (name[0] == '\0') {
+        ps_shell_banner("No file selected to print", true);
+        return;
+    }
+    (void)ps_ui_intent_submit(ps_intent_print_start(name));
 }
 
 static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -118,7 +122,7 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_dense(next);
     lv_obj_set_height(queue, 44);
     lv_obj_set_height(next, 44);
-    lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
 
 static lv_obj_t *temp_chip(lv_obj_t *parent, lv_subject_t *subject, const char *fmt) {
@@ -214,7 +218,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
             ps_ui_dense(queue);
             ps_ui_dense(next);
-            lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, NULL);
+            lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
         }
         return root;
     }
