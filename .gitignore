@@ -1,0 +1,27 @@
+# Build output
+target/
+dist/
+build/
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*id_rsa*
+*id_ed25519*
+
+# OpenCode runtime (plugin installs, local state)
+.opencode/node_modules/
+.opencode/package.json
+.opencode/package-lock.json
+.opencode/bun.lock
+.opencode/state/
+
+# OS and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
