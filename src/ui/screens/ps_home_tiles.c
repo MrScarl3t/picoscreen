@@ -33,7 +33,12 @@ typedef struct {
 static ps_tile tile_create(lv_obj_t *parent, const char *caption, const ps_tile_style *style) {
     ps_tile t = {0};
     t.card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(t.card.card, LV_PCT(style->width_pct));
+    if (style->width_pct == 0) {
+        lv_obj_set_width(t.card.card, 0);
+        lv_obj_set_flex_grow(t.card.card, 1);
+    } else {
+        lv_obj_set_width(t.card.card, LV_PCT(style->width_pct));
+    }
     if (style->height_px > 0)
         lv_obj_set_height(t.card.card, style->height_px);
     else
@@ -153,37 +158,30 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         }
     }
 
-    if (compact) {
-        ps_tile_style style = {23, 0, 44, 2};
-        for (uint8_t row = 0; row < 2; row++) {
-            lv_obj_t *line = ps_ui_row(parent);
-            lv_obj_set_width(line, LV_PCT(100));
-            lv_obj_set_height(line, 44);
-            ps_ui_pad(line, 0, 0, 6);
-            for (uint8_t c = 0; c < 4; c++) {
-                uint8_t idx = (uint8_t)(row * 4 + c);
-                if (idx >= count)
-                    break;
-                ps_tile t = tile_create(line, tile_title(active[idx]->id), &style);
-                tile_fill(t, active[idx]->id, ctx);
-            }
-        }
-        return;
-    }
+    uint8_t cols = wide ? 4 : 2;
+    uint8_t rows = (uint8_t)((count + cols - 1) / cols);
+    uint8_t max_rows = compact ? 2 : (uint8_t)(wide ? 2 : 4);
+    if (rows > max_rows)
+        rows = max_rows;
 
-    ps_tile_style style = {wide ? 23 : 47, wide ? 46 : 24, 0, wide ? 10 : 8};
-    lv_obj_t *grid = lv_obj_create(parent);
-    lv_obj_set_scrollable(grid, false);
+    lv_obj_t *grid = ps_ui_col(parent);
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_transparent(grid);
-    ps_ui_pad(grid, 0, m3e_space(2), m3e_space(2));
+    ps_ui_pad(grid, 0, compact ? 6 : m3e_space(2), 0);
 
-    for (uint8_t i = 0; i < count; i++) {
-        ps_tile t = tile_create(grid, tile_title(active[i]->id), &style);
-        tile_fill(t, active[i]->id, ctx);
-        (void)t;
+    ps_tile_style style = {0, 100, 0, compact ? 2 : (wide ? 10 : 8)};
+    uint8_t index = 0;
+    for (uint8_t r = 0; r < rows; r++) {
+        lv_obj_t *line = ps_ui_row(grid);
+        lv_obj_set_width(line, LV_PCT(100));
+        if (compact)
+            lv_obj_set_height(line, 48);
+        else
+            lv_obj_set_height(line, wide ? LV_PCT(46) : LV_PCT(22));
+        ps_ui_pad(line, 0, 0, m3e_space(2));
+        for (uint8_t c = 0; c < cols && index < count; c++, index++) {
+            ps_tile t = tile_create(line, tile_title(active[index]->id), &style);
+            tile_fill(t, active[index]->id, ctx);
+        }
     }
 }

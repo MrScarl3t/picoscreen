@@ -56,7 +56,7 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(preheat, preheat_pressed, LV_EVENT_CLICKED, (void *)ctx);
 
     if ((ctx->model->caps.flags & PS_CAP_CAMERA) && !ps_breakpoint_compact(ctx->bp)) {
-        lv_obj_t *camera = m3e_button_create(card.footer, "Camera", M3E_BUTTON_OUTLINED);
+        lv_obj_t *camera = m3e_button_create(card.footer, "Camera", M3E_BUTTON_TONAL);
         lv_obj_set_width(camera, LV_PCT(100));
         lv_obj_add_event_cb(camera, camera_pressed, LV_EVENT_CLICKED, NULL);
     }
@@ -103,7 +103,7 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *queue = m3e_button_create(row, "Queue", M3E_BUTTON_OUTLINED);
+    lv_obj_t *queue = m3e_button_create(row, "Queue", M3E_BUTTON_TONAL);
     lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
     lv_obj_set_flex_grow(queue, 1);
     lv_obj_set_flex_grow(next, 1);

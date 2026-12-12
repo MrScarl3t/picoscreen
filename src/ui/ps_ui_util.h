@@ -47,6 +47,12 @@ lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_rol
 
 /* Forces a label to a single clipped line with centered alignment. */
 void ps_ui_text_center(lv_obj_t *obj);
+
+/* Applies token colours, 48 px height, and placeholder contrast to a textarea. */
+void ps_ui_input_style(lv_obj_t *textarea);
+
+/* Small square button for steppers: clears the 64 px minimum and horizontal padding. */
+void ps_ui_compact_button(lv_obj_t *button, int32_t size);
 void ps_ui_single_line(lv_obj_t *label);
 
 /* Pill chip label with token colours (no click behaviour). */

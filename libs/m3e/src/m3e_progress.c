@@ -30,7 +30,7 @@ lv_obj_t *m3e_ring_create(lv_obj_t *parent, int32_t size) {
     lv_obj_set_style_arc_width(arc, 10, LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_OUTLINE_VARIANT), LV_PART_MAIN);
     lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_PRIMARY), LV_PART_INDICATOR);
     lv_arc_set_rotation(arc, 0);
     lv_arc_set_bg_angles(arc, 0, 359);

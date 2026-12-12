@@ -107,19 +107,21 @@ static void cancel_pressed(lv_event_t *e) {
                      "The current job will stop and cannot be resumed.", "Cancel print");
 }
 
-static void control_row(lv_obj_t *parent, const char *label, lv_subject_t *subject) {
+static void control_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
+                        const char *fmt) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    ps_ui_pad(row, 0, 0, 4);
+    lv_obj_t *text = ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(text, LV_PCT(30));
+    lv_label_set_long_mode(text, LV_LABEL_LONG_CLIP);
     lv_obj_t *minus = m3e_button_create(row, "-", M3E_BUTTON_OUTLINED);
-    lv_obj_set_size(minus, 40, 40);
-    lv_obj_t *value = ps_ui_bind_int(row, subject, "%d%%", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    ps_ui_compact_button(minus, 44);
+    lv_obj_t *value = ps_ui_bind_int(row, subject, fmt, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(value, 56);
     ps_ui_text_center(value);
     lv_obj_t *plus = m3e_button_create(row, "+", M3E_BUTTON_OUTLINED);
-    lv_obj_set_size(plus, 40, 40);
+    ps_ui_compact_button(plus, 44);
     lv_obj_add_event_cb(minus, view_toggle, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(plus, view_toggle, LV_EVENT_CLICKED, NULL);
 }
@@ -182,25 +184,36 @@ static lv_obj_t *active_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *chips = ps_ui_row(temps.body);
     lv_obj_set_width(chips, LV_PCT(100));
     ps_ui_pad(chips, 0, 0, m3e_space(1));
-    temp_chip(chips, ps_subj_hotend, "N %d");
+    temp_chip(chips, ps_subj_hotend, "Nozzle %d");
     temp_chip(chips, ps_subj_bed, "Bed %d");
-    if (ctx->model->caps.flags & PS_CAP_CHAMBER)
+    if (ctx->bp == PS_BP_LARGE)
         temp_chip(chips, ps_subj_chamber, "Chm %d");
 
     ps_card_parts ctrl = ps_ui_card(side, "Live Tune", M3E_CARD_STANDARD);
     lv_obj_set_width(ctrl.card, LV_PCT(100));
     lv_obj_set_flex_grow(ctrl.card, 1);
     ps_ui_card_fill(&ctrl);
-    control_row(ctrl.body, "Speed", ps_subj_speed);
-    control_row(ctrl.body, "Flow", ps_subj_flow);
+    ps_ui_pad(ctrl.body, 0, 6, 0);
+    control_row(ctrl.body, "Speed", ps_subj_speed, "%d%%");
+    control_row(ctrl.body, "Flow", ps_subj_flow, "%d%%");
     lv_obj_t *zrow = ps_ui_row(ctrl.body);
     lv_obj_set_width(zrow, LV_PCT(100));
-    ps_ui_label(zrow, "Z-Offset", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    ps_ui_pad(zrow, 0, 0, 4);
+    lv_obj_t *zlabel = ps_ui_label(zrow, "Z-Offset", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(zlabel, LV_PCT(30));
+    lv_label_set_long_mode(zlabel, LV_LABEL_LONG_CLIP);
+    lv_obj_t *zminus = m3e_button_create(zrow, "-", M3E_BUTTON_OUTLINED);
+    ps_ui_compact_button(zminus, 44);
     lv_obj_t *zval = ps_ui_bind_str(zrow, ps_subj_zoffset, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    (void)zval;
+    lv_obj_set_width(zval, 56);
+    ps_ui_text_center(zval);
+    lv_obj_t *zplus = m3e_button_create(zrow, "+", M3E_BUTTON_OUTLINED);
+    ps_ui_compact_button(zplus, 44);
+    lv_obj_add_event_cb(zminus, view_toggle, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(zplus, view_toggle, LV_EVENT_CLICKED, NULL);
     lv_obj_t *tail = ps_ui_row(ctrl.footer);
     lv_obj_set_width(tail, LV_PCT(100));
-    lv_obj_t *exclude = m3e_button_create(tail, "Exclude", M3E_BUTTON_OUTLINED);
+    lv_obj_t *exclude = m3e_button_create(tail, "Exclude", M3E_BUTTON_TONAL);
     lv_obj_t *lock = m3e_button_create(tail, "Lock", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(exclude, 1);
     lv_obj_set_flex_grow(lock, 1);

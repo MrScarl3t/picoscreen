@@ -97,7 +97,7 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_textarea_set_one_line(input, true);
     lv_textarea_set_placeholder_text(input, "Send G-code (e.g. G28, M105)");
     lv_obj_set_flex_grow(input, 1);
-    lv_obj_set_height(input, 48);
+    ps_ui_input_style(input);
     lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_FILLED);
     lv_obj_set_size(send, 88, 48);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
