@@ -73,7 +73,7 @@ app  -> ui   -> m3e
 app  -> ui   -> core
 app  -> net  -> core
 app  -> hal  -> core
-tools/probe -> net
+src/probe -> net
 ```
 
 | Module | Responsibility |
@@ -84,7 +84,7 @@ tools/probe -> net
 | `src/ui` | Screens and app widgets composed from `m3e` primitives, layout rendering, `lv_subject` bindings. |
 | `libs/m3e` | Standalone Material 3 Expressive component library. Zero Moonraker/printer dependency; own SDL2 gallery and headless RGB565 snapshots. |
 | `src/app` | Tier/module selection, configuration, single `poll()` owner, bounded snapshot/intent queues, simulator wiring. |
-| `tools/probe` | Read-only CLI diagnostics; no mutating endpoints. |
+| `src/probe` | Read-only CLI diagnostics; no mutating endpoints. M1. |
 
 The network owner publishes immutable `PrinterSnapshot` values; `ui` renders
 the latest snapshot and emits `Intent`; `core` validates each intent against
@@ -217,7 +217,7 @@ Deliverables:
   connect/read/write/overall deadlines, bounded responses, `server_info()` and
   `query_objects()`. Streaming `jsmn`/`yyjson` parsing into fixed structs; no
   async/network framework and no TLS in local-only tiers.
-- `tools/probe`: URL from argv or `PICOSCREEN_MOONRAKER_URL`, loopback default,
+- `src/probe`: URL from argv or `PICOSCREEN_MOONRAKER_URL`, loopback default,
   read-only requests only, sanitized output.
 - Deterministic fixtures and POSIX loopback tests for status, malformed and
   chunked responses, fragmentation, disconnects, and timeouts.

@@ -22,8 +22,9 @@ keywords:
 
 # WSL build rules
 
-Status: no `CMakeLists.txt` in repo yet. Verify targets, options, and toolchain
-files before using any command below.
+Status: M1 implemented. `CMakeLists.txt`, `cmake/toolchains/*.cmake`, core,
+config, net, probe, and host tests are present. Verify targets and options
+before changing commands.
 
 ## Path translation
 - Windows: `C:\Users\Thijs\Documents\Projects\opencode\picoscreen`
@@ -41,7 +42,8 @@ Never place CMake build trees or compiler caches on `/mnt/c`.
 - Configure: `cmake -S . -B "$HOME/.cache/picoscreen-build/eco" -G Ninja -DPS_TIER=eco -DPS_BUILD_TESTS=ON`
 - Build: `cmake --build "$HOME/.cache/picoscreen-build/eco" --parallel`
 - Test: `ctest --test-dir "$HOME/.cache/picoscreen-build/eco" --output-on-failure`
-- Format check: `clang-format --dry-run --Werror $(git ls-files '*.c' '*.h' '*.cpp')`
+- Format check: `find src tests -type f \( -name '*.c' -o -name '*.h' \) -print0 | xargs -0 -r clang-format --dry-run --Werror`
+  (untracked files count; vendored `third_party/yyjson` is excluded).
 - Simulator: add `-DPS_SIMULATOR=ON`; source
   `$HOME/.local/bin/picoscreen-sdl2-env` first so CMake finds SDL2.
 - Host SDL2 comes from split Ubuntu packages, so link simulator targets with

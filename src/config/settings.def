@@ -1,0 +1,61 @@
+/* X(id, key, type, default_string, min, max, section, legacy_alias) */
+#define PS_SETTINGS(X)                                                                             \
+    X(THEME_MODE, "theme_mode", PS_SETTING_INT, "0", 0, 2, "theme", "mode")                        \
+    X(SEED_COLOR, "seed_color", PS_SETTING_COLOR, "#6750A4", 0, 0, "theme", "")                    \
+    X(MOTION_LEVEL, "motion_level", PS_SETTING_INT, "2", 0, 2, "theme", "")                        \
+    X(MOTION_SPEED, "motion_speed", PS_SETTING_INT, "100", 50, 200, "theme", "")                   \
+    X(SHOW_GRAPH, "show_graph", PS_SETTING_BOOL, "true", 0, 0, "home", "")                         \
+    X(OVERVIEW_MODE, "overview_mode", PS_SETTING_INT, "0", 0, 3, "home", "")                       \
+    X(GRAPH_HISTORY_PTS, "graph_history_pts", PS_SETTING_INT, "60", 10, 600, "home", "")           \
+    X(LIGHT_COUNT, "light_count", PS_SETTING_INT, "2", 0, 8, "home", "")                           \
+    X(DISPLAY_ROTATE, "display_rotate", PS_SETTING_INT, "0", 0, 270, "ui", "")                     \
+    X(ANIMATIONS, "animations", PS_SETTING_BOOL, "true", 0, 0, "ui", "")                           \
+    X(PROFILE, "profile", PS_SETTING_INT, "0", 0, 3, "ui", "performance_profile")                  \
+    X(LOG_LEVEL, "log_level", PS_SETTING_INT, "1", 0, 4, "ui", "")                                 \
+    X(LANGUAGE, "language", PS_SETTING_STRING, "en", 0, 0, "ui", "")                               \
+    X(TOUCH_BEEP, "touch_beep", PS_SETTING_BOOL, "false", 0, 0, "ui", "")                          \
+    X(TOUCH_LOCK_HOLD_MS, "touch_lock_hold_ms", PS_SETTING_INT, "800", 100, 5000, "ui", "")        \
+    X(THUMBNAILS, "thumbnails", PS_SETTING_BOOL, "false", 0, 0, "features", "")                    \
+    X(BED_MESH_3D, "bed_mesh_3d", PS_SETTING_BOOL, "true", 0, 0, "features", "")                   \
+    X(SHAPER_GRAPH, "shaper_graph", PS_SETTING_BOOL, "true", 0, 0, "features", "")                 \
+    X(POLL_RATE_HZ, "poll_rate_hz", PS_SETTING_INT, "4", 1, 30, "features", "")                    \
+    X(LOW_POWER_POLL, "low_power_poll", PS_SETTING_BOOL, "true", 0, 0, "features", "")             \
+    X(GCODE_PREVIEW, "gcode_preview", PS_SETTING_BOOL, "false", 0, 0, "features", "")              \
+    X(HOST_STATS, "host_stats", PS_SETTING_BOOL, "true", 0, 0, "features", "")                     \
+    X(PRINT_HISTORY, "print_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")               \
+    X(JOB_QUEUE, "job_queue", PS_SETTING_BOOL, "false", 0, 0, "features", "")                      \
+    X(CONSOLE_HISTORY, "console_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")           \
+    X(SCREENSAVER, "screensaver", PS_SETTING_BOOL, "false", 0, 0, "features", "")                  \
+    X(CHANGED_ONLY, "changed_only", PS_SETTING_BOOL, "true", 0, 0, "performance", "")              \
+    X(CONSOLE_LIMIT, "console_limit", PS_SETTING_INT, "200", 0, 1000, "performance", "")           \
+    X(DEBUG_OVERLAY, "debug_overlay", PS_SETTING_BOOL, "false", 0, 0, "performance", "")           \
+    X(TOUCH_TARGETS, "touch_targets", PS_SETTING_BOOL, "true", 0, 0, "performance", "")            \
+    X(AUTO_RECONNECT, "auto_reconnect", PS_SETTING_BOOL, "true", 0, 0, "connection", "")           \
+    X(NETWORK_TIMEOUT, "network_timeout", PS_SETTING_INT, "5", 1, 120, "connection",               \
+      "retry_delay_s")                                                                             \
+    X(MOONRAKER_URL, "moonraker_url", PS_SETTING_STRING, "http://127.0.0.1:7125", 0, 0,             \
+      "connection", "")                                                                            \
+    X(BACKLIGHT, "backlight", PS_SETTING_INT, "100", 0, 100, "display", "")                        \
+    X(AUTO_SLEEP, "auto_sleep", PS_SETTING_INT, "600", 0, 3600, "display", "")                     \
+    X(SLEEP_DURING_PRINT, "sleep_during_print", PS_SETTING_BOOL, "false", 0, 0, "display", "")     \
+    X(AMBIENT_MODE, "ambient_mode", PS_SETTING_BOOL, "false", 0, 0, "display", "")                 \
+    X(AMBIENT_BRIGHTNESS, "ambient_brightness", PS_SETTING_INT, "30", 0, 100, "display", "")       \
+    X(AMBIENT_CONTENT, "ambient_content", PS_SETTING_BOOL, "false", 0, 0, "display", "")           \
+    X(AMBIENT_PIXEL_SHIFT, "ambient_pixel_shift", PS_SETTING_BOOL, "true", 0, 0, "display", "")    \
+    X(MACROS, "macros", PS_SETTING_STRING, "", 0, 0, "macros", "shortcuts")                        \
+    X(NET_IFACE, "net_iface", PS_SETTING_STRING, "wlan0", 0, 0, "network", "")                     \
+    X(NET_IP_MODE, "net_ip_mode", PS_SETTING_INT, "0", 0, 1, "network", "")                        \
+    X(NET_IP, "net_ip", PS_SETTING_STRING, "", 0, 0, "network", "")                                \
+    X(NET_GW, "net_gw", PS_SETTING_STRING, "", 0, 0, "network", "")                                \
+    X(NET_DNS_MODE, "net_dns_mode", PS_SETTING_INT, "0", 0, 1, "network", "")                      \
+    X(NET_DNS1, "net_dns1", PS_SETTING_STRING, "", 0, 0, "network", "")                            \
+    X(NET_DNS2, "net_dns2", PS_SETTING_STRING, "", 0, 0, "network", "")
+
+/* X(id, key, legacy_feature_section, default_enabled) */
+#define PS_MODULES(X)                                                                              \
+    X(CAMERA, "camera", "features", false)                                                         \
+    X(SPOOLMAN, "spoolman", "features", false)                                                     \
+    X(TIMELAPSE, "timelapse", "features", false)                                                   \
+    X(MMU, "mmu", "modules", false)                                                                \
+    X(MESH, "mesh", "modules", true)                                                               \
+    X(INPUT_SHAPER, "input_shaper", "modules", true)

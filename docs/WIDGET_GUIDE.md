@@ -6,7 +6,9 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
 
 - `widgets.def`: widget id, constructor, capability/`hw_guard`, tier, module.
 - `screens.def`: screen id, title, factory, nav metadata.
-- `settings.def`: key, type, default, parser, persistence scope.
+- `settings.def`: setting id, key, type, default, bounds, section, legacy alias;
+  plus module id, key, legacy section, and default. M1 ships this registry and
+  its bounded `picoscreen.cfg` parser.
 
 Add a widget/screen/setting by editing its registry and implementing the
 factory; never copy switch tables or boilerplate lists into multiple files.

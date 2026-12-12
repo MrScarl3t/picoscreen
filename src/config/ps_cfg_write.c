@@ -1,0 +1,88 @@
+#include "config/ps_cfg.h"
+
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+static const char *WRITE_SECTIONS[] = {"theme",      "home",    "ui",     "features", "performance",
+                                       "connection", "display", "macros", "network",  "modules"};
+
+static ps_err_t append(char *buffer, size_t capacity, size_t *used, const char *format, ...) {
+    va_list args;
+    int written;
+    size_t remaining;
+    if (*used >= capacity) {
+        return PS_ERR_TOO_LARGE;
+    }
+    remaining = capacity - *used;
+    va_start(args, format);
+    written = vsnprintf(buffer + *used, remaining, format, args);
+    va_end(args);
+    if (written < 0 || (size_t)written >= remaining) {
+        return PS_ERR_TOO_LARGE;
+    }
+    *used += (size_t)written;
+    return PS_OK;
+}
+
+static ps_err_t append_setting(char *buffer, size_t capacity, size_t *used,
+                               const ps_settings *settings, const ps_setting_meta *meta) {
+    const ps_setting_value *value = &settings->values[meta->id];
+    if (meta->type == PS_SETTING_BOOL) {
+        return append(buffer, capacity, used, "%s: %s\n", meta->key,
+                      value->value.boolean ? "true" : "false");
+    }
+    if (meta->type == PS_SETTING_INT) {
+        return append(buffer, capacity, used, "%s: %ld\n", meta->key, (long)value->value.integer);
+    }
+    if (meta->type == PS_SETTING_COLOR) {
+        return append(buffer, capacity, used, "%s: #%06lX\n", meta->key,
+                      (unsigned long)value->value.color);
+    }
+    return append(buffer, capacity, used, "%s: %s\n", meta->key, value->value.string);
+}
+
+ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity,
+                      size_t *out_length) {
+    size_t section_index;
+    size_t setting_index;
+    size_t module_index;
+    size_t used = 0;
+    ps_err_t result = PS_OK;
+    if (settings == NULL || buffer == NULL || capacity == 0) {
+        return PS_ERR_INVALID;
+    }
+    if (ps_settings_validate(settings, NULL, 0) != PS_OK) {
+        return PS_ERR_INVALID;
+    }
+    result = append(buffer, capacity, &used, "# PicoScreen UI configuration; not printer.cfg\n");
+    for (section_index = 0;
+         result == PS_OK && section_index < sizeof(WRITE_SECTIONS) / sizeof(WRITE_SECTIONS[0]);
+         section_index++) {
+        const char *section = WRITE_SECTIONS[section_index];
+        result = append(buffer, capacity, &used, "\n[%s]\n", section);
+        if (strcmp(section, "modules") == 0) {
+            for (module_index = 0; result == PS_OK && module_index < (size_t)PS_MODULE_COUNT;
+                 module_index++) {
+                const ps_module_meta *meta = ps_module_meta_at((ps_module_id)module_index);
+                result = append(buffer, capacity, &used, "%s: %s\n", meta->key,
+                                ps_module_enabled(settings, meta->id) ? "true" : "false");
+            }
+            continue;
+        }
+        for (setting_index = 0; result == PS_OK && setting_index < (size_t)PS_SET_COUNT;
+             setting_index++) {
+            const ps_setting_meta *meta = ps_setting_meta_at((ps_setting_id)setting_index);
+            if (strcmp(meta->section, section) == 0) {
+                result = append_setting(buffer, capacity, &used, settings, meta);
+            }
+        }
+    }
+    if (result != PS_OK) {
+        return result;
+    }
+    if (out_length != NULL) {
+        *out_length = used;
+    }
+    return PS_OK;
+}

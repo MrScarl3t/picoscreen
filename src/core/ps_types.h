@@ -1,0 +1,114 @@
+/*
+ * Purpose: Defines fixed-size printer domain types with no I/O or heap use.
+ * Ownership: Callers own all structs; strings are inline bounded arrays.
+ * Threading: Plain values; concurrent mutation requires external synchronization.
+ * Lifetime: Values are copyable and valid for the caller's storage lifetime.
+ * Related: core/ps_snapshot.h, core/ps_budget.h, net/ps_moonraker.h.
+ */
+#ifndef PS_TYPES_H
+#define PS_TYPES_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define PS_HOST_MAX 64
+#define PS_NAME_MAX 64
+#define PS_FILENAME_MAX 128
+#define PS_MESSAGE_MAX 128
+#define PS_VERSION_MAX 48
+#define PS_OBJECT_NAME_MAX 48
+#define PS_MAX_OBJECTS 64
+#define PS_MAX_COMPONENTS 32
+
+typedef enum ps_firmware {
+    PS_FIRMWARE_UNKNOWN = 0,
+    PS_FIRMWARE_KLIPPER = 1,
+    PS_FIRMWARE_KALICO = 2
+} ps_firmware;
+
+typedef enum ps_print_state {
+    PS_PRINT_UNKNOWN = 0,
+    PS_PRINT_STANDBY = 1,
+    PS_PRINT_PRINTING = 2,
+    PS_PRINT_PAUSED = 3,
+    PS_PRINT_COMPLETE = 4,
+    PS_PRINT_ERROR = 5,
+    PS_PRINT_CANCELLED = 6
+} ps_print_state;
+
+typedef struct ps_printer_id {
+    char host[PS_HOST_MAX];
+    uint16_t port;
+    char name[PS_NAME_MAX];
+} ps_printer_id;
+
+typedef struct ps_heater_state {
+    bool present;
+    float current_c;
+    float target_c;
+} ps_heater_state;
+
+enum ps_capability_flag {
+    PS_CAP_EXTRUDER = 1u << 0,
+    PS_CAP_HEATER_BED = 1u << 1,
+    PS_CAP_CHAMBER = 1u << 2,
+    PS_CAP_PROBE = 1u << 3,
+    PS_CAP_BED_MESH = 1u << 4,
+    PS_CAP_INPUT_SHAPER = 1u << 5,
+    PS_CAP_MPC = 1u << 6,
+    PS_CAP_FILAMENT_SENSOR = 1u << 7,
+    PS_CAP_MMU = 1u << 8,
+    PS_CAP_AFC = 1u << 9,
+    PS_CAP_CAMERA = 1u << 10,
+    PS_CAP_SPOOLMAN = 1u << 11,
+    PS_CAP_TOOLHEAD = 1u << 12,
+    PS_CAP_GCODE_MOVE = 1u << 13,
+    PS_CAP_PRINT_STATS = 1u << 14,
+    PS_CAP_VIRTUAL_SDCARD = 1u << 15,
+    PS_CAP_EXCLUDE_OBJECT = 1u << 16
+};
+
+typedef struct ps_capabilities {
+    uint32_t flags;
+    uint16_t object_count;
+    bool truncated;
+    char objects[PS_MAX_OBJECTS][PS_OBJECT_NAME_MAX];
+} ps_capabilities;
+
+typedef struct ps_server_info {
+    char moonraker_version[PS_VERSION_MAX];
+    char klippy_version[PS_VERSION_MAX];
+    char klippy_state[PS_VERSION_MAX];
+    char api_version[PS_VERSION_MAX];
+    char hostname[PS_NAME_MAX];
+    char state_message[PS_MESSAGE_MAX];
+    char warning[PS_MESSAGE_MAX];
+    ps_firmware firmware;
+    bool has_warnings;
+    bool has_failed_components;
+} ps_server_info;
+
+typedef struct ps_snapshot {
+    ps_printer_id printer;
+    ps_print_state state;
+    ps_heater_state hotend;
+    ps_heater_state bed;
+    ps_heater_state chamber;
+    float progress;
+    float speed_factor;
+    float flow_factor;
+    uint32_t print_duration_s;
+    uint32_t estimated_total_s;
+    uint32_t file_position;
+    uint64_t sequence;
+    int64_t updated_monotonic_ms;
+    char filename[PS_FILENAME_MAX];
+    char message[PS_MESSAGE_MAX];
+} ps_snapshot;
+
+const char *ps_print_state_name(ps_print_state state);
+ps_print_state ps_print_state_from_string(const char *text);
+const char *ps_firmware_name(ps_firmware firmware);
+
+#endif

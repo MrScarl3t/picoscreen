@@ -1,0 +1,257 @@
+#include "net/ps_http.h"
+
+#include <errno.h>
+#include <poll.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include "core/ps_time.h"
+#include "net/ps_http_internal.h"
+#include "ps_build_config.h"
+
+void ps_http_timeouts_default(ps_http_timeouts *timeouts) {
+    if (timeouts != NULL) {
+        timeouts->connect_ms = 2000;
+        timeouts->write_ms = 2000;
+        timeouts->read_ms = 3000;
+        timeouts->total_ms = 6000;
+    }
+}
+
+static bool safe_text(const char *text, size_t capacity) {
+    size_t length;
+    if (text == NULL) {
+        return true;
+    }
+    length = strlen(text);
+    if (length >= capacity) {
+        return false;
+    }
+    return strchr(text, '\r') == NULL && strchr(text, '\n') == NULL;
+}
+
+static ps_err_t build_request(const ps_url *url, const char *path, const char *token, char *request,
+                              size_t capacity, size_t *length) {
+    char host[PS_URL_HOST_MAX + 16];
+    int written;
+    const char *auth = "";
+    if (strchr(url->host, ':') != NULL) {
+        if (url->port == 80) {
+            snprintf(host, sizeof(host), "[%s]", url->host);
+        } else {
+            snprintf(host, sizeof(host), "[%s]:%u", url->host, (unsigned)url->port);
+        }
+    } else if (url->port == 80) {
+        snprintf(host, sizeof(host), "%s", url->host);
+    } else {
+        snprintf(host, sizeof(host), "%s:%u", url->host, (unsigned)url->port);
+    }
+    if (token != NULL && token[0] != '\0') {
+        auth = token;
+    }
+    if (auth[0] != '\0') {
+        written = snprintf(request, capacity,
+                           "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: picoscreen/%s\r\n"
+                           "Accept: application/json\r\nAuthorization: Bearer %s\r\n"
+                           "Connection: close\r\n\r\n",
+                           path, host, PS_VERSION, auth);
+    } else {
+        written = snprintf(request, capacity,
+                           "GET %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: picoscreen/%s\r\n"
+                           "Accept: application/json\r\nConnection: close\r\n\r\n",
+                           path, host, PS_VERSION);
+    }
+    if (written < 0 || (size_t)written >= capacity) {
+        return PS_ERR_TOO_LARGE;
+    }
+    *length = (size_t)written;
+    return PS_OK;
+}
+
+static ps_err_t send_request(int fd, const char *request, size_t length,
+                             const ps_http_timeouts *timeouts, int64_t total_deadline) {
+    size_t offset = 0;
+    while (offset < length) {
+        ssize_t written = send(fd, request + offset, length - offset, MSG_NOSIGNAL);
+        if (written > 0) {
+            offset += (size_t)written;
+            continue;
+        }
+        if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+            int64_t deadline =
+                ps_http_deadline_after(ps_now_ms(), timeouts->write_ms, total_deadline);
+            int ready = ps_http_poll_ready(fd, POLLOUT, deadline);
+            if (ready == 0) {
+                return PS_ERR_TIMEOUT;
+            }
+            if (ready < 0) {
+                return PS_ERR_IO;
+            }
+            continue;
+        }
+        return PS_ERR_IO;
+    }
+    return PS_OK;
+}
+
+static size_t find_header_end(const char *raw, size_t length) {
+    size_t index;
+    for (index = 0; index + 3 < length; index++) {
+        if (raw[index] == '\r' && raw[index + 1] == '\n' && raw[index + 2] == '\r' &&
+            raw[index + 3] == '\n') {
+            return index + 4;
+        }
+    }
+    return 0;
+}
+
+static ps_err_t copy_body(const char *body, size_t available, const ps_http_response *response,
+                          bool chunked, ps_http_response *output) {
+    size_t length = available;
+    if (chunked) {
+        ps_err_t decoded = ps_http_decode_chunked(body, available, output);
+        return decoded == PS_ERR_INCOMPLETE ? PS_ERR_PROTOCOL : decoded;
+    }
+    if (response->has_content_length) {
+        if (available < response->content_length) {
+            return PS_ERR_IO;
+        }
+        length = response->content_length;
+    }
+    if (length > PS_HTTP_MAX_BODY) {
+        return PS_ERR_TOO_LARGE;
+    }
+    memcpy(output->body, body, length);
+    output->body[length] = '\0';
+    output->body_length = length;
+    return PS_OK;
+}
+
+ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
+                     const ps_http_timeouts *timeouts, ps_http_response *response) {
+    ps_http_timeouts defaults;
+    char request[PS_HTTP_MAX_REQUEST];
+    size_t request_length = 0;
+    char raw[PS_HTTP_MAX_RAW];
+    size_t raw_length = 0;
+    size_t header_length = 0;
+    bool header_parsed = false;
+    bool chunked = false;
+    bool eof = false;
+    bool complete = false;
+    int fd = -1;
+    int64_t total_deadline;
+    ps_err_t result;
+    if (url == NULL || path == NULL || response == NULL) {
+        return PS_ERR_INVALID;
+    }
+    if (timeouts == NULL) {
+        ps_http_timeouts_default(&defaults);
+        timeouts = &defaults;
+    }
+    if (path[0] != '/' || !safe_text(path, PS_HTTP_MAX_PATH) ||
+        !safe_text(token, PS_HTTP_MAX_TOKEN)) {
+        return PS_ERR_INVALID;
+    }
+    if (!ps_url_supported_host(url->host)) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    memset(response, 0, sizeof(*response));
+    total_deadline = ps_now_ms() + (int64_t)timeouts->total_ms;
+    result = ps_http_connect(url, timeouts, total_deadline, &fd);
+    if (result != PS_OK) {
+        return result;
+    }
+    result = build_request(url, path, token, request, sizeof(request), &request_length);
+    if (result == PS_OK) {
+        result = send_request(fd, request, request_length, timeouts, total_deadline);
+    }
+    while (result == PS_OK && !complete) {
+        ssize_t received;
+        int ready;
+        int64_t deadline;
+        if (eof) {
+            break;
+        }
+        deadline = ps_http_deadline_after(ps_now_ms(), timeouts->read_ms, total_deadline);
+        ready = ps_http_poll_ready(fd, POLLIN, deadline);
+        if (ready == 0) {
+            result = PS_ERR_TIMEOUT;
+            break;
+        }
+        if (ready < 0) {
+            result = PS_ERR_IO;
+            break;
+        }
+        received = recv(fd, raw + raw_length, sizeof(raw) - raw_length, 0);
+        if (received == 0) {
+            eof = true;
+        } else if (received < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+                continue;
+            }
+            result = PS_ERR_IO;
+            break;
+        } else {
+            raw_length += (size_t)received;
+            if (raw_length == sizeof(raw)) {
+                result = PS_ERR_TOO_LARGE;
+                break;
+            }
+        }
+        if (!header_parsed) {
+            size_t found = find_header_end(raw, raw_length);
+            if (found == 0) {
+                if (raw_length > PS_HTTP_MAX_HEADER || eof) {
+                    result = eof ? PS_ERR_IO : PS_ERR_TOO_LARGE;
+                }
+                continue;
+            }
+            if (found > PS_HTTP_MAX_HEADER) {
+                result = PS_ERR_TOO_LARGE;
+                break;
+            }
+            header_length = found;
+            result = ps_http_parse_headers(raw, header_length, response, &chunked);
+            header_parsed = result == PS_OK;
+            if (result != PS_OK) {
+                break;
+            }
+        }
+        if (header_parsed && chunked) {
+            ps_err_t decoded =
+                ps_http_decode_chunked(raw + header_length, raw_length - header_length, response);
+            if (decoded == PS_OK) {
+                complete = true;
+            } else if (decoded != PS_ERR_INCOMPLETE) {
+                result = decoded;
+                break;
+            }
+        } else if (header_parsed && response->has_content_length &&
+                   raw_length - header_length >= response->content_length) {
+            complete = true;
+        }
+    }
+    if (result == PS_OK && !header_parsed) {
+        result = PS_ERR_PROTOCOL;
+    }
+    if (result == PS_OK) {
+        result =
+            copy_body(raw + header_length, raw_length - header_length, response, chunked, response);
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    if (result != PS_OK) {
+        return result;
+    }
+    if (response->status == 401 || response->status == 403) {
+        return PS_ERR_AUTH;
+    }
+    if (response->status < 200 || response->status >= 300) {
+        return PS_ERR_HTTP;
+    }
+    return PS_OK;
+}

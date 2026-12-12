@@ -1,7 +1,7 @@
 # PicoScreen Architecture
 
-Status: target architecture for M1+; sources not yet in repo. Keep current at
-every milestone.
+Status: M1 implemented (pure C11 read-only foundation); UI, m3e, LVGL 9.6, and
+live WebSocket work start in M2. Keep this file current at every milestone.
 
 ## Module graph
 
@@ -10,16 +10,37 @@ app  -> ui   -> m3e
 app  -> ui   -> core
 app  -> net  -> core
 app  -> hal  -> core
-tools/probe -> net
+src/probe -> net
 ```
 
 `libs/m3e` is standalone and depends only on LVGL 9.6. It has no printer,
 filesystem, or network knowledge.
 
+## M1 implemented surface
+
+- `src/core`: fixed `ps_printer_id`, `ps_print_state`, `ps_heater_state`,
+  `ps_capabilities`, `ps_server_info`, and `ps_snapshot`; typed `ps_err_t`;
+  `PS_SNAPSHOT_FRESH_MS = 2000`; tier budgets; monotonic clock. No I/O or heap.
+- `src/config`: X-macro settings and module registries in `settings.def`;
+  bounded `picoscreen.cfg` parser/writer covering legacy sections and aliases
+  (`mode`, `performance_profile`, `retry_delay_s`, `shortcuts`), plus
+  `[modules]` booleans. All writes are bounded; no secrets are logged.
+- `src/net`: raw non-blocking POSIX HTTP/1.1 GET with `poll()`, connect/write/
+  read/total deadlines, 32 KiB body and 8 KiB header limits, content-length and
+  chunked decoding. Vendored yyjson 0.12.0 parses inside a 64 KiB fixed arena.
+  Only read-only `/server/info`, `/printer/info`, `/printer/objects/list`, and
+  `/printer/objects/query` are implemented.
+- `src/probe`: sanitized read-only CLI. URL comes from argv or
+  `PICOSCREEN_MOONRAKER_URL`; `PICOSCREEN_MOONRAKER_TOKEN` is optional and never
+  printed.
+- `cmake/toolchains/`: static musl `zig cc` targets for x86_64, armv7,
+  aarch64, and mipsel. Production release uses LTO, strip, and zero
+  `DT_NEEDED`.
+
 ## Ownership and data flow
 
-- `src/app` owns the single-threaded `poll()` loop, timers, LVGL tick, and the
-  Moonraker session. All descriptors and queues are bounded.
+- `src/app` will own the single-threaded `poll()` loop, timers, LVGL tick, and
+  the Moonraker session. All descriptors and queues are bounded.
 - `src/net` publishes immutable `PrinterSnapshot` values into a fixed-capacity
   queue. It never touches UI objects.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
@@ -29,31 +50,34 @@ filesystem, or network knowledge.
   retries an uncertain command.
 - `src/hal` discovers `/dev/fb*`, `/dev/input/event*`, and
   `/sys/class/backlight/*`, converts pixels, and applies touch calibration.
-- `tools/probe` is a read-only diagnostic binary for `/server/info` and object
+- `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 
 ## Build and tiers
 
 CMake + Ninja; production artifacts use `zig cc`, static musl, LTO, stripping,
 and zero `DT_NEEDED`. `ultra-eco`/`eco` use `-Oz`; `balanced`/`pro`/`full` use
-`-Os`. `eco` is the first target. Exactly one tier feature is allowed; no
-printer-specific builds or `#ifdef` branches.
+`-Os`. `eco` is the default and first target. Exactly one tier feature is
+allowed; no printer-specific builds or `#ifdef` branches. Host tests are built
+only for native targets.
 
 ## Configuration
 
 - `layout.toml`: screens/widgets, order/visibility/size, and safe `hw_guard`
-  AST expressions. Invalid guards fail closed.
+  AST expressions. Invalid guards fail closed. M2.
 - `picoscreen.cfg`: compatibility/import path. Secrets never enter snapshots,
-  fixtures, or logs.
+  fixtures, or logs. M1 parser is bounded to 64 KiB and 255-byte lines.
 - X-macro registries (`widgets.def`, `screens.def`, `settings.def`) are the
-  single source of truth for list-driven UI and settings.
+  single source of truth for list-driven UI and settings. M1 ships
+  `settings.def`; the UI registries land with their modules.
 
 ## Testing
 
 - Offline fixtures and POSIX loopback servers only; no live printer in tests.
-- `libs/m3e` has its own SDL2 gallery and headless RGB565 snapshot tests.
-- CTest gates: unit, loopback integration, snapshot, tier/link/dependency
-  inspection. Warnings are errors.
+- `libs/m3e` will have its own SDL2 gallery and headless RGB565 snapshots.
+- CTest gates: core validation/freshness, cfg round-trip and legacy aliases,
+  loopback success/timeout/malformed/oversized/chunked/disconnect cases.
+- Warnings are errors in every tier build.
 
 ## Documentation map
 
