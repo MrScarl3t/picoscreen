@@ -1,0 +1,181 @@
+/*
+ * Purpose: creates and updates the adaptive rail/bottom navigation widget.
+ * Ownership: state and buttons belong to the nav object's LVGL tree.
+ * Thread/reentrancy: single UI thread only.
+ * Allocation/lifetime: state freed on LV_EVENT_DELETE; item labels are borrowed.
+ * Related: m3e_tokens.
+ */
+#include "m3e/m3e_nav.h"
+
+#include "m3e/m3e_tokens.h"
+
+typedef struct {
+    m3e_nav_item_t items[M3E_NAV_MAX_ITEMS];
+    lv_obj_t *buttons[M3E_NAV_MAX_ITEMS];
+    size_t count;
+    int32_t selected;
+    m3e_nav_layout_t layout;
+    bool adaptive;
+} nav_state_t;
+
+static void style_item(nav_state_t *st, size_t i, bool selected) {
+    lv_obj_t *btn = st->buttons[i];
+    if (!btn)
+        return;
+    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SECONDARY_CONTAINER), 0);
+    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
+    lv_obj_add_style(
+        btn, m3e_bg_style(selected ? M3E_ROLE_SECONDARY_CONTAINER : M3E_ROLE_SURFACE_CONTAINER), 0);
+    for (uint32_t c = 0; c < 2; c++) {
+        lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
+        if (!label)
+            continue;
+        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SECONDARY_CONTAINER), 0);
+        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SURFACE_VARIANT), 0);
+        lv_obj_add_style(
+            label,
+            m3e_fg_style(selected ? M3E_ROLE_ON_SECONDARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT),
+            0);
+    }
+}
+
+static void apply_layout(lv_obj_t *nav) {
+    nav_state_t *st = lv_obj_get_user_data(nav);
+    if (!st)
+        return;
+    bool rail = st->layout == M3E_NAV_RAIL;
+    lv_obj_set_flex_flow(nav, rail ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(nav, rail ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_SPACE_EVENLY,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    for (size_t i = 0; i < st->count; i++) {
+        lv_obj_t *btn = st->buttons[i];
+        if (!btn)
+            continue;
+        lv_obj_set_height(btn, 56);
+        lv_obj_set_width(btn, rail ? LV_PCT(100) : LV_SIZE_CONTENT);
+        lv_obj_set_flex_grow(btn, rail ? 0 : 1);
+    }
+}
+
+static void select_event(lv_event_t *e) {
+    lv_obj_t *nav = lv_event_get_current_target(e);
+    nav_state_t *st = lv_obj_get_user_data(nav);
+    if (!st)
+        return;
+    lv_obj_t *btn = lv_event_get_target(e);
+    for (size_t i = 0; i < st->count; i++) {
+        if (st->buttons[i] != btn)
+            continue;
+        m3e_nav_set_selected(nav, (int32_t)i);
+        break;
+    }
+}
+
+static void size_event(lv_event_t *e) {
+    lv_obj_t *nav = lv_event_get_current_target(e);
+    nav_state_t *st = lv_obj_get_user_data(nav);
+    if (!st || !st->adaptive)
+        return;
+    int32_t w = lv_obj_get_width(nav);
+    int32_t h = lv_obj_get_height(nav);
+    if (w <= 0 || h <= 0)
+        return;
+    m3e_nav_layout_t want = w >= h ? M3E_NAV_RAIL : M3E_NAV_BAR;
+    if (want != st->layout) {
+        st->layout = want;
+        apply_layout(nav);
+    }
+}
+
+static void delete_event(lv_event_t *e) {
+    nav_state_t *st = lv_event_get_user_data(e);
+    if (st)
+        lv_free(st);
+}
+
+lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t count) {
+    if (!items)
+        count = 0;
+    lv_obj_t *nav = lv_obj_create(parent);
+    lv_obj_set_scrollable(nav, false);
+    nav_state_t *st = lv_malloc(sizeof(*st));
+    if (!st)
+        return nav;
+    lv_memset(st, 0, sizeof(*st));
+    st->count = count > M3E_NAV_MAX_ITEMS ? M3E_NAV_MAX_ITEMS : count;
+    st->selected = 0;
+    st->layout = M3E_NAV_BAR;
+    st->adaptive = true;
+    for (size_t i = 0; i < st->count; i++)
+        st->items[i] = items[i];
+    lv_obj_set_user_data(nav, st);
+    lv_obj_add_event_cb(nav, delete_event, LV_EVENT_DELETE, st);
+    lv_obj_add_event_cb(nav, size_event, LV_EVENT_SIZE_CHANGED, NULL);
+    lv_obj_set_style_bg_opa(nav, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(nav, 0, 0);
+    lv_obj_set_style_pad_all(nav, m3e_space(1), 0);
+    lv_obj_set_style_pad_gap(nav, m3e_space(1), 0);
+    for (size_t i = 0; i < st->count; i++) {
+        lv_obj_t *btn = lv_button_create(nav);
+        lv_obj_set_scrollable(btn, false);
+        lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_all(btn, m3e_space(1), 0);
+        lv_obj_set_style_pad_row(btn, 0, 0);
+        m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
+        m3e_label_create(btn, st->items[i].symbol ? st->items[i].symbol : "", M3E_TEXT_LABEL,
+                         M3E_ROLE_ON_SURFACE_VARIANT);
+        m3e_label_create(btn, st->items[i].label ? st->items[i].label : "", M3E_TEXT_LABEL,
+                         M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_add_event_cb(btn, select_event, LV_EVENT_CLICKED, NULL);
+        st->buttons[i] = btn;
+    }
+    m3e_nav_set_selected(nav, 0);
+    apply_layout(nav);
+    return nav;
+}
+
+void m3e_nav_set_layout(lv_obj_t *nav, m3e_nav_layout_t layout) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (!st)
+        return;
+    st->adaptive = false;
+    st->layout = layout;
+    apply_layout(nav);
+}
+
+m3e_nav_layout_t m3e_nav_layout(const lv_obj_t *nav) {
+    nav_state_t *st = nav ? lv_obj_get_user_data((lv_obj_t *)nav) : NULL;
+    return st ? st->layout : M3E_NAV_BAR;
+}
+
+void m3e_nav_set_adaptive(lv_obj_t *nav, bool adaptive) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (st)
+        st->adaptive = adaptive;
+}
+
+void m3e_nav_set_selected(lv_obj_t *nav, int32_t index) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (!st || index < 0 || (size_t)index >= st->count)
+        return;
+    st->selected = index;
+    for (size_t i = 0; i < st->count; i++)
+        style_item(st, i, (int32_t)i == index);
+    lv_obj_send_event(nav, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+int32_t m3e_nav_selected(const lv_obj_t *nav) {
+    nav_state_t *st = nav ? lv_obj_get_user_data((lv_obj_t *)nav) : NULL;
+    return st ? st->selected : -1;
+}
+
+void m3e_nav_refresh(lv_obj_t *nav) {
+    apply_layout(nav);
+}
+
+void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb) {
+    if (nav && cb)
+        lv_obj_add_event_cb(nav, cb, LV_EVENT_VALUE_CHANGED, NULL);
+}

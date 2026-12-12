@@ -1,0 +1,39 @@
+/*
+ * Purpose: adaptive Material 3 navigation rail (wide) / bottom bar (compact) with selectable items.
+ * Ownership: nav owns its item copy and buttons; caller owns the item label strings.
+ * Thread/reentrancy: single UI thread only.
+ * Allocation/lifetime: one state block allocated at create and freed on widget delete.
+ * Related: m3e_tokens.
+ */
+#ifndef M3E_NAV_H
+#define M3E_NAV_H
+
+#include "lvgl.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define M3E_NAV_MAX_ITEMS 6
+
+typedef enum { M3E_NAV_RAIL = 0, M3E_NAV_BAR } m3e_nav_layout_t;
+
+typedef struct {
+    const char *symbol;
+    const char *label;
+} m3e_nav_item_t;
+
+lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t count);
+void m3e_nav_set_layout(lv_obj_t *nav, m3e_nav_layout_t layout);
+m3e_nav_layout_t m3e_nav_layout(const lv_obj_t *nav);
+void m3e_nav_set_adaptive(lv_obj_t *nav, bool adaptive);
+void m3e_nav_set_selected(lv_obj_t *nav, int32_t index);
+int32_t m3e_nav_selected(const lv_obj_t *nav);
+void m3e_nav_refresh(lv_obj_t *nav);
+void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* M3E_NAV_H */

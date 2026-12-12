@@ -1,0 +1,183 @@
+/*
+ * Purpose: generic modal scrim/dialog, confirm dialog and fading toast.
+ * Ownership: dialogs own their scrim; callback state freed on dialog delete.
+ * Thread/reentrancy: single UI thread only.
+ * Allocation/lifetime: confirm state allocated per dialog; toast self-deletes.
+ * Related: m3e_button, m3e_tokens, m3e_modal_temp.c.
+ */
+#include "m3e/m3e_modal.h"
+
+#include "m3e/m3e_button.h"
+#include "m3e/m3e_tokens.h"
+
+typedef struct {
+    m3e_confirm_cb_t on_confirm;
+    void *user_data;
+} confirm_state_t;
+
+static void toast_opa_exec(void *var, int32_t value) {
+    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)LV_CLAMP(value, 0, 255), 0);
+}
+
+static void toast_done(lv_anim_t *a) {
+    lv_obj_delete((lv_obj_t *)a->var);
+}
+
+lv_obj_t *m3e_modal_create(lv_obj_t *parent, const char *title) {
+    lv_obj_t *scrim = lv_obj_create(parent);
+    lv_obj_set_scrollable(scrim, false);
+    lv_obj_set_ignore_layout(scrim, true);
+    lv_obj_set_size(scrim, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_pos(scrim, 0, 0);
+    m3e_style_apply_bg(scrim, M3E_ROLE_SCRIM);
+    lv_obj_set_style_bg_opa(scrim, LV_OPA_60, 0);
+    lv_obj_set_style_border_width(scrim, 0, 0);
+    lv_obj_set_style_radius(scrim, 0, 0);
+    lv_obj_set_style_pad_all(scrim, 0, 0);
+
+    lv_obj_t *dialog = lv_obj_create(scrim);
+    lv_obj_set_scrollable(dialog, false);
+    lv_obj_set_width(dialog, LV_PCT(82));
+    lv_obj_set_height(dialog, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(dialog, 440, 0);
+    lv_obj_center(dialog);
+    m3e_style_apply_bg(dialog, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    m3e_style_apply_shape(dialog, M3E_SHAPE_XXL);
+    lv_obj_set_style_pad_all(dialog, m3e_space(6), 0);
+    lv_obj_set_style_pad_row(dialog, m3e_space(4), 0);
+    lv_obj_set_flex_flow(dialog, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_shadow_width(dialog, 24, 0);
+    lv_obj_set_style_shadow_opa(dialog, LV_OPA_30, 0);
+    lv_obj_set_style_shadow_color(dialog, m3e_color(M3E_ROLE_SHADOW), 0);
+
+    lv_obj_t *head =
+        m3e_label_create(dialog, title ? title : "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    lv_label_set_long_mode(head, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(head, LV_PCT(100));
+
+    lv_obj_t *body = lv_obj_create(dialog);
+    lv_obj_set_scrollable(body, false);
+    lv_obj_set_width(body, LV_PCT(100));
+    lv_obj_set_height(body, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_opa(body, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(body, 0, 0);
+    lv_obj_set_style_pad_all(body, 0, 0);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(body, m3e_space(2), 0);
+
+    lv_obj_t *footer = lv_obj_create(dialog);
+    lv_obj_set_scrollable(footer, false);
+    lv_obj_set_width(footer, LV_PCT(100));
+    lv_obj_set_height(footer, LV_SIZE_CONTENT);
+    lv_obj_set_style_bg_opa(footer, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(footer, 0, 0);
+    lv_obj_set_style_pad_all(footer, 0, 0);
+    lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(footer, m3e_space(2), 0);
+    return dialog;
+}
+
+void m3e_modal_set_title(lv_obj_t *dialog, const char *title) {
+    if (!dialog)
+        return;
+    lv_obj_t *head = lv_obj_get_child(dialog, 0);
+    if (head)
+        lv_label_set_text(head, title ? title : "");
+}
+
+lv_obj_t *m3e_modal_body(lv_obj_t *dialog) {
+    return dialog ? lv_obj_get_child(dialog, 1) : NULL;
+}
+
+lv_obj_t *m3e_modal_footer(lv_obj_t *dialog) {
+    return dialog ? lv_obj_get_child(dialog, 2) : NULL;
+}
+
+void m3e_modal_close(lv_obj_t *dialog) {
+    if (!dialog)
+        return;
+    lv_obj_t *scrim = lv_obj_get_parent(dialog);
+    if (scrim)
+        lv_obj_delete(scrim);
+}
+
+static void confirm_delete(lv_event_t *e) {
+    confirm_state_t *st = lv_event_get_user_data(e);
+    if (st)
+        lv_free(st);
+}
+
+static void confirm_cancel(lv_event_t *e) {
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+static void confirm_accept(lv_event_t *e) {
+    confirm_state_t *st = lv_event_get_user_data(e);
+    lv_obj_t *dialog = lv_obj_get_parent(lv_event_get_target(e));
+    dialog = lv_obj_get_parent(dialog);
+    if (!st || !dialog)
+        return;
+    /* Close first: the dialog frees st, and the callback may delete more objects. */
+    m3e_confirm_cb_t cb = st->on_confirm;
+    void *user_data = st->user_data;
+    m3e_modal_close(dialog);
+    if (cb)
+        cb(user_data);
+}
+
+lv_obj_t *m3e_confirm_dialog(lv_obj_t *parent, const char *title, const char *message,
+                             const char *confirm_label, const char *cancel_label,
+                             m3e_confirm_cb_t on_confirm, void *user_data) {
+    lv_obj_t *dialog = m3e_modal_create(parent, title);
+    confirm_state_t *st = lv_malloc(sizeof(*st));
+    if (!st)
+        return dialog;
+    st->on_confirm = on_confirm;
+    st->user_data = user_data;
+    lv_obj_set_user_data(dialog, st);
+    lv_obj_add_event_cb(dialog, confirm_delete, LV_EVENT_DELETE, st);
+
+    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *msg =
+        m3e_label_create(body, message ? message : "", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(msg, LV_PCT(100));
+
+    lv_obj_t *footer = m3e_modal_footer(dialog);
+    lv_obj_t *cancel =
+        m3e_button_create(footer, cancel_label ? cancel_label : "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *ok =
+        m3e_button_create(footer, confirm_label ? confirm_label : "OK", M3E_BUTTON_FILLED);
+    lv_obj_add_event_cb(cancel, confirm_cancel, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(ok, confirm_accept, LV_EVENT_CLICKED, st);
+    return dialog;
+}
+
+lv_obj_t *m3e_toast_create(lv_obj_t *parent, const char *text, uint32_t duration_ms) {
+    lv_obj_t *toast = lv_obj_create(parent);
+    lv_obj_set_scrollable(toast, false);
+    lv_obj_set_ignore_layout(toast, true);
+    lv_obj_set_size(toast, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    m3e_style_apply_bg(toast, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    m3e_style_apply_shape(toast, M3E_SHAPE_FULL);
+    lv_obj_set_style_pad_hor(toast, m3e_space(4), 0);
+    lv_obj_set_style_pad_ver(toast, m3e_space(2), 0);
+    lv_obj_set_style_shadow_width(toast, 12, 0);
+    lv_obj_set_style_shadow_opa(toast, LV_OPA_20, 0);
+    lv_obj_set_style_shadow_color(toast, m3e_color(M3E_ROLE_SHADOW), 0);
+    lv_obj_align(toast, LV_ALIGN_BOTTOM_MID, 0, -m3e_space(6));
+    m3e_label_create(toast, text ? text : "", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, toast);
+    lv_anim_set_exec_cb(&a, toast_opa_exec);
+    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
+    lv_anim_set_duration(&a, 260);
+    lv_anim_set_delay(&a, duration_ms);
+    lv_anim_set_completed_cb(&a, toast_done);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
+    lv_anim_start(&a);
+    return toast;
+}

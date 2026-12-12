@@ -1,39 +1,59 @@
 # M3E Catalog (Material 3 Expressive)
 
-Status: catalog contract for `libs/m3e`; implementation starts in M2. Keep this
-file current when a module or public API changes.
+Status: **implemented in M2a**. `libs/m3e` is standalone: LVGL 9.6 only, with no
+Klipper/Moonraker/filesystem/network dependency. It ships an SDL2 `gallery`
+preview and a headless RGB565 -> PNG dumper.
 
-`libs/m3e` is standalone: LVGL 9.6 only, no Klipper/Moonraker/filesystem/network
-dependency. It ships an SDL2 `gallery` preview and headless RGB565 snapshots.
+Build standalone (requires SDL2 only for `m3e_gallery`):
+
+```sh
+source ~/.local/bin/picoscreen-sdl2-env
+cmake -S libs/m3e -B "$HOME/.cache/picoscreen-m3e-build" -G Ninja
+cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
+```
+
+When embedded from the root build, `M3E_BUILD_GALLERY` and `M3E_BUILD_DUMPER`
+are forced OFF so the application never depends on SDL2.
 
 ## Modules
 
-| Module | Scope | Key API surface |
+| Module | Scope | Public API surface |
 | --- | --- | --- |
-| `m3e_tokens` | HCT dynamic seed palettes, dark/light roles, shape/spacing/typography | `m3e_tokens_init(seed)`, role style getters |
-| `m3e_motion` | Spatial underdamped and Effects critically damped springs | `m3e_motion_set_policy()`, `m3e_motion_path_spatial/effects` |
-| `m3e_button` | Buttons, Button Groups, Split Button, Hold-to-Wobble | `m3e_button_create()`, group/split/hold variants |
-| `m3e_card` | Cards, tonal/elevated surfaces | `m3e_card_create()` |
-| `m3e_nav` | Navigation rail/bar, tabs, breadcrumbs | `m3e_nav_create()`, selection subject |
-| `m3e_progress` | Linear/circular progress, activity indicators | `m3e_progress_create()`, value subject |
-| `m3e_modal` | Dialogs, sheets, confirmations | `m3e_modal_open()`, result callback |
-| `m3e_inputs` | Sliders, switches, segmented controls, fields, steppers | typed input constructors |
-| `m3e_viz` | Graphs, gauges, mesh/plot primitives | bounded-series constructors |
+| `m3e_tokens` | HCT seed -> 30 dark/light tonal roles, WCAG contrast checks, shape radii `0/4/8/12/16/20/28/full`, 4 px spacing grid, single live-retheme `lv_style_t` table | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_label_create()` |
+| `m3e_motion` | Spatial (underdamped) and Effects (critically damped) spring solvers as `lv_anim_path_cb_t`; `off`/`essential`/`expressive` policies; wobble | `m3e_motion_set_mode()`, `m3e_motion_mode()`, `m3e_motion_path(M3E_SPRING_SPATIAL|M3E_SPRING_EFFECTS)`, `m3e_motion_duration()`, `m3e_motion_wobble_start()/stop()` |
+| `m3e_button` | Filled, Tonal, Outlined, Text, Danger/E-Stop variants; button groups; split button; hold-to-wobble | `m3e_button_create(parent,label,variant)`, `m3e_button_set_label()`, `m3e_button_set_checked()/get_checked()`, `m3e_button_group_create()/add()`, `m3e_split_button_create()`, `m3e_hold_button_create()`, `m3e_hold_button_set_cb()` |
+| `m3e_card` | Standard, Elevated, Outlined surfaces with header/body/footer slots | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
+| `m3e_nav` | Adaptive navigation rail/bar (max 6 items), selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
+| `m3e_progress` | Circular ring and linear bar with bounded percentages | `m3e_ring_create()`, `m3e_ring_set_value()/value()`, `m3e_bar_create()`, `m3e_bar_set_value()/value()` |
+| `m3e_modal` | Dialog shell, confirm dialog, toast, split temperature dialog with keypad | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
+| `m3e_inputs` | Slider, stepper, chip bar, compact keyboard | `m3e_slider_create()`, `m3e_slider_set_value()/get_value()`, `m3e_stepper_create()`, `m3e_stepper_set_value()/set_step()`, `m3e_chip_bar_create()/add()`, `m3e_keyboard_create()` |
+| `m3e_viz` | 30-point rolling temperature graph, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
 
 ## Rules
 
-- All components use global `lv_style_t` role tokens from `m3e_tokens`.
+- All components use global `lv_style_t` role tokens from `m3e_tokens`; no raw
+  `lv_obj_set_style_*` colour/layout duplication in app screens.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
   (`balanced`-`full`); reduced-motion wins.
-- Every component has a headless snapshot test and a gallery entry.
-- Public headers carry a 5-line contract. Files stay <= 300 lines where
-  practical.
+- Public headers carry a 5-line contract. `.c` files stay <= 300 lines where
+  practical (largest M2a file: 231 lines).
 - No printer-specific or PicoScreen-specific symbols in `libs/m3e`.
 
 ## Gallery and snapshots
 
-- `gallery` (SDL2, host-only) mirrors the HTML Dev Toolbar for interactive
-  review.
-- Headless tests render RGB565 frames without SDL2, Xvfb, or a display.
-- Evidence: `docs/M3E_CATALOG.md` entries link module, variant, and snapshot
-  path once M2 lands.
+- `m3e_gallery` (SDL2, host-only): interactive 800x480 preview, 4 pages
+  (`controls`, `data`, `overlays`, `confirm`), keys `Right`/`Space`/`Left` page,
+  `T` toggles theme, `Esc` quits.
+- `m3e_dump`: headless RGB565 -> PNG dumper, no display/Xvfb needed.
+- Evidence committed in `docs/reference/visual-diff/gallery/`:
+  `controls|data|overlays|confirm` x `dark|light`, 800x480 RGB565.
+
+```sh
+source ~/.local/bin/picoscreen-sdl2-env
+cmake -S libs/m3e -B "$HOME/.cache/picoscreen-m3e-build" -G Ninja
+cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
+"$HOME/.cache/picoscreen-m3e-build/m3e_dump" docs/reference/visual-diff/gallery
+```
+
+Visual acceptance for M2a is component-level only. HTML-reference vs LVGL
+side-by-side comparison is required per screen in M2b.

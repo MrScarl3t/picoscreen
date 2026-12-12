@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(picoscreen VERSION 0.1.0 LANGUAGES C)
+project(picoscreen VERSION 0.1.0 LANGUAGES C CXX ASM)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -89,7 +89,11 @@ set(PS_PUBLIC_INCLUDE_DIRS
     "${CMAKE_BINARY_DIR}/generated")
 
 if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
-  add_compile_options(-std=c11 -Wall -Wextra -Werror -Wpedantic)
+  add_compile_options($<$<COMPILE_LANGUAGE:C>:-std=c11>)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-std=c++20>)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
+  add_compile_options(-Wall -Wextra -Werror -Wpedantic)
   add_compile_options(-fno-common -ffunction-sections -fdata-sections)
   if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "MinSizeRel")
     add_compile_options("${_ps_opt_flag}" -flto)
@@ -127,6 +131,25 @@ target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
 add_executable(ps-probe src/probe/ps_probe.c)
 target_link_libraries(ps-probe PRIVATE ps_net)
 
+# Vendored LVGL 9.6: configured by third_party/lvgl/lv_conf.h.
+set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/lvgl/lv_conf.h"
+    CACHE FILEPATH "LVGL configuration header" FORCE)
+set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(CONFIG_LV_USE_THORVG OFF CACHE BOOL "" FORCE)
+set(LV_FETCH_DEPENDENCIES OFF CACHE BOOL "" FORCE)
+set(LV_USE_FIND_PACKAGE OFF CACHE BOOL "" FORCE)
+set(LV_USE_PKG_CONFIG OFF CACHE BOOL "" FORCE)
+set(LV_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/lvgl EXCLUDE_FROM_ALL)
+# Third-party code is not warning-clean under our -Werror policy.
+target_compile_options(lvgl PRIVATE -w)
+
+# Host-only gallery/dumper are built standalone from libs/m3e.
+set(M3E_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
+set(M3E_BUILD_DUMPER OFF CACHE BOOL "" FORCE)
+add_subdirectory(libs/m3e)
+
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
@@ -140,4 +163,13 @@ if(PS_BUILD_TESTS)
     target_link_libraries(test_${_ps_test} PRIVATE ps_net Threads::Threads m)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
+
+  add_executable(test_m3e
+    tests/test_m3e.c
+    tests/ps_test_util.c)
+  target_include_directories(test_m3e PRIVATE tests)
+  target_compile_definitions(test_m3e PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
+  add_test(NAME m3e COMMAND test_m3e)
 endif()
