@@ -13,6 +13,11 @@
 #include "m3e/m3e_card.h"
 #include "m3e/m3e_tokens.h"
 
+#include "config/ps_settings.h"
+#include "core/ps_thumb_cache.h"
+
+#include "ui/ps_ui_types.h"
+
 #include "lvgl.h"
 
 typedef struct ps_card_parts {
@@ -70,5 +75,16 @@ lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e
 /* Binds an int subject to two strings: non-zero -> on_text, zero -> off_text. */
 void ps_ui_bind_bool_text(lv_obj_t *label, lv_subject_t *subject, const char *on_text,
                           const char *off_text);
+
+/* Module guards: a zero mask means "unspecified" and keeps the module enabled. */
+bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id);
+bool ps_ui_queue_available(const ps_ui_model *model);
+bool ps_ui_history_available(const ps_ui_model *model);
+
+/* Shared bounded RGB565 thumbnail cache (initialised lazily on first use). */
+ps_thumb_cache *ps_ui_thumb_cache(void);
+
+/* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
+lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);
 
 #endif /* PS_UI_UTIL_H */

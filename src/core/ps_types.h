@@ -68,7 +68,9 @@ enum ps_capability_flag {
     PS_CAP_VIRTUAL_SDCARD = 1u << 15,
     PS_CAP_EXCLUDE_OBJECT = 1u << 16,
     PS_CAP_FAN = 1u << 17,
-    PS_CAP_LIGHT = 1u << 18
+    PS_CAP_LIGHT = 1u << 18,
+    PS_CAP_JOB_QUEUE = 1u << 19,
+    PS_CAP_HISTORY = 1u << 20
 };
 
 typedef struct ps_capabilities {
@@ -89,6 +91,8 @@ typedef struct ps_server_info {
     ps_firmware firmware;
     bool has_warnings;
     bool has_failed_components;
+    bool has_job_queue;
+    bool has_history;
 } ps_server_info;
 
 typedef struct ps_snapshot {

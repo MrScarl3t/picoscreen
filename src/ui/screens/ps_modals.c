@@ -16,6 +16,7 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "core/ps_files.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -245,6 +246,27 @@ void ps_modal_confirm(lv_obj_t *parent, const char *title, const char *message,
                       const char *action) {
     (void)action;
     m3e_confirm_dialog(parent, title, message, "Confirm", "Cancel", NULL, NULL);
+}
+
+static char s_print_name[PS_FILE_PATH_MAX];
+
+static void print_confirmed(void *user_data) {
+    (void)user_data;
+    if (s_print_name[0] != '\0')
+        (void)ps_ui_intent_submit(ps_intent_print_start(s_print_name));
+}
+
+void ps_modal_print(lv_obj_t *parent, const char *filename) {
+    if (!parent || !filename || filename[0] == '\0')
+        return;
+    size_t n = strlen(filename);
+    if (n >= sizeof(s_print_name))
+        n = sizeof(s_print_name) - 1;
+    memcpy(s_print_name, filename, n);
+    s_print_name[n] = '\0';
+    char message[PS_FILE_PATH_MAX + 32];
+    snprintf(message, sizeof(message), "Start printing %s?", s_print_name);
+    m3e_confirm_dialog(parent, "Start print", message, "Print", "Cancel", print_confirmed, NULL);
 }
 
 void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {

@@ -58,4 +58,6 @@
     X(TIMELAPSE, "timelapse", "features", false)                                                   \
     X(MMU, "mmu", "modules", false)                                                                \
     X(MESH, "mesh", "modules", true)                                                               \
-    X(INPUT_SHAPER, "input_shaper", "modules", true)
+    X(INPUT_SHAPER, "input_shaper", "modules", true)                                               \
+    X(JOB_QUEUE, "job_queue", "modules", true)                                                     \
+    X(HISTORY, "history", "modules", true)

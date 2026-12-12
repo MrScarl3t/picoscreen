@@ -113,6 +113,21 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
     }
     value = yyjson_obj_get(result, "failed_components");
     server->has_failed_components = yyjson_is_arr(value) && yyjson_arr_size(value) > 0;
+    value = yyjson_obj_get(result, "components");
+    if (yyjson_is_arr(value)) {
+        size_t index;
+        for (index = 0; index < yyjson_arr_size(value); index++) {
+            yyjson_val *component = yyjson_arr_get(value, index);
+            if (!yyjson_is_str(component)) {
+                continue;
+            }
+            if (strcmp(yyjson_get_str(component), "job_queue") == 0) {
+                server->has_job_queue = true;
+            } else if (strcmp(yyjson_get_str(component), "history") == 0) {
+                server->has_history = true;
+            }
+        }
+    }
     detect_firmware(server);
     ps_json_release(&document);
     return PS_OK;
@@ -255,4 +270,16 @@ ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capab
     }
     ps_json_release(&document);
     return PS_OK;
+}
+
+void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server_info *server) {
+    if (capabilities == NULL || server == NULL) {
+        return;
+    }
+    if (server->has_job_queue) {
+        capabilities->flags |= PS_CAP_JOB_QUEUE;
+    }
+    if (server->has_history) {
+        capabilities->flags |= PS_CAP_HISTORY;
+    }
 }

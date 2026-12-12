@@ -1,0 +1,4 @@
+{"result":{"count":2,"jobs":[
+{"filename":"old.gcode","status":"completed","print_duration":3600.0,"filament_used":10000.0,"end_time":1700000000.0},
+{"filename":"failed.gcode","status":"cancelled","print_duration":120.0,"filament_used":300.0,"end_time":1699999000.0}
+]}}

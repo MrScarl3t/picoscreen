@@ -30,6 +30,10 @@
 #define PS_CMD_TIMEOUT_MS 5000u
 #define PS_CMD_QUEUE_MAX 2u
 
+#define PS_SESSION_DIRTY_FILES 1u
+#define PS_SESSION_DIRTY_QUEUE 2u
+#define PS_SESSION_DIRTY_HISTORY 4u
+
 typedef enum ps_session_state {
     PS_SESSION_DISCONNECTED = 0,
     PS_SESSION_CONNECTING = 1,
@@ -102,6 +106,7 @@ typedef struct ps_session {
     uint32_t stale_ms;
     uint64_t generation;
     bool control_enabled;
+    uint32_t dirty;
     ps_cmd_state cmd_state;
     uint32_t cmd_id;
     int64_t cmd_deadline_ms;
@@ -129,6 +134,7 @@ const char *ps_cmd_state_name(ps_cmd_state state);
 void ps_session_set_control(ps_session *session, bool enabled);
 bool ps_session_control_enabled(const ps_session *session);
 uint64_t ps_session_generation_get(const ps_session *session);
+uint32_t ps_session_take_dirty(ps_session *session);
 
 /* Validates, encodes, and transmits at most once; never retries after a drop. */
 ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *intent,

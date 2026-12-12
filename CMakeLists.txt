@@ -108,6 +108,10 @@ add_library(ps_core STATIC
   src/core/ps_budget.c
   src/core/ps_intent.c
   src/core/ps_intent_validate.c
+  src/core/ps_files.c
+  src/core/ps_inflate.c
+  src/core/ps_png_decode.c
+  src/core/ps_thumb_cache.c
   src/config/ps_settings.c
   src/config/ps_settings_parse.c
   src/config/ps_cfg.c
@@ -142,7 +146,9 @@ add_library(ps_net STATIC
   src/net/ps_cmd.c
   src/net/ps_moonraker.c
   src/net/ps_moonraker_parse.c
-  src/net/ps_moonraker_query.c)
+  src/net/ps_moonraker_query.c
+  src/net/ps_files_net.c
+  src/net/ps_files_parse.c)
 target_include_directories(ps_net PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
 
@@ -177,6 +183,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_home.c
   src/ui/screens/ps_home_tiles.c
   src/ui/screens/ps_print.c
+  src/ui/screens/ps_print_files.c
+  src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_console.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_modals.c)
@@ -208,7 +216,7 @@ endif()
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
-  foreach(_ps_test core cfg http moonraker layout intent ws ws_cmd ws_backoff)
+  foreach(_ps_test core cfg http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)

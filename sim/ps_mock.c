@@ -9,6 +9,8 @@
 
 #include <string.h>
 
+#include "config/ps_settings.h"
+
 static void set_str(char *dst, size_t cap, const char *src) {
     size_t n = strlen(src);
     if (n >= cap)
@@ -43,7 +45,12 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->caps.flags = PS_CAP_EXTRUDER | PS_CAP_HEATER_BED | PS_CAP_PROBE | PS_CAP_BED_MESH |
                     PS_CAP_GCODE_MOVE | PS_CAP_PRINT_STATS | PS_CAP_VIRTUAL_SDCARD;
     if (full_caps)
-        m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_CAMERA | PS_CAP_EXCLUDE_OBJECT;
+        m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_CAMERA | PS_CAP_EXCLUDE_OBJECT |
+                         PS_CAP_JOB_QUEUE | PS_CAP_HISTORY;
+    m->modules = (1u << PS_MODULE_JOB_QUEUE) | (1u << PS_MODULE_HISTORY) |
+                 (1u << PS_MODULE_CAMERA) | (1u << PS_MODULE_SPOOLMAN) |
+                 (1u << PS_MODULE_TIMELAPSE) | (1u << PS_MODULE_MMU) | (1u << PS_MODULE_MESH) |
+                 (1u << PS_MODULE_INPUT_SHAPER);
     m->firmware = PS_FIRMWARE_KLIPPER;
     m->toolheads = 1;
     m->z_offset = -0.02f;
@@ -73,10 +80,36 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     const char *names[] = {"Gridfinity_2x3_Bin.gcode", "Benchy_0.2mm_PLA.gcode",
                            "Voron_StealthBurner_Main.gcode", "Calibration_Cube.gcode"};
     const uint32_t mins[] = {95, 18, 102, 42};
+    const uint32_t sizes[] = {300000u, 482304u, 900000u, 120000u};
     for (uint8_t i = 0; i < m->file_count; i++) {
         set_str(m->files[i].name, sizeof(m->files[i].name), names[i]);
+        set_str(m->files[i].path, sizeof(m->files[i].path), names[i]);
+        set_str(m->files[i].filament_type, sizeof(m->files[i].filament_type), "PLA");
+        m->files[i].size = sizes[i];
+        m->files[i].modified = 1700000000 + (int64_t)i * 100;
         m->files[i].minutes = mins[i];
         m->files[i].grams = 80.0f + (float)i * 12.5f;
+    }
+
+    m->queue_count = 3;
+    const char *queued[] = {"Benchy_0.2mm_PLA.gcode", "Calibration_Cube.gcode",
+                            "Voron_StealthBurner_Main.gcode"};
+    const uint32_t queued_mins[] = {18, 42, 102};
+    for (uint8_t i = 0; i < m->queue_count; i++) {
+        set_str(m->queue[i].name, sizeof(m->queue[i].name), queued[i]);
+        m->queue[i].minutes = queued_mins[i];
+    }
+
+    m->history_count = 3;
+    const char *historical[] = {"Gridfinity_2x3_Bin.gcode", "Benchy_0.2mm_PLA.gcode",
+                                "Failed_Overhang_Test.gcode"};
+    const char *status[] = {"completed", "completed", "cancelled"};
+    const uint32_t history_mins[] = {95, 18, 7};
+    for (uint8_t i = 0; i < m->history_count; i++) {
+        set_str(m->history[i].name, sizeof(m->history[i].name), historical[i]);
+        set_str(m->history[i].status, sizeof(m->history[i].status), status[i]);
+        m->history[i].minutes = history_mins[i];
+        m->history[i].grams = 60.0f + (float)i * 8.0f;
     }
 
     m->console_count = 3;

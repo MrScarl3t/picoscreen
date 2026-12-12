@@ -1,0 +1,120 @@
+/*
+ * Purpose: Renders the capability-gated job queue and history tabs.
+ * Ownership: Creates widgets under the caller's parent; no retained state.
+ * Threading: Single UI thread only.
+ * Lifetime: Uses bounded model arrays; no dynamic allocation.
+ * Related: ui/screens/ps_print_files.c, ui/ps_ui_util.h
+ */
+#include "ui/screens/ps_print_screens.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_ui_util.h"
+
+static lv_obj_t *scroll_list(lv_obj_t *parent) {
+    lv_obj_t *list = lv_obj_create(parent);
+    lv_obj_set_width(list, LV_PCT(100));
+    lv_obj_set_flex_grow(list, 1);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    ps_ui_transparent(list);
+    ps_ui_pad(list, 0, m3e_space(2), 0);
+    return list;
+}
+
+static void empty_state(lv_obj_t *parent, const char *text) {
+    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(label, LV_PCT(100));
+}
+
+lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *m = ctx->model;
+    lv_obj_t *list = scroll_list(parent);
+    if (!ps_ui_queue_available(m)) {
+        empty_state(list, "Job queue is not available on this printer");
+        return list;
+    }
+    if (m->queue_count == 0) {
+        empty_state(list, "Queue is empty - add files from the Files tab");
+        return list;
+    }
+    for (uint8_t i = 0; i < m->queue_count && i < PS_UI_QUEUE_MAX; i++) {
+        const ps_ui_queue_item *item = &m->queue[i];
+        ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
+        lv_obj_set_width(card.card, LV_PCT(100));
+        lv_obj_set_height(card.card, 64);
+        lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        char pos[8];
+        snprintf(pos, sizeof(pos), "%u", (unsigned)(i + 1));
+        lv_obj_t *badge = ps_ui_chip(card.body, pos, M3E_ROLE_SECONDARY_CONTAINER,
+                                     M3E_ROLE_ON_SECONDARY_CONTAINER);
+        (void)badge;
+        lv_obj_t *info = ps_ui_col(card.body);
+        lv_obj_set_flex_grow(info, 1);
+        lv_obj_t *name = ps_ui_label(info, item->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_set_width(name, LV_PCT(100));
+        ps_ui_single_line(name);
+        char meta[48];
+        snprintf(meta, sizeof(meta), "%uh %02um", item->minutes / 60, item->minutes % 60);
+        ps_ui_caption(info, meta, M3E_ROLE_ON_SURFACE_VARIANT);
+    }
+    return list;
+}
+
+static m3e_role_t status_role(const char *status) {
+    if (strcmp(status, "completed") == 0)
+        return M3E_ROLE_SUCCESS;
+    if (strcmp(status, "cancelled") == 0 || strcmp(status, "failed") == 0 ||
+        strcmp(status, "error") == 0)
+        return M3E_ROLE_ERROR;
+    return M3E_ROLE_SURFACE_CONTAINER_HIGH;
+}
+
+static m3e_role_t status_text_role(const char *status) {
+    if (strcmp(status, "completed") == 0)
+        return M3E_ROLE_ON_SUCCESS;
+    if (strcmp(status, "cancelled") == 0 || strcmp(status, "failed") == 0 ||
+        strcmp(status, "error") == 0)
+        return M3E_ROLE_ON_ERROR;
+    return M3E_ROLE_ON_SURFACE;
+}
+
+lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *m = ctx->model;
+    lv_obj_t *list = scroll_list(parent);
+    if (!ps_ui_history_available(m)) {
+        empty_state(list, "Print history is not available on this printer");
+        return list;
+    }
+    if (m->history_count == 0) {
+        empty_state(list, "No finished prints in history");
+        return list;
+    }
+    for (uint8_t i = 0; i < m->history_count && i < PS_UI_HISTORY_MAX; i++) {
+        const ps_ui_history_item *item = &m->history[i];
+        ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
+        lv_obj_set_width(card.card, LV_PCT(100));
+        lv_obj_set_height(card.card, 64);
+        lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *info = ps_ui_col(card.body);
+        lv_obj_set_flex_grow(info, 1);
+        lv_obj_t *name = ps_ui_label(info, item->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_set_width(name, LV_PCT(100));
+        ps_ui_single_line(name);
+        char meta[64];
+        snprintf(meta, sizeof(meta), "%uh %02um - %.1f g", item->minutes / 60, item->minutes % 60,
+                 item->grams);
+        ps_ui_caption(info, meta, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *chip = ps_ui_chip(card.body, item->status, status_role(item->status),
+                                    status_text_role(item->status));
+        (void)chip;
+    }
+    return list;
+}

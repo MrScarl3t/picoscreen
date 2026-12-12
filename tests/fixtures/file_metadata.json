@@ -1,0 +1,7 @@
+{"result":{"filename":"Benchy_0.2mm_PLA.gcode","size":482304,"modified":1700000300.0,
+"estimated_time":3600.0,"filament_total":12345.6,"filament_weight_total":36.8,
+"filament_type":"PLA","thumbnails":[
+{"width":32,"height":32,"size":1000,"relative_path":".thumbs/Benchy-32x32.png"},
+{"width":300,"height":300,"size":9000,"relative_path":".thumbs/Benchy-300x300.png"},
+{"width":600,"height":600,"size":20000,"relative_path":".thumbs/Benchy-600x600.png"}
+]}}

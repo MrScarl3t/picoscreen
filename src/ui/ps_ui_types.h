@@ -14,18 +14,41 @@
 #include "core/ps_types.h"
 #include "m3e/m3e_tokens.h"
 
-#define PS_UI_FILES_MAX 8
+#define PS_UI_FILES_MAX 16
+#define PS_UI_QUEUE_MAX 8
+#define PS_UI_HISTORY_MAX 12
 #define PS_UI_ALERTS_MAX 4
 #define PS_UI_COLORS_MAX 6
 #define PS_UI_CONSOLE_LINES 8
 #define PS_UI_CONSOLE_WIDTH 96
 #define PS_UI_FANS_MAX 3
+#define PS_UI_PATH_MAX 192
+#define PS_UI_THUMB_MAX 160
+#define PS_UI_FILAMENT_TYPE_MAX 24
+#define PS_UI_HISTORY_STATUS_MAX 24
 
 typedef struct ps_ui_file {
     char name[PS_FILENAME_MAX];
+    char path[PS_UI_PATH_MAX];
+    char thumbnail[PS_UI_THUMB_MAX];
+    char filament_type[PS_UI_FILAMENT_TYPE_MAX];
+    uint64_t size;
+    int64_t modified;
     uint32_t minutes;
     float grams;
 } ps_ui_file;
+
+typedef struct ps_ui_queue_item {
+    char name[PS_FILENAME_MAX];
+    uint32_t minutes;
+} ps_ui_queue_item;
+
+typedef struct ps_ui_history_item {
+    char name[PS_FILENAME_MAX];
+    char status[PS_UI_HISTORY_STATUS_MAX];
+    uint32_t minutes;
+    float grams;
+} ps_ui_history_item;
 
 typedef enum ps_link_state {
     PS_LINK_DISCONNECTED = 0,
@@ -60,6 +83,11 @@ typedef struct ps_ui_model {
 
     ps_ui_file files[PS_UI_FILES_MAX];
     uint8_t file_count;
+    ps_ui_queue_item queue[PS_UI_QUEUE_MAX];
+    uint8_t queue_count;
+    ps_ui_history_item history[PS_UI_HISTORY_MAX];
+    uint8_t history_count;
+    uint32_t modules;
 
     char console[PS_UI_CONSOLE_LINES][PS_UI_CONSOLE_WIDTH];
     uint8_t console_count;

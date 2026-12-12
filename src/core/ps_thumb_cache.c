@@ -1,0 +1,163 @@
+/*
+ * Purpose: Implements the tier-gated RGB565 thumbnail cache with LRU eviction.
+ * Ownership: All slots and decoder scratch live inside caller-owned storage.
+ * Threading: Single-owner; no heap or global mutable state.
+ * Lifetime: Slots persist for the cache lifetime; views alias slot pixels.
+ * Related: core/ps_thumb_cache.h, core/ps_png_decode.c.
+ */
+#include "core/ps_thumb_cache.h"
+
+#include <string.h>
+
+void ps_thumb_cache_init(ps_thumb_cache *cache) {
+    if (cache == NULL) {
+        return;
+    }
+    memset(cache, 0, sizeof(*cache));
+}
+
+bool ps_thumb_cache_enabled(const ps_thumb_cache *cache) {
+#if PS_THUMB_SLOTS > 0
+    return cache != NULL;
+#else
+    (void)cache;
+    return false;
+#endif
+}
+
+size_t ps_thumb_cache_capacity_bytes(const ps_thumb_cache *cache) {
+#if PS_THUMB_SLOTS > 0
+    (void)cache;
+    return (size_t)PS_THUMB_SLOTS * PS_THUMB_TILE_BYTES;
+#else
+    (void)cache;
+    return 0;
+#endif
+}
+
+size_t ps_thumb_cache_used_bytes(const ps_thumb_cache *cache) {
+#if PS_THUMB_SLOTS > 0
+    return cache == NULL ? 0 : (size_t)cache->used_slots * PS_THUMB_TILE_BYTES;
+#else
+    (void)cache;
+    return 0;
+#endif
+}
+
+ps_err_t ps_thumb_decode_rgb565(ps_thumb_cache *cache, const uint8_t *png, size_t length,
+                                uint16_t *pixels, uint16_t width, uint16_t height) {
+#if PS_THUMB_SLOTS > 0
+    if (cache == NULL) {
+        return PS_ERR_INVALID;
+    }
+    return ps_png_decode_rgb565(png, length, pixels, width, height, &cache->scratch);
+#else
+    (void)cache;
+    (void)png;
+    (void)length;
+    (void)pixels;
+    (void)width;
+    (void)height;
+    return PS_ERR_UNSUPPORTED;
+#endif
+}
+
+ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const uint8_t *png,
+                                size_t length) {
+#if PS_THUMB_SLOTS > 0
+    uint16_t pixels[PS_THUMB_TILE * PS_THUMB_TILE];
+    size_t index;
+    size_t target = PS_THUMB_SLOTS;
+    uint64_t oldest = UINT64_MAX;
+    size_t key_length;
+    ps_err_t error;
+    if (cache == NULL || key == NULL || key[0] == '\0') {
+        return PS_ERR_INVALID;
+    }
+    key_length = strlen(key);
+    if (key_length >= PS_THUMB_KEY_MAX) {
+        return PS_ERR_INVALID;
+    }
+    error =
+        ps_png_decode_rgb565(png, length, pixels, PS_THUMB_TILE, PS_THUMB_TILE, &cache->scratch);
+    if (error != PS_OK) {
+        return error;
+    }
+    for (index = 0; index < PS_THUMB_SLOTS; index++) {
+        if (cache->slots[index].used && strcmp(cache->slots[index].key, key) == 0) {
+            target = index;
+            break;
+        }
+        if (!cache->slots[index].used && target == PS_THUMB_SLOTS) {
+            target = index;
+        }
+    }
+    if (target == PS_THUMB_SLOTS) {
+        for (index = 0; index < PS_THUMB_SLOTS; index++) {
+            if (cache->slots[index].age < oldest) {
+                oldest = cache->slots[index].age;
+                target = index;
+            }
+        }
+    }
+    if (target == PS_THUMB_SLOTS) {
+        return PS_ERR_NOMEM;
+    }
+    if (!cache->slots[target].used) {
+        cache->slots[target].used = true;
+        cache->used_slots++;
+    }
+    memcpy(cache->slots[target].pixels, pixels, sizeof(pixels));
+    memcpy(cache->slots[target].key, key, key_length + 1);
+    cache->slots[target].age = ++cache->clock;
+    return PS_OK;
+#else
+    (void)cache;
+    (void)key;
+    (void)png;
+    (void)length;
+    return PS_ERR_UNSUPPORTED;
+#endif
+}
+
+bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *view) {
+#if PS_THUMB_SLOTS > 0
+    size_t index;
+    if (cache == NULL || key == NULL || view == NULL) {
+        return false;
+    }
+    for (index = 0; index < PS_THUMB_SLOTS; index++) {
+        ps_thumb_slot *slot = &cache->slots[index];
+        if (slot->used && strcmp(slot->key, key) == 0) {
+            slot->age = ++cache->clock;
+            view->width = PS_THUMB_TILE;
+            view->height = PS_THUMB_TILE;
+            view->pixels = slot->pixels;
+            return true;
+        }
+    }
+    return false;
+#else
+    (void)cache;
+    (void)key;
+    (void)view;
+    return false;
+#endif
+}
+
+void ps_thumb_cache_clear(ps_thumb_cache *cache) {
+    if (cache == NULL) {
+        return;
+    }
+#if PS_THUMB_SLOTS > 0
+    {
+        size_t index;
+        for (index = 0; index < PS_THUMB_SLOTS; index++) {
+            cache->slots[index].used = false;
+            cache->slots[index].key[0] = '\0';
+        }
+    }
+#endif
+    cache->used_slots = 0;
+    cache->clock = 0;
+}

@@ -101,6 +101,16 @@ uint64_t ps_session_generation_get(const ps_session *session) {
     return session == NULL ? 0 : session->generation;
 }
 
+uint32_t ps_session_take_dirty(ps_session *session) {
+    uint32_t dirty;
+    if (session == NULL) {
+        return 0;
+    }
+    dirty = session->dirty;
+    session->dirty = 0;
+    return dirty;
+}
+
 ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *intent,
                                   int64_t now) {
     ps_intent_gate gate;

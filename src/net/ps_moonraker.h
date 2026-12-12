@@ -39,5 +39,6 @@ ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server
                                ps_printer_id *printer);
 ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capabilities);
 ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot);
+void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server_info *server);
 
 #endif

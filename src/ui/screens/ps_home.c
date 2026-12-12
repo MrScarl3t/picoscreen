@@ -59,7 +59,8 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(move, move_pressed, LV_EVENT_CLICKED, (void *)ctx);
     lv_obj_add_event_cb(preheat, preheat_pressed, LV_EVENT_CLICKED, (void *)ctx);
 
-    if ((ctx->model->caps.flags & PS_CAP_CAMERA) && !ps_breakpoint_compact(ctx->bp)) {
+    if ((ctx->model->caps.flags & PS_CAP_CAMERA) && !ps_breakpoint_compact(ctx->bp) &&
+        ps_ui_module_enabled(ctx->model, PS_MODULE_CAMERA)) {
         lv_obj_t *camera = m3e_button_create(card.footer, "Camera", M3E_BUTTON_TONAL);
         lv_obj_set_width(camera, LV_PCT(100));
         ps_ui_dense(camera);
@@ -69,10 +70,20 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
 }
 
+static void browse_pressed(lv_event_t *e) {
+    (void)e;
+    ps_ui_show_screen(1);
+}
+
 static void start_next_pressed(lv_event_t *e) {
     const ps_ui_ctx *ctx = lv_event_get_user_data(e);
-    const char *name =
-        ctx->model->file_count > 0 ? ctx->model->files[0].name : ctx->model->snap.filename;
+    const char *name = NULL;
+    if (ctx->model->queue_count > 0)
+        name = ctx->model->queue[0].name;
+    else if (ctx->model->file_count > 0)
+        name = ctx->model->files[0].name;
+    else
+        name = ctx->model->snap.filename;
     if (name[0] == '\0') {
         ps_shell_banner("No file selected to print", true);
         return;
@@ -99,12 +110,15 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_hidden(card.footer, true);
         return;
     }
-    char caption[96];
-    if (ctx->model->file_count > 0) {
-        snprintf(caption, sizeof(caption), "Print queue - up next - %uh %02um",
-                 ctx->model->files[0].minutes / 60, ctx->model->files[0].minutes % 60);
+    char caption[128];
+    if (!ps_ui_queue_available(ctx->model)) {
+        snprintf(caption, sizeof(caption), "Files available - queue module disabled");
+    } else if (ctx->model->queue_count > 0) {
+        uint32_t minutes = ctx->model->queue[0].minutes;
+        snprintf(caption, sizeof(caption), "Queue - %u jobs - up next %uh %02um",
+                 (unsigned)ctx->model->queue_count, minutes / 60, minutes % 60);
     } else {
-        snprintf(caption, sizeof(caption), "Print queue - no files queued");
+        snprintf(caption, sizeof(caption), "Queue is empty - pick a file to print");
     }
     lv_obj_t *sub = ps_ui_label(card.body, caption, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
@@ -114,15 +128,18 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *queue = m3e_button_create(row, "Queue", M3E_BUTTON_TONAL);
-    lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
-    lv_obj_set_flex_grow(queue, 1);
-    lv_obj_set_flex_grow(next, 1);
-    ps_ui_dense(queue);
-    ps_ui_dense(next);
-    lv_obj_set_height(queue, 44);
-    lv_obj_set_height(next, 44);
-    lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
+    lv_obj_t *browse = m3e_button_create(row, "Browse", M3E_BUTTON_TONAL);
+    lv_obj_set_flex_grow(browse, 1);
+    ps_ui_dense(browse);
+    lv_obj_set_height(browse, 44);
+    lv_obj_add_event_cb(browse, browse_pressed, LV_EVENT_CLICKED, NULL);
+    if (ps_ui_queue_available(ctx->model) && ctx->model->queue_count > 0) {
+        lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
+        lv_obj_set_flex_grow(next, 1);
+        ps_ui_dense(next);
+        lv_obj_set_height(next, 44);
+        lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
+    }
 }
 
 static lv_obj_t *temp_chip(lv_obj_t *parent, lv_subject_t *subject, const char *fmt) {
@@ -215,10 +232,15 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             lv_label_set_long_mode(name, LV_LABEL_LONG_CLIP);
             lv_obj_set_width(name, LV_PCT(44));
             lv_obj_t *queue = m3e_button_create(row, "Queue", M3E_BUTTON_TONAL);
-            lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
+            lv_obj_set_flex_grow(queue, 1);
             ps_ui_dense(queue);
-            ps_ui_dense(next);
-            lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
+            lv_obj_add_event_cb(queue, browse_pressed, LV_EVENT_CLICKED, NULL);
+            if (ps_ui_queue_available(ctx->model) && ctx->model->queue_count > 0) {
+                lv_obj_t *next = m3e_button_create(row, "Start Next", M3E_BUTTON_FILLED);
+                lv_obj_set_flex_grow(next, 1);
+                ps_ui_dense(next);
+                lv_obj_add_event_cb(next, start_next_pressed, LV_EVENT_CLICKED, (void *)ctx);
+            }
         }
         return root;
     }

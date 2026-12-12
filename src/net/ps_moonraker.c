@@ -143,7 +143,11 @@ ps_err_t ps_moonraker_fetch_objects(ps_moonraker *moonraker) {
     if (error != PS_OK) {
         return error;
     }
-    return ps_parse_objects_list(response.body, response.body_length, &moonraker->capabilities);
+    error = ps_parse_objects_list(response.body, response.body_length, &moonraker->capabilities);
+    if (error == PS_OK) {
+        ps_capabilities_apply_server(&moonraker->capabilities, &moonraker->server);
+    }
+    return error;
 }
 
 ps_err_t ps_moonraker_fetch_snapshot(ps_moonraker *moonraker) {

@@ -67,6 +67,38 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     rebuild();
 }
 
+static bool files_differ(const ps_ui_model *model) {
+    uint16_t index;
+    if (model->file_count != s_model.file_count || model->queue_count != s_model.queue_count ||
+        model->history_count != s_model.history_count) {
+        return true;
+    }
+    for (index = 0; index < model->file_count; index++) {
+        const ps_ui_file *a = &model->files[index];
+        const ps_ui_file *b = &s_model.files[index];
+        if (a->size != b->size || a->modified != b->modified || a->minutes != b->minutes ||
+            a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
+            strcmp(a->path, b->path) != 0 || strcmp(a->thumbnail, b->thumbnail) != 0) {
+            return true;
+        }
+    }
+    for (index = 0; index < model->queue_count; index++) {
+        if (model->queue[index].minutes != s_model.queue[index].minutes ||
+            strcmp(model->queue[index].name, s_model.queue[index].name) != 0) {
+            return true;
+        }
+    }
+    for (index = 0; index < model->history_count; index++) {
+        const ps_ui_history_item *a = &model->history[index];
+        const ps_ui_history_item *b = &s_model.history[index];
+        if (a->minutes != b->minutes || a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
+            strcmp(a->status, b->status) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void ps_ui_set_model(const ps_ui_model *model) {
     if (!model)
         return;
@@ -74,7 +106,8 @@ void ps_ui_set_model(const ps_ui_model *model) {
     bool theme_changed = model->theme != s_model.theme;
     bool reflow = theme_changed || model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
-                  model->toolheads != s_model.toolheads;
+                  model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
+                  files_differ(model);
     s_model = *model;
     s_model.active_screen = active;
     if (theme_changed)

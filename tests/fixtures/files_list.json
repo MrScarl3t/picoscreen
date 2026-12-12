@@ -1,0 +1,7 @@
+{"result":[
+{"path":"Benchy_0.2mm_PLA.gcode","size":482304,"modified":1700000300.0,"permissions":"rw","root":"gcodes"},
+{"path":"calibration/Cube.gcode","size":120000,"modified":1700000100.0,"permissions":"rw","root":"gcodes"},
+{"path":"Voron_StealthBurner_Main.gcode","size":900000,"modified":1700000500.0,"permissions":"rw","root":"gcodes"},
+{"path":"../escape.gcode","size":100,"modified":1700000600.0,"permissions":"rw","root":"gcodes"},
+{"path":"Gridfinity_2x3_Bin.gcode","size":300000,"modified":1700000200.0,"permissions":"rw","root":"gcodes"}
+]}

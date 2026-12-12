@@ -155,6 +155,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
         if (error != PS_OK || session->capabilities.object_count == 0) {
             return error == PS_OK ? PS_ERR_PROTOCOL : error;
         }
+        ps_capabilities_apply_server(&session->capabilities, &session->server);
         session->state = PS_SESSION_SUBSCRIBING;
         session->status.state = PS_SESSION_SUBSCRIBING;
         session->discovery_deadline_ms = now + (int64_t)PS_SESSION_DISCOVERY_MS;
@@ -226,6 +227,12 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
             }
             ps_session_merge_status(session, yyjson_arr_get(params, 0), now);
             session->status.last_message_monotonic_ms = now;
+        } else if (strcmp(name, "notify_filelist_changed") == 0) {
+            session->dirty |= PS_SESSION_DIRTY_FILES;
+        } else if (strcmp(name, "notify_job_queue_changed") == 0) {
+            session->dirty |= PS_SESSION_DIRTY_QUEUE;
+        } else if (strcmp(name, "notify_history_changed") == 0) {
+            session->dirty |= PS_SESSION_DIRTY_HISTORY;
         } else if (strcmp(name, "notify_klippy_ready") == 0) {
             session->status.klippy_ready = true;
             session->awaiting_pong = false;

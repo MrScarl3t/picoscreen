@@ -1,0 +1,4 @@
+{"result":{"queue_state":"ready","queued_jobs":[
+{"filename":"second.gcode","time_added":1700000700.0,"estimated_time":1800.0,"filament_total":5000.5},
+{"filename":"third.gcode","time_added":1700000800.0,"estimated_time":2400.0,"filament_total":7000.0}
+]}}
