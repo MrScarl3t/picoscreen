@@ -1,7 +1,9 @@
 # Build output
-target/
-dist/
 build/
+dist/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
 node_modules/
 
 # Secrets

@@ -7,7 +7,7 @@ Ship the current work. Stop at any failed step.
 
 1. Run `/check` steps. Stop if any fail.
 2. Confirm the branch: `git branch --show-current`. If `main` or `master`, stop and ask for a feature branch.
-3. Stage intended files only. Never stage `.env*` (except `.env.example`), `*.pem`, `*.key`, `target/`, `dist/`, `build/`, `node_modules/`.
+3. Stage intended files only. Never stage `.env*` (except `.env.example`), `*.pem`, `*.key`, `dist/`, `build/`, CMake cache dirs, `node_modules/`.
 4. `git diff --staged --stat`, then targeted `git diff --staged` for review. Stop if secrets or build output appear.
 5. Commit with conventional message `type(scope): imperative summary` (≤ 72 chars). Use $ARGUMENTS as the summary hint if given.
 6. `git push -u origin <branch>`.

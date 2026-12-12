@@ -1,32 +1,47 @@
 # PicoScreen
 
-Stack (per picoscreen skills, not yet verified in repo): Rust + Slint UI, Moonraker HTTP/WebSocket backend, Cargo workspace.
-Verify manifests before assuming paths or commands.
+Stack: pure C11 + LVGL 9.6, CMake/Ninja, `zig cc` static `musl` production
+builds, raw non-blocking POSIX Moonraker HTTP/WebSocket, and a host-only SDL2
+simulator. Material 3 Expressive UI comes from the standalone `libs/m3e`
+library. Lean C++20 is allowed only with `-fno-exceptions -fno-rtti` and a
+documented reason. Verify `CMakeLists.txt` and toolchain files before assuming
+commands.
 
 ## WSL-mandatory execution
 - All compile, lint, test, and Linux tooling runs in WSL, never native Windows.
 - Template: `wsl -e bash -lc "cd /mnt/c/Users/Thijs/Documents/Projects/opencode/picoscreen && <cmd>"`
-- Linux-native target dir: `CARGO_TARGET_DIR=$HOME/.cache/picoscreen-target` (avoids NTFS `/mnt/c` I/O).
+- Linux-native build root: `$HOME/.cache/picoscreen-build` (avoids NTFS `/mnt/c` I/O).
 - Details: `.opencode/rules/wsl-build.md`.
 
 ## Token discipline
 - Discovery, symbol search, repo exploration: delegate to `@explore`. Return paths and line ranges only.
 - Read targeted line ranges, not whole files. Never re-read an unchanged file.
-- Pipe verbose build/test output through error-only filters (`--message-format=short`, `--quiet`, `| tail -n 60`) before reading it.
+- Pipe verbose build/test output through error-only filters (`| tail -n 60`) before reading it.
 - No full rebuild after a trivial edit.
 - Start a fresh session at ~65-70% context or when switching to an unrelated task.
 
+## Code organization
+- Single-source X-macro registries: `widgets.def`, `screens.def`, `settings.def`.
+  Adding a widget or setting must update one registry, not scattered boilerplate.
+- Keep `.c` files modular and <= 300 lines where practical.
+- Screens/widgets compose `m3e_*` primitives and bind via `lv_subject`. No raw
+  `lv_obj_set_style_*` or duplicated colors/layouts in `src/ui/screens/`.
+- Every public `.h` starts with a 5-line contract: purpose, ownership,
+  thread/reentrancy assumptions, allocation/lifetime rules, related module.
+- Keep `docs/ARCHITECTURE.md`, `docs/M3E_CATALOG.md`, and
+  `docs/WIDGET_GUIDE.md` current at every milestone.
+
 ## Agents
 - `@explore`: search, read, map. Cheap model. Max 12 steps.
-- `@ui-builder`: Slint/UI work. Runs UI checks via WSL.
-- `@backend-builder`: Moonraker, state, storage. Offline mock tests only.
+- `@ui-builder`: LVGL 9.6 UI, `m3e` components, layouts, snapshots. Runs UI checks via WSL.
+- `@backend-builder`: raw POSIX Moonraker, single-owner `poll()` state, storage. Offline mock tests only.
 - `@reviewer`: read-only diff review. Cannot edit or run mutating shell.
 - Commands: `/check`, `/ship`, `/deploy-printer`.
 
 ## Git workflow
 - Branch per change: `feat/`, `fix/`, `chore/`, `refactor/`, `docs/`. Never commit to `main`/`master` directly.
 - Run `/check` (WSL) before every commit.
-- Review `git diff --staged` before committing. Never stage secrets (`.env*`, `*.pem`, `*.key`) or build output (`target/`, `dist/`).
+- Review `git diff --staged` before committing. Never stage secrets (`.env*`, `*.pem`, `*.key`) or build output (`build/`, `dist/`, CMake cache dirs).
 - Conventional commits: `type(scope): imperative summary`, under 72 chars.
 - Push feature branches freely. Ask before pushing `main`/`master` or rebasing, merging, or tagging.
 - Details and PR template: `.opencode/rules/git.md`.
@@ -48,8 +63,8 @@ Verify manifests before assuming paths or commands.
 
 ## Scoped rules
 - `.opencode/rules/*.md` loads by file path or keyword; do not read them all upfront.
-- `wsl-build.md`: build/test/lint command templates.
-- `ui.md`: Slint/Material UI standards.
-- `backend.md`: Moonraker, async, error handling, mocks.
+- `wsl-build.md`: CMake/Ninja/`zig cc` build, format, and CTest command templates.
+- `ui.md`: LVGL 9.6/`m3e`, Material 3, framebuffer, simulator, and snapshot standards.
+- `backend.md`: raw POSIX Moonraker, `poll()`, errors, and offline mocks.
 - `git.md`: branches, commits, PR template.
 - `printer-deploy.md`: deploy checklist and rollback.

@@ -7,10 +7,11 @@ milestone reports referenced below. Supersedes earlier phase plans and the
 ## Product
 
 PicoScreen is a native touchscreen control panel for Klipper/Moonraker printers,
-built in Rust with a Slint software-rendered UI. It is a universal adapter: one
-source tree, no per-printer or per-board application builds, with runtime
-hardware and firmware discovery. It targets small kiosk displays from 480x320
-upward, runs offline-first, and never requires a browser or cloud service.
+implemented in pure C11 with LVGL 9.6 and a standalone Material 3 Expressive
+component library (`libs/m3e`). It is a universal adapter: one source tree, no
+per-printer or per-board application builds, with runtime hardware and firmware
+discovery. It targets small kiosk displays from 480x320 upward, runs
+offline-first, and never requires a browser or cloud service.
 
 Visual and interaction authority:
 `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`.
@@ -19,13 +20,14 @@ Visual and interaction authority:
 
 - Offline-first tests. Every network path uses mocks/fixtures or loopback
   servers; tests and CI never contact a real printer.
-- One dedicated session thread per printer. UI reads immutable snapshots over a
-  bounded channel and emits typed intents; it never shares mutable backend
-  state or performs network I/O.
-- Typed errors at every layer. `unwrap`/`expect` only in tests. Every network
-  call has a timeout and a bounded response size.
-- Reconnect uses capped exponential backoff and re-subscribes; shutdown cancels
-  the session thread. No detached workers.
+- One single-threaded `poll()` loop owns input, LVGL ticks/timers, and
+  non-blocking Moonraker I/O. UI reads immutable snapshots through bounded
+  queues and emits typed intents; no shared mutable backend state.
+- Explicit status/error enums at every layer. No C++ exceptions or RTTI, no
+  unchecked allocation, no unbounded buffer, and no network operation without
+  a deadline.
+- Reconnect uses capped exponential backoff and re-subscribes; shutdown closes
+  every descriptor and cancels pending operations. No detached workers.
 - Read-only printer probes (`192.168.178.141`) are allowed for development.
   Every mutation, file transfer, service change, and deploy stays behind
   explicit user approval (`/deploy-printer`).
@@ -33,66 +35,111 @@ Visual and interaction authority:
   firmware/hardware controls stay hidden through capability guards.
 - Five mutually exclusive build tiers are fixed at M1. Optional modules exclude
   their tasks, buffers, assets, and dependencies when not selected.
-- No Tokio, Reqwest, or Rustls in the baseline network path. No FreeType, X11,
-  Wayland, or runtime font/icon loading in the Slint path.
+- No `libuv`, `libhv`, `curl`, async runtime, FreeType, X11, or Wayland in the
+  production path. mbedTLS is optional and compiled only for `pro`/`full`.
+- List-driven code uses single-source X-macro registries (`widgets.def`,
+  `screens.def`, `settings.def`). Source files stay modular and <= 300 lines
+  where practical. Every public header carries a 5-line contract comment.
 
 ## Tier contract (locked at M1)
 
-Exactly one Cargo tier feature is selected per build; selecting none uses the
-default `eco`, selecting more than one is a compile-time error. Tier features
-are declared in `ps-app` and forwarded to dependency crates.
+Exactly one CMake tier is selected per build; no explicit selection uses the
+default `eco`, and multiple selections are a configure-time error. Modules and
+dependencies are conditioned on the tier at configure/compile time.
 
 | Tier | Purpose | Motion | Remote TLS | Hard device ceiling |
 | --- | --- | --- | --- | --- |
-| `ultra-eco` | Smallest local-only panel | `off` | No | RSS <= 5 MiB |
-| `eco` | First build target; essential local panel | `essential` | No | RSS <= 8 MiB |
-| `balanced` | Default full local experience | `expressive` | No | Strictly below HelixScreen and GrumpyScreen RSS/CPU |
-| `pro` | Balanced plus remote/TLS and advanced modules | `expressive` | Yes | Measured budget set at M6 |
-| `full` | All modules, developer tools, Git updater | `expressive` | Yes | Measured budget set at M6 |
+| `ultra-eco` | Smallest local-only panel | `off` | No | RSS <= 3.5 MiB |
+| `eco` | Option 2: first build target; essential local panel | `essential` | No | RSS <= 5.0 MiB |
+| `balanced` | Default full local experience | `expressive` | No | Strictly below HelixScreen (~15 MiB) and GrumpyScreen (~15-20 MiB) RSS/CPU |
+| `pro` | Balanced plus remote/TLS and advanced modules | `expressive` | Optional mbedTLS | Measured budget set at M6 |
+| `full` | All modules, developer tools, Git updater | `expressive` | Optional mbedTLS | Measured budget set at M6 |
 
-TLS is compiled only for `pro`/`full` remote connections. `ultra-eco`, `eco`,
-and `balanced` contain no TLS dependency or remote-connection code.
+TLS and remote-connection code are absent from `ultra-eco`, `eco`, and
+`balanced` artifacts.
 
-## Architecture
+## Build system and architecture
 
-Cargo workspace with acyclic dependencies:
+CMake + Ninja is the build entry point. Tiers 1-2 compile with `zig cc`
+`-Oz`; Tiers 3-5 compile with `-Os`. Every production artifact uses static
+`musl`, LTO, stripping, and must show zero `DT_NEEDED` entries. The SDL2 desktop
+simulator is host-only, uses the host SDL2, and is not part of the production
+artifact.
+
+Acyclic module dependencies:
 
 ```
-ps-app  -> ps-ui        -> ps-core
-ps-app  -> ps-moonraker -> ps-core
-ps-app  -> ps-hal       -> ps-core
-ps-probe -> ps-moonraker
+app  -> ui   -> m3e
+app  -> ui   -> core
+app  -> net  -> core
+app  -> hal  -> core
+tools/probe -> net
 ```
 
-| Crate | Responsibility |
+| Module | Responsibility |
 | --- | --- |
-| `crates/ps-core` | Pure domain types, snapshot freshness, capability model, typed intents/policy, layout schema and safe `hw_guard` evaluation. No I/O. |
-| `crates/ps-moonraker` | Blocking `std::net::TcpStream`, minimal HTTP/1.1, lightweight WebSocket (M3), wire DTOs, capability introspection, reconnect. No async runtime. |
-| `crates/ps-hal` | Runtime framebuffer/input/backlight discovery, pixel conversion, touch calibration. No printer knowledge. |
-| `crates/ps-ui` | Stripped Slint components, Material 3 Expressive theme, layout renderer, headless RGB565 snapshots. |
-| `crates/ps-app` | Tier selection, config loading, session-thread ownership, bounded snapshot/intent channels, simulator, profile/module activation. |
-| `crates/ps-probe` | Read-only blocking CLI diagnostics; no mutating endpoints. |
+| `src/core` | Pure C11 domain types, snapshots, freshness, capabilities, typed intents/policy, layout schema and safe `hw_guard` AST. No I/O. |
+| `src/net` | Non-blocking raw POSIX sockets, minimal HTTP/1.1 and WebSocket, streaming `jsmn`/`yyjson` parsing into fixed structs, capability introspection, reconnect. |
+| `src/hal` | Runtime framebuffer/input/backlight discovery, RGB565/BGR565/XRGB8888 conversion, touch calibration, host SDL2 adapter. |
+| `src/ui` | Screens and app widgets composed from `m3e` primitives, layout rendering, `lv_subject` bindings. |
+| `libs/m3e` | Standalone Material 3 Expressive component library. Zero Moonraker/printer dependency; own SDL2 gallery and headless RGB565 snapshots. |
+| `src/app` | Tier/module selection, configuration, single `poll()` owner, bounded snapshot/intent queues, simulator wiring. |
+| `tools/probe` | Read-only CLI diagnostics; no mutating endpoints. |
 
-Data flow: the session thread publishes immutable `PrinterSnapshot` values;
-`ps-ui` renders the latest snapshot and emits `Intent`; `ps-core` validates each
-intent against capabilities, operating bounds, tier policy, and snapshot
-freshness before the session thread performs one transport attempt.
+The network owner publishes immutable `PrinterSnapshot` values; `ui` renders
+the latest snapshot and emits `Intent`; `core` validates each intent against
+capabilities, operating bounds, tier policy, and snapshot freshness before one
+transport attempt. Queues and parsers have fixed upper bounds. UI state uses
+native `lv_subject`/`lv_observer` bindings; screens do not poll or copy state
+manually.
+
+## Standalone Material 3 Expressive library (`libs/m3e`)
+
+`libs/m3e` compiles independently of PicoScreen and has no Klipper, Moonraker,
+filesystem, or network dependency. It ships its own SDL2 `gallery` preview and
+headless RGB565 snapshot tests so components can be reviewed in isolation.
+
+| Module | Responsibility |
+| --- | --- |
+| `m3e_tokens` | HCT dynamic-seed palettes, shape/spacing/typography tokens, global `lv_style_t` roles. |
+| `m3e_motion` | `lv_anim_path_cb_t` Spatial (underdamped) and Effects (critically damped) springs; `off`/`essential`/`expressive` policies. |
+| `m3e_button` | Buttons, M3E Button Groups, Split Button, Hold-to-Wobble. |
+| `m3e_card` | Cards, surfaces, elevation/tonal containers. |
+| `m3e_nav` | Navigation rail/bar, tabs, breadcrumbs. |
+| `m3e_progress` | Linear/circular progress, activity indicators. |
+| `m3e_modal` | Dialogs, sheets, confirmation surfaces. |
+| `m3e_inputs` | Sliders, switches, segmented controls, fields, steppers. |
+| `m3e_viz` | Graphs, gauges, mesh/plot primitives with bounded buffers. |
+
+Screens and app widgets MUST compose `m3e_*` primitives and bind through
+`lv_subject`. Direct `lv_obj_set_style_*` calls, duplicated colors, or copied
+layout constants in `src/ui/screens/` are review failures unless explicitly
+documented as an app-specific override.
 
 ## Universal adapter contract
 
-Build matrix is `ISA x Tier`, never printer model x application:
+Build matrix is strictly `ISA x Tier`, never printer model x application:
 
-- ISA: `armv7` hard-float, `aarch64`, `mipsel` (plus `x86_64` host development
-  and snapshots). An ISA is claimed supported only after a real build and test.
-- Tier: the five features above. All tiers use the same source and runtime
-  discovery; capabilities remove UI, not correctness.
+- ISA: `armv7` (`arm-linux-musleabihf -mcpu=generic+v7a`), `aarch64`
+  (`aarch64-linux-musl`), `mipsel` (`mipsel-linux-musleabi`), plus `x86_64`
+  host development, simulator, and snapshots. An ISA is claimed supported only
+  after a real build and test.
+- Tier: the five configurations above. All tiers use the same source and
+  runtime discovery; capabilities remove UI, not correctness.
+- No printer-specific `#ifdef` branches. Behavior differences come from runtime
+  capability and hardware discovery.
+- Production builds: CMake toolchain files select `zig cc`, static `musl`,
+  `-Oz`/`-Os`, LTO, and stripping. No runtime interpreter or shared library
+  dependency is accepted without explicit evidence.
 
 Runtime discovery, with safe fallback and diagnostics:
 
 - Displays: enumerate `/dev/fb*`; read geometry, stride, and pixel format;
-  output RGB565, BGR565, or XRGB8888 scanlines without an X11/Wayland server.
-- Touch: enumerate `/dev/input/event*`; identify absolute touch devices and
-  apply persisted 5-point calibration; support recalibration and rotation.
+  output RGB565, BGR565, or XRGB8888 scanlines through LVGL's Linux framebuffer
+  integration without X11/Wayland.
+- Touch: enumerate `/dev/input/event*` through evdev; identify absolute touch
+  devices and apply persisted 5-point calibration; support recalibration and
+  rotation.
 - Backlight: enumerate `/sys/class/backlight/*`; clamp brightness and tolerate
   missing/permission-denied controls.
 - Firmware: `/server/info`, `/printer/info`, `/printer/objects/list`, and
@@ -100,29 +147,38 @@ Runtime discovery, with safe fallback and diagnostics:
   probes, mesh, input shaper, MPC, fans, MMU/AFC, and Spoolman support.
   Runtime inventory wins over model-name assumptions.
 
-## Layout, theme, and template parity
+## LVGL, layout, theme, and template parity
 
-- `layout.toml` can reorder, swap, toggle, and resize screens/widgets. Safe
-  `hw_guard` expressions reference discovered hardware, firmware capabilities,
-  tier, and module flags; invalid guards fail closed and hide the widget.
+- LVGL 9.6 uses `LV_COLOR_DEPTH 16` (RGB565), a 1/10-screen partial draw buffer,
+  `LV_USE_LINUX_FBDEV`, and `LV_USE_EVDEV`. FreeType is disabled; fonts and
+  alpha-8 icons are pre-baked, subsetted static bitmaps selected per tier.
+- `layout.toml` can reorder, move, swap, toggle, and resize screens/widgets.
+  Safe `hw_guard` AST expressions reference discovered hardware, firmware
+  capabilities, tier, and module flags; invalid guards fail closed and hide the
+  widget. No arbitrary script execution.
 - `picoscreen.cfg` remains the compatibility/import path for existing panel
   settings. Unknown keys are preserved where practical; secrets are never
   written to snapshots or logs.
-- Material 3 Expressive uses HCT palettes generated from a dynamic color seed,
-  with dark/light roles and checked contrast. Spatial and Effects springs have
-  three policies: `off` (`ultra-eco`), `essential` (`eco`), and `expressive`
-  (`balanced`-`full`). Reduced-motion always wins over expressive motion.
+- Material 3 Expressive uses the `m3e_tokens` HCT generator to update global
+  `lv_style_t` role tokens, with dark/light roles and checked contrast.
+- `m3e_motion` implements underdamped Spatial springs and critically damped
+  Effects springs as custom `lv_anim_path_cb_t` curves. Policies are `off`
+  (`ultra-eco`), `essential` (`eco`), and `expressive` (`balanced`-`full`).
+  Reduced-motion always wins over expressive motion.
 - Reference breakpoints: `480x320`, `532x300`, `800x480`, `1024x600`,
   `480x800`, `720x720`. Layouts use proportional constraints and 48 px minimum
   touch targets, not printer-specific screens.
+- The built-in SDL2 desktop simulator mirrors the HTML Dev Toolbar and drives
+  deterministic demo state. Headless framebuffer snapshot tests use the same
+  UI/core code without SDL2, Xvfb, or a physical display.
 
 HTML parity backlog mapped to milestones:
 
 | Reference capability | Milestone | Tier/module behavior |
 | --- | --- | --- |
 | Home, navigation, responsive tiles, all six breakpoints | M2 | All tiers |
-| Desktop Simulator dev toolbar and deterministic demo flows | M2 | Host/dev builds; no production dependency |
-| Material 3 themes, HCT seeds, spring motion settings | M2 | Motion policy by tier |
+| Desktop Simulator Dev Toolbar and deterministic demo flows | M2 | Host/dev builds; no production dependency |
+| M3E tokens, HCT seeds, spring motion settings, component gallery | M2 | Motion policy by tier |
 | `layout.toml` editor model and `picoscreen.cfg` import | M2 | All tiers; guarded widgets fail closed |
 | Console and Tune screens | M2 shell, M3 live, M4 commands | All tiers; command buttons capability-gated |
 | Calibrate: 2D bed mesh, probe/sheets, PID | M3 read-only, M4 actions | All capable printers; actions require confirmation |
@@ -132,62 +188,84 @@ HTML parity backlog mapped to milestones:
 | Files, queue/history, camera and remaining System groups | M5 | Capability/module-gated |
 | Git updater, `Dev`/`cfg` panel | M6 implementation, M7 packaging | `full` only; updates gated and never during a print |
 
+## Documentation standards
+
+These documents are maintained at every milestone and kept concise:
+
+- `docs/ARCHITECTURE.md`: module graph, ownership, `poll()` loop, tier/dependency
+  rules, and data flow.
+- `docs/M3E_CATALOG.md`: every `m3e_*` module, public API, motion/token variants,
+  and gallery/snapshot evidence.
+- `docs/WIDGET_GUIDE.md`: how to add a screen/widget/setting through X-macro
+  registries, `lv_subject` binding rules, and review checklist.
+- Every public `.h` file starts with a 5-line contract: purpose, ownership,
+  thread/reentrancy assumptions, allocation/lifetime rules, and related module.
+
 ## Milestones
 
-### M1 - Tier contract and read-only blocking foundation
+### M1 - Tier contract and read-only non-blocking foundation (eco first)
 
 Deliverables:
 
-- Cargo workspace, `Cargo.lock`, workspace lints, and the five mutually
-  exclusive tier features with `eco` as first/default build target.
-- `ps-core`: `PrinterId`, `PrintState`, `HeaterState`, `PrinterSnapshot`, 2 s
-  freshness, capability model, validation errors. No I/O.
-- `ps-moonraker`: blocking `TcpStream` HTTP/1.1 transport with read/write and
-  overall deadlines, bounded responses, typed errors, `server_info()` and
-  `query_objects()`. No Tokio, Reqwest, Rustls, or async trait runtime.
-- Deterministic fixtures and std `TcpListener` loopback tests for status,
-  malformed/chunked responses, disconnects, and timeouts.
-- `ps-probe`: URL from argv or `PICOSCREEN_MOONRAKER_URL`, loopback default,
+- CMake/Ninja workspace, five mutually exclusive tiers with `eco` as the first
+  and default target, `zig cc`/static `musl` toolchain files, `-Oz`/`-Os`, LTO,
+  strip, and reproducible build metadata.
+- `core`: fixed-width C11 domain types, `PrinterId`, `PrintState`,
+  `HeaterState`, `PrinterSnapshot`, 2 s freshness, capability model, explicit
+  status enums, and bounded containers. No I/O.
+- `net`: non-blocking raw POSIX socket HTTP/1.1 client driven by `poll()`,
+  connect/read/write/overall deadlines, bounded responses, `server_info()` and
+  `query_objects()`. Streaming `jsmn`/`yyjson` parsing into fixed structs; no
+  async/network framework and no TLS in local-only tiers.
+- `tools/probe`: URL from argv or `PICOSCREEN_MOONRAKER_URL`, loopback default,
   read-only requests only, sanitized output.
-- ISA x Tier build matrix documented; no target claimed before it builds.
+- Deterministic fixtures and POSIX loopback tests for status, malformed and
+  chunked responses, fragmentation, disconnects, and timeouts.
+- Initial X-macro registry contract and 5-line public-header contracts.
 
-Exit criteria: formatting, Clippy with warnings denied, and workspace tests
-pass in WSL for `eco`; tier-feature conflict checks fail as intended; dependency
-inspection proves no Tokio/Reqwest/Rustls in `ps-moonraker`; no test contacts a
-printer.
+Exit criteria: host `eco` configure/build/tests pass in WSL with warnings as
+errors; tier conflicts fail at configure time; dependency/link inspection proves
+no `curl`/`libuv`/`libhv`/TLS in the artifact and zero `DT_NEEDED` for static
+production builds; no test contacts a printer. Cross ISA support is claimed only
+for targets that build and inspect successfully.
 
-### M2 - Stripped Slint, universal display/input, and layout engine
+### M2 - libs/m3e, LVGL 9.6, universal display/input, simulator, and layout engine
 
-- Lock Slint with `default-features = false`, `renderer-software`, and a custom
-  `MinimalSoftwareWindow` platform. RGB565 render path; build-time embedded
-  fonts/icons; zero FreeType/X11/Wayland dependencies.
-- Replace Xvfb snapshots with headless `MinimalSoftwareWindow` RGB565 snapshots
-  produced directly from Rust; compare deterministic images at all six
-  breakpoints.
+- Build `libs/m3e` as a standalone library with all nine modules, its SDL2
+  `gallery`, and headless RGB565 snapshot tests.
+- Integrate LVGL 9.6 with RGB565, 1/10-screen partial buffering, Linux fbdev and
+  evdev, disabled FreeType, and build-time subsetted bitmap fonts/alpha-8 icons.
 - Implement framebuffer pixel formats, touch discovery plus 5-point
-  calibration, backlight discovery, and host simulation in `ps-hal`.
-- Implement Material 3 Expressive/HCT themes, tiered spring motion, Home and
-  screen shells, Desktop Simulator toolbar, `layout.toml`, `hw_guard`, and
+  calibration, backlight discovery, and the host SDL2 adapter in `hal`.
+- Implement `m3e_tokens` HCT global styles, tiered `m3e_motion` springs, Home
+  and screen shells, the SDL2 Dev Toolbar, `layout.toml`, `hw_guard`, and
   `picoscreen.cfg` import against the reference HTML.
+- Add headless framebuffer snapshot tests at all six breakpoints; inspect
+  deterministic RGB565 images. SDL2 is never required by headless or production
+  tests.
+- Publish `docs/M3E_CATALOG.md` and `docs/WIDGET_GUIDE.md` with the implemented
+  component and registry surface.
 
-Exit criteria: snapshot matrix inspected at every breakpoint; no FreeType/X11/
-Wayland in the dependency tree; config/guard and pixel-conversion tests pass;
-no device claim without an on-device render.
+Exit criteria: m3e gallery and snapshot matrices inspected; LVGL configuration
+and dependency inspection prove the required memory/display constraints;
+config/guard, calibration, and pixel-conversion tests pass; screens contain no
+raw style calls or duplicated tokens; no device claim without an on-device
+render.
 
 ### M3 - Live session, lightweight WebSocket, and introspection
 
-- One dedicated session thread owns blocking HTTP and WebSocket I/O,
-  subscriptions, partial-update merging, eventtime handling, bounded channels,
-  capped reconnect/backoff, re-subscribe, and clean shutdown.
+- Extend the same single-threaded `poll()` loop with non-blocking WebSocket
+  framing, subscriptions, partial-update merging, eventtime handling, bounded
+  queues, capped reconnect/backoff, re-subscribe, and clean shutdown.
 - Add `/printer/objects/list` and `configfile` introspection for
   Klipper/Kalico capabilities. Live mode remains read-only.
 - Console/Tune/Calibrate read-only views consume snapshots; absent objects hide
-  controls. Optional TLS is compiled only for `pro`/`full` remote profiles.
+  controls. Optional mbedTLS is compiled only for `pro`/`full` remote profiles.
 
 Exit criteria: loopback tests cover fragmented frames, malformed input,
-  disconnect/reconnect, backpressure, and shutdown; dependency inspection proves
-  TLS is absent from the three local-only tiers; live printer probing is manual
-  and read-only.
+disconnect/reconnect, backpressure, timeouts, and shutdown; link inspection
+proves TLS is absent from local-only tiers; live printer probing is manual and
+read-only.
 
 ### M4 - Typed controls, authorization, and calibration parity
 
@@ -200,24 +278,24 @@ Exit criteria: loopback tests cover fragmented frames, malformed input,
   views with tier-appropriate rendering and no invented controls.
 
 Exit criteria: mock-only tests cover encoding, authorization, stale/read-only
-  rejection, uncertain outcomes, and unsupported capabilities. No live command
-  execution without explicit approval.
+rejection, uncertain outcomes, and unsupported capabilities. No live command
+execution without explicit approval.
 
 ### M5 - Files, spools, modules, and remaining template parity
 
 - Capability-gated file browser, queue/history, remaining System groups, and
   optional camera modules with bounded caches and lazy media work.
 - Spools, multi-tool, AFC/MMU, and Spoolman support from runtime inventory;
-  unselected modules contribute no tasks, buffers, assets, or dependencies.
+  unselected modules contribute no event sources, buffers, assets, or code.
 - Treat filenames, G-code, metadata, and camera responses as untrusted.
 
 Exit criteria: fixture tests cover absent capabilities and malformed metadata;
-  module-exclusion dependency/binary checks pass; reference-template parity is
-  reviewed at every breakpoint.
+module-exclusion link/size checks pass; reference-template parity is reviewed at
+every breakpoint.
 
 ### M6 - Tier hardening, measured performance, and full-tier tools
 
-- Enforce tier feature/dependency budgets and implement `full`-only Git updater
+- Enforce tier dependency/asset budgets and implement `full`-only Git updater
   plus `Dev`/`cfg` panel. Updates require confirmation and never run during a
   print; packaging/rollback is completed in M7.
 - Measure host first, then real devices, using the same commit, scenario, and
@@ -226,8 +304,8 @@ Exit criteria: fixture tests cover absent capabilities and malformed metadata;
 
 Acceptance roofs (device measurements, not host estimates):
 
-- `ultra-eco`: RSS <= 5 MiB in both scenarios.
-- `eco`: RSS <= 8 MiB in both scenarios.
+- `ultra-eco`: RSS <= 3.5 MiB in both scenarios.
+- `eco`: RSS <= 5.0 MiB in both scenarios.
 - `balanced`: RSS and CPU strictly below **both** HelixScreen and GrumpyScreen
   measured on the same device, OS, display, scenario, and sampling window.
 - If a competitor or device cannot be measured, the corresponding acceptance
@@ -235,11 +313,12 @@ Acceptance roofs (device measurements, not host estimates):
 
 ### M7 - Reproducible ISA x Tier releases
 
-- Reproducible artifacts for validated `armv7`/`aarch64`/`mipsel` targets and
-  all supported tiers from one commit, with version/tier/ISA/commit/checksum
-  metadata.
-- Installer, config-preserving upgrade, verified update, known-good rollback,
-  and isolated-root failure tests. Prefer CI artifacts; never compile on a
+- Reproducible static `musl` artifacts for validated `armv7`/`aarch64`/`mipsel`
+  targets and all supported tiers from one commit using `zig cc`, `-Oz`/`-Os`,
+  LTO, and stripping.
+- Include version/tier/ISA/commit/checksum metadata, installer,
+  config-preserving upgrade, verified update, known-good rollback, and
+  isolated-root failure tests. Prefer CI artifacts; never compile on a
   low-memory printer host.
 - Never update during a print. Publishing, transferring, and deploying require
   explicit approval.
@@ -256,17 +335,21 @@ Acceptance roofs (device measurements, not host estimates):
 
 ## Verification commands
 
-Run in WSL (see `.opencode/rules/wsl-build.md`):
+Run in WSL with Linux-native build directories (see
+`.opencode/rules/wsl-build.md`):
 
 ```
-cargo fmt --all -- --check
-cargo clippy --workspace --all-targets --message-format=short -- -D warnings
-cargo test --workspace --quiet
+cmake -S . -B "$HOME/.cache/picoscreen-build/eco" -G Ninja -DPS_TIER=eco -DPS_BUILD_TESTS=ON
+cmake --build "$HOME/.cache/picoscreen-build/eco" --parallel
+ctest --test-dir "$HOME/.cache/picoscreen-build/eco" --output-on-failure
+clang-format --dry-run --Werror $(git ls-files '*.c' '*.h' '*.cpp')
 ```
 
-`/check` runs the same gates with trimmed output. Tier/dependency matrix checks
-are added at M1 and extended in M2/M3. A milestone closes only when its exit
-criteria and these gates pass at the same commit.
+Compiler warnings are errors: `-Wall -Wextra -Werror` (plus project warnings).
+`/check` runs the equivalent gates with trimmed output. Tier/link/dependency
+checks start at M1; LVGL configuration and snapshot checks are added in M2. A
+milestone closes only when its exit criteria and these gates pass at the same
+commit.
 
 ## Read-only printer policy
 
@@ -286,10 +369,12 @@ keys; mutate state during a print.
 
 ## Open decisions
 
-- Lightweight TLS implementation for `pro`/`full` is selected at M3 by measured
-  size/RSS; it must not leak into local-only tiers.
-- `mipsel` toolchain and target support remain unclaimed until cross-build and
-  device evidence exist.
+- `jsmn` versus `yyjson` is selected at M1 from fixed-structure parsing tests,
+  code size, and RSS; only one JSON parser enters a tier artifact.
+- Exact LVGL object/cache budgets and optional mbedTLS configuration are
+  finalized from measurements, not guesses.
+- `mipsel` toolchain support remains unclaimed until the cross-build and a
+  device artifact are verified.
 - 3D mesh/Input Shaper rendering budgets are finalized at M4 from measurements,
   with 2D/table fallback preserved.
 - Authentication storage is decided at M3; secrets never enter the repository,

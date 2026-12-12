@@ -21,7 +21,7 @@ keywords:
 - Conventional: `type(scope): imperative summary`, subject ≤ 72 chars.
 - Body only when the why is not obvious. Wrap at 72.
 - Before committing: run `/check`, then `git diff --staged`.
-- Never stage: `.env*` (except `.env.example`), `*.pem`, `*.key`, `*id_rsa*`, `*id_ed25519*`, `target/`, `dist/`, `build/`, `node_modules/`.
+- Never stage: `.env*` (except `.env.example`), `*.pem`, `*.key`, `*id_rsa*`, `*id_ed25519*`, `dist/`, `build/`, CMake cache dirs, `node_modules/`.
 
 ## Pushing
 - Feature branches: push freely (`git push -u origin <branch>`).
