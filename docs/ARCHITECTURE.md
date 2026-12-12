@@ -1,7 +1,7 @@
 # PicoScreen Architecture
 
-Status: M2b implemented (offline eco UI, layout engine, simulator). Live
-WebSocket/session work starts in M3. Keep this file current at every milestone.
+Status: M3 implemented (non-blocking Moonraker WebSocket session). Keep this
+file current at every milestone.
 
 ## Module graph
 
@@ -28,8 +28,14 @@ filesystem, or network knowledge.
 - `src/net`: raw non-blocking POSIX HTTP/1.1 GET with `poll()`, connect/write/
   read/total deadlines, 32 KiB body and 8 KiB header limits, content-length and
   chunked decoding. Vendored yyjson 0.12.0 parses inside a 64 KiB fixed arena.
-  Only read-only `/server/info`, `/printer/info`, `/printer/objects/list`, and
-  `/printer/objects/query` are implemented.
+  Read-only `/server/info`, `/printer/info`, `/printer/objects/list`, and
+  `/printer/objects/query` cover discovery. `ps_ws` implements RFC 6455 client
+  framing (masked writes, fragmentation reassembly, ping/pong/close, 64 KiB
+  bound) with an incremental non-blocking connect/Upgrade handshake and a
+  bounded TX queue, so `step()` never waits on the network. `ps_session` owns
+  the DISCONNECTED/CONNECTING/DISCOVERING/SUBSCRIBING/LIVE/BACKOFF state machine
+  with capped 500 ms-10 s backoff, re-discovery, re-subscribe, keepalive, and
+  2 s staleness detection.
 - `src/probe`: sanitized read-only CLI. URL comes from argv or
   `PICOSCREEN_MOONRAKER_URL`; `PICOSCREEN_MOONRAKER_TOKEN` is optional and never
   printed.
@@ -55,7 +61,9 @@ filesystem, or network knowledge.
   framebuffer allocated outside the LVGL heap.
 - `sim/` provides the SDL2 interactive preview and the headless
   `--snapshot <view> <WxH> <dark|light> <out.png>` RGB565 CLI; both use the same
-  UI and deterministic mock model, with no printer contact.
+  UI and deterministic mock model. Interactive mode accepts
+  `--url http://host:port` for a read-only live session and otherwise uses the
+  offline mock by default.
 - `src/core` validates intents against capabilities, operating bounds, tier
   policy, and 2 s snapshot freshness. The session performs one attempt and never
   retries an uncertain command.

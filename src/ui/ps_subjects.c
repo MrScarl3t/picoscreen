@@ -34,6 +34,8 @@ lv_subject_t *ps_subj_zoffset;
 lv_subject_t *ps_subj_status;
 lv_subject_t *ps_subj_filename;
 lv_subject_t *ps_subj_theme;
+lv_subject_t *ps_subj_link;
+lv_subject_t *ps_subj_stale;
 
 static char s_status_buf[64];
 static char s_status_prev[64];
@@ -95,6 +97,10 @@ void ps_subjects_init(void) {
     lv_subject_set_int(ps_subj_screen, 0);
     ps_subj_theme = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_theme, M3E_MODE_DARK);
+    ps_subj_link = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(ps_subj_link, PS_LINK_DISCONNECTED);
+    ps_subj_stale = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(ps_subj_stale, 0);
     ps_subj_zoffset = lv_subject_create(LV_SUBJECT_TYPE_STRING);
     lv_subject_set_string_buffer_static(ps_subj_zoffset, s_zoff_buf, s_zoff_prev,
                                         sizeof(s_zoff_buf));
@@ -143,6 +149,8 @@ void ps_subjects_update(const ps_ui_model *m) {
     lv_subject_set_int(ps_subj_fan1, m->fan_count > 1 ? m->fans[1] : m->fans[0]);
     lv_subject_set_int(ps_subj_fan2, m->fan_count > 2 ? m->fans[2] : m->fans[0]);
     lv_subject_set_int(ps_subj_theme, (int32_t)m->theme);
+    lv_subject_set_int(ps_subj_link, m->link_state);
+    lv_subject_set_int(ps_subj_stale, m->link_stale ? 1 : 0);
 
     char zoff[16];
     float z = m->z_offset;

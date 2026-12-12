@@ -1,0 +1,68 @@
+/*
+ * Purpose: Copies a live Moonraker session snapshot into the simulator model.
+ * Ownership: Mutates only the caller's model and change-tracking values.
+ * Threading: Single-threaded; no I/O of its own.
+ * Lifetime: No allocation; all values are copied.
+ * Related: sim/ps_live.h, net/ps_session.c.
+ */
+#include "ps_live.h"
+
+#include <string.h>
+
+#include "core/ps_time.h"
+
+static int32_t link_state(const ps_session *session, int64_t now) {
+    const ps_session_status *status = ps_session_status_get(session);
+    if (status == NULL) {
+        return PS_LINK_DISCONNECTED;
+    }
+    if (status->state == PS_SESSION_LIVE) {
+        return ps_session_is_stale(session, now) ? PS_LINK_STALE : PS_LINK_LIVE;
+    }
+    if (status->state == PS_SESSION_CONNECTING || status->state == PS_SESSION_DISCOVERING ||
+        status->state == PS_SESSION_SUBSCRIBING) {
+        return PS_LINK_CONNECTING;
+    }
+    return PS_LINK_DISCONNECTED;
+}
+
+bool ps_live_refresh(ps_ui_model *model, ps_session *session, int64_t now, uint64_t *sequence,
+                     int32_t *link_seen, bool *stale_seen) {
+    const ps_snapshot *snapshot;
+    int32_t link;
+    bool stale;
+    if (model == NULL || session == NULL || sequence == NULL || link_seen == NULL ||
+        stale_seen == NULL) {
+        return false;
+    }
+    ps_session_step(session, now);
+    snapshot = ps_session_snapshot_get(session);
+    if (snapshot == NULL) {
+        return false;
+    }
+    link = link_state(session, now);
+    stale = link == PS_LINK_STALE;
+    if (snapshot->sequence == *sequence && link == *link_seen && stale == *stale_seen) {
+        return false;
+    }
+    if (snapshot->sequence != *sequence) {
+        m3e_mode_t theme = model->theme;
+        uint32_t seed = model->seed;
+        int32_t rotation = model->rotation;
+        int32_t screen = model->active_screen;
+        memset(model, 0, sizeof(*model));
+        model->theme = theme;
+        model->seed = seed;
+        model->rotation = rotation;
+        model->active_screen = screen;
+        model->snap = *snapshot;
+        model->caps = session->capabilities;
+        model->firmware = session->server.firmware;
+    }
+    model->link_state = link;
+    model->link_stale = stale;
+    *sequence = snapshot->sequence;
+    *link_seen = link;
+    *stale_seen = stale;
+    return true;
+}

@@ -126,6 +126,14 @@ add_library(ps_net STATIC
   src/net/ps_http_connect.c
   src/net/ps_http_parse.c
   src/net/ps_json.c
+  src/net/ps_ws.c
+  src/net/ps_ws_connect.c
+  src/net/ps_ws_send.c
+  src/net/ps_ws_handshake.c
+  src/net/ps_ws_accept.c
+  src/net/ps_session.c
+  src/net/ps_session_parse.c
+  src/net/ps_session_merge.c
   src/net/ps_moonraker.c
   src/net/ps_moonraker_parse.c
   src/net/ps_moonraker_query.c)
@@ -170,11 +178,13 @@ target_link_libraries(ps_ui PUBLIC m3e ps_core)
 
 add_executable(picoscreen-sim
   sim/picoscreen_sim.c
+  sim/ps_live.c
+  sim/ps_sim_cli.c
   sim/ps_mock.c
   libs/m3e/gallery/m3e_png.c)
 target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/m3e/gallery"
                                                  "${CMAKE_CURRENT_SOURCE_DIR}/sim")
-target_link_libraries(picoscreen-sim PRIVATE ps_ui m)
+target_link_libraries(picoscreen-sim PRIVATE ps_ui ps_net m)
 
 if(NOT CMAKE_CROSSCOMPILING)
   find_package(PkgConfig QUIET)
@@ -191,7 +201,7 @@ endif()
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
-  foreach(_ps_test core cfg http moonraker layout)
+  foreach(_ps_test core cfg http moonraker layout ws ws_backoff)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)
@@ -201,6 +211,7 @@ if(PS_BUILD_TESTS)
     target_link_libraries(test_${_ps_test} PRIVATE ps_net Threads::Threads m)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
+  target_sources(test_ws PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
 
   add_executable(test_ui
     tests/test_ui.c

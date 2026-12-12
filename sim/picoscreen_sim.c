@@ -6,18 +6,24 @@
  * Related: sim/ps_mock.c, ui/ps_ui.h, libs/m3e/gallery/m3e_png.h
  */
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "lvgl.h"
 
+#include "core/ps_time.h"
+#include "net/ps_session.h"
+
 #include "m3e_png.h"
 
 #include "ui/ps_ui.h"
 #include "ui/screens/ps_modals.h"
 
+#include "ps_live.h"
 #include "ps_mock.h"
+#include "ps_sim_cli.h"
 
 #ifdef PS_SIM_HAVE_SDL
 #include <SDL.h>
@@ -61,39 +67,6 @@ static bool display_create(int32_t w, int32_t h) {
     return true;
 }
 
-static bool parse_size(const char *text, int32_t *w, int32_t *h) {
-    int a = 0, b = 0, used = 0;
-    if (!text || sscanf(text, "%dx%d%n", &a, &b, &used) != 2 || text[used] != '\0')
-        return false;
-    if (a < 240 || b < 240 || a > 1280 || b > 1280)
-        return false;
-    *w = a;
-    *h = b;
-    return true;
-}
-
-static int view_index(const char *view, bool *printing, bool *temp_modal) {
-    *printing = false;
-    *temp_modal = false;
-    if (!view || strcmp(view, "home") == 0)
-        return 0;
-    if (strcmp(view, "temp-modal") == 0) {
-        *temp_modal = true;
-        return 0;
-    }
-    if (strcmp(view, "print-files") == 0)
-        return 1;
-    if (strcmp(view, "print-active") == 0) {
-        *printing = true;
-        return 1;
-    }
-    if (strcmp(view, "console") == 0)
-        return 2;
-    if (strcmp(view, "system") == 0)
-        return 3;
-    return -1;
-}
-
 static int run_snapshot(int argc, char **argv) {
     if (argc != 6) {
         fprintf(stderr, "usage: %s --snapshot <view> <WxH> <dark|light> <out.png>\n", argv[0]);
@@ -101,7 +74,7 @@ static int run_snapshot(int argc, char **argv) {
     }
     const char *view = argv[2];
     int32_t w = 0, h = 0;
-    if (!parse_size(argv[3], &w, &h)) {
+    if (!ps_sim_parse_size(argv[3], &w, &h)) {
         fprintf(stderr, "invalid size '%s' (expected WxH)\n", argv[3]);
         return 2;
     }
@@ -111,7 +84,7 @@ static int run_snapshot(int argc, char **argv) {
     }
     bool light = strcmp(argv[4], "light") == 0;
     bool printing = false, temp_modal = false;
-    int screen = view_index(view, &printing, &temp_modal);
+    int screen = ps_sim_view_index(view, &printing, &temp_modal);
     if (screen < 0) {
         fprintf(stderr, "unknown view '%s'\n", view);
         return 2;
@@ -170,7 +143,21 @@ static bool s_key(int32_t sym, char key) {
     return sym == (int32_t)key || sym == (int32_t)(key - 'a' + 'A');
 }
 
-static int run_interactive(void) {
+static int run_interactive(const char *url) {
+    static ps_session s_session;
+    bool live = url != NULL && url[0] != '\0';
+    int32_t last_link = -1;
+    bool last_stale = false;
+    uint64_t last_sequence = UINT64_MAX;
+    if (live) {
+        ps_session_init(&s_session);
+        if (ps_session_configure(&s_session, url, NULL, NULL) != PS_OK) {
+            fprintf(stderr, "unsupported Moonraker url '%s'\n", url);
+            return 2;
+        }
+        ps_session_start(&s_session, ps_now_ms());
+        fprintf(stderr, "live read-only mode: %s\n", url);
+    }
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
         return 1;
@@ -195,7 +182,12 @@ static int run_interactive(void) {
     lv_init();
     if (!display_create(s_w, s_h))
         return 1;
-    ps_mock_fill(&s_model, false, true);
+    if (live) {
+        memset(&s_model, 0, sizeof(s_model));
+        s_model.theme = M3E_MODE_DARK;
+    } else {
+        ps_mock_fill(&s_model, false, true);
+    }
     ps_ui_init();
     ps_ui_build(lv_screen_active(), &s_model);
 
@@ -245,6 +237,10 @@ static int run_interactive(void) {
         }
         lv_tick_inc(5);
         lv_timer_handler();
+        if (live && ps_live_refresh(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
+                                    &last_stale)) {
+            ps_ui_set_model(&s_model);
+        }
         SDL_UpdateTexture(texture, NULL, s_fb, s_w * 2);
         SDL_RenderClear(renderer);
         SDL_RenderCopy(renderer, texture, NULL, NULL);
@@ -253,6 +249,9 @@ static int run_interactive(void) {
     }
 
     lv_deinit();
+    if (live) {
+        ps_session_shutdown(&s_session);
+    }
     SDL_DestroyTexture(texture);
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
@@ -263,11 +262,22 @@ static int run_interactive(void) {
 #endif
 
 int main(int argc, char **argv) {
+    const char *url = NULL;
+    int index;
     if (argc > 1 && strcmp(argv[1], "--snapshot") == 0)
         return run_snapshot(argc, argv);
+    for (index = 1; index < argc; index++) {
+        if (strcmp(argv[index], "--url") == 0 && index + 1 < argc) {
+            url = argv[++index];
+        } else {
+            fprintf(stderr, "usage: %s [--url http://host:port]\n", argv[0]);
+            return 2;
+        }
+    }
 #ifdef PS_SIM_HAVE_SDL
-    return run_interactive();
+    return run_interactive(url);
 #else
+    (void)url;
     fprintf(stderr, "built without SDL2; use --snapshot <view> <WxH> <dark|light> <out.png>\n");
     return 2;
 #endif

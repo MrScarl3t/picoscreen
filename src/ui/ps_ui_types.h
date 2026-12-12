@@ -27,6 +27,13 @@ typedef struct ps_ui_file {
     float grams;
 } ps_ui_file;
 
+typedef enum ps_link_state {
+    PS_LINK_DISCONNECTED = 0,
+    PS_LINK_CONNECTING,
+    PS_LINK_LIVE,
+    PS_LINK_STALE
+} ps_link_state;
+
 typedef struct ps_ui_model {
     ps_snapshot snap;
     ps_capabilities caps;
@@ -62,6 +69,8 @@ typedef struct ps_ui_model {
     uint32_t seed;
     int32_t rotation;
     int32_t active_screen;
+    int32_t link_state;
+    bool link_stale;
 } ps_ui_model;
 
 #endif /* PS_UI_TYPES_H */

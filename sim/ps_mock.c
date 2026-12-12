@@ -19,7 +19,7 @@ static void set_str(char *dst, size_t cap, const char *src) {
 
 void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     memset(m, 0, sizeof(*m));
-    set_str(m->snap.printer.host, sizeof(m->snap.printer.host), "192.168.178.141");
+    set_str(m->snap.printer.host, sizeof(m->snap.printer.host), "192.0.2.10");
     m->snap.printer.port = 7125;
     set_str(m->snap.printer.name, sizeof(m->snap.printer.name), "Voron 2.4");
     m->snap.state = printing ? PS_PRINT_PRINTING : PS_PRINT_STANDBY;

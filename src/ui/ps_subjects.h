@@ -37,6 +37,8 @@ extern lv_subject_t *ps_subj_zoffset;
 extern lv_subject_t *ps_subj_status;
 extern lv_subject_t *ps_subj_filename;
 extern lv_subject_t *ps_subj_theme;
+extern lv_subject_t *ps_subj_link;
+extern lv_subject_t *ps_subj_stale;
 
 /* Initialises every subject once after lv_init(). */
 void ps_subjects_init(void);
