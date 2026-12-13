@@ -31,6 +31,7 @@ ps_err_t ps_moonraker_configure(ps_moonraker *moonraker, const char *url, const 
 ps_err_t ps_moonraker_fetch_server_info(ps_moonraker *moonraker);
 ps_err_t ps_moonraker_fetch_printer_info(ps_moonraker *moonraker);
 ps_err_t ps_moonraker_fetch_objects(ps_moonraker *moonraker);
+ps_err_t ps_moonraker_fetch_mcu(ps_moonraker *moonraker);
 ps_err_t ps_moonraker_fetch_snapshot(ps_moonraker *moonraker);
 ps_err_t ps_moonraker_fetch(ps_moonraker *moonraker);
 
@@ -38,7 +39,9 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
 ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server,
                                ps_printer_id *printer);
 ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capabilities);
+ps_err_t ps_parse_mcu_info(char *json, size_t length, ps_server_info *server);
 ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot);
+void ps_server_info_refresh(ps_server_info *server);
 void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server_info *server);
 
 #endif

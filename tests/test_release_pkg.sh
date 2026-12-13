@@ -67,17 +67,24 @@ for isa in $ISAS; do
         name=picoscreen-$VERSION-$isa-$tier
         archive=$RELEASES/$name.tar.gz
         [[ -f $archive ]] || fail "missing archive $archive"
-        tar -tzf "$archive" | grep -qx "$name/picoscreen" ||
+        tar -tzf "$archive" >"$TMP/list"
+        grep -qx "$name/picoscreen" "$TMP/list" ||
             fail "$name archive lacks picoscreen"
-        tar -tzf "$archive" | grep -qx "$name/install.sh" ||
+        grep -qx "$name/install.sh" "$TMP/list" ||
             fail "$name archive lacks install.sh"
-        tar -tzf "$archive" | grep -qx "$name/config/picoscreen.cfg.example" ||
+        grep -qx "$name/config/picoscreen.cfg.example" "$TMP/list" ||
             fail "$name archive lacks config example"
-        tar -tzf "$archive" | grep -qx "$name/config/layout.toml" ||
+        grep -qx "$name/config/layout.toml" "$TMP/list" ||
             fail "$name archive lacks layout.toml"
-        tar -tzf "$archive" | grep -qx "$name/docs/BENCHMARKS.md" ||
+        grep -qx "$name/docs/BENCHMARKS.md" "$TMP/list" ||
             fail "$name archive lacks BENCHMARKS.md"
-        tar -tzf "$archive" | grep -qx "$name/BUILD-INFO" ||
+        grep -qx "$name/docs/DEPLOY.md" "$TMP/list" ||
+            fail "$name archive lacks DEPLOY.md"
+        grep -qx "$name/picoscreen.initd" "$TMP/list" ||
+            fail "$name archive lacks picoscreen.initd"
+        grep -qx "$name/picoscreen-switch.sh" "$TMP/list" ||
+            fail "$name archive lacks picoscreen-switch.sh"
+        grep -qx "$name/BUILD-INFO" "$TMP/list" ||
             fail "$name archive lacks BUILD-INFO"
     done
 done

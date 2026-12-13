@@ -1,0 +1,93 @@
+# Deploying PicoScreen on OpenCentauri Cosmos (BusyBox init)
+
+Target verified in M8b: Elegoo Centauri Carbon 2, OpenCentauri Cosmos 26.11.0,
+Kalico firmware, `/dev/fb0` 532x300 32bpp (stride 2128), Sitronix touch on
+`event0`, `platform/backlight` 0-100, Moonraker on port **80**.
+
+## Layout
+
+`packaging/install.sh` writes only below `--prefix`:
+
+```
+/user-resource/picoscreen/bin/picoscreen
+/user-resource/picoscreen/bin/picoscreen.bak
+/user-resource/picoscreen/etc/picoscreen/picoscreen.cfg
+/user-resource/picoscreen/etc/picoscreen/layout.toml
+```
+
+`/user-resource` is a writable ext4 partition; `/` is read-only squashfs and
+`/etc` is an overlay. Install bundles and the init script under
+`/user-resource`, then link the init script into `/etc/init.d`.
+
+## Install / upgrade / rollback
+
+```sh
+# On the printer, from the unpacked bundle:
+sh install.sh --prefix /user-resource/picoscreen --yes
+sh install.sh --prefix /user-resource/picoscreen --upgrade --yes
+sh install.sh --prefix /user-resource/picoscreen --rollback --yes
+```
+
+`--upgrade` backs up the current binary to `bin/picoscreen.bak` (with
+`picoscreen.bak.sha256`) and the current config to `picoscreen.cfg.bak`.
+`--rollback` verifies the backup checksum when present, restores both, and
+removes the staged backup. The install script never starts the binary.
+
+First install writes the bundle config. Set the on-device URL and hardware
+paths, or override them in the init script environment:
+
+```ini
+[connection]
+moonraker_url: http://127.0.0.1:80
+```
+
+The shipped `picoscreen.initd` passes `--url http://127.0.0.1:80`,
+`--fb /dev/fb0`, and `--touch /dev/input/event0` explicitly, and uses
+`--config`/`--layout` from the prefix.
+
+## BusyBox service
+
+There is no systemd. Copy the init script and make it executable:
+
+```sh
+cp picoscreen.initd /etc/init.d/picoscreen
+chmod 755 /etc/init.d/picoscreen
+/etc/init.d/picoscreen start|stop|restart|status
+```
+
+The script uses BusyBox `start-stop-daemon`, writes `/var/run/picoscreen.pid`,
+and stops `grumpyscreen` before starting so PicoScreen owns `/dev/fb0` and
+`event0`. `PICOSCREEN_RESTORE_GUI=1 /etc/init.d/picoscreen stop` starts
+`grumpyscreen` again for a clean rollback. The GUI process is identified by
+`/var/run/gui.pid`, the same pidfile `gui-switcher` uses.
+
+## gui-switcher coordination
+
+`gui-switcher` starts whichever UI is configured in
+`config-manager ui screen_ui`. Use the helper to switch atomically:
+
+```sh
+picoscreen-switch.sh enable    # remember current UI, select picoscreen, start
+picoscreen-switch.sh disable   # restore previous UI and start it
+picoscreen-switch.sh status
+```
+
+`enable` records the previous value in `/etc/picoscreen/previous-ui`, sets
+`screen_ui` to `picoscreen`, and restarts the service. `disable` restores the
+previous value (default `grumpyscreen`) before stopping PicoScreen, so a reboot
+or rollback lands back on the vendor UI. Setting `screen_ui` is a persistent
+mutation; do it only with deploy authorization.
+
+## Deploy checklist
+
+1. `/check` passes in WSL; bundle checksums verified.
+2. Back up the live binary and config (install.sh does this on `--upgrade`).
+3. Stage the bundle under `/user-resource`, verify SHA-256, then install.
+4. Install/refresh `/etc/init.d/picoscreen`, start it, and confirm the display
+   paints at 532x300 with no stride artifacts.
+5. Confirm the WebSocket to Moonraker `:80` is live and Kalico/Cosmos are
+   detected.
+6. Record `VmRSS`, `Pss`, and CPU from `/proc/<pid>/status` and
+   `/proc/<pid>/smaps_rollup`.
+7. Rollback test: `install.sh --rollback --yes`, stop PicoScreen with
+   `PICOSCREEN_RESTORE_GUI=1`, confirm `grumpyscreen` returns, then reinstall.

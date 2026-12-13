@@ -18,7 +18,8 @@
 #define PS_MESSAGE_MAX 128
 #define PS_VERSION_MAX 48
 #define PS_OBJECT_NAME_MAX 48
-#define PS_MAX_OBJECTS 64
+/* Centauri/Cosmos exposes 126 objects; keep headroom for larger configs. */
+#define PS_MAX_OBJECTS 192
 #define PS_MAX_COMPONENTS 32
 
 typedef enum ps_firmware {
@@ -26,6 +27,12 @@ typedef enum ps_firmware {
     PS_FIRMWARE_KLIPPER = 1,
     PS_FIRMWARE_KALICO = 2
 } ps_firmware;
+
+typedef enum ps_app_kind {
+    PS_APP_KIND_UNKNOWN = 0,
+    PS_APP_KIND_MOONRAKER = 1,
+    PS_APP_KIND_COSMOS = 2
+} ps_app_kind;
 
 typedef enum ps_print_state {
     PS_PRINT_UNKNOWN = 0,
@@ -72,7 +79,8 @@ enum ps_capability_flag {
     PS_CAP_JOB_QUEUE = 1u << 19,
     PS_CAP_HISTORY = 1u << 20,
     PS_CAP_POWER = 1u << 21,
-    PS_CAP_UPDATE = 1u << 22
+    PS_CAP_UPDATE = 1u << 22,
+    PS_CAP_TEMP_SENSOR = 1u << 23
 };
 
 typedef struct ps_capabilities {
@@ -90,7 +98,11 @@ typedef struct ps_server_info {
     char hostname[PS_NAME_MAX];
     char state_message[PS_MESSAGE_MAX];
     char warning[PS_MESSAGE_MAX];
+    char app_name[PS_NAME_MAX];
+    char software_version[PS_VERSION_MAX];
+    char mcu_app[PS_NAME_MAX];
     ps_firmware firmware;
+    ps_app_kind app;
     bool has_warnings;
     bool has_failed_components;
     bool has_job_queue;

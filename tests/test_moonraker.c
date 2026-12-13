@@ -54,6 +54,45 @@ static void test_objects(void) {
     PS_CHECK((capabilities.flags & PS_CAP_PRINT_STATS) != 0);
 }
 
+static void test_large_objects(void) {
+    char json[PS_HTTP_MAX_BODY];
+    size_t length = 0;
+    ps_capabilities capabilities;
+    size_t index;
+    bool found_chamber = false;
+    PS_CHECK(read_json("objects_list_large.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_objects_list(json, length, &capabilities) == PS_OK);
+    PS_CHECK(capabilities.object_count == 75);
+    PS_CHECK(capabilities.truncated == false);
+    PS_CHECK((capabilities.flags & PS_CAP_CHAMBER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_TEMP_SENSOR) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_EXTRUDER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_HEATER_BED) != 0);
+    for (index = 0; index < capabilities.object_count; index++) {
+        if (strcmp(capabilities.objects[index], "chamber") == 0) {
+            found_chamber = true;
+        }
+    }
+    PS_CHECK(found_chamber);
+}
+
+static void test_kalico_cosmos(void) {
+    char json[PS_HTTP_MAX_BODY];
+    size_t length = 0;
+    ps_server_info server;
+    ps_printer_id printer;
+    memset(&server, 0, sizeof(server));
+    PS_CHECK(read_json("cosmos_printer_info.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_printer_info(json, length, &server, &printer) == PS_OK);
+    PS_CHECK(strcmp(server.app_name, "OpenCentauri Cosmos") == 0);
+    PS_CHECK(strcmp(server.software_version, "Release - 26.11.0") == 0);
+    PS_CHECK(server.app == PS_APP_KIND_COSMOS);
+    PS_CHECK(read_json("kalico_mcu.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_mcu_info(json, length, &server) == PS_OK);
+    PS_CHECK(strcmp(server.mcu_app, "Kalico") == 0);
+    PS_CHECK(server.firmware == PS_FIRMWARE_KALICO);
+}
+
 static void test_query(void) {
     char json[PS_HTTP_MAX_BODY];
     size_t length = 0;
@@ -111,6 +150,8 @@ int main(void) {
     test_server_info();
     test_printer_info();
     test_objects();
+    test_large_objects();
+    test_kalico_cosmos();
     test_query();
     test_malformed();
     test_fetch();

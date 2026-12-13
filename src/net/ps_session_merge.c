@@ -118,6 +118,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     yyjson_val *gcode = object_at(status, "gcode_move");
     yyjson_val *toolhead = object_at(status, "toolhead");
     yyjson_val *webhooks = object_at(status, "webhooks");
+    yyjson_val *mcu = object_at(status, "mcu");
     char message[PS_MESSAGE_MAX];
     char state[32];
     double progress;
@@ -191,6 +192,11 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     if (webhooks != NULL) {
         if (string_at(webhooks, "state", state, sizeof(state))) {
             session->status.klippy_ready = strcmp(state, "ready") == 0;
+        }
+    }
+    if (mcu != NULL) {
+        if (string_at(mcu, "app", session->server.mcu_app, sizeof(session->server.mcu_app))) {
+            ps_server_info_refresh(&session->server);
         }
     }
     snapshot->sequence++;

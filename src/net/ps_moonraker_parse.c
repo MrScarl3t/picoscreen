@@ -15,6 +15,12 @@ static yyjson_val *result_object(ps_json_doc *document) {
     return yyjson_is_obj(result) ? result : NULL;
 }
 
+static yyjson_val *query_status_object(ps_json_doc *document) {
+    yyjson_val *result = result_object(document);
+    yyjson_val *status = result == NULL ? NULL : yyjson_obj_get(result, "status");
+    return yyjson_is_obj(status) ? status : NULL;
+}
+
 static bool copy_string(yyjson_val *object, const char *key, char *out, size_t capacity) {
     yyjson_val *value = yyjson_obj_get(object, key);
     const char *text;
@@ -62,12 +68,37 @@ static bool contains_ci(const char *text, const char *needle) {
     return false;
 }
 
+static bool looks_like_klipper_version(const char *text) {
+    return (text[0] == 'v' && text[1] >= '0' && text[1] <= '9') || contains_ci(text, "klipper") ||
+           contains_ci(text, "kalico");
+}
+
 static void detect_firmware(ps_server_info *server) {
-    if (contains_ci(server->klippy_version, "kalico")) {
+    if (contains_ci(server->klippy_version, "kalico") ||
+        contains_ci(server->software_version, "kalico") || contains_ci(server->mcu_app, "kalico")) {
         server->firmware = PS_FIRMWARE_KALICO;
-    } else if (server->klippy_version[0] != '\0') {
+    } else if (contains_ci(server->klippy_version, "klipper") ||
+               contains_ci(server->software_version, "klipper") ||
+               contains_ci(server->mcu_app, "klipper") ||
+               looks_like_klipper_version(server->klippy_version)) {
         server->firmware = PS_FIRMWARE_KLIPPER;
     }
+}
+
+static void detect_app(ps_server_info *server) {
+    if (contains_ci(server->app_name, "cosmos")) {
+        server->app = PS_APP_KIND_COSMOS;
+    } else if (server->moonraker_version[0] != '\0' || server->klippy_state[0] != '\0') {
+        server->app = PS_APP_KIND_MOONRAKER;
+    }
+}
+
+void ps_server_info_refresh(ps_server_info *server) {
+    if (server == NULL) {
+        return;
+    }
+    detect_app(server);
+    detect_firmware(server);
 }
 
 ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server) {
@@ -135,6 +166,7 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
         }
     }
     detect_firmware(server);
+    detect_app(server);
     ps_json_release(&document);
     return PS_OK;
 }
@@ -163,9 +195,40 @@ ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server
                       sizeof(server->state_message));
     (void)copy_string(result, "hostname", server->hostname, sizeof(server->hostname));
     (void)copy_string(result, "hostname", printer->name, sizeof(printer->name));
-    (void)copy_string(result, "software_version", server->klippy_version,
-                      sizeof(server->klippy_version));
+    (void)copy_string(result, "app", server->app_name, sizeof(server->app_name));
+    (void)copy_string(result, "software_version", server->software_version,
+                      sizeof(server->software_version));
+    if (server->klippy_version[0] == '\0' && looks_like_klipper_version(server->software_version)) {
+        snprintf(server->klippy_version, sizeof(server->klippy_version), "%s",
+                 server->software_version);
+    }
     (void)copy_string(result, "api_version", server->api_version, sizeof(server->api_version));
+    detect_firmware(server);
+    detect_app(server);
+    ps_json_release(&document);
+    return PS_OK;
+}
+
+ps_err_t ps_parse_mcu_info(char *json, size_t length, ps_server_info *server) {
+    uint8_t arena[PS_JSON_ARENA_BYTES];
+    ps_json_doc document;
+    yyjson_val *status;
+    yyjson_val *mcu;
+    ps_err_t error;
+    if (server == NULL) {
+        return PS_ERR_INVALID;
+    }
+    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    if (error != PS_OK) {
+        return error;
+    }
+    status = query_status_object(&document);
+    mcu = status == NULL ? NULL : yyjson_obj_get(status, "mcu");
+    if (!yyjson_is_obj(mcu)) {
+        ps_json_release(&document);
+        return PS_ERR_PROTOCOL;
+    }
+    (void)copy_string(mcu, "app", server->mcu_app, sizeof(server->mcu_app));
     detect_firmware(server);
     ps_json_release(&document);
     return PS_OK;
@@ -192,6 +255,10 @@ static uint32_t capability_for(const char *name) {
     }
     if (strcmp(name, "mpc") == 0) {
         return PS_CAP_MPC;
+    }
+    if (strncmp(name, "temperature_sensor", 18) == 0 ||
+        strncmp(name, "temperature_host", 16) == 0 || strncmp(name, "temperature_fan", 15) == 0) {
+        return PS_CAP_TEMP_SENSOR;
     }
     if (strstr(name, "filament_switch_sensor") != NULL ||
         strstr(name, "filament_motion_sensor") != NULL) {

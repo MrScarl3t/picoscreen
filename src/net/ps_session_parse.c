@@ -15,9 +15,9 @@
 #include "net/ps_moonraker.h"
 
 static bool wanted_object(const char *name) {
-    static const char *const CORE[] = {"print_stats", "display_status", "virtual_sdcard",
-                                       "toolhead",    "gcode_move",     "webhooks",
-                                       "configfile"};
+    static const char *const CORE[] = {
+        "print_stats", "display_status", "virtual_sdcard", "toolhead",
+        "gcode_move",  "webhooks",       "configfile",     "mcu"};
     size_t index;
     for (index = 0; index < sizeof(CORE) / sizeof(CORE[0]); index++) {
         if (strcmp(name, CORE[index]) == 0) {
@@ -110,6 +110,8 @@ ps_err_t ps_session_send_subscribe(ps_session *session) {
         append_string(&out, name);
         if (strcmp(name, "configfile") == 0) {
             append_text(&out, ":[\"warnings\",\"save_config_pending\"]");
+        } else if (strcmp(name, "mcu") == 0) {
+            append_text(&out, ":[\"app\",\"mcu_version\"]");
         } else {
             append_text(&out, ":null");
         }

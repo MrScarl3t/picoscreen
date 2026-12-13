@@ -16,7 +16,7 @@ static void print_capabilities(const ps_capabilities *capabilities) {
     printf("objects: %u%s\n", (unsigned)capabilities->object_count,
            capabilities->truncated ? " (truncated)" : "");
     printf("capabilities: extruder=%s bed=%s chamber=%s probe=%s mesh=%s shaper=%s mpc=%s "
-           "sensor=%s mmu=%s afc=%s\n",
+           "sensor=%s temp_sensor=%s mmu=%s afc=%s\n",
            yes_no((capabilities->flags & PS_CAP_EXTRUDER) != 0),
            yes_no((capabilities->flags & PS_CAP_HEATER_BED) != 0),
            yes_no((capabilities->flags & PS_CAP_CHAMBER) != 0),
@@ -25,6 +25,7 @@ static void print_capabilities(const ps_capabilities *capabilities) {
            yes_no((capabilities->flags & PS_CAP_INPUT_SHAPER) != 0),
            yes_no((capabilities->flags & PS_CAP_MPC) != 0),
            yes_no((capabilities->flags & PS_CAP_FILAMENT_SENSOR) != 0),
+           yes_no((capabilities->flags & PS_CAP_TEMP_SENSOR) != 0),
            yes_no((capabilities->flags & PS_CAP_MMU) != 0),
            yes_no((capabilities->flags & PS_CAP_AFC) != 0));
 }
@@ -71,12 +72,16 @@ int main(int argc, char **argv) {
         fprintf(stderr, "probe: fetch failed: %s\n", ps_err_name(error));
         return 1;
     }
-    printf("moonraker: %s klippy: %s (%s) api: %s firmware: %s\n",
+    printf("moonraker: %s klippy: %s (%s) api: %s firmware: %s mcu: %s\n",
            moonraker.server.moonraker_version[0] != '\0' ? moonraker.server.moonraker_version : "-",
            moonraker.server.klippy_state[0] != '\0' ? moonraker.server.klippy_state : "-",
            moonraker.server.klippy_version[0] != '\0' ? moonraker.server.klippy_version : "-",
            moonraker.server.api_version[0] != '\0' ? moonraker.server.api_version : "-",
-           ps_firmware_name(moonraker.server.firmware));
+           ps_firmware_name(moonraker.server.firmware),
+           moonraker.server.mcu_app[0] != '\0' ? moonraker.server.mcu_app : "-");
+    printf("app: %s version=%s\n",
+           moonraker.server.app_name[0] != '\0' ? moonraker.server.app_name : "-",
+           moonraker.server.software_version[0] != '\0' ? moonraker.server.software_version : "-");
     printf("printer: %s hostname=%s warnings=%s failed_components=%s\n",
            moonraker.printer.name[0] != '\0' ? moonraker.printer.name : "-",
            moonraker.server.hostname[0] != '\0' ? moonraker.server.hostname : "-",

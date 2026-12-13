@@ -150,6 +150,19 @@ ps_err_t ps_moonraker_fetch_objects(ps_moonraker *moonraker) {
     return error;
 }
 
+ps_err_t ps_moonraker_fetch_mcu(ps_moonraker *moonraker) {
+    ps_http_response response;
+    ps_err_t error;
+    if (moonraker == NULL) {
+        return PS_ERR_INVALID;
+    }
+    error = fetch_body(moonraker, "/printer/objects/query?mcu", &response);
+    if (error != PS_OK) {
+        return error;
+    }
+    return ps_parse_mcu_info(response.body, response.body_length, &moonraker->server);
+}
+
 ps_err_t ps_moonraker_fetch_snapshot(ps_moonraker *moonraker) {
     ps_http_response response;
     ps_err_t error;
@@ -198,5 +211,6 @@ ps_err_t ps_moonraker_fetch(ps_moonraker *moonraker) {
     if (error != PS_OK) {
         return error;
     }
+    (void)ps_moonraker_fetch_mcu(moonraker);
     return ps_moonraker_fetch_snapshot(moonraker);
 }

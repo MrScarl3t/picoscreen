@@ -145,9 +145,14 @@ build_bundle() {
     mkdir -p "$stage/config" "$stage/docs"
     install -m 0755 "$bin" "$stage/picoscreen"
     install -m 0755 "$ROOT/packaging/install.sh" "$stage/install.sh"
+    install -m 0755 "$ROOT/packaging/picoscreen.initd" "$stage/picoscreen.initd"
+    install -m 0755 "$ROOT/packaging/picoscreen-switch.sh" "$stage/picoscreen-switch.sh"
     install -m 0644 "$ROOT/config/picoscreen.cfg.example" "$stage/config/picoscreen.cfg.example"
     install -m 0644 "$ROOT/config/layout.toml" "$stage/config/layout.toml"
     install -m 0644 "$ROOT/docs/BENCHMARKS.md" "$stage/docs/BENCHMARKS.md"
+    if [[ -f $ROOT/docs/DEPLOY.md ]]; then
+        install -m 0644 "$ROOT/docs/DEPLOY.md" "$stage/docs/DEPLOY.md"
+    fi
     cfg_sha=$(sha256_of "$stage/config/picoscreen.cfg.example")
     layout_sha=$(sha256_of "$stage/config/layout.toml")
 

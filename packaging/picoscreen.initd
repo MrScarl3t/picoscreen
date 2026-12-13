@@ -1,0 +1,96 @@
+#!/bin/sh
+# Purpose: BusyBox init script for the PicoScreen kiosk on OpenCentauri Cosmos.
+# Ownership: Writes only the run pidfile; starts/stops one picoscreen process.
+# Threading: Single-shot init action; start-stop-daemon serializes start/stop.
+# Lifetime: Process lifetime; pidfile is removed on stop.
+# Related: packaging/picoscreen-switch.sh, packaging/install.sh, docs/DEPLOY.md.
+### BEGIN INIT INFO
+# Provides:          picoscreen
+# Required-Start:    $local_fs $network klipper moonraker
+# Required-Stop:     $local_fs $network
+# Default-Start:     2 3 4 5
+# Default-Stop:      0 1 6
+# Description:       PicoScreen touch UI for Klipper/Moonraker
+### END INIT INFO
+
+PREFIX=${PICOSCREEN_PREFIX:-/user-resource/picoscreen}
+DAEMON=$PREFIX/bin/picoscreen
+CONFIG=$PREFIX/etc/picoscreen/picoscreen.cfg
+LAYOUT=$PREFIX/etc/picoscreen/layout.toml
+PIDFILE=${PICOSCREEN_PIDFILE:-/var/run/picoscreen.pid}
+URL=${PICOSCREEN_URL:-http://127.0.0.1:80}
+FB=${PICOSCREEN_FB:-/dev/fb0}
+TOUCH=${PICOSCREEN_TOUCH:-/dev/input/event0}
+GRUMPY_INIT=/etc/init.d/grumpyscreen
+RESTORE_GUI=${PICOSCREEN_RESTORE_GUI:-0}
+
+is_running() {
+    [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null
+}
+
+grumpy_running() {
+    [ -f /var/run/gui.pid ] && kill -0 "$(cat /var/run/gui.pid)" 2>/dev/null
+}
+
+stop_grumpy() {
+    grumpy_running || return 0
+    if [ -x "$GRUMPY_INIT" ]; then
+        "$GRUMPY_INIT" stop >/dev/null 2>&1 || return 1
+    fi
+}
+
+restore_gui() {
+    [ "$RESTORE_GUI" = "1" ] || return 0
+    if [ -x "$GRUMPY_INIT" ]; then
+        "$GRUMPY_INIT" start >/dev/null 2>&1 || return 1
+    fi
+}
+
+start() {
+    is_running && return 0
+    [ -x "$DAEMON" ] || {
+        echo "picoscreen: missing $DAEMON" >&2
+        return 1
+    }
+    stop_grumpy || return 1
+    start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
+        --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
+        --fb "$FB" --touch "$TOUCH"
+}
+
+stop() {
+    if is_running; then
+        start-stop-daemon -K -p "$PIDFILE" -R 10 || return 1
+    fi
+    rm -f "$PIDFILE"
+    restore_gui || return 1
+}
+
+case "$1" in
+start)
+    echo "Starting picoscreen..."
+    start
+    ;;
+stop)
+    echo "Stopping picoscreen..."
+    stop
+    ;;
+restart | force-reload)
+    stop
+    start
+    ;;
+status)
+    if is_running; then
+        echo "picoscreen is running (PID $(cat "$PIDFILE"))"
+    else
+        echo "picoscreen is not running"
+        exit 1
+    fi
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart|status}" >&2
+    exit 1
+    ;;
+esac
+
+exit $?
