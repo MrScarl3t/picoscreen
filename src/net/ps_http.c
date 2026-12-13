@@ -20,7 +20,7 @@ void ps_http_timeouts_default(ps_http_timeouts *timeouts) {
     }
 }
 
-static bool safe_text(const char *text, size_t capacity) {
+bool ps_http_safe_text(const char *text, size_t capacity) {
     size_t length;
     if (text == NULL) {
         return true;
@@ -32,8 +32,8 @@ static bool safe_text(const char *text, size_t capacity) {
     return strchr(text, '\r') == NULL && strchr(text, '\n') == NULL;
 }
 
-static ps_err_t build_request(const ps_url *url, const char *path, const char *token, char *request,
-                              size_t capacity, size_t *length) {
+ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *token,
+                               char *request, size_t capacity, size_t *length) {
     char host[PS_URL_HOST_MAX + 16];
     int written;
     const char *auth = "";
@@ -151,8 +151,8 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
         ps_http_timeouts_default(&defaults);
         timeouts = &defaults;
     }
-    if (path[0] != '/' || !safe_text(path, PS_HTTP_MAX_PATH) ||
-        !safe_text(token, PS_HTTP_MAX_TOKEN)) {
+    if (path[0] != '/' || !ps_http_safe_text(path, PS_HTTP_MAX_PATH) ||
+        !ps_http_safe_text(token, PS_HTTP_MAX_TOKEN)) {
         return PS_ERR_INVALID;
     }
     if (!ps_url_supported_host(url->host)) {
@@ -164,7 +164,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     if (result != PS_OK) {
         return result;
     }
-    result = build_request(url, path, token, request, sizeof(request), &request_length);
+    result = ps_http_build_request(url, path, token, request, sizeof(request), &request_length);
     if (result == PS_OK) {
         result = send_request(fd, request, request_length, timeouts, total_deadline);
     }

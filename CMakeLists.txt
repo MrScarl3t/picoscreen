@@ -129,6 +129,7 @@ target_compile_options(ps_yyjson PRIVATE -w)
 add_library(ps_net STATIC
   src/net/ps_url.c
   src/net/ps_http.c
+  src/net/ps_http_async.c
   src/net/ps_http_connect.c
   src/net/ps_http_parse.c
   src/net/ps_json.c
@@ -151,6 +152,14 @@ add_library(ps_net STATIC
   src/net/ps_files_parse.c)
 target_include_directories(ps_net PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
+
+add_library(ps_platform STATIC
+  src/platform/ps_fbdev.c
+  src/platform/ps_fbdev_present.c
+  src/platform/ps_evdev.c
+  src/platform/ps_backlight.c)
+target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
+target_link_libraries(ps_platform PUBLIC ps_core)
 
 add_executable(ps-probe src/probe/ps_probe.c)
 target_link_libraries(ps-probe PRIVATE ps_net)
@@ -191,15 +200,32 @@ add_library(ps_ui STATIC
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)
 
+# Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
+add_library(ps_app STATIC
+  src/app/ps_app.c
+  src/app/ps_app_display.c
+  src/app/ps_app_files.c
+  src/app/ps_app_loop.c
+  src/app/ps_app_bench.c
+  src/app/ps_app_cli.c
+  src/app/ps_app_session.c
+  src/app/ps_app_sync.c
+  sim/ps_mock.c)
+target_include_directories(ps_app PUBLIC ${PS_PUBLIC_INCLUDE_DIRS}
+                                         "${CMAKE_CURRENT_SOURCE_DIR}/sim")
+target_link_libraries(ps_app PUBLIC ps_ui ps_net ps_platform m)
+
+add_executable(picoscreen src/app/main.c)
+target_link_libraries(picoscreen PRIVATE ps_app)
+
 add_executable(picoscreen-sim
   sim/picoscreen_sim.c
-  sim/ps_live.c
   sim/ps_sim_cli.c
   sim/ps_mock.c
   libs/m3e/gallery/m3e_png.c)
 target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/m3e/gallery"
                                                  "${CMAKE_CURRENT_SOURCE_DIR}/sim")
-target_link_libraries(picoscreen-sim PRIVATE ps_ui ps_net m)
+target_link_libraries(picoscreen-sim PRIVATE ps_app ps_ui ps_net m)
 
 if(NOT CMAKE_CROSSCOMPILING)
   find_package(PkgConfig QUIET)
@@ -238,6 +264,12 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_ui PRIVATE ps_ui ps_net Threads::Threads m)
   add_test(NAME ui COMMAND test_ui)
+
+  add_executable(test_platform tests/test_platform.c tests/ps_test_util.c)
+  target_compile_definitions(test_platform PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_platform PRIVATE ps_app Threads::Threads m)
+  add_test(NAME platform COMMAND test_platform)
 
   add_executable(test_m3e
     tests/test_m3e.c

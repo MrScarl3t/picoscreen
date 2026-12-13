@@ -13,10 +13,15 @@
 
 #include "net/ps_http.h"
 
-#define PS_HTTP_MAX_RAW (PS_HTTP_MAX_BODY + PS_HTTP_MAX_HEADER + 2)
-
 int64_t ps_http_deadline_after(int64_t now, uint32_t timeout_ms, int64_t total_deadline);
 int ps_http_poll_ready(int fd, short events, int64_t deadline);
+/* Creates a non-blocking socket and starts connect() without waiting. */
+ps_err_t ps_http_open_socket(const ps_url *url, int *out_fd);
+/* Completes a started connect(); call once the fd is POLLOUT. */
+ps_err_t ps_http_finish_connect(int fd);
+bool ps_http_safe_text(const char *text, size_t capacity);
+ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *token,
+                               char *request, size_t capacity, size_t *length);
 ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
                          int64_t total_deadline, int *out_fd);
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,

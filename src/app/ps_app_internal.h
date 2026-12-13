@@ -1,0 +1,79 @@
+/*
+ * Purpose: Shares the runtime context between the app loop and LVGL display glue.
+ * Ownership: ps_app_run owns every field; display helpers borrow the context.
+ * Threading: Single-threaded LVGL/render thread only.
+ * Lifetime: Pointers live for one ps_app_run call; no heap beyond draw buffers.
+ * Related: app/ps_app.c, app/ps_app_display.c, ui/ps_ui.h.
+ */
+#ifndef PS_APP_INTERNAL_H
+#define PS_APP_INTERNAL_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "app/ps_app.h"
+#include "app/ps_app_files.h"
+#include "lvgl.h"
+#include "net/ps_session.h"
+#include "platform/ps_backlight.h"
+#include "platform/ps_evdev.h"
+#include "platform/ps_fbdev.h"
+#include "ui/ps_ui_types.h"
+
+typedef struct ps_app_touch_sample {
+    bool pressed;
+    int32_t x;
+    int32_t y;
+} ps_app_touch_sample;
+
+#define PS_APP_TOUCH_QUEUE 8
+
+typedef struct ps_app {
+    ps_app_options options;
+    ps_fbdev fb;
+    ps_evdev touch;
+    bool touch_ready;
+    ps_backlight backlight;
+    ps_power power;
+    lv_display_t *display;
+    lv_indev_t *indev;
+    uint16_t *draw_buf;
+    ps_session session;
+    bool session_ready;
+    ps_app_files files;
+    ps_ui_model model;
+    uint64_t sequence;
+    int32_t link_seen;
+    bool stale_seen;
+    ps_app_touch_sample touch_queue[PS_APP_TOUCH_QUEUE];
+    ps_app_touch_sample touch_last;
+    uint8_t touch_head;
+    uint8_t touch_tail;
+    uint8_t touch_count;
+    int wake_fds[2];
+    bool wake_ready;
+    int64_t started_ms;
+    int64_t deadline_ms;
+    uint64_t flushes;
+    bool bench;
+} ps_app;
+
+/* Creates LVGL, the partial RGB565 draw buffer, and the fbdev flush path. */
+ps_err_t ps_app_display_init(ps_app *app);
+/* Registers a pointer indev fed by the evdev polling loop. */
+void ps_app_indev_init(ps_app *app);
+/* Runs the poll loop until a deadline, signal, or fatal poll error. */
+ps_err_t ps_app_loop(ps_app *app);
+/* True after SIGINT/SIGTERM or a self-pipe wake request. */
+bool ps_app_stop_requested(void);
+/* Drains evdev; disables touch after an fd error. */
+void ps_app_touch_drain(ps_app *app);
+void ps_app_touch_disable(ps_app *app);
+/* Frees the draw buffer; caller deinitializes LVGL separately. */
+void ps_app_display_free(ps_app *app);
+/* True for http:// URLs that stay on the local machine. */
+bool ps_app_loopback_url(const char *url);
+/* Configures and starts the Moonraker session plus the intent sink. */
+ps_err_t ps_app_session_open(ps_app *app);
+
+#endif /* PS_APP_INTERNAL_H */

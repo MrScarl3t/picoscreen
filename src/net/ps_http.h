@@ -21,6 +21,7 @@
 #define PS_HTTP_MAX_PATH 256
 #define PS_HTTP_MAX_TOKEN 128
 #define PS_HTTP_CONTENT_TYPE_MAX 64
+#define PS_HTTP_MAX_RAW (PS_HTTP_MAX_BODY + PS_HTTP_MAX_HEADER + 2)
 
 typedef struct ps_http_timeouts {
     uint32_t connect_ms;

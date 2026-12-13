@@ -1,0 +1,238 @@
+/*
+ * Purpose: Runs the production single-threaded poll() loop for PicoScreen.
+ * Ownership: Owns the framebuffer, touch fd, backlight, session, LVGL, and UI.
+ * Threading: One thread; signals only latch a stop and write the self-pipe.
+ * Lifetime: Everything closes before return; the context is static and reused.
+ * Related: app/ps_app_internal.h, app/ps_app_sync.h, platform headers.
+ */
+#include "app/ps_app_internal.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "app/ps_app_bench.h"
+#include "app/ps_app_sync.h"
+#include "core/ps_time.h"
+#include "ps_mock.h"
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
+
+#define PS_APP_TOUCH_BATCH 32
+
+static ps_app s_app;
+static int s_wake_fd = -1;
+static volatile sig_atomic_t s_stop_requested = 0;
+
+bool ps_app_stop_requested(void) {
+    return s_stop_requested != 0;
+}
+
+void ps_app_request_stop(void) {
+    ssize_t ignored;
+    s_stop_requested = 1;
+    if (s_wake_fd >= 0) {
+        ignored = write(s_wake_fd, "x", 1);
+        (void)ignored;
+    }
+}
+
+static void model_defaults(ps_app *app);
+
+static void model_apply_identity(ps_app *app) {
+    int32_t theme = ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE);
+    app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+    app->model.seed = ps_setting_get_color(&app->options.settings, PS_SET_SEED_COLOR);
+    app->model.rotation = app->options.rotation;
+    app->model.link_state = PS_LINK_DISCONNECTED;
+    app->model.active_screen = 0;
+}
+
+static void model_defaults(ps_app *app) {
+    memset(&app->model, 0, sizeof(app->model));
+    model_apply_identity(app);
+}
+
+static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
+    ps_app_touch_sample *slot;
+    if (app->touch_count == PS_APP_TOUCH_QUEUE) {
+        app->touch_head = (uint8_t)((app->touch_head + 1) % PS_APP_TOUCH_QUEUE);
+        app->touch_count--;
+    }
+    slot = &app->touch_queue[app->touch_tail];
+    slot->pressed = event->pressed;
+    slot->x = event->x;
+    slot->y = event->y;
+    app->touch_tail = (uint8_t)((app->touch_tail + 1) % PS_APP_TOUCH_QUEUE);
+    app->touch_count++;
+}
+
+void ps_app_touch_disable(ps_app *app) {
+    ps_evdev_close(&app->touch);
+    app->touch_ready = false;
+    app->touch_last.pressed = false;
+    app->touch_count = 0;
+    app->touch_head = 0;
+    app->touch_tail = 0;
+}
+
+void ps_app_touch_drain(ps_app *app) {
+    int loops;
+    for (loops = 0; loops < PS_APP_TOUCH_BATCH; loops++) {
+        ps_touch_event event;
+        int got = ps_evdev_read(&app->touch, &event);
+        if (got < 0) {
+            ps_app_touch_disable(app);
+            return;
+        }
+        if (got == 0) {
+            return;
+        }
+        if (!ps_power_touch(&app->power, &app->backlight, event.pressed, ps_now_ms())) {
+            app->touch_count = 0;
+            app->touch_head = 0;
+            app->touch_tail = 0;
+            app->touch_last.pressed = false;
+            continue;
+        }
+        touch_enqueue(app, &event);
+    }
+}
+
+static bool open_pipe(ps_app *app) {
+    if (pipe(app->wake_fds) != 0) {
+        return false;
+    }
+    if (fcntl(app->wake_fds[0], F_SETFL, O_NONBLOCK) != 0 ||
+        fcntl(app->wake_fds[1], F_SETFL, O_NONBLOCK) != 0 ||
+        fcntl(app->wake_fds[0], F_SETFD, FD_CLOEXEC) != 0 ||
+        fcntl(app->wake_fds[1], F_SETFD, FD_CLOEXEC) != 0) {
+        close(app->wake_fds[0]);
+        close(app->wake_fds[1]);
+        app->wake_fds[0] = -1;
+        app->wake_fds[1] = -1;
+        return false;
+    }
+    s_wake_fd = app->wake_fds[1];
+    return true;
+}
+
+static void close_pipe(ps_app *app) {
+    if (app->wake_fds[0] >= 0) {
+        close(app->wake_fds[0]);
+    }
+    if (app->wake_fds[1] >= 0) {
+        close(app->wake_fds[1]);
+    }
+    app->wake_fds[0] = -1;
+    app->wake_fds[1] = -1;
+    app->files.job.fd = -1;
+    s_wake_fd = -1;
+}
+
+ps_err_t ps_app_run(const ps_app_options *options) {
+    ps_app *app = &s_app;
+    ps_err_t result = PS_OK;
+    bool lv_ready = false;
+    if (options == NULL) {
+        return PS_ERR_INVALID;
+    }
+    memset(app, 0, sizeof(*app));
+    app->fb.fd = -1;
+    app->touch.fd = -1;
+    app->backlight.fd = -1;
+    app->wake_fds[0] = -1;
+    app->wake_fds[1] = -1;
+    app->files.job.fd = -1;
+    app->options = *options;
+    app->bench = options->bench_seconds > 0;
+    s_stop_requested = 0;
+    if (!open_pipe(app)) {
+        return PS_ERR_IO;
+    }
+    if (app->bench) {
+        int32_t rotation = options->rotation;
+        int32_t phys_w = (rotation == 90 || rotation == 270) ? options->height : options->width;
+        int32_t phys_h = (rotation == 90 || rotation == 270) ? options->width : options->height;
+        result = ps_fbdev_open_memory_ex(&app->fb, phys_w, phys_h, 16, rotation);
+    } else {
+        result = ps_fbdev_open(&app->fb, options->fb_path, options->rotation);
+    }
+    if (result != PS_OK) {
+        fprintf(stderr, "picoscreen: framebuffer unavailable: %s\n", ps_err_name(result));
+        close_pipe(app);
+        return result;
+    }
+    if (!app->bench) {
+        result = ps_evdev_open(&app->touch, options->touch_path, options->rotation);
+        if (result == PS_OK) {
+            app->touch_ready = true;
+            ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+        } else {
+            fprintf(stderr, "picoscreen: touch unavailable: %s\n", ps_err_name(result));
+            result = PS_OK;
+        }
+        if (ps_backlight_open(&app->backlight, NULL,
+                              ps_setting_get_int(&options->settings, PS_SET_BACKLIGHT)) != PS_OK) {
+            fprintf(stderr, "picoscreen: backlight unavailable; continuing without dimming\n");
+        }
+    }
+    ps_power_init(&app->power,
+                  app->bench ? 0 : ps_setting_get_int(&options->settings, PS_SET_AUTO_SLEEP), 20);
+
+    lv_init();
+    lv_ready = true;
+    result = ps_app_display_init(app);
+    if (result != PS_OK) {
+        fprintf(stderr, "picoscreen: display init failed: %s\n", ps_err_name(result));
+        goto cleanup;
+    }
+    if (app->touch_ready) {
+        ps_app_indev_init(app);
+    }
+    model_defaults(app);
+    if (app->bench) {
+        ps_mock_fill(&app->model, false, true);
+        model_apply_identity(app);
+    }
+    if (options->url[0] != '\0' && (!app->bench || ps_app_loopback_url(options->url))) {
+        if (ps_app_session_open(app) != PS_OK) {
+            fprintf(stderr, "picoscreen: unsupported Moonraker URL; continuing offline\n");
+        }
+    } else {
+        ps_ui_intent_set_control(false);
+    }
+    ps_app_files_init(&app->files, options, !app->bench);
+    ps_ui_set_layout_path(options->layout_path);
+    ps_ui_init();
+    ps_ui_build(lv_screen_active(), &app->model);
+    lv_refr_now(app->display);
+    app->started_ms = ps_now_ms();
+    if (app->bench) {
+        app->deadline_ms = app->started_ms + (int64_t)options->bench_seconds * 1000;
+    }
+    result = ps_app_loop(app);
+    if (app->bench) {
+        ps_app_bench_report(options->bench_seconds, app->fb.width, app->fb.height, app->flushes,
+                            ps_now_ms() - app->started_ms);
+    }
+
+cleanup:
+    ps_app_files_close(&app->files);
+    if (app->session_ready) {
+        ps_session_shutdown(&app->session);
+    }
+    if (lv_ready) {
+        lv_deinit();
+    }
+    ps_app_display_free(app);
+    ps_evdev_close(&app->touch);
+    ps_backlight_close(&app->backlight);
+    ps_fbdev_close(&app->fb);
+    close_pipe(app);
+    return result;
+}

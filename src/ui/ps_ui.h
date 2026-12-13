@@ -25,6 +25,8 @@ typedef struct ps_ui_ctx {
 } ps_ui_ctx;
 
 void ps_ui_init(void);
+/* Selects the layout file used by ps_ui_init; call before init. */
+void ps_ui_set_layout_path(const char *path);
 void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model);
 void ps_ui_set_model(const ps_ui_model *model);
 void ps_ui_apply(void);

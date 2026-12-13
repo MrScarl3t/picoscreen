@@ -82,15 +82,12 @@ static socklen_t fill_address(const ps_url *url, struct sockaddr_storage *storag
     return 0;
 }
 
-ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
-                         int64_t total_deadline, int *out_fd) {
+ps_err_t ps_http_open_socket(const ps_url *url, int *out_fd) {
     struct sockaddr_storage storage;
     socklen_t storage_length = fill_address(url, &storage);
     int fd;
     int flags;
     int result;
-    int socket_error = 0;
-    socklen_t error_length = sizeof(socket_error);
     if (storage_length == 0) {
         return PS_ERR_UNSUPPORTED;
     }
@@ -105,13 +102,31 @@ ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
     }
     (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
     result = connect(fd, (struct sockaddr *)&storage, storage_length);
-    if (result == 0) {
-        *out_fd = fd;
-        return PS_OK;
-    }
-    if (errno != EINPROGRESS && errno != EAGAIN) {
+    if (result != 0 && errno != EINPROGRESS && errno != EAGAIN && errno != EINTR) {
         close(fd);
         return PS_ERR_IO;
+    }
+    *out_fd = fd;
+    return PS_OK;
+}
+
+ps_err_t ps_http_finish_connect(int fd) {
+    int socket_error = 0;
+    socklen_t error_length = sizeof(socket_error);
+    if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &socket_error, &error_length) != 0 ||
+        socket_error != 0) {
+        return socket_error == ETIMEDOUT ? PS_ERR_TIMEOUT : PS_ERR_IO;
+    }
+    return PS_OK;
+}
+
+ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
+                         int64_t total_deadline, int *out_fd) {
+    int fd = -1;
+    int result;
+    ps_err_t status = ps_http_open_socket(url, &fd);
+    if (status != PS_OK) {
+        return status;
     }
     result = ps_http_poll_ready(
         fd, POLLOUT, ps_http_deadline_after(ps_now_ms(), timeouts->connect_ms, total_deadline));
@@ -119,10 +134,14 @@ ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
         close(fd);
         return PS_ERR_TIMEOUT;
     }
-    if (result < 0 || getsockopt(fd, SOL_SOCKET, SO_ERROR, &socket_error, &error_length) != 0 ||
-        socket_error != 0) {
+    if (result < 0) {
         close(fd);
-        return socket_error == ETIMEDOUT ? PS_ERR_TIMEOUT : PS_ERR_IO;
+        return PS_ERR_IO;
+    }
+    status = ps_http_finish_connect(fd);
+    if (status != PS_OK) {
+        close(fd);
+        return status;
     }
     *out_fd = fd;
     return PS_OK;

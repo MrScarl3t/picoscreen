@@ -1,15 +1,16 @@
 # PicoScreen Architecture
 
-Status: M4 implemented (typed command intents, authorization gate, and Moonraker
-encoder). Keep this file current at every milestone.
+Status: M6a implemented (universal fbdev/evdev/backlight platform layer, production
+`picoscreen` runtime, and 5-tier host benchmarks). Keep this file current at every
+milestone.
 
 ## Module graph
 
 ```
-app  -> ui   -> m3e
-app  -> ui   -> core
-app  -> net  -> core
-app  -> hal  -> core
+app  -> ui       -> m3e
+app  -> ui       -> core
+app  -> net      -> core
+app  -> platform -> core
 src/probe -> net
 ```
 
@@ -49,8 +50,11 @@ filesystem, or network knowledge.
 
 ## Ownership and data flow
 
-- `src/app` will own the single-threaded `poll()` loop, timers, LVGL tick, and
-  the Moonraker session. All descriptors and queues are bounded.
+- `src/app` owns the single-threaded `poll()` loop, LVGL tick, and the Moonraker
+  session. Descriptors and queues are bounded. `ps_app` multiplexes the touch
+  fd, Moonraker WebSocket fd, and a shutdown self-pipe with a timeout clamped to
+  100 ms and otherwise derived from `lv_timer_handler()`. Signals only latch a
+  stop and write the pipe.
 - `src/net` publishes immutable `PrinterSnapshot` values into a fixed-capacity
   queue. It never touches UI objects.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
@@ -72,8 +76,23 @@ filesystem, or network knowledge.
 - `src/core` validates intents against capabilities, operating bounds, tier
   policy, and 2 s snapshot freshness. `PS_ERR_UNCERTAIN` is reported instead of
   retrying, and `ESTOP` bypasses only the freshness/print-state gates.
-- `src/hal` discovers `/dev/fb*`, `/dev/input/event*`, and
-  `/sys/class/backlight/*`, converts pixels, and applies touch calibration.
+- `src/platform` auto-discovers `/dev/fb*`, `/dev/input/event*`, and
+  `/sys/class/backlight/*` with CLI/config overrides. `ps_fbdev` maps the
+  framebuffer, converts LVGL's partial RGB565 buffer to RGB565 or XRGB8888, and
+  supports 0/90/180/270 software rotation. `ps_evdev` handles single-touch and
+  MT Type A/B, scales raw axes, and transforms coordinates into rotated logical
+  space. `ps_backlight` scales sysfs brightness and implements idle dim/off with
+  wake-tap swallowing. Missing hardware degrades cleanly (display-only or
+  no-dimming), never fails the boot.
+- `picoscreen` loads `picoscreen.cfg` and `layout.toml` (defaults on failure),
+  wires the session, intent sink, and UI, and exposes `--config`, `--layout`,
+  `--url`, `--fb`, `--touch`, `--rotation`, `--read-only`, and
+  `--headless-bench <s> [--size WxH]`. Bench mode runs the same loop against an
+  in-memory framebuffer and offline mock data.
+- The poll loop also drives one non-blocking `ps_http_async` request at a time:
+  the gcode file list is refreshed while the session is LIVE, then thumbnails
+  are fetched into the bounded `ps_thumb_cache` keyed by relative path. Fetches
+  run only while the WebSocket session is live and are disabled in bench mode.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 

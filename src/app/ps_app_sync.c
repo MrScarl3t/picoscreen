@@ -1,11 +1,11 @@
 /*
- * Purpose: Copies a live Moonraker session snapshot into the simulator model.
+ * Purpose: Maps session link state and snapshots onto the UI model.
  * Ownership: Mutates only the caller's model and change-tracking values.
  * Threading: Single-threaded; no I/O of its own.
  * Lifetime: No allocation; all values are copied.
- * Related: sim/ps_live.h, net/ps_session.c.
+ * Related: app/ps_app_sync.h, net/ps_session.c.
  */
-#include "ps_live.h"
+#include "app/ps_app_sync.h"
 
 #include <string.h>
 
@@ -26,8 +26,8 @@ static int32_t link_state(const ps_session *session, int64_t now) {
     return PS_LINK_DISCONNECTED;
 }
 
-bool ps_live_refresh(ps_ui_model *model, ps_session *session, int64_t now, uint64_t *sequence,
-                     int32_t *link_seen, bool *stale_seen) {
+bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uint64_t *sequence,
+                       int32_t *link_seen, bool *stale_seen) {
     const ps_snapshot *snapshot;
     int32_t link;
     bool stale;

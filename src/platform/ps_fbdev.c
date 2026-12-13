@@ -1,0 +1,213 @@
+/*
+ * Purpose: Discovers, maps, rotates, and flushes Linux framebuffer surfaces.
+ * Ownership: Opens fds/mappings only inside the caller's ps_fbdev.
+ * Threading: Single-owner; ioctl/mmap/write happen on the render thread.
+ * Lifetime: Mapping ends at ps_fbdev_close; discovery uses caller buffers.
+ * Related: platform/ps_fbdev.h, app/ps_app.c.
+ */
+#include "platform/ps_fbdev.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <linux/fb.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/ioctl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+static bool rotation_valid(int32_t rotation) {
+    return rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270;
+}
+
+static void set_logical_size(ps_fbdev *fb) {
+    if (fb->rotation == 90 || fb->rotation == 270) {
+        fb->width = fb->phys_h;
+        fb->height = fb->phys_w;
+    } else {
+        fb->width = fb->phys_w;
+        fb->height = fb->phys_h;
+    }
+}
+
+const char *ps_fbdev_discover(char *path, size_t capacity) {
+    int32_t index;
+    if (path == NULL || capacity < 12) {
+        return NULL;
+    }
+    for (index = 0; index < 32; index++) {
+        struct fb_var_screeninfo var;
+        int fd;
+        snprintf(path, capacity, "/dev/fb%d", index);
+        fd = open(path, O_RDWR | O_CLOEXEC);
+        if (fd < 0) {
+            continue;
+        }
+        if (ioctl(fd, FBIOGET_VSCREENINFO, &var) == 0 &&
+            (var.bits_per_pixel == 16 || var.bits_per_pixel == 32) && var.xres > 0 &&
+            var.yres > 0) {
+            close(fd);
+            return path;
+        }
+        close(fd);
+    }
+    return NULL;
+}
+
+static bool format_supported(const struct fb_var_screeninfo *var) {
+    if (var->bits_per_pixel == 16) {
+        bool rgb565 = var->red.offset == 11 && var->green.offset == 5 && var->blue.offset == 0 &&
+                      var->red.length == 5 && var->green.length == 6 && var->blue.length == 5;
+        bool bgr565 = var->red.offset == 0 && var->green.offset == 5 && var->blue.offset == 11 &&
+                      var->red.length == 5 && var->green.length == 6 && var->blue.length == 5;
+        return rgb565 || bgr565;
+    }
+    if (var->bits_per_pixel == 32) {
+        if (var->red.length == 0 || var->green.length == 0 || var->blue.length == 0) {
+            return false;
+        }
+        if (var->red.offset + var->red.length > 32 || var->green.offset + var->green.length > 32 ||
+            var->blue.offset + var->blue.length > 32) {
+            return false;
+        }
+        return true;
+    }
+    return false;
+}
+
+ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
+    char discovered[PS_FBDEV_PATH_MAX];
+    struct fb_var_screeninfo var;
+    struct fb_fix_screeninfo fix;
+    size_t length;
+    void *mem;
+    int fd;
+    if (fb == NULL || !rotation_valid(rotation)) {
+        return PS_ERR_INVALID;
+    }
+    memset(fb, 0, sizeof(*fb));
+    fb->fd = -1;
+    if (path == NULL || path[0] == '\0') {
+        path = ps_fbdev_discover(discovered, sizeof(discovered));
+        if (path == NULL) {
+            return PS_ERR_IO;
+        }
+    }
+    fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) {
+        return PS_ERR_IO;
+    }
+    if (ioctl(fd, FBIOGET_VSCREENINFO, &var) != 0 || ioctl(fd, FBIOGET_FSCREENINFO, &fix) != 0 ||
+        !format_supported(&var)) {
+        close(fd);
+        return PS_ERR_UNSUPPORTED;
+    }
+    if ((size_t)fix.line_length > SIZE_MAX / (size_t)var.yres ||
+        fix.line_length < (uint32_t)var.xres * (var.bits_per_pixel / 8u) || var.xres > 16384 ||
+        var.yres > 16384) {
+        close(fd);
+        return PS_ERR_UNSUPPORTED;
+    }
+    length = (size_t)fix.line_length * (size_t)var.yres;
+    if (length == 0 || (fix.smem_len != 0 && fix.smem_len < length)) {
+        close(fd);
+        return PS_ERR_UNSUPPORTED;
+    }
+    mem = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mem == MAP_FAILED) {
+        close(fd);
+        return PS_ERR_IO;
+    }
+    fb->fd = fd;
+    fb->mem = mem;
+    fb->mem_size = length;
+    fb->mem_owned = false;
+    fb->phys_w = (int32_t)var.xres;
+    fb->phys_h = (int32_t)var.yres;
+    fb->stride = (int32_t)fix.line_length;
+    fb->bpp = (uint8_t)var.bits_per_pixel;
+    fb->swap_rb = var.bits_per_pixel == 16 && var.red.offset == 0;
+    fb->r_off = (uint8_t)var.red.offset;
+    fb->r_len = (uint8_t)var.red.length;
+    fb->g_off = (uint8_t)var.green.offset;
+    fb->g_len = (uint8_t)var.green.length;
+    fb->b_off = (uint8_t)var.blue.offset;
+    fb->b_len = (uint8_t)var.blue.length;
+    fb->rotation = rotation;
+    set_logical_size(fb);
+    return PS_OK;
+}
+
+ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, uint8_t bpp,
+                                 int32_t rotation) {
+    size_t bytes_per_pixel;
+    size_t bytes;
+    if (fb == NULL || width <= 0 || height <= 0 || (bpp != 16 && bpp != 32) ||
+        !rotation_valid(rotation)) {
+        return PS_ERR_INVALID;
+    }
+    memset(fb, 0, sizeof(*fb));
+    fb->fd = -1;
+    bytes_per_pixel = bpp / 8u;
+    bytes = (size_t)width * (size_t)height * bytes_per_pixel;
+    fb->mem = calloc(1, bytes);
+    if (fb->mem == NULL) {
+        return PS_ERR_NOMEM;
+    }
+    fb->mem_size = bytes;
+    fb->mem_owned = true;
+    fb->phys_w = width;
+    fb->phys_h = height;
+    fb->stride = width * (int32_t)bytes_per_pixel;
+    fb->bpp = bpp;
+    fb->rotation = rotation;
+    fb->width = width;
+    fb->height = height;
+    if (bpp == 16) {
+        fb->r_off = 11;
+        fb->r_len = 5;
+        fb->g_off = 5;
+        fb->g_len = 6;
+        fb->b_off = 0;
+        fb->b_len = 5;
+    } else {
+        fb->r_off = 16;
+        fb->r_len = 8;
+        fb->g_off = 8;
+        fb->g_len = 8;
+        fb->b_off = 0;
+        fb->b_len = 8;
+    }
+    set_logical_size(fb);
+    return PS_OK;
+}
+
+ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height) {
+    return ps_fbdev_open_memory_ex(fb, width, height, 16, 0);
+}
+
+void ps_fbdev_clear(ps_fbdev *fb) {
+    if (fb == NULL || fb->mem == NULL) {
+        return;
+    }
+    memset(fb->mem, 0, (size_t)fb->stride * (size_t)fb->phys_h);
+}
+
+void ps_fbdev_close(ps_fbdev *fb) {
+    if (fb == NULL) {
+        return;
+    }
+    if (fb->mem != NULL) {
+        if (fb->mem_owned) {
+            free(fb->mem);
+        } else {
+            munmap(fb->mem, fb->mem_size);
+        }
+    }
+    if (fb->fd >= 0) {
+        close(fb->fd);
+    }
+    memset(fb, 0, sizeof(*fb));
+    fb->fd = -1;
+}

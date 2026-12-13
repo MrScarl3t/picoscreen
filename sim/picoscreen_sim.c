@@ -22,7 +22,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_modals.h"
 
-#include "ps_live.h"
+#include "app/ps_app_sync.h"
 #include "ps_mock.h"
 #include "ps_sim_cli.h"
 
@@ -249,7 +249,7 @@ static int run_interactive(const char *url, bool allow_control) {
         }
         lv_tick_inc(5);
         lv_timer_handler();
-        if (live && ps_live_refresh(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
+        if (live && ps_app_model_sync(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
                                     &last_stale)) {
             ps_ui_set_model(&s_model);
         }

@@ -1,0 +1,114 @@
+/*
+ * Purpose: Blits LVGL RGB565 regions into the mapped framebuffer with rotation.
+ * Ownership: Writes only the caller's mapping; no allocation or fds.
+ * Threading: Render thread only; called from the LVGL flush callback.
+ * Lifetime: No state beyond the ps_fbdev mapping lifetime.
+ * Related: platform/ps_fbdev.h, platform/ps_fbdev.c.
+ */
+#include "platform/ps_fbdev.h"
+
+#include <string.h>
+
+static uint32_t expand_channel(uint32_t value, uint32_t length) {
+    if (length == 0) {
+        return 0;
+    }
+    if (length >= 8) {
+        return value << (length - 8);
+    }
+    return value >> (8 - length);
+}
+
+static uint32_t compose_rgb(const ps_fbdev *fb, uint16_t color) {
+    uint32_t r5 = (color >> 11) & 0x1Fu;
+    uint32_t g6 = (color >> 5) & 0x3Fu;
+    uint32_t b5 = color & 0x1Fu;
+    uint32_t r8 = (r5 * 255u + 15u) / 31u;
+    uint32_t g8 = (g6 * 255u + 31u) / 63u;
+    uint32_t b8 = (b5 * 255u + 15u) / 31u;
+    return (expand_channel(r8, fb->r_len) << fb->r_off) |
+           (expand_channel(g8, fb->g_len) << fb->g_off) |
+           (expand_channel(b8, fb->b_len) << fb->b_off);
+}
+
+static void put_pixel(ps_fbdev *fb, int32_t x, int32_t y, uint16_t color) {
+    uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
+    if (fb->bpp == 16) {
+        uint16_t value = color;
+        if (fb->swap_rb) {
+            value = (uint16_t)(((color & 0x001Fu) << 11) | (color & 0x07E0u) |
+                               ((color & 0xF800u) >> 11));
+        }
+        memcpy(row + (size_t)x * 2u, &value, sizeof(value));
+    } else {
+        uint32_t value = compose_rgb(fb, color);
+        memcpy(row + (size_t)x * 4u, &value, sizeof(value));
+    }
+}
+
+static void map_point(const ps_fbdev *fb, int32_t lx, int32_t ly, int32_t *px, int32_t *py) {
+    switch (fb->rotation) {
+    case 90:
+        *px = fb->height - 1 - ly;
+        *py = lx;
+        break;
+    case 180:
+        *px = fb->width - 1 - lx;
+        *py = fb->height - 1 - ly;
+        break;
+    case 270:
+        *px = ly;
+        *py = fb->width - 1 - lx;
+        break;
+    default:
+        *px = lx;
+        *py = ly;
+        break;
+    }
+}
+
+void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+                      const uint16_t *pixels, int32_t pixel_stride) {
+    int32_t origin_x, origin_y, x, y;
+    if (fb == NULL || fb->mem == NULL || pixels == NULL || pixel_stride <= 0) {
+        return;
+    }
+    origin_x = x1;
+    origin_y = y1;
+    if (x1 < 0) {
+        x1 = 0;
+    }
+    if (y1 < 0) {
+        y1 = 0;
+    }
+    if (x2 >= fb->width) {
+        x2 = fb->width - 1;
+    }
+    if (y2 >= fb->height) {
+        y2 = fb->height - 1;
+    }
+    if (x1 > x2 || y1 > y2) {
+        return;
+    }
+    if (fb->rotation == 0 && fb->bpp == 16 && !fb->swap_rb) {
+        for (y = y1; y <= y2; y++) {
+            const uint16_t *source =
+                pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
+            memcpy(fb->mem + (size_t)y * (size_t)fb->stride + (size_t)x1 * 2u, source,
+                   (size_t)(x2 - x1 + 1) * sizeof(uint16_t));
+        }
+        return;
+    }
+    for (y = y1; y <= y2; y++) {
+        const uint16_t *source =
+            pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
+        for (x = x1; x <= x2; x++) {
+            int32_t px, py;
+            map_point(fb, x, y, &px, &py);
+            if (px < 0 || py < 0 || px >= fb->phys_w || py >= fb->phys_h) {
+                continue;
+            }
+            put_pixel(fb, px, py, source[x - x1]);
+        }
+    }
+}

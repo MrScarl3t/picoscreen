@@ -1,0 +1,233 @@
+/*
+ * Purpose: Runs one HTTP GET without blocking the single poll() loop.
+ * Ownership: Owns its socket only; the response belongs to the caller.
+ * Threading: Single-threaded; one job per descriptor at a time.
+ * Lifetime: Buffers are struct members; abort/complete closes the socket.
+ * Related: net/ps_http_async.h, net/ps_http_internal.h.
+ */
+#include "net/ps_http_async.h"
+
+#include <errno.h>
+#include <poll.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include "core/ps_time.h"
+#include "net/ps_http_internal.h"
+
+static size_t header_end(const char *raw, size_t length) {
+    size_t index;
+    for (index = 0; index + 3 < length; index++) {
+        if (raw[index] == '\r' && raw[index + 1] == '\n' && raw[index + 2] == '\r' &&
+            raw[index + 3] == '\n') {
+            return index + 4;
+        }
+    }
+    return 0;
+}
+
+static bool chunked_body_done(const ps_http_async *job) {
+    const char *tail;
+    if (job->raw_length < job->header_length + 5) {
+        return false;
+    }
+    tail = job->raw + job->raw_length - 5;
+    return memcmp(tail, "0\r\n\r\n", 5) == 0;
+}
+
+static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, bool eof) {
+    const char *body = job->raw + job->header_length;
+    size_t available = job->raw_length - job->header_length;
+    size_t length;
+    if (job->chunked) {
+        if (!eof && !chunked_body_done(job)) {
+            return PS_ERR_INCOMPLETE;
+        }
+        {
+            ps_err_t decoded = ps_http_decode_chunked(body, available, response);
+            if (decoded != PS_OK) {
+                return decoded;
+            }
+        }
+    } else {
+        length = response->has_content_length ? response->content_length : available;
+        if (length > PS_HTTP_MAX_BODY) {
+            return PS_ERR_TOO_LARGE;
+        }
+        if (available < length) {
+            return PS_ERR_INCOMPLETE;
+        }
+        memcpy(response->body, body, length);
+        response->body[length] = '\0';
+        response->body_length = length;
+    }
+    if (response->status == 401 || response->status == 403) {
+        return PS_ERR_AUTH;
+    }
+    if (response->status < 200 || response->status >= 300) {
+        return PS_ERR_HTTP;
+    }
+    return PS_OK;
+}
+
+static bool finish(ps_http_async *job, ps_err_t error) {
+    if (job->fd >= 0) {
+        close(job->fd);
+    }
+    job->fd = -1;
+    job->state = PS_HTTP_ASYNC_IDLE;
+    job->error = error;
+    return true;
+}
+
+static bool receive_ready(ps_http_async *job, ps_http_response *response) {
+    for (;;) {
+        ssize_t received;
+        ps_err_t parsed;
+        if (job->raw_length >= sizeof(job->raw)) {
+            return finish(job, PS_ERR_TOO_LARGE);
+        }
+        received = recv(job->fd, job->raw + job->raw_length, sizeof(job->raw) - job->raw_length, 0);
+        if (received == 0) {
+            return finish(job, finish_body(job, response, true));
+        }
+        if (received < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+                return false;
+            }
+            return finish(job, PS_ERR_IO);
+        }
+        job->raw_length += (size_t)received;
+        if (!job->header_ready) {
+            job->header_length = header_end(job->raw, job->raw_length);
+            if (job->header_length == 0) {
+                continue;
+            }
+            memset(response, 0, sizeof(*response));
+            parsed = ps_http_parse_headers(job->raw, job->header_length, response, &job->chunked);
+            if (parsed != PS_OK) {
+                return finish(job, parsed);
+            }
+            job->header_ready = true;
+            if (response->status == 401 || response->status == 403) {
+                return finish(job, PS_ERR_AUTH);
+            }
+        }
+        parsed = finish_body(job, response, false);
+        if (parsed != PS_ERR_INCOMPLETE) {
+            return finish(job, parsed);
+        }
+    }
+}
+
+ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
+                             const char *token, const ps_http_timeouts *timeouts) {
+    ps_http_timeouts defaults;
+    int fd = -1;
+    ps_err_t result;
+    if (job == NULL || url == NULL || path == NULL || path[0] != '/' ||
+        !ps_http_safe_text(path, PS_HTTP_MAX_PATH) ||
+        !ps_http_safe_text(token, PS_HTTP_MAX_TOKEN)) {
+        return PS_ERR_INVALID;
+    }
+    if (timeouts == NULL) {
+        ps_http_timeouts_default(&defaults);
+        timeouts = &defaults;
+    }
+    memset(job, 0, sizeof(*job));
+    job->fd = -1;
+    result = ps_http_build_request(url, path, token, job->request, sizeof(job->request),
+                                   &job->request_length);
+    if (result != PS_OK) {
+        return result;
+    }
+    result = ps_http_open_socket(url, &fd);
+    if (result != PS_OK) {
+        return result;
+    }
+    job->fd = fd;
+    job->state = PS_HTTP_ASYNC_CONNECTING;
+    job->deadline_ms = ps_now_ms() + (int64_t)timeouts->total_ms;
+    return PS_OK;
+}
+
+short ps_http_async_events(const ps_http_async *job) {
+    if (job == NULL) {
+        return 0;
+    }
+    if (job->state == PS_HTTP_ASYNC_CONNECTING || job->state == PS_HTTP_ASYNC_SENDING) {
+        return POLLOUT;
+    }
+    if (job->state == PS_HTTP_ASYNC_RECEIVING) {
+        return POLLIN;
+    }
+    return 0;
+}
+
+int64_t ps_http_async_deadline(const ps_http_async *job) {
+    return job != NULL && job->state != PS_HTTP_ASYNC_IDLE ? job->deadline_ms : 0;
+}
+
+bool ps_http_async_active(const ps_http_async *job) {
+    return job != NULL && job->state != PS_HTTP_ASYNC_IDLE;
+}
+
+ps_err_t ps_http_async_error(const ps_http_async *job) {
+    return job != NULL ? job->error : PS_ERR_INVALID;
+}
+
+bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
+    if (job == NULL || response == NULL) {
+        return true;
+    }
+    if (!ps_http_async_active(job)) {
+        return true;
+    }
+    if (ps_now_ms() >= job->deadline_ms) {
+        return finish(job, PS_ERR_TIMEOUT);
+    }
+    if (job->state == PS_HTTP_ASYNC_CONNECTING) {
+        struct pollfd probe = {job->fd, POLLOUT, 0};
+        ps_err_t connected;
+        if (poll(&probe, 1, 0) <= 0) {
+            return false;
+        }
+        connected = ps_http_finish_connect(job->fd);
+        if (connected != PS_OK) {
+            return finish(job, connected);
+        }
+        job->state = PS_HTTP_ASYNC_SENDING;
+    }
+    if (job->state == PS_HTTP_ASYNC_SENDING) {
+        ssize_t sent = send(job->fd, job->request + job->request_sent,
+                            job->request_length - job->request_sent, MSG_NOSIGNAL);
+        if (sent < 0) {
+            if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+                return false;
+            }
+            return finish(job, PS_ERR_IO);
+        }
+        job->request_sent += (size_t)sent;
+        if (job->request_sent < job->request_length) {
+            return false;
+        }
+        job->state = PS_HTTP_ASYNC_RECEIVING;
+    }
+    if (job->state == PS_HTTP_ASYNC_RECEIVING) {
+        return receive_ready(job, response);
+    }
+    return false;
+}
+
+void ps_http_async_abort(ps_http_async *job) {
+    if (job == NULL) {
+        return;
+    }
+    if (job->fd >= 0) {
+        close(job->fd);
+    }
+    job->fd = -1;
+    job->state = PS_HTTP_ASYNC_IDLE;
+    job->error = PS_OK;
+}

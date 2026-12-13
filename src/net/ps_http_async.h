@@ -1,0 +1,54 @@
+/*
+ * Purpose: Declares a non-blocking HTTP GET state machine for the poll loop.
+ * Ownership: Caller owns the state and the response buffer it fills.
+ * Threading: Driven by one poll() loop; no background work.
+ * Lifetime: begin/abort bound one descriptor; buffers are fixed-size members.
+ * Related: net/ps_http.c, net/ps_http_connect.c, app/ps_app_files.c.
+ */
+#ifndef PS_HTTP_ASYNC_H
+#define PS_HTTP_ASYNC_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "core/ps_err.h"
+#include "net/ps_http.h"
+#include "net/ps_url.h"
+
+typedef enum ps_http_async_state {
+    PS_HTTP_ASYNC_IDLE = 0,
+    PS_HTTP_ASYNC_CONNECTING,
+    PS_HTTP_ASYNC_SENDING,
+    PS_HTTP_ASYNC_RECEIVING
+} ps_http_async_state;
+
+typedef struct ps_http_async {
+    int fd;
+    ps_http_async_state state;
+    ps_err_t error;
+    int64_t deadline_ms;
+    char request[PS_HTTP_MAX_REQUEST];
+    size_t request_length;
+    size_t request_sent;
+    char raw[PS_HTTP_MAX_RAW];
+    size_t raw_length;
+    size_t header_length;
+    bool header_ready;
+    bool chunked;
+} ps_http_async;
+
+/* Starts a GET; returns immediately with a non-blocking fd in progress. */
+ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
+                             const char *token, const ps_http_timeouts *timeouts);
+/* Poll events to wait for; 0 when idle. */
+short ps_http_async_events(const ps_http_async *job);
+/* Absolute deadline enforced by step(). */
+int64_t ps_http_async_deadline(const ps_http_async *job);
+bool ps_http_async_active(const ps_http_async *job);
+/* Advances after poll readiness; true once finished (check ps_http_async_error). */
+bool ps_http_async_step(ps_http_async *job, ps_http_response *response);
+ps_err_t ps_http_async_error(const ps_http_async *job);
+/* Closes the descriptor and returns the state to IDLE. */
+void ps_http_async_abort(ps_http_async *job);
+
+#endif /* PS_HTTP_ASYNC_H */

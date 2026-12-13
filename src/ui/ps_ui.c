@@ -7,6 +7,7 @@
  */
 #include "ui/ps_ui.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "core/ps_budget.h"
@@ -20,6 +21,7 @@ static ps_layout s_layout;
 static ps_ui_ctx s_ctx;
 static lv_obj_t *s_parent;
 static lv_obj_t *s_layer;
+static char s_layout_path[160] = PS_LAYOUT_DEFAULT_PATH;
 
 static lv_obj_t *(*const k_factories[])(lv_obj_t *, const ps_ui_ctx *) = {
 #define X(id, title, symbol, guard, tier) ps_screen_##id,
@@ -35,6 +37,13 @@ static void rebuild(void) {
     ps_ui_show_screen(s_model.active_screen);
 }
 
+void ps_ui_set_layout_path(const char *path) {
+    if (path == NULL || path[0] == '\0') {
+        path = PS_LAYOUT_DEFAULT_PATH;
+    }
+    snprintf(s_layout_path, sizeof(s_layout_path), "%s", path);
+}
+
 void ps_ui_init(void) {
     ps_subjects_init();
     const ps_tier_budget *tier = ps_tier_current();
@@ -47,7 +56,7 @@ void ps_ui_init(void) {
             m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
     }
     memset(&s_model, 0, sizeof(s_model));
-    ps_layout_load(&s_layout, PS_LAYOUT_DEFAULT_PATH);
+    ps_layout_load(&s_layout, s_layout_path);
     s_ctx.layout = &s_layout;
     s_ctx.model = &s_model;
 }
