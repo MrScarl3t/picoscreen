@@ -1,0 +1,33 @@
+# PicoScreen starter configuration.
+# Copy to picoscreen.cfg and edit while the service is stopped.
+# Secrets never belong in this file.
+
+[theme]
+theme_mode: 0
+motion_level: 2
+seed_color: #6750A4
+
+[ui]
+display_rotate: 0
+animations: true
+language: en
+
+[connection]
+moonraker_url: http://127.0.0.1:7125
+network_timeout: 5
+auto_reconnect: true
+
+[display]
+backlight: 100
+auto_sleep: 600
+
+[features]
+thumbnails: false
+poll_rate_hz: 4
+
+[modules]
+mmu: false
+mesh: true
+input_shaper: true
+job_queue: true
+history: true

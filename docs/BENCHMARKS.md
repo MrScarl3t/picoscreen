@@ -1,6 +1,7 @@
 # PicoScreen Benchmarks
 
-Status: M6b (Tier 3-5 modules and full five-tier verification). Reproduce with `scripts/bench-tiers.sh`.
+Status: M7 (reproducible ISA x tier release bundles and rollback verification).
+Reproduce with `scripts/package-releases.sh` and `scripts/bench-tiers.sh`.
 
 ## Method
 
@@ -52,6 +53,49 @@ image (verified with `readelf -d`).
 update, power, and diagnostics arrays are compile-time sized; `ultra-eco` keeps
 zero thumbnail slots and the smallest history/file tables. The bounded tier
 source lists keep Tier 3-5 objects out of `ultra-eco`/`eco` entirely.
+
+## M7 release bundles (ISA x tier)
+
+`bash scripts/package-releases.sh` builds every ISA x tier from one commit
+(Release, LTO, stripped, static musl) into
+`$HOME/.cache/picoscreen-releases/0.1.0/`, outside Git. Each
+`picoscreen-<version>-<isa>-<tier>.tar.gz` contains the binary, `install.sh`,
+`config/picoscreen.cfg.example`, `config/layout.toml`, `docs/BENCHMARKS.md`,
+and `BUILD-INFO` (version, ISA, tier, target triple, commit, build epoch,
+linkage, and SHA-256 for the binary, config example, and layout).
+
+Archives are reproducible: GNU tar with `--sort=name --mtime`, fixed
+owner/group, a fixed umask, and `gzip -n`. Two packaging runs at the same
+commit produced byte-identical archives (also asserted by the `release_pkg`
+CTest), and rebuilding `armv7`/`eco` in a fresh build root reproduced the same
+stripped binary hash
+(`1920bca873b2ff474afe6d0c27375a3046ddd6651fabc7d0fbff868d4d8dcf16`).
+
+| ISA | Tier | Stripped binary bytes | Archive bytes |
+| --- | --- | ---: | ---: |
+| armv7 (musleabihf) | ultra-eco | 801080 | 433742 |
+| armv7 (musleabihf) | eco | 807768 | 437791 |
+| armv7 (musleabihf) | balanced | 819008 | 443339 |
+| armv7 (musleabihf) | pro | 825952 | 446679 |
+| armv7 (musleabihf) | full | 835352 | 451448 |
+| aarch64 (musl) | ultra-eco | 782400 | 429457 |
+| aarch64 (musl) | eco | 789392 | 433805 |
+| aarch64 (musl) | balanced | 800264 | 439961 |
+| aarch64 (musl) | pro | 807144 | 443500 |
+| aarch64 (musl) | full | 816680 | 448301 |
+| mipsel (musleabi) | ultra-eco | 1080660 | 489896 |
+| mipsel (musleabi) | eco | 1090356 | 495049 |
+| mipsel (musleabi) | balanced | 1105412 | 501538 |
+| mipsel (musleabi) | pro | 1116564 | 506650 |
+| mipsel (musleabi) | full | 1127172 | 511120 |
+
+Verification: all 15 bundles report zero `DT_NEEDED`, no `INTERP`, no
+`.symtab`, and the expected `EM_ARM`/`EM_AARCH64`/`EM_MIPS` machine header.
+`sha256sum -c SHA256SUMS` passed 15/15; the manifest itself hashes to
+`df0edcceab6ad70922246df2516f7513632025fdf9cb10d84f4c78eef9067fe2`.
+The offline `release_pkg` CTest also proves that tampering with one archive
+byte fails verification and that `install.sh` refuses to write without `--yes`,
+backs up on `--upgrade`, and restores the previous binary on `--rollback`.
 
 ## Notes
 

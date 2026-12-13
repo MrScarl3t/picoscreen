@@ -1,9 +1,8 @@
 # PicoScreen Architecture
 
-Status: M6b implemented (Tier 3-5 Spools/MMU, Calibrate, Updates/Power, and
-Diagnostics modules, universal fbdev/evdev/backlight runtime, and 5-tier host
-benchmarks). Keep this file current at every
-milestone.
+Status: M7 implemented (reproducible ISA x tier static musl release bundles,
+checksum verification, and upgrade/rollback installer). Keep this file current
+at every milestone.
 
 ## Module graph
 
@@ -114,6 +113,29 @@ only for native targets.
 - X-macro registries (`widgets.def`, `screens.def`, `settings.def`) are the
   single source of truth for list-driven UI and settings. M1 ships
   `settings.def`; the UI registries land with their modules.
+
+## Release packaging
+
+- `scripts/package-releases.sh` builds all validated ISAs (`armv7`, `aarch64`,
+  `mipsel`) x tiers from one commit with `zig cc`, Release LTO, stripping, and
+  zero `DT_NEEDED`. Output stays under
+  `$HOME/.cache/picoscreen-releases/<version>/`, never in Git.
+- Each bundle is `picoscreen-<version>-<isa>-<tier>.tar.gz` with the binary,
+  POSIX `install.sh`, `config/picoscreen.cfg.example`, `config/layout.toml`,
+  `docs/BENCHMARKS.md`, and `BUILD-INFO` (version/tier/ISA/target/commit/epoch/
+  linkage/binary SHA-256). Archives are reproducible (`--sort=name`, fixed
+  `--mtime`, `gzip -n`); `SHA256SUMS` covers every archive.
+- `packaging/install.sh` is strict POSIX sh (dash/BusyBox ash). It verifies the
+  bundled binary, config, and layout SHA-256 from `BUILD-INFO`, refuses to write
+  without `--yes`, installs atomically via same-directory `mktemp` staging,
+  `sync`, and rename, preserves existing config, and backs up the previous
+  binary/config on `--upgrade` (the binary backup gets a `.sha256` sidecar that
+  `--rollback` verifies before restoring). It never executes the binary or
+  config.
+- `tests/test_release_pkg.sh` (CTest `release_pkg`) builds the three ISA
+  bundles for one tier offline, checks static/stripped/machine headers, proves
+  SHA256SUMS tamper detection and archive reproducibility, and exercises
+  upgrade/rollback/refusal paths in a temporary prefix.
 
 ## Testing
 

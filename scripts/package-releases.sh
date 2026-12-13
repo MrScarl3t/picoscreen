@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+# Purpose: Builds reproducible static musl release bundles for every ISA and tier.
+# Ownership: Writes only below PS_RELEASE_ROOT (default under $HOME/.cache) and
+#            the CMake build root; never touches the repository or a printer.
+# Threading: Runs one configure/build at a time; parallel compile is internal.
+# Lifetime: Recreates stage dirs and archives on each run; SHA256SUMS is final.
+# Related: packaging/install.sh, tests/test_release_pkg.sh, docs/BENCHMARKS.md.
+set -euo pipefail
+umask 022
+
+ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
+cd "$ROOT"
+
+VERSION=${PS_PKG_VERSION:-$(sed -n 's/^project([^ ]* VERSION \([0-9][0-9.]*\).*/\1/p' \
+    "$ROOT/CMakeLists.txt" | head -n 1)}
+if [[ -z $VERSION ]]; then
+    echo "package-releases: cannot determine project version" >&2
+    exit 1
+fi
+
+BUILD_ROOT=${PS_PKG_BUILD_ROOT:-$HOME/.cache/picoscreen-build}
+RELEASE_ROOT=${PS_RELEASE_ROOT:-$HOME/.cache/picoscreen-releases/$VERSION}
+TIERS=${PS_PKG_TIERS:-"ultra-eco eco balanced pro full"}
+ISAS=${PS_PKG_ISAS:-"armv7 aarch64 mipsel"}
+JOBS=${PS_PKG_JOBS:-}
+if [[ -n ${PS_PKG_COMMIT:-} ]]; then
+    COMMIT=$PS_PKG_COMMIT
+else
+    COMMIT=$(git -C "$ROOT" rev-parse --short=12 HEAD) || {
+        echo "package-releases: no git commit; set PS_PKG_COMMIT" >&2
+        exit 1
+    }
+fi
+
+case $RELEASE_ROOT in
+/*) ;;
+*)
+    echo "package-releases: PS_RELEASE_ROOT must be absolute: $RELEASE_ROOT" >&2
+    exit 1
+    ;;
+esac
+mkdir -p "$RELEASE_ROOT"
+RELEASE_ROOT=$(cd "$RELEASE_ROOT" && pwd -P)
+case $ROOT/ in
+"$RELEASE_ROOT"/*)
+    echo "package-releases: PS_RELEASE_ROOT must stay outside the repository" >&2
+    exit 1
+    ;;
+esac
+
+if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
+    EPOCH=$SOURCE_DATE_EPOCH
+else
+    EPOCH=$(git -C "$ROOT" log -1 --format=%ct) || {
+        echo "package-releases: cannot derive commit epoch; set SOURCE_DATE_EPOCH" >&2
+        exit 1
+    }
+fi
+[[ $EPOCH =~ ^[0-9]+$ ]] ||
+    {
+        echo "package-releases: SOURCE_DATE_EPOCH must be seconds: $EPOCH" >&2
+        exit 1
+    }
+BUILT_UTC=$(date -u -d "@$EPOCH" +%Y-%m-%dT%H:%M:%SZ)
+export TZ=UTC LC_ALL=C SOURCE_DATE_EPOCH=$EPOCH
+
+read -r -a tier_list <<<"$TIERS"
+read -r -a isa_list <<<"$ISAS"
+if ((${#tier_list[@]} == 0 || ${#isa_list[@]} == 0)); then
+    echo "package-releases: PS_PKG_TIERS and PS_PKG_ISAS must not be empty" >&2
+    exit 1
+fi
+
+fail() {
+    echo "package-releases: $*" >&2
+    exit 1
+}
+
+toolchain_for() {
+    case $1 in
+    armv7 | aarch64 | mipsel) printf '%s\n' "$ROOT/cmake/toolchains/$1-musl.cmake" ;;
+    *) fail "unsupported ISA: $1" ;;
+    esac
+}
+
+target_for() {
+    case $1 in
+    armv7) printf 'arm-linux-musleabihf\n' ;;
+    aarch64) printf 'aarch64-linux-musl\n' ;;
+    mipsel) printf 'mipsel-linux-musleabi\n' ;;
+    esac
+}
+
+sha256_of() {
+    sha256sum "$1" | cut -d' ' -f1
+}
+
+verify_binary() {
+    local bin=$1 isa=$2 machine
+    [[ -f $bin ]] || fail "missing binary: $bin"
+    if readelf -d "$bin" 2>/dev/null | grep -q 'NEEDED'; then
+        fail "$isa binary has DT_NEEDED entries"
+    fi
+    if readelf -l "$bin" 2>/dev/null | grep -q 'INTERP'; then
+        fail "$isa binary has a dynamic interpreter"
+    fi
+    if readelf -S "$bin" 2>/dev/null | grep -q '\.symtab'; then
+        fail "$isa binary is not stripped"
+    fi
+    file "$bin" | grep -q 'statically linked' ||
+        fail "$isa binary is not statically linked"
+    machine=$(readelf -h "$bin" | sed -n 's/^ *Machine: *//p' | head -n 1)
+    case $isa in
+    armv7) [[ $machine == ARM* ]] || fail "armv7 binary reports machine '$machine'" ;;
+    aarch64) [[ $machine == AArch64* ]] || fail "aarch64 binary reports machine '$machine'" ;;
+    mipsel) [[ $machine == MIPS* ]] || fail "mipsel binary reports machine '$machine'" ;;
+    esac
+}
+
+build_one() {
+    local isa=$1 tier=$2 build_dir bin toolchain
+    toolchain=$(toolchain_for "$isa")
+    build_dir=$BUILD_ROOT/pkg-$isa-$tier
+    bin=$build_dir/picoscreen
+    cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$tier" \
+        -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_TOOLCHAIN_FILE="$toolchain" >/dev/null
+    if [[ -n $JOBS ]]; then
+        cmake --build "$build_dir" --target picoscreen --parallel "$JOBS" >/dev/null
+    else
+        cmake --build "$build_dir" --target picoscreen --parallel >/dev/null
+    fi
+    verify_binary "$bin" "$isa"
+    printf '%s\n' "$bin"
+}
+
+build_bundle() {
+    local isa=$1 tier=$2 bin=$3 name stage archive sha
+    name=picoscreen-$VERSION-$isa-$tier
+    stage=$RELEASE_ROOT/$name
+    archive=$RELEASE_ROOT/$name.tar.gz
+    sha=$(sha256_of "$bin")
+
+    rm -rf "$stage" "$archive"
+    mkdir -p "$stage/config" "$stage/docs"
+    install -m 0755 "$bin" "$stage/picoscreen"
+    install -m 0755 "$ROOT/packaging/install.sh" "$stage/install.sh"
+    install -m 0644 "$ROOT/config/picoscreen.cfg.example" "$stage/config/picoscreen.cfg.example"
+    install -m 0644 "$ROOT/config/layout.toml" "$stage/config/layout.toml"
+    install -m 0644 "$ROOT/docs/BENCHMARKS.md" "$stage/docs/BENCHMARKS.md"
+    cfg_sha=$(sha256_of "$stage/config/picoscreen.cfg.example")
+    layout_sha=$(sha256_of "$stage/config/layout.toml")
+
+    cat >"$stage/BUILD-INFO" <<EOF
+version=$VERSION
+isa=$isa
+tier=$tier
+target=$(target_for "$isa")
+commit=$COMMIT
+built_utc=$BUILT_UTC
+linkage=static-musl
+binary_sha256=$sha
+config_sha256=$cfg_sha
+layout_sha256=$layout_sha
+EOF
+    chmod 0644 "$stage/BUILD-INFO"
+
+    tar --sort=name --mtime="@$EPOCH" --owner=0 --group=0 --numeric-owner \
+        --format=gnu -C "$RELEASE_ROOT" -cf - "$name" | gzip -n -9 >"$archive.tmp"
+    mv -f "$archive.tmp" "$archive"
+    printf '%s\n' "$archive"
+}
+
+mkdir -p "$RELEASE_ROOT" "$BUILD_ROOT"
+total=$((${#isa_list[@]} * ${#tier_list[@]}))
+index=0
+archives=()
+printf 'isa tier stripped_bytes sha256\n'
+for isa in "${isa_list[@]}"; do
+    for tier in "${tier_list[@]}"; do
+        index=$((index + 1))
+        printf '[%d/%d] %s %s\n' "$index" "$total" "$isa" "$tier" >&2
+        bin=$(build_one "$isa" "$tier")
+        archive=$(build_bundle "$isa" "$tier" "$bin")
+        archives+=("$archive")
+        printf '%s %s %s %s\n' "$isa" "$tier" "$(stat -c '%s' "$bin")" \
+            "$(sha256_of "$bin")"
+    done
+done
+
+(
+    cd "$RELEASE_ROOT"
+    sha256sum "${archives[@]##*/}" | sort -k2
+) >"$RELEASE_ROOT/SHA256SUMS.tmp"
+mv -f "$RELEASE_ROOT/SHA256SUMS.tmp" "$RELEASE_ROOT/SHA256SUMS"
+
+echo "verifying SHA256SUMS" >&2
+(
+    cd "$RELEASE_ROOT"
+    sha256sum -c SHA256SUMS
+)
+
+echo "release root: $RELEASE_ROOT"
+echo "archives: ${#archives[@]}"

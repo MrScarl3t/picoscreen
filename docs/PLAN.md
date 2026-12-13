@@ -360,6 +360,7 @@ cmake -S . -B "$HOME/.cache/picoscreen-build/eco" -G Ninja -DPS_TIER=eco -DPS_BU
 cmake --build "$HOME/.cache/picoscreen-build/eco" --parallel
 ctest --test-dir "$HOME/.cache/picoscreen-build/eco" --output-on-failure
 clang-format --dry-run --Werror $(git ls-files '*.c' '*.h' '*.cpp')
+bash scripts/package-releases.sh   # M7: 15 ISA x tier bundles + SHA256SUMS
 ```
 
 Compiler warnings are errors: `-Wall -Wextra -Werror` (plus project warnings).

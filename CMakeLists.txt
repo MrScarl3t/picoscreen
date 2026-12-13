@@ -312,4 +312,19 @@ if(PS_BUILD_TESTS)
   add_test(NAME tier_strip
     COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check-tier-strip.sh"
             "${CMAKE_BINARY_DIR}" "${_ps_tier_id}")
+  find_program(_ps_zig zig)
+  find_program(_ps_readelf readelf)
+  find_program(_ps_file file)
+  find_program(_ps_sha256sum sha256sum)
+  find_program(_ps_tar tar)
+  find_program(_ps_gzip gzip)
+  find_program(_ps_stat stat)
+  if(_ps_zig AND _ps_readelf AND _ps_file AND _ps_sha256sum AND
+     _ps_tar AND _ps_gzip AND _ps_stat)
+    add_test(NAME release_pkg
+      COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_release_pkg.sh")
+    set_tests_properties(release_pkg PROPERTIES TIMEOUT 2400)
+  else()
+    message(STATUS "release_pkg test disabled: missing zig or host packaging tools")
+  endif()
 endif()
