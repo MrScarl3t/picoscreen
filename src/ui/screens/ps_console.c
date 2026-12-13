@@ -251,7 +251,12 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *chips = m3e_chip_bar_create(root);
     lv_obj_set_width(chips, LV_PCT(100));
-    int count = s_macro_count > 5 ? 5 : s_macro_count;
+    lv_obj_set_height(chips, 32);
+    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
+    lv_obj_set_scrollable(chips, true);
+    lv_obj_set_scroll_dir(chips, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
+    int count = s_macro_count > 8 ? 8 : s_macro_count;
     for (int i = 0; i < count; i++) {
         lv_obj_t *chip =
             m3e_chip_bar_add(chips, s_macros[i], false, macro_pressed, (void *)s_macros[i]);

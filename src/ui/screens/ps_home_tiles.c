@@ -291,9 +291,17 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_width(line, LV_PCT(100));
         lv_obj_set_flex_grow(line, 1);
         ps_ui_pad(line, 0, 0, 4);
-        for (uint8_t c = 0; c < cols && index < count; c++, index++) {
-            ps_tile t = tile_create(line, active[index]->id, narrow, portrait);
-            tile_fill(t, active[index]->id, ctx);
+        for (uint8_t c = 0; c < cols; c++, index++) {
+            if (index < count) {
+                ps_tile t = tile_create(line, active[index]->id, narrow, portrait);
+                tile_fill(t, active[index]->id, ctx);
+            } else {
+                lv_obj_t *spacer = ps_ui_col(line);
+                lv_obj_set_width(spacer, 0);
+                lv_obj_set_height(spacer, LV_PCT(100));
+                lv_obj_set_flex_grow(spacer, 1);
+                ps_ui_transparent(spacer);
+            }
         }
     }
 }
