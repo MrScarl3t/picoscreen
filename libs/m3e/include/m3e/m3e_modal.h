@@ -19,6 +19,8 @@ typedef void (*m3e_temp_apply_cb_t)(float value, void *user_data);
 
 lv_obj_t *m3e_modal_create(lv_obj_t *parent, const char *title);
 void m3e_modal_set_title(lv_obj_t *dialog, const char *title);
+/* Force compact (18 px radius, 12 px padding, 28x28 close) or desktop metrics. */
+void m3e_modal_set_compact(lv_obj_t *dialog, bool compact);
 lv_obj_t *m3e_modal_body(lv_obj_t *dialog);
 lv_obj_t *m3e_modal_footer(lv_obj_t *dialog);
 void m3e_modal_close(lv_obj_t *dialog);

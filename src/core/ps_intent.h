@@ -28,6 +28,8 @@
 #define PS_INTENT_MAX_ZOFFSET_MM 5.0f
 #define PS_INTENT_MAX_LEVEL_INDEX 2u
 #define PS_INTENT_MAX_PRESET 3u
+#define PS_INTENT_MAX_SPOOL_ID 0x7FFFFFFFu
+#define PS_GCODE_MAX 96
 
 typedef enum ps_intent_kind {
     PS_INTENT_NONE = 0,
@@ -56,6 +58,17 @@ typedef enum ps_intent_kind {
     PS_INTENT_SAVE_CONFIG,
     PS_INTENT_POWER_TOGGLE,
     PS_INTENT_UPDATE_COMPONENT,
+    PS_INTENT_QUEUE_ADD,
+    PS_INTENT_INPUT_SHAPER,
+    PS_INTENT_PROBE_CALIBRATE,
+    PS_INTENT_FIRMWARE_RESTART,
+    PS_INTENT_HOST_REBOOT,
+    PS_INTENT_HOST_SHUTDOWN,
+    PS_INTENT_SPOOL_LOAD,
+    PS_INTENT_SPOOL_UNLOAD,
+    PS_INTENT_EXCLUDE_OBJECT,
+    PS_INTENT_SCREEN_LOCK,
+    PS_INTENT_GCODE,
     PS_INTENT__COUNT
 } ps_intent_kind;
 
@@ -111,6 +124,9 @@ typedef struct ps_command_intent {
         struct {
             char filename[PS_FILENAME_MAX];
             bool truncated;
+            bool bed_mesh;
+            bool level;
+            bool purge;
         } print_start;
         struct {
             uint8_t percent;
@@ -142,6 +158,23 @@ typedef struct ps_command_intent {
         struct {
             char name[PS_NAME_MAX];
         } update;
+        struct {
+            char axis;
+        } shaper;
+        struct {
+            uint32_t spool_id;
+            bool load;
+        } spool;
+        struct {
+            char name[PS_NAME_MAX];
+        } exclude;
+        struct {
+            bool locked;
+        } lock;
+        struct {
+            char text[PS_GCODE_MAX];
+            bool truncated;
+        } gcode;
     } data;
 } ps_command_intent;
 
@@ -168,7 +201,11 @@ ps_command_intent ps_intent_preheat(uint8_t preset);
 ps_command_intent ps_intent_cooldown(void);
 ps_command_intent ps_intent_fan(uint8_t index, uint8_t percent);
 ps_command_intent ps_intent_light(uint8_t index, uint8_t percent);
+ps_command_intent ps_intent_light_on(uint8_t index);
+ps_command_intent ps_intent_light_off(uint8_t index);
 ps_command_intent ps_intent_print_start(const char *filename);
+ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, bool level,
+                                           bool purge);
 ps_command_intent ps_intent_print(ps_intent_kind kind);
 ps_command_intent ps_intent_tune_speed(uint8_t percent);
 ps_command_intent ps_intent_tune_flow(uint8_t percent);
@@ -182,6 +219,17 @@ ps_command_intent ps_intent_mpc_calibrate(ps_heater_target target, float target_
 ps_command_intent ps_intent_save_config(void);
 ps_command_intent ps_intent_power_toggle(const char *device, bool on, bool safe);
 ps_command_intent ps_intent_update_component(const char *name);
+ps_command_intent ps_intent_queue_add(const char *filename);
+ps_command_intent ps_intent_input_shaper(char axis);
+ps_command_intent ps_intent_probe_calibrate(void);
+ps_command_intent ps_intent_firmware_restart(void);
+ps_command_intent ps_intent_host_reboot(void);
+ps_command_intent ps_intent_host_shutdown(void);
+ps_command_intent ps_intent_spool_load(uint32_t spool_id);
+ps_command_intent ps_intent_spool_unload(void);
+ps_command_intent ps_intent_exclude_object(const char *name);
+ps_command_intent ps_intent_screen_lock(bool locked);
+ps_command_intent ps_intent_gcode(const char *text);
 
 /* True when the intent needs explicit confirmation before transmission. */
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state);

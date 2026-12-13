@@ -8,7 +8,7 @@
 /* X(id, title, symbol, guard, tier) */
 X(home, "Home", LV_SYMBOL_HOME, "always", eco)
 X(print, "Print", LV_SYMBOL_FILE, "always", eco)
-X(console, "Console", LV_SYMBOL_KEYBOARD, "always", eco)
+X(console, "Console", ">_", "always", eco)
 X(system, "System", LV_SYMBOL_SETTINGS, "always", eco)
 #if PS_TIER_ID >= 3
 X(spools, "Spools", LV_SYMBOL_DRIVE, "any(has(mmu),has(spoolman))", balanced)

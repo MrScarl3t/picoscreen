@@ -1,9 +1,9 @@
 /*
- * Purpose: Builds the eco modal set with m3e primitives and read-only confirmations.
- * Ownership: Each modal owns its subtree; no module state is retained.
+ * Purpose: Split temperature dialog built from m3e tokens and custom flat controls.
+ * Ownership: Each dialog owns its subtree; callback state is freed on delete.
  * Threading: Single UI thread only.
- * Lifetime: Objects delete on close; callbacks use only static strings.
- * Related: ui/screens/ps_modals.h, libs/m3e/m3e_modal.h, libs/m3e/m3e_inputs.h
+ * Lifetime: Objects delete on close; no heap survives the dialog.
+ * Related: ui/screens/ps_modals_actions.c, libs/m3e/m3e_modal.h
  */
 #include "ui/screens/ps_modals.h"
 
@@ -11,284 +11,287 @@
 #include <string.h>
 
 #include "m3e/m3e_button.h"
-#include "m3e/m3e_card.h"
-#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
-#include "core/ps_files.h"
-#include "ui/ps_shell.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
-static uint8_t s_preheat_preset;
-static lv_obj_t *s_fan_sliders[PS_UI_FANS_MAX];
-static uint8_t s_fan_sliders_count;
+static const char *const PRESET_NAMES[] = {"Off", "PLA", "TPU", "PETG", "ABS", "ASA"};
+static const int PRESET_NOZZLE[] = {0, 205, 220, 240, 250, 255};
+static const int PRESET_BED[] = {0, 60, 50, 80, 100, 100};
 
-static void temp_applied(float value, void *user_data) {
-    ps_heater_target target = (ps_heater_target)(uintptr_t)user_data;
-    (void)ps_ui_intent_submit(ps_intent_heater(target, value));
+typedef struct {
+    lv_obj_t *dialog;
+    lv_obj_t *readout;
+    lv_obj_t *status;
+    lv_obj_t *chip;
+    lv_obj_t *pills[3];
+    lv_obj_t *presets[6];
+    lv_obj_t *apply_label;
+    lv_obj_t *step_parent;
+    const ps_ui_model *model;
+    int active;
+    int step;
+    int preset;
+    int target[3];
+} temp_state;
+
+static void free_on_delete(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
 }
-
-void ps_toast(lv_obj_t *parent, const char *text) {
-    m3e_toast_create(parent, text, 2200);
+static int temp_max(int i) {
+    return i == 1 ? (int)PS_INTENT_MAX_BED_C
+                  : (i == 2 ? (int)PS_INTENT_MAX_CHAMBER_C : (int)PS_INTENT_MAX_TOOLHEAD_C);
 }
-
-void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title, int initial) {
-    ps_heater_target target = PS_HEATER_TOOLHEAD;
-    (void)ctx;
-    if (title != NULL && strcmp(title, "Bed") == 0) {
-        target = PS_HEATER_BED;
-    } else if (title != NULL && strstr(title, "hamber") != NULL) {
-        target = PS_HEATER_CHAMBER;
+static lv_obj_t *soft_box(lv_obj_t *parent, int32_t w, int32_t h, m3e_role_t bg,
+                          m3e_role_t border) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_width(box, w);
+    lv_obj_set_height(box, h);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(box, 0, 0, 0);
+    m3e_style_apply_bg(box, bg);
+    if (border != M3E_ROLE_COUNT)
+        m3e_style_apply_outline(box, border);
+    m3e_style_apply_shape(box, M3E_SHAPE_MD);
+    return box;
+}
+static lv_obj_t *soft_label(lv_obj_t *parent, const char *text, m3e_role_t fg, int32_t font) {
+    lv_obj_t *label = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg);
+    ps_ui_text_font(label, font == 10 ? &lv_font_montserrat_10 : &lv_font_montserrat_20);
+    return label;
+}
+static void preset_paint(temp_state *st) {
+    for (int i = 0; i < 6; i++) {
+        lv_obj_t *box = st->presets[i];
+        if (!box)
+            continue;
+        lv_obj_remove_style(box, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
+        lv_obj_remove_style(box, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER_HIGH), 0);
+        lv_obj_remove_style(box, m3e_outline_style(M3E_ROLE_PRIMARY), 0);
+        lv_obj_remove_style(box, m3e_outline_style(M3E_ROLE_OUTLINE_VARIANT), 0);
+        if (i == st->preset) {
+            m3e_style_apply_bg(box, M3E_ROLE_PRIMARY_CONTAINER);
+            m3e_style_apply_outline(box, M3E_ROLE_PRIMARY);
+        } else {
+            m3e_style_apply_bg(box, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+            m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
+        }
+        m3e_style_apply_shape(box, M3E_SHAPE_MD);
     }
-    lv_obj_t *dialog = m3e_temp_dialog_create(parent, title ? title : "Temperature", (float)initial,
-                                              temp_applied, (void *)(uintptr_t)target);
-    m3e_temp_dialog_set_value(dialog, (float)initial);
+}
+static void temp_paint(temp_state *st) {
+    char text[48];
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *pill = st->pills[i];
+        if (!pill)
+            continue;
+        lv_obj_remove_style(pill, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
+        lv_obj_remove_style(pill, m3e_bg_style(M3E_ROLE_SURFACE_LOW), 0);
+        lv_obj_remove_style(pill, m3e_outline_style(M3E_ROLE_PRIMARY), 0);
+        if (i == st->active) {
+            m3e_style_apply_bg(pill, M3E_ROLE_PRIMARY_CONTAINER);
+            m3e_style_apply_outline(pill, M3E_ROLE_PRIMARY);
+        } else {
+            m3e_style_apply_bg(pill, M3E_ROLE_SURFACE_LOW);
+        }
+        m3e_style_apply_shape(pill, M3E_SHAPE_FULL);
+    }
+    snprintf(text, sizeof(text), "%d°C", st->target[st->active]);
+    lv_label_set_text(st->readout, text);
+    lv_label_set_text(st->status, st->target[st->active] > 0 ? "Active target" : "Off");
+    int now = (int)(st->active == 0   ? st->model->snap.hotend.current_c
+                    : st->active == 1 ? st->model->snap.bed.current_c
+                                      : st->model->snap.chamber.current_c);
+    snprintf(text, sizeof(text), "Now %d°C - Max %d°", now, temp_max(st->active));
+    lv_label_set_text(st->chip, text);
+    snprintf(text, sizeof(text), "Apply %d °C", st->target[st->active]);
+    lv_label_set_text(st->apply_label, text);
+    int active_step = st->step == 1 ? 0 : (st->step == 5 ? 1 : 2);
+    for (int i = 0; i < 3; i++)
+        m3e_button_set_checked(lv_obj_get_child(st->step_parent, i), i == active_step);
+    preset_paint(st);
+}
+static void temp_step(lv_event_t *e) {
+    temp_state *st = lv_event_get_user_data(e);
+    st->step = (int)(uintptr_t)lv_obj_get_user_data(lv_event_get_target(e));
+    temp_paint(st);
+}
+static void temp_adjust(lv_event_t *e) {
+    temp_state *st = lv_event_get_user_data(e);
+    int dir = (int)(uintptr_t)lv_obj_get_user_data(lv_event_get_target(e));
+    int value = st->target[st->active] + dir * st->step;
+    if (value < 0)
+        value = 0;
+    if (value > temp_max(st->active))
+        value = temp_max(st->active);
+    st->target[st->active] = value;
+    temp_paint(st);
+}
+static void temp_select(lv_event_t *e) {
+    temp_state *st = lv_event_get_user_data(e);
+    for (int i = 0; i < 3; i++)
+        if (st->pills[i] == lv_event_get_current_target(e))
+            st->active = i;
+    temp_paint(st);
 }
 
-static void close_modal(lv_event_t *e) {
+static void temp_close(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
 }
 
-static void preheat_chip(lv_event_t *e) {
-    s_preheat_preset = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
-}
-
-static void preheat_apply(lv_event_t *e) {
-    (void)e;
-    (void)ps_ui_intent_submit(ps_intent_preheat(s_preheat_preset));
-}
-
-void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = m3e_modal_create(parent, "Preheat");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    (void)ctx;
-    s_preheat_preset = 0;
-    lv_obj_t *caption = ps_ui_caption(body, "MATERIAL PRESET", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(caption, LV_PCT(100));
-    lv_obj_t *chips = m3e_chip_bar_create(body);
-    lv_obj_set_width(chips, LV_PCT(100));
-    m3e_chip_bar_add(chips, "PLA 205/60", true, preheat_chip, (void *)(uintptr_t)0);
-    m3e_chip_bar_add(chips, "PETG 240/80", false, preheat_chip, (void *)(uintptr_t)1);
-    m3e_chip_bar_add(chips, "ABS 260/100", false, preheat_chip, (void *)(uintptr_t)2);
-    m3e_chip_bar_add(chips, "TPU 230/50", false, preheat_chip, (void *)(uintptr_t)3);
-
-    lv_obj_t *row = ps_ui_row(body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_t *hot = ps_ui_chip(row, "Toolhead + bed", M3E_ROLE_SECONDARY_CONTAINER,
-                               M3E_ROLE_ON_SECONDARY_CONTAINER);
-    (void)hot;
-
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *apply = m3e_button_create(footer, "Apply", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(apply, preheat_apply, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
-}
-
-static void light_apply(lv_event_t *e) {
-    lv_obj_t *slider = lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_value(slider)));
-}
-
-void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = m3e_modal_create(parent, "Light");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    lv_obj_t *state = ps_ui_label(body, ctx->model->light_on ? "ON" : "OFF", M3E_TEXT_HEADLINE,
-                                  M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(state, LV_PCT(100));
-    lv_obj_t *caption = ps_ui_caption(body, "BRIGHTNESS", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(caption, LV_PCT(100));
-    lv_obj_t *slider = m3e_slider_create(body, 0, 100, ctx->model->light_on ? 80 : 0);
-    lv_obj_set_width(slider, LV_PCT(100));
-
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Close", M3E_BUTTON_TEXT);
-    lv_obj_t *apply =
-        m3e_button_create(footer, ctx->model->light_on ? "Set" : "Turn On", M3E_BUTTON_TONAL);
-    lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(apply, light_apply, LV_EVENT_CLICKED, slider);
-    lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
-}
-
-static lv_obj_t *fan_slider(lv_obj_t *body, const char *label, int32_t value) {
-    lv_obj_t *row = ps_ui_row(body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *name = ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    (void)name;
-    lv_obj_t *pct =
-        ps_ui_chip(row, "Auto", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
-    (void)pct;
-    lv_obj_t *slider = m3e_slider_create(body, 0, 100, value);
-    lv_obj_set_width(slider, LV_PCT(100));
-    return slider;
-}
-
-static void fans_apply(lv_event_t *e) {
-    uint8_t index;
-    (void)e;
-    for (index = 0; index < s_fan_sliders_count; index++) {
-        (void)ps_ui_intent_submit(
-            ps_intent_fan(index, (uint8_t)m3e_slider_get_value(s_fan_sliders[index])));
-    }
-}
-
-void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = m3e_modal_create(parent, "Fans");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    uint8_t active_fans = ctx->model->fan_count;
-    s_fan_sliders_count = 0;
-    s_fan_sliders[0] = fan_slider(body, "Part cooling", ctx->model->fans[0]);
-    s_fan_sliders[1] =
-        fan_slider(body, "Hotend fan", ctx->model->fan_count > 1 ? ctx->model->fans[1] : 100);
-    s_fan_sliders[2] =
-        fan_slider(body, "Controller", ctx->model->fan_count > 2 ? ctx->model->fans[2] : 60);
-    if (active_fans == 0 || active_fans > PS_UI_FANS_MAX) {
-        active_fans = 1;
-    }
-    s_fan_sliders_count = active_fans;
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Close", M3E_BUTTON_TEXT);
-    lv_obj_t *apply = m3e_button_create(footer, "Apply", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(apply, fans_apply, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(apply, close_modal, LV_EVENT_CLICKED, dialog);
-}
-
-static void motion_jog(lv_event_t *e) {
-    uintptr_t code = (uintptr_t)lv_event_get_user_data(e);
-    char axis = (char)('X' + (int)(code >> 1));
-    float delta = (code & 1u) != 0 ? 10.0f : -10.0f;
-    uint32_t feedrate = axis == 'Z' ? 600u : 3000u;
-    (void)ps_ui_intent_submit(ps_intent_jog(axis, delta, feedrate));
-}
-
-static void motion_home(lv_event_t *e) {
-    (void)ps_ui_intent_submit(ps_intent_home((ps_home_axes)(uintptr_t)lv_event_get_user_data(e)));
-}
-
-static void motion_motors_off(lv_event_t *e) {
-    (void)e;
-    (void)ps_ui_intent_submit(ps_intent_motors_off());
-}
-
-static void motion_extrude(lv_event_t *e) {
+static void temp_apply(lv_event_t *e) {
+    temp_state *st = lv_event_get_user_data(e);
     (void)ps_ui_intent_submit(
-        ps_intent_extrude(0, (float)(intptr_t)lv_event_get_user_data(e), 5.0f));
+        ps_intent_heater((ps_heater_target)st->active, (float)st->target[st->active]));
+    ps_toast(ps_ui_layer(), "Heater target sent");
+    m3e_modal_close(st->dialog);
 }
 
-static void motion_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, uintptr_t code) {
-    lv_obj_t *button = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
-    ps_ui_dense(button);
-    lv_obj_set_flex_grow(button, 1);
-    lv_obj_set_height(button, 44);
-    lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, (void *)code);
+static void preset_clicked(lv_event_t *e) {
+    temp_state *st = lv_event_get_user_data(e);
+    int preset = (int)(uintptr_t)lv_obj_get_user_data(lv_event_get_target(e));
+    st->preset = preset;
+    st->target[0] = PRESET_NOZZLE[preset];
+    st->target[1] = PRESET_BED[preset];
+    st->target[2] = preset == 0 ? 0 : 40;
+    (void)ps_ui_intent_submit(ps_intent_heater(PS_HEATER_TOOLHEAD, (float)PRESET_NOZZLE[preset]));
+    (void)ps_ui_intent_submit(ps_intent_heater(PS_HEATER_BED, (float)PRESET_BED[preset]));
+    if (st->pills[2])
+        (void)ps_ui_intent_submit(ps_intent_heater(PS_HEATER_CHAMBER, preset == 0 ? 0.0f : 40.0f));
+    temp_paint(st);
+    ps_toast(ps_ui_layer(), "Preset sent to heaters");
 }
 
-void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    static const char AXES[] = "XYZ";
-    lv_obj_t *dialog = m3e_modal_create(parent, "Move / Extrude");
+static lv_obj_t *temp_pill(lv_obj_t *parent, temp_state *st, int index, const char *label,
+                           m3e_role_t dot) {
+    lv_obj_t *pill = soft_box(parent, 0, 26, M3E_ROLE_SURFACE_LOW, M3E_ROLE_COUNT);
+    lv_obj_set_flex_grow(pill, 1);
+    lv_obj_set_width(pill, 0);
+    ps_ui_pad(pill, 0, 0, 3);
+    ps_ui_dot(pill, dot, 6);
+    soft_label(pill, label, M3E_ROLE_ON_SURFACE, 10);
+    lv_obj_add_event_cb(pill, temp_select, LV_EVENT_CLICKED, st);
+    st->pills[index] = pill;
+    return pill;
+}
+
+void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title, int initial) {
+    lv_obj_t *dialog = m3e_modal_create(parent, "");
+    lv_obj_set_width(dialog, LV_PCT(96));
+    ps_ui_pad(dialog, 7, 4, 4);
+    m3e_style_apply_shape(dialog, M3E_SHAPE_LG);
+    lv_obj_set_hidden(lv_obj_get_child(dialog, 0), true);
     lv_obj_t *body = m3e_modal_body(dialog);
-    int axis;
-    (void)ctx;
-    lv_obj_t *home_caption = ps_ui_caption(body, "HOME", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(home_caption, LV_PCT(100));
-    lv_obj_t *home_row = ps_ui_row(body);
-    lv_obj_set_width(home_row, LV_PCT(100));
-    motion_button(home_row, "X", motion_home, (uintptr_t)PS_HOME_X);
-    motion_button(home_row, "Y", motion_home, (uintptr_t)PS_HOME_Y);
-    motion_button(home_row, "Z", motion_home, (uintptr_t)PS_HOME_Z);
-    motion_button(home_row, "All", motion_home, (uintptr_t)PS_HOME_ALL);
-    motion_button(home_row, "Off", motion_motors_off, 0);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    ps_ui_pad(body, 0, 4, 0);
 
-    lv_obj_t *jog_caption = ps_ui_caption(body, "JOG 10 MM", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(jog_caption, LV_PCT(100));
-    for (axis = 0; axis < 3; axis++) {
-        char label[4];
-        lv_obj_t *row = ps_ui_row(body);
-        lv_obj_set_width(row, LV_PCT(100));
-        snprintf(label, sizeof(label), "%c", AXES[axis]);
-        lv_obj_t *name = ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-        lv_obj_set_width(name, 32);
-        motion_button(row, "-", motion_jog, (uintptr_t)(axis << 1));
-        motion_button(row, "+", motion_jog, (uintptr_t)((axis << 1) | 1));
-    }
-
-    lv_obj_t *extrude_caption = ps_ui_caption(body, "EXTRUDER", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(extrude_caption, LV_PCT(100));
-    lv_obj_t *extrude_row = ps_ui_row(body);
-    lv_obj_set_width(extrude_row, LV_PCT(100));
-    motion_button(extrude_row, "Extrude 10", motion_extrude, (uintptr_t)10);
-    motion_button(extrude_row, "Retract 10", motion_extrude, (uintptr_t)-10);
-
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *close = m3e_button_create(footer, "Close", M3E_BUTTON_TONAL);
-    lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
-}
-
-void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = m3e_modal_create(parent, "Alerts");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    if (ctx->model->alert_count == 0) {
-        ps_ui_label(body, "No active alerts", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    }
-    for (uint8_t i = 0; i < ctx->model->alert_count && i < PS_UI_ALERTS_MAX; i++) {
-        lv_obj_t *card = m3e_card_create(body, M3E_CARD_OUTLINED);
-        lv_obj_set_width(card, LV_PCT(100));
-        lv_obj_t *label = ps_ui_label(m3e_card_body(card), ctx->model->alerts[i], M3E_TEXT_BODY,
-                                      M3E_ROLE_ON_SURFACE);
-        (void)label;
-    }
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *close = m3e_button_create(footer, "Close", M3E_BUTTON_TONAL);
-    lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
-}
-
-void ps_modal_confirm(lv_obj_t *parent, const char *title, const char *message,
-                      const char *action) {
-    (void)action;
-    m3e_confirm_dialog(parent, title, message, "Confirm", "Cancel", NULL, NULL);
-}
-
-static char s_print_name[PS_FILE_PATH_MAX];
-
-static void print_confirmed(void *user_data) {
-    (void)user_data;
-    if (s_print_name[0] != '\0')
-        (void)ps_ui_intent_submit(ps_intent_print_start(s_print_name));
-}
-
-void ps_modal_print(lv_obj_t *parent, const char *filename) {
-    if (!parent || !filename || filename[0] == '\0')
+    temp_state *st = lv_malloc(sizeof(*st));
+    if (!st) {
+        m3e_modal_close(dialog);
         return;
-    size_t n = strlen(filename);
-    if (n >= sizeof(s_print_name))
-        n = sizeof(s_print_name) - 1;
-    memcpy(s_print_name, filename, n);
-    s_print_name[n] = '\0';
-    char message[PS_FILE_PATH_MAX + 32];
-    snprintf(message, sizeof(message), "Start printing %s?", s_print_name);
-    m3e_confirm_dialog(parent, "Start print", message, "Print", "Cancel", print_confirmed, NULL);
-}
+    }
+    memset(st, 0, sizeof(*st));
+    st->dialog = dialog;
+    st->model = ctx->model;
+    st->step = 5;
+    st->preset = 1;
+    st->target[0] = (int)ctx->model->snap.hotend.target_c;
+    st->target[1] = (int)ctx->model->snap.bed.target_c;
+    st->target[2] = (int)ctx->model->snap.chamber.target_c;
+    lv_obj_add_event_cb(dialog, free_on_delete, LV_EVENT_DELETE, st);
+    st->active = title && strcmp(title, "Bed") == 0 ? 1 : title && strstr(title, "hamber") ? 2 : 0;
+    st->target[st->active] = initial;
 
-void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    (void)ctx;
-    lv_obj_t *dialog = m3e_modal_create(parent, "Power");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    lv_obj_t *text = ps_ui_label(body,
-                                 "Reboot or shut down the printer host. Commands are "
-                                 "gated until M4.",
-                                 M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(text, LV_PCT(100));
+    lv_obj_t *head = ps_ui_row(body);
+    lv_obj_set_size(head, LV_PCT(100), 26);
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    (void)m3e_label_create(head, title ? title : "Temperature", M3E_TEXT_CAPTION,
+                           M3E_ROLE_ON_SURFACE);
+    st->chip = ps_ui_chip(head, "", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
+    ps_ui_text_font(st->chip, &lv_font_montserrat_10);
+    lv_obj_t *close = m3e_button_create(head, LV_SYMBOL_CLOSE, M3E_BUTTON_TEXT);
+    ps_ui_compact_button(close, 28);
+    lv_obj_add_event_cb(close, temp_close, LV_EVENT_CLICKED, dialog);
+
+    lv_obj_t *pills = ps_ui_row(body);
+    lv_obj_set_width(pills, LV_PCT(100));
+    ps_ui_pad(pills, 0, 0, 3);
+    temp_pill(pills, st, 0, "T0", M3E_ROLE_ERROR);
+    if (ctx->model->caps.flags & PS_CAP_HEATER_BED)
+        temp_pill(pills, st, 1, "Bed", M3E_ROLE_PRIMARY);
+    if (ctx->model->caps.flags & PS_CAP_CHAMBER)
+        temp_pill(pills, st, 2, "Chm", M3E_ROLE_TERTIARY);
+
+    lv_obj_t *split = ps_ui_row(body);
+    lv_obj_set_size(split, LV_PCT(100), 96);
+    ps_ui_pad(split, 0, 0, 4);
+    lv_obj_t *left = ps_ui_col(split);
+    lv_obj_set_flex_grow(left, 1);
+    lv_obj_set_width(left, 0);
+    ps_ui_pad(left, 0, 4, 0);
+    lv_obj_t *stepper = ps_ui_row(left);
+    lv_obj_set_size(stepper, LV_PCT(100), 56);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *btn = soft_box(stepper, 64, 56, M3E_ROLE_SURFACE_LOW, M3E_ROLE_OUTLINE_VARIANT);
+        soft_label(btn, i == 0 ? "-" : "+", M3E_ROLE_ON_SURFACE, 20);
+        lv_obj_set_user_data(btn, (void *)(uintptr_t)(i == 0 ? -1 : 1));
+        lv_obj_add_event_cb(btn, temp_adjust, LV_EVENT_CLICKED, st);
+    }
+    lv_obj_t *readout = soft_box(stepper, 0, 56, M3E_ROLE_SURFACE_LOW, M3E_ROLE_COUNT);
+    lv_obj_set_flex_grow(readout, 1);
+    lv_obj_set_width(readout, 0);
+    lv_obj_set_flex_flow(readout, LV_FLEX_FLOW_COLUMN);
+    st->readout = m3e_label_create(readout, "0°C", M3E_TEXT_HEADLINE, M3E_ROLE_PRIMARY);
+    st->status = soft_label(readout, "", M3E_ROLE_ON_SURFACE_VARIANT, 10);
+
+    lv_obj_t *steps = ps_ui_row(left);
+    lv_obj_set_size(steps, LV_PCT(100), 26);
+    st->step_parent = steps;
+    const char *step_names[] = {"1°", "5°", "10°"};
+    const int step_values[] = {1, 5, 10};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *btn = m3e_button_create(steps, step_names[i], M3E_BUTTON_OUTLINED);
+        ps_ui_dense(btn);
+        lv_obj_set_height(btn, 26);
+        lv_obj_set_flex_grow(btn, 1);
+        lv_obj_set_width(btn, 0);
+        lv_obj_set_user_data(btn, (void *)(uintptr_t)step_values[i]);
+        ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+        lv_obj_set_ext_click_area(btn, 9);
+        lv_obj_add_event_cb(btn, temp_step, LV_EVENT_CLICKED, st);
+    }
+
+    lv_obj_t *presets = lv_obj_create(split);
+    lv_obj_set_size(presets, 148, LV_PCT(100));
+    lv_obj_set_flex_flow(presets, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(presets, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_transparent(presets);
+    ps_ui_pad(presets, 0, 3, 3);
+    for (int i = 0; i < 6; i++) {
+        lv_obj_t *btn = soft_box(presets, LV_PCT(48), 28, M3E_ROLE_SURFACE_CONTAINER_HIGH,
+                                 M3E_ROLE_OUTLINE_VARIANT);
+        char text[24];
+        snprintf(text, sizeof(text), "%s %d°", PRESET_NAMES[i], PRESET_NOZZLE[i]);
+        (void)soft_label(btn, text, M3E_ROLE_ON_SURFACE, 10);
+        lv_obj_set_user_data(btn, (void *)(uintptr_t)i);
+        lv_obj_set_ext_click_area(btn, 8);
+        lv_obj_add_event_cb(btn, preset_clicked, LV_EVENT_CLICKED, st);
+        st->presets[i] = btn;
+    }
+
     lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *reboot = m3e_button_create(footer, "Reboot", M3E_BUTTON_OUTLINED);
-    lv_obj_t *power_off = m3e_button_create(footer, "Shutdown", M3E_BUTTON_DANGER);
-    lv_obj_add_event_cb(cancel, close_modal, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(reboot, close_modal, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(power_off, close_modal, LV_EVENT_CLICKED, dialog);
+    lv_obj_set_width(footer, LV_PCT(100));
+    lv_obj_t *apply = soft_box(footer, LV_PCT(100), 34, M3E_ROLE_SURFACE_CONTAINER_HIGH,
+                               M3E_ROLE_OUTLINE_VARIANT);
+    lv_obj_set_width(apply, LV_PCT(100));
+    st->apply_label = m3e_label_create(apply, "Apply", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_ext_click_area(apply, 5);
+    lv_obj_add_event_cb(apply, temp_apply, LV_EVENT_CLICKED, st);
+    temp_paint(st);
 }

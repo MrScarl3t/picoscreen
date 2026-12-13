@@ -210,16 +210,25 @@ add_library(ps_ui STATIC
   src/ui/ps_shell.c
   src/ui/ps_subjects.c
   src/ui/ps_ui_util.c
+  src/ui/ps_ui_cube.c
   src/ui/ps_ui_thumb.c
   src/ui/screens/ps_home.c
   src/ui/screens/ps_home_tiles.c
+  src/ui/screens/ps_home_graph.c
+  src/ui/screens/ps_home_library.c
   src/ui/screens/ps_print.c
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_queue.c
+  src/ui/screens/ps_print_active.c
   src/ui/screens/ps_console.c
   src/ui/screens/ps_console_tune.c
+  src/ui/screens/ps_console_calibrate.c
+  src/ui/screens/ps_console_keyboard.c
   src/ui/screens/ps_system.c
+  src/ui/screens/ps_system_pages.c
+  src/ui/screens/ps_system_display.c
   src/ui/screens/ps_modals.c
+  src/ui/screens/ps_modals_actions.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)

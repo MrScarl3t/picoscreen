@@ -1,9 +1,9 @@
 /*
- * Purpose: Composes System as a 4x2 settings tile grid with a Power action.
+ * Purpose: Composes System as a 4x2 settings tile grid with Help and Power actions.
  * Ownership: Creates widgets under the shell content parent.
- * Threading: Single UI thread; theme toggles rebuild the shell.
+ * Threading: Single UI thread; theme changes rebuild the shell.
  * Lifetime: Widgets are LVGL-owned; no retained state.
- * Related: ui/ps_ui.h, ui/screens/ps_modals.c, libs/m3e
+ * Related: ui/screens/ps_system_pages.c, ui/ps_ui.h, libs/m3e
  */
 #include <stdio.h>
 
@@ -14,131 +14,70 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_system_pages.h"
 
-typedef struct sys_tile {
-    lv_obj_t *card;
-    lv_obj_t *caption;
-    lv_obj_t *value;
-    lv_obj_t *sub;
-} sys_tile;
-
-static bool s_dense;
-
-static sys_tile add_tile(lv_obj_t *grid, const char *caption, const char *value, const char *sub,
-                         int32_t width_pct, int32_t height_px) {
-    sys_tile t = {0};
-    ps_card_parts card = ps_ui_card(grid, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_size(card.card, LV_PCT(width_pct), height_px);
-    ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, s_dense ? m3e_space(1) : m3e_space(2), m3e_space(1), m3e_space(1));
-    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_START);
-    t.card = card.card;
-    t.caption = ps_ui_caption(card.body, caption, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_fit(t.caption);
-    t.value = ps_ui_label(card.body, value, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    ps_ui_fit(t.value);
-    t.sub = ps_ui_label(card.body, sub, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_fit(t.sub);
-    if (s_dense)
-        lv_obj_set_hidden(t.sub, true);
-    return t;
+static void section_pressed(lv_event_t *e) {
+    ps_system_section section = (ps_system_section)(intptr_t)lv_event_get_user_data(e);
+    ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), section);
 }
 
-static void theme_async(void *unused) {
-    (void)unused;
-    ps_ui_theme_toggle();
-}
-
-static void theme_pressed(lv_event_t *e) {
+static void help_pressed(lv_event_t *e) {
     (void)e;
-    lv_async_call(theme_async, NULL);
-}
-
-static void rotation_pressed(lv_event_t *e) {
-    (void)e;
-    ps_toast(ps_ui_layer(), "Rotation is applied by the HAL in M3");
+    ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_ABOUT);
 }
 
 static void power_pressed(lv_event_t *e) {
-    ps_modal_power(ps_ui_layer(), lv_event_get_user_data(e));
+    ps_modal_power(ps_ui_layer(), (const ps_ui_ctx *)lv_event_get_user_data(e));
 }
 
-static void info_pressed(lv_event_t *e) {
-    (void)e;
-    ps_toast(ps_ui_layer(), "Update and backup tools arrive after M4");
+static void add_tile(lv_obj_t *row, bool compact, const char *symbol, const char *title,
+                     const char *value, const char *sub, int32_t section) {
+    ps_card_parts card = ps_ui_card(row, NULL, M3E_CARD_STANDARD);
+    lv_obj_set_width(card.card, 0);
+    lv_obj_set_height(card.card, LV_PCT(100));
+    lv_obj_set_flex_grow(card.card, 1);
+    ps_ui_card_fill(&card);
+    ps_ui_pad(card.card, compact ? 4 : 8, m3e_space(1), 0);
+    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *box =
+        ps_ui_chip(card.body, symbol, M3E_ROLE_PRIMARY_CONTAINER, M3E_ROLE_ON_PRIMARY_CONTAINER);
+    lv_obj_set_size(box, compact ? 22 : 40, compact ? 22 : 40);
+    ps_ui_text_center(box);
+    ps_ui_pad(box, 0, 0, 0);
+    ps_ui_text_font(box, compact ? &lv_font_montserrat_14 : &lv_font_montserrat_20);
+    lv_obj_t *name = ps_ui_label(card.body, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(name, LV_PCT(100));
+    ps_ui_text_center(name);
+    ps_ui_text_font(name, compact ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
+    lv_obj_t *v = ps_ui_label(card.body, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(v, LV_PCT(100));
+    ps_ui_text_center(v);
+    ps_ui_text_font(v, compact ? &lv_font_montserrat_12 : &lv_font_montserrat_16);
+    lv_obj_t *sub_label = ps_ui_label(card.body, sub, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(sub_label, LV_PCT(100));
+    ps_ui_text_center(sub_label);
+    ps_ui_text_font(sub_label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    lv_obj_add_event_cb(card.card, section_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)section);
 }
 
-#if PS_TIER_ID >= 4
-static void update_pressed(lv_event_t *e) {
-    const char *name = (const char *)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_update_component(name));
-}
-
-static void power_toggle_pressed(lv_event_t *e) {
-    const ps_power_device *device = (const ps_power_device *)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_power_toggle(device->device, !device->on, false));
-}
-
-static void tier_panels(lv_obj_t *root, const ps_ui_ctx *ctx) {
-    const ps_ui_model *model = ctx->model;
-    ps_card_parts card = ps_ui_card(root, "Updates and Power", M3E_CARD_ELEVATED);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    char summary[96];
-    snprintf(summary, sizeof(summary), "%u updates pending - %u power devices",
-             (unsigned)ps_updates_pending(&model->updates), (unsigned)model->power.count);
-    ps_ui_caption(card.body, summary, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *row = ps_ui_row(card.body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
-    uint8_t shown = 0;
-    for (uint8_t i = 0; i < model->updates.count && shown < 4; i++) {
-        const ps_update_component *component = &model->updates.components[i];
-        if (component->state == PS_UPDATE_UP_TO_DATE) {
-            continue;
-        }
-        char label[72];
-        snprintf(label, sizeof(label), "%s: %s", component->name,
-                 ps_update_state_name(component->state));
-        lv_obj_t *button = m3e_button_create(row, label, M3E_BUTTON_TONAL);
-        lv_obj_set_height(button, 48);
-        lv_obj_add_event_cb(button, update_pressed, LV_EVENT_CLICKED, (void *)component->name);
-        shown++;
-    }
-    for (uint8_t i = 0; i < model->power.count && i < 4; i++) {
-        const ps_power_device *device = &model->power.devices[i];
-        char label[72];
-        snprintf(label, sizeof(label), "%s %s", device->device, device->on ? "On" : "Off");
-        lv_obj_t *button =
-            m3e_button_create(row, label, device->on ? M3E_BUTTON_TONAL : M3E_BUTTON_OUTLINED);
-        lv_obj_set_height(button, 48);
-        lv_obj_add_event_cb(button, power_toggle_pressed, LV_EVENT_CLICKED, (void *)device);
+static const char *link_text(const ps_ui_model *m) {
+    switch (m->link_state) {
+    case PS_LINK_LIVE:
+        return "Connected";
+    case PS_LINK_CONNECTING:
+        return "Connecting";
+    case PS_LINK_STALE:
+        return "Stale";
+    default:
+        return "Offline";
     }
 }
-
-#if PS_TIER_ID >= 5
-static void diag_panel(lv_obj_t *root, const ps_ui_ctx *ctx) {
-    const ps_diag *diag = &ctx->model->diag;
-    ps_card_parts card = ps_ui_card(root, "Diagnostics", M3E_CARD_STANDARD);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    char text[160];
-    snprintf(text, sizeof(text),
-             "RSS %u KiB  PSS %u KiB\nWS %u ms  reconnects %u\nFPS %u.%u  flush %u",
-             (unsigned)diag->rss_kib, (unsigned)diag->pss_kib, (unsigned)diag->ws_rtt_ms,
-             (unsigned)diag->ws_reconnects, (unsigned)(diag->fps_x10 / 10u),
-             (unsigned)(diag->fps_x10 % 10u), (unsigned)diag->flush_count);
-    lv_obj_t *label = ps_ui_label(card.body, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
-}
-#endif
-#endif
 
 lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *m = ctx->model;
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_scrollable(root, true);
-    lv_obj_set_scroll_dir(root, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
     ps_ui_pad(root, 0, m3e_space(2), 0);
 
     lv_obj_t *toolbar = ps_ui_row(root);
@@ -146,78 +85,89 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(toolbar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_label(toolbar, "System Settings", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
-    lv_obj_t *power = m3e_button_create(toolbar, "Power", M3E_BUTTON_DANGER);
-    lv_obj_set_size(power, 96, 44);
+    lv_obj_t *actions = ps_ui_row(toolbar);
+    ps_ui_pad(actions, 0, 0, m3e_space(1));
+    lv_obj_t *help = m3e_button_create(actions, LV_SYMBOL_LIST, M3E_BUTTON_TONAL);
+    ps_ui_compact_button(help, 34);
+    ps_ui_dense(help);
+    lv_obj_set_ext_click_area(help, 6);
+    lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *power = m3e_button_create(actions, LV_SYMBOL_POWER "  Power", M3E_BUTTON_DANGER);
+    lv_obj_set_size(power, 94, 34);
+    ps_ui_dense(power);
+    lv_obj_set_ext_click_area(power, 6);
     lv_obj_add_event_cb(power, power_pressed, LV_EVENT_CLICKED, (void *)ctx);
 
-    lv_obj_t *grid = lv_obj_create(root);
-    lv_obj_set_scrollable(grid, false);
+    bool compact = ps_breakpoint_compact(ctx->bp);
+    int32_t disp_w = lv_display_get_horizontal_resolution(NULL);
+    int32_t disp_h = lv_display_get_vertical_resolution(NULL);
+    bool portrait = disp_h > disp_w && disp_w < 640;
+    int row_count = portrait ? 4 : 2;
+    lv_obj_t *grid = ps_ui_col(root);
     lv_obj_set_width(grid, LV_PCT(100));
-    lv_obj_set_flex_grow(grid, 0);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_transparent(grid);
-    ps_ui_pad(grid, 0, m3e_space(2), m3e_space(2));
+    lv_obj_set_flex_grow(grid, 1);
+    ps_ui_pad(grid, 0, m3e_space(2), 0);
+    lv_obj_t *rows[4];
+    for (int r = 0; r < row_count; r++) {
+        rows[r] = ps_ui_row(grid);
+        lv_obj_set_width(rows[r], LV_PCT(100));
+        lv_obj_set_height(rows[r], 0);
+        lv_obj_set_flex_grow(rows[r], 1);
+        ps_ui_min_height(rows[r], 90);
+        ps_ui_pad(rows[r], 0, 0, m3e_space(2));
+        lv_obj_set_flex_align(rows[r], LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+    }
 
-    bool wide = !(ctx->bp == PS_BP_PORTRAIT || ctx->bp == PS_BP_TINY);
-    bool dense = ps_breakpoint_compact(ctx->bp);
-    int32_t tw = dense ? 31 : 23;
-    int32_t th = dense ? 60 : 88;
-    s_dense = dense;
-    lv_obj_set_height(grid, dense ? 200 : (wide ? 192 : 376));
-    bool dark = ctx->model->theme == M3E_MODE_DARK;
-    const ps_ui_model *m = ctx->model;
-
-    sys_tile printers = add_tile(grid, "Printers", m->snap.printer.host, "Moonraker API", tw, th);
-    (void)printers;
-
-    const char *link = "Offline";
-    if (m->link_state == PS_LINK_LIVE)
-        link = "Connected";
-    else if (m->link_state == PS_LINK_CONNECTING)
-        link = "Connecting";
-    else if (m->link_state == PS_LINK_STALE)
-        link = "Stale";
-    sys_tile network = add_tile(grid, "Network", link,
-                                m->link_stale ? "Data may be stale" : "Live telemetry", tw, th);
-    (void)network;
-
-    sys_tile theme =
-        add_tile(grid, "Display and Theme", dark ? "Dark" : "Light", "M3 Expressive", tw, th);
-    lv_obj_add_event_cb(theme.card, theme_pressed, LV_EVENT_CLICKED, NULL);
-
-    sys_tile safety =
-        add_tile(grid, "Safety and UI", "E-STOP", "Always visible - hold to confirm", tw, th);
-    (void)safety;
-
-    char colors[32];
-    snprintf(colors, sizeof(colors), "%u loaded",
-             (unsigned)(m->color_count > PS_UI_COLORS_MAX ? PS_UI_COLORS_MAX : m->color_count));
-    sys_tile mmu =
-        add_tile(grid, "AFC / MMU", (m->caps.flags & PS_CAP_MMU) ? "MMU detected" : "Direct (1:1)",
-                 colors, tw, th);
-    (void)mmu;
-
-    char objects[32];
-    snprintf(objects, sizeof(objects), "%u objects", (unsigned)m->caps.object_count);
-    sys_tile health = add_tile(grid, "Firmware", ps_firmware_name(m->firmware), objects, tw, th);
-    (void)health;
-
-#if PS_TIER_ID >= 4
-    char pending[32];
-    snprintf(pending, sizeof(pending), "%u pending", (unsigned)ps_updates_pending(&m->updates));
-    sys_tile updates = add_tile(grid, "Updates", pending, PS_TIER_NAME, tw, th);
+    bool mmu = (m->caps.flags & PS_CAP_MMU) != 0;
+    char lanes[32];
+#if PS_TIER_ID >= 3
+    snprintf(lanes, sizeof(lanes), "%u lane%s", (unsigned)m->spools.lane_count,
+             m->spools.lane_count == 1 ? "" : "s");
 #else
-    sys_tile updates = add_tile(grid, "Updates", "Unavailable", PS_TIER_NAME, tw, th);
+    snprintf(lanes, sizeof(lanes), "Direct 1:1");
 #endif
-    lv_obj_add_event_cb(updates.card, info_pressed, LV_EVENT_CLICKED, NULL);
-
-    sys_tile about = add_tile(grid, "About", "PicoScreen", PS_TIER_NAME, tw, th);
-    lv_obj_add_event_cb(about.card, rotation_pressed, LV_EVENT_CLICKED, NULL);
+    char health[32];
+    snprintf(health, sizeof(health), "%u objects", (unsigned)m->caps.object_count);
+    char updates[32];
 #if PS_TIER_ID >= 4
-    tier_panels(root, ctx);
+    snprintf(updates, sizeof(updates), "%u pending", (unsigned)ps_updates_pending(&m->updates));
+#else
+    snprintf(updates, sizeof(updates), "Unavailable");
 #endif
-#if PS_TIER_ID >= 5
-    diag_panel(root, ctx);
-#endif
+
+    if (portrait) {
+        add_tile(rows[0], compact, LV_SYMBOL_LIST, "Printers", m->snap.printer.host, link_text(m),
+                 PS_SYS_PRINTERS);
+        add_tile(rows[0], compact, LV_SYMBOL_WIFI, "Network", link_text(m),
+                 m->link_stale ? "Data may be stale" : "Live telemetry", PS_SYS_NETWORK);
+        add_tile(rows[1], compact, LV_SYMBOL_IMAGE, "Display & Theme",
+                 m->theme == M3E_MODE_DARK ? "Dark" : "Light", "M3 Expressive", PS_SYS_DISPLAY);
+        add_tile(rows[1], compact, LV_SYMBOL_WARNING, "Safety & UI", "E-STOP", "Always visible",
+                 PS_SYS_SAFETY);
+        add_tile(rows[2], compact, LV_SYMBOL_DRIVE, "AFC / MMU", mmu ? "MMU" : "Direct", lanes,
+                 PS_SYS_MMU);
+        add_tile(rows[2], compact, LV_SYMBOL_LOOP, "Host Health", link_text(m), health,
+                 PS_SYS_HEALTH);
+        add_tile(rows[3], compact, LV_SYMBOL_DOWNLOAD, "Updates", updates, PS_TIER_NAME,
+                 PS_SYS_UPDATES);
+        add_tile(rows[3], compact, LV_SYMBOL_SETTINGS, "About", PS_VERSION, PS_TIER_NAME,
+                 PS_SYS_ABOUT);
+        return root;
+    }
+    add_tile(rows[0], compact, LV_SYMBOL_LIST, "Printers", m->snap.printer.host, link_text(m),
+             PS_SYS_PRINTERS);
+    add_tile(rows[0], compact, LV_SYMBOL_WIFI, "Network", link_text(m),
+             m->link_stale ? "Data may be stale" : "Live telemetry", PS_SYS_NETWORK);
+    add_tile(rows[0], compact, LV_SYMBOL_IMAGE, "Display & Theme",
+             m->theme == M3E_MODE_DARK ? "Dark" : "Light", "M3 Expressive", PS_SYS_DISPLAY);
+    add_tile(rows[0], compact, LV_SYMBOL_WARNING, "Safety & UI", "E-STOP", "Always visible",
+             PS_SYS_SAFETY);
+    add_tile(rows[1], compact, LV_SYMBOL_DRIVE, "AFC / MMU", mmu ? "MMU" : "Direct", lanes,
+             PS_SYS_MMU);
+    add_tile(rows[1], compact, LV_SYMBOL_LOOP, "Host Health", link_text(m), health, PS_SYS_HEALTH);
+    add_tile(rows[1], compact, LV_SYMBOL_DOWNLOAD, "Updates", updates, PS_TIER_NAME,
+             PS_SYS_UPDATES);
+    add_tile(rows[1], compact, LV_SYMBOL_SETTINGS, "About", PS_VERSION, PS_TIER_NAME, PS_SYS_ABOUT);
     return root;
 }

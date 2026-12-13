@@ -35,6 +35,11 @@ void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb);
 /* Hides item labels and enlarges the symbol for a 44 px icon-only rail. */
 void m3e_nav_set_icon_only(lv_obj_t *nav, bool icon_only);
 
+/* Compact rail: 40 px icon-first items. labels_visible=false keeps a 20 px
+ * symbol only; true stacks a 10 px single-line label under it. Selected items
+ * use a primary-container fill, a 1 px primary border and a 12 px radius. */
+void m3e_nav_set_compact(lv_obj_t *nav, bool labels_visible);
+
 #ifdef __cplusplus
 }
 #endif

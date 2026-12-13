@@ -83,6 +83,9 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;
+        model->eta_s = snapshot->estimated_total_s > snapshot->print_duration_s
+                           ? snapshot->estimated_total_s - snapshot->print_duration_s
+                           : 0;
     }
     model->generation = session->generation;
     model->control_enabled = session->control_enabled;

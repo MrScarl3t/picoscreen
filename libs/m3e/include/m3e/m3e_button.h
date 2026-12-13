@@ -20,7 +20,9 @@ typedef enum {
     M3E_BUTTON_OUTLINED,
     M3E_BUTTON_TEXT,
     M3E_BUTTON_DANGER,
-    M3E_BUTTON_ESTOP
+    M3E_BUTTON_ESTOP,
+    M3E_BUTTON_STANDARD, /* neutral surface-high button with a hairline */
+    M3E_BUTTON_PILL      /* filled primary with a full pill radius */
 } m3e_button_variant_t;
 
 lv_obj_t *m3e_button_create(lv_obj_t *parent, const char *label, m3e_button_variant_t variant);

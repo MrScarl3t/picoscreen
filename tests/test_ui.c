@@ -21,6 +21,28 @@ typedef struct size_case {
 } size_case;
 
 static uint16_t *s_fb;
+/* Optional PPM dump for side-by-side visual review: PS_UI_RENDER_DIR=<dir>. */
+static const char *s_render_dir;
+
+static void dump_ppm(const char *tag, int32_t w, int32_t h) {
+    if (!s_render_dir || !s_fb)
+        return;
+    char path[512];
+    snprintf(path, sizeof(path), "%s/%s-%dx%d.ppm", s_render_dir, tag, (int)w, (int)h);
+    FILE *f = fopen(path, "wb");
+    if (!f)
+        return;
+    fprintf(f, "P6\n%d %d\n255\n", (int)w, (int)h);
+    for (int32_t y = 0; y < h; y++) {
+        for (int32_t x = 0; x < w; x++) {
+            uint16_t v = s_fb[(size_t)y * (size_t)w + (size_t)x];
+            uint8_t rgb[3] = {(uint8_t)((v >> 11) << 3), (uint8_t)(((v >> 5) & 0x3F) << 2),
+                              (uint8_t)((v & 0x1F) << 3)};
+            fwrite(rgb, 1, sizeof(rgb), f);
+        }
+    }
+    fclose(f);
+}
 
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
     (void)area;
@@ -60,7 +82,8 @@ static int distinct_colors(int32_t w, int32_t h) {
     return count;
 }
 
-static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme) {
+static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme,
+                        const char *tag) {
     ps_ui_model model;
     ps_mock_fill(&model, printing, true);
     model.theme = theme;
@@ -71,6 +94,8 @@ static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t th
     if (modal)
         ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", 215);
     lv_refr_now(lv_display_get_default());
+    dump_ppm(tag, lv_display_get_horizontal_resolution(NULL),
+             lv_display_get_vertical_resolution(NULL));
     PS_CHECK(distinct_colors(lv_display_get_horizontal_resolution(NULL),
                              lv_display_get_vertical_resolution(NULL)) >= 3);
 }
@@ -80,16 +105,19 @@ int main(void) {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
     };
     lv_init();
+    s_render_dir = getenv("PS_UI_RENDER_DIR");
     ps_ui_init();
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         PS_CHECK(display_create(sizes[i].w, sizes[i].h));
-        render_view(0, false, false, M3E_MODE_DARK);
-        render_view(0, false, true, M3E_MODE_DARK);
-        render_view(0, false, false, M3E_MODE_LIGHT);
-        render_view(1, false, false, M3E_MODE_DARK);
-        render_view(1, true, false, M3E_MODE_DARK);
-        render_view(2, false, false, M3E_MODE_DARK);
-        render_view(3, false, false, M3E_MODE_DARK);
+        render_view(0, false, false, M3E_MODE_DARK, "home");
+        render_view(0, false, true, M3E_MODE_DARK, "temp-modal");
+        render_view(0, false, false, M3E_MODE_LIGHT, "home-light");
+        render_view(1, false, false, M3E_MODE_DARK, "print-files");
+        render_view(1, true, false, M3E_MODE_DARK, "print-active");
+        render_view(2, false, false, M3E_MODE_DARK, "console");
+        render_view(3, false, false, M3E_MODE_DARK, "system");
+        if (ps_ui_screen_count() > 4)
+            render_view(4, false, false, M3E_MODE_DARK, "spools");
     }
     free(s_fb);
     return ps_test_report("ui");

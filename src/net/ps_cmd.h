@@ -25,7 +25,10 @@ typedef enum ps_cmd_method {
     PS_CMD_PRINT_CANCEL = 4,
     PS_CMD_EMERGENCY_STOP = 5,
     PS_CMD_UPDATE_CLIENT = 6,
-    PS_CMD_DEVICE_POWER = 7
+    PS_CMD_DEVICE_POWER = 7,
+    PS_CMD_QUEUE_ADD = 8,
+    PS_CMD_MACHINE_REBOOT = 9,
+    PS_CMD_MACHINE_SHUTDOWN = 10
 } ps_cmd_method;
 
 const char *ps_cmd_method_name(ps_cmd_method method);

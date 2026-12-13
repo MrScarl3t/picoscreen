@@ -118,3 +118,15 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     return list;
 }
+
+lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    lv_obj_t *wrap = ps_ui_col(parent);
+    lv_obj_set_width(wrap, LV_PCT(100));
+    lv_obj_set_flex_grow(wrap, 1);
+    lv_obj_t *queue = ps_print_queue_page(wrap, ctx);
+    lv_obj_set_width(queue, LV_PCT(100));
+    ps_ui_label(wrap, "History", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *history = ps_print_history_page(wrap, ctx);
+    lv_obj_set_width(history, LV_PCT(100));
+    return wrap;
+}

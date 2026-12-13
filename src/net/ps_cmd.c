@@ -175,7 +175,7 @@ static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilit
         }
         return PS_ERR_INVALID;
     case PS_INTENT_SET_SPOOL:
-        script_format(script, capacity, "SET_ACTIVE_SPOOL ID=%u",
+        script_format(script, capacity, "SET_ACTIVE_SPOOL SPOOL_ID=%u",
                       (unsigned)intent->data.set_spool.spool_id);
         return PS_OK;
     case PS_INTENT_SELECT_TOOL:
@@ -200,6 +200,39 @@ static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilit
         script_format(script, capacity, "SET_PIN PIN=%s VALUE=%u", intent->data.power.device,
                       intent->data.power.on ? 1u : 0u);
         return PS_OK;
+    case PS_INTENT_INPUT_SHAPER:
+        if (intent->data.shaper.axis == '\0') {
+            script_format(script, capacity, "SHAPER_CALIBRATE");
+        } else {
+            script_format(script, capacity, "SHAPER_CALIBRATE AXIS=%c", intent->data.shaper.axis);
+        }
+        return PS_OK;
+    case PS_INTENT_PROBE_CALIBRATE:
+        script_format(script, capacity, "PROBE_CALIBRATE");
+        return PS_OK;
+    case PS_INTENT_FIRMWARE_RESTART:
+        script_format(script, capacity, "FIRMWARE_RESTART");
+        return PS_OK;
+    case PS_INTENT_SPOOL_LOAD:
+        if (intent->data.spool.spool_id != 0) {
+            script_format(script, capacity, "SET_ACTIVE_SPOOL SPOOL_ID=%u\nLOAD_FILAMENT",
+                          (unsigned)intent->data.spool.spool_id);
+        } else {
+            script_format(script, capacity, "LOAD_FILAMENT");
+        }
+        return PS_OK;
+    case PS_INTENT_SPOOL_UNLOAD:
+        script_format(script, capacity, "UNLOAD_FILAMENT");
+        return PS_OK;
+    case PS_INTENT_EXCLUDE_OBJECT:
+        script_format(script, capacity, "EXCLUDE_OBJECT NAME=\"%s\"", intent->data.exclude.name);
+        return PS_OK;
+    case PS_INTENT_GCODE:
+        script_format(script, capacity, "%s", intent->data.gcode.text);
+        return PS_OK;
+    case PS_INTENT_SCREEN_LOCK:
+        /* Local UI state; this intent must never reach the transport. */
+        return PS_ERR_UNSUPPORTED;
     default:
         return PS_ERR_INVALID;
     }
@@ -221,6 +254,12 @@ const char *ps_cmd_method_name(ps_cmd_method method) {
         return "machine.update.client";
     case PS_CMD_DEVICE_POWER:
         return "machine.device_power.device";
+    case PS_CMD_QUEUE_ADD:
+        return "server.job_queue.post_job";
+    case PS_CMD_MACHINE_REBOOT:
+        return "machine.reboot";
+    case PS_CMD_MACHINE_SHUTDOWN:
+        return "machine.shutdown";
     case PS_CMD_GCODE_SCRIPT:
     default:
         return "printer.gcode.script";
@@ -245,10 +284,50 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
         if (intent->data.print_start.truncated) {
             return PS_ERR_INVALID;
         }
+        if (intent->data.print_start.bed_mesh || intent->data.print_start.level ||
+            intent->data.print_start.purge) {
+            *method = PS_CMD_GCODE_SCRIPT;
+            script[0] = '\0';
+            if (intent->data.print_start.level) {
+                script_format(script, sizeof(script), "G28\n");
+            }
+            if (intent->data.print_start.bed_mesh) {
+                script_format(script, sizeof(script), "BED_MESH_CALIBRATE\n");
+            }
+            if (intent->data.print_start.purge) {
+                script_format(script, sizeof(script), "PURGE_LINE\n");
+            }
+            script_format(script, sizeof(script), "SDCARD_PRINT_FILE FILENAME=\"%s\"",
+                          intent->data.print_start.filename);
+            if (strlen(script) >= sizeof(script) - 1) {
+                return PS_ERR_TOO_LARGE;
+            }
+            writer_text(&out, "{\"script\":");
+            writer_json_string(&out, script);
+            writer_text(&out, "}");
+            break;
+        }
         *method = PS_CMD_PRINT_START;
         writer_text(&out, "{\"filename\":");
         writer_json_string(&out, intent->data.print_start.filename);
         writer_text(&out, "}");
+        break;
+    case PS_INTENT_QUEUE_ADD:
+        if (intent->data.print_start.truncated) {
+            return PS_ERR_INVALID;
+        }
+        *method = PS_CMD_QUEUE_ADD;
+        writer_text(&out, "{\"filenames\":[");
+        writer_json_string(&out, intent->data.print_start.filename);
+        writer_text(&out, "]}");
+        break;
+    case PS_INTENT_HOST_REBOOT:
+        *method = PS_CMD_MACHINE_REBOOT;
+        writer_text(&out, "{}");
+        break;
+    case PS_INTENT_HOST_SHUTDOWN:
+        *method = PS_CMD_MACHINE_SHUTDOWN;
+        writer_text(&out, "{}");
         break;
     case PS_INTENT_PRINT_PAUSE:
         *method = PS_CMD_PRINT_PAUSE;
@@ -294,6 +373,9 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
     default:
         *method = PS_CMD_GCODE_SCRIPT;
         error = encode_gcode(intent, caps, script, sizeof(script));
+        if (error == PS_OK && (script[0] == '\0' || strlen(script) >= sizeof(script) - 1)) {
+            return PS_ERR_TOO_LARGE;
+        }
         writer_text(&out, "{\"script\":");
         writer_json_string(&out, script);
         writer_text(&out, "}");

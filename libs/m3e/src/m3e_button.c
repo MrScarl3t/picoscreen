@@ -11,92 +11,122 @@
 #include "m3e/m3e_tokens.h"
 
 #define M3E_HOLD_MS 550U
+#define M3E_DANGER_RGB 0xDC2626u
+#define M3E_DANGER_BORDER_RGB 0xF87171u
+
+typedef struct {
+    m3e_role_t bg;
+    m3e_role_t fg;
+    uint32_t bg_rgb;
+    uint32_t fg_rgb;
+    bool solid;
+    bool outline;
+    bool emphasis;
+    int32_t radius;
+} variant_style_t;
 
 typedef struct {
     lv_event_cb_t cb;
     uint32_t pressed_at;
 } hold_state_t;
 
-static void apply_variant(lv_obj_t *btn, m3e_button_variant_t variant) {
-    m3e_role_t bg = M3E_ROLE_PRIMARY, fg = M3E_ROLE_ON_PRIMARY;
+static variant_style_t variant_style(m3e_button_variant_t variant) {
+    variant_style_t st = {M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY, 0, 0, true, false, true, 12};
     switch (variant) {
     case M3E_BUTTON_TONAL:
-        bg = M3E_ROLE_SECONDARY_CONTAINER;
-        fg = M3E_ROLE_ON_SECONDARY_CONTAINER;
+        st.bg = M3E_ROLE_PRIMARY_CONTAINER;
+        st.fg = M3E_ROLE_ON_PRIMARY_CONTAINER;
+        st.emphasis = false;
         break;
     case M3E_BUTTON_OUTLINED:
-        bg = M3E_ROLE_SURFACE;
-        fg = M3E_ROLE_PRIMARY;
+        st.bg = M3E_ROLE_SURFACE;
+        st.fg = M3E_ROLE_ON_SURFACE;
+        st.solid = false;
+        st.outline = true;
+        st.emphasis = false;
         break;
     case M3E_BUTTON_TEXT:
-        bg = M3E_ROLE_SURFACE;
-        fg = M3E_ROLE_PRIMARY;
-        lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+        st.bg = M3E_ROLE_SURFACE;
+        st.fg = M3E_ROLE_PRIMARY;
+        st.solid = false;
+        st.emphasis = false;
+        break;
+    case M3E_BUTTON_STANDARD:
+        st.bg = M3E_ROLE_SURFACE_CONTAINER_HIGH;
+        st.fg = M3E_ROLE_ON_SURFACE;
+        st.outline = true;
+        st.emphasis = false;
         break;
     case M3E_BUTTON_DANGER:
-        bg = M3E_ROLE_ERROR;
-        fg = M3E_ROLE_ON_ERROR;
+    case M3E_BUTTON_ESTOP:
+        st.bg_rgb = M3E_DANGER_RGB;
+        st.fg_rgb = 0xFFFFFFu;
+        st.outline = true;
+        break;
+    case M3E_BUTTON_PILL:
+        st.radius = LV_RADIUS_CIRCLE;
         break;
     case M3E_BUTTON_FILLED:
     default:
         break;
     }
-    if (variant == M3E_BUTTON_ESTOP) {
-        lv_obj_set_style_bg_color(btn, lv_color_hex(0xDC2626), 0);
-        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
-        lv_obj_t *label = lv_obj_get_child(btn, 0);
-        if (label)
-            lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
-    } else if (variant != M3E_BUTTON_TEXT) {
-        m3e_style_apply_bg(btn, bg);
-    }
-    if (variant == M3E_BUTTON_OUTLINED) {
-        m3e_style_apply_outline(btn, M3E_ROLE_PRIMARY);
-    }
-    m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
-    lv_obj_set_style_text_color(btn, m3e_color(fg), 0);
-    lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
+    return st;
 }
 
-static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
-                             m3e_role_t label_role) {
+static void apply_variant(lv_obj_t *btn, const variant_style_t *st) {
+    if (st->solid)
+        m3e_style_apply_bg(btn, st->bg);
+    lv_obj_set_style_bg_opa(btn, st->solid ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    if (st->bg_rgb)
+        lv_obj_set_style_bg_color(btn, lv_color_hex(st->bg_rgb), 0);
+    if (st->outline) {
+        uint32_t border =
+            st->bg_rgb ? M3E_DANGER_BORDER_RGB : m3e_color_hex(M3E_ROLE_OUTLINE_VARIANT);
+        lv_obj_set_style_border_width(btn, 1, 0);
+        lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(btn, lv_color_hex(border), 0);
+    } else {
+        lv_obj_set_style_border_width(btn, 0, 0);
+    }
+    lv_obj_set_style_radius(btn, st->radius, 0);
+}
+
+static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant) {
+    variant_style_t st = variant_style(variant);
+    bool compact = m3e_tokens_compact();
+    bool estop = variant == M3E_BUTTON_ESTOP;
+    int32_t min_h = estop ? (compact ? 44 : 48) : (compact ? 30 : 44);
+
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_set_scrollable(btn, false);
-    lv_obj_set_style_min_height(btn, 48, 0);
+    lv_obj_set_style_min_height(btn, min_h, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_min_width(btn, 64, 0);
-    lv_obj_set_style_pad_hor(btn, 16, 0);
-    lv_obj_set_style_pad_ver(btn, 10, 0);
+    lv_obj_set_style_min_width(btn, compact ? 40 : 64, 0);
+    lv_obj_set_style_pad_hor(btn, compact ? 8 : 16, 0);
+    lv_obj_set_style_pad_ver(btn, compact ? 4 : 8, 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    apply_variant(btn, variant);
-    lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_BODY, label_role);
+    if (compact && !estop)
+        lv_obj_set_ext_click_area(btn, 7); /* keep a 44 px touch target */
+    apply_variant(btn, &st);
+    if (st.solid)
+        lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
+
+    lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_LABEL,
+                                      st.fg_rgb ? M3E_ROLE_ON_SURFACE : st.fg);
+    if (st.fg_rgb)
+        lv_obj_set_style_text_color(text, lv_color_hex(st.fg_rgb), 0);
+    if (compact || st.emphasis)
+        lv_obj_set_style_text_font(text, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16,
+                                   0);
     lv_obj_center(text);
+    lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
     lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
     return btn;
 }
 
 lv_obj_t *m3e_button_create(lv_obj_t *parent, const char *label, m3e_button_variant_t variant) {
-    m3e_role_t fg = M3E_ROLE_ON_PRIMARY;
-    switch (variant) {
-    case M3E_BUTTON_TONAL:
-        fg = M3E_ROLE_ON_SECONDARY_CONTAINER;
-        break;
-    case M3E_BUTTON_OUTLINED:
-    case M3E_BUTTON_TEXT:
-        fg = M3E_ROLE_PRIMARY;
-        break;
-    case M3E_BUTTON_DANGER:
-        fg = M3E_ROLE_ON_ERROR;
-        break;
-    case M3E_BUTTON_ESTOP:
-        fg = M3E_ROLE_ON_ERROR;
-        break;
-    case M3E_BUTTON_FILLED:
-    default:
-        break;
-    }
-    return make_button(parent, label, variant, fg);
+    return make_button(parent, label, variant);
 }
 
 void m3e_button_set_label(lv_obj_t *button, const char *label) {

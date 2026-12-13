@@ -17,28 +17,50 @@ typedef struct {
     m3e_nav_layout_t layout;
     bool adaptive;
     bool icon_only;
+    bool compact;
+    bool labels_visible;
 } nav_state_t;
+
+static void apply_item_fonts(const nav_state_t *st, lv_obj_t *btn) {
+    lv_obj_t *sym = lv_obj_get_child(btn, 0);
+    lv_obj_t *txt = lv_obj_get_child(btn, 1);
+    bool labels = !st->icon_only && (!st->compact || st->labels_visible);
+    if (sym)
+        lv_obj_set_style_text_font(sym, &lv_font_montserrat_20, 0);
+    if (txt) {
+        lv_obj_set_hidden(txt, !labels);
+        lv_obj_set_style_text_font(
+            txt, st->compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
+    }
+}
 
 static void style_item(nav_state_t *st, size_t i, bool selected) {
     lv_obj_t *btn = st->buttons[i];
     if (!btn)
         return;
-    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SECONDARY_CONTAINER), 0);
+    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
     lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
-    lv_obj_add_style(
-        btn, m3e_bg_style(selected ? M3E_ROLE_SECONDARY_CONTAINER : M3E_ROLE_SURFACE_CONTAINER), 0);
-    /* Unselected rail items stay flat so only the active pill reads as a surface. */
+    lv_obj_remove_style(btn, m3e_outline_style(M3E_ROLE_PRIMARY), 0);
+    if (selected)
+        lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
     lv_obj_set_style_bg_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(btn, selected ? 1 : 0, 0);
+    if (selected) {
+        lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_PRIMARY), 0);
+    }
+    lv_obj_set_style_radius(btn, st->compact ? 12 : LV_RADIUS_CIRCLE, 0);
     for (uint32_t c = 0; c < 2; c++) {
         lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
         if (!label)
             continue;
-        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SECONDARY_CONTAINER), 0);
+        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), 0);
         lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SURFACE_VARIANT), 0);
-        lv_obj_add_style(
-            label,
-            m3e_fg_style(selected ? M3E_ROLE_ON_SECONDARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT),
-            0);
+        lv_obj_add_style(label,
+                         m3e_fg_style(selected ? M3E_ROLE_ON_PRIMARY_CONTAINER
+                                               : M3E_ROLE_ON_SURFACE_VARIANT),
+                         0);
     }
 }
 
@@ -50,13 +72,19 @@ static void apply_layout(lv_obj_t *nav) {
     lv_obj_set_flex_flow(nav, rail ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(nav, rail ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_SPACE_EVENLY,
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_all(nav, st->compact ? 2 : m3e_space(1), 0);
+    lv_obj_set_style_pad_gap(nav, st->compact ? 0 : m3e_space(1), 0);
     for (size_t i = 0; i < st->count; i++) {
         lv_obj_t *btn = st->buttons[i];
         if (!btn)
             continue;
-        lv_obj_set_height(btn, 56);
+        lv_obj_set_height(btn, st->icon_only ? 44 : (st->compact ? 40 : 56));
         lv_obj_set_width(btn, rail ? LV_PCT(100) : LV_SIZE_CONTENT);
         lv_obj_set_flex_grow(btn, rail ? 0 : 1);
+        lv_obj_set_style_pad_ver(btn, st->compact ? 2 : m3e_space(1), 0);
+        lv_obj_set_style_pad_hor(btn, st->compact ? 0 : m3e_space(1), 0);
+        lv_obj_set_style_pad_row(btn, 0, 0);
+        apply_item_fonts(st, btn);
     }
 }
 
@@ -187,17 +215,20 @@ void m3e_nav_set_icon_only(lv_obj_t *nav, bool icon_only) {
         lv_obj_t *btn = st->buttons[i];
         if (!btn)
             continue;
-        lv_obj_t *sym = lv_obj_get_child(btn, 0);
-        lv_obj_t *txt = lv_obj_get_child(btn, 1);
-        if (txt)
-            lv_obj_set_hidden(txt, icon_only);
-        if (sym) {
-            lv_obj_set_style_text_font(
-                sym, icon_only ? &lv_font_montserrat_20 : &lv_font_montserrat_14, 0);
-            lv_obj_center(sym);
-        }
-        lv_obj_set_height(btn, icon_only ? 44 : 56);
+        apply_item_fonts(st, btn);
+        lv_obj_set_height(btn, icon_only ? 44 : (st->compact ? 40 : 56));
     }
+}
+
+void m3e_nav_set_compact(lv_obj_t *nav, bool labels_visible) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (!st)
+        return;
+    st->compact = true;
+    st->labels_visible = labels_visible;
+    apply_layout(nav);
+    for (size_t i = 0; i < st->count; i++)
+        style_item(st, i, (int32_t)i == st->selected);
 }
 
 void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb) {

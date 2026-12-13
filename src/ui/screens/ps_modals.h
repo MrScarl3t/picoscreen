@@ -17,7 +17,6 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx);
-void ps_modal_confirm(lv_obj_t *parent, const char *title, const char *message, const char *action);
 void ps_modal_print(lv_obj_t *parent, const char *filename);
 void ps_toast(lv_obj_t *parent, const char *text);
 

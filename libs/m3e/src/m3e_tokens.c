@@ -8,9 +8,7 @@
 #include "m3e/m3e_tokens.h"
 
 #include "m3e_color.h"
-#include "m3e_hct.h"
-
-#include <math.h>
+#include "m3e_palette.h"
 
 static uint32_t s_colors[M3E_ROLE_COUNT];
 static lv_style_t s_bg[M3E_ROLE_COUNT];
@@ -21,70 +19,10 @@ static lv_style_t s_shape[M3E_SHAPE_COUNT];
 static uint32_t s_seed;
 static m3e_mode_t s_mode;
 static bool s_style_ready;
-
-static double tone_mix(double base, double chroma, double hue) {
-    return (double)m3e__hct_from(base, chroma, hue);
-}
+static int8_t s_compact = -1; /* -1 auto, 0 forced normal, 1 forced compact */
 
 static void build_palette(void) {
-    double h = 0.0, c = 0.0;
-    m3e__hct_seed(s_seed, &h, &c);
-    if (c < 4.0)
-        h = 230.0;
-    double cp = fmin(fmax(c, 24.0), 64.0);
-    double cs = fmin(fmax(c * 0.40, 10.0), 28.0);
-    double ct = fmin(fmax(c * 0.70, 14.0), 52.0);
-    double cn = fmin(fmax(c * 0.08, 0.0), 4.0);
-    const double ce = 70.0, cw = 60.0, csucc = 44.0;
-    const double he = 25.0, hw = 70.0, hsucc = 145.0;
-    bool dark = s_mode == M3E_MODE_DARK;
-    double t_primary = dark ? 80.0 : 40.0;
-    double t_container = dark ? 30.0 : 90.0;
-    double t_on_container = dark ? 90.0 : 10.0;
-
-    s_colors[M3E_ROLE_PRIMARY] = tone_mix(t_primary, dark ? cp * 0.70 : cp, h);
-    s_colors[M3E_ROLE_ON_PRIMARY] = m3e__best_on(s_colors[M3E_ROLE_PRIMARY]);
-    s_colors[M3E_ROLE_PRIMARY_CONTAINER] = tone_mix(t_container, dark ? cp * 0.50 : cp * 0.55, h);
-    s_colors[M3E_ROLE_ON_PRIMARY_CONTAINER] = tone_mix(t_on_container, dark ? 0.0 : cp * 0.18, h);
-
-    s_colors[M3E_ROLE_SECONDARY] = tone_mix(t_primary, dark ? cs * 0.80 : cs, h);
-    s_colors[M3E_ROLE_ON_SECONDARY] = m3e__best_on(s_colors[M3E_ROLE_SECONDARY]);
-    s_colors[M3E_ROLE_SECONDARY_CONTAINER] = tone_mix(t_container, cs * 0.50, h);
-    s_colors[M3E_ROLE_ON_SECONDARY_CONTAINER] = tone_mix(t_on_container, cs * 0.20, h);
-
-    s_colors[M3E_ROLE_TERTIARY] = tone_mix(t_primary, dark ? ct * 0.70 : ct, h + 60.0);
-    s_colors[M3E_ROLE_ON_TERTIARY] = m3e__best_on(s_colors[M3E_ROLE_TERTIARY]);
-    s_colors[M3E_ROLE_TERTIARY_CONTAINER] = tone_mix(t_container, ct * 0.50, h + 60.0);
-    s_colors[M3E_ROLE_ON_TERTIARY_CONTAINER] = tone_mix(t_on_container, ct * 0.20, h + 60.0);
-
-    s_colors[M3E_ROLE_SURFACE] = tone_mix(dark ? 6.0 : 98.0, cn, h);
-    s_colors[M3E_ROLE_SURFACE_LOW] = tone_mix(dark ? 9.0 : 96.0, cn, h);
-    s_colors[M3E_ROLE_SURFACE_CONTAINER] = tone_mix(dark ? 12.0 : 94.0, cn, h);
-    s_colors[M3E_ROLE_SURFACE_CONTAINER_HIGH] = tone_mix(dark ? 17.0 : 90.0, cn, h);
-    s_colors[M3E_ROLE_ON_SURFACE] = tone_mix(dark ? 90.0 : 10.0, cn, h);
-    s_colors[M3E_ROLE_ON_SURFACE_VARIANT] = tone_mix(dark ? 80.0 : 30.0, cn, h);
-    s_colors[M3E_ROLE_OUTLINE] = tone_mix(dark ? 60.0 : 50.0, cn, h);
-    s_colors[M3E_ROLE_OUTLINE_VARIANT] = tone_mix(dark ? 30.0 : 80.0, cn, h);
-
-    s_colors[M3E_ROLE_ERROR] = tone_mix(t_primary, dark ? ce * 0.70 : ce, he);
-    s_colors[M3E_ROLE_ON_ERROR] = m3e__best_on(s_colors[M3E_ROLE_ERROR]);
-    s_colors[M3E_ROLE_ERROR_CONTAINER] = tone_mix(t_container, ce * 0.40, he);
-    s_colors[M3E_ROLE_ON_ERROR_CONTAINER] = tone_mix(t_on_container, ce * 0.15, he);
-
-    s_colors[M3E_ROLE_WARNING] = tone_mix(t_primary, dark ? cw * 0.70 : cw, hw);
-    s_colors[M3E_ROLE_ON_WARNING] = m3e__best_on(s_colors[M3E_ROLE_WARNING]);
-    s_colors[M3E_ROLE_SUCCESS] = tone_mix(dark ? 80.0 : 38.0, csucc, hsucc);
-    s_colors[M3E_ROLE_ON_SUCCESS] = m3e__best_on(s_colors[M3E_ROLE_SUCCESS]);
-
-    s_colors[M3E_ROLE_SHADOW] = 0x000000;
-    s_colors[M3E_ROLE_SCRIM] = 0x000000;
-
-    s_colors[M3E_ROLE_ON_SURFACE] =
-        m3e__ensure_contrast(s_colors[M3E_ROLE_ON_SURFACE], s_colors[M3E_ROLE_SURFACE], 4.5);
-    s_colors[M3E_ROLE_ON_SURFACE_VARIANT] = m3e__ensure_contrast(
-        s_colors[M3E_ROLE_ON_SURFACE_VARIANT], s_colors[M3E_ROLE_SURFACE], 4.5);
-    s_colors[M3E_ROLE_OUTLINE] =
-        m3e__ensure_contrast(s_colors[M3E_ROLE_OUTLINE], s_colors[M3E_ROLE_SURFACE], 3.0);
+    m3e__palette_build(s_seed, s_mode == M3E_MODE_DARK, s_colors);
 }
 
 static void init_styles(void) {
@@ -105,8 +43,9 @@ static void init_styles(void) {
         lv_style_set_border_color(&s_outline[i], lv_color_hex(0x000000));
         lv_style_set_radius(&s_outline[i], 12);
     }
-    const lv_font_t *fonts[M3E_TEXT_COUNT] = {&lv_font_montserrat_14, &lv_font_montserrat_16,
-                                              &lv_font_montserrat_20, &lv_font_montserrat_28};
+    const lv_font_t *fonts[M3E_TEXT_COUNT] = {
+        &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_20,
+        &lv_font_montserrat_28, &lv_font_montserrat_10, &lv_font_montserrat_12};
     for (int i = 0; i < M3E_TEXT_COUNT; i++) {
         lv_style_init(&s_text[i]);
         lv_style_set_text_font(&s_text[i], fonts[i]);
@@ -218,6 +157,27 @@ int32_t m3e_space(int32_t units) {
     if (v < INT32_MIN)
         v = INT32_MIN;
     return (int32_t)v;
+}
+
+bool m3e_tokens_compact(void) {
+    if (s_compact >= 0)
+        return s_compact == 1;
+    lv_display_t *disp = lv_display_get_default();
+    if (!disp)
+        return false;
+    return lv_display_get_vertical_resolution(disp) < 400;
+}
+
+void m3e_tokens_set_compact(bool compact) {
+    s_compact = compact ? 1 : 0;
+}
+
+int32_t m3e_shape_card_radius(void) {
+    return m3e_tokens_compact() ? 12 : 16;
+}
+
+int32_t m3e_shape_modal_radius(void) {
+    return m3e_tokens_compact() ? 18 : 22;
 }
 
 void m3e_style_apply_bg(lv_obj_t *obj, m3e_role_t role) {

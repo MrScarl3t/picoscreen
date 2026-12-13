@@ -29,9 +29,21 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 ## Binding rules
 
 - Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.
-- Prefer subject/observer updates over rebuilding objects.
-- Keep bounded models and free hidden-screen resources.
-- Command controls emit typed intents; they never send network requests.
+  Text uses `m3e_label_create` with `M3E_TEXT_MICRO`/`CAPTION`/`LABEL`/`BODY`/
+  `TITLE`; do not hardcode fonts in screens.
+- Prefer subject/observer updates over rebuilding objects. Bind values such as
+  temperatures, progress, layer/ETA, fan and light percentages through
+  `ps_subj_*`; never poll the model from a draw callback.
+- Keep bounded models and free hidden-screen resources. The Home graph reads the
+  persistent `ps_ui_temp_history()` once per second; do not rebuild history on
+  screen changes.
+- Command controls emit typed intents via `ps_ui_intent_submit`; they never send
+  network requests. A control that cannot work in the current state must be
+  visibly disabled with a reason, never a fake-success toast.
+- Compose screens from the split modules (`ps_home_graph`, `ps_home_library`,
+  `ps_print_files`/`ps_print_active`, `ps_console_tune`/`ps_console_calibrate`/
+  `ps_console_keyboard`, `ps_system_pages`, `ps_modals_actions`) to respect the
+  300-line rule instead of growing one screen file.
 
 ## Public header contract (5 lines)
 
@@ -50,8 +62,13 @@ Related: module or catalog entry.
 - Registry is the only list source; no duplicated switch tables.
 - No raw styles/colors in `src/ui/screens/`.
 - 48 px touch targets and 4 px spacing grid.
-- All breakpoints: `tiny` (<=360 wide), `compact` (480x320, 532x300),
-  `landscape` (800x480), `portrait` (480x800), `square` (720x720), and `large`
-  (1024x600). Compact uses the bottom navigation bar and a dense tile row.
+- Breakpoints follow the reference: `compact` only when width <= 480 and
+  height <= 320 (112 px quick/library cards, 44 px icon-only rail, 2x4 tiles);
+  `tiny` when `min(w,h) <= 360` (hide nav labels, icon-only quick row);
+  `short-landscape` when `w > h`, `h <= 480`, `w <= 640` (28% top row);
+  otherwise landscape/portrait/square use the 74 px rail with 24 px icons and
+  optional 10 px labels. 532x300 is landscape+tiny, not compact.
+- E-STOP is always a full-width red block with the power glyph and visible
+  `E-STOP` label; it is never reduced to an unlabeled round icon.
 - Snapshot or device evidence exists before visual acceptance.
 - File <= 300 lines where practical; warnings clean.

@@ -17,62 +17,51 @@ static const ps_material_preset PRESETS[] = {
     {"TPU", 230.0f, 50.0f},
 };
 
+static const char *const KIND_NAMES[PS_INTENT__COUNT] = {
+    [PS_INTENT_NONE] = "none",
+    [PS_INTENT_HOME] = "home",
+    [PS_INTENT_JOG] = "jog",
+    [PS_INTENT_MOTORS_OFF] = "motors-off",
+    [PS_INTENT_EXTRUDE] = "extrude",
+    [PS_INTENT_SET_HEATER] = "set-heater",
+    [PS_INTENT_PREHEAT] = "preheat",
+    [PS_INTENT_COOLDOWN] = "cooldown",
+    [PS_INTENT_SET_FAN] = "set-fan",
+    [PS_INTENT_SET_LIGHT] = "set-light",
+    [PS_INTENT_PRINT_START] = "print-start",
+    [PS_INTENT_PRINT_PAUSE] = "print-pause",
+    [PS_INTENT_PRINT_RESUME] = "print-resume",
+    [PS_INTENT_PRINT_CANCEL] = "print-cancel",
+    [PS_INTENT_TUNE_SPEED] = "tune-speed",
+    [PS_INTENT_TUNE_FLOW] = "tune-flow",
+    [PS_INTENT_TUNE_ZOFFSET] = "tune-zoffset",
+    [PS_INTENT_ESTOP] = "estop",
+    [PS_INTENT_SET_SPOOL] = "set-spool",
+    [PS_INTENT_SELECT_TOOL] = "select-tool",
+    [PS_INTENT_BED_MESH_CALIBRATE] = "bed-mesh-calibrate",
+    [PS_INTENT_PID_CALIBRATE] = "pid-calibrate",
+    [PS_INTENT_MPC_CALIBRATE] = "mpc-calibrate",
+    [PS_INTENT_SAVE_CONFIG] = "save-config",
+    [PS_INTENT_POWER_TOGGLE] = "power-toggle",
+    [PS_INTENT_UPDATE_COMPONENT] = "update-component",
+    [PS_INTENT_QUEUE_ADD] = "queue-add",
+    [PS_INTENT_INPUT_SHAPER] = "input-shaper",
+    [PS_INTENT_PROBE_CALIBRATE] = "probe-calibrate",
+    [PS_INTENT_FIRMWARE_RESTART] = "firmware-restart",
+    [PS_INTENT_HOST_REBOOT] = "host-reboot",
+    [PS_INTENT_HOST_SHUTDOWN] = "host-shutdown",
+    [PS_INTENT_SPOOL_LOAD] = "spool-load",
+    [PS_INTENT_SPOOL_UNLOAD] = "spool-unload",
+    [PS_INTENT_EXCLUDE_OBJECT] = "exclude-object",
+    [PS_INTENT_SCREEN_LOCK] = "screen-lock",
+    [PS_INTENT_GCODE] = "gcode",
+};
+
 const char *ps_intent_kind_name(ps_intent_kind kind) {
-    switch (kind) {
-    case PS_INTENT_HOME:
-        return "home";
-    case PS_INTENT_JOG:
-        return "jog";
-    case PS_INTENT_MOTORS_OFF:
-        return "motors-off";
-    case PS_INTENT_EXTRUDE:
-        return "extrude";
-    case PS_INTENT_SET_HEATER:
-        return "set-heater";
-    case PS_INTENT_PREHEAT:
-        return "preheat";
-    case PS_INTENT_COOLDOWN:
-        return "cooldown";
-    case PS_INTENT_SET_FAN:
-        return "set-fan";
-    case PS_INTENT_SET_LIGHT:
-        return "set-light";
-    case PS_INTENT_PRINT_START:
-        return "print-start";
-    case PS_INTENT_PRINT_PAUSE:
-        return "print-pause";
-    case PS_INTENT_PRINT_RESUME:
-        return "print-resume";
-    case PS_INTENT_PRINT_CANCEL:
-        return "print-cancel";
-    case PS_INTENT_TUNE_SPEED:
-        return "tune-speed";
-    case PS_INTENT_TUNE_FLOW:
-        return "tune-flow";
-    case PS_INTENT_TUNE_ZOFFSET:
-        return "tune-zoffset";
-    case PS_INTENT_ESTOP:
-        return "estop";
-    case PS_INTENT_SET_SPOOL:
-        return "set-spool";
-    case PS_INTENT_SELECT_TOOL:
-        return "select-tool";
-    case PS_INTENT_BED_MESH_CALIBRATE:
-        return "bed-mesh-calibrate";
-    case PS_INTENT_PID_CALIBRATE:
-        return "pid-calibrate";
-    case PS_INTENT_MPC_CALIBRATE:
-        return "mpc-calibrate";
-    case PS_INTENT_SAVE_CONFIG:
-        return "save-config";
-    case PS_INTENT_POWER_TOGGLE:
-        return "power-toggle";
-    case PS_INTENT_UPDATE_COMPONENT:
-        return "update-component";
-    case PS_INTENT_NONE:
-    default:
+    if ((unsigned)kind >= PS_INTENT__COUNT || KIND_NAMES[kind] == NULL) {
         return "none";
     }
+    return KIND_NAMES[kind];
 }
 
 const char *ps_home_axes_name(ps_home_axes axes) {
@@ -199,14 +188,34 @@ ps_command_intent ps_intent_light(uint8_t index, uint8_t percent) {
     return intent;
 }
 
-ps_command_intent ps_intent_print_start(const char *filename) {
-    ps_command_intent intent = ps_intent_make(PS_INTENT_PRINT_START);
-    if (filename != NULL) {
-        int written = snprintf(intent.data.print_start.filename,
-                               sizeof(intent.data.print_start.filename), "%s", filename);
-        intent.data.print_start.truncated =
-            written < 0 || (size_t)written >= sizeof(intent.data.print_start.filename);
+ps_command_intent ps_intent_light_on(uint8_t index) {
+    return ps_intent_light(index, 100u);
+}
+
+ps_command_intent ps_intent_light_off(uint8_t index) {
+    return ps_intent_light(index, 0u);
+}
+
+static bool copy_bounded(char *out, size_t capacity, const char *text) {
+    if (text == NULL) {
+        return false;
     }
+    int written = snprintf(out, capacity, "%s", text);
+    return written >= 0 && (size_t)written < capacity;
+}
+
+ps_command_intent ps_intent_print_start(const char *filename) {
+    return ps_intent_print_start_ex(filename, false, false, false);
+}
+
+ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, bool level,
+                                           bool purge) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_PRINT_START);
+    intent.data.print_start.truncated = !copy_bounded(
+        intent.data.print_start.filename, sizeof(intent.data.print_start.filename), filename);
+    intent.data.print_start.bed_mesh = bed_mesh;
+    intent.data.print_start.level = level;
+    intent.data.print_start.purge = purge;
     return intent;
 }
 
@@ -290,6 +299,69 @@ ps_command_intent ps_intent_update_component(const char *name) {
     return intent;
 }
 
+ps_command_intent ps_intent_queue_add(const char *filename) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_QUEUE_ADD);
+    intent.data.print_start.truncated = !copy_bounded(
+        intent.data.print_start.filename, sizeof(intent.data.print_start.filename), filename);
+    return intent;
+}
+
+ps_command_intent ps_intent_input_shaper(char axis) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_INPUT_SHAPER);
+    intent.data.shaper.axis = axis;
+    return intent;
+}
+
+ps_command_intent ps_intent_probe_calibrate(void) {
+    return ps_intent_make(PS_INTENT_PROBE_CALIBRATE);
+}
+
+ps_command_intent ps_intent_firmware_restart(void) {
+    return ps_intent_make(PS_INTENT_FIRMWARE_RESTART);
+}
+
+ps_command_intent ps_intent_host_reboot(void) {
+    return ps_intent_make(PS_INTENT_HOST_REBOOT);
+}
+
+ps_command_intent ps_intent_host_shutdown(void) {
+    return ps_intent_make(PS_INTENT_HOST_SHUTDOWN);
+}
+
+ps_command_intent ps_intent_spool_load(uint32_t spool_id) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SPOOL_LOAD);
+    intent.data.spool.spool_id = spool_id;
+    intent.data.spool.load = true;
+    return intent;
+}
+
+ps_command_intent ps_intent_spool_unload(void) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SPOOL_UNLOAD);
+    intent.data.spool.load = false;
+    return intent;
+}
+
+ps_command_intent ps_intent_exclude_object(const char *name) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_EXCLUDE_OBJECT);
+    if (!copy_bounded(intent.data.exclude.name, sizeof(intent.data.exclude.name), name)) {
+        intent.data.exclude.name[0] = '\0';
+    }
+    return intent;
+}
+
+ps_command_intent ps_intent_screen_lock(bool locked) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SCREEN_LOCK);
+    intent.data.lock.locked = locked;
+    return intent;
+}
+
+ps_command_intent ps_intent_gcode(const char *text) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_GCODE);
+    intent.data.gcode.truncated =
+        !copy_bounded(intent.data.gcode.text, sizeof(intent.data.gcode.text), text);
+    return intent;
+}
+
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state) {
     if (intent == NULL) {
         return false;
@@ -305,7 +377,18 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     case PS_INTENT_SAVE_CONFIG:
     case PS_INTENT_POWER_TOGGLE:
     case PS_INTENT_UPDATE_COMPONENT:
+    case PS_INTENT_INPUT_SHAPER:
+    case PS_INTENT_PROBE_CALIBRATE:
+    case PS_INTENT_FIRMWARE_RESTART:
+    case PS_INTENT_HOST_REBOOT:
+    case PS_INTENT_HOST_SHUTDOWN:
+    case PS_INTENT_SPOOL_LOAD:
+    case PS_INTENT_SPOOL_UNLOAD:
+    case PS_INTENT_EXCLUDE_OBJECT:
         return true;
+    case PS_INTENT_QUEUE_ADD:
+    case PS_INTENT_SCREEN_LOCK:
+        return false;
     case PS_INTENT_MOTORS_OFF:
         return ps_print_state_is_active(state);
     case PS_INTENT_ESTOP:

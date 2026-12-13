@@ -70,6 +70,8 @@ typedef enum {
     M3E_TEXT_BODY,
     M3E_TEXT_TITLE,
     M3E_TEXT_HEADLINE,
+    M3E_TEXT_MICRO,   /* 10 px: gridline ticks, tiny captions */
+    M3E_TEXT_CAPTION, /* 12 px: compact captions and modal headers */
     M3E_TEXT_COUNT
 } m3e_text_role_t;
 
@@ -98,6 +100,12 @@ const lv_style_t *m3e_text_style(m3e_text_role_t role);
 
 int32_t m3e_shape_radius(m3e_shape_t shape);
 int32_t m3e_space(int32_t units);
+
+/* Compact layout follows the active display; override it for tests/simulators. */
+bool m3e_tokens_compact(void);
+void m3e_tokens_set_compact(bool compact);
+int32_t m3e_shape_card_radius(void);
+int32_t m3e_shape_modal_radius(void);
 
 /* Convenience wrappers; add shared styles to an object. */
 void m3e_style_apply_bg(lv_obj_t *obj, m3e_role_t role);

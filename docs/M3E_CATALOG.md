@@ -1,6 +1,6 @@
 # M3E Catalog (Material 3 Expressive)
 
-Status: **implemented in M2a**. `libs/m3e` is standalone: LVGL 9.6 only, with no
+Status: **implemented in M2b** (reference-parity palette and compact metrics). `libs/m3e` is standalone: LVGL 9.6 only, with no
 Klipper/Moonraker/filesystem/network dependency. It ships an SDL2 `gallery`
 preview and a headless RGB565 -> PNG dumper.
 
@@ -19,18 +19,21 @@ are forced OFF so the application never depends on SDL2.
 
 | Module | Scope | Public API surface |
 | --- | --- | --- |
-| `m3e_tokens` | HCT seed -> 30 dark/light tonal roles, WCAG contrast checks, shape radii `0/4/8/12/16/20/28/full`, 4 px spacing grid, single live-retheme `lv_style_t` table | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_label_create()` |
+| `m3e_tokens` | Seed -> dark/light tonal roles through the reference HSL tone curve (`m3e_palette`), WCAG contrast checks, text roles (`MICRO` 10 px, `CAPTION` 12 px, `LABEL`, `BODY`, `TITLE`, `HEADLINE`), shape radii `0/4/8/12/16/20/28/full`, compact card/modal radii (12/18 vs 16/22), 4 px spacing grid, single live-retheme `lv_style_t` table | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_tokens_set_compact()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_shape_card_radius()`, `m3e_shape_modal_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_label_create()` |
 | `m3e_motion` | Spatial (underdamped) and Effects (critically damped) spring solvers as `lv_anim_path_cb_t`; `off`/`essential`/`expressive` policies; wobble | `m3e_motion_set_mode()`, `m3e_motion_mode()`, `m3e_motion_path(M3E_SPRING_SPATIAL|M3E_SPRING_EFFECTS)`, `m3e_motion_duration()`, `m3e_motion_wobble_start()/stop()` |
 | `m3e_button` | Filled, Tonal, Outlined, Text, Danger/E-Stop variants; button groups; split button; hold-to-wobble | `m3e_button_create(parent,label,variant)`, `m3e_button_set_label()`, `m3e_button_set_checked()/get_checked()`, `m3e_button_group_create()/add()`, `m3e_split_button_create()`, `m3e_hold_button_create()`, `m3e_hold_button_set_cb()` |
 | `m3e_card` | Standard, Elevated, Outlined surfaces with header/body/footer slots | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
-| `m3e_nav` | Adaptive navigation rail/bar (max 6 items), selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
+| `m3e_nav` | Adaptive rail/bar (max 6 items), icon-first compact rail with optional 10 px labels, selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_compact(nav,labels_visible)`, `m3e_nav_set_icon_only()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
 | `m3e_progress` | Circular ring and linear bar with bounded percentages | `m3e_ring_create()`, `m3e_ring_set_value()/value()`, `m3e_ring_bind_value()`, `m3e_bar_create()`, `m3e_bar_set_value()/value()` |
-| `m3e_modal` | Dialog shell, confirm dialog, toast, split temperature dialog with keypad | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
+| `m3e_modal` | Dialog shell with header/28 px close and compact spacing, confirm dialog, toast; legacy keypad temperature dialog kept for the standalone gallery | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
 | `m3e_inputs` | Slider, stepper, chip bar, compact keyboard | `m3e_slider_create()`, `m3e_slider_set_value()/get_value()`, `m3e_stepper_create()`, `m3e_stepper_set_value()/set_step()`, `m3e_chip_bar_create()/add()`, `m3e_keyboard_create()` |
-| `m3e_viz` | 30-point rolling temperature graph, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
+| `m3e_viz` | 128-point rolling temperature graph with dashed grid lines and right-side labels (fixed 20-230 C by default, optional range/auto), palette or exact-RGB series, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_graph_add_series()`, `m3e_graph_add_series_rgb()`, `m3e_temp_graph_set_range()`, `m3e_temp_graph_set_auto()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
 
 ## Rules
 
+- Palette matches `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`:
+  `hexToHsl` + chroma-clamped HSL tones (seed `#3B82F6` -> `#0f1115` surface,
+  `#9fbeef` primary dark), not a generic HCT seed.
 - All components use global `lv_style_t` role tokens from `m3e_tokens`; no raw
   `lv_obj_set_style_*` colour/layout duplication in app screens.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
@@ -55,5 +58,5 @@ cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
 "$HOME/.cache/picoscreen-m3e-build/m3e_dump" docs/reference/visual-diff/gallery
 ```
 
-Visual acceptance for M2a is component-level only. HTML-reference vs LVGL
-side-by-side comparison is required per screen in M2b.
+Visual acceptance for M2b compares LVGL RGB565 renders against the HTML
+reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.

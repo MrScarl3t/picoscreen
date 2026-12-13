@@ -31,23 +31,23 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(card, m3e_space(4), 0);
     lv_obj_set_style_pad_row(card, m3e_space(2), 0);
-    /* Outline first: the shared outline style also carries a radius, and the
-     * card shape must win so every surface keeps the 16 px M3 Expressive corner. */
+    /* Every surface carries a 1 px outline-variant hairline and a 16 px
+     * (compact 12 px) M3 Expressive corner. The shape style is applied last so
+     * the outline style's own radius never wins. */
     if (variant == M3E_CARD_OUTLINED) {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE);
-        m3e_style_apply_outline(card, M3E_ROLE_OUTLINE);
     } else if (variant == M3E_CARD_ELEVATED) {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE_CONTAINER_HIGH);
-        m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
         lv_obj_set_style_shadow_width(card, 12, 0);
         lv_obj_set_style_shadow_opa(card, LV_OPA_20, 0);
         lv_obj_set_style_shadow_offset_y(card, 2, 0);
         lv_obj_set_style_shadow_color(card, m3e_color(M3E_ROLE_SHADOW), 0);
     } else {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE_CONTAINER);
-        m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
     }
-    m3e_style_apply_shape(card, M3E_SHAPE_LG);
+    m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
+    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card, m3e_shape_card_radius(), 0);
     slot_create(card, LV_SIZE_CONTENT, false);
     slot_create(card, LV_SIZE_CONTENT, true);
     slot_create(card, LV_SIZE_CONTENT, false);

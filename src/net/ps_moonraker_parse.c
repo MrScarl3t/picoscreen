@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 #include "net/ps_json.h"
 
@@ -235,6 +236,16 @@ ps_err_t ps_parse_mcu_info(char *json, size_t length, ps_server_info *server) {
 }
 
 static uint32_t capability_for(const char *name) {
+    if (strncmp(name, "gcode_macro ", 12) == 0) {
+        const char *macro = name + 12;
+        if (strcasecmp(macro, "PURGE_LINE") == 0) {
+            return PS_CAP_PURGE_LINE;
+        }
+        if (strcasecmp(macro, "LOAD_FILAMENT") == 0 || strcasecmp(macro, "UNLOAD_FILAMENT") == 0) {
+            return PS_CAP_FILAMENT_MACROS;
+        }
+        return 0;
+    }
     if (strcmp(name, "extruder") == 0 || strncmp(name, "extruder", 8) == 0) {
         return PS_CAP_EXTRUDER;
     }

@@ -37,8 +37,13 @@ filesystem, or network knowledge.
   the DISCONNECTED/CONNECTING/DISCOVERING/SUBSCRIBING/LIVE/BACKOFF state machine
   with capped 500 ms-10 s backoff, re-discovery, re-subscribe, keepalive, and
   2 s staleness detection. `ps_cmd` encodes validated intents into
-  `printer.gcode.script`, `printer.print.*`, and `printer.emergency_stop`
-  JSON-RPC params with strict JSON escaping. The session accepts at most one
+  `printer.gcode.script`, `printer.print.*`, `printer.emergency_stop`,
+  `server.job_queue.post_job`, `machine.reboot|shutdown`,
+  `machine.update.client`, and `machine.device_power.device` JSON-RPC params
+  with strict JSON escaping. Print start can prepend `G28`,
+  `BED_MESH_CALIBRATE`, and `PURGE_LINE`; spool load/unload uses
+  `SET_ACTIVE_SPOOL` plus `LOAD_FILAMENT`/`UNLOAD_FILAMENT`, gated on detected
+  `gcode_macro` capabilities. The session accepts at most one
   in-flight mutating request (bounded two-entry queue), and a disconnect or
   timeout before the ACK surfaces `PS_ERR_UNCERTAIN` without resending.
 - `src/probe`: sanitized read-only CLI. URL comes from argv or
@@ -59,8 +64,25 @@ filesystem, or network knowledge.
   queue. It never touches UI objects.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
   typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
-  shell (rail/bar + E-STOP), screen switching, and theme retheming; screens live
-  in `src/ui/screens/` and compose only `m3e_*` primitives.
+  persistent 128-sample temperature history, shell (rail/bar + E-STOP), screen
+  switching, and theme retheming; screens live in `src/ui/screens/` and compose
+  only `m3e_*` primitives. The shell uses a 74 px rail (44 px when both
+  dimensions are <= 480x320) with icon-first items and labels only when
+  `min(w,h) > 360 px`; the E-STOP stays a full-width red labelled block.
+- Home is composed from `ps_home`, `ps_home_tiles`, `ps_home_graph`, and
+  `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
+  second and selects exact reference series colours. Print splits into
+  `ps_print_files`, `ps_print_active`, and queue/history views. Console adds
+  `ps_console_tune`, `ps_console_calibrate`, and `ps_console_keyboard`; System
+  opens `ps_system_pages` sections (Printers, Network, Display & Theme, Safety &
+  UI, AFC/MMU, Host Health, Updates, About). Modal actions live in
+  `ps_modals_actions`.
+- UI intents cover heaters, preheat/cooldown, fans, light, motion, extrusion,
+  print start (with mesh/level/purge), queue add, pause/resume/cancel, speed,
+  flow, Z-offset, exclude object, calibrations (mesh, shaper, probe, PID, MPC),
+  firmware restart, host reboot/shutdown, device power, updates, spool
+  load/unload, raw gcode, and E-STOP. Screen lock is local UI state and is never
+  transmitted.
 - `src/layout` owns `layout.toml` (tile order/visibility/rotation), the bounded
   `hw_guard` AST parser/evaluator, and breakpoint resolution. Invalid guards and
   unknown widget ids fail closed.

@@ -168,7 +168,7 @@ static void test_filenames(void) {
     PS_CHECK(check_intent(ps_intent_print_start("sub\\benchy.gcode")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("bad\tname.gcode")) == PS_ERR_INVALID);
-    PS_CHECK(check_intent(ps_intent_print_start("a\"b.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(check_intent(ps_intent_print_start("a\"b.gcode")) == PS_ERR_INVALID);
     memset(name, 'a', sizeof(name) - 1);
     name[sizeof(name) - 1] = '\0';
     PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_INVALID);
@@ -348,7 +348,7 @@ static void test_tier_encoding(void) {
     ps_command_intent intent;
     setup();
     expect_text(ps_intent_set_spool(3), PS_CMD_GCODE_SCRIPT,
-                "{\"script\":\"SET_ACTIVE_SPOOL ID=3\"}");
+                "{\"script\":\"SET_ACTIVE_SPOOL SPOOL_ID=3\"}");
     expect_text(ps_intent_select_tool(1), PS_CMD_GCODE_SCRIPT, "{\"script\":\"T1\"}");
     expect_text(ps_intent_bed_mesh_calibrate(), PS_CMD_GCODE_SCRIPT,
                 "{\"script\":\"BED_MESH_CALIBRATE\"}");
@@ -368,6 +368,101 @@ static void test_tier_encoding(void) {
     PS_CHECK(strcmp(ps_intent_kind_name(PS_INTENT_UPDATE_COMPONENT), "update-component") == 0);
 }
 
+static void test_extended_intents(void) {
+    ps_command_intent intent;
+    setup();
+    PS_CHECK(check_intent(ps_intent_queue_add("part.gcode")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_gcode("M105")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_input_shaper('X')) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_input_shaper('X');
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_probe_calibrate()) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_probe_calibrate();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_firmware_restart()) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_firmware_restart();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_host_reboot();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_host_shutdown();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_spool_load(0);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_spool_unload();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_screen_lock(true)) == PS_ERR_UNSUPPORTED);
+
+    PS_CHECK(check_intent(ps_intent_input_shaper('Z')) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_gcode("")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_gcode("M105\n")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_exclude_object("")) == PS_ERR_INVALID);
+    snap.state = PS_PRINT_PRINTING;
+    PS_CHECK(check_intent(ps_intent_exclude_object("benchy.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_exclude_object("benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("part.gcode")) == PS_OK);
+    intent = ps_intent_host_reboot();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_gcode("M105")) == PS_OK);
+
+    setup();
+    caps.flags = PS_CAP_VIRTUAL_SDCARD;
+    PS_CHECK(check_intent(ps_intent_queue_add("part.gcode")) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_input_shaper('X')) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_probe_calibrate()) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_spool_load(0)) == PS_ERR_UNSUPPORTED);
+    intent = ps_intent_print_start_ex("part.gcode", true, false, false);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
+    intent = ps_intent_print_start_ex("part.gcode", false, true, false);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
+    caps.flags |= PS_CAP_GCODE_MOVE;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_print_start_ex("part.gcode", false, false, true);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
+}
+
+static void test_extended_encoding(void) {
+    setup();
+    expect_text(ps_intent_queue_add("part.gcode"), PS_CMD_QUEUE_ADD,
+                "{\"filenames\":[\"part.gcode\"]}");
+    expect_text(ps_intent_gcode("M105"), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M105\"}");
+    expect_text(ps_intent_input_shaper('X'), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SHAPER_CALIBRATE AXIS=X\"}");
+    expect_text(ps_intent_input_shaper('\0'), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SHAPER_CALIBRATE\"}");
+    expect_text(ps_intent_probe_calibrate(), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"PROBE_CALIBRATE\"}");
+    expect_text(ps_intent_firmware_restart(), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"FIRMWARE_RESTART\"}");
+    expect_text(ps_intent_host_reboot(), PS_CMD_MACHINE_REBOOT, "{}");
+    expect_text(ps_intent_host_shutdown(), PS_CMD_MACHINE_SHUTDOWN, "{}");
+    expect_text(ps_intent_spool_load(3), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SET_ACTIVE_SPOOL SPOOL_ID=3\\nLOAD_FILAMENT\"}");
+    expect_text(ps_intent_spool_load(0), PS_CMD_GCODE_SCRIPT, "{\"script\":\"LOAD_FILAMENT\"}");
+    expect_text(ps_intent_spool_unload(), PS_CMD_GCODE_SCRIPT, "{\"script\":\"UNLOAD_FILAMENT\"}");
+    expect_text(ps_intent_exclude_object("benchy.gcode"), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"EXCLUDE_OBJECT NAME=\\\"benchy.gcode\\\"\"}");
+    expect_text(ps_intent_print_start_ex("a.gcode", true, true, false), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"G28\\nBED_MESH_CALIBRATE\\nSDCARD_PRINT_FILE "
+                "FILENAME=\\\"a.gcode\\\"\"}");
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_QUEUE_ADD), "server.job_queue.post_job") == 0);
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_MACHINE_REBOOT), "machine.reboot") == 0);
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_MACHINE_SHUTDOWN), "machine.shutdown") == 0);
+    PS_CHECK(strcmp(ps_intent_kind_name(PS_INTENT_GCODE), "gcode") == 0);
+}
+
 int main(void) {
     test_valid_kinds();
     test_session_and_freshness();
@@ -380,5 +475,7 @@ int main(void) {
     test_encoding();
     test_tier_intents();
     test_tier_encoding();
+    test_extended_intents();
+    test_extended_encoding();
     return ps_test_report("intent");
 }

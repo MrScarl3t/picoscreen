@@ -157,6 +157,11 @@ void ps_ui_dense(lv_obj_t *obj) {
     }
 }
 
+void ps_ui_text_font(lv_obj_t *obj, const lv_font_t *font) {
+    if (obj && font)
+        lv_obj_set_style_text_font(obj, font, 0);
+}
+
 void ps_ui_button_fit(lv_obj_t *button) {
     if (!button)
         return;

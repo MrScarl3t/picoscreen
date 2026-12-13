@@ -37,6 +37,14 @@
 #define PS_UI_THUMB_MAX 160
 #define PS_UI_FILAMENT_TYPE_MAX 24
 #define PS_UI_HISTORY_STATUS_MAX 24
+#define PS_UI_TEMP_HISTORY_MAX 128
+
+typedef struct ps_temp_sample {
+    int64_t at_ms;
+    float hotend_c;
+    float bed_c;
+    float chamber_c;
+} ps_temp_sample_t;
 
 typedef struct ps_ui_file {
     char name[PS_FILENAME_MAX];
@@ -112,6 +120,8 @@ typedef struct ps_ui_model {
     bool link_stale;
     uint64_t generation;
     bool control_enabled;
+    uint32_t update_pending;
+    int32_t host_pressure;
 
 #if PS_TIER_ID >= 3
     ps_spools spools;
