@@ -27,7 +27,6 @@ static void apply_variant(lv_obj_t *btn, m3e_button_variant_t variant) {
     case M3E_BUTTON_OUTLINED:
         bg = M3E_ROLE_SURFACE;
         fg = M3E_ROLE_PRIMARY;
-        m3e_style_apply_outline(btn, M3E_ROLE_PRIMARY);
         break;
     case M3E_BUTTON_TEXT:
         bg = M3E_ROLE_SURFACE;
@@ -50,6 +49,9 @@ static void apply_variant(lv_obj_t *btn, m3e_button_variant_t variant) {
             lv_obj_set_style_text_color(label, lv_color_hex(0xFFFFFF), 0);
     } else if (variant != M3E_BUTTON_TEXT) {
         m3e_style_apply_bg(btn, bg);
+    }
+    if (variant == M3E_BUTTON_OUTLINED) {
+        m3e_style_apply_outline(btn, M3E_ROLE_PRIMARY);
     }
     m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
     lv_obj_set_style_text_color(btn, m3e_color(fg), 0);

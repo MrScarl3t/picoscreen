@@ -262,6 +262,112 @@ static void test_encoding(void) {
     PS_CHECK(ps_intent_preset_index("nope") == -1);
 }
 
+static void test_tier_intents(void) {
+    ps_command_intent intent;
+    setup();
+    context.firmware = PS_FIRMWARE_KALICO;
+    PS_CHECK(check_intent(ps_intent_set_spool(3)) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_set_spool(3);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_select_tool(1)) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_select_tool(1);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_bed_mesh_calibrate()) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_bed_mesh_calibrate();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 210.0f)) ==
+             PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 210.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_mpc_calibrate(PS_HEATER_BED, 100.0f)) ==
+             PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_mpc_calibrate(PS_HEATER_BED, 100.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_save_config()) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_save_config();
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_power_toggle("printer_psu", true, false)) ==
+             PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_power_toggle("printer_psu", true, false);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_update_component("klipper")) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_update_component("klipper");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+
+    context.firmware = PS_FIRMWARE_KLIPPER;
+    PS_CHECK(check_intent(ps_intent_mpc_calibrate(PS_HEATER_BED, 100.0f)) == PS_ERR_UNSUPPORTED);
+    context.firmware = PS_FIRMWARE_KALICO;
+
+    PS_CHECK(check_intent(ps_intent_set_spool(0)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_select_tool(8)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_CHAMBER, 40.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 0.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_BED, 121.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_power_toggle("", true, false)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_update_component("")) == PS_ERR_INVALID);
+    {
+        char overlong[PS_NAME_MAX + 8];
+        memset(overlong, 'a', sizeof(overlong) - 1);
+        overlong[sizeof(overlong) - 1] = '\0';
+        PS_CHECK(check_intent(ps_intent_power_toggle(overlong, true, false)) == PS_ERR_INVALID);
+        PS_CHECK(check_intent(ps_intent_update_component(overlong)) == PS_ERR_INVALID);
+    }
+
+    snap.state = PS_PRINT_PRINTING;
+    PS_CHECK(check_intent(ps_intent_set_spool(3)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_select_tool(1)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_bed_mesh_calibrate()) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 210.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_save_config()) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_update_component("klipper")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_power_toggle("printer_psu", false, false)) == PS_ERR_INVALID);
+    intent = ps_intent_power_toggle("printer_psu", false, true);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+
+    setup();
+    caps.flags = 0;
+    PS_CHECK(check_intent(ps_intent_set_spool(3)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_select_tool(1)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_bed_mesh_calibrate()) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_power_toggle("printer_psu", true, false)) ==
+             PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_update_component("klipper")) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_save_config()) == PS_ERR_CONFIRM_REQUIRED);
+}
+
+static void test_tier_encoding(void) {
+    ps_command_intent intent;
+    setup();
+    expect_text(ps_intent_set_spool(3), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"SET_ACTIVE_SPOOL ID=3\"}");
+    expect_text(ps_intent_select_tool(1), PS_CMD_GCODE_SCRIPT, "{\"script\":\"T1\"}");
+    expect_text(ps_intent_bed_mesh_calibrate(), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"BED_MESH_CALIBRATE\"}");
+    expect_text(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 210.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"PID_CALIBRATE HEATER=extruder TARGET=210.0\"}");
+    expect_text(ps_intent_mpc_calibrate(PS_HEATER_BED, 100.0f), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"MPC_CALIBRATE HEATER=heater_bed TARGET=100.0\"}");
+    expect_text(ps_intent_save_config(), PS_CMD_GCODE_SCRIPT, "{\"script\":\"SAVE_CONFIG\"}");
+    expect_text(ps_intent_power_toggle("printer_psu", true, false), PS_CMD_DEVICE_POWER,
+                "{\"device\":\"printer_psu\",\"action\":\"on\"}");
+    expect_text(ps_intent_power_toggle("lights", false, false), PS_CMD_DEVICE_POWER,
+                "{\"device\":\"lights\",\"action\":\"off\"}");
+    intent = ps_intent_update_component("klipper");
+    expect_text(intent, PS_CMD_UPDATE_CLIENT, "{\"name\":\"klipper\"}");
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_UPDATE_CLIENT), "machine.update.client") == 0);
+    PS_CHECK(strcmp(ps_cmd_method_name(PS_CMD_DEVICE_POWER), "machine.device_power.device") == 0);
+    PS_CHECK(strcmp(ps_intent_kind_name(PS_INTENT_UPDATE_COMPONENT), "update-component") == 0);
+}
+
 int main(void) {
     test_valid_kinds();
     test_session_and_freshness();
@@ -272,5 +378,7 @@ int main(void) {
     test_confirmation();
     test_print_state();
     test_encoding();
+    test_tier_intents();
+    test_tier_encoding();
     return ps_test_report("intent");
 }

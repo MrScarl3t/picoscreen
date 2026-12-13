@@ -1,7 +1,8 @@
 # PicoScreen Architecture
 
-Status: M6a implemented (universal fbdev/evdev/backlight platform layer, production
-`picoscreen` runtime, and 5-tier host benchmarks). Keep this file current at every
+Status: M6b implemented (Tier 3-5 Spools/MMU, Calibrate, Updates/Power, and
+Diagnostics modules, universal fbdev/evdev/backlight runtime, and 5-tier host
+benchmarks). Keep this file current at every
 milestone.
 
 ## Module graph

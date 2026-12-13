@@ -45,5 +45,11 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_print(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx);
+#if PS_TIER_ID >= 3
+lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx);
+#endif
+
+/* Selects the Console tab used when the screen is next built (simulator). */
+void ps_console_show_tab(int32_t index);
 
 #endif /* PS_UI_H */

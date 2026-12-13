@@ -9,6 +9,7 @@
 
 #include <errno.h>
 #include <poll.h>
+#include <string.h>
 #include <unistd.h>
 
 #include "app/ps_app_sync.h"
@@ -29,6 +30,18 @@ static int poll_timeout(uint32_t idle_ms) {
 
 static int files_timeout(const ps_app *app, int timeout, int64_t now) {
     int64_t deadline = ps_app_files_deadline(&app->files);
+#if PS_TIER_ID >= 3
+    int64_t spools = ps_app_spools_deadline(&app->spools);
+    if (spools > 0 && (deadline <= 0 || spools < deadline)) {
+        deadline = spools;
+    }
+#endif
+#if PS_TIER_ID >= 4
+    int64_t updates = ps_app_updates_deadline(&app->updates);
+    if (updates > 0 && (deadline <= 0 || updates < deadline)) {
+        deadline = updates;
+    }
+#endif
     if (deadline > 0 && deadline - now < timeout) {
         return deadline > now ? (int)(deadline - now) : 0;
     }
@@ -37,6 +50,7 @@ static int files_timeout(const ps_app *app, int timeout, int64_t now) {
 
 static void sync_ui(ps_app *app) {
     bool ui_changed = false;
+    bool tier_changed = false;
     const ps_session_status *status = ps_session_status_get(&app->session);
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
@@ -45,7 +59,42 @@ static void sync_ui(ps_app *app) {
         ui_changed = true;
         (void)ps_app_files_reapply(&app->files, &app->model);
     }
+#if PS_TIER_ID >= 3
+    if (app->session_ready && ps_app_spools_step(&app->spools, live, now, &app->model.spools)) {
+        tier_changed = true;
+    }
+#endif
+#if PS_TIER_ID >= 4
+    if (app->session_ready &&
+        ps_app_updates_step(&app->updates, live, now, &app->model.updates, &app->model.power)) {
+        tier_changed = true;
+    }
+#endif
+#if PS_TIER_ID >= 5
+    if (now >= app->next_diag_ms) {
+        ps_diag_inputs inputs;
+        memset(&inputs, 0, sizeof(inputs));
+        inputs.flush_count = app->flushes;
+        inputs.elapsed_ms = (uint64_t)(now - app->started_ms);
+        if (status != NULL) {
+            inputs.ws_reconnects = status->reconnect_count;
+            inputs.ws_rtt_ms = status->last_rtt_ms;
+            inputs.ws_messages = (uint32_t)status->sequence;
+        }
+        ps_diag_sample(&app->diag, &inputs);
+        app->model.diag = app->diag;
+        app->next_diag_ms = now + 3000;
+        if (app->model.active_screen == 3) {
+            ps_ui_set_model(&app->model);
+            ps_ui_rebuild();
+            return;
+        }
+    }
+#endif
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
+        ps_ui_set_model(&app->model);
+        ps_ui_rebuild();
+    } else if (tier_changed) {
         ps_ui_set_model(&app->model);
         ps_ui_rebuild();
     } else if (ui_changed) {
@@ -57,7 +106,7 @@ static void sync_ui(ps_app *app) {
 ps_err_t ps_app_loop(ps_app *app) {
     bool running = true;
     while (running) {
-        struct pollfd fds[4];
+        struct pollfd fds[8];
         nfds_t count = 0;
         int32_t touch_index = -1;
         int32_t wake_index;
@@ -86,6 +135,20 @@ ps_err_t ps_app_loop(ps_app *app) {
             fds[count].events = ps_app_files_events(&app->files);
             count++;
         }
+#if PS_TIER_ID >= 3
+        if (ps_app_spools_fd(&app->spools) >= 0) {
+            fds[count].fd = ps_app_spools_fd(&app->spools);
+            fds[count].events = ps_app_spools_events(&app->spools);
+            count++;
+        }
+#endif
+#if PS_TIER_ID >= 4
+        if (ps_app_updates_fd(&app->updates) >= 0) {
+            fds[count].fd = ps_app_updates_fd(&app->updates);
+            fds[count].events = ps_app_updates_events(&app->updates);
+            count++;
+        }
+#endif
         fds[count].fd = app->wake_fds[0];
         fds[count].events = POLLIN;
         wake_index = (int32_t)count++;

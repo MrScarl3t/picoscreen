@@ -148,6 +148,12 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
     app->files.job.fd = -1;
+#if PS_TIER_ID >= 3
+    app->spools.job.fd = -1;
+#endif
+#if PS_TIER_ID >= 4
+    app->updates.job.fd = -1;
+#endif
     app->options = *options;
     app->bench = options->bench_seconds > 0;
     s_stop_requested = 0;
@@ -207,6 +213,16 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         ps_ui_intent_set_control(false);
     }
     ps_app_files_init(&app->files, options, !app->bench);
+#if PS_TIER_ID >= 3
+    ps_app_spools_init(&app->spools, options, !app->bench);
+#endif
+#if PS_TIER_ID >= 4
+    ps_app_updates_init(&app->updates, options, !app->bench);
+#endif
+#if PS_TIER_ID >= 5
+    ps_diag_init(&app->diag);
+    app->next_diag_ms = 0;
+#endif
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
     ps_ui_build(lv_screen_active(), &app->model);
@@ -223,6 +239,12 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 
 cleanup:
     ps_app_files_close(&app->files);
+#if PS_TIER_ID >= 3
+    ps_app_spools_close(&app->spools);
+#endif
+#if PS_TIER_ID >= 4
+    ps_app_updates_close(&app->updates);
+#endif
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
     }

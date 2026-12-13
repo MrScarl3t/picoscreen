@@ -47,7 +47,16 @@ typedef enum ps_intent_kind {
     PS_INTENT_TUNE_SPEED,
     PS_INTENT_TUNE_FLOW,
     PS_INTENT_TUNE_ZOFFSET,
-    PS_INTENT_ESTOP
+    PS_INTENT_ESTOP,
+    PS_INTENT_SET_SPOOL,
+    PS_INTENT_SELECT_TOOL,
+    PS_INTENT_BED_MESH_CALIBRATE,
+    PS_INTENT_PID_CALIBRATE,
+    PS_INTENT_MPC_CALIBRATE,
+    PS_INTENT_SAVE_CONFIG,
+    PS_INTENT_POWER_TOGGLE,
+    PS_INTENT_UPDATE_COMPONENT,
+    PS_INTENT__COUNT
 } ps_intent_kind;
 
 typedef enum ps_home_axes {
@@ -112,6 +121,27 @@ typedef struct ps_command_intent {
         struct {
             ps_estop_mode mode;
         } estop;
+        struct {
+            uint32_t spool_id;
+        } set_spool;
+        struct {
+            uint8_t tool;
+        } select_tool;
+        struct {
+            ps_heater_target target;
+            float target_c;
+        } calibrate;
+        struct {
+            char name[PS_NAME_MAX];
+        } save_config;
+        struct {
+            char device[PS_NAME_MAX];
+            bool on;
+            bool safe;
+        } power;
+        struct {
+            char name[PS_NAME_MAX];
+        } update;
     } data;
 } ps_command_intent;
 
@@ -144,6 +174,14 @@ ps_command_intent ps_intent_tune_speed(uint8_t percent);
 ps_command_intent ps_intent_tune_flow(uint8_t percent);
 ps_command_intent ps_intent_zoffset(float delta_mm);
 ps_command_intent ps_intent_estop(ps_estop_mode mode);
+ps_command_intent ps_intent_set_spool(uint32_t spool_id);
+ps_command_intent ps_intent_select_tool(uint8_t tool);
+ps_command_intent ps_intent_bed_mesh_calibrate(void);
+ps_command_intent ps_intent_pid_calibrate(ps_heater_target target, float target_c);
+ps_command_intent ps_intent_mpc_calibrate(ps_heater_target target, float target_c);
+ps_command_intent ps_intent_save_config(void);
+ps_command_intent ps_intent_power_toggle(const char *device, bool on, bool safe);
+ps_command_intent ps_intent_update_component(const char *name);
 
 /* True when the intent needs explicit confirmation before transmission. */
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state);
@@ -159,6 +197,7 @@ typedef struct ps_intent_context {
     const ps_capabilities *caps;
     int64_t now_ms;
     ps_intent_session session;
+    ps_firmware firmware;
 } ps_intent_context;
 
 typedef struct ps_intent_gate {

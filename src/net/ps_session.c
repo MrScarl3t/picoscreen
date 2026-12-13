@@ -138,6 +138,10 @@ static void drain(ps_session *session, int64_t now) {
                 return;
             }
         } else if (event.type == PS_WS_EVENT_PONG) {
+            if (session->awaiting_pong && session->last_ping_ms > 0) {
+                int64_t rtt = now - session->last_ping_ms;
+                session->status.last_rtt_ms = rtt > 0 ? (uint32_t)rtt : 0;
+            }
             session->awaiting_pong = false;
         } else if (event.type == PS_WS_EVENT_CLOSE) {
             uint16_t code = event.close_code == 0 ? 1000u : event.close_code;

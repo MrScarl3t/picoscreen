@@ -101,6 +101,25 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   endif()
 endif()
 
+set(PS_TIER_CORE_SOURCES)
+set(PS_TIER_NET_SOURCES)
+set(PS_TIER_UI_SOURCES)
+set(PS_TIER_APP_SOURCES)
+if(_ps_tier_id GREATER_EQUAL 3)
+  list(APPEND PS_TIER_CORE_SOURCES src/core/ps_spools.c)
+  list(APPEND PS_TIER_NET_SOURCES src/net/ps_spools_net.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
+endif()
+if(_ps_tier_id GREATER_EQUAL 4)
+  list(APPEND PS_TIER_CORE_SOURCES src/core/ps_updates.c)
+  list(APPEND PS_TIER_NET_SOURCES src/net/ps_updates_net.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_updates.c)
+endif()
+if(_ps_tier_id GREATER_EQUAL 5)
+  list(APPEND PS_TIER_CORE_SOURCES src/core/ps_diag.c)
+endif()
+
 add_library(ps_core STATIC
   src/core/ps_err.c
   src/core/ps_types.c
@@ -119,7 +138,8 @@ add_library(ps_core STATIC
   src/layout/ps_hw_guard.c
   src/layout/ps_breakpoint.c
   src/layout/ps_layout.c
-  src/layout/ps_layout_write.c)
+  src/layout/ps_layout_write.c
+  ${PS_TIER_CORE_SOURCES})
 target_include_directories(ps_core PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 
 add_library(ps_yyjson STATIC third_party/yyjson/yyjson.c)
@@ -149,7 +169,8 @@ add_library(ps_net STATIC
   src/net/ps_moonraker_parse.c
   src/net/ps_moonraker_query.c
   src/net/ps_files_net.c
-  src/net/ps_files_parse.c)
+  src/net/ps_files_parse.c
+  ${PS_TIER_NET_SOURCES})
 target_include_directories(ps_net PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
 
@@ -196,7 +217,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_console.c
   src/ui/screens/ps_system.c
-  src/ui/screens/ps_modals.c)
+  src/ui/screens/ps_modals.c
+  ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)
 
@@ -210,7 +232,8 @@ add_library(ps_app STATIC
   src/app/ps_app_cli.c
   src/app/ps_app_session.c
   src/app/ps_app_sync.c
-  sim/ps_mock.c)
+  sim/ps_mock.c
+  ${PS_TIER_APP_SOURCES})
 target_include_directories(ps_app PUBLIC ${PS_PUBLIC_INCLUDE_DIRS}
                                          "${CMAKE_CURRENT_SOURCE_DIR}/sim")
 target_link_libraries(ps_app PUBLIC ps_ui ps_net ps_platform m)
@@ -279,4 +302,14 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
+
+  add_executable(test_tiers tests/test_tiers.c tests/ps_test_util.c)
+  target_include_directories(test_tiers PRIVATE tests)
+  target_compile_definitions(test_tiers PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_tiers PRIVATE ps_net Threads::Threads m)
+  add_test(NAME tiers COMMAND test_tiers)
+  add_test(NAME tier_strip
+    COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check-tier-strip.sh"
+            "${CMAKE_BINARY_DIR}" "${_ps_tier_id}")
 endif()

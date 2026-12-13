@@ -46,7 +46,8 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
                     PS_CAP_GCODE_MOVE | PS_CAP_PRINT_STATS | PS_CAP_VIRTUAL_SDCARD;
     if (full_caps)
         m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_CAMERA | PS_CAP_EXCLUDE_OBJECT |
-                         PS_CAP_JOB_QUEUE | PS_CAP_HISTORY;
+                         PS_CAP_JOB_QUEUE | PS_CAP_HISTORY | PS_CAP_SPOOLMAN | PS_CAP_POWER |
+                         PS_CAP_UPDATE;
     m->modules = (1u << PS_MODULE_JOB_QUEUE) | (1u << PS_MODULE_HISTORY) |
                  (1u << PS_MODULE_CAMERA) | (1u << PS_MODULE_SPOOLMAN) |
                  (1u << PS_MODULE_TIMELAPSE) | (1u << PS_MODULE_MMU) | (1u << PS_MODULE_MESH) |
@@ -113,9 +114,90 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     }
 
     m->console_count = 3;
-    set_str(m->console[0], PS_UI_CONSOLE_WIDTH, "PicoScreen M2b UI connected to Moonraker (mock)");
+    set_str(m->console[0], PS_UI_CONSOLE_WIDTH, "PicoScreen M6b UI connected to Moonraker (mock)");
     set_str(m->console[1], PS_UI_CONSOLE_WIDTH, "Klipper state: Ready");
     set_str(m->console[2], PS_UI_CONSOLE_WIDTH, "echo: Last valid G-code: G28");
+
+#if PS_TIER_ID >= 3
+    m->spools.enabled = true;
+    m->spools.available = true;
+    m->spools.active_id = 1;
+    m->spools.spool_count = 4;
+    {
+        const char *names[] = {"Galaxy Black", "Ocean Blue", "Signal Green", "Solar Orange"};
+        const char *materials[] = {"PLA", "PETG", "ABS", "ASA"};
+        const uint32_t colors[] = {0x1C1C1E, 0x1E88E5, 0x43A047, 0xEF6C00};
+        const float grams[] = {742.0f, 388.0f, 905.0f, 156.0f};
+        const uint8_t pct[] = {74, 38, 90, 15};
+        for (uint8_t i = 0; i < m->spools.spool_count; i++) {
+            ps_spool *spool = &m->spools.spools[i];
+            spool->id = (uint32_t)(i + 1u);
+            set_str(spool->name, sizeof(spool->name), names[i]);
+            set_str(spool->material, sizeof(spool->material), materials[i]);
+            spool->color_rgb = colors[i];
+            spool->remaining_g = grams[i];
+            spool->remaining_pct = pct[i];
+            spool->active = i == 0;
+        }
+    }
+    m->spools.lane_count = 4;
+    for (uint8_t i = 0; i < m->spools.lane_count; i++) {
+        ps_tool_lane *lane = &m->spools.lanes[i];
+        lane->index = i;
+        lane->spool_id = (uint32_t)(i + 1u);
+        lane->present = true;
+        lane->remaining_pct = (uint8_t)(90u - i * 18u);
+        set_str(lane->material, sizeof(lane->material), i == 0 ? "PLA" : "PETG");
+        lane->color_rgb = 0x1E88E5u << (i % 3);
+    }
+#endif
+#if PS_TIER_ID >= 4
+    m->updates.enabled = true;
+    m->updates.available = true;
+    m->updates.count = 3;
+    {
+        const char *names[] = {"klipper", "moonraker", "system"};
+        const char *current[] = {"v0.12.0", "v0.9.1", "2026.11.2"};
+        const char *remote[] = {"v0.13.0", "v0.9.1", "2026.12.1"};
+        const ps_update_state states[] = {PS_UPDATE_AVAILABLE, PS_UPDATE_UP_TO_DATE,
+                                          PS_UPDATE_DIRTY};
+        for (uint8_t i = 0; i < m->updates.count; i++) {
+            ps_update_component *component = &m->updates.components[i];
+            set_str(component->name, sizeof(component->name), names[i]);
+            set_str(component->current, sizeof(component->current), current[i]);
+            set_str(component->remote, sizeof(component->remote), remote[i]);
+            component->state = states[i];
+            component->commits_behind = i == 0 ? 4u : 0u;
+        }
+    }
+    m->power.enabled = true;
+    m->power.available = true;
+    m->power.count = 4;
+    {
+        const char *devices[] = {"printer_psu", "lights", "chamber_fan", "aux_output"};
+        const bool on[] = {true, true, false, false};
+        for (uint8_t i = 0; i < m->power.count; i++) {
+            ps_power_device *device = &m->power.devices[i];
+            set_str(device->device, sizeof(device->device), devices[i]);
+            set_str(device->status, sizeof(device->status), on[i] ? "on" : "off");
+            device->on = on[i];
+            device->locked_while_printing = i == 0;
+        }
+    }
+#endif
+#if PS_TIER_ID >= 5
+    m->diag.rss_kib = 2304;
+    m->diag.hwm_kib = 2560;
+    m->diag.pss_kib = 2290;
+    m->diag.flush_count = 1234;
+    m->diag.elapsed_ms = 20000;
+    m->diag.ws_reconnects = 1;
+    m->diag.ws_rtt_ms = 12;
+    m->diag.ws_messages = 48;
+    m->diag.fps_x10 = 598;
+    m->diag.uptime_s = 20;
+    m->diag.proc_ok = true;
+#endif
 
     m->theme = M3E_MODE_DARK;
     m->seed = 0x3B82F6;

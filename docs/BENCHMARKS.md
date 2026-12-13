@@ -1,6 +1,6 @@
 # PicoScreen Benchmarks
 
-Status: M6a (universal Linux runtime). Reproduce with `scripts/bench-tiers.sh`.
+Status: M6b (Tier 3-5 modules and full five-tier verification). Reproduce with `scripts/bench-tiers.sh`.
 
 ## Method
 
@@ -21,16 +21,18 @@ Status: M6a (universal Linux runtime). Reproduce with `scripts/bench-tiers.sh`.
 
 | Tier | RSS KiB | HWM KiB | PSS KiB | Private dirty KiB | CPU % | Frames | Budget KiB | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| ultra-eco | 2056 | 2056 | 2052 | 2052 | 0.1 | 10 | 3584 | pass |
-| eco | 2080 | 2080 | 2076 | 2076 | 0.1 | 10 | 5120 | pass |
-| balanced | 2100 | 2100 | 2096 | 2096 | 0.1 | 10 | - | pass |
-| pro | 2124 | 2124 | 2120 | 2120 | 0.1 | 10 | - | pass |
-| full | 2124 | 2124 | 2120 | 2120 | 0.1 | 10 | - | pass |
+| ultra-eco | 2060 | 2060 | 2056 | 2056 | 0.0 | 10 | 3584 | pass |
+| eco | 2092 | 2092 | 2088 | 2088 | 0.1 | 10 | 5120 | pass |
+| balanced | 2144 | 2144 | 2140 | 2140 | 0.0 | 10 | 10239 | pass |
+| pro | 2236 | 2236 | 2232 | 2232 | 0.1 | 10 | - | pass |
+| full | 2248 | 2248 | 2244 | 2244 | 0.1 | 10 | - | pass |
 
-Both enforced roofs pass with margin: `ultra-eco` uses about 57% of 3.5 MiB and
-`eco` about 41% of 5 MiB. Tier differences are within run-to-run noise at idle;
-the dominant fixed costs are the LVGL heap, the UI model, and the 10% draw
-buffer (76.8 KiB at 800x480).
+All five tiers pass: `ultra-eco` uses about 57% of 3.5 MiB, `eco` about 41% of
+5 MiB, and `balanced` about 2.1 MiB, far below the 10 MiB roof and the roughly
+15 MiB footprint of HelixScreen and GrumpyScreen. Tier differences at idle are
+mostly compile-time cache budget: `pro` adds the update/power models and `full`
+adds the 2 MiB thumbnail cache and diagnostics struct. The dominant fixed costs
+remain the LVGL heap, UI model, and 10% draw buffer (76.8 KiB at 800x480).
 
 ## Cross-built stripped artifacts
 
@@ -39,16 +41,17 @@ image (verified with `readelf -d`).
 
 | ISA | Tier | Stripped bytes | text | data | bss |
 | --- | --- | ---: | ---: | ---: | ---: |
-| armv7 (musleabihf) | ultra-eco | 798816 | 797428 | 472 | 594124 |
-| armv7 (musleabihf) | eco | 805536 | 804144 | 472 | 896492 |
-| aarch64 (musl) | ultra-eco | 780424 | 778216 | 728 | 615492 |
-| aarch64 (musl) | eco | 787416 | 785208 | 728 | 914996 |
-| mipsel (musleabi) | ultra-eco | 1077748 | 1023692 | 484 | 594176 |
-| mipsel (musleabi) | eco | 1087444 | 1033004 | 484 | 896544 |
+| armv7 (musleabihf) | ultra-eco | 801080 | 799684 | 472 | 594124 |
+| armv7 (musleabihf) | full | 835352 | 833960 | 472 | 2717092 |
+| aarch64 (musl) | ultra-eco | 782400 | 780192 | 728 | 613516 |
+| aarch64 (musl) | full | 816680 | 814468 | 728 | 2735092 |
+| mipsel (musleabi) | ultra-eco | 1080660 | 1026536 | 484 | 594176 |
+| mipsel (musleabi) | full | 1127172 | 1071792 | 484 | 2717152 |
 
-`eco` carries larger `.bss` because its file, queue, and thumbnail caches are
-compile-time arrays sized by the tier budget; `ultra-eco` keeps the smallest
-history/file tables.
+`full` carries a much larger `.bss` because its 2 MiB thumbnail cache, spool,
+update, power, and diagnostics arrays are compile-time sized; `ultra-eco` keeps
+zero thumbnail slots and the smallest history/file tables. The bounded tier
+source lists keep Tier 3-5 objects out of `ultra-eco`/`eco` entirely.
 
 ## Notes
 

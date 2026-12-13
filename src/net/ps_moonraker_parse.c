@@ -125,6 +125,12 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
                 server->has_job_queue = true;
             } else if (strcmp(yyjson_get_str(component), "history") == 0) {
                 server->has_history = true;
+            } else if (strcmp(yyjson_get_str(component), "spoolman") == 0) {
+                server->has_spoolman = true;
+            } else if (strcmp(yyjson_get_str(component), "device_power") == 0) {
+                server->has_power = true;
+            } else if (strcmp(yyjson_get_str(component), "update_manager") == 0) {
+                server->has_update = true;
             }
         }
     }
@@ -281,5 +287,14 @@ void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server
     }
     if (server->has_history) {
         capabilities->flags |= PS_CAP_HISTORY;
+    }
+    if (server->has_spoolman) {
+        capabilities->flags |= PS_CAP_SPOOLMAN;
+    }
+    if (server->has_power) {
+        capabilities->flags |= PS_CAP_POWER;
+    }
+    if (server->has_update) {
+        capabilities->flags |= PS_CAP_UPDATE;
     }
 }

@@ -28,9 +28,12 @@
 #elif PS_TIER_ID == 3
 #define PS_THUMB_SLOTS 44u
 #define PS_THUMB_BUDGET_BYTES (512u * 1024u)
-#else
+#elif PS_TIER_ID == 4
 #define PS_THUMB_SLOTS 100u
 #define PS_THUMB_BUDGET_BYTES (1024u * 1024u)
+#else
+#define PS_THUMB_SLOTS 200u
+#define PS_THUMB_BUDGET_BYTES (2048u * 1024u)
 #endif
 
 typedef struct ps_thumb_view {

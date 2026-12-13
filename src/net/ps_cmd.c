@@ -174,6 +174,32 @@ static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilit
             return PS_OK;
         }
         return PS_ERR_INVALID;
+    case PS_INTENT_SET_SPOOL:
+        script_format(script, capacity, "SET_ACTIVE_SPOOL ID=%u",
+                      (unsigned)intent->data.set_spool.spool_id);
+        return PS_OK;
+    case PS_INTENT_SELECT_TOOL:
+        script_format(script, capacity, "T%u", (unsigned)intent->data.select_tool.tool);
+        return PS_OK;
+    case PS_INTENT_BED_MESH_CALIBRATE:
+        script_format(script, capacity, "BED_MESH_CALIBRATE");
+        return PS_OK;
+    case PS_INTENT_PID_CALIBRATE:
+    case PS_INTENT_MPC_CALIBRATE: {
+        const char *heater =
+            intent->data.calibrate.target == PS_HEATER_BED ? "heater_bed" : "extruder";
+        script_format(script, capacity, "%s HEATER=%s TARGET=%.1f",
+                      intent->kind == PS_INTENT_MPC_CALIBRATE ? "MPC_CALIBRATE" : "PID_CALIBRATE",
+                      heater, (double)intent->data.calibrate.target_c);
+        return PS_OK;
+    }
+    case PS_INTENT_SAVE_CONFIG:
+        script_format(script, capacity, "SAVE_CONFIG");
+        return PS_OK;
+    case PS_INTENT_POWER_TOGGLE:
+        script_format(script, capacity, "SET_PIN PIN=%s VALUE=%u", intent->data.power.device,
+                      intent->data.power.on ? 1u : 0u);
+        return PS_OK;
     default:
         return PS_ERR_INVALID;
     }
@@ -191,6 +217,10 @@ const char *ps_cmd_method_name(ps_cmd_method method) {
         return "printer.print.cancel";
     case PS_CMD_EMERGENCY_STOP:
         return "printer.emergency_stop";
+    case PS_CMD_UPDATE_CLIENT:
+        return "machine.update.client";
+    case PS_CMD_DEVICE_POWER:
+        return "machine.device_power.device";
     case PS_CMD_GCODE_SCRIPT:
     default:
         return "printer.gcode.script";
@@ -246,6 +276,20 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
         } else {
             return PS_ERR_INVALID;
         }
+        break;
+    case PS_INTENT_UPDATE_COMPONENT:
+        *method = PS_CMD_UPDATE_CLIENT;
+        writer_text(&out, "{\"name\":");
+        writer_json_string(&out, intent->data.update.name);
+        writer_text(&out, "}");
+        break;
+    case PS_INTENT_POWER_TOGGLE:
+        *method = PS_CMD_DEVICE_POWER;
+        writer_text(&out, "{\"device\":");
+        writer_json_string(&out, intent->data.power.device);
+        writer_text(&out, ",\"action\":");
+        writer_json_string(&out, intent->data.power.on ? "on" : "off");
+        writer_text(&out, "}");
         break;
     default:
         *method = PS_CMD_GCODE_SCRIPT;

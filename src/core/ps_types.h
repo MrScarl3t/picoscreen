@@ -70,7 +70,9 @@ enum ps_capability_flag {
     PS_CAP_FAN = 1u << 17,
     PS_CAP_LIGHT = 1u << 18,
     PS_CAP_JOB_QUEUE = 1u << 19,
-    PS_CAP_HISTORY = 1u << 20
+    PS_CAP_HISTORY = 1u << 20,
+    PS_CAP_POWER = 1u << 21,
+    PS_CAP_UPDATE = 1u << 22
 };
 
 typedef struct ps_capabilities {
@@ -93,6 +95,9 @@ typedef struct ps_server_info {
     bool has_failed_components;
     bool has_job_queue;
     bool has_history;
+    bool has_spoolman;
+    bool has_power;
+    bool has_update;
 } ps_server_info;
 
 typedef struct ps_snapshot {

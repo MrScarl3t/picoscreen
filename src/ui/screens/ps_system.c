@@ -11,6 +11,7 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
@@ -22,10 +23,10 @@ typedef struct sys_tile {
 } sys_tile;
 
 static sys_tile add_tile(lv_obj_t *grid, const char *caption, const char *value, const char *sub,
-                         int32_t width_pct, int32_t height_pct) {
+                         int32_t width_pct, int32_t height_px) {
     sys_tile t = {0};
     ps_card_parts card = ps_ui_card(grid, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_size(card.card, LV_PCT(width_pct), LV_PCT(height_pct));
+    lv_obj_set_size(card.card, LV_PCT(width_pct), height_px);
     ps_ui_card_fill(&card);
     ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
@@ -64,9 +65,76 @@ static void info_pressed(lv_event_t *e) {
     ps_toast(ps_ui_layer(), "Update and backup tools arrive after M4");
 }
 
+#if PS_TIER_ID >= 4
+static void update_pressed(lv_event_t *e) {
+    const char *name = (const char *)lv_event_get_user_data(e);
+    (void)ps_ui_intent_submit(ps_intent_update_component(name));
+}
+
+static void power_toggle_pressed(lv_event_t *e) {
+    const ps_power_device *device = (const ps_power_device *)lv_event_get_user_data(e);
+    (void)ps_ui_intent_submit(ps_intent_power_toggle(device->device, !device->on, false));
+}
+
+static void tier_panels(lv_obj_t *root, const ps_ui_ctx *ctx) {
+    const ps_ui_model *model = ctx->model;
+    ps_card_parts card = ps_ui_card(root, "Updates and Power", M3E_CARD_ELEVATED);
+    lv_obj_set_width(card.card, LV_PCT(100));
+    char summary[96];
+    snprintf(summary, sizeof(summary), "%u updates pending - %u power devices",
+             (unsigned)ps_updates_pending(&model->updates), (unsigned)model->power.count);
+    ps_ui_caption(card.body, summary, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *row = ps_ui_row(card.body);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    uint8_t shown = 0;
+    for (uint8_t i = 0; i < model->updates.count && shown < 4; i++) {
+        const ps_update_component *component = &model->updates.components[i];
+        if (component->state == PS_UPDATE_UP_TO_DATE) {
+            continue;
+        }
+        char label[72];
+        snprintf(label, sizeof(label), "%s: %s", component->name,
+                 ps_update_state_name(component->state));
+        lv_obj_t *button = m3e_button_create(row, label, M3E_BUTTON_TONAL);
+        lv_obj_set_height(button, 48);
+        lv_obj_add_event_cb(button, update_pressed, LV_EVENT_CLICKED, (void *)component->name);
+        shown++;
+    }
+    for (uint8_t i = 0; i < model->power.count && i < 4; i++) {
+        const ps_power_device *device = &model->power.devices[i];
+        char label[72];
+        snprintf(label, sizeof(label), "%s %s", device->device, device->on ? "On" : "Off");
+        lv_obj_t *button =
+            m3e_button_create(row, label, device->on ? M3E_BUTTON_TONAL : M3E_BUTTON_OUTLINED);
+        lv_obj_set_height(button, 48);
+        lv_obj_add_event_cb(button, power_toggle_pressed, LV_EVENT_CLICKED, (void *)device);
+    }
+}
+
+#if PS_TIER_ID >= 5
+static void diag_panel(lv_obj_t *root, const ps_ui_ctx *ctx) {
+    const ps_diag *diag = &ctx->model->diag;
+    ps_card_parts card = ps_ui_card(root, "Diagnostics", M3E_CARD_STANDARD);
+    lv_obj_set_width(card.card, LV_PCT(100));
+    char text[160];
+    snprintf(text, sizeof(text),
+             "RSS %u KiB  PSS %u KiB\nWS %u ms  reconnects %u\nFPS %u.%u  flush %u",
+             (unsigned)diag->rss_kib, (unsigned)diag->pss_kib, (unsigned)diag->ws_rtt_ms,
+             (unsigned)diag->ws_reconnects, (unsigned)(diag->fps_x10 / 10u),
+             (unsigned)(diag->fps_x10 % 10u), (unsigned)diag->flush_count);
+    lv_obj_t *label = ps_ui_label(card.body, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(label, LV_PCT(100));
+}
+#endif
+#endif
+
 lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(root, true);
+    lv_obj_set_scroll_dir(root, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
     ps_ui_pad(root, 0, m3e_space(2), 0);
 
     lv_obj_t *toolbar = ps_ui_row(root);
@@ -81,37 +149,45 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *grid = lv_obj_create(root);
     lv_obj_set_scrollable(grid, false);
     lv_obj_set_width(grid, LV_PCT(100));
-    lv_obj_set_flex_grow(grid, 1);
+    lv_obj_set_flex_grow(grid, 0);
     lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_transparent(grid);
     ps_ui_pad(grid, 0, m3e_space(2), m3e_space(2));
 
     bool wide = !(ctx->bp == PS_BP_PORTRAIT || ctx->bp == PS_BP_TINY);
     int32_t tw = wide ? 23 : 48;
+    int32_t th = wide ? 96 : 88;
+    lv_obj_set_height(grid, wide ? 200 : 376);
     bool dark = ctx->model->theme == M3E_MODE_DARK;
 
     sys_tile printers =
-        add_tile(grid, "Printers", ctx->model->snap.printer.host, "Moonraker", tw, 46);
+        add_tile(grid, "Printers", ctx->model->snap.printer.host, "Moonraker", tw, th);
     (void)printers;
-    sys_tile network = add_tile(grid, "Network", "Wi-Fi - Offline preview", "Simulated", tw, 46);
+    sys_tile network = add_tile(grid, "Network", "Wi-Fi - Offline preview", "Simulated", tw, th);
     (void)network;
     sys_tile theme =
-        add_tile(grid, "Display and Theme", dark ? "Dark" : "Light", "M3 palette - Rotate", tw, 46);
+        add_tile(grid, "Display and Theme", dark ? "Dark" : "Light", "M3 palette - Rotate", tw, th);
     lv_obj_add_event_cb(theme.card, theme_pressed, LV_EVENT_CLICKED, NULL);
-    sys_tile safety = add_tile(grid, "Safety and UI", "E-STOP always", "Safety - Recovery", tw, 46);
+    sys_tile safety = add_tile(grid, "Safety and UI", "E-STOP always", "Safety - Recovery", tw, th);
     (void)safety;
 
     char colors[32];
     snprintf(colors, sizeof(colors), "%u colors",
              (unsigned)(ctx->model->color_count > PS_UI_COLORS_MAX ? PS_UI_COLORS_MAX
                                                                    : ctx->model->color_count));
-    sys_tile mmu = add_tile(grid, "AFC / MMU", colors, "Direct (1:1)", tw, 46);
+    sys_tile mmu = add_tile(grid, "AFC / MMU", colors, "Direct (1:1)", tw, th);
     (void)mmu;
-    sys_tile health = add_tile(grid, "Host Health", "Good - 46 C", "Mock snapshot", tw, 46);
+    sys_tile health = add_tile(grid, "Host Health", "Good - 46 C", "Mock snapshot", tw, th);
     (void)health;
-    sys_tile updates = add_tile(grid, "Updates", "1 available", "Info - Backup", tw, 46);
+    sys_tile updates = add_tile(grid, "Updates", "1 available", "Info - Backup", tw, th);
     lv_obj_add_event_cb(updates.card, info_pressed, LV_EVENT_CLICKED, NULL);
-    sys_tile about = add_tile(grid, "About", "PicoScreen M2b", "eco - landscape", tw, 46);
+    sys_tile about = add_tile(grid, "About", "PicoScreen M6b", PS_TIER_NAME, tw, th);
     lv_obj_add_event_cb(about.card, rotation_pressed, LV_EVENT_CLICKED, NULL);
+#if PS_TIER_ID >= 4
+    tier_panels(root, ctx);
+#endif
+#if PS_TIER_ID >= 5
+    diag_panel(root, ctx);
+#endif
     return root;
 }

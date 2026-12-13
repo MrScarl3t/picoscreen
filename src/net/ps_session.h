@@ -68,6 +68,7 @@ typedef struct ps_session_status {
     bool klippy_ready;
     uint32_t backoff_ms;
     uint32_t reconnect_count;
+    uint32_t last_rtt_ms;
     uint32_t protocol_errors;
     int64_t last_message_monotonic_ms;
     int64_t last_status_monotonic_ms;

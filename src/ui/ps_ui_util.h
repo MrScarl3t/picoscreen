@@ -33,6 +33,9 @@ lv_obj_t *ps_ui_col(lv_obj_t *parent);
 void ps_ui_transparent(lv_obj_t *obj);
 void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap);
 
+/* Sets a minimum height without fixing the object's final size. */
+void ps_ui_min_height(lv_obj_t *obj, int32_t height);
+
 /* Card with a title and a body slot ready for content. */
 ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
 
@@ -67,6 +70,8 @@ void ps_ui_button_fit(lv_obj_t *button);
 
 /* Small filled circle in a token role colour (legend dot / colour swatch). */
 lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size);
+/* Circle filled with a spool filament RGB colour (0xRRGGBB, 0 = neutral outline). */
+lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size);
 void ps_ui_single_line(lv_obj_t *label);
 
 /* Pill chip label with token colours (no click behaviour). */

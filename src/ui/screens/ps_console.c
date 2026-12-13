@@ -15,12 +15,14 @@
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
 static lv_obj_t *s_panes[3];
 static lv_obj_t *s_terminal;
 static char s_terminal_buf[768];
+static int32_t s_initial_tab;
 
 static void tab_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
@@ -32,6 +34,10 @@ static void tab_selected(lv_event_t *e) {
         else
             lv_obj_set_hidden(s_panes[i], true);
     }
+}
+
+void ps_console_show_tab(int32_t index) {
+    s_initial_tab = index < 0 ? 0 : (index > 2 ? 2 : index);
 }
 
 static void console_deleted(lv_event_t *e) {
@@ -137,6 +143,33 @@ static lv_obj_t *tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     return pane;
 }
 
+#if PS_TIER_ID < 3
+static void calibrate_unavailable(lv_event_t *e) {
+    (void)e;
+    ps_toast(ps_ui_layer(), "Calibration controls arrive in the balanced tier");
+}
+#else
+static void mesh_pressed(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_bed_mesh_calibrate());
+}
+
+static void pid_pressed(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 210.0f));
+}
+
+static void mpc_pressed(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_mpc_calibrate(PS_HEATER_TOOLHEAD, 210.0f));
+}
+
+static void save_pressed(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_save_config());
+}
+#endif
+
 static lv_obj_t *calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = ps_ui_col(parent);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
@@ -154,14 +187,41 @@ static lv_obj_t *calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *row = ps_ui_row(pane);
     lv_obj_set_width(row, LV_PCT(100));
-    const char *actions[] = {"PID CALIBRATE", "PROBE", "INPUT SHAPER"};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = m3e_button_create(row, actions[i], M3E_BUTTON_OUTLINED);
-        lv_obj_set_flex_grow(btn, 1);
-        lv_obj_set_height(btn, 44);
-        if (!(ctx->guard.caps & PS_CAP_PROBE) && i != 0)
-            lv_obj_add_state(btn, LV_STATE_DISABLED);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    bool kalico = ctx->guard.firmware == PS_FIRMWARE_KALICO;
+    lv_obj_t *mesh_btn = m3e_button_create(row, "Mesh", M3E_BUTTON_FILLED);
+    lv_obj_set_flex_grow(mesh_btn, 1);
+    lv_obj_set_height(mesh_btn, 48);
+    lv_obj_t *pid_btn = m3e_button_create(row, "PID", M3E_BUTTON_OUTLINED);
+    lv_obj_set_flex_grow(pid_btn, 1);
+    lv_obj_set_height(pid_btn, 48);
+    lv_obj_t *save_btn = m3e_button_create(row, "Save Config", M3E_BUTTON_OUTLINED);
+    lv_obj_set_flex_grow(save_btn, 1);
+    lv_obj_set_height(save_btn, 48);
+#if PS_TIER_ID >= 3
+    lv_obj_add_event_cb(mesh_btn, mesh_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(pid_btn, pid_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(save_btn, save_pressed, LV_EVENT_CLICKED, NULL);
+    if (!(ctx->guard.caps & PS_CAP_BED_MESH))
+        lv_obj_add_state(mesh_btn, LV_STATE_DISABLED);
+    if (!(ctx->guard.caps & PS_CAP_EXTRUDER))
+        lv_obj_add_state(pid_btn, LV_STATE_DISABLED);
+    if (kalico) {
+        lv_obj_t *mpc_btn = m3e_button_create(row, "MPC", M3E_BUTTON_TONAL);
+        lv_obj_set_flex_grow(mpc_btn, 1);
+        lv_obj_set_height(mpc_btn, 48);
+        lv_obj_add_event_cb(mpc_btn, mpc_pressed, LV_EVENT_CLICKED, NULL);
+        if (!(ctx->guard.caps & PS_CAP_MPC))
+            lv_obj_add_state(mpc_btn, LV_STATE_DISABLED);
     }
+#else
+    (void)kalico;
+    lv_obj_add_event_cb(mesh_btn, calibrate_unavailable, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(pid_btn, calibrate_unavailable, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(save_btn, calibrate_unavailable, LV_EVENT_CLICKED, NULL);
+#endif
+    if (!(ctx->guard.caps & PS_CAP_PROBE))
+        lv_obj_add_state(mesh_btn, LV_STATE_DISABLED);
     return pane;
 }
 
@@ -179,8 +239,8 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(tabs, 0, 0, m3e_space(1));
     const char *tab_names[] = {"Terminal", "Tune", "Calibrate"};
     for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn =
-            m3e_button_create(tabs, tab_names[i], i == 0 ? M3E_BUTTON_FILLED : M3E_BUTTON_TEXT);
+        lv_obj_t *btn = m3e_button_create(tabs, tab_names[i],
+                                          i == s_initial_tab ? M3E_BUTTON_FILLED : M3E_BUTTON_TEXT);
         lv_obj_set_height(btn, 44);
         lv_obj_add_event_cb(btn, tab_selected, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
@@ -210,8 +270,9 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(s_panes[0], 1);
     lv_obj_set_flex_grow(s_panes[1], 1);
     lv_obj_set_flex_grow(s_panes[2], 1);
-    lv_obj_set_hidden(s_panes[1], true);
-    lv_obj_set_hidden(s_panes[2], true);
+    lv_obj_set_hidden(s_panes[0], s_initial_tab != 0);
+    lv_obj_set_hidden(s_panes[1], s_initial_tab != 1);
+    lv_obj_set_hidden(s_panes[2], s_initial_tab != 2);
     lv_obj_add_event_cb(root, console_deleted, LV_EVENT_DELETE, NULL);
     return root;
 }

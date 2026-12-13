@@ -38,6 +38,7 @@ static bool filename_ok(const char *name) {
 
 static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_capabilities *caps) {
     uint32_t need = 0;
+    ps_heater_target target = PS_HEATER_TOOLHEAD;
     switch (intent->kind) {
     case PS_INTENT_HOME:
     case PS_INTENT_JOG:
@@ -51,12 +52,27 @@ static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_cap
         need = PS_CAP_GCODE_MOVE | PS_CAP_EXTRUDER;
         break;
     case PS_INTENT_SET_HEATER:
-        if (intent->data.heater.target == PS_HEATER_BED) {
+        target = intent->data.heater.target;
+        if (target == PS_HEATER_BED) {
             need = PS_CAP_HEATER_BED;
-        } else if (intent->data.heater.target == PS_HEATER_CHAMBER) {
+        } else if (target == PS_HEATER_CHAMBER) {
             need = PS_CAP_CHAMBER;
         } else {
             need = PS_CAP_EXTRUDER;
+        }
+        break;
+    case PS_INTENT_PID_CALIBRATE:
+    case PS_INTENT_MPC_CALIBRATE:
+        target = intent->data.calibrate.target;
+        if (target == PS_HEATER_BED) {
+            need = PS_CAP_HEATER_BED;
+        } else if (target == PS_HEATER_CHAMBER) {
+            need = PS_CAP_CHAMBER;
+        } else {
+            need = PS_CAP_EXTRUDER;
+        }
+        if (intent->kind == PS_INTENT_MPC_CALIBRATE) {
+            need |= PS_CAP_MPC;
         }
         break;
     case PS_INTENT_PREHEAT:
@@ -77,6 +93,22 @@ static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_cap
     case PS_INTENT_PRINT_CANCEL:
         need = PS_CAP_VIRTUAL_SDCARD;
         break;
+    case PS_INTENT_SET_SPOOL:
+        need = PS_CAP_SPOOLMAN;
+        break;
+    case PS_INTENT_SELECT_TOOL:
+        need = PS_CAP_MMU;
+        break;
+    case PS_INTENT_BED_MESH_CALIBRATE:
+        need = PS_CAP_BED_MESH;
+        break;
+    case PS_INTENT_POWER_TOGGLE:
+        need = PS_CAP_POWER;
+        break;
+    case PS_INTENT_UPDATE_COMPONENT:
+        need = PS_CAP_UPDATE;
+        break;
+    case PS_INTENT_SAVE_CONFIG:
     case PS_INTENT_ESTOP:
     case PS_INTENT_NONE:
     default:
@@ -84,6 +116,13 @@ static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_cap
         break;
     }
     return need == 0 || caps_have(caps, need) ? PS_OK : PS_ERR_UNSUPPORTED;
+}
+
+static ps_err_t check_firmware(const ps_command_intent *intent, ps_firmware firmware) {
+    if (intent->kind == PS_INTENT_MPC_CALIBRATE && firmware != PS_FIRMWARE_KALICO) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    return PS_OK;
 }
 
 static ps_err_t check_motion(const ps_command_intent *intent, const ps_snapshot *snapshot) {
@@ -193,6 +232,30 @@ static ps_err_t check_levels(const ps_command_intent *intent) {
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
+    if (intent->kind == PS_INTENT_SET_SPOOL) {
+        return intent->data.set_spool.spool_id != 0 ? PS_OK : PS_ERR_INVALID;
+    }
+    if (intent->kind == PS_INTENT_SELECT_TOOL) {
+        return intent->data.select_tool.tool < 8u ? PS_OK : PS_ERR_INVALID;
+    }
+    if (intent->kind == PS_INTENT_PID_CALIBRATE || intent->kind == PS_INTENT_MPC_CALIBRATE) {
+        float limit;
+        float target = intent->data.calibrate.target_c;
+        if (intent->data.calibrate.target == PS_HEATER_TOOLHEAD) {
+            limit = PS_INTENT_MAX_TOOLHEAD_C;
+        } else if (intent->data.calibrate.target == PS_HEATER_BED) {
+            limit = PS_INTENT_MAX_BED_C;
+        } else {
+            return PS_ERR_INVALID;
+        }
+        return isfinite(target) && target > 0.0f && target <= limit ? PS_OK : PS_ERR_INVALID;
+    }
+    if (intent->kind == PS_INTENT_POWER_TOGGLE) {
+        return filename_ok(intent->data.power.device) ? PS_OK : PS_ERR_INVALID;
+    }
+    if (intent->kind == PS_INTENT_UPDATE_COMPONENT) {
+        return filename_ok(intent->data.update.name) ? PS_OK : PS_ERR_INVALID;
+    }
     return PS_OK;
 }
 
@@ -219,6 +282,16 @@ static ps_err_t check_print_state(const ps_command_intent *intent, const ps_snap
     case PS_INTENT_JOG:
     case PS_INTENT_EXTRUDE:
         return snapshot->state == PS_PRINT_PRINTING ? PS_ERR_INVALID : PS_OK;
+    case PS_INTENT_SET_SPOOL:
+    case PS_INTENT_SELECT_TOOL:
+    case PS_INTENT_BED_MESH_CALIBRATE:
+    case PS_INTENT_PID_CALIBRATE:
+    case PS_INTENT_MPC_CALIBRATE:
+    case PS_INTENT_SAVE_CONFIG:
+    case PS_INTENT_UPDATE_COMPONENT:
+        return active ? PS_ERR_INVALID : PS_OK;
+    case PS_INTENT_POWER_TOGGLE:
+        return active && !intent->data.power.safe ? PS_ERR_INVALID : PS_OK;
     case PS_INTENT_ESTOP:
         return PS_OK;
     default:
@@ -245,7 +318,7 @@ ps_err_t ps_intent_validate(const ps_command_intent *intent, const ps_intent_con
     ps_err_t error;
     bool emergency;
     if (intent == NULL || context == NULL || gate == NULL || intent->kind <= PS_INTENT_NONE ||
-        intent->kind > PS_INTENT_ESTOP) {
+        intent->kind >= PS_INTENT__COUNT) {
         return PS_ERR_INVALID;
     }
     if (context->session == PS_INTENT_OFFLINE) {
@@ -276,6 +349,8 @@ ps_err_t ps_intent_validate(const ps_command_intent *intent, const ps_intent_con
                    : PS_ERR_CONFIRM_REQUIRED;
     }
     error = check_capabilities(intent, context->caps);
+    if (error == PS_OK)
+        error = check_firmware(intent, context->firmware);
     if (error == PS_OK)
         error = check_motion(intent, context->snapshot);
     if (error == PS_OK)

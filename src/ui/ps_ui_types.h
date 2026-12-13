@@ -13,6 +13,17 @@
 
 #include "core/ps_types.h"
 #include "m3e/m3e_tokens.h"
+#include "ps_build_config.h"
+
+#if PS_TIER_ID >= 3
+#include "core/ps_spools.h"
+#endif
+#if PS_TIER_ID >= 4
+#include "core/ps_updates.h"
+#endif
+#if PS_TIER_ID >= 5
+#include "core/ps_diag.h"
+#endif
 
 #define PS_UI_FILES_MAX 16
 #define PS_UI_QUEUE_MAX 8
@@ -101,6 +112,17 @@ typedef struct ps_ui_model {
     bool link_stale;
     uint64_t generation;
     bool control_enabled;
+
+#if PS_TIER_ID >= 3
+    ps_spools spools;
+#endif
+#if PS_TIER_ID >= 4
+    ps_update_status updates;
+    ps_power_devices power;
+#endif
+#if PS_TIER_ID >= 5
+    ps_diag diag;
+#endif
 } ps_ui_model;
 
 #endif /* PS_UI_TYPES_H */

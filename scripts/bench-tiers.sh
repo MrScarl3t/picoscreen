@@ -45,6 +45,7 @@ for tier in "${TIERS[@]}"; do
     case "$tier" in
     ultra-eco) budget=3584 ;;
     eco) budget=5120 ;;
+    balanced) budget=10239 ;;
     *) budget=0 ;;
     esac
     rss_med=$(median "${rss[@]}")

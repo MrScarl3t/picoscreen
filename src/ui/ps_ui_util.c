@@ -51,6 +51,12 @@ void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap) {
     lv_obj_set_style_pad_column(obj, col_gap, 0);
 }
 
+void ps_ui_min_height(lv_obj_t *obj, int32_t height) {
+    if (!obj)
+        return;
+    lv_obj_set_style_min_height(obj, height, 0);
+}
+
 ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant) {
     ps_card_parts parts = {0};
     parts.card = m3e_card_create(parent, variant);
@@ -170,6 +176,20 @@ lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size) {
     lv_obj_set_style_border_width(dot, 0, 0);
     lv_obj_set_style_pad_all(dot, 0, 0);
     return dot;
+}
+
+lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size) {
+    lv_obj_t *swatch;
+    if (rgb == 0) {
+        return ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
+    }
+    swatch = ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
+    lv_obj_set_style_bg_color(
+        swatch, lv_color_make((uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb), 0);
+    lv_obj_set_style_border_width(swatch, 1, 0);
+    lv_obj_set_style_border_color(swatch, m3e_color(M3E_ROLE_OUTLINE), 0);
+    lv_obj_set_style_border_opa(swatch, LV_OPA_COVER, 0);
+    return swatch;
 }
 
 void ps_ui_input_style(lv_obj_t *textarea) {

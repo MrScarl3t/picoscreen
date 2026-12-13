@@ -85,9 +85,10 @@ static int run_snapshot(int argc, char **argv) {
     }
     bool light = strcmp(argv[4], "light") == 0;
     bool printing = false, temp_modal = false;
-    int screen = ps_sim_view_index(view, &printing, &temp_modal);
+    int32_t tab = 0;
+    int screen = ps_sim_view_index(view, &printing, &temp_modal, &tab);
     if (screen < 0) {
-        fprintf(stderr, "unknown view '%s'\n", view);
+        fprintf(stderr, "unknown or unavailable view '%s'\n", view);
         return 2;
     }
 
@@ -98,6 +99,7 @@ static int run_snapshot(int argc, char **argv) {
     s_model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     s_model.active_screen = screen;
     ps_ui_init();
+    ps_console_show_tab(tab);
     ps_ui_build(lv_screen_active(), &s_model);
     ps_ui_show_screen(screen);
     if (temp_modal)

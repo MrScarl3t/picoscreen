@@ -55,11 +55,31 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         uint32_t seed = model->seed;
         int32_t rotation = model->rotation;
         int32_t screen = model->active_screen;
+#if PS_TIER_ID >= 3
+        ps_spools spools = model->spools;
+#endif
+#if PS_TIER_ID >= 4
+        ps_update_status updates = model->updates;
+        ps_power_devices power = model->power;
+#endif
+#if PS_TIER_ID >= 5
+        ps_diag diag = model->diag;
+#endif
         memset(model, 0, sizeof(*model));
         model->theme = theme;
         model->seed = seed;
         model->rotation = rotation;
         model->active_screen = screen;
+#if PS_TIER_ID >= 3
+        model->spools = spools;
+#endif
+#if PS_TIER_ID >= 4
+        model->updates = updates;
+        model->power = power;
+#endif
+#if PS_TIER_ID >= 5
+        model->diag = diag;
+#endif
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;

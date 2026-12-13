@@ -48,6 +48,7 @@ static ps_err_t validate_intent(const ps_session *session, const ps_command_inte
     context.snapshot = &session->snapshot;
     context.caps = &session->capabilities;
     context.now_ms = now;
+    context.firmware = session->server.firmware;
     if (!session->control_enabled) {
         context.session = PS_INTENT_READ_ONLY;
     } else if (session->state == PS_SESSION_LIVE && session->status.connected &&

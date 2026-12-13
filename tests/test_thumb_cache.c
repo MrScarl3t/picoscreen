@@ -4,11 +4,11 @@
 #include "core/ps_thumb_cache.h"
 #include "ps_test_util.h"
 
+#if PS_THUMB_SLOTS > 0
+
 static bool read_binary(const char *name, uint8_t *buffer, size_t capacity, size_t *length) {
     return ps_fixture_read(name, (char *)buffer, capacity, length);
 }
-
-#if PS_THUMB_SLOTS > 0
 
 static void test_decode_and_cache(void) {
     uint8_t png[2048];

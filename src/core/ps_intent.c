@@ -53,6 +53,22 @@ const char *ps_intent_kind_name(ps_intent_kind kind) {
         return "tune-zoffset";
     case PS_INTENT_ESTOP:
         return "estop";
+    case PS_INTENT_SET_SPOOL:
+        return "set-spool";
+    case PS_INTENT_SELECT_TOOL:
+        return "select-tool";
+    case PS_INTENT_BED_MESH_CALIBRATE:
+        return "bed-mesh-calibrate";
+    case PS_INTENT_PID_CALIBRATE:
+        return "pid-calibrate";
+    case PS_INTENT_MPC_CALIBRATE:
+        return "mpc-calibrate";
+    case PS_INTENT_SAVE_CONFIG:
+        return "save-config";
+    case PS_INTENT_POWER_TOGGLE:
+        return "power-toggle";
+    case PS_INTENT_UPDATE_COMPONENT:
+        return "update-component";
     case PS_INTENT_NONE:
     default:
         return "none";
@@ -222,6 +238,58 @@ ps_command_intent ps_intent_estop(ps_estop_mode mode) {
     return intent;
 }
 
+ps_command_intent ps_intent_set_spool(uint32_t spool_id) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SET_SPOOL);
+    intent.data.set_spool.spool_id = spool_id;
+    return intent;
+}
+
+ps_command_intent ps_intent_select_tool(uint8_t tool) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SELECT_TOOL);
+    intent.data.select_tool.tool = tool;
+    return intent;
+}
+
+ps_command_intent ps_intent_bed_mesh_calibrate(void) {
+    return ps_intent_make(PS_INTENT_BED_MESH_CALIBRATE);
+}
+
+ps_command_intent ps_intent_pid_calibrate(ps_heater_target target, float target_c) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_PID_CALIBRATE);
+    intent.data.calibrate.target = target;
+    intent.data.calibrate.target_c = target_c;
+    return intent;
+}
+
+ps_command_intent ps_intent_mpc_calibrate(ps_heater_target target, float target_c) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_MPC_CALIBRATE);
+    intent.data.calibrate.target = target;
+    intent.data.calibrate.target_c = target_c;
+    return intent;
+}
+
+ps_command_intent ps_intent_save_config(void) {
+    return ps_intent_make(PS_INTENT_SAVE_CONFIG);
+}
+
+ps_command_intent ps_intent_power_toggle(const char *device, bool on, bool safe) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_POWER_TOGGLE);
+    if (device != NULL && strlen(device) < sizeof(intent.data.power.device)) {
+        snprintf(intent.data.power.device, sizeof(intent.data.power.device), "%s", device);
+    }
+    intent.data.power.on = on;
+    intent.data.power.safe = safe;
+    return intent;
+}
+
+ps_command_intent ps_intent_update_component(const char *name) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_UPDATE_COMPONENT);
+    if (name != NULL && strlen(name) < sizeof(intent.data.update.name)) {
+        snprintf(intent.data.update.name, sizeof(intent.data.update.name), "%s", name);
+    }
+    return intent;
+}
+
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state) {
     if (intent == NULL) {
         return false;
@@ -229,6 +297,14 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     switch (intent->kind) {
     case PS_INTENT_PRINT_START:
     case PS_INTENT_PRINT_CANCEL:
+    case PS_INTENT_SET_SPOOL:
+    case PS_INTENT_SELECT_TOOL:
+    case PS_INTENT_BED_MESH_CALIBRATE:
+    case PS_INTENT_PID_CALIBRATE:
+    case PS_INTENT_MPC_CALIBRATE:
+    case PS_INTENT_SAVE_CONFIG:
+    case PS_INTENT_POWER_TOGGLE:
+    case PS_INTENT_UPDATE_COMPONENT:
         return true;
     case PS_INTENT_MOTORS_OFF:
         return ps_print_state_is_active(state);
