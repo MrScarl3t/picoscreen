@@ -74,6 +74,13 @@ lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size);
 lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size);
 void ps_ui_single_line(lv_obj_t *label);
 
+/* Ellipsises to the available width so long names never clip mid-glyph. */
+void ps_ui_fit(lv_obj_t *label);
+
+/* Segmented pill row (30 px) with exactly one active chip; callback user_data is the index. */
+lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                        uint32_t active, lv_event_cb_t cb);
+
 /* Pill chip label with token colours (no click behaviour). */
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role);
 

@@ -87,6 +87,14 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_flex_grow(side, 0);
         lv_obj_set_flex_align(side, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
+        /* Rail sits one tonal step below the cards, like the reference surface-low. */
+        lv_obj_set_style_bg_color(side, m3e_color(M3E_ROLE_SURFACE_LOW), 0);
+        lv_obj_set_style_bg_opa(side, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(side, 1, 0);
+        lv_obj_set_style_border_side(side, LV_BORDER_SIDE_RIGHT, 0);
+        lv_obj_set_style_border_color(side, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
+        lv_obj_set_style_radius(side, m3e_shape_radius(M3E_SHAPE_LG), 0);
+        ps_ui_pad(side, m3e_space(1), m3e_space(1), 0);
 
         s_nav = m3e_nav_create(side, k_items, PS_SCREEN_COUNT);
         m3e_nav_set_adaptive(s_nav, false);

@@ -171,6 +171,11 @@ static void motion_home(lv_event_t *e) {
     (void)ps_ui_intent_submit(ps_intent_home((ps_home_axes)(uintptr_t)lv_event_get_user_data(e)));
 }
 
+static void motion_motors_off(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_motors_off());
+}
+
 static void motion_extrude(lv_event_t *e) {
     (void)ps_ui_intent_submit(
         ps_intent_extrude(0, (float)(intptr_t)lv_event_get_user_data(e), 5.0f));
@@ -198,6 +203,7 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     motion_button(home_row, "Y", motion_home, (uintptr_t)PS_HOME_Y);
     motion_button(home_row, "Z", motion_home, (uintptr_t)PS_HOME_Z);
     motion_button(home_row, "All", motion_home, (uintptr_t)PS_HOME_ALL);
+    motion_button(home_row, "Off", motion_motors_off, 0);
 
     lv_obj_t *jog_caption = ps_ui_caption(body, "JOG 10 MM", M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(jog_caption, LV_PCT(100));

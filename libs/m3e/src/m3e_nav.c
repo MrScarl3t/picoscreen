@@ -27,6 +27,8 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
     lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
     lv_obj_add_style(
         btn, m3e_bg_style(selected ? M3E_ROLE_SECONDARY_CONTAINER : M3E_ROLE_SURFACE_CONTAINER), 0);
+    /* Unselected rail items stay flat so only the active pill reads as a surface. */
+    lv_obj_set_style_bg_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     for (uint32_t c = 0; c < 2; c++) {
         lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
         if (!label)

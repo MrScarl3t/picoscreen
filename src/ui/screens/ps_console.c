@@ -21,6 +21,7 @@
 
 static lv_obj_t *s_panes[3];
 static lv_obj_t *s_terminal;
+static lv_obj_t *s_input;
 static char s_terminal_buf[768];
 static int32_t s_initial_tab;
 
@@ -46,14 +47,33 @@ static void console_deleted(lv_event_t *e) {
     s_panes[1] = NULL;
     s_panes[2] = NULL;
     s_terminal = NULL;
+    s_input = NULL;
     s_terminal_buf[0] = '\0';
 }
 
 static void macro_pressed(lv_event_t *e) {
-    char msg[80];
-    snprintf(msg, sizeof(msg), "Macro %s is read-only until M4",
-             (const char *)lv_event_get_user_data(e));
-    ps_toast(ps_ui_layer(), msg);
+    const char *name = (const char *)lv_event_get_user_data(e);
+    if (!s_input || !name)
+        return;
+    lv_textarea_set_text(s_input, name);
+}
+
+/* Real gcode_macro objects discovered from Moonraker, or a stable fallback set. */
+static int macro_names(const ps_ui_ctx *ctx, const char **out, int max) {
+    int found = 0;
+    uint16_t i;
+    for (i = 0; i < ctx->model->caps.object_count && found < max; i++) {
+        const char *name = ctx->model->caps.objects[i];
+        if (strncmp(name, "gcode_macro ", 12) != 0)
+            continue;
+        out[found++] = name + 12;
+    }
+    if (found > 0)
+        return found;
+    out[0] = "M105";
+    out[1] = "GET_POSITION";
+    out[2] = "STATUS";
+    return 3;
 }
 
 static void send_pressed(lv_event_t *e) {
@@ -104,42 +124,11 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_textarea_set_placeholder_text(input, "Send G-code (e.g. G28, M105)");
     lv_obj_set_flex_grow(input, 1);
     ps_ui_input_style(input);
+    s_input = input;
     lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_FILLED);
-    lv_obj_set_size(send, 88, 48);
+    lv_obj_set_size(send, 74, 40);
+    ps_ui_dense(send);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
-    return pane;
-}
-
-static void tune_value_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
-                           const char *fmt) {
-    lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_label(row, label, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    lv_obj_t *value =
-        ps_ui_chip(row, "", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
-    lv_label_bind_text(value, subject, fmt);
-}
-
-static lv_obj_t *tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *pane = ps_ui_col(parent);
-    lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(2), 0);
-
-    ps_card_parts speed = ps_ui_card(pane, "Speed and Flow", M3E_CARD_STANDARD);
-    lv_obj_set_width(speed.card, LV_PCT(100));
-    tune_value_row(speed.body, "Speed factor", ps_subj_speed, "%d%%");
-    tune_value_row(speed.body, "Flow rate", ps_subj_flow, "%d%%");
-
-    ps_card_parts pid = ps_ui_card(pane, "PID / MPC", M3E_CARD_STANDARD);
-    lv_obj_set_width(pid.card, LV_PCT(100));
-    char text[96];
-    snprintf(text, sizeof(text), "%s %d C / %d C - %s", ctx->model->pid_temp > 0 ? "PID" : "MPC",
-             ctx->model->pid_temp, ctx->model->pid_target,
-             ctx->guard.firmware == PS_FIRMWARE_KALICO ? "Kalico" : "Klipper");
-    lv_obj_t *label = ps_ui_label(pid.body, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
     return pane;
 }
 
@@ -235,37 +224,24 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     bool compact = ps_breakpoint_compact(ctx->bp);
-    lv_obj_t *tabs = ps_ui_row(top);
-    ps_ui_pad(tabs, 0, 0, m3e_space(1));
     const char *tab_names[] = {"Terminal", "Tune", "Calibrate"};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = m3e_button_create(tabs, tab_names[i],
-                                          i == s_initial_tab ? M3E_BUTTON_FILLED : M3E_BUTTON_TEXT);
-        lv_obj_set_height(btn, 44);
-        lv_obj_add_event_cb(btn, tab_selected, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-    }
-    lv_obj_t *fw = m3e_button_create(
-        top, ctx->guard.firmware == PS_FIRMWARE_KALICO ? "Kalico" : "Klipper", M3E_BUTTON_OUTLINED);
-    lv_obj_set_height(fw, compact ? 34 : 40);
-    if (compact)
-        ps_ui_dense(fw);
-    lv_obj_t *macros = m3e_button_create(top, "Macros", M3E_BUTTON_TONAL);
-    lv_obj_set_height(macros, compact ? 34 : 44);
-    if (compact)
-        ps_ui_dense(macros);
+    lv_obj_t *tabs = ps_ui_segment(top, tab_names, 3, s_initial_tab, tab_selected);
+    lv_obj_set_flex_grow(tabs, 1);
+    const char *fw_name = ps_firmware_name(ctx->model->firmware);
+    (void)ps_ui_chip(top, fw_name, M3E_ROLE_PRIMARY_CONTAINER, M3E_ROLE_ON_PRIMARY_CONTAINER);
 
     lv_obj_t *chips = m3e_chip_bar_create(root);
     lv_obj_set_width(chips, LV_PCT(100));
-    const char *chips_text[] = {"STATUS", "M105", "GET_POSITION", "QUERY_ENDSTOPS", "HELP"};
-    int chip_count = compact ? 3 : 5;
-    for (int i = 0; i < chip_count; i++) {
+    static const char *s_macros[6];
+    int macro_count = macro_names(ctx, s_macros, compact ? 4 : 6);
+    for (int i = 0; i < macro_count; i++) {
         lv_obj_t *chip =
-            m3e_chip_bar_add(chips, chips_text[i], false, macro_pressed, (void *)chips_text[i]);
+            m3e_chip_bar_add(chips, s_macros[i], false, macro_pressed, (void *)s_macros[i]);
         (void)chip;
     }
 
     s_panes[0] = terminal_pane(root, ctx);
-    s_panes[1] = tune_pane(root, ctx);
+    s_panes[1] = ps_console_tune_pane(root, ctx);
     s_panes[2] = calibrate_pane(root, ctx);
     lv_obj_set_flex_grow(s_panes[0], 1);
     lv_obj_set_flex_grow(s_panes[1], 1);

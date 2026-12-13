@@ -86,20 +86,19 @@ static void sync_ui(ps_app *app) {
         app->next_diag_ms = now + 3000;
         if (app->model.active_screen == 3) {
             ps_ui_set_model(&app->model);
-            ps_ui_rebuild();
+            ps_ui_refresh_screen();
             return;
         }
     }
 #endif
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
         ps_ui_set_model(&app->model);
-        ps_ui_rebuild();
+        ps_ui_refresh_screen();
     } else if (tier_changed) {
         ps_ui_set_model(&app->model);
-        ps_ui_rebuild();
+        ps_ui_refresh_screen();
     } else if (ui_changed) {
         ps_ui_set_model(&app->model);
-        ps_ui_apply();
     }
 }
 

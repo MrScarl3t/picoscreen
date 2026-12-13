@@ -19,13 +19,26 @@ static uint32_t expand_channel(uint32_t value, uint32_t length) {
     return value >> (8 - length);
 }
 
+static uint8_t s_r5[32];
+static uint8_t s_g6[64];
+static bool s_lut_ready;
+
+static void build_lut(void) {
+    uint32_t i;
+    for (i = 0; i < 32u; i++)
+        s_r5[i] = (uint8_t)((i * 255u + 15u) / 31u);
+    for (i = 0; i < 64u; i++)
+        s_g6[i] = (uint8_t)((i * 255u + 31u) / 63u);
+    s_lut_ready = true;
+}
+
 static uint32_t compose_rgb(const ps_fbdev *fb, uint16_t color) {
     uint32_t r5 = (color >> 11) & 0x1Fu;
     uint32_t g6 = (color >> 5) & 0x3Fu;
     uint32_t b5 = color & 0x1Fu;
-    uint32_t r8 = (r5 * 255u + 15u) / 31u;
-    uint32_t g8 = (g6 * 255u + 31u) / 63u;
-    uint32_t b8 = (b5 * 255u + 15u) / 31u;
+    uint32_t r8 = s_r5[r5];
+    uint32_t g8 = s_g6[g6];
+    uint32_t b8 = s_r5[b5];
     return (expand_channel(r8, fb->r_len) << fb->r_off) |
            (expand_channel(g8, fb->g_len) << fb->g_off) |
            (expand_channel(b8, fb->b_len) << fb->b_off);
@@ -90,12 +103,27 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
     if (x1 > x2 || y1 > y2) {
         return;
     }
+    if (!s_lut_ready)
+        build_lut();
     if (fb->rotation == 0 && fb->bpp == 16 && !fb->swap_rb) {
         for (y = y1; y <= y2; y++) {
             const uint16_t *source =
                 pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
             memcpy(fb->mem + (size_t)y * (size_t)fb->stride + (size_t)x1 * 2u, source,
                    (size_t)(x2 - x1 + 1) * sizeof(uint16_t));
+        }
+        return;
+    }
+    if (fb->rotation == 0 && fb->bpp == 32) {
+        /* Unrotated 32 bpp panel: no per-pixel mapping or bounds checks needed. */
+        for (y = y1; y <= y2; y++) {
+            const uint16_t *source =
+                pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
+            uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
+            for (x = x1; x <= x2; x++) {
+                uint32_t value = compose_rgb(fb, source[x - x1]);
+                memcpy(row + (size_t)x * 4u, &value, sizeof(value));
+            }
         }
         return;
     }

@@ -15,6 +15,14 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
+/* 0 = list, 1 = 2x2, 2 = 4x2; mirrors the reference density switcher. */
+static int32_t s_density = 1;
+
+static void density_pressed(lv_event_t *e) {
+    s_density = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_ui_refresh_screen();
+}
+
 static void spool_pressed(lv_event_t *e) {
     uint32_t id = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
     (void)ps_ui_intent_submit(ps_intent_set_spool(id));
@@ -153,7 +161,8 @@ static lv_obj_t *spool_list(lv_obj_t *parent, const ps_ui_model *model, bool com
     for (uint8_t i = 0; i < model->spools.spool_count; i++) {
         const ps_spool *spool = &model->spools.spools[i];
         ps_card_parts card = ps_ui_card(grid, NULL, M3E_CARD_STANDARD);
-        lv_obj_set_size(card.card, LV_PCT(48), compact ? 64 : 88);
+        int32_t width = s_density == 0 ? 100 : (s_density == 1 ? 48 : 31);
+        lv_obj_set_size(card.card, LV_PCT(width), compact ? 64 : 88);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                               LV_FLEX_ALIGN_START);
         lv_obj_t *row = ps_ui_row(card.body);
@@ -161,7 +170,8 @@ static lv_obj_t *spool_list(lv_obj_t *parent, const ps_ui_model *model, bool com
         ps_ui_color_swatch(row, spool->color_rgb, 22);
         char title[64];
         snprintf(title, sizeof(title), "%s", spool->name[0] ? spool->name : "Spool");
-        ps_ui_label(row, title, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_t *name = ps_ui_label(row, title, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        ps_ui_fit(name);
         char detail[64];
         uint32_t pct = 0;
         if (known_pct(spool->remaining_pct, &pct)) {
@@ -203,6 +213,10 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
 
     bool compact = ps_breakpoint_compact(ctx->bp);
+    const char *density_names[] = {"List", "2x2", "4x2"};
+    lv_obj_t *density = ps_ui_segment(root, density_names, 3, s_density, density_pressed);
+    lv_obj_set_width(density, LV_PCT(100));
+
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
     if (compact) {

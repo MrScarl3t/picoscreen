@@ -40,21 +40,16 @@ static void set_str(char *dst, size_t cap, const char *src) {
     dst[n] = '\0';
 }
 
-static void tab_pressed(lv_event_t *e) {
-    s_tab = (int)(intptr_t)lv_event_get_user_data(e);
-    ps_ui_rebuild();
-}
-
 static void view_pressed(lv_event_t *e) {
     (void)e;
     s_grid = !s_grid;
-    ps_ui_rebuild();
+    ps_ui_refresh_screen();
 }
 
 static void sort_pressed(lv_event_t *e) {
     (void)e;
     s_sort = (ps_file_sort)(((int)s_sort + 1) % 4);
-    ps_ui_rebuild();
+    ps_ui_refresh_screen();
 }
 
 static void search_apply(lv_event_t *e) {
@@ -65,7 +60,7 @@ static void search_apply(lv_event_t *e) {
         m3e_modal_close(s_search_modal);
         s_search_modal = NULL;
     }
-    ps_ui_rebuild();
+    ps_ui_refresh_screen();
 }
 
 static void search_clear(lv_event_t *e) {
@@ -75,7 +70,7 @@ static void search_clear(lv_event_t *e) {
         m3e_modal_close(s_search_modal);
         s_search_modal = NULL;
     }
-    ps_ui_rebuild();
+    ps_ui_refresh_screen();
 }
 
 static void search_close(lv_event_t *e) {
@@ -190,23 +185,37 @@ static lv_obj_t *file_grid(lv_obj_t *parent, const ps_file_entry *file) {
     return card.card;
 }
 
-static void tab_button(lv_obj_t *parent, const char *text, int tab) {
-    lv_obj_t *button =
-        m3e_button_create(parent, text, s_tab == tab ? M3E_BUTTON_FILLED : M3E_BUTTON_TEXT);
-    lv_obj_set_size(button, 78, 38);
-    ps_ui_dense(button);
-    lv_obj_add_event_cb(button, tab_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)tab);
+static int32_t s_tab_map[3];
+static uint32_t s_tab_map_count;
+
+static void tab_segment_pressed(lv_event_t *e) {
+    uint32_t index = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    if (index >= s_tab_map_count)
+        return;
+    s_tab = s_tab_map[index];
+    ps_ui_refresh_screen();
 }
 
 static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
-    lv_obj_t *tabs = ps_ui_row(parent);
-    lv_obj_set_width(tabs, LV_PCT(100));
-    ps_ui_pad(tabs, 0, 0, m3e_space(1));
-    tab_button(tabs, "Files", PS_TAB_FILES);
-    if (ps_ui_queue_available(m))
-        tab_button(tabs, "Queue", PS_TAB_QUEUE);
-    if (ps_ui_history_available(m))
-        tab_button(tabs, "History", PS_TAB_HISTORY);
+    const char *labels[3];
+    uint32_t active = 0;
+    s_tab_map_count = 0;
+    labels[s_tab_map_count] = "Files";
+    s_tab_map[s_tab_map_count++] = PS_TAB_FILES;
+    if (ps_ui_queue_available(m)) {
+        labels[s_tab_map_count] = "Queue";
+        s_tab_map[s_tab_map_count++] = PS_TAB_QUEUE;
+    }
+    if (ps_ui_history_available(m)) {
+        labels[s_tab_map_count] = "History";
+        s_tab_map[s_tab_map_count++] = PS_TAB_HISTORY;
+    }
+    for (uint32_t i = 0; i < s_tab_map_count; i++) {
+        if (s_tab_map[i] == s_tab)
+            active = i;
+    }
+    lv_obj_set_width(ps_ui_segment(parent, labels, s_tab_map_count, active, tab_segment_pressed),
+                     LV_PCT(100));
 }
 
 static void files_toolbar(lv_obj_t *parent) {

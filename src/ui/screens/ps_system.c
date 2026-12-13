@@ -33,11 +33,11 @@ static sys_tile add_tile(lv_obj_t *grid, const char *caption, const char *value,
                           LV_FLEX_ALIGN_START);
     t.card = card.card;
     t.caption = ps_ui_caption(card.body, caption, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_single_line(t.caption);
+    ps_ui_fit(t.caption);
     t.value = ps_ui_label(card.body, value, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    ps_ui_single_line(t.value);
+    ps_ui_fit(t.value);
     t.sub = ps_ui_label(card.body, sub, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_single_line(t.sub);
+    ps_ui_fit(t.sub);
     return t;
 }
 
@@ -156,32 +156,56 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     bool wide = !(ctx->bp == PS_BP_PORTRAIT || ctx->bp == PS_BP_TINY);
     int32_t tw = wide ? 23 : 48;
-    int32_t th = wide ? 96 : 88;
-    lv_obj_set_height(grid, wide ? 200 : 376);
+    int32_t th = wide ? 92 : 88;
+    lv_obj_set_height(grid, wide ? 192 : 376);
     bool dark = ctx->model->theme == M3E_MODE_DARK;
+    const ps_ui_model *m = ctx->model;
 
-    sys_tile printers =
-        add_tile(grid, "Printers", ctx->model->snap.printer.host, "Moonraker", tw, th);
+    sys_tile printers = add_tile(grid, "Printers", m->snap.printer.host, "Moonraker API", tw, th);
     (void)printers;
-    sys_tile network = add_tile(grid, "Network", "Wi-Fi - Offline preview", "Simulated", tw, th);
+
+    const char *link = "Offline";
+    if (m->link_state == PS_LINK_LIVE)
+        link = "Connected";
+    else if (m->link_state == PS_LINK_CONNECTING)
+        link = "Connecting";
+    else if (m->link_state == PS_LINK_STALE)
+        link = "Stale";
+    sys_tile network = add_tile(grid, "Network", link,
+                                m->link_stale ? "Data may be stale" : "Live telemetry", tw, th);
     (void)network;
+
     sys_tile theme =
-        add_tile(grid, "Display and Theme", dark ? "Dark" : "Light", "M3 palette - Rotate", tw, th);
+        add_tile(grid, "Display and Theme", dark ? "Dark" : "Light", "M3 Expressive", tw, th);
     lv_obj_add_event_cb(theme.card, theme_pressed, LV_EVENT_CLICKED, NULL);
-    sys_tile safety = add_tile(grid, "Safety and UI", "E-STOP always", "Safety - Recovery", tw, th);
+
+    sys_tile safety =
+        add_tile(grid, "Safety and UI", "E-STOP", "Always visible - hold to confirm", tw, th);
     (void)safety;
 
     char colors[32];
-    snprintf(colors, sizeof(colors), "%u colors",
-             (unsigned)(ctx->model->color_count > PS_UI_COLORS_MAX ? PS_UI_COLORS_MAX
-                                                                   : ctx->model->color_count));
-    sys_tile mmu = add_tile(grid, "AFC / MMU", colors, "Direct (1:1)", tw, th);
+    snprintf(colors, sizeof(colors), "%u loaded",
+             (unsigned)(m->color_count > PS_UI_COLORS_MAX ? PS_UI_COLORS_MAX : m->color_count));
+    sys_tile mmu =
+        add_tile(grid, "AFC / MMU", (m->caps.flags & PS_CAP_MMU) ? "MMU detected" : "Direct (1:1)",
+                 colors, tw, th);
     (void)mmu;
-    sys_tile health = add_tile(grid, "Host Health", "Good - 46 C", "Mock snapshot", tw, th);
+
+    char objects[32];
+    snprintf(objects, sizeof(objects), "%u objects", (unsigned)m->caps.object_count);
+    sys_tile health = add_tile(grid, "Firmware", ps_firmware_name(m->firmware), objects, tw, th);
     (void)health;
-    sys_tile updates = add_tile(grid, "Updates", "1 available", "Info - Backup", tw, th);
+
+#if PS_TIER_ID >= 4
+    char pending[32];
+    snprintf(pending, sizeof(pending), "%u pending", (unsigned)ps_updates_pending(&m->updates));
+    sys_tile updates = add_tile(grid, "Updates", pending, PS_TIER_NAME, tw, th);
+#else
+    sys_tile updates = add_tile(grid, "Updates", "Unavailable", PS_TIER_NAME, tw, th);
+#endif
     lv_obj_add_event_cb(updates.card, info_pressed, LV_EVENT_CLICKED, NULL);
-    sys_tile about = add_tile(grid, "About", "PicoScreen M6b", PS_TIER_NAME, tw, th);
+
+    sys_tile about = add_tile(grid, "About", "PicoScreen", PS_TIER_NAME, tw, th);
     lv_obj_add_event_cb(about.card, rotation_pressed, LV_EVENT_CLICKED, NULL);
 #if PS_TIER_ID >= 4
     tier_panels(root, ctx);

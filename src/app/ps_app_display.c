@@ -46,7 +46,7 @@ ps_err_t ps_app_display_init(ps_app *app) {
     if (app == NULL || app->fb.width <= 0 || app->fb.height <= 0) {
         return PS_ERR_INVALID;
     }
-    bytes = (uint32_t)(((size_t)app->fb.width * (size_t)app->fb.height / 10u) * sizeof(uint16_t));
+    bytes = (uint32_t)(((size_t)app->fb.width * (size_t)app->fb.height / 4u) * sizeof(uint16_t));
     bytes &= ~3u;
     if (bytes < 1024u) {
         bytes = 1024u;

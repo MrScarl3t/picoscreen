@@ -160,6 +160,13 @@ void ps_ui_rebuild(void) {
     rebuild();
 }
 
+void ps_ui_refresh_screen(void) {
+    /* Re-runs only the active screen inside the shell content. Shell, nav rail,
+     * banner and E-STOP stay alive, so tab/page switches cost one screen build
+     * instead of a full tree teardown. */
+    ps_ui_show_screen(s_model.active_screen);
+}
+
 void ps_ui_theme_toggle(void) {
     s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     m3e_tokens_retheme(s_model.seed ? s_model.seed : 0x6750A4, s_model.theme);

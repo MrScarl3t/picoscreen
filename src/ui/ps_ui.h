@@ -32,6 +32,8 @@ void ps_ui_set_model(const ps_ui_model *model);
 void ps_ui_apply(void);
 void ps_ui_show_screen(int32_t index);
 void ps_ui_rebuild(void);
+/* Rebuilds only the active screen; keeps shell/nav alive for cheap tab switches. */
+void ps_ui_refresh_screen(void);
 void ps_ui_theme_toggle(void);
 void ps_ui_set_seed(uint32_t seed);
 int32_t ps_ui_screen_count(void);
@@ -48,6 +50,9 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx);
 #if PS_TIER_ID >= 3
 lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx);
 #endif
+
+/* Console Tune pane; lives in ps_console_tune.c to keep each file small. */
+lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
 /* Selects the Console tab used when the screen is next built (simulator). */
 void ps_console_show_tab(int32_t index);

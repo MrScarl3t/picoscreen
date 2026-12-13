@@ -210,12 +210,14 @@ add_library(ps_ui STATIC
   src/ui/ps_shell.c
   src/ui/ps_subjects.c
   src/ui/ps_ui_util.c
+  src/ui/ps_ui_thumb.c
   src/ui/screens/ps_home.c
   src/ui/screens/ps_home_tiles.c
   src/ui/screens/ps_print.c
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_console.c
+  src/ui/screens/ps_console_tune.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_modals.c
   ${PS_TIER_UI_SOURCES})

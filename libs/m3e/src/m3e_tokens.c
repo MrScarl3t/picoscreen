@@ -58,6 +58,7 @@ static void build_palette(void) {
     s_colors[M3E_ROLE_ON_TERTIARY_CONTAINER] = tone_mix(t_on_container, ct * 0.20, h + 60.0);
 
     s_colors[M3E_ROLE_SURFACE] = tone_mix(dark ? 6.0 : 98.0, cn, h);
+    s_colors[M3E_ROLE_SURFACE_LOW] = tone_mix(dark ? 9.0 : 96.0, cn, h);
     s_colors[M3E_ROLE_SURFACE_CONTAINER] = tone_mix(dark ? 12.0 : 94.0, cn, h);
     s_colors[M3E_ROLE_SURFACE_CONTAINER_HIGH] = tone_mix(dark ? 17.0 : 90.0, cn, h);
     s_colors[M3E_ROLE_ON_SURFACE] = tone_mix(dark ? 90.0 : 10.0, cn, h);
