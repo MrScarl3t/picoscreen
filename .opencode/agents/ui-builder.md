@@ -1,7 +1,7 @@
 ---
 description: UI implementation specialist for the LVGL 9.6 / m3e touchscreen UI; runs UI checks via WSL
 mode: subagent
-model: opencode-go/glm-5.4
+model: opencode-go/deepseek-v4.1-flash
 steps: 30
 permissions:
   - action: shell

@@ -1,7 +1,7 @@
 ---
 description: Read-only reviewer for code and diffs; finds bugs, edge cases, unnecessary complexity
 mode: subagent
-model: opencode-go/kimi-k3.1-pro
+model: opencode-go/glm-5.3
 steps: 12
 permissions:
   - action: edit
