@@ -71,4 +71,12 @@ Related: module or catalog entry.
 - E-STOP is always a full-width red block with the power glyph and visible
   `E-STOP` label; it is never reduced to an unlabeled round icon.
 - Snapshot or device evidence exists before visual acceptance.
+- Graph legends are individual toggles: each visible series label toggles only
+  its own line (`m3e_graph_set_series_visible()`); series colors come from
+  `m3e_series_rgb()`, never hex literals in screens.
+- Temperature dials use `m3e_temp_dial_*` inside a dialog; the dial is the
+  single source of truth and presets/steps mutate it, Apply submits the value.
+- Run `PS_UI_RENDER_DIR=<dir> test_ui` then
+  `PS_UI_RENDER_DIR=<dir> python3 scripts/check-ui-refs.py` before claiming
+  visual parity; the checker enforces palette, bounds, modal, and source rules.
 - File <= 300 lines where practical; warnings clean.

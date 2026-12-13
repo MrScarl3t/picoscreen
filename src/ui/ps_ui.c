@@ -25,6 +25,10 @@ static char s_layout_path[160] = PS_LAYOUT_DEFAULT_PATH;
 static ps_temp_sample_t s_history[PS_UI_TEMP_HISTORY_MAX];
 static size_t s_history_head;
 static size_t s_history_count;
+static ps_ui_theme_observer s_theme_observer;
+static void *s_theme_user;
+
+#define PS_UI_DEFAULT_SEED 0x3B82F6u
 
 /* Provided by the Home graph screen when present; weak no-op keeps linking. */
 void ps_home_graph_tick(void) __attribute__((weak));
@@ -112,7 +116,7 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
     if (model)
         s_model = *model;
-    m3e_tokens_init(s_model.seed ? s_model.seed : 0x6750A4, s_model.theme);
+    m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     lv_obj_set_style_bg_color(parent, m3e_color(M3E_ROLE_SURFACE), 0);
     lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
     s_layer = lv_layer_top();
@@ -160,14 +164,15 @@ void ps_ui_set_model(const ps_ui_model *model) {
         return;
     int32_t active = s_model.active_screen;
     bool theme_changed = model->theme != s_model.theme;
-    bool reflow = theme_changed || model->snap.state != s_model.snap.state ||
+    bool seed_changed = model->seed != s_model.seed;
+    bool reflow = theme_changed || seed_changed || model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
                   files_differ(model);
     s_model = *model;
     s_model.active_screen = active;
-    if (theme_changed)
-        m3e_tokens_retheme(s_model.seed ? s_model.seed : 0x6750A4, s_model.theme);
+    if (theme_changed || seed_changed)
+        m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     ps_ui_apply();
     if (reflow)
         rebuild();
@@ -216,16 +221,26 @@ void ps_ui_refresh_screen(void) {
     ps_ui_show_screen(s_model.active_screen);
 }
 
+void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user) {
+    s_theme_observer = observer;
+    s_theme_user = user;
+}
+
 void ps_ui_theme_toggle(void) {
     s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
-    m3e_tokens_retheme(s_model.seed ? s_model.seed : 0x6750A4, s_model.theme);
+    m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     lv_subject_set_int(ps_subj_theme, (int32_t)s_model.theme);
+    if (s_theme_observer != NULL)
+        s_theme_observer(s_model.theme, s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED,
+                         s_theme_user);
     rebuild();
 }
 
 void ps_ui_set_seed(uint32_t seed) {
-    s_model.seed = seed ? seed : 0x6750A4;
+    s_model.seed = seed ? seed : PS_UI_DEFAULT_SEED;
     m3e_tokens_retheme(s_model.seed, s_model.theme);
+    if (s_theme_observer != NULL)
+        s_theme_observer(s_model.theme, s_model.seed, s_theme_user);
     rebuild();
 }
 

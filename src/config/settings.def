@@ -1,7 +1,7 @@
 /* X(id, key, type, default_string, min, max, section, legacy_alias) */
 #define PS_SETTINGS(X)                                                                          \
     X(THEME_MODE, "theme_mode", PS_SETTING_INT, "0", 0, 2, "theme", "mode")                     \
-    X(SEED_COLOR, "seed_color", PS_SETTING_COLOR, "#6750A4", 0, 0, "theme", "")                 \
+    X(SEED_COLOR, "seed_color", PS_SETTING_COLOR, "#3B82F6", 0, 0, "theme", "")                 \
     X(MOTION_LEVEL, "motion_level", PS_SETTING_INT, "2", 0, 2, "theme", "")                     \
     X(MOTION_SPEED, "motion_speed", PS_SETTING_INT, "100", 50, 200, "theme", "")                \
     X(SHOW_GRAPH, "show_graph", PS_SETTING_BOOL, "true", 0, 0, "home", "")                      \

@@ -92,7 +92,7 @@ static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t th
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(screen);
     if (modal)
-        ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", 215);
+        ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
     lv_refr_now(lv_display_get_default());
     dump_ppm(tag, lv_display_get_horizontal_resolution(NULL),
              lv_display_get_vertical_resolution(NULL));

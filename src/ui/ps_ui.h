@@ -37,6 +37,11 @@ void ps_ui_rebuild(void);
 void ps_ui_refresh_screen(void);
 void ps_ui_theme_toggle(void);
 void ps_ui_set_seed(uint32_t seed);
+
+/* Called after a user-driven theme/seed change so the app can keep its
+ * authoritative model and settings in sync. Single UI thread only. */
+typedef void (*ps_ui_theme_observer)(m3e_mode_t mode, uint32_t seed, void *user);
+void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user);
 int32_t ps_ui_screen_count(void);
 const ps_ui_model *ps_ui_model_get(void);
 ps_breakpoint ps_ui_breakpoint(void);

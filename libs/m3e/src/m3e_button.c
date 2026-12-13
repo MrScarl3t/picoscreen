@@ -112,8 +112,8 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
 
-    lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_LABEL,
-                                      st.fg_rgb ? M3E_ROLE_ON_SURFACE : st.fg);
+    lv_obj_t *text =
+        m3e_label_create(btn, label, M3E_TEXT_LABEL, st.fg_rgb ? M3E_ROLE_ON_SURFACE : st.fg);
     if (st.fg_rgb)
         lv_obj_set_style_text_color(text, lv_color_hex(st.fg_rgb), 0);
     if (compact || st.emphasis)

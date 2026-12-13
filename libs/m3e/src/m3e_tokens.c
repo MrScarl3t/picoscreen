@@ -43,9 +43,9 @@ static void init_styles(void) {
         lv_style_set_border_color(&s_outline[i], lv_color_hex(0x000000));
         lv_style_set_radius(&s_outline[i], 12);
     }
-    const lv_font_t *fonts[M3E_TEXT_COUNT] = {
-        &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_20,
-        &lv_font_montserrat_28, &lv_font_montserrat_10, &lv_font_montserrat_12};
+    const lv_font_t *fonts[M3E_TEXT_COUNT] = {&lv_font_montserrat_14, &lv_font_montserrat_16,
+                                              &lv_font_montserrat_20, &lv_font_montserrat_28,
+                                              &lv_font_montserrat_10, &lv_font_montserrat_12};
     for (int i = 0; i < M3E_TEXT_COUNT; i++) {
         lv_style_init(&s_text[i]);
         lv_style_set_text_font(&s_text[i], fonts[i]);

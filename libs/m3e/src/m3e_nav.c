@@ -57,10 +57,10 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
             continue;
         lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), 0);
         lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SURFACE_VARIANT), 0);
-        lv_obj_add_style(label,
-                         m3e_fg_style(selected ? M3E_ROLE_ON_PRIMARY_CONTAINER
-                                               : M3E_ROLE_ON_SURFACE_VARIANT),
-                         0);
+        lv_obj_add_style(
+            label,
+            m3e_fg_style(selected ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT),
+            0);
     }
 }
 

@@ -16,8 +16,9 @@
 
 static bool wanted_object(const char *name) {
     static const char *const CORE[] = {
-        "print_stats", "display_status", "virtual_sdcard", "toolhead",
-        "gcode_move",  "webhooks",       "configfile",     "mcu"};
+        "print_stats",    "display_status",  "virtual_sdcard", "toolhead",
+        "gcode_move",     "webhooks",        "configfile",     "mcu",
+        "exclude_object", "temperature_host"};
     size_t index;
     for (index = 0; index < sizeof(CORE) / sizeof(CORE[0]); index++) {
         if (strcmp(name, CORE[index]) == 0) {
@@ -26,6 +27,7 @@ static bool wanted_object(const char *name) {
     }
     return strncmp(name, "extruder", 8) == 0 || strcmp(name, "heater_bed") == 0 ||
            strstr(name, "chamber") != NULL || strstr(name, "fan") != NULL ||
+           strncmp(name, "temperature_sensor", 18) == 0 || strncmp(name, "output_pin", 10) == 0 ||
            strstr(name, "led") != NULL || strstr(name, "neopixel") != NULL ||
            strstr(name, "dotstar") != NULL;
 }

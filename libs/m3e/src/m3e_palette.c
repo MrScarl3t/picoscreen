@@ -145,8 +145,7 @@ void m3e__palette_build(uint32_t seed_rgb, bool dark, uint32_t out[M3E_ROLE_COUN
         m3e__ensure_contrast(out[M3E_ROLE_ON_SURFACE], out[M3E_ROLE_SURFACE], 4.5);
     out[M3E_ROLE_ON_SURFACE_VARIANT] =
         m3e__ensure_contrast(out[M3E_ROLE_ON_SURFACE_VARIANT], out[M3E_ROLE_SURFACE], 4.5);
-    out[M3E_ROLE_OUTLINE] =
-        m3e__ensure_contrast(out[M3E_ROLE_OUTLINE], out[M3E_ROLE_SURFACE], 3.0);
+    out[M3E_ROLE_OUTLINE] = m3e__ensure_contrast(out[M3E_ROLE_OUTLINE], out[M3E_ROLE_SURFACE], 3.0);
 
 #undef TONE
 #undef TONE_H

@@ -168,6 +168,9 @@ only for native targets.
   capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
   and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
+- `scripts/check-ui-refs.py` compares HTML reference tokens/sections and
+  rendered PPM captures (`PS_UI_RENDER_DIR`) against the palette, nav, E-STOP,
+  modal geometry, edge bounds, and source rules; run it after UI render changes.
 
 ## Documentation map
 

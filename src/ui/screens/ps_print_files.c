@@ -57,7 +57,9 @@ static void search_deleted(lv_event_t *e) {
     s_search_modal = NULL;
 }
 
-static void close_search(void) {
+/* Closing helper; also used as the Cancel handler (event argument unused). */
+static void close_search(lv_event_t *e) {
+    (void)e;
     if (s_search_modal)
         m3e_modal_close(s_search_modal);
     s_search_modal = NULL;
@@ -67,20 +69,15 @@ static void search_apply(lv_event_t *e) {
     lv_obj_t *textarea = lv_event_get_user_data(e);
     const char *text = lv_textarea_get_text(textarea);
     set_str(s_query, sizeof(s_query), text);
-    close_search();
+    close_search(NULL);
     ps_ui_refresh_screen();
 }
 
 static void search_clear(lv_event_t *e) {
     (void)e;
     s_query[0] = '\0';
-    close_search();
+    close_search(NULL);
     ps_ui_refresh_screen();
-}
-
-static void search_close(lv_event_t *e) {
-    (void)e;
-    close_search();
 }
 
 static void search_pressed(lv_event_t *e) {
@@ -103,7 +100,7 @@ static void search_pressed(lv_event_t *e) {
     lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *apply = m3e_button_create(footer, "Apply", M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(clear, search_clear, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(cancel, search_close, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(cancel, close_search, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(apply, search_apply, LV_EVENT_CLICKED, textarea);
     lv_obj_add_event_cb(textarea, search_apply, LV_EVENT_READY, textarea);
 }
@@ -180,12 +177,10 @@ static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, bool gri
     ps_ui_card_fill(&card);
     char meta[96];
     file_meta(file, meta, sizeof(meta));
-    lv_obj_t *thumb;
     if (grid) {
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        thumb = file_thumb(card.body, file, 36);
-        (void)thumb;
+        (void)file_thumb(card.body, file, 36);
         lv_obj_t *name = ps_ui_label(card.body, file->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
         ps_ui_fit(name);
         lv_obj_t *sub = ps_ui_caption(card.body, meta, M3E_ROLE_ON_SURFACE_VARIANT);

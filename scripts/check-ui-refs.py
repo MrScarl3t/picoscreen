@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Automated HTML-reference vs rendered-UI checks for PicoScreen.
+
+Runs offline against docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html,
+the m3e palette implementation, and PPM captures produced by tests/test_ui with
+PS_UI_RENDER_DIR. Verifies palette tokens, screen sections, nav items, modal
+geometry, clipping bounds, and the screen-source rules.
+
+Exits non-zero on the first failed group; prints one line per check.
+"""
+
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+HTML = os.path.join(ROOT, "docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html")
+RENDER = os.environ.get("PS_UI_RENDER_DIR", "/tmp/opencode/uiref")
+
+DARK = {
+    "surface": (0x0F, 0x11, 0x15),
+    "surface_low": (0x16, 0x19, 0x1D),
+    "container": (0x1F, 0x22, 0x29),
+    "high": (0x2A, 0x2F, 0x37),
+    "primary": (0x9F, 0xBE, 0xEF),
+    "primary_container": (0x1F, 0x36, 0x5C),
+    "error": (0xEF, 0x44, 0x44),
+}
+
+FAILS = []
+
+
+def check(name, ok, detail=""):
+    print(("PASS " if ok else "FAIL ") + name + ((" - " + detail) if detail and not ok else ""))
+    if not ok:
+        FAILS.append(name)
+
+
+def read_ppm(path):
+    with open(path, "rb") as fh:
+        data = fh.read()
+    if not data.startswith(b"P6"):
+        raise ValueError("not P6: " + path)
+    fields, pos = [], 2
+    while len(fields) < 3:
+        while data[pos : pos + 1].isspace():
+            pos += 1
+        if data[pos : pos + 1] == b"#":
+            while data[pos : pos + 1] not in (b"\n", b""):
+                pos += 1
+            continue
+        start = pos
+        while not data[pos : pos + 1].isspace():
+            pos += 1
+        fields.append(int(data[start:pos]))
+    pos += 1
+    width, height, _ = fields
+    px = data[pos : pos + width * height * 3]
+    return width, height, px
+
+
+def pixel(img, x, y):
+    w, _, px = img
+    o = (y * w + x) * 3
+    return px[o], px[o + 1], px[o + 2]
+
+
+def near(a, b, tol=18):
+    return all(abs(a[i] - b[i]) <= tol for i in range(3))
+
+
+def hexliteral(color):
+    return "#%02X%02X%02X" % color
+
+
+def load(name):
+    path = os.path.join(RENDER, name + ".ppm")
+    if not os.path.exists(path):
+        return None
+    return read_ppm(path)
+
+
+def palette_checks():
+    from collections import Counter
+
+    ok = True
+    img = load("home-532x300")
+    if img is None:
+        check("palette.render", False, "missing home-532x300.ppm in " + RENDER)
+        return
+    w, h, _ = img
+    counts = Counter()
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            counts[pixel(img, x, y)] += 1
+    top = counts.most_common(6)
+    for role in ("surface", "surface_low", "container"):
+        target = DARK[role]
+        found = any(near(color, target, 10) for color, _ in top)
+        check("palette." + role, found)
+        ok = ok and found
+    imgs = [img] + [m for m in (load("temp-modal-532x300"),) if m is not None]
+    high = any(
+        near(pixel(m, x, y), DARK["high"], 10)
+        for m in imgs
+        for y in range(0, m[1], 2)
+        for x in range(0, m[0], 2)
+    )
+    check("palette.high", high)
+    # Chrome primaries: selected nav pill and E-STOP red must be present.
+    prim = sum(1 for color, _ in counts.items() if near(color, DARK["primary_container"], 10))
+    err = sum(1 for color, _ in counts.items() if near(color, DARK["error"], 12))
+    check("palette.primary_container", prim > 0)
+    check("palette.error_estop", err > 0)
+
+
+def html_checks():
+    with open(HTML, encoding="utf-8") as fh:
+        html = fh.read()
+    for token in ("3b82f6", "hsl(", "surfacecontainer", "surfacehigh", "#ef4444"):
+        check("html.token " + token, token in html.lower())
+    for section in ("view-home", "view-print", "view-console", "view-system"):
+        check("html.section " + section, 'id="' + section + '"' in html)
+    check("html.nav.estop", "E-STOP" in html)
+    check("html.tempdialog.presets", html.count("temp-preset") >= 6)
+
+
+def nav_checks():
+    img = load("home-532x300")
+    if img is None:
+        check("nav.render", False, "missing home-532x300.ppm")
+        return
+    w, h, _ = img
+    rail = 74
+    runs, active = [], False
+    for y in range(h):
+        x = rail // 2
+        c = pixel(img, x, y)
+        lit = not near(c, DARK["surface_low"], 12)
+        if lit and not active:
+            runs.append(y)
+        active = lit
+    check("nav.item_count", len(runs) >= 6, "clusters=%d" % len(runs))
+    # E-STOP must be fully inside the frame (red pixels near the bottom).
+    red = [y for y in range(h) if near(pixel(img, rail // 2, y), DARK["error"], 30)]
+    check("nav.estop_visible", bool(red) and red[-1] < h - 2)
+
+
+def bounds_checks():
+    for name in ("home-532x300", "home-800x480", "print-files-532x300",
+                 "console-532x300", "system-532x300"):
+        img = load(name)
+        if img is None:
+            check("bounds." + name, False, "missing render")
+            continue
+        w, h, _ = img
+        edge = [pixel(img, w - 1, h // 2), pixel(img, w // 2, h - 1)]
+        ok = all(near(c, DARK["surface"], 26) or near(c, DARK["surface_low"], 26) for c in edge)
+        check("bounds." + name, ok)
+
+
+def modal_checks():
+    img = load("temp-modal-532x300")
+    if img is None:
+        check("modal.render", False, "missing temp-modal-532x300.ppm")
+        return
+    w, h, _ = img
+    # The modal body sits above the scrim: find its horizontal extent on the mid row.
+    row = h // 2
+    xs = [x for x in range(w) if near(pixel(img, x, row), DARK["container"], 12)]
+    check("modal.width", bool(xs) and 240 <= (xs[-1] - xs[0]) <= 500,
+          "width=%d" % ((xs[-1] - xs[0]) if xs else 0))
+    check("modal.inside", bool(xs) and xs[0] > 2 and xs[-1] < w - 3)
+    # Heaters and presets produce several distinct card colors.
+    colors = {pixel(img, x, y) for x in range(w // 3, 2 * w // 3, 3)
+              for y in range(h // 3, 2 * h // 3, 3)}
+    check("modal.controls", len(colors) >= 6, "colors=%d" % len(colors))
+
+
+def source_rules():
+    screens = os.path.join(ROOT, "src/ui/screens")
+    raw_style, hexes, long_files = [], [], []
+    for name in sorted(os.listdir(screens)):
+        if not name.endswith(".c"):
+            continue
+        path = os.path.join(screens, name)
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+        if len(lines) > 300:
+            long_files.append("%s:%d" % (name, len(lines)))
+        for no, line in enumerate(lines, 1):
+            if "lv_obj_set_style_" in line:
+                raw_style.append("%s:%d" % (name, no))
+            if re.search(r"0x[0-9A-Fa-f]{6}", line):
+                hexes.append("%s:%d" % (name, no))
+    check("rules.no_raw_style", not raw_style, ",".join(raw_style[:3]))
+    check("rules.no_hex_literals", not hexes, ",".join(hexes[:3]))
+    check("rules.max_300_lines", not long_files, ",".join(long_files[:4]))
+
+
+def main():
+    if not os.path.isdir(RENDER):
+        print("FAIL render.dir missing " + RENDER)
+        return 1
+    html_checks()
+    palette_checks()
+    nav_checks()
+    bounds_checks()
+    modal_checks()
+    source_rules()
+    print("RESULT: %d failed" % len(FAILS))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

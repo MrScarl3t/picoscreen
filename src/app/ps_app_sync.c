@@ -86,6 +86,34 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->eta_s = snapshot->estimated_total_s > snapshot->print_duration_s
                            ? snapshot->estimated_total_s - snapshot->print_duration_s
                            : 0;
+        model->z_offset_valid = snapshot->z_offset_present;
+        model->z_offset = snapshot->z_offset_present ? snapshot->z_offset_mm : 0.0f;
+        model->layer = snapshot->layers_present ? snapshot->layer : 0;
+        model->layers = snapshot->layers_present ? snapshot->total_layers : 0;
+        model->layers_valid = snapshot->layers_present;
+        model->mcu_temp_valid = snapshot->mcu_temp.present;
+        model->mcu_temp_c = snapshot->mcu_temp.present ? snapshot->mcu_temp.current_c : 0.0f;
+        model->host_temp_valid = snapshot->host_temp.present;
+        model->host_temp_c = snapshot->host_temp.present ? snapshot->host_temp.current_c : 0.0f;
+        model->fan_count = snapshot->fan.present ? 1 : 0;
+        model->fans_valid = snapshot->fan.present;
+        if (snapshot->fan.present) {
+            float percent = snapshot->fan.percent;
+            if (percent < 0.0f)
+                percent = 0.0f;
+            if (percent > 100.0f)
+                percent = 100.0f;
+            model->fans[0] = (uint8_t)(percent + 0.5f);
+        }
+        model->light_valid = snapshot->light_present;
+        model->light_on = snapshot->light_present && snapshot->light_on;
+        model->excluded_count = snapshot->excluded_count;
+        if (model->excluded_count > PS_UI_EXCLUDED_MAX)
+            model->excluded_count = PS_UI_EXCLUDED_MAX;
+        for (uint8_t index = 0; index < model->excluded_count; index++) {
+            snprintf(model->excluded[index], sizeof(model->excluded[index]), "%s",
+                     snapshot->excluded[index]);
+        }
     }
     model->generation = session->generation;
     model->control_enabled = session->control_enabled;

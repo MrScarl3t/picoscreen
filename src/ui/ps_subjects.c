@@ -17,6 +17,8 @@ lv_subject_t *ps_subj_bed;
 lv_subject_t *ps_subj_bed_tgt;
 lv_subject_t *ps_subj_chamber;
 lv_subject_t *ps_subj_chamber_tgt;
+lv_subject_t *ps_subj_mcu_temp;
+lv_subject_t *ps_subj_host_temp;
 lv_subject_t *ps_subj_progress;
 lv_subject_t *ps_subj_speed;
 lv_subject_t *ps_subj_flow;
@@ -84,6 +86,10 @@ void ps_subjects_init(void) {
     lv_subject_set_int(ps_subj_chamber, 0);
     ps_subj_chamber_tgt = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_chamber_tgt, 0);
+    ps_subj_mcu_temp = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(ps_subj_mcu_temp, -1);
+    ps_subj_host_temp = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(ps_subj_host_temp, -1);
     ps_subj_progress = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_progress, 0);
     ps_subj_speed = lv_subject_create(LV_SUBJECT_TYPE_INT);
@@ -221,6 +227,9 @@ void ps_subjects_update(const ps_ui_model *m) {
     pub_int(ps_subj_bed_tgt, to_deg(m->snap.bed.target_c));
     pub_int(ps_subj_chamber, to_deg(m->snap.chamber.current_c));
     pub_int(ps_subj_chamber_tgt, to_deg(m->snap.chamber.target_c));
+    /* -1 keeps the UI honest when Moonraker does not expose the sensor. */
+    pub_int(ps_subj_mcu_temp, m->mcu_temp_valid ? to_deg(m->mcu_temp_c) : -1);
+    pub_int(ps_subj_host_temp, m->host_temp_valid ? to_deg(m->host_temp_c) : -1);
     progress = round_c(m->snap.progress * 100.0f);
     if (progress < 0)
         progress = 0;

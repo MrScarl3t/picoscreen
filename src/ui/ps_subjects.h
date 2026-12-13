@@ -20,6 +20,9 @@ extern lv_subject_t *ps_subj_bed;
 extern lv_subject_t *ps_subj_bed_tgt;
 extern lv_subject_t *ps_subj_chamber;
 extern lv_subject_t *ps_subj_chamber_tgt;
+/* -1 means the printer did not expose the sensor. */
+extern lv_subject_t *ps_subj_mcu_temp;
+extern lv_subject_t *ps_subj_host_temp;
 extern lv_subject_t *ps_subj_progress;
 extern lv_subject_t *ps_subj_speed;
 extern lv_subject_t *ps_subj_flow;

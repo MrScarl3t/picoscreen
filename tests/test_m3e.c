@@ -13,6 +13,7 @@
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_nav.h"
 #include "m3e/m3e_tokens.h"
+#include "m3e/m3e_viz.h"
 #include "ps_test_util.h"
 
 static void check_mode(m3e_mode_t mode) {
@@ -53,6 +54,47 @@ static void check_nav_click(void) {
     lv_display_delete(display);
 }
 
+static void check_graph_dial(void) {
+    static uint8_t draw[320 * 10 * 2];
+    lv_display_t *display = lv_display_create(480, 320);
+    lv_obj_t *screen;
+    lv_obj_t *graph;
+    lv_obj_t *dial;
+    m3e_graph_series_t *a;
+    m3e_graph_series_t *b;
+    PS_CHECK(display != NULL);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    screen = lv_obj_create(NULL);
+    PS_CHECK(screen != NULL);
+    graph = m3e_temp_graph_create(screen, 20, 230);
+    PS_CHECK(graph != NULL);
+    a = m3e_graph_add_series_rgb(graph, m3e_series_rgb(M3E_SERIES_T0));
+    b = m3e_graph_add_series_rgb(graph, m3e_series_rgb(M3E_SERIES_BED));
+    PS_CHECK(a != NULL && b != NULL);
+    PS_CHECK(m3e_graph_visible_count(graph) == 2);
+    m3e_graph_set_series_visible(a, false);
+    PS_CHECK(!m3e_graph_series_visible(a));
+    PS_CHECK(m3e_graph_series_visible(b));
+    PS_CHECK(m3e_graph_visible_count(graph) == 1);
+    m3e_graph_set_series_visible(a, true);
+    PS_CHECK(m3e_graph_visible_count(graph) == 2);
+    PS_CHECK(m3e_series_rgb(M3E_SERIES_T0) == 0xEF4444u);
+    PS_CHECK(m3e_series_rgb(M3E_SERIES_BED) == 0x38BDF8u);
+
+    dial = m3e_temp_dial_create(screen, 0, 300);
+    PS_CHECK(dial != NULL);
+    m3e_temp_dial_set_value(dial, 205);
+    PS_CHECK(m3e_temp_dial_get_value(dial) == 205);
+    PS_CHECK(m3e_temp_dial_step(dial, 10) == 215);
+    PS_CHECK(m3e_temp_dial_step(dial, 200) == 300);
+    PS_CHECK(m3e_temp_dial_step(dial, -400) == 0);
+    m3e_temp_dial_set_value(dial, 999);
+    PS_CHECK(m3e_temp_dial_get_value(dial) == 300);
+    lv_obj_delete(screen);
+    lv_display_delete(display);
+}
+
 int main(void) {
     lv_init();
     check_mode(M3E_MODE_DARK);
@@ -74,6 +116,7 @@ int main(void) {
     PS_CHECK(m3e_motion_duration(M3E_SPRING_SPATIAL, 200) == 220);
     PS_CHECK(m3e_motion_duration(M3E_SPRING_EFFECTS, 200) == 200);
     check_nav_click();
+    check_graph_dial();
 
     return ps_test_report("m3e");
 }

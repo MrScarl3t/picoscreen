@@ -40,6 +40,7 @@ add_library(m3e STATIC
   src/m3e_modal_temp.c
   src/m3e_inputs.c
   src/m3e_viz_graph.c
+  src/m3e_viz_dial.c
   src/m3e_viz_mesh.c
   src/m3e_viz_spool.c)
 

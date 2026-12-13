@@ -38,6 +38,7 @@
 #define PS_UI_FILAMENT_TYPE_MAX 24
 #define PS_UI_HISTORY_STATUS_MAX 24
 #define PS_UI_TEMP_HISTORY_MAX 128
+#define PS_UI_EXCLUDED_MAX 16
 
 typedef struct ps_temp_sample {
     int64_t at_ms;
@@ -83,15 +84,33 @@ typedef struct ps_ui_model {
     uint8_t toolheads;
 
     float z_offset;
+    bool z_offset_valid;
     uint16_t layer;
     uint16_t layers;
+    bool layers_valid;
     uint32_t eta_s;
     int32_t pid_temp;
     int32_t pid_target;
 
+    float mcu_temp_c;
+    bool mcu_temp_valid;
+    float host_temp_c;
+    bool host_temp_valid;
+
     bool light_on;
+    bool light_valid;
     uint8_t fans[PS_UI_FANS_MAX];
     uint8_t fan_count;
+    bool fans_valid;
+
+    /* Current job file metadata, fetched asynchronously by app/ps_app_files. */
+    uint32_t current_estimated_s;
+    float current_filament_g;
+    char current_thumbnail[PS_UI_THUMB_MAX];
+    bool current_meta_valid;
+
+    char excluded[PS_UI_EXCLUDED_MAX][PS_NAME_MAX];
+    uint8_t excluded_count;
 
     char colors[PS_UI_COLORS_MAX][24];
     uint8_t color_count;

@@ -122,8 +122,8 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
     lv_obj_add_event_cb(dialog, temp_delete_cb, LV_EVENT_DELETE, st);
 
     lv_obj_t *body = m3e_modal_body(dialog);
-    st->display = m3e_label_create(body, "", m3e_tokens_compact() ? M3E_TEXT_TITLE : M3E_TEXT_HEADLINE,
-                                   M3E_ROLE_PRIMARY);
+    st->display = m3e_label_create(
+        body, "", m3e_tokens_compact() ? M3E_TEXT_TITLE : M3E_TEXT_HEADLINE, M3E_ROLE_PRIMARY);
     lv_obj_set_style_text_align(st->display, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_width(st->display, LV_PCT(100));
 

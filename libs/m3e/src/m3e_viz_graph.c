@@ -3,7 +3,7 @@
  *          and exact per-series RGB colours.
  * Ownership: chart, gridline labels and series state belong to the returned LVGL object.
  * Thread/reentrancy: single UI thread only; no shared state between charts.
- * Allocation/lifetime: one state block at create (<= 128 points * 5 series), freed on delete.
+ * Allocation/lifetime: one state block (<= 128 points * 6 series); default line lazy.
  * Related: m3e_tokens (MICRO text role), m3e_viz_spool, m3e_viz_mesh.
  */
 #include "m3e/m3e_viz.h"
@@ -13,13 +13,16 @@
 #include "m3e/m3e_tokens.h"
 
 #define M3E_GRAPH_POINTS 128
-#define M3E_GRAPH_MAX_SERIES 4
+#define M3E_GRAPH_MAX_SERIES 6
 #define M3E_GRAPH_GRIDLINES 4
 
 struct m3e_graph_series {
     lv_obj_t *chart;
     lv_chart_series_t *series;
     bool primed;
+    bool visible;
+    void (*cb)(void *user, bool visible);
+    void *user;
 };
 
 typedef struct {
@@ -166,11 +169,6 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
         return chart;
     lv_memset(st, 0, sizeof(*st));
     st->chart = chart;
-    st->series = lv_chart_add_series(chart, m3e_color(M3E_ROLE_PRIMARY), LV_CHART_AXIS_PRIMARY_Y);
-    if (!st->series) {
-        lv_free(st);
-        return chart;
-    }
     st->fallback_min = min;
     st->fallback_max = max;
     st->auto_scale = false;
@@ -198,6 +196,9 @@ static m3e_graph_series_t *add_series_color(lv_obj_t *graph, lv_color_t color) {
     slot->chart = graph;
     slot->series = series;
     slot->primed = false;
+    slot->visible = true;
+    slot->cb = NULL;
+    slot->user = NULL;
     recompute_range(st);
     return slot;
 }
@@ -220,9 +221,61 @@ void m3e_graph_push_series(m3e_graph_series_t *series, int32_t value) {
 
 void m3e_temp_graph_push(lv_obj_t *graph, int32_t value) {
     graph_state_t *st = graph_state(graph);
-    if (!st || !st->series)
+    if (!st)
         return;
+    if (!st->series) {
+        st->series =
+            lv_chart_add_series(graph, m3e_color(M3E_ROLE_PRIMARY), LV_CHART_AXIS_PRIMARY_Y);
+        if (!st->series)
+            return;
+    }
     push_value(st, st->series, &st->primed, value);
+}
+
+static const uint32_t s_series_rgb[M3E_SERIES_COUNT] = {
+    [M3E_SERIES_T0] = 0xEF4444u,      [M3E_SERIES_T1] = 0xF59E0Bu,  [M3E_SERIES_BED] = 0x38BDF8u,
+    [M3E_SERIES_CHAMBER] = 0xA78BFAu, [M3E_SERIES_MCU] = 0x34D399u, [M3E_SERIES_HOST] = 0x94A3B8u,
+};
+
+uint32_t m3e_series_rgb(m3e_series_t series) {
+    if ((unsigned)series >= (unsigned)M3E_SERIES_COUNT)
+        return s_series_rgb[M3E_SERIES_HOST];
+    return s_series_rgb[series];
+}
+
+void m3e_graph_set_series_visible(m3e_graph_series_t *series, bool visible) {
+    if (!series || !series->chart || !series->series)
+        return;
+    if (series->visible == visible)
+        return;
+    series->visible = visible;
+    lv_chart_hide_series(series->chart, series->series, !visible);
+    if (series->cb)
+        series->cb(series->user, visible);
+}
+
+bool m3e_graph_series_visible(const m3e_graph_series_t *series) {
+    return series ? series->visible : false;
+}
+
+void m3e_graph_set_visible_cb(m3e_graph_series_t *series, void (*cb)(void *user, bool visible),
+                              void *user) {
+    if (!series)
+        return;
+    series->cb = cb;
+    series->user = user;
+}
+
+size_t m3e_graph_visible_count(lv_obj_t *graph) {
+    graph_state_t *st = graph_state(graph);
+    if (!st)
+        return 0;
+    size_t count = st->series ? 1 : 0;
+    for (uint8_t i = 0; i < st->extra_count; i++) {
+        if (st->extra[i].visible)
+            count++;
+    }
+    return count;
 }
 
 void m3e_temp_graph_set_auto(lv_obj_t *graph, bool auto_scale) {
@@ -240,6 +293,8 @@ void m3e_temp_graph_set_range(lv_obj_t *graph, int32_t min, int32_t max) {
     graph_state_t *st = graph_state(graph);
     if (!st)
         return;
+    if (max <= min)
+        max = min + 1;
     st->fallback_min = min;
     st->fallback_max = max;
     if (!st->auto_scale)

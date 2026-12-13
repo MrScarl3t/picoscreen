@@ -103,7 +103,7 @@ static int run_snapshot(int argc, char **argv) {
     ps_ui_build(lv_screen_active(), &s_model);
     ps_ui_show_screen(screen);
     if (temp_modal)
-        ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", 215);
+        ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
     lv_refr_now(s_disp);
 
     int rc = m3e_png_write_rgb565(argv[5], s_fb, s_w, s_h);
@@ -227,7 +227,7 @@ static int run_interactive(const char *url, bool allow_control) {
             else if (sym == SDLK_4)
                 ps_ui_show_screen(3);
             else if (sym == SDLK_5)
-                ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", 215);
+                ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
             else if (s_key(sym, 't')) {
                 s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
                 ps_ui_set_model(&s_model);
@@ -252,7 +252,7 @@ static int run_interactive(const char *url, bool allow_control) {
         lv_tick_inc(5);
         lv_timer_handler();
         if (live && ps_app_model_sync(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
-                                    &last_stale)) {
+                                      &last_stale)) {
             ps_ui_set_model(&s_model);
         }
         SDL_UpdateTexture(texture, NULL, s_fb, s_w * 2);

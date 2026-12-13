@@ -228,6 +228,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_system_pages.c
   src/ui/screens/ps_system_display.c
   src/ui/screens/ps_modals.c
+  src/ui/screens/ps_modal_temp.c
   src/ui/screens/ps_modals_actions.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})

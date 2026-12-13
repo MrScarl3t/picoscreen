@@ -27,22 +27,38 @@ typedef struct {
     bool narrow;
 } ps_tile;
 
-static void open_temp(lv_event_t *e, const char *title, float target) {
-    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
-    ps_modal_temp(ps_ui_layer(), ctx, title, (int)target);
+enum { PS_HEAT_TOOLHEAD = 0, PS_HEAT_BED, PS_HEAT_CHAMBER };
+
+static const char *const s_heat_titles[] = {"Toolhead", "Bed", "Chamber"};
+
+static int heater_index(const char *id) {
+    return strcmp(id, "toolhead") == 0  ? PS_HEAT_TOOLHEAD
+           : strcmp(id, "bed") == 0     ? PS_HEAT_BED
+           : strcmp(id, "chamber") == 0 ? PS_HEAT_CHAMBER
+                                        : -1;
 }
-static void toolhead_pressed(lv_event_t *e) {
-    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
-    open_temp(e, "Toolhead", ctx->model->snap.hotend.target_c);
+
+static const ps_heater_state *heater_state(const ps_ui_model *m, int heat) {
+    return heat == PS_HEAT_BED       ? &m->snap.bed
+           : heat == PS_HEAT_CHAMBER ? &m->snap.chamber
+                                     : &m->snap.hotend;
 }
-static void bed_pressed(lv_event_t *e) {
-    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
-    open_temp(e, "Bed", ctx->model->snap.bed.target_c);
+
+/* Bed and chamber are only tunable with their capability; toolhead always is. */
+static bool heater_enabled(const ps_ui_model *m, int heat) {
+    if (heat == PS_HEAT_TOOLHEAD)
+        return true;
+    return (m->caps.flags & (heat == PS_HEAT_BED ? PS_CAP_HEATER_BED : PS_CAP_CHAMBER)) != 0u;
 }
-static void chamber_pressed(lv_event_t *e) {
-    const ps_ui_ctx *ctx = lv_event_get_user_data(e);
-    open_temp(e, "Chamber", ctx->model->snap.chamber.target_c);
+
+/* Registered with the heater index as user data; the ctx comes from the shell. */
+static void heater_pressed(lv_event_t *e) {
+    int heat = (int)(intptr_t)lv_event_get_user_data(e);
+    const ps_ui_ctx *ctx = ps_ui_ctx_get();
+    ps_modal_temp(ps_ui_layer(), ctx, s_heat_titles[heat], (ps_heater_target)heat,
+                  (int)heater_state(ctx->model, heat)->target_c);
 }
+
 static void light_pressed(lv_event_t *e) {
     const ps_ui_ctx *ctx = lv_event_get_user_data(e);
     int pct = lv_subject_get_int(ps_subj_light_pct);
@@ -77,46 +93,31 @@ static void cooldown_pressed(lv_event_t *e) {
     m3e_confirm_dialog(ps_ui_layer(), "Cooldown", "Turns off all heaters.", "Cooldown",
                        "Keep heating", cooldown_confirmed, NULL);
 }
-static const char *caption_for(const char *id) {
-    if (strcmp(id, "colors") == 0)
-        return "LOADED";
-    if (strcmp(id, "bed") == 0)
-        return "HEATED BED";
-    if (strcmp(id, "toolhead") == 0)
-        return "TOOLHEAD";
-    if (strcmp(id, "cooldown") == 0)
-        return "COOLDOWN";
-    if (strcmp(id, "fans") == 0)
-        return "FANS";
-    if (strcmp(id, "light") == 0)
-        return "LIGHT";
-    if (strcmp(id, "alerts") == 0)
-        return "ALERTS";
-    if (strcmp(id, "chamber") == 0)
-        return "CHAMBER";
-    return id;
-}
+typedef struct {
+    const char *id;
+    const char *caption;
+    const char *glyph;
+} ps_tile_look;
 
-static const char *icon_for(const char *id) {
-    if (strcmp(id, "light") == 0)
-        return LV_SYMBOL_EYE_OPEN;
-    if (strcmp(id, "fans") == 0)
-        return LV_SYMBOL_REFRESH;
-    if (strcmp(id, "alerts") == 0)
-        return LV_SYMBOL_BELL;
-    if (strcmp(id, "toolhead") == 0)
-        return LV_SYMBOL_UP;
-    if (strcmp(id, "bed") == 0)
-        return LV_SYMBOL_DOWN;
-    if (strcmp(id, "chamber") == 0)
-        return LV_SYMBOL_DRIVE;
-    if (strcmp(id, "cooldown") == 0)
-        return LV_SYMBOL_POWER;
-    return LV_SYMBOL_LIST;
+static const ps_tile_look s_looks[] = {
+    {"colors", "LOADED", LV_SYMBOL_LIST},    {"bed", "HEATED BED", LV_SYMBOL_DOWN},
+    {"chamber", "CHAMBER", LV_SYMBOL_DRIVE}, {"cooldown", "COOLDOWN", LV_SYMBOL_POWER},
+    {"fans", "FANS", LV_SYMBOL_REFRESH},     {"light", "LIGHT", LV_SYMBOL_EYE_OPEN},
+    {"alerts", "ALERTS", LV_SYMBOL_BELL},    {"toolhead", "TOOLHEAD", LV_SYMBOL_UP},
+};
+
+static const ps_tile_look *tile_look(const char *id) {
+    for (size_t i = 0; i < sizeof(s_looks) / sizeof(s_looks[0]); i++)
+        if (strcmp(id, s_looks[i].id) == 0)
+            return &s_looks[i];
+    return NULL;
 }
 
 static ps_tile tile_create(lv_obj_t *parent, const char *id, bool narrow, bool portrait) {
+    const ps_tile_look *look = tile_look(id);
     ps_tile t = {0};
+    const char *glyph = look ? look->glyph : LV_SYMBOL_LIST;
+    const char *caption = look ? look->caption : id;
     t.narrow = narrow;
     t.card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(t.card.card, 0);
@@ -153,12 +154,11 @@ static ps_tile tile_create(lv_obj_t *parent, const char *id, bool narrow, bool p
     if (strcmp(id, "colors") == 0) {
         ps_ui_dot(t.icon_box, M3E_ROLE_TERTIARY, narrow ? 20 : (big ? 24 : 22));
     } else {
-        t.glyph =
-            m3e_label_create(t.icon_box, icon_for(id), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+        t.glyph = m3e_label_create(t.icon_box, glyph, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
         ps_ui_text_font(t.glyph, narrow ? &lv_font_montserrat_10 : &lv_font_montserrat_14);
     }
 
-    t.caption = ps_ui_label(text, caption_for(id), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    t.caption = ps_ui_label(text, caption, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(t.caption, LV_PCT(100));
     ps_ui_text_font(t.caption, &lv_font_montserrat_10);
     ps_ui_fit(t.caption);
@@ -192,8 +192,8 @@ static void tile_fill(ps_tile t, const char *id, const ps_ui_ctx *ctx) {
         snprintf(buf, sizeof(buf), "%d%%", m->light_on ? pct : 0);
         lv_label_set_text(t.value, buf);
         lv_label_set_text(t.sub, m->light_on ? "Tap: Off" : "Tap: On");
-        lv_obj_add_event_cb(t.card.card, light_pressed, LV_EVENT_CLICKED, (void *)ctx);
-        lv_obj_add_event_cb(t.card.card, light_hold, LV_EVENT_LONG_PRESSED, (void *)ctx);
+        lv_obj_add_event_cb(t.card.body, light_pressed, LV_EVENT_CLICKED, (void *)ctx);
+        lv_obj_add_event_cb(t.card.body, light_hold, LV_EVENT_LONG_PRESSED, (void *)ctx);
     } else if (strcmp(id, "fans") == 0) {
         if (m->fan_count == 0)
             lv_label_set_text(t.value, "--");
@@ -207,13 +207,13 @@ static void tile_fill(ps_tile t, const char *id, const ps_ui_ctx *ctx) {
         } else {
             lv_obj_set_hidden(t.sub, true);
         }
-        lv_obj_add_event_cb(t.card.card, fans_pressed, LV_EVENT_CLICKED, (void *)ctx);
+        lv_obj_add_event_cb(t.card.body, fans_pressed, LV_EVENT_CLICKED, (void *)ctx);
     } else if (strcmp(id, "colors") == 0) {
         const char *mat = m->color_count > 0 ? m->colors[m->active_color] : "PLA";
         lv_label_set_text(t.value, mat);
         lv_obj_set_hidden(t.caption, t.narrow);
         lv_label_set_text(t.sub, "T0 active");
-        lv_obj_add_event_cb(t.card.card, colors_pressed, LV_EVENT_CLICKED, (void *)ctx);
+        lv_obj_add_event_cb(t.card.body, colors_pressed, LV_EVENT_CLICKED, (void *)ctx);
     } else if (strcmp(id, "alerts") == 0) {
         if (m->alert_count) {
             snprintf(buf, sizeof(buf), "%d Active", (int)m->alert_count);
@@ -227,31 +227,21 @@ static void tile_fill(ps_tile t, const char *id, const ps_ui_ctx *ctx) {
         lv_label_set_text(t.value, buf);
         ps_ui_fit(t.value);
         lv_label_set_text(t.sub, m->alert_count ? m->alerts[0] : "No alerts");
-        lv_obj_add_event_cb(t.card.card, alerts_pressed, LV_EVENT_CLICKED, (void *)ctx);
-    } else if (strcmp(id, "toolhead") == 0) {
-        snprintf(buf, sizeof(buf), "%d°", (int)m->snap.hotend.current_c);
+        lv_obj_add_event_cb(t.card.body, alerts_pressed, LV_EVENT_CLICKED, (void *)ctx);
+    } else if (heater_index(id) >= 0) {
+        int heat = heater_index(id);
+        const ps_heater_state *h = heater_state(m, heat);
+        snprintf(buf, sizeof(buf), "%d°", (int)h->current_c);
         lv_label_set_text(t.value, buf);
-        snprintf(buf, sizeof(buf), "Tgt %d°", (int)m->snap.hotend.target_c);
+        snprintf(buf, sizeof(buf), "Tgt %d°", (int)h->target_c);
         lv_label_set_text(t.sub, buf);
-        lv_obj_add_event_cb(t.card.card, toolhead_pressed, LV_EVENT_CLICKED, (void *)ctx);
-    } else if (strcmp(id, "bed") == 0) {
-        snprintf(buf, sizeof(buf), "%d°", (int)m->snap.bed.current_c);
-        lv_label_set_text(t.value, buf);
-        snprintf(buf, sizeof(buf), "Tgt %d°", (int)m->snap.bed.target_c);
-        lv_label_set_text(t.sub, buf);
-        if (m->caps.flags & PS_CAP_HEATER_BED)
-            lv_obj_add_event_cb(t.card.card, bed_pressed, LV_EVENT_CLICKED, (void *)ctx);
-    } else if (strcmp(id, "chamber") == 0) {
-        snprintf(buf, sizeof(buf), "%d°", (int)m->snap.chamber.current_c);
-        lv_label_set_text(t.value, buf);
-        snprintf(buf, sizeof(buf), "Tgt %d°", (int)m->snap.chamber.target_c);
-        lv_label_set_text(t.sub, buf);
-        if (m->caps.flags & PS_CAP_CHAMBER)
-            lv_obj_add_event_cb(t.card.card, chamber_pressed, LV_EVENT_CLICKED, (void *)ctx);
+        if (heater_enabled(m, heat))
+            lv_obj_add_event_cb(t.card.body, heater_pressed, LV_EVENT_CLICKED,
+                                (void *)(intptr_t)heat);
     } else if (strcmp(id, "cooldown") == 0) {
         lv_label_set_text(t.value, "0°C");
         lv_label_set_text(t.sub, "All off");
-        lv_obj_add_event_cb(t.card.card, cooldown_pressed, LV_EVENT_CLICKED, (void *)ctx);
+        lv_obj_add_event_cb(t.card.body, cooldown_pressed, LV_EVENT_CLICKED, (void *)ctx);
     } else {
         lv_label_set_text(t.value, "-");
     }

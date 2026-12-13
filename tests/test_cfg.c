@@ -23,7 +23,7 @@ static void test_defaults(void) {
     ps_settings_defaults(&settings);
     PS_CHECK(ps_settings_validate(&settings, why, sizeof(why)) == PS_OK);
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_THEME_MODE) == 0);
-    PS_CHECK(ps_setting_get_color(&settings, PS_SET_SEED_COLOR) == 0x6750A4u);
+    PS_CHECK(ps_setting_get_color(&settings, PS_SET_SEED_COLOR) == 0x3B82F6u);
     PS_CHECK(strcmp(ps_setting_get_string(&settings, PS_SET_MOONRAKER_URL),
                     "http://127.0.0.1:7125") == 0);
     PS_CHECK(ps_module_enabled(&settings, PS_MODULE_MESH));

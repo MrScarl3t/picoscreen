@@ -21,6 +21,7 @@
 /* Centauri/Cosmos exposes 126 objects; keep headroom for larger configs. */
 #define PS_MAX_OBJECTS 192
 #define PS_MAX_COMPONENTS 32
+#define PS_MAX_EXCLUDED 16
 
 typedef enum ps_firmware {
     PS_FIRMWARE_UNKNOWN = 0,
@@ -55,6 +56,18 @@ typedef struct ps_heater_state {
     float current_c;
     float target_c;
 } ps_heater_state;
+
+/* Read-only temperature sensor (host CPU, MCU board, chamber probe). */
+typedef struct ps_sensor_state {
+    bool present;
+    float current_c;
+} ps_sensor_state;
+
+/* Part-cooling fan output; percent is 0..100. */
+typedef struct ps_fan_state {
+    bool present;
+    float percent;
+} ps_fan_state;
 
 enum ps_capability_flag {
     PS_CAP_EXTRUDER = 1u << 0,
@@ -127,6 +140,21 @@ typedef struct ps_snapshot {
     uint32_t estimated_total_s;
     uint32_t file_position;
     uint8_t homed_axes;
+    ps_sensor_state host_temp;
+    ps_sensor_state mcu_temp;
+    ps_fan_state fan;
+    bool light_present;
+    bool light_on;
+    uint8_t light_percent;
+    bool z_offset_present;
+    float z_offset_mm;
+    bool layers_present;
+    uint16_t layer;
+    uint16_t total_layers;
+    bool filament_used_valid;
+    float filament_used_mm;
+    uint8_t excluded_count;
+    char excluded[PS_MAX_EXCLUDED][PS_NAME_MAX];
     uint64_t sequence;
     int64_t updated_monotonic_ms;
     char filename[PS_FILENAME_MAX];

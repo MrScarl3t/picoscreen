@@ -43,6 +43,20 @@ void ps_app_request_stop(void) {
 
 static void model_defaults(ps_app *app);
 
+static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
+    ps_app *app = (ps_app *)user;
+    if (app == NULL) {
+        return;
+    }
+    /* Keep the authoritative app model and settings in sync with a live UI
+     * toggle; otherwise the next status update would revert the palette. */
+    app->model.theme = mode;
+    app->model.seed = seed ? seed : 0x3B82F6u;
+    (void)ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE,
+                             mode == M3E_MODE_LIGHT ? 1 : 0);
+    (void)ps_setting_set_color(&app->options.settings, PS_SET_SEED_COLOR, app->model.seed);
+}
+
 static void model_apply_identity(ps_app *app) {
     int32_t theme = ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE);
     app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
@@ -226,6 +240,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 #endif
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
+    ps_ui_set_theme_observer(theme_changed, app);
     ps_ui_build(lv_screen_active(), &app->model);
     lv_refr_now(app->display);
     ps_app_display_power(app);

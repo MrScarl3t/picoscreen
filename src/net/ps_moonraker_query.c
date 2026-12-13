@@ -62,6 +62,104 @@ static uint32_t seconds_or_zero(double value) {
     return (uint32_t)value;
 }
 
+static bool name_contains_ci(const char *text, const char *needle) {
+    size_t length = strlen(text);
+    size_t needle_length = strlen(needle);
+    size_t index;
+    if (needle_length == 0 || needle_length > length) {
+        return false;
+    }
+    for (index = 0; index + needle_length <= length; index++) {
+        size_t offset;
+        for (offset = 0; offset < needle_length; offset++) {
+            char left = text[index + offset];
+            char right = needle[offset];
+            if (left >= 'A' && left <= 'Z') {
+                left = (char)(left - 'A' + 'a');
+            }
+            if (right >= 'A' && right <= 'Z') {
+                right = (char)(right - 'A' + 'a');
+            }
+            if (left != right) {
+                break;
+            }
+        }
+        if (offset == needle_length) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
+    double value = number_at(object, "temperature", NAN);
+    if (isfinite(value) && value >= -100.0 && value <= 500.0) {
+        sensor->present = true;
+        sensor->current_c = (float)value;
+    }
+}
+
+static void read_sensors(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_obj_iter iterator;
+    yyjson_val *key;
+    iterator = yyjson_obj_iter_with(status);
+    while ((key = yyjson_obj_iter_next(&iterator)) != NULL) {
+        const char *name = yyjson_get_str(key);
+        yyjson_val *object = yyjson_obj_iter_get_val(key);
+        if (name == NULL || !yyjson_is_obj(object)) {
+            continue;
+        }
+        if (strcmp(name, "temperature_host") == 0) {
+            read_sensor(object, &snapshot->host_temp);
+        } else if (strcmp(name, "mcu") == 0) {
+            read_sensor(object, &snapshot->mcu_temp);
+        } else if (strncmp(name, "temperature_sensor ", 19) == 0) {
+            if (name_contains_ci(name, "host")) {
+                read_sensor(object, &snapshot->host_temp);
+            } else if (name_contains_ci(name, "mcu") || name_contains_ci(name, "mainboard") ||
+                       name_contains_ci(name, "board")) {
+                read_sensor(object, &snapshot->mcu_temp);
+            }
+        }
+    }
+}
+
+static void read_extras(yyjson_val *status, yyjson_val *print_stats, yyjson_val *gcode_move,
+                        ps_snapshot *snapshot) {
+    yyjson_val *fan = object_at(status, "fan");
+    double speed = number_at(fan, "speed", NAN);
+    yyjson_val *info = object_at(print_stats, "info");
+    yyjson_val *origin = gcode_move == NULL ? NULL : yyjson_obj_get(gcode_move, "homing_origin");
+    double used;
+    if (isfinite(speed) && speed >= 0.0) {
+        snapshot->fan.present = true;
+        snapshot->fan.percent = (float)((speed > 1.0 ? 1.0 : speed) * 100.0);
+    }
+    used = number_at(print_stats, "filament_used", NAN);
+    if (isfinite(used) && used >= 0.0) {
+        snapshot->filament_used_valid = true;
+        snapshot->filament_used_mm = used > 1.0e9 ? 1.0e9f : (float)used;
+    }
+    if (yyjson_is_obj(info)) {
+        double total = number_at(info, "total_layer", NAN);
+        double current = number_at(info, "current_layer", NAN);
+        if (isfinite(total) && total > 0.0 && total <= 65535.0) {
+            snapshot->layers_present = true;
+            snapshot->total_layers = (uint16_t)total;
+            snapshot->layer =
+                isfinite(current) && current > 0.0 && current <= 65535.0 ? (uint16_t)current : 0;
+        }
+    }
+    if (yyjson_is_arr(origin) && yyjson_arr_size(origin) >= 3 &&
+        yyjson_is_num(yyjson_arr_get(origin, 2))) {
+        double z = yyjson_get_num(yyjson_arr_get(origin, 2));
+        if (isfinite(z) && z >= -10.0 && z <= 10.0) {
+            snapshot->z_offset_present = true;
+            snapshot->z_offset_mm = (float)z;
+        }
+    }
+}
+
 static void read_heater(yyjson_val *status, const char *key, ps_heater_state *heater) {
     yyjson_val *object = object_at(status, key);
     if (object == NULL) {
@@ -111,6 +209,8 @@ ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot) {
     if (!snapshot->chamber.present) {
         read_heater(status, "temperature_sensor chamber", &snapshot->chamber);
     }
+    read_sensors(status, snapshot);
+    read_extras(status, print_stats, gcode_move, snapshot);
     if (print_stats != NULL) {
         if (string_at(print_stats, "state", state, sizeof(state))) {
             snapshot->state = ps_print_state_from_string(state);

@@ -62,8 +62,13 @@ void ps_ui_min_height(lv_obj_t *obj, int32_t height) {
 ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant) {
     ps_card_parts parts = {0};
     parts.card = m3e_card_create(parent, variant);
+    lv_obj_set_clickable(parts.card, true);
     parts.header = m3e_card_header(parts.card);
     parts.body = m3e_card_body(parts.card);
+    if (parts.body) {
+        lv_obj_set_clickable(parts.body, true);
+        lv_obj_set_event_bubble(parts.body, true);
+    }
     parts.footer = m3e_card_footer(parts.card);
     if (title)
         m3e_card_set_title(parts.card, title);
@@ -260,6 +265,21 @@ lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t co
         }
     }
     return bar;
+}
+
+lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, true);
+    lv_obj_set_height(box, height);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(box, 0, 0, 0);
+    m3e_style_apply_bg(box, bg);
+    if (outline)
+        m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
+    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
+    return box;
 }
 
 bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id) {

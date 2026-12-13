@@ -110,6 +110,212 @@ static uint32_t seconds_or_zero(double value) {
     return value > 4294967295.0 ? 4294967295u : (uint32_t)value;
 }
 
+static bool name_contains_ci(const char *text, const char *needle) {
+    size_t length = strlen(text);
+    size_t needle_length = strlen(needle);
+    size_t index;
+    if (needle_length == 0 || needle_length > length) {
+        return false;
+    }
+    for (index = 0; index + needle_length <= length; index++) {
+        size_t offset;
+        for (offset = 0; offset < needle_length; offset++) {
+            char left = text[index + offset];
+            char right = needle[offset];
+            if (left >= 'A' && left <= 'Z') {
+                left = (char)(left - 'A' + 'a');
+            }
+            if (right >= 'A' && right <= 'Z') {
+                right = (char)(right - 'A' + 'a');
+            }
+            if (left != right) {
+                break;
+            }
+        }
+        if (offset == needle_length) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
+    double value = number_at(object, "temperature", NAN);
+    if (isfinite(value) && value >= -100.0 && value <= 500.0) {
+        sensor->present = true;
+        sensor->current_c = (float)value;
+    }
+}
+
+static void merge_sensors(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_obj_iter iterator;
+    yyjson_val *key;
+    if (!yyjson_is_obj(status)) {
+        return;
+    }
+    iterator = yyjson_obj_iter_with(status);
+    while ((key = yyjson_obj_iter_next(&iterator)) != NULL) {
+        const char *name = yyjson_get_str(key);
+        yyjson_val *object = yyjson_obj_iter_get_val(key);
+        if (name == NULL || !yyjson_is_obj(object)) {
+            continue;
+        }
+        if (strcmp(name, "temperature_host") == 0) {
+            read_sensor(object, &snapshot->host_temp);
+        } else if (strcmp(name, "mcu") == 0) {
+            /* Some Kalico builds expose a direct MCU temperature; harmless if absent. */
+            if (!snapshot->mcu_temp.present) {
+                read_sensor(object, &snapshot->mcu_temp);
+            }
+        } else if (strncmp(name, "temperature_sensor ", 19) == 0 ||
+                   strncmp(name, "temperature_fan ", 16) == 0) {
+            if (name_contains_ci(name, "host")) {
+                read_sensor(object, &snapshot->host_temp);
+            } else if (name_contains_ci(name, "mcu") || name_contains_ci(name, "mainboard") ||
+                       name_contains_ci(name, "board")) {
+                read_sensor(object, &snapshot->mcu_temp);
+            }
+        }
+    }
+}
+
+static void merge_fan(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_val *fan = object_at(status, "fan");
+    double speed = number_at(fan, "speed", NAN);
+    if (!isfinite(speed) || speed < 0.0) {
+        return;
+    }
+    if (speed > 1.0) {
+        speed = 1.0;
+    }
+    snapshot->fan.present = true;
+    snapshot->fan.percent = (float)(speed * 100.0);
+}
+
+static void merge_gcode_extras(yyjson_val *gcode, ps_snapshot *snapshot) {
+    yyjson_val *origin = gcode == NULL ? NULL : yyjson_obj_get(gcode, "homing_origin");
+    if (yyjson_is_arr(origin) && yyjson_arr_size(origin) >= 3) {
+        yyjson_val *z = yyjson_arr_get(origin, 2);
+        if (yyjson_is_num(z)) {
+            double value = yyjson_get_num(z);
+            if (isfinite(value) && value >= -10.0 && value <= 10.0) {
+                snapshot->z_offset_present = true;
+                snapshot->z_offset_mm = (float)value;
+            }
+        }
+    }
+}
+
+static uint16_t clamp_layer(double value) {
+    if (!isfinite(value) || value <= 0.0) {
+        return 0;
+    }
+    return value > 65535.0 ? 65535u : (uint16_t)value;
+}
+
+static void merge_print_extras(yyjson_val *print_stats, ps_snapshot *snapshot) {
+    yyjson_val *info = object_at(print_stats, "info");
+    double current_layer = number_at(info, "current_layer", NAN);
+    double total_layer = number_at(info, "total_layer", NAN);
+    double used = number_at(print_stats, "filament_used", NAN);
+    if (isfinite(total_layer) && total_layer > 0.0) {
+        snapshot->layers_present = true;
+        snapshot->total_layers = clamp_layer(total_layer);
+        snapshot->layer = clamp_layer(current_layer);
+    }
+    if (isfinite(used) && used >= 0.0) {
+        snapshot->filament_used_valid = true;
+        snapshot->filament_used_mm = used > 1.0e9 ? 1.0e9f : (float)used;
+    }
+}
+
+static void merge_excluded(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_val *exclude = object_at(status, "exclude_object");
+    yyjson_val *list = exclude == NULL ? NULL : yyjson_obj_get(exclude, "excluded_objects");
+    size_t index;
+    snapshot->excluded_count = 0;
+    if (!yyjson_is_arr(list)) {
+        return;
+    }
+    for (index = 0; index < yyjson_arr_size(list) && snapshot->excluded_count < PS_MAX_EXCLUDED;
+         index++) {
+        yyjson_val *item = yyjson_arr_get(list, index);
+        const char *name;
+        size_t length;
+        if (!yyjson_is_str(item)) {
+            continue;
+        }
+        name = yyjson_get_str(item);
+        length = strlen(name);
+        if (length >= PS_NAME_MAX) {
+            length = PS_NAME_MAX - 1;
+        }
+        memcpy(snapshot->excluded[snapshot->excluded_count], name, length);
+        snapshot->excluded[snapshot->excluded_count][length] = '\0';
+        snapshot->excluded_count++;
+    }
+}
+
+static bool any_nonzero_color(yyjson_val *color_data) {
+    size_t index;
+    if (!yyjson_is_arr(color_data)) {
+        return false;
+    }
+    for (index = 0; index < yyjson_arr_size(color_data); index++) {
+        yyjson_val *entry = yyjson_arr_get(color_data, index);
+        if (yyjson_is_num(entry)) {
+            double value = yyjson_get_num(entry);
+            if (isfinite(value) && value > 0.01) {
+                return true;
+            }
+        } else if (yyjson_is_arr(entry)) {
+            size_t channel;
+            for (channel = 0; channel < yyjson_arr_size(entry); channel++) {
+                yyjson_val *value = yyjson_arr_get(entry, channel);
+                if (yyjson_is_num(value) && yyjson_get_num(value) > 0.01) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+static void merge_light(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_obj_iter iterator;
+    yyjson_val *key;
+    if (!yyjson_is_obj(status)) {
+        return;
+    }
+    iterator = yyjson_obj_iter_with(status);
+    while ((key = yyjson_obj_iter_next(&iterator)) != NULL) {
+        const char *name = yyjson_get_str(key);
+        yyjson_val *object = yyjson_obj_iter_get_val(key);
+        yyjson_val *color_data;
+        double value;
+        if (name == NULL || !yyjson_is_obj(object)) {
+            continue;
+        }
+        if (!name_contains_ci(name, "light") && !name_contains_ci(name, "led") &&
+            !name_contains_ci(name, "neopixel") && !name_contains_ci(name, "dotstar")) {
+            continue;
+        }
+        color_data = yyjson_obj_get(object, "color_data");
+        if (yyjson_is_arr(color_data)) {
+            snapshot->light_present = true;
+            snapshot->light_on = any_nonzero_color(color_data);
+            snapshot->light_percent = snapshot->light_on ? 100u : 0u;
+            return;
+        }
+        if (number_present(object, "value", &value) && value >= 0.0 && value <= 1.0) {
+            snapshot->light_present = true;
+            snapshot->light_percent = (uint8_t)(value * 100.0 + 0.5);
+            snapshot->light_on = snapshot->light_percent > 0;
+            return;
+        }
+    }
+}
+
 static void merge_status_object(ps_session *session, yyjson_val *status) {
     ps_snapshot *snapshot = &session->snapshot;
     yyjson_val *print_stats = object_at(status, "print_stats");
@@ -125,6 +331,10 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     merge_heater(first_prefixed(status, "extruder"), &snapshot->hotend);
     merge_heater(object_at(status, "heater_bed"), &snapshot->bed);
     merge_heater(chamber_object(status), &snapshot->chamber);
+    merge_sensors(status, snapshot);
+    merge_fan(status, snapshot);
+    merge_excluded(status, snapshot);
+    merge_light(status, snapshot);
     if (print_stats != NULL) {
         double value;
         if (string_at(print_stats, "state", state, sizeof(state))) {
@@ -141,6 +351,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         if (string_at(print_stats, "message", message, sizeof(message))) {
             snprintf(snapshot->message, sizeof(snapshot->message), "%s", message);
         }
+        merge_print_extras(print_stats, snapshot);
     }
     if (display != NULL) {
         progress = number_at(display, "progress", NAN);
@@ -171,6 +382,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         if (isfinite(flow) && flow >= 0.0 && flow <= 10.0) {
             snapshot->flow_factor = (float)flow;
         }
+        merge_gcode_extras(gcode, snapshot);
     }
     if (toolhead != NULL) {
         char homed[16];
