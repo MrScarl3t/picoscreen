@@ -188,7 +188,8 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         }
     }
     ps_power_init(&app->power,
-                  app->bench ? 0 : ps_setting_get_int(&options->settings, PS_SET_AUTO_SLEEP), 20);
+                  app->bench ? 0 : ps_setting_get_int(&options->settings, PS_SET_AUTO_SLEEP),
+                  ps_setting_get_int(&options->settings, PS_SET_DIM_LEVEL));
 
     lv_init();
     lv_ready = true;
@@ -227,6 +228,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_init();
     ps_ui_build(lv_screen_active(), &app->model);
     lv_refr_now(app->display);
+    ps_app_display_power(app);
     app->started_ms = ps_now_ms();
     if (app->bench) {
         app->deadline_ms = app->started_ms + (int64_t)options->bench_seconds * 1000;

@@ -130,9 +130,12 @@ static void test_fbdev_rotation(void) {
 static void test_backlight_and_power(void) {
     ps_backlight bl;
     ps_power power;
+    ps_fbdev fb;
     memset(&bl, 0, sizeof(bl));
     bl.fd = -1;
     bl.percent = 100;
+    ps_power_init(&power, 10, 40);
+    PS_CHECK(power.dim_percent == 40);
     PS_CHECK(ps_backlight_value(0, 200) == 0);
     PS_CHECK(ps_backlight_value(50, 200) == 100);
     PS_CHECK(ps_backlight_value(100, 200) == 200);
@@ -154,6 +157,11 @@ static void test_backlight_and_power(void) {
     ps_power_init(&power, 0, 20);
     ps_power_step(&power, &bl, 999999);
     PS_CHECK(power.state == PS_POWER_AWAKE);
+    PS_CHECK(ps_fbdev_open_memory_ex(&fb, 4, 2, 16, 0) == PS_OK);
+    PS_CHECK(!fb.blanked);
+    PS_CHECK(!ps_fbdev_set_blank(&fb, true));
+    PS_CHECK(!fb.blanked);
+    ps_fbdev_close(&fb);
 }
 
 typedef struct ps_test_server {

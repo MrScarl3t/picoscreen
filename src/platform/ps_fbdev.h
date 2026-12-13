@@ -21,6 +21,8 @@ typedef struct ps_fbdev {
     uint8_t *mem;
     size_t mem_size;
     bool mem_owned;
+    bool blanked;
+    char path[PS_FBDEV_PATH_MAX];
     int32_t phys_w;
     int32_t phys_h;
     int32_t stride;
@@ -41,6 +43,8 @@ typedef struct ps_fbdev {
 const char *ps_fbdev_discover(char *path, size_t capacity);
 /* Opens a real framebuffer; NULL path auto-discovers. Rotation is 0/90/180/270. */
 ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation);
+/* Blanks or unblanks the panel; false on dummy surfaces or when both paths fail. */
+bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked);
 /* Allocates an in-memory RGB565 surface that follows the same flush path. */
 ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height);
 /* Test/simulator variant with explicit depth (16bpp RGB565 / 32bpp XRGB8888) and rotation. */

@@ -350,6 +350,34 @@ Acceptance roofs (device measurements, not host estimates):
   health check, and tested rollback. M1-M7 host evidence never substitutes for
   this qualification.
 
+### M8b - Centauri Carbon 2 (.145) qualification
+
+- Deployed `armv7` `balanced` (`sha256 ee317b62...a3c70dc`, 820752 bytes) to
+  `/user-resource/picoscreen`; `install.sh --upgrade --yes` and
+  `--rollback --yes` were both exercised on the device and the service
+  restarted after each.
+- Live Moonraker on `:80`: the app holds an ESTABLISHED socket to
+  `127.0.0.1:80` (`/proc/net/tcp` inode match), `/server/info` reports
+  `websocket_count` 2, and the Home screen shows tool/bed values that match
+  `/printer/objects/query` (TO 24 C, Bed 19 C vs `heater_bed` 19.13 C).
+- Kalico/Cosmos discovery: `mcu.app = Kalico`,
+  `mcu_version v2026.11.00-44-g122c70c8c`, 126 printer objects (the >64
+  handling path is exercised).
+- Display: `ps_fbdev_set_blank()` unblanks at open, power OFF blanks the panel
+  and zeroes the backlight, wake restores both; `[display] dim_level: 40`
+  replaces the hardcoded 20 % dim. Measurements and the full symptom/cause
+  write-up are in `docs/BENCHMARKS.md` (M8b).
+- Host switchers: `scripts/switch-printer-ui.sh` (`pico|grumpy|status`, SSH by
+  default, `--local` on the printer) and the Windows wrappers
+  `scripts/switch-printer-ui.ps1` / `.bat`.
+- Firmware finding: this image's `config-manager` accepts `screen_ui` only from
+  `grumpyscreen|guppyscreen|atomscreen|none`, so `gui-switcher` cannot select
+  `picoscreen`. `packaging/picoscreen-switch.sh enable` still starts the
+  service but leaves `screen_ui` at its previous value. PicoScreen is therefore
+  started by `/etc/init.d/picoscreen`; boot persistence needs the vendor
+  allowlist extended or a separate boot hook. Both switch paths report this
+  instead of pretending the setting took effect.
+
 ## Verification commands
 
 Run in WSL with Linux-native build directories (see

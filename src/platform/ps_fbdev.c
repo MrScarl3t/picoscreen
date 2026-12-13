@@ -94,6 +94,9 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
             return PS_ERR_IO;
         }
     }
+    if (strlen(path) >= sizeof(fb->path)) {
+        return PS_ERR_INVALID;
+    }
     fd = open(path, O_RDWR | O_CLOEXEC);
     if (fd < 0) {
         return PS_ERR_IO;
@@ -136,7 +139,40 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     fb->b_len = (uint8_t)var.blue.length;
     fb->rotation = rotation;
     set_logical_size(fb);
+    memcpy(fb->path, path, strlen(path) + 1);
+    (void)ps_fbdev_set_blank(fb, false);
     return PS_OK;
+}
+
+bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked) {
+    char sysfs[PS_FBDEV_PATH_MAX + 32];
+    const char *name;
+    int fd;
+    ssize_t wrote;
+    if (fb == NULL || fb->fd < 0) {
+        return false;
+    }
+    if (ioctl(fb->fd, FBIOBLANK, blanked ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK) == 0) {
+        fb->blanked = blanked;
+        return true;
+    }
+    /* simpledrm keeps the sysfs knob usable even when FBIOBLANK is refused. */
+    name = strrchr(fb->path, '/');
+    if (name == NULL ||
+        snprintf(sysfs, sizeof(sysfs), "/sys/class/graphics%s/blank", name) >= (int)sizeof(sysfs)) {
+        return false;
+    }
+    fd = open(sysfs, O_WRONLY | O_CLOEXEC);
+    if (fd < 0) {
+        return false;
+    }
+    wrote = write(fd, blanked ? "1" : "0", 1);
+    close(fd);
+    if (wrote != 1) {
+        return false;
+    }
+    fb->blanked = blanked;
+    return true;
 }
 
 ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, uint8_t bpp,
@@ -197,6 +233,9 @@ void ps_fbdev_clear(ps_fbdev *fb) {
 void ps_fbdev_close(ps_fbdev *fb) {
     if (fb == NULL) {
         return;
+    }
+    if (fb->blanked) {
+        (void)ps_fbdev_set_blank(fb, false);
     }
     if (fb->mem != NULL) {
         if (fb->mem_owned) {

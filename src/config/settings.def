@@ -39,6 +39,7 @@
     X(TOUCH_DEVICE, "touch_device", PS_SETTING_STRING, "", 0, 0, "display", "")                 \
     X(BACKLIGHT, "backlight", PS_SETTING_INT, "100", 0, 100, "display", "")                     \
     X(AUTO_SLEEP, "auto_sleep", PS_SETTING_INT, "600", 0, 3600, "display", "")                  \
+    X(DIM_LEVEL, "dim_level", PS_SETTING_INT, "40", 0, 100, "display", "")                      \
     X(SLEEP_DURING_PRINT, "sleep_during_print", PS_SETTING_BOOL, "false", 0, 0, "display", "")  \
     X(AMBIENT_MODE, "ambient_mode", PS_SETTING_BOOL, "false", 0, 0, "display", "")              \
     X(AMBIENT_BRIGHTNESS, "ambient_brightness", PS_SETTING_INT, "30", 0, 100, "display", "")    \

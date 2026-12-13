@@ -82,6 +82,8 @@ typedef struct ps_app {
 ps_err_t ps_app_display_init(ps_app *app);
 /* Registers a pointer indev fed by the evdev polling loop. */
 void ps_app_indev_init(ps_app *app);
+/* Blanks the panel when the power state is off; unblanks and relights on wake. */
+void ps_app_display_power(ps_app *app);
 /* Runs the poll loop until a deadline, signal, or fatal poll error. */
 ps_err_t ps_app_loop(ps_app *app);
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */

@@ -84,6 +84,20 @@ void ps_app_indev_init(ps_app *app) {
     lv_indev_set_user_data(app->indev, app);
 }
 
+void ps_app_display_power(ps_app *app) {
+    bool off;
+    if (app == NULL || app->fb.fd < 0) {
+        return;
+    }
+    off = app->power.state == PS_POWER_OFF;
+    if (app->fb.blanked == off) {
+        return;
+    }
+    if (ps_fbdev_set_blank(&app->fb, off) && !off) {
+        (void)ps_backlight_apply(&app->backlight, app->backlight.percent);
+    }
+}
+
 void ps_app_display_free(ps_app *app) {
     if (app == NULL) {
         return;

@@ -1,7 +1,8 @@
 # PicoScreen Benchmarks
 
-Status: M7 (reproducible ISA x tier release bundles and rollback verification).
-Reproduce with `scripts/package-releases.sh` and `scripts/bench-tiers.sh`.
+Status: M7 host evidence plus M8b on-device qualification of the armv7
+`balanced` bundle. Reproduce with `scripts/package-releases.sh` and
+`scripts/bench-tiers.sh`.
 
 ## Method
 
@@ -96,6 +97,62 @@ Verification: all 15 bundles report zero `DT_NEEDED`, no `INTERP`, no
 The offline `release_pkg` CTest also proves that tampering with one archive
 byte fails verification and that `install.sh` refuses to write without `--yes`,
 backs up on `--upgrade`, and restores the previous binary on `--rollback`.
+
+## M8b - Centauri Carbon 2 (.145), armv7 balanced
+
+Measured on the printer itself, not the WSL host:
+`picoscreen-0.1.0-armv7-balanced`, static musl, stripped, 820752 bytes.
+
+| Item | Value |
+| --- | --- |
+| SoC / init | Allwinner sunxi, 2 cores, BusyBox 1.37.0 |
+| Display | 532x300 `simpledrmdrmfb`, 32 bpp XRGB8888, stride 2128 |
+| Touch | Sitronix I2C touchscreen, `/dev/input/event0` |
+| Backlight | `pwm-backlight`, `/sys/class/backlight/backlight`, max 100 |
+| Binary | 819368 text, no `DT_NEEDED`, `sha256 ee317b62...a3c70dc` |
+| Moonraker | `http://127.0.0.1:80`, API 1.5.0, `websocket_count` 2 |
+| Klipper | Kalico `v2026.11.00-44-g122c70c8c`, 126 printer objects |
+
+### Idle resources (live Moonraker, 100% backlight)
+
+| Process | VmRSS | PSS | Private dirty | Threads | Jiffies | CPU % |
+| --- | ---: | ---: | ---: | ---: | --- | ---: |
+| picoscreen | 2496 kB | 2488 kB | 1684 kB | 1 | 53 / 120 s | 0.44 |
+| grumpyscreen | 6800 kB | 5676 kB | 2324 kB | 2 | 100 / 60 s | 1.67 |
+
+CPU % is `(utime + stime)` delta over `CLK_TCK` (USER_HZ 100) times the window;
+RSS/HWM come from `/proc/<pid>/status`, PSS and Private_Dirty from
+`/proc/<pid>/smaps_rollup`. The earlier M8 GrumpyScreen baseline was 3852 kB
+RSS / 2697 kB PSS / 0 % CPU; a fresh 60 s sample of the same binary in the
+current configuration gives the 6800 kB / 5676 kB / 1.67 % row above. Both are
+recorded because they were taken in different windows; `balanced` is below
+either baseline for RAM, and its CPU is lower than the re-measured vendor UI.
+
+### Display sleep and backlight fix
+
+Symptom: after switching from GrumpyScreen the panel showed only faint text at
+the top edge, although a raw `/dev/fb0` dump converted to PNG was a complete,
+correct UI.
+
+Cause: GrumpyScreen sleeps with `ioctl(FBIOBLANK)` (`display_sleep_sec: 600`)
+and left `blank=4` behind. PicoScreen mmapped `/dev/fb0` and drew, but never
+unblanked the CRTC, so the panel stayed powered down while the framebuffer
+content was perfect. The idle dim also used a hardcoded 20 %, which is the
+vendor `/usr/bin/brightness` floor and is faint on this panel.
+
+Fix:
+
+- `ps_fbdev_set_blank()` wraps `FBIOBLANK` (`FB_BLANK_POWERDOWN`/`UNBLANK`)
+  with a `/sys/class/graphics/fbN/blank` fallback; `ps_fbdev_open` unblanks and
+  `ps_fbdev_close` leaves the panel unblanked.
+- `ps_app_display_power()` follows the power state machine: OFF blanks the
+  panel and zeroes the backlight, wake unblanks and re-applies `backlight`.
+- New `[display] dim_level` setting (default 40) replaces the hardcoded 20.
+
+Verified on device with `auto_sleep: 5`: at 4 s `backlight=40 blank=0` (dim),
+at 7 s `backlight=0 blank=4` (off), and a restart restored
+`backlight=100 blank=0`. Tap-to-wake is covered by the platform power tests;
+the panel has no `/dev/uinput`, so a synthetic tap cannot be injected.
 
 ## Notes
 

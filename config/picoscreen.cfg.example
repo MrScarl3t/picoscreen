@@ -20,6 +20,7 @@ auto_reconnect: true
 [display]
 backlight: 100
 auto_sleep: 600
+dim_level: 40
 
 [features]
 thumbnails: false
