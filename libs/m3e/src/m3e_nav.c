@@ -59,11 +59,11 @@ static void apply_layout(lv_obj_t *nav) {
 }
 
 static void select_event(lv_event_t *e) {
-    lv_obj_t *nav = lv_event_get_current_target(e);
+    lv_obj_t *btn = lv_event_get_target(e);
+    lv_obj_t *nav = lv_obj_get_parent(btn);
     nav_state_t *st = lv_obj_get_user_data(nav);
     if (!st)
         return;
-    lv_obj_t *btn = lv_event_get_target(e);
     for (size_t i = 0; i < st->count; i++) {
         if (st->buttons[i] != btn)
             continue;
