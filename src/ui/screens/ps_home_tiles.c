@@ -33,8 +33,8 @@ enum { PS_HEAT_TOOLHEAD = 0, PS_HEAT_BED, PS_HEAT_CHAMBER };
 
 static const char *const s_heat_titles[] = {"Toolhead", "Bed", "Chamber"};
 
-static const char *const s_captions[PS_TILE_COUNT] = {"LIGHT",    "FANS", "COLORS",  "ALERTS",
-                                                      "TOOLHEAD", "BED",  "CHAMBER", "COOLDOWN"};
+static const char *const s_captions[PS_TILE_COUNT] = {"LIGHT", "FANS", "COLORS",  "ALERTS",
+                                                      "TOOL",  "BED",  "CHAMBER", "COOL"};
 
 static const char *const s_glyphs[PS_TILE_COUNT] = {
     LV_SYMBOL_EYE_OPEN, LV_SYMBOL_REFRESH, LV_SYMBOL_LIST,  LV_SYMBOL_BELL,
@@ -125,7 +125,7 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     ps_tile t = {0};
     const ps_ui_model *m = ctx->model;
     bool motors = motors_tile(m, id);
-    const char *caption = motors ? "MOTORS OFF" : s_captions[id];
+    const char *caption = motors ? "MOTORS" : s_captions[id];
     const char *glyph = motors ? LV_SYMBOL_POWER : s_glyphs[id];
 
     lv_display_t *disp = lv_display_get_default();

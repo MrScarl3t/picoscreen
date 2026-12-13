@@ -177,7 +177,7 @@ static lv_obj_t *library_card(lv_obj_t *parent, const ps_ui_ctx *ctx, int32_t di
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    bool stacked = disp_w <= 480;
+    bool stacked = disp_w <= 640;
     lv_obj_t *preview = preview_add(card.body, ctx, disp_w >= 800 ? 72 : 30);
     if (preview)
         lv_obj_set_flex_grow(preview, 1);
