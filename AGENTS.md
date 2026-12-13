@@ -52,7 +52,7 @@ commands.
 - Push feature branches freely. Ask before pushing `main`/`master` or rebasing, merging, or tagging.
 - Details and PR template: `.opencode/rules/git.md`.
 
-## Printer policy (`192.168.178.141`)
+## Printer policy (`192.168.178.145`)
 - Read-only probes allowed: Moonraker `GET` (`/server/info`, `/printer/info`,
   `/printer/objects/query`) and non-mutating SSH (`uptime`, `free -h`,
   `systemctl status`, `ls`, checksum reads). Minimal, never print secrets.

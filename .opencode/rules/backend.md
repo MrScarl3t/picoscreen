@@ -53,5 +53,5 @@ Moonraker API version before assuming paths.
 ## Offline-first testing
 - All tests run against fixtures or POSIX loopback mocks. No live printer required.
 - Mock Moonraker responses in `tests/fixtures/`. Keep fixtures small and redacted.
-- Never hard-code `192.168.178.141` in source or tests. Use a configurable test address or a loopback mock.
+- Never hard-code `192.168.178.145` in source or tests. Use a configurable test address or a loopback mock.
 - Test command (WSL): see `wsl-build.md`.

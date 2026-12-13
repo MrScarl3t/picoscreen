@@ -20,5 +20,5 @@ Run the UI check loop via WSL (see `.opencode/rules/wsl-build.md`). Pipe output
 through error-only filters. Use the SDL2 gallery/simulator and headless RGB565
 snapshots; do not re-run a full build after a trivial edit.
 
-Do not contact the printer (`192.168.178.141`). Stop and ask if a change needs
+Do not contact the printer (`192.168.178.145`). Stop and ask if a change needs
 backend or printer behavior.

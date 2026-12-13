@@ -37,7 +37,7 @@ gh pr create --base main --head <branch> --title "<type>(scope): summary" --body
 ## Verification
 - [ ] `/check` passed in WSL
 - [ ] Offline tests cover new behavior
-- [ ] No printer contact (`192.168.178.141`)
+- [ ] No printer contact (`192.168.178.145`)
 
 ## Risk
 - <breaking changes, config, or deploy impact, or "none">

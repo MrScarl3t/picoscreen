@@ -4,7 +4,7 @@ keywords:
   - deployment
   - printer
   - rollback
-  - "192.168.178.141"
+  - "192.168.178.145"
   - staging
   - install
 globs:
@@ -14,7 +14,13 @@ globs:
 
 # Printer deployment rules
 
-Target: `192.168.178.141` (Moonraker host). Deployment is strictly manual, approved by the user at each step.
+Target: `192.168.178.145` (Moonraker host). Deployment is strictly manual, approved by the user at each step.
+
+Device: Elegoo Centauri Carbon 2 (`centauri-carbon-2`), OpenCentauri Cosmos
+26.11.0, Kalico firmware, corexy, 532x300 panel. Moonraker listens on **port
+80** (`http://192.168.178.145`); **7125 is closed**. SSH is dropbear on port 22
+as `root` with key auth. The UI is `grumpyscreen`, started by a BusyBox init
+script (`/etc/init.d/grumpyscreen`), not systemd - there is no `systemctl`.
 
 ## Hard rules
 - Read-only probes are allowed: Moonraker `GET` (`/server/info`, `/printer/info`,

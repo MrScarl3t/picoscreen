@@ -20,5 +20,5 @@ require live printer hardware.
 Build and test via WSL (see `.opencode/rules/wsl-build.md`). Pipe output through
 error-only filters.
 
-Do not contact the printer (`192.168.178.141`). Deployment is only via
+Do not contact the printer (`192.168.178.145`). Deployment is only via
 `/deploy-printer`.

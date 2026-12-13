@@ -28,7 +28,7 @@ Visual and interaction authority:
   a deadline.
 - Reconnect uses capped exponential backoff and re-subscribes; shutdown closes
   every descriptor and cancels pending operations. No detached workers.
-- Read-only printer probes (`192.168.178.141`) are allowed for development.
+- Read-only printer probes (`192.168.178.145`) are allowed for development.
   Every mutation, file transfer, service change, and deploy stays behind
   explicit user approval (`/deploy-printer`).
 - No capabilities, layouts, or performance numbers are invented. Unsupported
