@@ -225,11 +225,16 @@ void ps_ui_single_line(lv_obj_t *label) {
 }
 
 void ps_ui_fit(lv_obj_t *label) {
+    const lv_font_t *font;
     if (!label)
         return;
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+    /* A single line height keeps DOT ellipsis from wrapping into clipped lines. */
+    font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    if (font)
+        lv_obj_set_height(label, lv_font_get_line_height(font));
 }
 
 lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,

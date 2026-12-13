@@ -162,11 +162,11 @@ static lv_obj_t *file_row(lv_obj_t *parent, const ps_file_entry *file) {
 
 static lv_obj_t *file_grid(lv_obj_t *parent, const ps_file_entry *file) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_size(card.card, LV_PCT(45), 150);
+    lv_obj_set_size(card.card, LV_PCT(45), 170);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)ps_ui_thumb(card.body, file->thumbnail, 56);
+    (void)ps_ui_thumb(card.body, file->thumbnail, 48);
     lv_obj_t *name = ps_ui_label(card.body, file->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);

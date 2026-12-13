@@ -62,8 +62,12 @@ static ps_tile tile_create(lv_obj_t *parent, const char *caption, const ps_tile_
     ps_ui_single_line(t.value);
     t.sub = ps_ui_caption(t.card.body, "", M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_single_line(t.sub);
-    if (!roomy) {
+    if (!roomy || compact)
         lv_obj_set_hidden(t.sub, true);
+    /* 4 narrow columns at 532 px cannot hold a caption line; keep icon + value. */
+    if (compact) {
+        lv_obj_set_hidden(t.caption, true);
+        lv_obj_set_hidden(t.icon, true);
     }
     return t;
 }
@@ -233,7 +237,7 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *line = ps_ui_row(grid);
         lv_obj_set_width(line, LV_PCT(100));
         if (compact)
-            lv_obj_set_height(line, LV_PCT(50));
+            lv_obj_set_height(line, 44);
         else
             lv_obj_set_height(line, wide ? LV_PCT(50) : LV_PCT(24));
         ps_ui_pad(line, 0, 0, m3e_space(2));

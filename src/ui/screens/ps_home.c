@@ -81,14 +81,34 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    action_button(card.body, LV_SYMBOL_HOME "  Move / Home", move_pressed, (void *)ctx);
-    action_button(card.body, "Preheat", preheat_pressed, (void *)ctx);
+    bool compact = ps_breakpoint_compact(ctx->bp);
     bool camera = (ctx->model->caps.flags & PS_CAP_CAMERA) &&
                   ps_ui_module_enabled(ctx->model, PS_MODULE_CAMERA);
-    if (camera) {
-        lv_obj_t *btn = action_button(card.body, LV_SYMBOL_VIDEO "  Camera", camera_pressed, NULL);
-        lv_obj_set_height(btn, 32);
+    int32_t height = compact ? 30 : 34;
+    if (compact && camera) {
+        /* Keep the camera icon beside Move / Home so three rows still fit. */
+        lv_obj_t *row = ps_ui_row(card.body);
+        lv_obj_set_width(row, LV_PCT(100));
+        ps_ui_pad(row, 0, 0, m3e_space(1));
+        lv_obj_t *home = action_button(row, LV_SYMBOL_HOME "  Move", move_pressed, (void *)ctx);
+        lv_obj_set_flex_grow(home, 1);
+        lv_obj_set_height(home, height);
+        lv_obj_t *cam = m3e_button_create(row, LV_SYMBOL_VIDEO, M3E_BUTTON_TONAL);
+        lv_obj_set_size(cam, 34, height);
+        ps_ui_dense(cam);
+        lv_obj_add_event_cb(cam, camera_pressed, LV_EVENT_CLICKED, NULL);
+    } else {
+        lv_obj_t *home =
+            action_button(card.body, LV_SYMBOL_HOME "  Move / Home", move_pressed, (void *)ctx);
+        lv_obj_set_height(home, height);
+        if (camera) {
+            lv_obj_t *btn =
+                action_button(card.body, LV_SYMBOL_VIDEO "  Camera", camera_pressed, NULL);
+            lv_obj_set_height(btn, height);
+        }
     }
+    lv_obj_t *preheat = action_button(card.body, "Preheat", preheat_pressed, (void *)ctx);
+    lv_obj_set_height(preheat, height);
 }
 
 static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -100,6 +120,7 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
+    ps_ui_min_height(row, 44);
     ps_ui_pad(row, 0, 0, m3e_space(2));
     const char *thumb_key = ctx->model->file_count > 0 ? ctx->model->files[0].thumbnail : NULL;
     if (thumb_key == NULL || thumb_key[0] == '\0')
@@ -123,14 +144,14 @@ static void library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *sub = ps_ui_caption(info, meta, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(sub);
 
-    lv_obj_t *actions = ps_ui_row(card.footer);
+    lv_obj_t *actions = ps_ui_col(card.footer);
     lv_obj_set_width(actions, LV_PCT(100));
-    ps_ui_pad(actions, 0, 0, m3e_space(1));
+    ps_ui_pad(actions, 0, 0, 0);
     lv_obj_t *browse = action_button(actions, "Print Files", browse_pressed, NULL);
-    lv_obj_set_flex_grow(browse, 1);
+    lv_obj_set_height(browse, 28);
     if (ctx->model->queue_count > 0 || ctx->model->file_count > 0) {
         lv_obj_t *next = action_button(actions, "Reprint Last", start_next_pressed, (void *)ctx);
-        lv_obj_set_flex_grow(next, 1);
+        lv_obj_set_height(next, 28);
     }
 }
 
@@ -151,11 +172,9 @@ static void trend_push_value(int series, int32_t value) {
 
 static lv_obj_t *legend_chip(lv_obj_t *parent, m3e_role_t role, lv_subject_t *subject,
                              const char *fmt) {
-    lv_obj_t *chip = ps_ui_chip(parent, "", M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE);
-    lv_obj_t *dot = ps_ui_dot(chip, role, 6);
-    lv_obj_move_to_index(dot, 0);
-    lv_obj_t *value = ps_ui_label(chip, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_label_bind_text(value, subject, fmt);
+    /* ps_ui_chip is a label, so the series colour lives in the text itself. */
+    lv_obj_t *chip = ps_ui_chip(parent, "", M3E_ROLE_SURFACE_CONTAINER_HIGH, role);
+    lv_label_bind_text(chip, subject, fmt);
     return chip;
 }
 

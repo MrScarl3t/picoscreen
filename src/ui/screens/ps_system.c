@@ -22,13 +22,15 @@ typedef struct sys_tile {
     lv_obj_t *sub;
 } sys_tile;
 
+static bool s_dense;
+
 static sys_tile add_tile(lv_obj_t *grid, const char *caption, const char *value, const char *sub,
                          int32_t width_pct, int32_t height_px) {
     sys_tile t = {0};
     ps_card_parts card = ps_ui_card(grid, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(width_pct), height_px);
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
+    ps_ui_pad(card.card, s_dense ? m3e_space(1) : m3e_space(2), m3e_space(1), m3e_space(1));
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
     t.card = card.card;
@@ -38,6 +40,8 @@ static sys_tile add_tile(lv_obj_t *grid, const char *caption, const char *value,
     ps_ui_fit(t.value);
     t.sub = ps_ui_label(card.body, sub, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(t.sub);
+    if (s_dense)
+        lv_obj_set_hidden(t.sub, true);
     return t;
 }
 
@@ -155,9 +159,11 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(grid, 0, m3e_space(2), m3e_space(2));
 
     bool wide = !(ctx->bp == PS_BP_PORTRAIT || ctx->bp == PS_BP_TINY);
-    int32_t tw = wide ? 23 : 48;
-    int32_t th = wide ? 92 : 88;
-    lv_obj_set_height(grid, wide ? 192 : 376);
+    bool dense = ps_breakpoint_compact(ctx->bp);
+    int32_t tw = dense ? 31 : 23;
+    int32_t th = dense ? 60 : 88;
+    s_dense = dense;
+    lv_obj_set_height(grid, dense ? 200 : (wide ? 192 : 376));
     bool dark = ctx->model->theme == M3E_MODE_DARK;
     const ps_ui_model *m = ctx->model;
 
