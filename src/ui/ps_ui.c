@@ -75,7 +75,7 @@ size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max) {
 }
 
 static lv_obj_t *(*const k_factories[])(lv_obj_t *, const ps_ui_ctx *) = {
-#define X(id, title, symbol, guard, tier) ps_screen_##id,
+#define X(id, icon, title, symbol, guard, tier) ps_screen_##id,
 #include "ui/screens.def"
 #undef X
 };

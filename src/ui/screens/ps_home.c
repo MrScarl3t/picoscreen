@@ -5,23 +5,14 @@
  * Lifetime: Objects belong to the LVGL tree; values bind to global subjects.
  * Related: ui/ps_ui.h, ui/ps_home_tiles.c, ui/screens/ps_home_graph.c
  */
-#include <stdio.h>
-#include <string.h>
-
-#include "m3e/m3e_button.h"
 #include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
+#include "m3e/m3e_tokens.h"
 
-#include "ui/ps_shell.h"
-#include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
-#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_home_library.h"
 #include "ui/screens/ps_modals.h"
-
-#include "m3e/m3e_tokens.h"
 
 void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
@@ -196,8 +187,10 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
-    if (narrow)
-        lv_obj_set_height(top, 94);
+    int32_t min_dim = disp_w < disp_h ? disp_w : disp_h;
+    /* Small panels and short landscape drop to a single compact action row. */
+    if (min_dim <= 360 || (!portrait && disp_h <= 360))
+        lv_obj_set_height(top, 48);
     else
         lv_obj_set_height(top, LV_PCT(disp_h <= 320 ? 28 : 36));
     ps_ui_pad(top, 0, 0, 5);
@@ -223,77 +216,4 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     ps_home_tiles(bottom, ctx);
     return root;
-}
-
-typedef struct {
-    lv_obj_t *dialog;
-    char name[PS_FILENAME_MAX];
-    bool mesh;
-    bool level;
-    bool purge;
-} print_state;
-
-static void free_print_state(lv_event_t *e) {
-    lv_free(lv_event_get_user_data(e));
-}
-static void queue_pressed(lv_event_t *e) {
-    print_state *st = lv_event_get_user_data(e);
-    if (ps_ui_intent_submit(ps_intent_queue_add(st->name)) == PS_OK)
-        m3e_modal_close(st->dialog);
-}
-static void print_toggle(lv_event_t *e) {
-    print_state *st = lv_event_get_user_data(e);
-    lv_obj_t *chip = lv_event_get_target(e);
-    if (lv_obj_get_index(chip) == 0)
-        st->mesh = !st->mesh;
-    else if (lv_obj_get_index(chip) == 1)
-        st->level = !st->level;
-    else
-        st->purge = !st->purge;
-}
-static void print_start(lv_event_t *e) {
-    print_state *st = lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_print_start_ex(st->name, st->mesh, st->level, st->purge));
-}
-static void close_print(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
-}
-void ps_modal_print(lv_obj_t *parent, const char *filename) {
-    if (!parent || !filename || filename[0] == '\0')
-        return;
-    lv_obj_t *dialog = m3e_modal_create(parent, "Start print");
-    lv_obj_t *body = m3e_modal_body(dialog);
-    print_state *st = lv_malloc(sizeof(*st));
-    if (!st) {
-        m3e_modal_close(dialog);
-        return;
-    }
-    memset(st, 0, sizeof(*st));
-    st->dialog = dialog;
-    snprintf(st->name, sizeof(st->name), "%s", filename);
-    lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st);
-    const ps_ui_model *model = ps_ui_model_get();
-    bool busy = model && ps_print_state_is_active(model->snap.state);
-    lv_obj_t *file = ps_ui_label(body, filename, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(file, LV_PCT(100));
-    ps_ui_fit(file);
-    lv_obj_t *chips = m3e_chip_bar_create(body);
-    lv_obj_set_width(chips, LV_PCT(100));
-    m3e_chip_bar_add(chips, "Bed Mesh", false, print_toggle, st);
-    m3e_chip_bar_add(chips, "Level", false, print_toggle, st);
-    m3e_chip_bar_add(chips, "Purge Line", false, print_toggle, st);
-    if (busy) {
-        lv_obj_t *why = ps_ui_caption(body, "A print job is already active", M3E_ROLE_ERROR);
-        lv_obj_set_width(why, LV_PCT(100));
-    }
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *queue = m3e_button_create(footer, "+Queue", M3E_BUTTON_TONAL);
-    lv_obj_t *start = m3e_button_create(footer, "Start Print", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(queue, queue_pressed, LV_EVENT_CLICKED, st);
-    lv_obj_add_event_cb(start, print_start, LV_EVENT_CLICKED, st);
-    lv_obj_add_event_cb(start, close_print, LV_EVENT_CLICKED, dialog);
-    if (busy)
-        lv_obj_add_state(start, LV_STATE_DISABLED);
 }

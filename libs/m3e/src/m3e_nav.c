@@ -7,6 +7,7 @@
  */
 #include "m3e/m3e_nav.h"
 
+#include "m3e/m3e_icon.h"
 #include "m3e/m3e_tokens.h"
 
 typedef struct {
@@ -25,7 +26,7 @@ static void apply_item_fonts(const nav_state_t *st, lv_obj_t *btn) {
     lv_obj_t *sym = lv_obj_get_child(btn, 0);
     lv_obj_t *txt = lv_obj_get_child(btn, 1);
     bool labels = !st->icon_only && (!st->compact || st->labels_visible);
-    if (sym)
+    if (sym && lv_obj_check_type(sym, &lv_label_class))
         lv_obj_set_style_text_font(sym, &lv_font_montserrat_20, 0);
     if (txt) {
         lv_obj_set_hidden(txt, !labels);
@@ -50,7 +51,7 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
         lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_PRIMARY), 0);
     }
-    lv_obj_set_style_radius(btn, st->compact ? 12 : LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_radius(btn, 12, 0);
     for (uint32_t c = 0; c < 2; c++) {
         lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
         if (!label)
@@ -74,11 +75,17 @@ static void apply_layout(lv_obj_t *nav) {
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_all(nav, st->compact ? 2 : m3e_space(1), 0);
     lv_obj_set_style_pad_gap(nav, st->compact ? 0 : m3e_space(1), 0);
+    int32_t item_h = st->icon_only ? 44 : (st->compact ? 40 : 56);
+    if (rail) {
+        int32_t available = lv_obj_get_height(nav) - 8;
+        while (item_h > 36 && item_h * (int32_t)st->count > available)
+            item_h -= 4;
+    }
     for (size_t i = 0; i < st->count; i++) {
         lv_obj_t *btn = st->buttons[i];
         if (!btn)
             continue;
-        lv_obj_set_height(btn, st->icon_only ? 44 : (st->compact ? 40 : 56));
+        lv_obj_set_height(btn, item_h);
         lv_obj_set_width(btn, rail ? LV_PCT(100) : LV_SIZE_CONTENT);
         lv_obj_set_flex_grow(btn, rail ? 0 : 1);
         lv_obj_set_style_pad_ver(btn, st->compact ? 2 : m3e_space(1), 0);
@@ -155,8 +162,11 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
         lv_obj_set_style_pad_all(btn, m3e_space(1), 0);
         lv_obj_set_style_pad_row(btn, 0, 0);
         m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
-        m3e_label_create(btn, st->items[i].symbol ? st->items[i].symbol : "", M3E_TEXT_LABEL,
-                         M3E_ROLE_ON_SURFACE_VARIANT);
+        if (st->items[i].icon != M3E_ICON_NONE)
+            m3e_icon_create(btn, st->items[i].icon, 20, M3E_ROLE_ON_SURFACE_VARIANT);
+        else
+            m3e_label_create(btn, st->items[i].symbol ? st->items[i].symbol : "", M3E_TEXT_LABEL,
+                             M3E_ROLE_ON_SURFACE_VARIANT);
         m3e_label_create(btn, st->items[i].label ? st->items[i].label : "", M3E_TEXT_LABEL,
                          M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_add_event_cb(btn, select_event, LV_EVENT_CLICKED, NULL);

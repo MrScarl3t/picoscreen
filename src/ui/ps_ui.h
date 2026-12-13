@@ -15,6 +15,7 @@
 #include "layout/ps_hw_guard.h"
 #include "layout/ps_layout.h"
 #include "ui/ps_ui_types.h"
+#include "ui/screens_ids.h"
 
 #include "lvgl.h"
 

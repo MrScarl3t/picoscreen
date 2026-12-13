@@ -36,6 +36,8 @@ ps_err_t ps_files_fetch_thumbnail(ps_files_fetcher *fetcher, const char *relativ
                                   uint8_t *buffer, size_t capacity, size_t *length);
 
 bool ps_files_encode(const char *input, char *output, size_t capacity);
+ps_err_t ps_files_metadata_path(const char *path, char *output, size_t capacity);
+ps_err_t ps_files_thumbnail_path(const char *relative_path, char *output, size_t capacity);
 
 ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list);
 ps_err_t ps_parse_file_metadata(char *json, size_t length, ps_file_entry *entry);

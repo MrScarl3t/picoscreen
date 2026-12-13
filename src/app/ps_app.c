@@ -187,6 +187,12 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         close_pipe(app);
         return result;
     }
+    {
+        int32_t remote_port = ps_setting_get_int(&options->settings, PS_SET_REMOTE_UI_PORT);
+        if (ps_remote_ui_init(&app->remote_ui, remote_port > 0 ? (uint16_t)remote_port : 0) != 0) {
+            fprintf(stderr, "picoscreen: remote UI bind failed; continuing disabled\n");
+        }
+    }
     if (!app->bench) {
         result = ps_evdev_open(&app->touch, options->touch_path, options->rotation);
         if (result == PS_OK) {
@@ -256,6 +262,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 
 cleanup:
     ps_app_files_close(&app->files);
+    ps_remote_ui_close(&app->remote_ui);
 #if PS_TIER_ID >= 3
     ps_app_spools_close(&app->spools);
 #endif

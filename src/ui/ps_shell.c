@@ -12,6 +12,7 @@
 #include "core/ps_intent.h"
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_icon.h"
 #include "m3e/m3e_nav.h"
 
 #include "ui/ps_ui_intent.h"
@@ -28,7 +29,7 @@ static bool s_badge;
 static bool s_tiny;
 
 static const m3e_nav_item_t k_items[] = {
-#define X(id, title, symbol, guard, tier) {symbol, title},
+#define X(id, icon, title, symbol, guard, tier) {symbol, title, icon},
 #include "ui/screens.def"
 #undef X
 };
@@ -47,8 +48,8 @@ static void paint_nav(lv_obj_t *nav) {
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
             lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
             lv_obj_set_width(btn, 44);
-            lv_obj_set_height(btn, 34);
-            lv_obj_set_style_min_height(btn, 34, 0);
+            lv_obj_set_height(btn, 40);
+            lv_obj_set_style_min_height(btn, 40, 0);
         }
     }
     if (!s_badge)
@@ -58,7 +59,7 @@ static void paint_nav(lv_obj_t *nav) {
         if (strcmp(k_items[i].label, "System") != 0)
             continue;
         if (lv_obj_get_child_count(btn) == 2) {
-            lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, 6);
+            lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, 8);
             lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -2, 2);
         }
         break;
@@ -81,7 +82,7 @@ static void estop_pressed(lv_event_t *e) {
 }
 
 static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
-    lv_obj_t *btn = m3e_button_create(parent, LV_SYMBOL_POWER, M3E_BUTTON_ESTOP);
+    lv_obj_t *btn = m3e_button_create(parent, LV_SYMBOL_WARNING, M3E_BUTTON_ESTOP);
     if (full_width)
         lv_obj_set_width(btn, LV_PCT(100));
     else
@@ -98,8 +99,8 @@ static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
     lv_obj_t *label = m3e_label_create(btn, "E-STOP", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
     ps_ui_text_font(label, &lv_font_montserrat_10);
     lv_obj_remove_style(btn, m3e_shape_style(M3E_SHAPE_FULL), 0);
-    m3e_style_apply_outline(btn, M3E_ROLE_ERROR);
     m3e_style_apply_shape(btn, M3E_SHAPE_MD);
+    lv_obj_set_style_radius(btn, 12, 0);
     lv_obj_add_event_cb(btn, estop_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_set_ext_click_area(btn, 4);
     return btn;
@@ -114,9 +115,8 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     int32_t disp_h = lv_display_get_vertical_resolution(disp);
     bool bottom = disp_h > disp_w;
     bool narrow = disp_w <= 480 && disp_h <= 320;
-    int32_t min_dim = disp_w < disp_h ? disp_w : disp_h;
-    s_labels = min_dim > 360;
-    s_tiny = min_dim <= 360;
+    s_labels = !narrow;
+    s_tiny = narrow;
     s_badge = model && model->alert_count > 0;
 
     lv_obj_t *root = lv_obj_create(parent);

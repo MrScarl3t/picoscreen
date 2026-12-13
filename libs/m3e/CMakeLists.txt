@@ -35,6 +35,7 @@ add_library(m3e STATIC
   src/m3e_button.c
   src/m3e_card.c
   src/m3e_nav.c
+  src/m3e_icon.c
   src/m3e_progress.c
   src/m3e_modal.c
   src/m3e_modal_temp.c

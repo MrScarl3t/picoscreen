@@ -33,7 +33,8 @@ static void check_mode(m3e_mode_t mode) {
 
 static void check_nav_click(void) {
     static uint8_t draw[320 * 10 * 2];
-    m3e_nav_item_t items[3] = {{"A", "1"}, {"B", "2"}, {"C", "3"}};
+    m3e_nav_item_t items[3] = {
+        {"A", "1", M3E_ICON_NONE}, {"B", "2", M3E_ICON_NONE}, {"C", "3", M3E_ICON_NONE}};
     lv_display_t *display = lv_display_create(320, 240);
     lv_obj_t *screen;
     lv_obj_t *nav;

@@ -1,15 +1,15 @@
 /*
- * Purpose: Single source of truth for screen ids, nav titles, symbols, and tier.
- * Ownership: Included by ui/ps_shell.c; no include guard.
+ * Purpose: Single source of truth for screen ids, nav icons/titles, and tier.
+ * Ownership: Included by ui/ps_shell.c, ui/ps_ui.c, ui/screens_ids.h; no guard.
  * Threading: Compile-time registry; no runtime state.
  * Lifetime: String literals only.
  * Related: src/ui/screens.def consumers, docs/WIDGET_GUIDE.md
  */
-/* X(id, title, symbol, guard, tier) */
-X(home, "Home", LV_SYMBOL_HOME, "always", eco)
-X(print, "Print", LV_SYMBOL_FILE, "always", eco)
-X(console, "Console", ">_", "always", eco)
-X(system, "System", LV_SYMBOL_SETTINGS, "always", eco)
+/* X(id, icon, title, symbol, guard, tier) */
+X(home, M3E_ICON_HOME, "Home", LV_SYMBOL_HOME, "always", eco)
 #if PS_TIER_ID >= 3
-X(spools, "Spools", LV_SYMBOL_DRIVE, "any(has(mmu),has(spoolman))", balanced)
+X(spools, M3E_ICON_SPOOL, "Spools", LV_SYMBOL_DRIVE, "any(has(mmu),has(spoolman))", balanced)
 #endif
+X(print, M3E_ICON_PRINT, "Print", LV_SYMBOL_FILE, "always", eco)
+X(console, M3E_ICON_TERMINAL, "Console", ">_", "always", eco)
+X(system, M3E_ICON_GEAR, "System", LV_SYMBOL_SETTINGS, "always", eco)

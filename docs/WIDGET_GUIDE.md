@@ -7,9 +7,11 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
 - `src/ui/widgets.def`: `X(id, title, guard, tier)` — Home tile id, caption,
   default `hw_guard`, and tier. Included by `src/layout/ps_layout.c` (defaults,
   id validation) and `src/ui/screens/ps_home_tiles.c` (captions).
-- `src/ui/screens.def`: `X(id, title, symbol, guard, tier)` — screen id,
-  navigation label/symbol, guard, tier. Included by `src/ui/ps_shell.c` (nav
-  items) and `src/ui/ps_ui.c` (factory table `ps_screen_<id>`).
+- `src/ui/screens.def`: `X(id, icon, title, symbol, guard, tier)` — screen id,
+  nav icon (`m3e_icon_id_t`), navigation label/fallback symbol, guard, tier.
+  Included by `src/ui/ps_shell.c` (nav items), `src/ui/ps_ui.c` (factory table
+  `ps_screen_<id>`), and `src/ui/screens_ids.h` (`PS_SCREEN_ID_*` enum). Screen
+  order is Home, Spools, Print, Console, System; Spools is tier-gated at 3.
 - `src/config/settings.def`: setting id, key, type, default, bounds, section,
   legacy alias; plus module id, key, legacy section, and default. M1 ships this
   registry and its bounded `picoscreen.cfg` parser.

@@ -9,6 +9,7 @@
 #define M3E_NAV_H
 
 #include "lvgl.h"
+#include "m3e/m3e_icon.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -21,6 +22,8 @@ typedef enum { M3E_NAV_RAIL = 0, M3E_NAV_BAR } m3e_nav_layout_t;
 typedef struct {
     const char *symbol;
     const char *label;
+    /* Appended after label so existing positional initializers keep compiling. */
+    m3e_icon_id_t icon;
 } m3e_nav_item_t;
 
 lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t count);

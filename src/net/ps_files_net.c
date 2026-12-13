@@ -99,6 +99,43 @@ static ps_err_t module_error(const ps_http_response *response, ps_err_t error) {
     return error;
 }
 
+ps_err_t ps_files_metadata_path(const char *path, char *output, size_t capacity) {
+    char encoded[PS_FILE_PATH_MAX * 3];
+    int written;
+    if (path == NULL || output == NULL || capacity == 0 || !ps_file_path_safe(path)) {
+        return PS_ERR_INVALID;
+    }
+    output[0] = '\0';
+    if (!ps_files_encode(path, encoded, sizeof(encoded))) {
+        return PS_ERR_TOO_LARGE;
+    }
+    written = snprintf(output, capacity, "/server/files/metadata?filename=%s", encoded);
+    if (written < 0 || (size_t)written >= capacity) {
+        output[0] = '\0';
+        return PS_ERR_TOO_LARGE;
+    }
+    return PS_OK;
+}
+
+ps_err_t ps_files_thumbnail_path(const char *relative_path, char *output, size_t capacity) {
+    char encoded[PS_FILE_THUMB_MAX * 3];
+    int written;
+    if (relative_path == NULL || output == NULL || capacity == 0 ||
+        !ps_file_path_safe(relative_path)) {
+        return PS_ERR_INVALID;
+    }
+    output[0] = '\0';
+    if (!ps_files_encode(relative_path, encoded, sizeof(encoded))) {
+        return PS_ERR_TOO_LARGE;
+    }
+    written = snprintf(output, capacity, "/server/files/gcodes/%s", encoded);
+    if (written < 0 || (size_t)written >= capacity) {
+        output[0] = '\0';
+        return PS_ERR_TOO_LARGE;
+    }
+    return PS_OK;
+}
+
 ps_err_t ps_files_fetch_list(ps_files_fetcher *fetcher, ps_file_list *list) {
     ps_http_response response;
     ps_err_t error;
@@ -115,20 +152,14 @@ ps_err_t ps_files_fetch_list(ps_files_fetcher *fetcher, ps_file_list *list) {
 ps_err_t ps_files_fetch_metadata(ps_files_fetcher *fetcher, const char *path,
                                  ps_file_entry *entry) {
     ps_http_response response;
-    char encoded[PS_HTTP_MAX_PATH];
     char request_path[PS_HTTP_MAX_PATH];
     ps_err_t error;
-    int written;
-    if (fetcher == NULL || entry == NULL || !ps_file_path_safe(path)) {
+    if (fetcher == NULL || entry == NULL) {
         return PS_ERR_INVALID;
     }
-    if (!ps_files_encode(path, encoded, sizeof(encoded))) {
-        return PS_ERR_TOO_LARGE;
-    }
-    written =
-        snprintf(request_path, sizeof(request_path), "/server/files/metadata?filename=%s", encoded);
-    if (written < 0 || (size_t)written >= sizeof(request_path)) {
-        return PS_ERR_TOO_LARGE;
+    error = ps_files_metadata_path(path, request_path, sizeof(request_path));
+    if (error != PS_OK) {
+        return error;
     }
     error = request(fetcher, request_path, &response);
     if (error != PS_OK) {

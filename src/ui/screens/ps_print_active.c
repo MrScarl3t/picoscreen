@@ -1,5 +1,5 @@
 /*
- * Purpose: Print active-job layout: progress arc, layer/ETA, pause/cancel, live thermals and tune.
+ * Purpose: Print active-job layout: progress ring, layer/ETA, pause/cancel, live thermals and tune.
  * Ownership: Creates children under the caller's parent; no module state.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; controls emit intent submissions.
@@ -17,6 +17,9 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_print_screens.h"
+
+/* Controls stay inert while the printer is offline, reconnecting, or read-only. */
+static bool s_can_control;
 
 static uint8_t clamp_percent(int32_t value) {
     if (value < 1)
@@ -74,6 +77,8 @@ static lv_obj_t *step_button(lv_obj_t *parent, const char *text, lv_event_cb_t c
     ps_ui_dense(button);
     if (size < 44)
         lv_obj_set_ext_click_area(button, size < 30 ? 10 : 6);
+    if (!s_can_control)
+        lv_obj_add_state(button, LV_STATE_DISABLED);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
     return button;
 }
@@ -163,51 +168,60 @@ static void lock_pressed(lv_event_t *e) {
     m3e_button_set_label(lv_event_get_target(e), s_locked ? "Unlock" : "Lock");
 }
 
+/* No object picker exists, so exclusion stays visible but inert. */
 static void disabled_action(lv_obj_t *parent, const char *text) {
     lv_obj_t *button = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
     lv_obj_set_flex_grow(button, 1);
     lv_obj_set_height(button, 38);
     ps_ui_dense(button);
     ps_ui_button_fit(button);
-    /* No typed intent exists for object exclusion or UI lock yet: keep it inert. */
     lv_obj_add_state(button, LV_STATE_DISABLED);
 }
 
 static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
+    bool stacked = ctx->bp == PS_BP_PORTRAIT;
     bool compact = ps_breakpoint_compact(ctx->bp);
     bool paused = model->snap.state == PS_PRINT_PAUSED;
     char clock[64];
     ps_card_parts job = ps_ui_card(root, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(job.card, LV_PCT(compact ? 46 : 44));
-    lv_obj_set_height(job.card, LV_PCT(100));
+    lv_obj_set_width(job.card, stacked ? LV_PCT(100) : LV_PCT(compact ? 46 : 44));
+    if (!stacked)
+        lv_obj_set_height(job.card, LV_PCT(100));
     ps_ui_card_fill(&job);
-    ps_ui_pad(job.card, m3e_space(2), m3e_space(2), 0);
+    ps_ui_pad(job.card, m3e_space(2), m3e_space(1), 0);
     lv_obj_set_flex_align(job.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
     lv_obj_t *head = ps_ui_row(job.body);
     lv_obj_set_width(head, LV_PCT(100));
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *name = ps_ui_bind_str(head, ps_subj_filename, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    ps_ui_pad(head, 0, 0, m3e_space(1));
+    if (model->current_thumbnail[0] != '\0')
+        (void)ps_ui_thumb(head, model->current_thumbnail, 38);
+    else
+        (void)ps_ui_cube(head, 38);
+    lv_obj_t *info = ps_ui_col(head);
+    lv_obj_set_flex_grow(info, 1);
+    lv_obj_set_width(info, 0);
+    lv_obj_t *name = ps_ui_bind_str(info, ps_subj_filename, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_fit(name);
-    lv_obj_set_flex_grow(name, 1);
-    ps_ui_chip(head, paused ? "PAUSED" : "PRINTING", M3E_ROLE_SURFACE_CONTAINER_HIGH,
+    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_chip(info, paused ? "PAUSED" : "PRINTING", M3E_ROLE_SURFACE_CONTAINER_HIGH,
                paused ? M3E_ROLE_WARNING : M3E_ROLE_SUCCESS);
 
-    lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 150);
+    lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 128);
     m3e_ring_bind_value(ring, ps_subj_progress);
-    lv_obj_t *layer = ps_ui_row(ring);
-    lv_obj_set_align(layer, LV_ALIGN_CENTER);
-    lv_obj_set_y(layer, 14);
-    ps_ui_pad(layer, 0, 0, 2);
-    lv_obj_t *layer_val = ps_ui_bind_int(layer, ps_subj_layer, "Layer %d", M3E_TEXT_LABEL,
-                                         M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *layers_val =
-        ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(layer_val, &lv_font_montserrat_10);
-    ps_ui_text_font(layers_val, &lv_font_montserrat_10);
+    lv_obj_t *center = ps_ui_col(ring);
+    lv_obj_set_align(center, LV_ALIGN_CENTER);
+    ps_ui_pad(center, 0, 0, 0);
+    lv_obj_t *pct =
+        ps_ui_bind_int(center, ps_subj_progress, "%d%%", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_center(pct);
+    lv_obj_t *layer = ps_ui_row(center);
+    ps_ui_pad(layer, 0, 0, 1);
+    (void)ps_ui_bind_int(layer, ps_subj_layer, "L%d", M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,
+                         M3E_ROLE_ON_SURFACE_VARIANT);
 
     snprintf(clock, sizeof(clock), "Elapsed %uh%02um",
              (unsigned)(model->snap.print_duration_s / 3600u),
@@ -217,12 +231,10 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(eta_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(eta_row, 0, 0, 2);
-    lv_obj_t *eta = ps_ui_bind_int(eta_row, ps_subj_eta_min, "ETA 0h%02dm", M3E_TEXT_LABEL,
-                                   M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_label(eta_row, "-", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *elapsed = ps_ui_label(eta_row, clock, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(eta, &lv_font_montserrat_10);
-    ps_ui_text_font(elapsed, &lv_font_montserrat_10);
+    (void)ps_ui_bind_int(eta_row, ps_subj_eta_min, "Remaining %dm", M3E_TEXT_MICRO,
+                         M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_label(eta_row, LV_SYMBOL_BULLET, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_label(eta_row, clock, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
 
     lv_obj_t *actions = ps_ui_row(job.footer);
     lv_obj_set_width(actions, LV_PCT(100));
@@ -234,6 +246,13 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_size(cancel, LV_PCT(48), 40);
     ps_ui_dense(pause);
     ps_ui_dense(cancel);
+    if (!s_can_control) {
+        lv_obj_add_state(pause, LV_STATE_DISABLED);
+        lv_obj_add_state(cancel, LV_STATE_DISABLED);
+        lv_obj_t *why = ps_ui_caption(job.footer, "Controls locked: printer offline or read-only",
+                                      M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_set_width(why, LV_PCT(100));
+    }
     lv_obj_add_event_cb(pause, pause_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(cancel, cancel_pressed, LV_EVENT_CLICKED, NULL);
     return job.card;
@@ -241,21 +260,34 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
 
 lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
-    lv_obj_t *root = ps_ui_row(parent);
+    bool stacked = ctx->bp == PS_BP_PORTRAIT;
+    s_can_control = model->control_enabled && model->link_state != PS_LINK_DISCONNECTED &&
+                    model->link_state != PS_LINK_CONNECTING;
+
+    lv_obj_t *root = lv_obj_create(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_flow(root, stacked ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_scrollable(root, stacked);
+    if (stacked)
+        lv_obj_set_scroll_dir(root, LV_DIR_VER);
+    ps_ui_transparent(root);
     ps_ui_pad(root, 0, m3e_space(2), m3e_space(2));
 
     (void)job_card(root, ctx);
 
     lv_obj_t *side = ps_ui_col(root);
-    lv_obj_set_flex_grow(side, 1);
-    lv_obj_set_height(side, LV_PCT(100));
+    if (stacked) {
+        lv_obj_set_width(side, LV_PCT(100));
+    } else {
+        lv_obj_set_height(side, LV_PCT(100));
+        lv_obj_set_flex_grow(side, 1);
+    }
     ps_ui_pad(side, 0, m3e_space(1), m3e_space(1));
 
     lv_obj_t *temps = ps_ui_row(side);
     lv_obj_set_width(temps, LV_PCT(100));
     ps_ui_pad(temps, 0, 0, m3e_space(1));
-    (void)model;
     (void)temp_tile(temps, "Nozzle", ps_subj_hotend, ps_subj_hotend_tgt);
     (void)temp_tile(temps, "Bed", ps_subj_bed, ps_subj_bed_tgt);
     (void)temp_tile(temps, ps_breakpoint_compact(ctx->bp) ? "Cham" : "Chamber", ps_subj_chamber,
@@ -268,11 +300,13 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *extra = ps_ui_row(side);
     lv_obj_set_width(extra, LV_PCT(100));
     ps_ui_pad(extra, 0, 0, m3e_space(1));
-    disabled_action(extra, LV_SYMBOL_CLOSE "  Exclude");
+    disabled_action(extra, "Exclude (no data)");
     lv_obj_t *lock = m3e_button_create(extra, s_locked ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);
     lv_obj_set_height(lock, 38);
     ps_ui_dense(lock);
+    if (!s_can_control)
+        lv_obj_add_state(lock, LV_STATE_DISABLED);
     lv_obj_add_event_cb(lock, lock_pressed, LV_EVENT_CLICKED, NULL);
     return root;
 }

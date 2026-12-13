@@ -62,13 +62,17 @@ filesystem, or network knowledge.
   stop and write the pipe.
 - `src/net` publishes immutable `PrinterSnapshot` values into a fixed-capacity
   queue. It never touches UI objects.
+- `src/net/ps_remote_ui.c` is an optional, non-blocking HTTP server on the same
+  poll loop (`remote_ui_port`, default 0 = off). It serves a self-contained
+  mobile page plus `/api/state`, and accepts only an allowlist of commands via
+  `POST /api/cmd`. It has no auth or TLS, so enable it only on a trusted LAN.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
   typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
   persistent 128-sample temperature history, shell (rail/bar + E-STOP), screen
   switching, and theme retheming; screens live in `src/ui/screens/` and compose
-  only `m3e_*` primitives. The shell uses a 74 px rail (44 px when both
-  dimensions are <= 480x320) with icon-first items and labels only when
-  `min(w,h) > 360 px`; the E-STOP stays a full-width red labelled block.
+  only `m3e_*` primitives. The shell uses a 74 px rail (44 px icon-only when
+  both dimensions are <= 480x320) with drawn `m3e_icon` glyphs, labels only
+  when `min(w,h) > 360 px`, and a red octagon-style E-STOP at the rail foot.
 - Home is composed from `ps_home`, `ps_home_tiles`, `ps_home_graph`, and
   `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
   second and selects exact reference series colours. Print splits into

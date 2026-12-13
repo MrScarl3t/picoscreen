@@ -9,12 +9,14 @@
 
 #include <errno.h>
 #include <poll.h>
+#include <stdio.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "app/ps_app_sync.h"
 #include "core/ps_time.h"
 #include "ui/ps_ui.h"
+#include "ui/screens_ids.h"
 
 #define PS_APP_IDLE_MAX_MS 100
 
@@ -46,6 +48,70 @@ static int files_timeout(const ps_app *app, int timeout, int64_t now) {
         return deadline > now ? (int)(deadline - now) : 0;
     }
     return timeout;
+}
+
+static void remote_state_fill(const ps_app *app, ps_remote_ui_state *state) {
+    const ps_ui_model *model = &app->model;
+    memset(state, 0, sizeof(*state));
+    snprintf(state->state, sizeof(state->state), "%s", ps_print_state_name(model->snap.state));
+    snprintf(state->filename, sizeof(state->filename), "%s", model->snap.filename);
+    state->progress = model->snap.progress;
+    state->elapsed_s = model->snap.print_duration_s;
+    state->remaining_s = model->eta_s;
+    state->nozzle_actual_c = model->snap.hotend.current_c;
+    state->nozzle_target_c = model->snap.hotend.target_c;
+    state->bed_actual_c = model->snap.bed.current_c;
+    state->bed_target_c = model->snap.bed.target_c;
+    state->host_temp_c = model->host_temp_c;
+    state->host_temp_valid = model->host_temp_valid;
+    state->mcu_temp_c = model->mcu_temp_c;
+    state->mcu_temp_valid = model->mcu_temp_valid;
+    state->light_on = model->light_on;
+    state->light_valid = model->snap.light_present;
+    state->link_state = model->link_state;
+}
+
+/* Maps allowlisted HTTP commands onto the same typed intents the UI uses. */
+static ps_err_t remote_cmd(ps_remote_cmd cmd, void *user_data) {
+    ps_app *app = user_data;
+    ps_command_intent intent;
+    if (app == NULL || !app->session_ready) {
+        return PS_ERR_INVALID;
+    }
+    switch (cmd) {
+    case PS_REMOTE_CMD_PAUSE:
+        intent = ps_intent_print(PS_INTENT_PRINT_PAUSE);
+        break;
+    case PS_REMOTE_CMD_RESUME:
+        intent = ps_intent_print(PS_INTENT_PRINT_RESUME);
+        break;
+    case PS_REMOTE_CMD_CANCEL:
+        intent = ps_intent_print(PS_INTENT_PRINT_CANCEL);
+        break;
+    case PS_REMOTE_CMD_LIGHT_ON:
+        intent = ps_intent_light_on(0);
+        break;
+    case PS_REMOTE_CMD_LIGHT_OFF:
+        intent = ps_intent_light_off(0);
+        break;
+    case PS_REMOTE_CMD_ESTOP:
+        intent = ps_intent_estop(PS_ESTOP_SAFE);
+        break;
+    default:
+        return PS_ERR_INVALID;
+    }
+    intent.snapshot_gen = ps_session_generation_get(&app->session);
+    intent.confirmed = true;
+    return ps_session_submit_intent(&app->session, &intent, ps_now_ms());
+}
+
+static void remote_step(ps_app *app, int64_t now) {
+    ps_remote_ui_state state;
+    if (ps_remote_ui_fd(&app->remote_ui) < 0) {
+        return;
+    }
+    remote_state_fill(app, &state);
+    ps_remote_ui_step(&app->remote_ui, &state, remote_cmd, app, now);
 }
 
 static void sync_ui(ps_app *app) {
@@ -84,7 +150,7 @@ static void sync_ui(ps_app *app) {
         ps_diag_sample(&app->diag, &inputs);
         app->model.diag = app->diag;
         app->next_diag_ms = now + 3000;
-        if (app->model.active_screen == 3) {
+        if (app->model.active_screen == PS_SCREEN_ID_system) {
             ps_ui_set_model(&app->model);
             ps_ui_refresh_screen();
             return;
@@ -148,6 +214,11 @@ ps_err_t ps_app_loop(ps_app *app) {
             count++;
         }
 #endif
+        if (ps_remote_ui_fd(&app->remote_ui) >= 0) {
+            fds[count].fd = ps_remote_ui_fd(&app->remote_ui);
+            fds[count].events = ps_remote_ui_events(&app->remote_ui);
+            count++;
+        }
         fds[count].fd = app->wake_fds[0];
         fds[count].events = POLLIN;
         wake_index = (int32_t)count++;
@@ -172,6 +243,7 @@ ps_err_t ps_app_loop(ps_app *app) {
                 }
             }
         }
+        remote_step(app, ps_now_ms());
         sync_ui(app);
         ps_power_step(&app->power, &app->backlight, ps_now_ms());
         ps_app_display_power(app);

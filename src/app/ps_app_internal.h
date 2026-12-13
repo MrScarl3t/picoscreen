@@ -24,6 +24,7 @@
 #include "core/ps_diag.h"
 #endif
 #include "lvgl.h"
+#include "net/ps_remote_ui.h"
 #include "net/ps_session.h"
 #include "platform/ps_backlight.h"
 #include "platform/ps_evdev.h"
@@ -50,6 +51,7 @@ typedef struct ps_app {
     uint16_t *draw_buf;
     ps_session session;
     bool session_ready;
+    ps_remote_ui remote_ui;
     ps_app_files files;
 #if PS_TIER_ID >= 3
     ps_app_spools spools;

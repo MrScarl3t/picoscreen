@@ -9,7 +9,15 @@
 #define PS_MODALS_H
 
 #include "core/ps_intent.h"
+#include "m3e/m3e_button.h"
 #include "ui/ps_ui.h"
+
+/* Shared modal chrome: 92% width (280..440 px), compact padding, and a
+   scrollable body when content exceeds the layer height. Footer buttons are
+   uniform height so every dialog shares one action row. */
+lv_obj_t *ps_modal_open(lv_obj_t *parent, const char *title);
+void ps_modal_finish(lv_obj_t *dialog);
+lv_obj_t *ps_modal_footer_button(lv_obj_t *dialog, const char *label, m3e_button_variant_t variant);
 
 void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
                    ps_heater_target heater, int initial);

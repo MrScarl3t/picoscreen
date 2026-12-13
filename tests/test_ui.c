@@ -112,12 +112,13 @@ int main(void) {
         render_view(0, false, false, M3E_MODE_DARK, "home");
         render_view(0, false, true, M3E_MODE_DARK, "temp-modal");
         render_view(0, false, false, M3E_MODE_LIGHT, "home-light");
-        render_view(1, false, false, M3E_MODE_DARK, "print-files");
-        render_view(1, true, false, M3E_MODE_DARK, "print-active");
-        render_view(2, false, false, M3E_MODE_DARK, "console");
-        render_view(3, false, false, M3E_MODE_DARK, "system");
-        if (ps_ui_screen_count() > 4)
-            render_view(4, false, false, M3E_MODE_DARK, "spools");
+        render_view(PS_SCREEN_ID_print, false, false, M3E_MODE_DARK, "print-files");
+        render_view(PS_SCREEN_ID_print, true, false, M3E_MODE_DARK, "print-active");
+        render_view(PS_SCREEN_ID_console, false, false, M3E_MODE_DARK, "console");
+        render_view(PS_SCREEN_ID_system, false, false, M3E_MODE_DARK, "system");
+#if PS_TIER_ID >= 3
+        render_view(PS_SCREEN_ID_spools, false, false, M3E_MODE_DARK, "spools");
+#endif
     }
     free(s_fb);
     return ps_test_report("ui");
