@@ -53,6 +53,8 @@ void ps_backlight_close(ps_backlight *bl);
 
 /* auto_sleep_s <= 0 disables dimming entirely. */
 void ps_power_init(ps_power *power, int32_t auto_sleep_s, int32_t dim_percent);
+/* Updates dim/off thresholds live; preserves dim_percent, last_activity, state. */
+void ps_power_set_auto_sleep(ps_power *power, int32_t auto_sleep_s);
 /* Returns false for a wake tap that must not reach the UI. */
 bool ps_power_touch(ps_power *power, ps_backlight *bl, bool pressed, int64_t now);
 /* Advances idle timers and applies dim/off levels. */

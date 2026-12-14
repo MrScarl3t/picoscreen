@@ -105,6 +105,57 @@ static void test_fbdev_argb32(void) {
     ps_fbdev_close(&fb);
 }
 
+static void test_fbdev_set_rotation_live(void) {
+    ps_fbdev fb;
+    PS_CHECK(ps_fbdev_open_memory(&fb, 320, 240) == PS_OK);
+    PS_CHECK(fb.width == 320 && fb.height == 240 && fb.rotation == 0);
+    PS_CHECK(ps_fbdev_set_rotation(&fb, 90));
+    PS_CHECK(fb.rotation == 90 && fb.width == 240 && fb.height == 320);
+    PS_CHECK(!ps_fbdev_set_rotation(&fb, 45));
+    PS_CHECK(fb.rotation == 90 && fb.width == 240 && fb.height == 320);
+    PS_CHECK(ps_fbdev_set_rotation(&fb, 180));
+    PS_CHECK(fb.rotation == 180 && fb.width == 320 && fb.height == 240);
+    PS_CHECK(ps_fbdev_set_rotation(&fb, 270));
+    PS_CHECK(fb.rotation == 270 && fb.width == 240 && fb.height == 320);
+    PS_CHECK(ps_fbdev_set_rotation(&fb, 0));
+    PS_CHECK(fb.rotation == 0 && fb.width == 320 && fb.height == 240);
+    PS_CHECK(!ps_fbdev_set_rotation(NULL, 90));
+    ps_fbdev_close(&fb);
+}
+
+static void test_evdev_set_rotation_live(void) {
+    ps_evdev dev;
+    memset(&dev, 0, sizeof(dev));
+    dev.fd = -1;
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+    dev.raw_x = 0;
+    dev.raw_y = 0;
+    dev.have_x = true;
+    dev.have_y = true;
+    PS_CHECK(ps_evdev_set_rotation(&dev, 90));
+    PS_CHECK(dev.rotation == 90 && dev.x == 0 && dev.y == 479);
+    PS_CHECK(ps_evdev_set_rotation(&dev, 180));
+    PS_CHECK(dev.rotation == 180 && dev.x == 799 && dev.y == 479);
+    PS_CHECK(!ps_evdev_set_rotation(&dev, 45));
+    PS_CHECK(dev.rotation == 180 && dev.x == 799 && dev.y == 479);
+    PS_CHECK(ps_evdev_set_rotation(&dev, 270));
+    PS_CHECK(dev.rotation == 270 && dev.x == 799 && dev.y == 0);
+    PS_CHECK(ps_evdev_set_rotation(&dev, 0));
+    PS_CHECK(dev.rotation == 0 && dev.x == 0 && dev.y == 0);
+    PS_CHECK(!ps_evdev_set_rotation(NULL, 90));
+    dev.have_x = false;
+    dev.x = 5;
+    dev.y = 7;
+    PS_CHECK(ps_evdev_set_rotation(&dev, 90));
+    PS_CHECK(dev.rotation == 90 && dev.x == 5 && dev.y == 7);
+    ps_evdev_close(&dev);
+}
+
 static void test_fbdev_rotation(void) {
     ps_fbdev fb;
     const uint16_t logical[4 * 2] = {0x0001u, 0x0002u, 0x0003u, 0x0004u,
@@ -126,6 +177,48 @@ static void test_fbdev_rotation(void) {
     PS_CHECK(physical[3 * 2 + 1] == logical[0]);
     PS_CHECK(physical[0 * 2 + 0] == logical[7]);
     ps_fbdev_close(&fb);
+}
+
+static void test_power_set_auto_sleep(void) {
+    ps_power power;
+    ps_backlight bl;
+    int64_t activity;
+    memset(&bl, 0, sizeof(bl));
+    bl.fd = -1;
+    bl.percent = 100;
+    ps_power_init(&power, 10, 40);
+    activity = power.last_activity_ms;
+    ps_power_set_auto_sleep(&power, 600);
+    PS_CHECK(power.off_after_ms == 600000);
+    PS_CHECK(power.dim_after_ms == 400000);
+    PS_CHECK(power.dim_percent == 40);
+    PS_CHECK(power.last_activity_ms == activity);
+    PS_CHECK(power.state == PS_POWER_AWAKE);
+    ps_power_set_auto_sleep(&power, 5);
+    PS_CHECK(power.off_after_ms == 5000);
+    PS_CHECK(power.dim_after_ms == 3333);
+    ps_power_set_auto_sleep(&power, 1);
+    PS_CHECK(power.off_after_ms == 1000);
+    PS_CHECK(power.dim_after_ms == 1000);
+    power.state = PS_POWER_DIM;
+    ps_power_set_auto_sleep(&power, 300);
+    PS_CHECK(power.off_after_ms == 300000);
+    PS_CHECK(power.dim_after_ms == 200000);
+    PS_CHECK(power.dim_percent == 40);
+    PS_CHECK(power.state == PS_POWER_DIM);
+    ps_power_set_auto_sleep(&power, 0);
+    PS_CHECK(power.off_after_ms == 0);
+    PS_CHECK(power.dim_after_ms == 0);
+    PS_CHECK(power.dim_percent == 40);
+    PS_CHECK(power.state == PS_POWER_DIM);
+    ps_power_set_auto_sleep(NULL, 10);
+    ps_power_init(&power, 30, 40);
+    ps_power_wake(&power, &bl, 1000);
+    ps_power_set_auto_sleep(&power, 6);
+    ps_power_step(&power, &bl, 5000);
+    PS_CHECK(power.state == PS_POWER_DIM);
+    ps_power_step(&power, &bl, 7000);
+    PS_CHECK(power.state == PS_POWER_OFF);
 }
 
 static void test_backlight_and_power(void) {
@@ -422,7 +515,10 @@ int main(void) {
     test_touch_rotations();
     test_fbdev_rgb565();
     test_fbdev_argb32();
+    test_fbdev_set_rotation_live();
+    test_evdev_set_rotation_live();
     test_fbdev_rotation();
+    test_power_set_auto_sleep();
     test_backlight_and_power();
     test_http_async();
     test_adaptive_tick_and_dark();

@@ -29,6 +29,8 @@ typedef struct graph_pill {
     m3e_graph_series_t *series;
     const series_spec *spec;
     bool on;
+    float last_value;
+    bool have_value;
 } graph_pill;
 
 struct graph_state {
@@ -180,17 +182,31 @@ static void push_history(graph_state *st) {
     }
     if (first >= count)
         return;
-    for (size_t i = first; i < count; i++) {
+    bool changed = false;
+    for (size_t i = first; i < count && !changed; i++) {
         for (int p = 0; p < st->count; p++) {
             const graph_pill *pill = &st->pills[p];
-            float value;
             if (!pill->series || !pill->spec->sample)
                 continue;
-            value = pill->spec->sample(&samples[i]);
-            if (value < 0.0f)
-                continue; /* Sensor absent: skip rather than plotting -1. */
-            /* Hidden series keep accumulating so re-enabling shows continuity. */
-            m3e_graph_push_series(pill->series, (int32_t)value);
+            float value = pill->spec->sample(&samples[i]);
+            if (value >= 0.0f && (!pill->have_value || (int32_t)value != (int32_t)pill->last_value))
+                changed = true;
+        }
+    }
+    if (changed) {
+        for (size_t i = first; i < count; i++) {
+            for (int p = 0; p < st->count; p++) {
+                graph_pill *pill = &st->pills[p];
+                if (!pill->series || !pill->spec->sample)
+                    continue;
+                float value = pill->spec->sample(&samples[i]);
+                if (value < 0.0f)
+                    continue; /* Sensor absent: skip rather than plotting -1. */
+                /* Hidden series keep accumulating so re-enabling shows continuity. */
+                m3e_graph_push_series(pill->series, (int32_t)value);
+                pill->last_value = value;
+                pill->have_value = true;
+            }
         }
     }
     st->last_ms = samples[count - 1].at_ms;

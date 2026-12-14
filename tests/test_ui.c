@@ -223,6 +223,69 @@ static void check_temp_apply_toast(void) {
     ps_ui_intent_set_control(false);
 }
 
+typedef struct setting_capture {
+    int calls;
+    ps_ui_setting_kind kind;
+    int32_t value;
+} setting_capture;
+
+static void capture_setting(ps_ui_setting_kind kind, int32_t value, void *user) {
+    setting_capture *capture = user;
+    capture->calls++;
+    capture->kind = kind;
+    capture->value = value;
+}
+
+static void check_setting_observer(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    model.rotation = 0;
+    model.backlight = 80;
+    model.auto_sleep = 600;
+    model.motion_level = 1;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+
+    setting_capture capture = {0};
+    ps_ui_set_setting_observer(capture_setting, &capture);
+
+    ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, 150);
+    PS_CHECK(capture.calls == 1 && capture.kind == PS_UI_SETTING_BACKLIGHT && capture.value == 100);
+    PS_CHECK(ps_ui_model_get()->backlight == 100);
+    ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, -5);
+    PS_CHECK(capture.calls == 2 && capture.value == 0);
+    PS_CHECK(ps_ui_model_get()->backlight == 0);
+
+    ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, 9999);
+    PS_CHECK(capture.calls == 3 && capture.kind == PS_UI_SETTING_AUTO_SLEEP &&
+             capture.value == 3600);
+    PS_CHECK(ps_ui_model_get()->auto_sleep == 3600);
+
+    ps_ui_notify_setting(PS_UI_SETTING_MOTION_LEVEL, 7);
+    PS_CHECK(capture.calls == 4 && capture.kind == PS_UI_SETTING_MOTION_LEVEL &&
+             capture.value == 2);
+    PS_CHECK(ps_ui_model_get()->motion_level == 2);
+    ps_ui_notify_setting(PS_UI_SETTING_MOTION_LEVEL, 1);
+    PS_CHECK(ps_ui_model_get()->motion_level == 1);
+
+    ps_ui_notify_setting(PS_UI_SETTING_ROTATION, 45);
+    PS_CHECK(capture.calls == 5);
+    PS_CHECK(ps_ui_model_get()->rotation == 0);
+    ps_ui_notify_setting(PS_UI_SETTING_ROTATION, 90);
+    PS_CHECK(capture.calls == 6 && capture.kind == PS_UI_SETTING_ROTATION && capture.value == 90);
+    PS_CHECK(ps_ui_model_get()->rotation == 90);
+
+    ps_ui_rebuild();
+    lv_refr_now(lv_display_get_default());
+    ps_ui_refresh_screen();
+    lv_refr_now(lv_display_get_default());
+    PS_CHECK(distinct_colors(lv_display_get_horizontal_resolution(NULL),
+                             lv_display_get_vertical_resolution(NULL)) >= 3);
+    ps_ui_set_setting_observer(NULL, NULL);
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -245,6 +308,7 @@ int main(void) {
     }
     check_command_feedback_toast();
     check_temp_apply_toast();
+    check_setting_observer();
     free(s_fb);
     return ps_test_report("ui");
 }

@@ -1,7 +1,7 @@
 /*
- * Purpose: System display/theme and network subpages with live theme, seed and preview controls.
- * Ownership: Appends content to the caller's subpage container; UI previews are file-static.
- * Threading: Single UI thread; theme/seed changes rebuild via lv_async_call.
+ * Purpose: System display/theme and network subpages with live display/preview controls.
+ * Ownership: Appends content to the caller's subpage container; UI choices are file-static.
+ * Threading: Single UI thread; rotation/theme/seed rebuild via lv_async_call.
  * Lifetime: Widgets are LVGL-owned; no heap state.
  * Related: ui/screens/ps_system_pages.c, ps_system_pages_int.h, ps_system_pages.h
  */
@@ -32,6 +32,7 @@ static const seed_spec s_seeds[] = {
 
 static int32_t s_rotation = -1;
 static int32_t s_backlight = -1;
+static int32_t s_motion = -1;
 static uint32_t s_seed_arg;
 
 static uint32_t seed_rgb(const seed_spec *seed) {
@@ -48,7 +49,7 @@ int32_t ps_system_display_rotation(const ps_ui_model *model) {
 
 static void refresh_async(void *unused) {
     (void)unused;
-    ps_ui_refresh_screen();
+    ps_ui_rebuild();
 }
 
 static void theme_async(void *unused) {
@@ -75,6 +76,7 @@ static void seed_pressed(lv_event_t *e) {
 
 static void rotation_selected(lv_event_t *e) {
     s_rotation = (int32_t)(intptr_t)lv_event_get_user_data(e) * 90;
+    ps_ui_notify_setting(PS_UI_SETTING_ROTATION, s_rotation);
     lv_async_call(refresh_async, NULL);
 }
 
@@ -85,6 +87,13 @@ static void backlight_changed(lv_event_t *e) {
     snprintf(text, sizeof(text), "Backlight %d%%", (int)s_backlight);
     if (label)
         lv_label_set_text(label, text);
+    ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, s_backlight);
+}
+
+static void motion_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    s_motion = 2 - index;
+    ps_ui_notify_setting(PS_UI_SETTING_MOTION_LEVEL, s_motion);
 }
 
 static void add_seed(lv_obj_t *row, const seed_spec *seed) {
@@ -101,8 +110,20 @@ static void add_seed(lv_obj_t *row, const seed_spec *seed) {
 void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     bool dark = m->theme == M3E_MODE_DARK;
-    if (s_backlight < 0)
-        s_backlight = 100;
+    if (s_backlight < 0) {
+        int32_t value = m->backlight;
+        if (value < 10)
+            value = 100;
+        if (value > 100)
+            value = 100;
+        s_backlight = value;
+    }
+    if (s_motion < 0) {
+        int32_t level = m->motion_level;
+        if (level < 0 || level > 2)
+            level = 2;
+        s_motion = level;
+    }
 
     ps_card_parts card = ps_sys_card(parent);
     lv_obj_t *appearance =
@@ -138,8 +159,16 @@ void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_text_font(backlight_label, &lv_font_montserrat_12);
     lv_obj_t *slider = m3e_slider_create(screen.body, 10, 100, s_backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
+
+    lv_obj_t *motion_heading =
+        ps_ui_label(screen.body, "Motion", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(motion_heading, &lv_font_montserrat_12);
+    static const char *const motion_modes[] = {"Full", "Essential", "Off"};
+    lv_obj_t *motion =
+        ps_ui_segment(screen.body, motion_modes, 3, (uint32_t)(2 - s_motion), motion_selected);
+    lv_obj_set_width(motion, LV_PCT(100));
     ps_sys_note(screen.body,
-                "Preview only: rotation and backlight are applied from picoscreen.cfg at boot.");
+                "Rotation, backlight and motion apply immediately and save to picoscreen.cfg.");
 }
 
 void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {

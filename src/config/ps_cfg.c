@@ -48,7 +48,13 @@ static void set_error(ps_cfg_error *error, uint32_t line, const char *key, const
     } else {
         error->key[0] = '\0';
     }
-    error->message = message;
+    if (message != NULL) {
+        snprintf(error->message_text, sizeof(error->message_text), "%s", message);
+        error->message = error->message_text;
+    } else {
+        error->message_text[0] = '\0';
+        error->message = NULL;
+    }
 }
 
 void ps_cfg_error_clear(ps_cfg_error *error) {
@@ -102,7 +108,7 @@ static ps_err_t apply_setting(ps_settings *settings, bool *seen, const char *sec
         seen[id] = true;
         why[0] = '\0';
         if (ps_setting_parse_text(settings, id, value, why, sizeof(why)) != PS_OK) {
-            set_error(error, line, key, "invalid setting value");
+            set_error(error, line, key, why[0] != '\0' ? why : "invalid setting value");
             return PS_ERR_INVALID;
         }
         return PS_OK;
@@ -248,7 +254,7 @@ ps_err_t ps_cfg_parse(const char *text, size_t length, ps_settings *settings, ps
     }
     why[0] = '\0';
     if (ps_settings_validate(settings, why, sizeof(why)) != PS_OK) {
-        set_error(error, line_number, NULL, why[0] != '\0' ? "validation failed" : why);
+        set_error(error, line_number, NULL, why[0] != '\0' ? why : "validation failed");
         return PS_ERR_INVALID;
     }
     return PS_OK;

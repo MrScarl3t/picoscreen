@@ -27,8 +27,41 @@ static size_t s_history_head;
 static size_t s_history_count;
 static ps_ui_theme_observer s_theme_observer;
 static void *s_theme_user;
+static ps_ui_setting_observer s_setting_observer;
+static void *s_setting_user;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
+
+static void apply_motion(const ps_ui_model *m) {
+    int32_t level = m ? m->motion_level : 0;
+    const ps_tier_budget *tier = ps_tier_current();
+    int32_t cap = tier ? (int32_t)tier->motion : (int32_t)PS_MOTION_EXPRESSIVE;
+    if (level < 0)
+        level = 0;
+    if (level > 2)
+        level = 2;
+    if (level > cap)
+        level = cap;
+    switch (level) {
+    case 0:
+        m3e_motion_set_mode(M3E_MOTION_OFF);
+        break;
+    case 1:
+        m3e_motion_set_mode(M3E_MOTION_ESSENTIAL);
+        break;
+    default:
+        m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+        break;
+    }
+}
+
+static ps_breakpoint resolve_breakpoint(void) {
+    lv_display_t *disp = lv_display_get_default();
+    if (!disp)
+        return s_ctx.bp;
+    return ps_breakpoint_resolve(lv_display_get_horizontal_resolution(disp),
+                                 lv_display_get_vertical_resolution(disp));
+}
 
 /* Provided by the Home graph screen when present; weak no-op keeps linking. */
 void ps_home_graph_tick(void) __attribute__((weak));
@@ -133,13 +166,12 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     if (model)
         s_model = *model;
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    apply_motion(&s_model);
     lv_obj_set_style_bg_color(parent, m3e_color(M3E_ROLE_SURFACE), 0);
     lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
     s_layer = lv_layer_top();
     ps_ui_apply();
-    lv_display_t *disp = lv_display_get_default();
-    s_ctx.bp = ps_breakpoint_resolve(lv_display_get_horizontal_resolution(disp),
-                                     lv_display_get_vertical_resolution(disp));
+    s_ctx.bp = resolve_breakpoint();
     rebuild();
 }
 
@@ -189,6 +221,7 @@ void ps_ui_set_model(const ps_ui_model *model) {
     s_model.active_screen = active;
     if (theme_changed || seed_changed)
         m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    apply_motion(&s_model);
     ps_ui_apply();
     if (reflow)
         rebuild();
@@ -227,6 +260,7 @@ void ps_ui_show_screen(int32_t index) {
 }
 
 void ps_ui_rebuild(void) {
+    s_ctx.bp = resolve_breakpoint();
     rebuild();
 }
 
@@ -234,12 +268,54 @@ void ps_ui_refresh_screen(void) {
     /* Re-runs only the active screen inside the shell content. Shell, nav rail,
      * banner and E-STOP stay alive, so tab/page switches cost one screen build
      * instead of a full tree teardown. */
+    s_ctx.bp = resolve_breakpoint();
     ps_ui_show_screen(s_model.active_screen);
 }
 
 void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user) {
     s_theme_observer = observer;
     s_theme_user = user;
+}
+
+void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user) {
+    s_setting_observer = observer;
+    s_setting_user = user;
+}
+
+void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
+    switch (kind) {
+    case PS_UI_SETTING_BACKLIGHT:
+        if (value < 0)
+            value = 0;
+        if (value > 100)
+            value = 100;
+        s_model.backlight = value;
+        break;
+    case PS_UI_SETTING_ROTATION:
+        if (value != 0 && value != 90 && value != 180 && value != 270)
+            return;
+        s_model.rotation = value;
+        break;
+    case PS_UI_SETTING_AUTO_SLEEP:
+        if (value < 0)
+            value = 0;
+        if (value > 3600)
+            value = 3600;
+        s_model.auto_sleep = value;
+        break;
+    case PS_UI_SETTING_MOTION_LEVEL:
+        if (value < 0)
+            value = 0;
+        if (value > 2)
+            value = 2;
+        s_model.motion_level = value;
+        apply_motion(&s_model);
+        break;
+    default:
+        return;
+    }
+    if (s_setting_observer != NULL)
+        s_setting_observer(kind, value, s_setting_user);
 }
 
 void ps_ui_theme_toggle(void) {

@@ -259,6 +259,7 @@ ps_err_t ps_app_loop(ps_app *app) {
             }
         }
         sync_ui(app);
+        ps_app_config_tick(app, ps_now_ms());
         ps_power_step(&app->power, &app->backlight, ps_now_ms());
         ps_app_display_power(app);
     }

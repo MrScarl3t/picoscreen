@@ -68,13 +68,13 @@ Eliminate unnecessary CPU wakeups, make touch feel instant, and drop display CPU
 ## M11 — Config Persistence & Live Hardware Settings (`P0` · `LIVE`)
 Make every UI setting actually apply to hardware and survive restarts.
 
-- [ ] **M11.1 — Fix `picoscreen.cfg` Parser & Round-Trip Bugs**
+- [x] **M11.1 — Fix `picoscreen.cfg` Parser & Round-Trip Bugs**
   - **Files:** `src/config/ps_cfg.c`, `src/config/ps_cfg_write.c`, `config/picoscreen.cfg.example`
   - **Fix:** Resolve `[features] job_queue` vs `[modules] job_queue` collision (breaking round-trip); fix inverted validation-error message (`ps_cfg.c:250-252`); align example cfg default seed (`#3B82F6`).
-- [ ] **M11.2 — Atomic Production `ps_cfg_save()`**
+- [x] **M11.2 — Atomic Production `ps_cfg_save()`**
   - **Files:** `src/config/ps_cfg_write.c`, `src/app/ps_app.c`
   - **Fix:** Write temp file + `fsync()` + atomic `rename()` to active `picoscreen.cfg` whenever the user changes a setting in UI (debounced or on commit).
-- [ ] **M11.3 — Wire Live Hardware Controls**
+- [x] **M11.3 — Wire Live Hardware Controls**
   - **Files:** `src/ui/screens/ps_system_display.c`, `src/app/ps_app.c`, `src/platform/ps_backlight.c`, `src/platform/ps_fbdev.c`, `src/platform/ps_evdev.c`
   - **Fix:** Backlight slider writes directly to `/sys/class/backlight/*/brightness`; Rotation (`0/90/180/270°`) updates `fbdev` + `evdev` rotation live; Auto-sleep (`Never/5m/10m/30m`) updates `ps_power` timers live; Motion level (`Full/Essential/Off`) updates `m3e_motion_set_mode()` live.
 

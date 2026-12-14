@@ -1,9 +1,22 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "config/ps_cfg.h"
 #include "config/ps_settings.h"
 #include "ps_test_util.h"
+
+static size_t count_substring(const char *text, const char *needle) {
+    size_t count = 0;
+    size_t length = strlen(needle);
+    const char *cursor = text;
+    while ((cursor = strstr(cursor, needle)) != NULL) {
+        count++;
+        cursor += length;
+    }
+    return count;
+}
 
 static void test_registry(void) {
     const ps_setting_meta *meta = ps_setting_meta_at(PS_SET_THEME_MODE);
@@ -15,6 +28,9 @@ static void test_registry(void) {
     PS_CHECK(ps_module_find("modules", "mesh") == PS_MODULE_MESH);
     PS_CHECK(ps_module_find("features", "camera") == PS_MODULE_CAMERA);
     PS_CHECK(ps_module_find("home", "camera") == PS_MODULE_COUNT);
+    PS_CHECK(ps_module_find("features", "job_queue") == PS_MODULE_JOB_QUEUE);
+    PS_CHECK(ps_module_find("modules", "job_queue") == PS_MODULE_JOB_QUEUE);
+    PS_CHECK(ps_setting_find("features", "job_queue") == PS_SET_COUNT);
 }
 
 static void test_defaults(void) {
@@ -64,6 +80,33 @@ static void test_parse_aliases_and_modules(void) {
     PS_CHECK(!ps_module_enabled(&settings, PS_MODULE_MESH));
 }
 
+static void test_job_queue_alias_and_roundtrip(void) {
+    const char *disabled = "[features]\njob_queue: false\n";
+    const char *enabled = "[modules]\njob_queue: true\n";
+    const char *conflict = "[features]\njob_queue: false\n[modules]\njob_queue: true\n";
+    ps_settings settings;
+    ps_settings reparsed;
+    ps_cfg_error error;
+    char output[8192];
+    size_t output_length = 0;
+    PS_CHECK(ps_cfg_parse(disabled, strlen(disabled), &settings, &error) == PS_OK);
+    PS_CHECK(!ps_module_enabled(&settings, PS_MODULE_JOB_QUEUE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(count_substring(output, "job_queue") == 1);
+    PS_CHECK(strstr(output, "job_queue: false") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &reparsed, &error) == PS_OK);
+    PS_CHECK(!ps_module_enabled(&reparsed, PS_MODULE_JOB_QUEUE));
+    PS_CHECK(ps_cfg_parse(enabled, strlen(enabled), &settings, &error) == PS_OK);
+    PS_CHECK(ps_module_enabled(&settings, PS_MODULE_JOB_QUEUE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(count_substring(output, "job_queue") == 1);
+    PS_CHECK(strstr(output, "job_queue: true") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &reparsed, &error) == PS_OK);
+    PS_CHECK(ps_module_enabled(&reparsed, PS_MODULE_JOB_QUEUE));
+    PS_CHECK(ps_cfg_parse(conflict, strlen(conflict), &settings, &error) == PS_ERR_INVALID);
+    PS_CHECK(strcmp(error.key, "job_queue") == 0);
+}
+
 static void test_roundtrip(void) {
     ps_settings first;
     ps_settings second;
@@ -84,6 +127,73 @@ static void test_roundtrip(void) {
     PS_CHECK(strcmp(output, again) == 0);
     PS_CHECK(memcmp(first.values, second.values, sizeof(first.values)) == 0);
     PS_CHECK(first.modules == second.modules);
+}
+
+static void test_invalid_reason(void) {
+    const char *range = "[features]\npoll_rate_hz: 0\n";
+    const char *rotation = "[ui]\ndisplay_rotate: 45\n";
+    ps_settings settings;
+    ps_cfg_error error;
+    PS_CHECK(ps_cfg_parse(range, strlen(range), &settings, &error) == PS_ERR_INVALID);
+    PS_CHECK(error.message != NULL);
+    PS_CHECK(strcmp(error.message, "validation failed") != 0);
+    PS_CHECK(strcmp(error.message, "integer is out of range") == 0);
+    PS_CHECK(ps_cfg_parse(rotation, strlen(rotation), &settings, &error) == PS_ERR_INVALID);
+    PS_CHECK(error.message != NULL);
+    PS_CHECK(strcmp(error.message, "validation failed") != 0);
+    PS_CHECK(strcmp(error.message, "integer is not an allowed value") == 0);
+}
+
+static void test_save(void) {
+    char directory[] = "/tmp/pscfgXXXXXX";
+    char path[256];
+    char temporary[256];
+    char long_path[256];
+    char text[8192];
+    size_t length = 0;
+    FILE *file;
+    ps_settings settings;
+    ps_settings loaded;
+    ps_cfg_error error;
+    if (mkdtemp(directory) == NULL) {
+        PS_CHECK(false);
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/picoscreen.cfg", directory);
+    snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    ps_settings_defaults(&settings);
+    PS_CHECK(ps_setting_set_int(&settings, PS_SET_THEME_MODE, 2) == PS_OK);
+    PS_CHECK(ps_setting_set_color(&settings, PS_SET_SEED_COLOR, 0x112233u) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&settings, PS_SET_DISPLAY_ROTATE, 90) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&settings, PS_SET_BACKLIGHT, 42) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&settings, PS_SET_AUTO_SLEEP, 300) == PS_OK);
+    PS_CHECK(ps_module_set(&settings, PS_MODULE_JOB_QUEUE, false) == PS_OK);
+    PS_CHECK(ps_cfg_save(path, &settings) == PS_OK);
+    PS_CHECK(access(temporary, F_OK) != 0);
+    file = fopen(path, "rb");
+    PS_CHECK(file != NULL);
+    if (file != NULL) {
+        length = fread(text, 1, sizeof(text) - 1, file);
+        text[length] = '\0';
+        fclose(file);
+        PS_CHECK(ps_cfg_parse(text, length, &loaded, &error) == PS_OK);
+        PS_CHECK(ps_setting_get_int(&loaded, PS_SET_THEME_MODE) == 2);
+        PS_CHECK(ps_setting_get_color(&loaded, PS_SET_SEED_COLOR) == 0x112233u);
+        PS_CHECK(ps_setting_get_int(&loaded, PS_SET_DISPLAY_ROTATE) == 90);
+        PS_CHECK(ps_setting_get_int(&loaded, PS_SET_BACKLIGHT) == 42);
+        PS_CHECK(ps_setting_get_int(&loaded, PS_SET_AUTO_SLEEP) == 300);
+        PS_CHECK(!ps_module_enabled(&loaded, PS_MODULE_JOB_QUEUE));
+        PS_CHECK(count_substring(text, "job_queue") == 1);
+    }
+    PS_CHECK(ps_cfg_save(NULL, &settings) == PS_ERR_INVALID);
+    PS_CHECK(ps_cfg_save("", &settings) == PS_ERR_INVALID);
+    PS_CHECK(ps_cfg_save(path, NULL) == PS_ERR_INVALID);
+    memset(long_path, 'a', sizeof(long_path) - 1);
+    long_path[sizeof(long_path) - 1] = '\0';
+    PS_CHECK(ps_cfg_save(long_path, &settings) == PS_ERR_INVALID);
+    (void)unlink(temporary);
+    (void)unlink(path);
+    (void)rmdir(directory);
 }
 
 static void expect_invalid(const char *text, const char *key) {
@@ -116,7 +226,10 @@ int main(void) {
     test_registry();
     test_defaults();
     test_parse_aliases_and_modules();
+    test_job_queue_alias_and_roundtrip();
     test_roundtrip();
+    test_invalid_reason();
+    test_save();
     test_invalid();
     return ps_test_report("cfg");
 }

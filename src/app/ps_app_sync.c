@@ -57,6 +57,9 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         m3e_mode_t theme = model->theme;
         uint32_t seed = model->seed;
         int32_t rotation = model->rotation;
+        int32_t backlight = model->backlight;
+        int32_t auto_sleep = model->auto_sleep;
+        int32_t motion_level = model->motion_level;
         int32_t screen = model->active_screen;
 #if PS_TIER_ID >= 3
         ps_spools spools = model->spools;
@@ -72,6 +75,9 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->theme = theme;
         model->seed = seed;
         model->rotation = rotation;
+        model->backlight = backlight;
+        model->auto_sleep = auto_sleep;
+        model->motion_level = motion_level;
         model->active_screen = screen;
 #if PS_TIER_ID >= 3
         model->spools = spools;

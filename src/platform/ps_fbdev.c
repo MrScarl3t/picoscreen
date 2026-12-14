@@ -31,6 +31,15 @@ static void set_logical_size(ps_fbdev *fb) {
     }
 }
 
+bool ps_fbdev_set_rotation(ps_fbdev *fb, int32_t rotation) {
+    if (fb == NULL || !rotation_valid(rotation)) {
+        return false;
+    }
+    fb->rotation = rotation;
+    set_logical_size(fb);
+    return true;
+}
+
 const char *ps_fbdev_discover(char *path, size_t capacity) {
     int32_t index;
     if (path == NULL || capacity < 12) {

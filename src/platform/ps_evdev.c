@@ -193,6 +193,18 @@ void ps_evdev_set_screen(ps_evdev *dev, int32_t width, int32_t height) {
     }
 }
 
+bool ps_evdev_set_rotation(ps_evdev *dev, int32_t rotation) {
+    if (dev == NULL || (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270)) {
+        return false;
+    }
+    dev->rotation = rotation;
+    if (dev->have_x && dev->have_y) {
+        ps_touch_transform(dev->raw_x, dev->raw_y, &dev->cal, dev->rotation, dev->width,
+                           dev->height, &dev->x, &dev->y);
+    }
+    return true;
+}
+
 static void update_state(ps_evdev *dev) {
     int32_t index;
     bool mt_down = false;

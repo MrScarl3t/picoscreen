@@ -46,6 +46,18 @@ void ps_ui_set_display_dark(bool dark);
  * authoritative model and settings in sync. Single UI thread only. */
 typedef void (*ps_ui_theme_observer)(m3e_mode_t mode, uint32_t seed, void *user);
 void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user);
+
+/* Settings changed from System screens; the app applies hardware, persists,
+ * and updates its authoritative model. Values passed are clamped/validated. */
+typedef enum ps_ui_setting_kind {
+    PS_UI_SETTING_BACKLIGHT = 0,
+    PS_UI_SETTING_ROTATION = 1,
+    PS_UI_SETTING_AUTO_SLEEP = 2,
+    PS_UI_SETTING_MOTION_LEVEL = 3
+} ps_ui_setting_kind;
+typedef void (*ps_ui_setting_observer)(ps_ui_setting_kind kind, int32_t value, void *user);
+void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user);
+void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value);
 int32_t ps_ui_screen_count(void);
 const ps_ui_model *ps_ui_model_get(void);
 ps_breakpoint ps_ui_breakpoint(void);

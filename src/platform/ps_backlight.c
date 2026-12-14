@@ -213,6 +213,24 @@ void ps_backlight_close(ps_backlight *bl) {
     bl->fd = -1;
 }
 
+void ps_power_set_auto_sleep(ps_power *power, int32_t auto_sleep_s) {
+    int64_t off_ms;
+    if (power == NULL) {
+        return;
+    }
+    off_ms = auto_sleep_s > 0 ? (int64_t)auto_sleep_s * 1000 : 0;
+    if (off_ms <= 0) {
+        power->off_after_ms = 0;
+        power->dim_after_ms = 0;
+        return;
+    }
+    power->off_after_ms = off_ms;
+    power->dim_after_ms = off_ms * 2 / 3;
+    if (power->dim_after_ms < 1000) {
+        power->dim_after_ms = off_ms;
+    }
+}
+
 void ps_power_init(ps_power *power, int32_t auto_sleep_s, int32_t dim_percent) {
     if (power == NULL) {
         return;
@@ -221,13 +239,7 @@ void ps_power_init(ps_power *power, int32_t auto_sleep_s, int32_t dim_percent) {
     power->dim_percent = clamp_percent(dim_percent);
     power->state = PS_POWER_AWAKE;
     power->last_activity_ms = ps_now_ms();
-    if (auto_sleep_s > 0) {
-        power->off_after_ms = (int64_t)auto_sleep_s * 1000;
-        power->dim_after_ms = power->off_after_ms * 2 / 3;
-        if (power->dim_after_ms < 1000) {
-            power->dim_after_ms = power->off_after_ms;
-        }
-    }
+    ps_power_set_auto_sleep(power, auto_sleep_s);
 }
 
 void ps_power_wake(ps_power *power, ps_backlight *bl, int64_t now) {

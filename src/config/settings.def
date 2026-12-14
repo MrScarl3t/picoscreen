@@ -23,7 +23,6 @@
     X(GCODE_PREVIEW, "gcode_preview", PS_SETTING_BOOL, "false", 0, 0, "features", "")           \
     X(HOST_STATS, "host_stats", PS_SETTING_BOOL, "true", 0, 0, "features", "")                  \
     X(PRINT_HISTORY, "print_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")            \
-    X(JOB_QUEUE, "job_queue", PS_SETTING_BOOL, "false", 0, 0, "features", "")                   \
     X(CONSOLE_HISTORY, "console_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")        \
     X(SCREENSAVER, "screensaver", PS_SETTING_BOOL, "false", 0, 0, "features", "")               \
     X(CHANGED_ONLY, "changed_only", PS_SETTING_BOOL, "true", 0, 0, "performance", "")           \
@@ -62,5 +61,5 @@
     X(MMU, "mmu", "modules", false)                  \
     X(MESH, "mesh", "modules", true)                 \
     X(INPUT_SHAPER, "input_shaper", "modules", true) \
-    X(JOB_QUEUE, "job_queue", "modules", true)       \
+    X(JOB_QUEUE, "job_queue", "features", true)      \
     X(HISTORY, "history", "modules", true)

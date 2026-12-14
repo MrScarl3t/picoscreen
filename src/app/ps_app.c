@@ -17,6 +17,7 @@
 
 #include "app/ps_app_bench.h"
 #include "app/ps_app_sync.h"
+#include "config/ps_cfg.h"
 #include "core/ps_time.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
@@ -43,6 +44,14 @@ void ps_app_request_stop(void) {
 
 static void model_defaults(ps_app *app);
 
+static void mark_config_dirty(ps_app *app) {
+    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+        return;
+    }
+    app->config_dirty = true;
+    app->config_save_due_ms = ps_now_ms() + PS_APP_CONFIG_SAVE_DEBOUNCE_MS;
+}
+
 static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     ps_app *app = (ps_app *)user;
     if (app == NULL) {
@@ -55,6 +64,81 @@ static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     (void)ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE,
                              mode == M3E_MODE_LIGHT ? 1 : 0);
     (void)ps_setting_set_color(&app->options.settings, PS_SET_SEED_COLOR, app->model.seed);
+    mark_config_dirty(app);
+}
+
+static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) {
+    ps_app *app = (ps_app *)user;
+    if (app == NULL) {
+        return;
+    }
+    switch (kind) {
+    case PS_UI_SETTING_BACKLIGHT: {
+        int32_t level = value < 0 ? 0 : (value > 100 ? 100 : value);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_BACKLIGHT, level) != PS_OK) {
+            return;
+        }
+        app->model.backlight = level;
+        (void)ps_backlight_set(&app->backlight, level);
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_ROTATION: {
+        int32_t rotation = value;
+        if (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270) {
+            return;
+        }
+        if (ps_setting_set_int(&app->options.settings, PS_SET_DISPLAY_ROTATE, rotation) != PS_OK) {
+            return;
+        }
+        app->options.rotation = rotation;
+        app->model.rotation = rotation;
+        if (ps_fbdev_set_rotation(&app->fb, rotation) && app->display != NULL) {
+            lv_display_set_resolution(app->display, app->fb.width, app->fb.height);
+        }
+        if (app->touch_ready) {
+            (void)ps_evdev_set_rotation(&app->touch, rotation);
+            ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+        }
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AUTO_SLEEP: {
+        int32_t seconds = value < 0 ? 0 : (value > 3600 ? 3600 : value);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_AUTO_SLEEP, seconds) != PS_OK) {
+            return;
+        }
+        app->model.auto_sleep = seconds;
+        ps_power_set_auto_sleep(&app->power, seconds);
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_MOTION_LEVEL: {
+        int32_t level = value < 0 ? 0 : (value > 2 ? 2 : value);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_MOTION_LEVEL, level) != PS_OK) {
+            return;
+        }
+        app->model.motion_level = level;
+        mark_config_dirty(app);
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+void ps_app_config_tick(ps_app *app, int64_t now) {
+    if (app == NULL || !app->config_dirty || app->bench || app->options.config_path[0] == '\0') {
+        return;
+    }
+    if (now < app->config_save_due_ms) {
+        return;
+    }
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+    } else {
+        app->config_save_due_ms = now + 2000;
+    }
 }
 
 static void model_apply_identity(ps_app *app) {
@@ -62,6 +146,9 @@ static void model_apply_identity(ps_app *app) {
     app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     app->model.seed = ps_setting_get_color(&app->options.settings, PS_SET_SEED_COLOR);
     app->model.rotation = app->options.rotation;
+    app->model.backlight = ps_setting_get_int(&app->options.settings, PS_SET_BACKLIGHT);
+    app->model.auto_sleep = ps_setting_get_int(&app->options.settings, PS_SET_AUTO_SLEEP);
+    app->model.motion_level = ps_setting_get_int(&app->options.settings, PS_SET_MOTION_LEVEL);
     app->model.link_state = PS_LINK_DISCONNECTED;
     app->model.active_screen = 0;
 }
@@ -248,6 +335,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
     ps_ui_set_theme_observer(theme_changed, app);
+    ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_build(lv_screen_active(), &app->model);
     lv_refr_now(app->display);
     ps_app_display_power(app);
@@ -263,6 +351,11 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     }
 
 cleanup:
+    if (app->config_dirty && !app->bench && app->options.config_path[0] != '\0') {
+        if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+            app->config_dirty = false;
+        }
+    }
     ps_app_files_close(&app->files);
 #if PS_TIER_ID >= 3
     ps_app_spools_close(&app->spools);

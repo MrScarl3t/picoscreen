@@ -1,6 +1,6 @@
 /*
  * Purpose: Interactive System subpages (printers, safety, MMU, health) plus the page dispatch.
- * Ownership: Appends content to the caller's subpage container; owns no retained widgets.
+ * Ownership: Appends content to the caller's subpage container; settings notify the app.
  * Threading: Single UI thread only; local UI state is file-static.
  * Lifetime: All widgets are LVGL-owned by the subpage container.
  * Related: ui/screens/ps_system.c, ps_system_display.c, ps_system_pages_info.c
@@ -15,9 +15,18 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 
-/* UI-local safety preferences; no printer command and no persistence. */
+/* Safety preferences; auto-sleep notifies the app for persistence and hardware. */
 static int32_t s_estop_mode;
-static int32_t s_auto_sleep = 2;
+static int32_t s_auto_sleep = -1;
+static const int32_t s_sleep_seconds[] = {0, 300, 600, 1800};
+
+static int32_t sleep_index(int32_t seconds) {
+    for (int32_t i = 0; i < 4; i++) {
+        if (s_sleep_seconds[i] == seconds)
+            return i;
+    }
+    return 2;
+}
 
 static void refresh_async(void *unused) {
     (void)unused;
@@ -30,7 +39,11 @@ static void estop_selected(lv_event_t *e) {
 }
 
 static void sleep_selected(lv_event_t *e) {
-    s_auto_sleep = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 3)
+        index = 2;
+    s_auto_sleep = s_sleep_seconds[index];
+    ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, s_auto_sleep);
     lv_async_call(refresh_async, NULL);
 }
 
@@ -68,7 +81,10 @@ static void printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    (void)ctx;
+    if (s_auto_sleep < 0) {
+        int32_t index = sleep_index(ctx->model->auto_sleep);
+        s_auto_sleep = s_sleep_seconds[index];
+    }
     ps_card_parts card = ps_sys_card(parent);
     lv_obj_t *heading =
         ps_ui_label(card.body, "E-Stop mode", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
@@ -81,11 +97,11 @@ static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *sleep_heading =
         ps_ui_label(sleep_card.body, "Auto-sleep", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(sleep_heading, &lv_font_montserrat_12);
-    static const char *const delays[] = {"Off", "5 min", "10 min", "30 min"};
-    lv_obj_t *sleep =
-        ps_ui_segment(sleep_card.body, delays, 4, (uint32_t)s_auto_sleep, sleep_selected);
+    static const char *const delays[] = {"Never", "5m", "10m", "30m"};
+    uint32_t sleep_active = (uint32_t)sleep_index(s_auto_sleep);
+    lv_obj_t *sleep = ps_ui_segment(sleep_card.body, delays, 4, sleep_active, sleep_selected);
     lv_obj_set_width(sleep, LV_PCT(100));
-    ps_sys_note(sleep_card.body, "UI preference only; no printer command is sent.");
+    ps_sys_note(sleep_card.body, "Applies immediately and saves to picoscreen.cfg.");
 }
 
 static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {

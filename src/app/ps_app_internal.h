@@ -42,6 +42,7 @@ typedef struct ps_app_touch_sample {
 #define PS_APP_TOUCH_ACTIVE_MS 1500
 #define PS_APP_ACTIVE_TICK_MS 33
 #define PS_APP_IDLE_TICK_MS 500
+#define PS_APP_CONFIG_SAVE_DEBOUNCE_MS 500
 
 typedef struct ps_app {
     ps_app_options options;
@@ -93,6 +94,8 @@ typedef struct ps_app {
     int64_t deadline_ms;
     uint64_t flushes;
     bool bench;
+    bool config_dirty;
+    int64_t config_save_due_ms;
 } ps_app;
 
 /* Creates LVGL, the partial RGB565 draw buffer, and the fbdev flush path. */
@@ -128,5 +131,7 @@ void ps_app_display_free(ps_app *app);
 bool ps_app_loopback_url(const char *url);
 /* Configures and starts the Moonraker session plus the intent sink. */
 ps_err_t ps_app_session_open(ps_app *app);
+/* Saves debounced config changes when due; reschedules on failure. */
+void ps_app_config_tick(ps_app *app, int64_t now);
 
 #endif /* PS_APP_INTERNAL_H */

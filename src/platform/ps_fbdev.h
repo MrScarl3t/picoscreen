@@ -45,6 +45,8 @@ const char *ps_fbdev_discover(char *path, size_t capacity);
 ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation);
 /* Blanks or unblanks the panel; false on dummy surfaces or when both paths fail. */
 bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked);
+/* Updates logical rotation live; accepts 0/90/180/270, swapping width/height. */
+bool ps_fbdev_set_rotation(ps_fbdev *fb, int32_t rotation);
 /* Allocates an in-memory RGB565 surface that follows the same flush path. */
 ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height);
 /* Test/simulator variant with explicit depth (16bpp RGB565 / 32bpp XRGB8888) and rotation. */

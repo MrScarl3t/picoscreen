@@ -55,6 +55,8 @@ const char *ps_evdev_discover(char *path, size_t capacity);
 ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation);
 /* Sets logical screen size and recomputes the current point. */
 void ps_evdev_set_screen(ps_evdev *dev, int32_t width, int32_t height);
+/* Updates rotation live; accepts 0/90/180/270 and recomputes current point. */
+bool ps_evdev_set_rotation(ps_evdev *dev, int32_t rotation);
 /* Scales and rotates one raw sample into clamped logical coordinates. */
 void ps_touch_transform(int32_t raw_x, int32_t raw_y, const ps_touch_cal *cal, int32_t rotation,
                         int32_t width, int32_t height, int32_t *out_x, int32_t *out_y);

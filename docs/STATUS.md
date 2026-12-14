@@ -11,8 +11,8 @@ Source of truth: `master.md`
 | M0–M8b | Done | Yes | Toolchain, core/net/config/platform baseline, 15 static musl bundles, `.145` qualification (Kalico/Cosmos, `PS_MAX_OBJECTS=192`, `FBIOBLANK` unblank, `dim_level: 40`, RSS 2.5 MiB) and UI alignment passes 1–3. |
 | M9 | Done | Yes | Critical on-device bugfixes (`P0` LIVE): system subpages full-height/scroll, MCU+Host home graph series (incl. Kalico `temperature_host mainboard`) and sync Y-axis, spool Swap/atomic active_id, shared preheat presets, fans bounds guard, core/app hygiene. armv7 balanced; RSS 2.2 MiB, CPU ~6.6%. |
 | M10 | Done | Yes | Adaptive 33 ms active / 500 ms idle ticks, 0-FPS dark sleep with paused LVGL + graph timers, async console/kinematics seeding, M3 Expressive auto-dismiss command toast with duplicate-toast fix. armv7 balanced; RSS 2.3 MiB, idle CPU 6.25%, blanked 0.93%. |
-| M11 | Queued | Next | Config persistence and live hardware settings (`P0` LIVE). |
-| M12 | Queued | No | Full System subpages and navigation parity (`P1` LIVE). |
+| M11 | Done | Yes | Config round-trip fixes (`job_queue` module alias under `[features]`/`[modules]`, validation message, seed example), atomic debounced `ps_cfg_save()` (temp+fsync+rename), live backlight/rotation/auto-sleep/motion controls verified via injected touch on `.145`; armv7 balanced; RSS 2.3 MiB (VmRSS 2344 kB / PSS 2332 kB), idle awake CPU 5.53% (from 6.25%). Graph skip-unchanged guard applied; see residual CPU note below. |
+| M12 | Queued | No | Next — Full System subpages and navigation parity (`P1` LIVE). |
 | M13 | Queued | No | First-boot setup wizard (`P1` LIVE). |
 | M14 | Queued | No | Hidden developer mode and resource optimizer (`P1` LIVE). |
 | M15 | Queued | No | Global overlays and safety UX (`P1` LIVE). |
@@ -21,6 +21,10 @@ Source of truth: `master.md`
 | M18 | Queued | No | Network, security, platform hardening (`P2` LIVE/HOST). |
 | M19 | Queued | No | Hardware-blocked / optional integrations (`P3` HOST/Future Hardware). |
 | M20 | Queued | No | Final release matrix, reboot persistence, local merge (`P1` LIVE). |
+
+## M11 Idle CPU Residual Note
+
+The trivial skip-unchanged guard in `src/ui/screens/ps_home_graph.c` stops flat temperature samples from pushing into `m3e_graph_push_series()` (no chart invalidation/flush), reducing idle awake CPU from 6.25% to 5.53% (~0.72 pp) on `.145`. It is not sufficient to return to the M8b 0.44% baseline; residual work remains in the general status-update path: Moonraker status updates increment `snapshot.sequence` unconditionally in `src/net/ps_session_merge.c` even when values are unchanged, so `ps_app_model_sync()` / `ps_ui_set_model()` still run per update (with 500 ms idle polling and LVGL ticks). A deeper value-dedup/status-frame gating optimization is deferred beyond M11 (trivial-guard-only scope).
 
 ## Untestable on .145 Hardware
 

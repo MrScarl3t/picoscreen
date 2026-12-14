@@ -1,8 +1,15 @@
 #include "config/ps_cfg.h"
 
+#include <errno.h>
+#include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
+
+#define PS_CFG_SAVE_BUFFER_MAX 8192
+#define PS_CFG_SAVE_PATH_MAX 192
+#define PS_CFG_SAVE_TMP_MAX 256
 
 static const char *WRITE_SECTIONS[] = {"theme",      "home",    "ui",     "features", "performance",
                                        "connection", "display", "macros", "network",  "modules"};
@@ -83,6 +90,67 @@ ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity
     }
     if (out_length != NULL) {
         *out_length = used;
+    }
+    return PS_OK;
+}
+
+ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
+    char buffer[PS_CFG_SAVE_BUFFER_MAX];
+    char temporary[PS_CFG_SAVE_TMP_MAX];
+    size_t length = 0;
+    size_t offset = 0;
+    size_t path_length;
+    int fd;
+    int written;
+    ps_err_t result;
+    if (path == NULL || path[0] == '\0' || settings == NULL) {
+        return PS_ERR_INVALID;
+    }
+    path_length = strlen(path);
+    if (path_length > PS_CFG_SAVE_PATH_MAX) {
+        return PS_ERR_INVALID;
+    }
+    written = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (written < 0 || (size_t)written >= sizeof(temporary)) {
+        return PS_ERR_INVALID;
+    }
+    result = ps_cfg_write(settings, buffer, sizeof(buffer), &length);
+    if (result != PS_OK) {
+        return result;
+    }
+    fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd < 0) {
+        return PS_ERR_IO;
+    }
+    while (offset < length) {
+        ssize_t chunk = write(fd, buffer + offset, length - offset);
+        if (chunk < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            (void)close(fd);
+            (void)unlink(temporary);
+            return PS_ERR_IO;
+        }
+        if (chunk == 0) {
+            (void)close(fd);
+            (void)unlink(temporary);
+            return PS_ERR_IO;
+        }
+        offset += (size_t)chunk;
+    }
+    if (fsync(fd) != 0) {
+        (void)close(fd);
+        (void)unlink(temporary);
+        return PS_ERR_IO;
+    }
+    if (close(fd) != 0) {
+        (void)unlink(temporary);
+        return PS_ERR_IO;
+    }
+    if (rename(temporary, path) != 0) {
+        (void)unlink(temporary);
+        return PS_ERR_IO;
     }
     return PS_OK;
 }
