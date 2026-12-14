@@ -23,6 +23,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/screens/ps_wizard.h"
 
 #define PS_APP_TOUCH_BATCH 32
 
@@ -159,6 +160,7 @@ static void model_apply_settings(ps_app *app) {
     app->model.log_level = ps_setting_get_int(settings, PS_SET_LOG_LEVEL);
     app->model.language = language_index(ps_setting_get_string(settings, PS_SET_LANGUAGE));
     app->model.auto_reconnect = ps_setting_get_bool(settings, PS_SET_AUTO_RECONNECT);
+    app->model.first_run_complete = ps_setting_get_bool(settings, PS_SET_FIRST_RUN_COMPLETE);
     app->model.network_timeout = ps_setting_get_int(settings, PS_SET_NETWORK_TIMEOUT);
     app->model.maint_carbon_h = ps_setting_get_int(settings, PS_SET_MAINT_CARBON_H);
     app->model.maint_nozzle_h = ps_setting_get_int(settings, PS_SET_MAINT_NOZZLE_H);
@@ -470,6 +472,16 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         mark_config_dirty(app);
         break;
     }
+    case PS_UI_SETTING_FIRST_RUN_COMPLETE: {
+        bool complete = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_FIRST_RUN_COMPLETE, complete) !=
+            PS_OK) {
+            return;
+        }
+        app->model.first_run_complete = complete;
+        (void)save_config_now(app);
+        break;
+    }
     case PS_UI_SETTING_RETRY_DELAY: {
         int32_t seconds = clamp_i32(value, 1, 120);
         if (ps_setting_set_int(&app->options.settings, PS_SET_NETWORK_TIMEOUT, seconds) != PS_OK) {
@@ -596,7 +608,9 @@ static void action_requested(ps_ui_action action, int32_t arg, void *user) {
         app->ui_refresh_pending = true;
         break;
     case PS_UI_ACTION_OPEN_SETUP_WIZARD:
-        ps_ui_toast_show("Setup wizard will be available in the next milestone.", 2500, false);
+        if (!ps_wizard_open()) {
+            ps_ui_toast_show("Setup wizard could not be opened.", 2500, false);
+        }
         break;
     default:
         break;
@@ -805,6 +819,9 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_set_action_observer(action_requested, app);
     ps_ui_build(lv_screen_active(), &app->model);
+    if (!app->bench && !ps_setting_get_bool(&options->settings, PS_SET_FIRST_RUN_COMPLETE)) {
+        (void)ps_wizard_open();
+    }
     lv_refr_now(app->display);
     ps_app_display_power(app);
     app->started_ms = ps_now_ms();

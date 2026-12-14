@@ -252,3 +252,14 @@ bool ps_ui_history_available(const ps_ui_model *model) {
     return model && (model->caps.flags & PS_CAP_HISTORY) != 0 &&
            ps_ui_module_enabled(model, PS_MODULE_HISTORY);
 }
+
+static const ps_seed_preset s_seed_presets[] = {
+    {"Blue", 59, 130, 246},  {"Red", 239, 68, 68},     {"Emerald", 16, 185, 129},
+    {"Amber", 245, 158, 11}, {"Violet", 139, 92, 246}, {"Cyan", 6, 182, 212},
+};
+
+const ps_seed_preset *ps_ui_seed_presets(size_t *count) {
+    if (count)
+        *count = sizeof(s_seed_presets) / sizeof(s_seed_presets[0]);
+    return s_seed_presets;
+}

@@ -384,6 +384,10 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
             value = 2;
         s_model.estop_mode = value;
         break;
+    case PS_UI_SETTING_FIRST_RUN_COMPLETE:
+        value = value ? 1 : 0;
+        s_model.first_run_complete = value != 0;
+        break;
     case PS_UI_SETTING_TOUCH_LOCK_HOLD:
         if (value < 100)
             value = 100;

@@ -155,6 +155,7 @@ typedef struct ps_ui_model {
     int32_t log_level;
     int32_t language; /* index 0=EN,1=NL,2=DE,3=FR,4=ES */
     bool auto_reconnect;
+    bool first_run_complete;
     int32_t network_timeout;
     int32_t maint_carbon_h;
     int32_t maint_nozzle_h;

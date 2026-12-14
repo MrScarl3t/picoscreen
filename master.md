@@ -100,13 +100,13 @@ Bring the System hub and all subpages to full HTML reference coverage.
 ## M13 — First-Boot Setup Wizard (`P1` · `LIVE`)
 Match the 5-step HTML first-boot wizard with persistent completion flag.
 
-- [ ] **M13.1 — Implement `src/ui/screens/ps_wizard.c/.h`**
+- [x] **M13.1 — Implement `src/ui/screens/ps_wizard.c/.h`**
   - **Step 1:** Welcome + Language selector.
   - **Step 2:** Screen Orientation (`0° / 90° / 180° / 270°` live preview).
   - **Step 3:** Network & Moonraker connection summary.
   - **Step 4:** Theme (`Dark` / `Light`) + 6 M3 Seed Color swatches (live retheme).
   - **Step 5:** Hardware summary (`Kalico · CoreXY · 1T · Moonraker :80`) + `Finish & Save`.
-- [ ] **M13.2 — Persistence & Relaunch**
+- [x] **M13.2 — Persistence & Relaunch**
   - Add `first_run_complete` boolean to `settings.def` / `picoscreen.cfg`; auto-show on first boot when `false`, and allow relaunch from `Safety & UI`.
 
 ---

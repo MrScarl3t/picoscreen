@@ -68,6 +68,7 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_LANGUAGE,
     PS_UI_SETTING_AUTO_RECONNECT,
     PS_UI_SETTING_RETRY_DELAY,
+    PS_UI_SETTING_FIRST_RUN_COMPLETE,
     /* action kinds; value ignored unless noted */
     PS_UI_SETTING_RECONNECT,
     PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */

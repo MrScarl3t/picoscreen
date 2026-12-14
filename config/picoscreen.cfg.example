@@ -17,6 +17,7 @@ log_level: info
 estop_mode: prompt
 fault_attention: steady
 touch_lock_hold_ms: 2000
+first_run_complete: false
 
 [connection]
 moonraker_url: http://127.0.0.1:7125

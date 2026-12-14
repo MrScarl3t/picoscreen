@@ -241,6 +241,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modals_motion.c
   src/ui/screens/ps_modals_preheat.c
   src/ui/screens/ps_modals_light_fans.c
+  src/ui/screens/ps_wizard.c
+  src/ui/screens/ps_wizard_steps.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)

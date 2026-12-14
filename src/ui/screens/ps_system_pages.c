@@ -65,7 +65,7 @@ static void intent_pressed(lv_event_t *e) {
 static void wizard_pressed(lv_event_t *e) {
     (void)e;
     if (!ps_ui_request_action(PS_UI_ACTION_OPEN_SETUP_WIZARD, 0))
-        ps_ui_toast_show("Setup wizard will be available in the next milestone.", 2500, false);
+        ps_ui_toast_show("Setup wizard could not be opened.", 2500, false);
 }
 static void section_pressed(lv_event_t *e) {
     ps_system_section section = (ps_system_section)(intptr_t)lv_event_get_user_data(e);

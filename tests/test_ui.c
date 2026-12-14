@@ -19,6 +19,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_modal_temp_internal.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_wizard.h"
 
 typedef struct size_case {
     int32_t w;
@@ -334,6 +335,7 @@ static void check_extended_settings(void) {
         {PS_UI_SETTING_LOG_LEVEL, 9, 4},
         {PS_UI_SETTING_LANGUAGE, 9, 4},
         {PS_UI_SETTING_AUTO_RECONNECT, 4, 1},
+        {PS_UI_SETTING_FIRST_RUN_COMPLETE, 5, 1},
         {PS_UI_SETTING_RETRY_DELAY, 0, 1},
         {PS_UI_SETTING_RETRY_DELAY, 999, 120},
     };
@@ -356,6 +358,7 @@ static void check_extended_settings(void) {
     PS_CHECK(m->log_level == 4);
     PS_CHECK(m->language == 4);
     PS_CHECK(m->auto_reconnect);
+    PS_CHECK(m->first_run_complete);
     PS_CHECK(m->network_timeout == 120);
     ps_ui_set_setting_observer(NULL, NULL);
 
@@ -386,6 +389,37 @@ static void check_extended_settings(void) {
     PS_CHECK(!ps_ui_request_action(PS_UI_ACTION_RECONNECT, 0));
 }
 
+static void check_wizard_render(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = 0;
+    if (ps_wizard_active())
+        ps_wizard_close();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+
+    PS_CHECK(!ps_wizard_active());
+    PS_CHECK(ps_wizard_open());
+    PS_CHECK(ps_wizard_active());
+    PS_CHECK(ps_wizard_step() == 1);
+    PS_CHECK(lv_obj_get_child_count(lv_layer_top()) > 0);
+    for (int32_t step = 1; step <= 5; step++) {
+        if (step > 1) {
+            ps_wizard_show_step(step);
+            PS_CHECK(ps_wizard_step() == step);
+        }
+        lv_refr_now(lv_display_get_default());
+        char tag[32];
+        snprintf(tag, sizeof(tag), "wizard-step%d", (int)step);
+        dump_ppm(tag, w, h);
+        PS_CHECK(distinct_colors(w, h) >= 3);
+    }
+    ps_wizard_close();
+    PS_CHECK(!ps_wizard_active());
+    PS_CHECK(lv_obj_get_child_count(lv_layer_top()) == 0);
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -405,6 +439,9 @@ int main(void) {
 #if PS_TIER_ID >= 3
         render_view(PS_SCREEN_ID_spools, false, false, M3E_MODE_DARK, "spools");
 #endif
+        if ((sizes[i].w == 800 && sizes[i].h == 480) || (sizes[i].w == 532 && sizes[i].h == 300)) {
+            check_wizard_render(sizes[i].w, sizes[i].h);
+        }
     }
     check_command_feedback_toast();
     check_temp_apply_toast();

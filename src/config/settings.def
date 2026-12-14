@@ -18,6 +18,7 @@
     X(ESTOP_MODE, "estop_mode", PS_SETTING_INT, "0", 0, 2, "ui", "")                            \
     X(FAULT_ATTENTION, "fault_attention", PS_SETTING_INT, "1", 0, 3, "ui", "")                  \
     X(TOUCH_LOCK_HOLD_MS, "touch_lock_hold_ms", PS_SETTING_INT, "2000", 100, 5000, "ui", "")    \
+    X(FIRST_RUN_COMPLETE, "first_run_complete", PS_SETTING_BOOL, "false", 0, 0, "ui", "")       \
     X(THUMBNAILS, "thumbnails", PS_SETTING_BOOL, "true", 0, 0, "features", "")                 \
     X(BED_MESH_3D, "bed_mesh_3d", PS_SETTING_BOOL, "true", 0, 0, "features", "")                \
     X(SHAPER_GRAPH, "shaper_graph", PS_SETTING_BOOL, "true", 0, 0, "features", "")              \

@@ -8,6 +8,7 @@
 #ifndef PS_UI_UTIL_H
 #define PS_UI_UTIL_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "m3e/m3e_card.h"
@@ -112,5 +113,14 @@ lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool o
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);
+
+/* Shared M3 accent seed presets mirrored by the reference palette swatches. */
+typedef struct ps_seed_preset {
+    const char *name;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} ps_seed_preset;
+const ps_seed_preset *ps_ui_seed_presets(size_t *count);
 
 #endif /* PS_UI_UTIL_H */

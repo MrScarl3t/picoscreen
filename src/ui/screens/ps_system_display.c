@@ -15,22 +15,9 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 
-typedef struct seed_spec {
-    const char *name;
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
-} seed_spec;
-
-/* M3 seed presets mirrored by the reference palette swatches (decimal components). */
-static const seed_spec s_seeds[] = {
-    {"Blue", 59, 130, 246},  {"Red", 239, 68, 68},     {"Emerald", 16, 185, 129},
-    {"Amber", 245, 158, 11}, {"Violet", 139, 92, 246}, {"Cyan", 6, 182, 212},
-};
-
 static uint32_t s_seed_arg;
 
-static uint32_t seed_rgb(const seed_spec *seed) {
+static uint32_t seed_rgb(const ps_seed_preset *seed) {
     return ((uint32_t)seed->r << 16) | ((uint32_t)seed->g << 8) | (uint32_t)seed->b;
 }
 
@@ -177,7 +164,7 @@ static int32_t clamp_range(int32_t value, int32_t low, int32_t high) {
     return value;
 }
 
-static void add_seed(lv_obj_t *row, const seed_spec *seed) {
+static void add_seed(lv_obj_t *row, const ps_seed_preset *seed) {
     uint32_t rgb = seed_rgb(seed);
     bool active = rgb == (ps_ui_model_get()->seed & 16777215u);
     lv_obj_t *button =
@@ -199,8 +186,10 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(seeds, 0, m3e_space(1), m3e_space(1));
-    for (size_t i = 0; i < sizeof(s_seeds) / sizeof(s_seeds[0]); i++)
-        add_seed(seeds, &s_seeds[i]);
+    size_t count = 0;
+    const ps_seed_preset *presets = ps_ui_seed_presets(&count);
+    for (size_t i = 0; i < count; i++)
+        add_seed(seeds, &presets[i]);
 }
 
 static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {

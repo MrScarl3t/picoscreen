@@ -351,6 +351,28 @@ static void test_maintenance_roundtrip(void) {
     PS_CHECK(ps_setting_get_int(&second, PS_SET_MAINT_LUBE_H) == 56);
 }
 
+static void test_first_run_complete(void) {
+    const char *enabled = "[ui]\nfirst_run_complete: true\n";
+    const char *disabled = "[ui]\nfirst_run_complete: false\n";
+    ps_settings settings;
+    ps_cfg_error error;
+    char output[8192];
+    size_t output_length = 0;
+    ps_settings_defaults(&settings);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_FIRST_RUN_COMPLETE));
+    PS_CHECK(ps_cfg_parse(enabled, strlen(enabled), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_FIRST_RUN_COMPLETE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(strstr(output, "first_run_complete: true") != NULL);
+    PS_CHECK(ps_cfg_parse(disabled, strlen(disabled), &settings, &error) == PS_OK);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_FIRST_RUN_COMPLETE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(strstr(output, "first_run_complete: false") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &settings, &error) == PS_OK);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_FIRST_RUN_COMPLETE));
+    expect_invalid("[ui]\nfirst_run_complete: maybe\n", "first_run_complete");
+}
+
 int main(void) {
     test_registry();
     test_defaults();
@@ -364,5 +386,6 @@ int main(void) {
     test_new_setting_aliases();
     test_text_value_mapping();
     test_maintenance_roundtrip();
+    test_first_run_complete();
     return ps_test_report("cfg");
 }
