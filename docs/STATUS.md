@@ -9,7 +9,7 @@ Source of truth: `master.md`
 | Milestone | Status | Verified on `.145` | Notes |
 | --- | --- | --- | --- |
 | M0–M8b | Done | Yes | Toolchain, core/net/config/platform baseline, 15 static musl bundles, `.145` qualification (Kalico/Cosmos, `PS_MAX_OBJECTS=192`, `FBIOBLANK` unblank, `dim_level: 40`, RSS 2.5 MiB) and UI alignment passes 1–3. |
-| M9 | Queued | No | Critical on-device bugfixes (`P0` LIVE). |
+| M9 | Done | Yes | Critical on-device bugfixes (`P0` LIVE): system subpages full-height/scroll, MCU+Host home graph series (incl. Kalico `temperature_host mainboard`) and sync Y-axis, spool Swap/atomic active_id, shared preheat presets, fans bounds guard, core/app hygiene. armv7 balanced; RSS 2.2 MiB, CPU ~6.6%. |
 | M10 | Queued | No | Display performance, adaptive FPS, true 0-FPS dark sleep (`P0` LIVE). |
 | M11 | Queued | No | Config persistence and live hardware settings (`P0` LIVE). |
 | M12 | Queued | No | Full System subpages and navigation parity (`P1` LIVE). |

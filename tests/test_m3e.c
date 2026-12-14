@@ -7,6 +7,7 @@
  */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "lvgl.h"
 
@@ -55,6 +56,11 @@ static void check_nav_click(void) {
     lv_display_delete(display);
 }
 
+static const char *graph_grid_text(lv_obj_t *graph, int index) {
+    lv_obj_t *label = lv_obj_get_child(graph, index);
+    return label ? lv_label_get_text(label) : "";
+}
+
 static void check_graph_dial(void) {
     static uint8_t draw[320 * 10 * 2];
     lv_display_t *display = lv_display_create(480, 320);
@@ -82,6 +88,15 @@ static void check_graph_dial(void) {
     PS_CHECK(m3e_graph_visible_count(graph) == 2);
     PS_CHECK(m3e_series_rgb(M3E_SERIES_T0) == 0xEF4444u);
     PS_CHECK(m3e_series_rgb(M3E_SERIES_BED) == 0x38BDF8u);
+
+    /* Auto-range grid labels must match the pushed T0 bounds immediately. */
+    m3e_temp_graph_set_auto(graph, true);
+    m3e_graph_push_series(a, 200);
+    PS_CHECK(strcmp(graph_grid_text(graph, 0), "215") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 3), "190") == 0);
+    m3e_graph_push_series(a, 250);
+    PS_CHECK(strcmp(graph_grid_text(graph, 0), "265") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 3), "190") == 0);
 
     dial = m3e_temp_dial_create(screen, 0, 300);
     PS_CHECK(dial != NULL);

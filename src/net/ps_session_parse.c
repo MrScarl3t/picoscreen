@@ -14,22 +14,26 @@
 
 #include "net/ps_moonraker.h"
 
+static bool is_temperature_host(const char *name) {
+    return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
+}
+
 static bool wanted_object(const char *name) {
     static const char *const CORE[] = {
-        "print_stats",    "display_status",  "virtual_sdcard", "toolhead",
-        "gcode_move",     "webhooks",        "configfile",     "mcu",
-        "exclude_object", "temperature_host"};
+        "print_stats",   "display_status", "virtual_sdcard", "toolhead",
+        "gcode_move",    "webhooks",       "configfile",     "mcu",
+        "exclude_object"};
     size_t index;
     for (index = 0; index < sizeof(CORE) / sizeof(CORE[0]); index++) {
         if (strcmp(name, CORE[index]) == 0) {
             return true;
         }
     }
-    return strncmp(name, "extruder", 8) == 0 || strcmp(name, "heater_bed") == 0 ||
-           strstr(name, "chamber") != NULL || strstr(name, "fan") != NULL ||
-           strncmp(name, "temperature_sensor", 18) == 0 || strncmp(name, "output_pin", 10) == 0 ||
-           strstr(name, "led") != NULL || strstr(name, "neopixel") != NULL ||
-           strstr(name, "dotstar") != NULL;
+    return is_temperature_host(name) || strncmp(name, "extruder", 8) == 0 ||
+           strcmp(name, "heater_bed") == 0 || strstr(name, "chamber") != NULL ||
+           strstr(name, "fan") != NULL || strncmp(name, "temperature_sensor", 18) == 0 ||
+           strncmp(name, "output_pin", 10) == 0 || strstr(name, "led") != NULL ||
+           strstr(name, "neopixel") != NULL || strstr(name, "dotstar") != NULL;
 }
 
 typedef struct builder {

@@ -89,6 +89,13 @@ static void test_parse_and_isolation(void) {
 
     PS_CHECK(!ps_layout_parse(&layout, "[[tile]]\nvisible = true\n"));
     PS_CHECK(!ps_layout_parse(&layout, "[[tile]]\nid = \"light\"\n= broken\n"));
+
+    static const char duplicate[] = "[[tile]]\n"
+                                    "id = \"light\"\n"
+                                    "\n[[tile]]\n"
+                                    "id = \"light\"\n";
+    PS_CHECK(!ps_layout_parse(&layout, duplicate));
+    PS_CHECK(!layout.valid);
 }
 
 static void test_reorder_persist(void) {
@@ -111,6 +118,15 @@ static void test_reorder_persist(void) {
     const ps_layout_tile *colors = ps_layout_find(&loaded, "colors");
     PS_CHECK(colors && !colors->visible);
     PS_CHECK(loaded.rotation == layout.rotation);
+
+    const char *escaped_path = "test-layout-escaped.toml";
+    const char *tricky = "has(\"camera\")\\path";
+    strcpy(layout.tiles[0].guard_text, tricky);
+    PS_CHECK(ps_layout_write_atomic(&layout, escaped_path));
+    ps_layout escaped;
+    PS_CHECK(ps_layout_load(&escaped, escaped_path));
+    remove(escaped_path);
+    PS_CHECK(strcmp(escaped.tiles[0].guard_text, tricky) == 0);
 }
 
 static void test_breakpoints(void) {

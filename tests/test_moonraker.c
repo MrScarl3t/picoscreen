@@ -113,6 +113,21 @@ static void test_query(void) {
     PS_CHECK(strcmp(snapshot.message, "Printing") == 0);
 }
 
+static void test_kalico_host_sensor(void) {
+    char json[] = "{\"result\":{\"status\":{\"temperature_host mainboard\":{\"temperature\":35.71},"
+                  "\"temperature_host_extra\":{\"temperature\":40.0}}}}";
+    char objects[] = "{\"result\":{\"objects\":[\"temperature_host mainboard\"]}}";
+    ps_snapshot snapshot;
+    ps_capabilities capabilities;
+    PS_CHECK(ps_parse_query(json, strlen(json), &snapshot) == PS_OK);
+    PS_CHECK(snapshot.host_temp.present);
+    PS_CHECK(snapshot.host_temp.current_c > 35.70f && snapshot.host_temp.current_c < 35.72f);
+    PS_CHECK(ps_parse_objects_list(objects, strlen(objects), &capabilities) == PS_OK);
+    PS_CHECK(capabilities.object_count == 1);
+    PS_CHECK(strcmp(capabilities.objects[0], "temperature_host mainboard") == 0);
+    PS_CHECK((capabilities.flags & PS_CAP_TEMP_SENSOR) != 0);
+}
+
 static void test_malformed(void) {
     char json[] = "{\"result\":";
     ps_server_info server;
@@ -153,6 +168,7 @@ int main(void) {
     test_large_objects();
     test_kalico_cosmos();
     test_query();
+    test_kalico_host_sensor();
     test_malformed();
     test_fetch();
     return ps_test_report("moonraker");

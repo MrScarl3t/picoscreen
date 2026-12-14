@@ -235,6 +235,10 @@ ps_err_t ps_parse_mcu_info(char *json, size_t length, ps_server_info *server) {
     return PS_OK;
 }
 
+static bool is_temperature_host(const char *name) {
+    return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
+}
+
 static uint32_t capability_for(const char *name) {
     if (strncmp(name, "gcode_macro ", 12) == 0) {
         const char *macro = name + 12;
@@ -267,8 +271,8 @@ static uint32_t capability_for(const char *name) {
     if (strcmp(name, "mpc") == 0) {
         return PS_CAP_MPC;
     }
-    if (strncmp(name, "temperature_sensor", 18) == 0 ||
-        strncmp(name, "temperature_host", 16) == 0 || strncmp(name, "temperature_fan", 15) == 0) {
+    if (strncmp(name, "temperature_sensor", 18) == 0 || is_temperature_host(name) ||
+        strncmp(name, "temperature_fan", 15) == 0) {
         return PS_CAP_TEMP_SENSOR;
     }
     if (strstr(name, "filament_switch_sensor") != NULL ||

@@ -99,6 +99,10 @@ static void read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
     }
 }
 
+static bool is_temperature_host(const char *name) {
+    return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
+}
+
 static void read_sensors(yyjson_val *status, ps_snapshot *snapshot) {
     yyjson_obj_iter iterator;
     yyjson_val *key;
@@ -109,7 +113,7 @@ static void read_sensors(yyjson_val *status, ps_snapshot *snapshot) {
         if (name == NULL || !yyjson_is_obj(object)) {
             continue;
         }
-        if (strcmp(name, "temperature_host") == 0) {
+        if (is_temperature_host(name)) {
             read_sensor(object, &snapshot->host_temp);
         } else if (strcmp(name, "mcu") == 0) {
             read_sensor(object, &snapshot->mcu_temp);

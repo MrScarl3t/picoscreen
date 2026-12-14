@@ -84,6 +84,8 @@ static void test_spool_parse(void) {
     PS_CHECK(ps_spools_set_active(&spools, 6));
     PS_CHECK(ps_spools_find(&spools, 6)->active && !ps_spools_find(&spools, 5)->active);
     PS_CHECK(!ps_spools_set_active(&spools, 99));
+    PS_CHECK(spools.active_id == 6);
+    PS_CHECK(ps_spools_find(&spools, 6)->active && !ps_spools_find(&spools, 5)->active);
     PS_CHECK(ps_spool_color_parse("0xABCDEF") == 0xABCDEFu);
     PS_CHECK(ps_spool_color_parse("bad") == 0);
     PS_CHECK(ps_parse_spoolman_status(disabled, strlen(disabled), &spools) == PS_ERR_UNSUPPORTED);

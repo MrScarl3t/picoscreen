@@ -45,6 +45,8 @@ typedef struct ps_temp_sample {
     float hotend_c;
     float bed_c;
     float chamber_c;
+    float mcu_c;
+    float host_c;
 } ps_temp_sample_t;
 
 typedef struct ps_ui_file {

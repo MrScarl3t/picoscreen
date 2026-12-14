@@ -185,6 +185,9 @@ void ps_job_queue_clear(ps_job_queue *queue) {
     }
     memset(queue->entries, 0, sizeof(queue->entries));
     queue->count = 0;
+    queue->dirty = false;
+    queue->available = false;
+    queue->truncated = false;
 }
 
 ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
@@ -214,6 +217,9 @@ void ps_history_clear(ps_history *history) {
     }
     memset(history->entries, 0, sizeof(history->entries));
     history->count = 0;
+    history->dirty = false;
+    history->available = false;
+    history->truncated = false;
 }
 
 ps_err_t ps_history_add(ps_history *history, const ps_history_entry *entry) {

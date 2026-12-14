@@ -43,13 +43,19 @@ bool ps_spools_set_active(ps_spools *spools, uint32_t id) {
         return false;
     }
     for (index = 0; index < spools->spool_count && index < PS_SPOOL_MAX; index++) {
+        if (spools->spools[index].id == id) {
+            found = true;
+            break;
+        }
+    }
+    if (!found) {
+        return false;
+    }
+    for (index = 0; index < spools->spool_count && index < PS_SPOOL_MAX; index++) {
         spools->spools[index].active = spools->spools[index].id == id;
-        found = found || spools->spools[index].active;
     }
-    if (found) {
-        spools->active_id = id;
-    }
-    return found;
+    spools->active_id = id;
+    return true;
 }
 
 static int hex_digit(char character) {

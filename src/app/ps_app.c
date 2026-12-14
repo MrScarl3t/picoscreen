@@ -144,7 +144,6 @@ static void close_pipe(ps_app *app) {
     }
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
-    app->files.job.fd = -1;
     s_wake_fd = -1;
 }
 

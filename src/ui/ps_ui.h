@@ -49,7 +49,7 @@ ps_breakpoint ps_ui_breakpoint(void);
 lv_obj_t *ps_ui_layer(void);
 const ps_ui_ctx *ps_ui_ctx_get(void);
 
-/* Copies the retained hotend/bed/chamber samples oldest-first into out.
+/* Copies the retained hotend/bed/chamber/mcu/host samples oldest-first into out.
  * Returns the number written (at most max and PS_UI_TEMP_HISTORY_MAX).
  * The ring survives screen rebuilds and is fed from each ps_ui_apply(). */
 size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max);

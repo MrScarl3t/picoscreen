@@ -50,5 +50,6 @@ const char *ps_motion_policy_name(ps_motion_policy policy) {
 }
 
 bool ps_tier_has_tls(void) {
-    return ps_tier_current()->tls_allowed;
+    const ps_tier_budget *tier = ps_tier_current();
+    return tier != NULL && tier->tls_allowed;
 }

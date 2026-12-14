@@ -7,6 +7,7 @@
  */
 #include "app/ps_app_sync.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "core/ps_time.h"

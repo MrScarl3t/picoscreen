@@ -243,8 +243,9 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
 
     lv_obj_t *page = ps_ui_col(root);
-    lv_obj_set_width(page, LV_PCT(100));
+    lv_obj_set_size(page, LV_PCT(100), 0);
     lv_obj_set_flex_grow(page, 1);
+    ps_ui_min_height(page, 0);
     ps_ui_pad(page, 0, m3e_space(1), 0);
     lv_obj_set_scrollable(page, true);
     lv_obj_set_scroll_dir(page, LV_DIR_VER);

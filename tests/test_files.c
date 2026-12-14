@@ -121,6 +121,16 @@ static void test_queue_history(void) {
     PS_CHECK(queue.count == 2 && !queue.truncated);
     PS_CHECK(ps_parse_history((char *)"not-json", 8, &history) != PS_OK);
     PS_CHECK(history.available == false);
+    queue.dirty = true;
+    ps_job_queue_clear(&queue);
+    PS_CHECK(queue.count == 0);
+    PS_CHECK(!queue.dirty && !queue.available && !queue.truncated);
+    PS_CHECK(queue.entries[0].name[0] == '\0');
+    history.dirty = true;
+    ps_history_clear(&history);
+    PS_CHECK(history.count == 0);
+    PS_CHECK(!history.dirty && !history.available && !history.truncated);
+    PS_CHECK(history.entries[0].name[0] == '\0');
 }
 
 static void test_missing_capability(void) {

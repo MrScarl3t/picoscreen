@@ -18,7 +18,7 @@ static void copy_str(char *dst, size_t cap, const char *src, size_t len) {
     dst[len] = '\0';
 }
 
-/* Copies a TOML string value, stripping optional quotes. */
+/* Copies a TOML string value, stripping optional quotes and unescaping \" and \\. */
 static void parse_string(const char *value, char *dst, size_t cap) {
     while (*value == ' ' || *value == '\t')
         value++;
@@ -26,8 +26,14 @@ static void parse_string(const char *value, char *dst, size_t cap) {
     while (len > 0 && (value[len - 1] == '\r' || value[len - 1] == '\n' || value[len - 1] == ' '))
         len--;
     if (len >= 2 && value[0] == '"' && value[len - 1] == '"') {
-        value++;
-        len -= 2;
+        size_t out = 0;
+        for (size_t i = 1; i + 1 < len && out + 1 < cap; i++) {
+            if (value[i] == '\\' && i + 2 < len && (value[i + 1] == '"' || value[i + 1] == '\\'))
+                i++;
+            dst[out++] = value[i];
+        }
+        dst[out] = '\0';
+        return;
     }
     copy_str(dst, cap, value, len);
 }
@@ -68,6 +74,8 @@ void ps_layout_default(ps_layout *layout) {
     layout->valid = true;
 #define X(wid, title, guard_expr, tier)                                                       \
     do {                                                                                      \
+        if (layout->count >= PS_LAYOUT_MAX_TILES)                                             \
+            return;                                                                           \
         ps_layout_tile *tile = &layout->tiles[layout->count++];                               \
         copy_str(tile->id, sizeof(tile->id), #wid, sizeof(#wid) - 1);                         \
         tile->visible = true;                                                                 \
@@ -103,7 +111,7 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
         return false;
     memset(layout, 0, sizeof(*layout));
     layout->rotation = 0;
-    layout->valid = true;
+    layout->valid = false;
 
     ps_layout_tile *current = NULL;
     const char *line = text;
@@ -164,6 +172,10 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
     for (uint8_t i = 0; i < layout->count; i++) {
         if (layout->tiles[i].id[0] == '\0')
             return false;
+        for (uint8_t j = 0; j < i; j++) {
+            if (strcmp(layout->tiles[i].id, layout->tiles[j].id) == 0)
+                return false;
+        }
         finish_tile(&layout->tiles[i]);
     }
     layout->valid = layout->count > 0;

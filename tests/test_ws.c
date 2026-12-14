@@ -53,6 +53,28 @@ static void test_discovery_and_merge(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void test_kalico_host_sensor(void) {
+    static const char *OBJECTS = "{\"result\":{\"objects\":[\"temperature_host mainboard\"]}}";
+    static const char *STATUS = "{\"temperature_host mainboard\":{\"temperature\":35.71},"
+                                "\"temperature_host_extra\":{\"temperature\":40.0},"
+                                "\"webhooks\":{\"state\":\"ready\"}}";
+    ps_ws_mock mock;
+    ps_ws_mock_config config = base_config();
+    ps_session session;
+    config.objects_list = OBJECTS;
+    config.initial_status = STATUS;
+    config.partial_status = NULL;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    PS_CHECK(wait_live(&session, 3000));
+    PS_CHECK(session.snapshot.host_temp.present);
+    PS_CHECK(session.snapshot.host_temp.current_c > 35.70f &&
+             session.snapshot.host_temp.current_c < 35.72f);
+    PS_CHECK((session.capabilities.flags & PS_CAP_TEMP_SENSOR) != 0);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+}
+
 static void test_fragmented_message(void) {
     ps_ws_mock mock;
     ps_ws_mock_config config = base_config();
@@ -203,6 +225,7 @@ int main(void) {
     load_fixtures();
     test_accept_key();
     test_discovery_and_merge();
+    test_kalico_host_sensor();
     test_fragmented_message();
     test_ping_keepalive();
     test_reconnect_and_resubscribe();

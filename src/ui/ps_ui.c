@@ -44,11 +44,14 @@ static void history_push(const ps_ui_model *model) {
     sample.hotend_c = model->snap.hotend.current_c;
     sample.bed_c = model->snap.bed.current_c;
     sample.chamber_c = model->snap.chamber.current_c;
+    sample.mcu_c = model->mcu_temp_valid ? model->mcu_temp_c : -1.0f;
+    sample.host_c = model->host_temp_valid ? model->host_temp_c : -1.0f;
     if (s_history_count > 0) {
         last = (s_history_head + PS_UI_TEMP_HISTORY_MAX - 1) % PS_UI_TEMP_HISTORY_MAX;
         if (s_history[last].at_ms == sample.at_ms && s_history[last].hotend_c == sample.hotend_c &&
             s_history[last].bed_c == sample.bed_c &&
-            s_history[last].chamber_c == sample.chamber_c) {
+            s_history[last].chamber_c == sample.chamber_c &&
+            s_history[last].mcu_c == sample.mcu_c && s_history[last].host_c == sample.host_c) {
             return;
         }
     }

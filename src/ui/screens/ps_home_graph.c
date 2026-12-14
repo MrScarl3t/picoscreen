@@ -2,7 +2,7 @@
  * Purpose: Home temperature graph card: per-series pill legend, retained-history chart.
  * Ownership: Creates children under the caller's parent; state freed with the card.
  * Threading: Single UI thread only.
- * Lifetime: Widgets are LVGL-owned; a 1 s timer refreshes the series from ps_ui.c.
+ * Lifetime: Widgets are LVGL-owned; ps_ui_apply() and a 1 s fallback timer refresh series.
  * Related: ui/screens/ps_home.c, ui/ps_ui.h, libs/m3e/m3e_viz.h
  */
 #include "ui/screens/ps_home_graph.h"
@@ -38,6 +38,11 @@ struct graph_state {
     int64_t last_ms;
     lv_timer_t *timer;
 };
+
+/* Active Home graph so ps_ui_apply() can push new history samples immediately. */
+static graph_state *s_active;
+
+void ps_home_graph_tick(void);
 
 struct series_spec {
     m3e_series_t id;
@@ -84,11 +89,19 @@ static float sample_chamber(const ps_temp_sample_t *s) {
     return s->chamber_c;
 }
 
+static float sample_mcu(const ps_temp_sample_t *s) {
+    return s->mcu_c;
+}
+
+static float sample_host(const ps_temp_sample_t *s) {
+    return s->host_c;
+}
+
 static const series_spec SERIES[] = {
     {M3E_SERIES_T0, "T0", always, sample_hotend},
     {M3E_SERIES_BED, "Bed", always, sample_bed},
-    {M3E_SERIES_MCU, "MCU", always, NULL},
-    {M3E_SERIES_HOST, "Host", always, NULL},
+    {M3E_SERIES_MCU, "MCU", always, sample_mcu},
+    {M3E_SERIES_HOST, "Host", always, sample_host},
     {M3E_SERIES_CHAMBER, "Chm", has_chamber, sample_chamber},
 };
 
@@ -167,10 +180,14 @@ static void push_history(graph_state *st) {
     for (size_t i = first; i < count; i++) {
         for (int p = 0; p < st->count; p++) {
             const graph_pill *pill = &st->pills[p];
+            float value;
             if (!pill->series || !pill->spec->sample)
                 continue;
+            value = pill->spec->sample(&samples[i]);
+            if (value < 0.0f)
+                continue; /* Sensor absent: skip rather than plotting -1. */
             /* Hidden series keep accumulating so re-enabling shows continuity. */
-            m3e_graph_push_series(pill->series, (int32_t)pill->spec->sample(&samples[i]));
+            m3e_graph_push_series(pill->series, (int32_t)value);
         }
     }
     st->last_ms = samples[count - 1].at_ms;
@@ -182,10 +199,17 @@ static void graph_tick(lv_timer_t *timer) {
         push_history(st);
 }
 
+void ps_home_graph_tick(void) {
+    if (s_active)
+        push_history(s_active);
+}
+
 static void graph_delete(lv_event_t *e) {
     graph_state *st = lv_event_get_user_data(e);
     if (!st)
         return;
+    if (s_active == st)
+        s_active = NULL;
     if (st->timer)
         lv_timer_delete(st->timer);
     lv_free(st);
@@ -206,6 +230,7 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!st)
         return card.card;
     memset(st, 0, sizeof(*st));
+    s_active = st;
     lv_obj_set_user_data(card.card, st);
     lv_obj_add_event_cb(card.card, graph_delete, LV_EVENT_DELETE, st);
 

@@ -120,8 +120,8 @@ static void load_pressed(lv_event_t *e) {
 
 static void swap_pressed(lv_event_t *e) {
     (void)e;
-    if (s_model && s_model->spools.active_id != 0)
-        (void)ps_ui_intent_submit(ps_intent_set_spool(s_model->spools.active_id));
+    if (s_pick_id != 0)
+        (void)ps_ui_intent_submit(ps_intent_set_spool(s_pick_id));
 }
 
 static void eject_pressed(lv_event_t *e) {

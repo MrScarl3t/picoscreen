@@ -18,11 +18,12 @@
 void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
-/* Full-width standard card with a growing body slot. */
+/* Full-width content-height standard card with a content-height body slot. */
 static inline ps_card_parts ps_sys_card(lv_obj_t *parent) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    ps_ui_card_fill(&card);
+    lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
+    if (card.body)
+        lv_obj_set_height(card.body, LV_SIZE_CONTENT);
     ps_ui_pad(card.card, 2, 1, 0);
     return card;
 }

@@ -12,6 +12,14 @@
 #include <string.h>
 #include <unistd.h>
 
+static void write_escaped(FILE *f, const char *value) {
+    for (; *value != '\0'; value++) {
+        if (*value == '"' || *value == '\\')
+            fputc('\\', f);
+        fputc(*value, f);
+    }
+}
+
 bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
     if (!layout || !path)
         return false;
@@ -30,9 +38,13 @@ bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
     for (uint8_t i = 0; i < layout->count; i++) {
         const ps_layout_tile *tile = &layout->tiles[i];
         fprintf(f, "\n[[tile]]\n");
-        fprintf(f, "id = \"%s\"\n", tile->id);
+        fprintf(f, "id = \"");
+        write_escaped(f, tile->id);
+        fprintf(f, "\"\n");
         fprintf(f, "visible = %s\n", tile->visible ? "true" : "false");
-        fprintf(f, "guard = \"%s\"\n", tile->guard_text);
+        fprintf(f, "guard = \"");
+        write_escaped(f, tile->guard_text);
+        fprintf(f, "\"\n");
     }
 
     bool ok = true;

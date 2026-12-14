@@ -137,8 +137,18 @@ void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_width(empty, LV_PCT(100));
     } else {
         static const char *const NAMES[] = {"Part cooling", "Aux fan", "Chamber fan"};
-        for (uint8_t i = 0; i < st->count; i++)
-            st->sliders[i] = fan_block(body, NAMES[i], ctx->model->fans[i]);
+        const size_t name_count = sizeof(NAMES) / sizeof(NAMES[0]);
+        for (uint8_t i = 0; i < st->count; i++) {
+            char fallback[16];
+            const char *name = NULL;
+            if (i < name_count) {
+                name = NAMES[i];
+            } else {
+                snprintf(fallback, sizeof(fallback), "Fan %u", (unsigned)(i + 1));
+                name = fallback;
+            }
+            st->sliders[i] = fan_block(body, name, ctx->model->fans[i]);
+        }
     }
     if (st->count) {
         lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);

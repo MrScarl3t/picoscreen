@@ -70,6 +70,9 @@ static void apply_range(graph_state_t *st, int32_t min, int32_t max) {
         lv_label_set_text_fmt(st->grid[i], "%d", (int)v);
     }
     position_grid(st);
+    /* LVGL 9.6 defers label text/layout refresh until the next layout pass.
+     * Flush it now so the Y-axis labels and the new curve share one frame. */
+    lv_obj_update_layout(st->chart);
 }
 
 static void scan_series(const graph_state_t *st, lv_chart_series_t *ser, int32_t *mn, int32_t *mx) {
@@ -101,7 +104,8 @@ static void recompute_range(graph_state_t *st) {
             scan_series(st, st->extra[i].series, &mn, &mx);
     }
     if (mn > mx) {
-        apply_range(st, 0, 100);
+        if (st->ymin != 0 || st->ymax != 100)
+            apply_range(st, 0, 100);
         return;
     }
     int32_t lo = mn - 10;

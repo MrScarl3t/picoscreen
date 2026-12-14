@@ -28,17 +28,22 @@ typedef struct {
 } preheat_state;
 
 static void preheat_paint(preheat_state *st) {
-    static const int TEMPS[4][2] = {{205, 60}, {240, 80}, {260, 100}, {230, 50}};
     char text[16];
-    for (int i = 0; i < 4; i++)
-        m3e_button_set_checked(st->presets[i], !st->custom && i == st->preset);
+    for (int i = 0; i < 4; i++) {
+        if (st->presets[i])
+            m3e_button_set_checked(st->presets[i], !st->custom && i == st->preset);
+    }
     if (st->custom)
         return;
+    const ps_material_preset *p = ps_intent_preset(st->preset);
+    if (!p)
+        return;
+    int temps[2] = {(int)p->toolhead_c, (int)p->bed_c};
     for (int i = 0; i < 2; i++) {
         if (!st->sliders[i])
             continue;
-        m3e_slider_set_value(st->sliders[i], TEMPS[st->preset][i]);
-        snprintf(text, sizeof(text), "%d°C", TEMPS[st->preset][i]);
+        m3e_slider_set_value(st->sliders[i], temps[i]);
+        snprintf(text, sizeof(text), "%d°C", temps[i]);
         lv_label_set_text(st->values[i], text);
     }
 }
@@ -53,8 +58,10 @@ static void preheat_chip(lv_event_t *e) {
 static void preheat_custom(lv_event_t *e) {
     preheat_state *st = lv_event_get_user_data(e);
     st->custom = true;
-    for (int i = 0; i < 4; i++)
-        m3e_button_set_checked(st->presets[i], false);
+    for (int i = 0; i < 4; i++) {
+        if (st->presets[i])
+            m3e_button_set_checked(st->presets[i], false);
+    }
 }
 
 static void preheat_apply(lv_event_t *e) {
@@ -112,6 +119,8 @@ void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(presets, 0, m3e_space(1), 0);
     for (int i = 0; i < 4; i++) {
         const ps_material_preset *p = ps_intent_preset((uint8_t)i);
+        if (!p)
+            continue;
         char label[32];
         snprintf(label, sizeof(label), "%s %d/%d", p->name, (int)p->toolhead_c, (int)p->bed_c);
         lv_obj_t *btn = m3e_button_create(presets, label, M3E_BUTTON_OUTLINED);
