@@ -1,9 +1,10 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode-go/deepseek-v4.1-flash",
-  "default_agent": "build",
+  "default_agent": "orchestrator",
   "compaction": {
     "auto": true,
+    "prune": true,
     "keep": { "tokens": 15000 },
     "buffer": "15%"
   },
@@ -83,6 +84,12 @@
     { "action": "shell", "resource": "*192.168.178.145*kill*", "effect": "ask" }
   ],
   "agents": {
+    "orchestrator": {
+      "description": "Master milestone coordinator for master.md; sequential milestones, parallel recon/build, strict QA, deploy, review, and local commit gates",
+      "mode": "primary",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "steps": 200
+    },
     "build": {
       "model": "opencode-go/deepseek-v4.1-flash"
     },
@@ -90,18 +97,40 @@
       "model": "opencode-go/glm-5.3"
     },
     "explore": {
-      "model": "opencode-go/subq-savant-1.4-free",
-      "steps": 12,
-      "permissions": [
-        { "action": "edit", "resource": "*", "effect": "deny" },
-        { "action": "shell", "resource": "*", "effect": "deny" }
-      ]
+      "description": "Fast read-only repo and HTML reference mapper; returns compact file:line symbol maps and exact CSS/layout specs only",
+      "mode": "subagent",
+      "model": "opencode-go/hy4-flash",
+      "steps": 5
+    },
+    "ui-builder": {
+      "description": "UI implementation specialist for libs/m3e, src/ui, and UI tests; native WSL syntax checks only, never contacts the printer",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "steps": 60
+    },
+    "backend-builder": {
+      "description": "Backend specialist for core/net/app/config/platform/layout and unit tests; native WSL targeted tests only, never contacts the printer",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "steps": 60
+    },
+    "deploy-qa": {
+      "description": "Packaging and on-device QA specialist for armv7/balanced on 192.168.178.145; reports factual telemetry and captures /dev/fb0 PNGs for requested screens only",
+      "mode": "subagent",
+      "model": "opencode-go/deepseek-v4.1-flash",
+      "steps": 80
+    },
+    "reviewer": {
+      "description": "Strict read-only QA reviewer; audits git diff and /dev/fb0 PNGs against master.md and the HTML reference, returning PASS (100%) or numbered FAIL action list",
+      "mode": "subagent",
+      "model": "opencode-go/glm-5.3-flash",
+      "steps": 40
     },
     "title": {
-      "model": "opencode-go/subq-savant-1.4-free"
+      "model": "opencode-go/muse-ember-1.1-free"
     },
     "summary": {
-      "model": "opencode-go/subq-savant-1.4-free"
+      "model": "opencode-go/muse-ember-1.1-free"
     },
     "compaction": {
       "model": "opencode-go/subq-savant-1.4-free"
