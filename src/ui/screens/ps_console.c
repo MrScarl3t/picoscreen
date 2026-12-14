@@ -9,8 +9,6 @@
 #include <string.h>
 
 #include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
@@ -19,17 +17,15 @@
 #include "ui/screens/ps_console_calibrate.h"
 #include "ui/screens/ps_console_keyboard.h"
 
-#define PS_CONSOLE_LOG_MAX 640
+#define PS_CONSOLE_LOG_MAX 2048
 
 static lv_obj_t *s_panes[3];
 static lv_obj_t *s_log;
+static lv_obj_t *s_log_box;
 static lv_obj_t *s_input;
 static lv_obj_t *s_keyboard;
-static lv_obj_t *s_log_card;
 static char s_log_buf[PS_CONSOLE_LOG_MAX];
 static int32_t s_initial_tab;
-static int s_macro_count;
-static const char *s_macros[8];
 
 void ps_console_show_tab(int32_t index) {
     s_initial_tab = index < 0 ? 0 : (index > 2 ? 2 : index);
@@ -39,9 +35,9 @@ static void console_deleted(lv_event_t *e) {
     (void)e;
     s_panes[0] = s_panes[1] = s_panes[2] = NULL;
     s_log = NULL;
+    s_log_box = NULL;
     s_input = NULL;
     s_keyboard = NULL;
-    s_log_card = NULL;
     s_log_buf[0] = '\0';
 }
 
@@ -57,40 +53,6 @@ static void macro_pressed(lv_event_t *e) {
     const char *name = (const char *)lv_event_get_user_data(e);
     if (s_input && name)
         lv_textarea_set_text(s_input, name);
-}
-
-/* Bounded copy of each macro name so chips never point into the model caps. */
-static char s_macro_store[8][24];
-
-static void macro_copy(char *dst, size_t cap, const char *src) {
-    size_t n = src ? strlen(src) : 0;
-    if (n >= cap)
-        n = cap - 1;
-    if (n)
-        memcpy(dst, src, n);
-    dst[n] = '\0';
-}
-
-/* Real gcode_macro objects discovered from Moonraker, or a stable fallback set. */
-static int macro_names(const ps_ui_ctx *ctx, const char **out, int max) {
-    int found = 0;
-    if (max > 8)
-        max = 8;
-    for (uint16_t i = 0; i < ctx->model->caps.object_count && found < max; i++) {
-        const char *name = ctx->model->caps.objects[i];
-        if (strncmp(name, "gcode_macro ", 12) != 0)
-            continue;
-        macro_copy(s_macro_store[found], sizeof(s_macro_store[found]), name + 12);
-        out[found] = s_macro_store[found];
-        found++;
-    }
-    static const char *fallback[] = {"STATUS", "M105", "GET_POSITION", "QUERY_ENDSTOPS"};
-    for (int i = 0; found < max && i < 4; i++) {
-        macro_copy(s_macro_store[found], sizeof(s_macro_store[found]), fallback[i]);
-        out[found] = s_macro_store[found];
-        found++;
-    }
-    return found;
 }
 
 /* Ring buffer: drop whole oldest lines instead of freezing when full. */
@@ -116,7 +78,8 @@ static void log_append(const char *line) {
     s_log_buf[used + add + 1] = '\0';
     if (s_log) {
         lv_label_set_text(s_log, s_log_buf);
-        lv_obj_scroll_to_y(lv_obj_get_parent(s_log), LV_COORD_MAX, LV_ANIM_OFF);
+        if (s_log_box)
+            lv_obj_scroll_to_y(s_log_box, LV_COORD_MAX, LV_ANIM_OFF);
     }
 }
 
@@ -145,10 +108,37 @@ static void keyboard_toggled(lv_event_t *e) {
         return;
     bool visible = lv_obj_is_visible(s_keyboard);
     lv_obj_set_hidden(s_keyboard, visible);
-    if (s_log_card)
-        lv_obj_set_hidden(s_log_card, !visible);
+    if (s_log_box)
+        lv_obj_set_hidden(s_log_box, !visible);
     if (!visible && s_input)
         lv_textarea_set_cursor_pos(s_input, LV_TEXTAREA_CURSOR_LAST);
+}
+
+static lv_obj_t *log_box(lv_obj_t *parent) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_width(box, LV_PCT(100));
+    lv_obj_set_flex_grow(box, 1);
+    lv_obj_set_scrollable(box, true);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
+    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
+    m3e_style_apply_shape(box, M3E_SHAPE_MD);
+    ps_ui_pad(box, m3e_space(2), 0, 0);
+    return box;
+}
+
+static void fill_log(const ps_ui_model *model) {
+    uint8_t count = model->console_count;
+    if (count > PS_UI_CONSOLE_LINES)
+        count = PS_UI_CONSOLE_LINES;
+    s_log_buf[0] = '\0';
+    for (uint8_t i = 0; i < count; i++)
+        log_append(model->console[i]);
+    if (count == 0)
+        log_append("Waiting for Moonraker...");
 }
 
 static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -156,42 +146,46 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(pane, 0, m3e_space(1), 0);
 
-    lv_obj_t *log_card = m3e_card_create(pane, M3E_CARD_OUTLINED);
-    lv_obj_set_width(log_card, LV_PCT(100));
-    lv_obj_set_flex_grow(log_card, 1);
-    lv_obj_t *log_body = m3e_card_body(log_card);
-    lv_obj_set_flex_grow(log_body, 1);
-    lv_obj_set_scrollable(log_body, true);
-    lv_obj_set_scroll_dir(log_body, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(log_body, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(log_body, m3e_space(2), 0, 0);
-    s_log_card = log_card;
-
-    s_log_buf[0] = '\0';
-    for (uint8_t i = 0; i < ctx->model->console_count && i < PS_UI_CONSOLE_LINES; i++)
-        log_append(ctx->model->console[i]);
-    if (s_log_buf[0] == '\0')
-        log_append("PicoScreen console - no Moonraker log yet");
-    s_log = ps_ui_label(log_body, s_log_buf, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    s_log_box = log_box(pane);
+    fill_log(ctx->model);
+    s_log = ps_ui_label(s_log_box, s_log_buf, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(s_log, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s_log, LV_PCT(100));
 
     lv_obj_t *row = ps_ui_row(pane);
     lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, 30);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, m3e_space(1));
-    lv_obj_t *input = lv_textarea_create(row);
+    /* Wrapper carries the SURFACE_LOW fill; the textarea stays transparent so its
+     * 48 px token height/padding cannot clip the 12 px input inside a 30 px bar. */
+    lv_obj_t *field = lv_obj_create(row);
+    lv_obj_set_flex_grow(field, 1);
+    lv_obj_set_height(field, 30);
+    lv_obj_set_scrollable(field, false);
+    lv_obj_set_flex_flow(field, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(field, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(field, m3e_space(1), 0, 0);
+    m3e_style_apply_bg(field, M3E_ROLE_SURFACE_LOW);
+    m3e_style_apply_outline(field, M3E_ROLE_OUTLINE_VARIANT);
+    m3e_style_apply_shape(field, M3E_SHAPE_SM);
+    lv_obj_t *input = lv_textarea_create(field);
     lv_textarea_set_one_line(input, true);
     lv_textarea_set_placeholder_text(input, "Send G-code (G28, M105, PID_CALIBRATE)");
-    lv_obj_set_flex_grow(input, 1);
+    lv_obj_set_width(input, LV_PCT(100));
     ps_ui_input_style(input);
+    ps_ui_transparent(input);
+    lv_obj_set_height(input, LV_PCT(100));
+    ps_ui_text_font(input, &lv_font_montserrat_12);
     s_input = input;
     lv_obj_t *kb = m3e_button_create(row, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
-    lv_obj_set_size(kb, 34, 34);
-    ps_ui_dense(kb);
+    ps_ui_compact_button(kb, 30);
+    lv_obj_set_ext_click_area(kb, 8);
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_FILLED);
-    lv_obj_set_size(send, 64, 34);
-    ps_ui_dense(send);
+    lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_PILL);
+    lv_obj_set_height(send, 30);
+    lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
 
@@ -201,72 +195,77 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     return pane;
 }
 
-static const char *motion_name(const ps_ui_ctx *ctx) {
-    for (uint16_t i = 0; i < ctx->model->caps.object_count; i++) {
-        if (strstr(ctx->model->caps.objects[i], "corexy") != NULL)
-            return "CoreXY";
-        if (strstr(ctx->model->caps.objects[i], "cartesian") != NULL)
-            return "Cartesian";
+static void tiny(lv_obj_t *obj) {
+    ps_ui_text_font(obj, &lv_font_montserrat_10);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        ps_ui_text_font(lv_obj_get_child(obj, (int32_t)i), &lv_font_montserrat_10);
+}
+
+/* High dot is U+2022: the bundled Montserrat subsets have no U+00B7 glyph. */
+static void badge_text(const ps_ui_model *model, char *out, size_t cap) {
+    const char *fw = ps_firmware_name(model->firmware);
+    if (model->firmware == PS_FIRMWARE_UNKNOWN)
+        fw = "Klipper";
+    if (model->kinematics[0])
+        snprintf(out, cap, "%s \xE2\x80\xA2 %s", fw, model->kinematics);
+    else
+        snprintf(out, cap, "%s", fw);
+}
+
+static lv_obj_t *quick_row(lv_obj_t *parent, int count) {
+    lv_obj_t *chips = ps_ui_row(parent);
+    lv_obj_set_width(chips, LV_PCT(100));
+    lv_obj_set_height(chips, 30);
+    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scrollable(chips, true);
+    lv_obj_set_scroll_dir(chips, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
+    ps_ui_pad(chips, 0, 0, 0);
+    for (int i = 0; i < count; i++) {
+        const char *name = ps_console_macro_quick(i);
+        lv_obj_t *chip = m3e_button_create(chips, name, M3E_BUTTON_TONAL);
+        lv_obj_set_height(chip, 26);
+        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+        lv_obj_set_ext_click_area(chip, 6);
+        lv_obj_add_event_cb(chip, macro_pressed, LV_EVENT_CLICKED, (void *)name);
     }
-    return "Unknown";
+    return chips;
 }
 
 lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root;
-    s_macro_count = macro_names(ctx, s_macros, 8);
+    char badge[48];
+    lv_obj_t *seg;
+    lv_obj_t *right;
+    int quick = ps_console_macros_load(ctx);
     root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
+    lv_obj_set_height(top, 30);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    bool wide = lv_display_get_horizontal_resolution(NULL) >= 640;
-    lv_obj_t *meta = top;
     const char *tabs[] = {"Terminal", "Tune", "Calibrate"};
-    lv_obj_t *seg = ps_ui_segment(top, tabs, 3, (uint32_t)s_initial_tab, tab_selected);
-    if (wide) {
-        lv_obj_set_width(seg, LV_SIZE_CONTENT);
-    } else {
-        lv_obj_set_flex_grow(seg, 1);
-        meta = ps_ui_row(root);
-        lv_obj_set_width(meta, LV_PCT(100));
-        lv_obj_set_flex_align(meta, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-    }
-    char badge[48];
-    snprintf(badge, sizeof(badge), "%s - %s", ps_firmware_name(ctx->model->firmware),
-             motion_name(ctx));
-    lv_obj_t *group = ps_ui_row(meta);
-    lv_obj_set_width(group, LV_SIZE_CONTENT);
-    ps_ui_pad(group, 2, 0, 4);
-    m3e_style_apply_bg(group, M3E_ROLE_SURFACE_CONTAINER_HIGH);
-    m3e_style_apply_shape(group, M3E_SHAPE_FULL);
-    m3e_style_apply_outline(group, M3E_ROLE_OUTLINE_VARIANT);
-    (void)ps_ui_dot(group, M3E_ROLE_SUCCESS, 6);
-    lv_obj_t *badge_label = ps_ui_label(group, badge, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(badge_label, &lv_font_montserrat_10);
-    (void)ps_console_macros_button(meta, s_macros, s_macro_count);
+    seg = ps_ui_segment(top, tabs, 3, (uint32_t)s_initial_tab, tab_selected);
+    lv_obj_set_width(seg, LV_SIZE_CONTENT);
+    lv_obj_set_height(seg, 30);
+    lv_obj_set_flex_flow(seg, LV_FLEX_FLOW_ROW);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
+        tiny(lv_obj_get_child(seg, (int32_t)i));
 
-    lv_obj_t *chips = m3e_chip_bar_create(root);
-    lv_obj_set_width(chips, LV_PCT(100));
-    lv_obj_set_height(chips, 32);
-    lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW);
-    lv_obj_set_scrollable(chips, true);
-    lv_obj_set_scroll_dir(chips, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
-    int count = s_macro_count > 8 ? 8 : s_macro_count;
-    for (int i = 0; i < count; i++) {
-        lv_obj_t *chip =
-            m3e_chip_bar_add(chips, s_macros[i], false, macro_pressed, (void *)s_macros[i]);
-        if (chip) {
-            ps_ui_dense(chip);
-            lv_obj_set_height(chip, 28);
-            lv_obj_set_ext_click_area(chip, 8);
-        }
-    }
+    right = ps_ui_row(top);
+    lv_obj_set_width(right, LV_SIZE_CONTENT);
+    ps_ui_pad(right, 0, 0, m3e_space(1));
+    badge_text(ctx->model, badge, sizeof(badge));
+    lv_obj_t *pill =
+        ps_ui_chip(right, badge, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
+    m3e_style_apply_outline(pill, M3E_ROLE_OUTLINE_VARIANT);
+    ps_ui_text_font(pill, &lv_font_montserrat_10);
+    (void)ps_console_macros_button(right);
 
+    (void)quick_row(root, quick);
     s_panes[0] = terminal_pane(root, ctx);
     s_panes[1] = ps_console_tune_pane(root, ctx);
     s_panes[2] = ps_console_calibrate_pane(root, ctx);

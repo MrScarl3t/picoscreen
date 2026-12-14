@@ -31,6 +31,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
     const ps_snapshot *snapshot;
     int32_t link;
     bool stale;
+    bool console_changed;
     if (model == NULL || session == NULL || sequence == NULL || link_seen == NULL ||
         stale_seen == NULL) {
         return false;
@@ -42,11 +43,12 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
     }
     link = link_state(session, now);
     stale = link == PS_LINK_STALE;
+    console_changed = session->console_seq != model->console_seq;
     {
         bool meta_changed = model->generation != session->generation ||
                             model->control_enabled != session->control_enabled;
         if (snapshot->sequence == *sequence && link == *link_seen && stale == *stale_seen &&
-            !meta_changed) {
+            !meta_changed && !console_changed) {
             return false;
         }
     }
@@ -115,7 +117,24 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
                      snapshot->excluded[index]);
         }
     }
+    if (console_changed || snapshot->sequence != *sequence) {
+        uint32_t count = session->console_count;
+        uint32_t start;
+        if (count > PS_UI_CONSOLE_LINES) {
+            count = PS_UI_CONSOLE_LINES;
+        }
+        start =
+            (session->console_head + PS_SESSION_CONSOLE_LINES - count) % PS_SESSION_CONSOLE_LINES;
+        for (uint32_t index = 0; index < count; index++) {
+            snprintf(model->console[index], sizeof(model->console[index]), "%s",
+                     session->console[start]);
+            start = (start + 1u) % PS_SESSION_CONSOLE_LINES;
+        }
+        model->console_count = (uint8_t)count;
+        model->console_seq = session->console_seq;
+    }
     model->generation = session->generation;
+    snprintf(model->kinematics, sizeof(model->kinematics), "%s", session->kinematics);
     model->control_enabled = session->control_enabled;
     model->link_state = link;
     model->link_stale = stale;

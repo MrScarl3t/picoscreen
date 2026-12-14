@@ -61,11 +61,11 @@ filesystem, or network knowledge.
   100 ms and otherwise derived from `lv_timer_handler()`. Signals only latch a
   stop and write the pipe.
 - `src/net` publishes immutable `PrinterSnapshot` values into a fixed-capacity
-  queue. It never touches UI objects.
-- `src/net/ps_remote_ui.c` is an optional, non-blocking HTTP server on the same
-  poll loop (`remote_ui_port`, default 0 = off). It serves a self-contained
-  mobile page plus `/api/state`, and accepts only an allowlist of commands via
-  `POST /api/cmd`. It has no auth or TLS, so enable it only on a trusted LAN.
+  queue. It never touches UI objects. There is no inbound HTTP listener; the
+  retired port-8088 remote UI is gone and the client is strictly outbound.
+  `ps_session` keeps a 24-line console ring fed by live `notify_gcode_response`
+  events plus a one-shot `/server/gcode_store?count=40` seed, and resolves the
+  kinematics name from `/server/files/config/klipper-readonly/machine.cfg`.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
   typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
   persistent 128-sample temperature history, shell (rail/bar + E-STOP), screen
@@ -80,7 +80,11 @@ filesystem, or network knowledge.
   `ps_console_tune`, `ps_console_calibrate`, and `ps_console_keyboard`; System
   opens `ps_system_pages` sections (Printers, Network, Display & Theme, Safety &
   UI, AFC/MMU, Host Health, Updates, About). Modal actions live in
-  `ps_modals_actions`.
+  `ps_modals_actions`/`ps_modals_motion`/`ps_modals_preheat`/
+  `ps_modals_light_fans`; the temperature dialog splits into `ps_modal_temp`
+  (state, paint, callbacks) and `ps_modal_temp_ui` (layout). Spools adds
+  `ps_spools_editor`; shared segment/flat-box helpers live in
+  `src/ui/ps_ui_segments.c`.
 - UI intents cover heaters, preheat/cooldown, fans, light, motion, extrusion,
   print start (with mesh/level/purge), queue add, pause/resume/cancel, speed,
   flow, Z-offset, exclude object, calibrations (mesh, shaper, probe, PID, MPC),

@@ -104,9 +104,8 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
     ps_ui_text_font(tgt, &lv_font_montserrat_10);
     return tile.card;
 }
-
-static lv_obj_t *tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
-                          const char *fmt, ps_intent_kind kind) {
+/* Shared 40 px card shell: wrapped label on the left, stepper slot on the right. */
+static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     ps_card_parts row = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(row.card, LV_PCT(100));
     lv_obj_set_height(row.card, 40);
@@ -116,34 +115,24 @@ static lv_obj_t *tune_row(lv_obj_t *parent, const char *label, lv_subject_t *sub
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *text = ps_ui_label(row.body, label, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, 40);
+    lv_obj_set_width(text, 46);
     lv_obj_set_height(text, 28);
     ps_ui_text_font(text, &lv_font_montserrat_10);
     lv_obj_t *controls = ps_ui_row(row.body);
     ps_ui_pad(controls, 0, 0, 2);
+    return controls;
+}
+static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject, const char *fmt,
+                     ps_intent_kind kind) {
+    lv_obj_t *controls = step_row(parent, label);
     step_button(controls, "-", tune_step, (void *)((uintptr_t)kind << 1), 24);
     lv_obj_t *value = ps_ui_bind_int(controls, subject, fmt, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_center(value);
     lv_obj_set_width(value, 46);
     step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u), 24);
-    return row.card;
 }
-
-static lv_obj_t *zoffset_row(lv_obj_t *parent) {
-    ps_card_parts row = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(row.card, LV_PCT(100));
-    lv_obj_set_height(row.card, 40);
-    ps_ui_pad(row.card, m3e_space(1), 0, 0);
-    lv_obj_set_flex_flow(row.body, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *text = ps_ui_label(row.body, "Z-\nOffset", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, 40);
-    lv_obj_set_height(text, 28);
-    ps_ui_text_font(text, &lv_font_montserrat_10);
-    lv_obj_t *controls = ps_ui_row(row.body);
-    ps_ui_pad(controls, 0, 0, 2);
+static void zoffset_row(lv_obj_t *parent) {
+    lv_obj_t *controls = step_row(parent, "Z-Offset");
     lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1, 24);
     lv_obj_set_width(minus, 44);
     ps_ui_text_font(minus, &lv_font_montserrat_10);
@@ -155,11 +144,9 @@ static lv_obj_t *zoffset_row(lv_obj_t *parent) {
     lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1, 24);
     lv_obj_set_width(plus, 44);
     ps_ui_text_font(plus, &lv_font_montserrat_10);
-    return row.card;
 }
 
 static bool s_locked;
-
 static void lock_pressed(lv_event_t *e) {
     ps_err_t error = ps_ui_intent_submit(ps_intent_screen_lock(!s_locked));
     if (error != PS_OK)
@@ -214,9 +201,6 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *center = ps_ui_col(ring);
     lv_obj_set_align(center, LV_ALIGN_CENTER);
     ps_ui_pad(center, 0, 0, 0);
-    lv_obj_t *pct =
-        ps_ui_bind_int(center, ps_subj_progress, "%d%%", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_center(pct);
     lv_obj_t *layer = ps_ui_row(center);
     ps_ui_pad(layer, 0, 0, 1);
     (void)ps_ui_bind_int(layer, ps_subj_layer, "L%d", M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
@@ -300,7 +284,7 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *extra = ps_ui_row(side);
     lv_obj_set_width(extra, LV_PCT(100));
     ps_ui_pad(extra, 0, 0, m3e_space(1));
-    disabled_action(extra, "Exclude (no data)");
+    disabled_action(extra, "Exclude");
     lv_obj_t *lock = m3e_button_create(extra, s_locked ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);
     lv_obj_set_height(lock, 38);

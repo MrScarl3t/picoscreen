@@ -126,7 +126,7 @@ static lv_obj_t *mpc_card(lv_obj_t *parent, bool kalico) {
     lv_obj_set_flex_grow(col, 1);
     ps_ui_label(col, kalico ? "Kalico MPC feedforward" : "PID filament preset", M3E_TEXT_LABEL,
                 M3E_ROLE_ON_SURFACE);
-    ps_ui_caption(col, kalico ? "Toolhead MPC · target from snapshot" : "Classic PID tuning",
+    ps_ui_caption(col, kalico ? "Toolhead MPC • target from snapshot" : "Classic PID tuning",
                   M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_t *button = m3e_button_create(card.body, kalico ? "MPC" : "PID", M3E_BUTTON_TONAL);
     lv_obj_set_size(button, 62, 30);

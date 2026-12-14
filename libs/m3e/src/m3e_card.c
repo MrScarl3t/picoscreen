@@ -45,8 +45,12 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
     } else {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE_CONTAINER);
     }
+    if (variant != M3E_CARD_ELEVATED)
+        lv_obj_set_style_shadow_width(card, 0, 0);
     m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
+    lv_obj_set_style_border_width(card, 1, 0);
     lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(card, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
     lv_obj_set_style_radius(card, m3e_shape_card_radius(), 0);
     slot_create(card, LV_SIZE_CONTENT, false);
     slot_create(card, LV_SIZE_CONTENT, true);

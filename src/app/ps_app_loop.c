@@ -10,15 +10,20 @@
 #include <errno.h>
 #include <poll.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "app/ps_app_sync.h"
 #include "core/ps_time.h"
+#include "net/ps_http.h"
 #include "ui/ps_ui.h"
 #include "ui/screens_ids.h"
 
 #define PS_APP_IDLE_MAX_MS 100
+#define PS_CONSOLE_STORE_PATH "/server/gcode_store?count=40"
+#define PS_CONSOLE_STORE_MS 900
+#define PS_CONSOLE_STORE_RETRY_MS 15000
 
 static void wake_drain(ps_app *app) {
     char buffer[32];
@@ -50,68 +55,73 @@ static int files_timeout(const ps_app *app, int timeout, int64_t now) {
     return timeout;
 }
 
-static void remote_state_fill(const ps_app *app, ps_remote_ui_state *state) {
-    const ps_ui_model *model = &app->model;
-    memset(state, 0, sizeof(*state));
-    snprintf(state->state, sizeof(state->state), "%s", ps_print_state_name(model->snap.state));
-    snprintf(state->filename, sizeof(state->filename), "%s", model->snap.filename);
-    state->progress = model->snap.progress;
-    state->elapsed_s = model->snap.print_duration_s;
-    state->remaining_s = model->eta_s;
-    state->nozzle_actual_c = model->snap.hotend.current_c;
-    state->nozzle_target_c = model->snap.hotend.target_c;
-    state->bed_actual_c = model->snap.bed.current_c;
-    state->bed_target_c = model->snap.bed.target_c;
-    state->host_temp_c = model->host_temp_c;
-    state->host_temp_valid = model->host_temp_valid;
-    state->mcu_temp_c = model->mcu_temp_c;
-    state->mcu_temp_valid = model->mcu_temp_valid;
-    state->light_on = model->light_on;
-    state->light_valid = model->snap.light_present;
-    state->link_state = model->link_state;
-}
-
-/* Maps allowlisted HTTP commands onto the same typed intents the UI uses. */
-static ps_err_t remote_cmd(ps_remote_cmd cmd, void *user_data) {
-    ps_app *app = user_data;
-    ps_command_intent intent;
-    if (app == NULL || !app->session_ready) {
-        return PS_ERR_INVALID;
-    }
-    switch (cmd) {
-    case PS_REMOTE_CMD_PAUSE:
-        intent = ps_intent_print(PS_INTENT_PRINT_PAUSE);
-        break;
-    case PS_REMOTE_CMD_RESUME:
-        intent = ps_intent_print(PS_INTENT_PRINT_RESUME);
-        break;
-    case PS_REMOTE_CMD_CANCEL:
-        intent = ps_intent_print(PS_INTENT_PRINT_CANCEL);
-        break;
-    case PS_REMOTE_CMD_LIGHT_ON:
-        intent = ps_intent_light_on(0);
-        break;
-    case PS_REMOTE_CMD_LIGHT_OFF:
-        intent = ps_intent_light_off(0);
-        break;
-    case PS_REMOTE_CMD_ESTOP:
-        intent = ps_intent_estop(PS_ESTOP_SAFE);
-        break;
-    default:
-        return PS_ERR_INVALID;
-    }
-    intent.snapshot_gen = ps_session_generation_get(&app->session);
-    intent.confirmed = true;
-    return ps_session_submit_intent(&app->session, &intent, ps_now_ms());
-}
-
-static void remote_step(ps_app *app, int64_t now) {
-    ps_remote_ui_state state;
-    if (ps_remote_ui_fd(&app->remote_ui) < 0) {
+static void seed_console(ps_app *app, bool live, int64_t now) {
+    ps_http_response *response;
+    ps_http_timeouts timeouts;
+    ps_err_t error;
+    if (!live) {
+        app->console_seeded = false;
         return;
     }
-    remote_state_fill(app, &state);
-    ps_remote_ui_step(&app->remote_ui, &state, remote_cmd, app, now);
+    if (app->console_seeded || now < app->console_retry_ms) {
+        return;
+    }
+    if (app->model.console_count > 0) {
+        app->console_seeded = true;
+        return;
+    }
+    response = malloc(sizeof(*response));
+    if (response == NULL) {
+        return;
+    }
+    ps_http_timeouts_default(&timeouts);
+    timeouts.total_ms = PS_CONSOLE_STORE_MS;
+    error = ps_http_get(&app->session.url, PS_CONSOLE_STORE_PATH, app->session.token, &timeouts,
+                        response);
+    if (error == PS_OK && response->body_length > 0) {
+        ps_session_seed_gcode_store(&app->session, response->body, response->body_length);
+        app->console_seeded = true;
+    } else {
+        app->console_retry_ms = now + PS_CONSOLE_STORE_RETRY_MS;
+    }
+    free(response);
+}
+
+static void seed_kinematics(ps_app *app, bool live, int64_t now) {
+    static const char *const paths[] = {"/server/files/config/klipper-readonly/machine.cfg",
+                                        "/server/files/config/printer.cfg"};
+    ps_http_response *response;
+    ps_http_timeouts timeouts;
+    if (!live) {
+        app->kinematics_seeded = false;
+        return;
+    }
+    if (app->kinematics_seeded || app->session.kinematics[0] || now < app->kinematics_retry_ms) {
+        return;
+    }
+    response = malloc(sizeof(*response));
+    if (response == NULL) {
+        return;
+    }
+    ps_http_timeouts_default(&timeouts);
+    timeouts.total_ms = PS_CONSOLE_STORE_MS;
+    for (size_t index = 0; index < sizeof(paths) / sizeof(paths[0]); index++) {
+        memset(response, 0, sizeof(*response));
+        if (ps_http_get(&app->session.url, paths[index], app->session.token, &timeouts, response) !=
+                PS_OK ||
+            response->body_length == 0) {
+            continue;
+        }
+        ps_session_set_kinematics(&app->session, response->body, response->body_length);
+        if (app->session.kinematics[0]) {
+            break;
+        }
+    }
+    app->kinematics_seeded = app->session.kinematics[0] != '\0';
+    if (!app->kinematics_seeded) {
+        app->kinematics_retry_ms = now + PS_CONSOLE_STORE_RETRY_MS;
+    }
+    free(response);
 }
 
 static void sync_ui(ps_app *app) {
@@ -120,6 +130,8 @@ static void sync_ui(ps_app *app) {
     const ps_session_status *status = ps_session_status_get(&app->session);
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
+    seed_console(app, live, now);
+    seed_kinematics(app, live, now);
     if (app->session_ready && ps_app_model_sync(&app->model, &app->session, now, &app->sequence,
                                                 &app->link_seen, &app->stale_seen)) {
         ui_changed = true;
@@ -214,11 +226,6 @@ ps_err_t ps_app_loop(ps_app *app) {
             count++;
         }
 #endif
-        if (ps_remote_ui_fd(&app->remote_ui) >= 0) {
-            fds[count].fd = ps_remote_ui_fd(&app->remote_ui);
-            fds[count].events = ps_remote_ui_events(&app->remote_ui);
-            count++;
-        }
         fds[count].fd = app->wake_fds[0];
         fds[count].events = POLLIN;
         wake_index = (int32_t)count++;
@@ -243,7 +250,6 @@ ps_err_t ps_app_loop(ps_app *app) {
                 }
             }
         }
-        remote_step(app, ps_now_ms());
         sync_ui(app);
         ps_power_step(&app->power, &app->backlight, ps_now_ms());
         ps_app_display_power(app);

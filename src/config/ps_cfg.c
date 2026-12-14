@@ -20,6 +20,24 @@ static bool is_section(const char *text) {
     return false;
 }
 
+/* Retired settings stay parseable so devices with an older picoscreen.cfg still
+ * boot with their real values instead of falling back to defaults. The table is
+ * fixed-size, so tolerating these keys adds no allocation and no unbounded state. */
+static const char *const RETIRED_KEYS[][2] = {
+    {"connection", "remote_ui_port"}, /* remote UI HTTP server removed */
+};
+
+static bool is_retired_key(const char *section, const char *key) {
+    size_t index;
+    for (index = 0; index < sizeof(RETIRED_KEYS) / sizeof(RETIRED_KEYS[0]); index++) {
+        if (strcmp(RETIRED_KEYS[index][0], section) == 0 &&
+            strcmp(RETIRED_KEYS[index][1], key) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static void set_error(ps_cfg_error *error, uint32_t line, const char *key, const char *message) {
     if (error == NULL) {
         return;
@@ -163,6 +181,9 @@ static ps_err_t parse_line(ps_settings *settings, bool *seen_settings, bool *see
     if (!valid_key(key)) {
         set_error(error, line_number, key, "invalid key");
         return PS_ERR_INVALID;
+    }
+    if (is_retired_key(section, key)) {
+        return PS_OK;
     }
     if (strcmp(section, "modules") == 0) {
         return apply_module(settings, seen_modules, section, key, value, line_number, error);

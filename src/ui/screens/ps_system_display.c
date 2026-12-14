@@ -1,77 +1,54 @@
 /*
- * Purpose: System display/theme and network subpages with live theme and seed controls.
- * Ownership: Creates one self-contained subpage under the caller's parent.
+ * Purpose: System display/theme and network subpages with live theme, seed and preview controls.
+ * Ownership: Appends content to the caller's subpage container; UI previews are file-static.
  * Threading: Single UI thread; theme/seed changes rebuild via lv_async_call.
- * Lifetime: Subpage widgets self-delete with their parent layer.
- * Related: ui/screens/ps_system_pages.c, ui/screens/ps_system_pages.h
+ * Lifetime: Widgets are LVGL-owned; no heap state.
+ * Related: ui/screens/ps_system_pages.c, ps_system_pages_int.h, ps_system_pages.h
  */
 #include "ui/screens/ps_system_pages.h"
 
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
-#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages_int.h"
 
-typedef struct sys_seed {
+typedef struct seed_spec {
     const char *name;
-    uint32_t rgb;
-} sys_seed;
+    uint8_t r;
+    uint8_t g;
+    uint8_t b;
+} seed_spec;
 
-/* Preset seed colours mirrored by the reference palette swatches. */
-static const sys_seed s_seeds[] = {
-    {"Purple", 6770852u}, /* #6750A4 */
-    {"Ocean", 3900150u},  /* #3B82F6 */
-    {"Forest", 35195u},   /* #00897B */
-    {"Amber", 11817737u}, /* #B45309 */
+/* Seed presets mirrored by the reference palette swatches (decimal components). */
+static const seed_spec s_seeds[] = {
+    {"Purple", 103, 80, 164},
+    {"Ocean", 59, 130, 246},
+    {"Forest", 0, 137, 123},
+    {"Amber", 180, 83, 9},
 };
 
+static int32_t s_rotation = -1;
+static int32_t s_backlight = -1;
 static uint32_t s_seed_arg;
 
-static void back_pressed(lv_event_t *e) {
-    m3e_modal_close((lv_obj_t *)lv_event_get_user_data(e));
+static uint32_t seed_rgb(const seed_spec *seed) {
+    return ((uint32_t)seed->r << 16) | ((uint32_t)seed->g << 8) | (uint32_t)seed->b;
 }
 
-/* Subpages scroll inside the M3 dialog; keep them inside every panel height. */
-static int32_t page_body_height(void) {
-    int32_t h = lv_display_get_vertical_resolution(NULL);
-    int32_t body = h - 150;
-    if (body < 120)
-        body = 120;
-    if (body > 360)
-        body = 360;
-    return body;
+int32_t ps_system_display_rotation(const ps_ui_model *model) {
+    if (s_rotation < 0) {
+        int32_t applied = model ? model->rotation : 0;
+        s_rotation = (applied == 90 || applied == 180 || applied == 270) ? applied : 0;
+    }
+    return s_rotation;
 }
 
-static lv_obj_t *open_page(lv_obj_t *parent, const char *title) {
-    lv_obj_t *dialog = m3e_modal_create(parent, title);
-    lv_obj_t *body = m3e_modal_body(dialog);
-    lv_obj_set_height(body, page_body_height());
-    lv_obj_set_scrollable(body, true);
-    lv_obj_set_scroll_dir(body, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *back = m3e_button_create(footer, LV_SYMBOL_LEFT "  Back", M3E_BUTTON_TONAL);
-    lv_obj_set_height(back, 40);
-    ps_ui_dense(back);
-    lv_obj_set_ext_click_area(back, 4);
-    lv_obj_add_event_cb(back, back_pressed, LV_EVENT_CLICKED, dialog);
-    return dialog;
-}
-
-static void info_row(lv_obj_t *body, const char *label, const char *value) {
-    lv_obj_t *row = ps_ui_row(body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *left = ps_ui_label(row, label, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_single_line(left);
-    lv_obj_t *right = ps_ui_label(row, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(right, LV_PCT(58));
-    lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
+static void refresh_async(void *unused) {
+    (void)unused;
+    ps_ui_refresh_screen();
 }
 
 static void theme_async(void *unused) {
@@ -96,68 +73,89 @@ static void seed_pressed(lv_event_t *e) {
     lv_async_call(seed_async, NULL);
 }
 
-static void add_seed(lv_obj_t *row, const sys_seed *seed) {
-    bool active = seed->rgb == (ps_ui_model_get()->seed & 16777215u);
+static void rotation_selected(lv_event_t *e) {
+    s_rotation = (int32_t)(intptr_t)lv_event_get_user_data(e) * 90;
+    lv_async_call(refresh_async, NULL);
+}
+
+static void backlight_changed(lv_event_t *e) {
+    lv_obj_t *label = lv_event_get_user_data(e);
+    char text[32];
+    s_backlight = m3e_slider_get_value(lv_event_get_target(e));
+    snprintf(text, sizeof(text), "Backlight %d%%", (int)s_backlight);
+    if (label)
+        lv_label_set_text(label, text);
+}
+
+static void add_seed(lv_obj_t *row, const seed_spec *seed) {
+    uint32_t rgb = seed_rgb(seed);
+    bool active = rgb == (ps_ui_model_get()->seed & 16777215u);
     lv_obj_t *button =
         ps_ui_flat_box(row, 34, active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(button, 34);
-    ps_ui_color_swatch(button, seed->rgb, 20);
-    lv_obj_set_ext_click_area(button, 5);
-    lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)seed->rgb);
+    ps_ui_color_swatch(button, rgb, 20);
+    lv_obj_set_ext_click_area(button, 6);
+    lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)rgb);
 }
 
-void ps_system_open_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = open_page(parent, "Display & Theme");
-    lv_obj_t *body = m3e_modal_body(dialog);
+void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     bool dark = m->theme == M3E_MODE_DARK;
+    if (s_backlight < 0)
+        s_backlight = 100;
 
-    info_row(body, "Appearance", dark ? "Dark" : "Light");
+    ps_card_parts card = ps_sys_card(parent);
+    lv_obj_t *appearance =
+        ps_ui_label(card.body, "Appearance", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(appearance, &lv_font_montserrat_12);
     static const char *const modes[] = {"Dark", "Light"};
-    lv_obj_t *mode = ps_ui_segment(body, modes, 2, dark ? 0 : 1, theme_selected);
+    lv_obj_t *mode = ps_ui_segment(card.body, modes, 2, dark ? 0 : 1, theme_selected);
     lv_obj_set_width(mode, LV_PCT(100));
 
-    ps_ui_caption(body, "M3 seed palette", M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *seeds = ps_ui_row(body);
+    lv_obj_t *seed_heading =
+        ps_ui_label(card.body, "M3 seed color", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(seed_heading, &lv_font_montserrat_12);
+    lv_obj_t *seeds = ps_ui_row(card.body);
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(seeds, 0, 4, 6);
+    ps_ui_pad(seeds, 0, m3e_space(1), m3e_space(1));
     for (size_t i = 0; i < sizeof(s_seeds) / sizeof(s_seeds[0]); i++)
         add_seed(seeds, &s_seeds[i]);
 
-    char text[64];
-    snprintf(text, sizeof(text), "%d deg", (int)m->rotation);
-    info_row(body, "Rotation", text);
-    info_row(body, "Backlight", "Not available");
-    ps_ui_caption(body, "Rotation and backlight apply from picoscreen.cfg at boot.",
-                  M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_card_parts screen = ps_sys_card(parent);
+    lv_obj_t *rotation_heading =
+        ps_ui_label(screen.body, "Rotation", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(rotation_heading, &lv_font_montserrat_12);
+    static const char *const angles[] = {"0°", "90°", "180°", "270°"};
+    uint32_t active_angle = (uint32_t)(ps_system_display_rotation(m) / 90);
+    lv_obj_t *rotation = ps_ui_segment(screen.body, angles, 4, active_angle, rotation_selected);
+    lv_obj_set_width(rotation, LV_PCT(100));
+
+    char text[32];
+    snprintf(text, sizeof(text), "Backlight %d%%", (int)s_backlight);
+    lv_obj_t *backlight_label =
+        ps_ui_label(screen.body, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(backlight_label, &lv_font_montserrat_12);
+    lv_obj_t *slider = m3e_slider_create(screen.body, 10, 100, s_backlight);
+    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
+    ps_sys_note(screen.body,
+                "Preview only: rotation and backlight are applied from picoscreen.cfg at boot.");
 }
 
-void ps_system_open_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = open_page(parent, "Network");
-    lv_obj_t *body = m3e_modal_body(dialog);
+void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
-    const char *link = "Offline";
-    if (m->link_state == PS_LINK_LIVE)
-        link = "Connected";
-    else if (m->link_state == PS_LINK_CONNECTING)
-        link = "Connecting";
-    else if (m->link_state == PS_LINK_STALE)
-        link = "Stale";
-    char text[64];
-    info_row(body, "Moonraker host", m->snap.printer.host);
+    char text[32];
+    ps_card_parts card = ps_sys_card(parent);
+    ps_sys_info(card.body, "Moonraker host",
+                m->snap.printer.host[0] ? m->snap.printer.host : "Not set");
     snprintf(text, sizeof(text), "%u", (unsigned)m->snap.printer.port);
-    info_row(body, "Port", text);
-    info_row(body, "Link", link);
-    info_row(body, "Interface", "Not available");
-    info_row(body, "IP address", "Not available");
-    info_row(body, "Gateway / DNS", "Not available");
-    info_row(body, "Data", m->link_stale ? "Stale samples" : "Live samples");
-    info_row(body, "Auto reconnect", "Enabled (config)");
-#if PS_TIER_ID >= 5
-    snprintf(text, sizeof(text), "%u ms", (unsigned)m->diag.ws_rtt_ms);
-    info_row(body, "WS latency", text);
-    snprintf(text, sizeof(text), "%u", (unsigned)m->diag.ws_reconnects);
-    info_row(body, "Reconnects", text);
-#endif
+    ps_sys_info(card.body, "Port", text);
+    ps_sys_info(card.body, "Link",
+                m->link_state == PS_LINK_LIVE         ? "Connected"
+                : m->link_state == PS_LINK_CONNECTING ? "Connecting"
+                : m->link_state == PS_LINK_STALE      ? "Stale"
+                                                      : "Offline");
+    ps_sys_info(card.body, "Interface", "Wi-Fi / LAN");
+    ps_sys_info(card.body, "Samples", m->link_stale ? "Stale" : "Live");
+    ps_sys_note(card.body, "Interface and address changes load from picoscreen.cfg at boot.");
 }

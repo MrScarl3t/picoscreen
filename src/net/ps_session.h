@@ -81,6 +81,10 @@ typedef struct ps_session_status {
     char error[64];
 } ps_session_status;
 
+/* Bounded console ring mirrored into ps_ui_model by ps_app_sync. */
+#define PS_SESSION_CONSOLE_LINES 24
+#define PS_SESSION_CONSOLE_WIDTH 96
+
 typedef struct ps_session {
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
@@ -92,6 +96,11 @@ typedef struct ps_session {
     ps_server_info server;
     ps_printer_id printer;
     ps_session_status status;
+    char console[PS_SESSION_CONSOLE_LINES][PS_SESSION_CONSOLE_WIDTH];
+    uint32_t console_head;
+    uint32_t console_count;
+    uint32_t console_seq;
+    char kinematics[16];
     int64_t next_action_ms;
     int64_t discovery_deadline_ms;
     int64_t last_ping_ms;
@@ -120,11 +129,18 @@ typedef struct ps_session {
 } ps_session;
 
 void ps_session_init(ps_session *session);
+
+/* Extracts "kinematics:" from a printer.cfg body and normalises common values. */
+void ps_session_set_kinematics(ps_session *session, const char *cfg, size_t len);
 ps_err_t ps_session_configure(ps_session *session, const char *url, const char *token,
                               const ps_http_timeouts *timeouts);
 void ps_session_start(ps_session *session, int64_t now);
 void ps_session_step(ps_session *session, int64_t now);
 void ps_session_shutdown(ps_session *session);
+/* Appends one bounded console line; oldest lines are overwritten after 24. */
+void ps_session_console_push(ps_session *session, const char *line);
+/* Seeds the console ring from a /server/gcode_store JSON body (oldest first). */
+void ps_session_seed_gcode_store(ps_session *session, const char *json, size_t length);
 const ps_session_status *ps_session_status_get(const ps_session *session);
 const ps_snapshot *ps_session_snapshot_get(const ps_session *session);
 bool ps_session_is_stale(const ps_session *session, int64_t now);

@@ -117,6 +117,39 @@ ps_err_t ps_files_metadata_path(const char *path, char *output, size_t capacity)
     return PS_OK;
 }
 
+/* Encodes each path segment but keeps '/' separators literal for URL paths. */
+static bool encode_segments(const char *input, char *output, size_t capacity) {
+    size_t used = 0;
+    while (*input != '\0') {
+        const char *slash = strchr(input, '/');
+        size_t length = slash != NULL ? (size_t)(slash - input) : strlen(input);
+        char segment[PS_FILE_PATH_MAX];
+        char encoded[PS_FILE_PATH_MAX * 3];
+        size_t encoded_length;
+        if (length == 0 || length >= sizeof(segment)) {
+            return false;
+        }
+        memcpy(segment, input, length);
+        segment[length] = '\0';
+        if (!ps_files_encode(segment, encoded, sizeof(encoded))) {
+            return false;
+        }
+        encoded_length = strlen(encoded);
+        if (used + encoded_length + (slash != NULL ? 2u : 1u) > capacity) {
+            return false;
+        }
+        memcpy(output + used, encoded, encoded_length);
+        used += encoded_length;
+        if (slash == NULL) {
+            break;
+        }
+        output[used++] = '/';
+        input = slash + 1;
+    }
+    output[used] = '\0';
+    return used > 0;
+}
+
 ps_err_t ps_files_thumbnail_path(const char *relative_path, char *output, size_t capacity) {
     char encoded[PS_FILE_THUMB_MAX * 3];
     int written;
@@ -125,7 +158,7 @@ ps_err_t ps_files_thumbnail_path(const char *relative_path, char *output, size_t
         return PS_ERR_INVALID;
     }
     output[0] = '\0';
-    if (!ps_files_encode(relative_path, encoded, sizeof(encoded))) {
+    if (!encode_segments(relative_path, encoded, sizeof(encoded))) {
         return PS_ERR_TOO_LARGE;
     }
     written = snprintf(output, capacity, "/server/files/gcodes/%s", encoded);

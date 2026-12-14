@@ -1,9 +1,9 @@
 /*
- * Purpose: Composes the Tier 3 Spools and MMU screen with active spool and lanes.
- * Ownership: Creates widgets under the shell content parent; no retained state.
- * Threading: Single UI thread; emits typed intents through ps_ui_intent.
- * Lifetime: Widgets are LVGL-owned and rebuilt on navigation or model reflow.
- * Related: ui/ps_ui.h, core/ps_spools.h, ui/ps_ui_intent.h
+ * Purpose: Composes the Tier 3 Spools screen: compact toolbar, toolhead slot grid, editor.
+ * Ownership: Creates widgets under the shell content parent; no retained widget state.
+ * Threading: Single UI thread; density/tab state is a static selection index.
+ * Lifetime: Widgets are LVGL-owned and rebuilt on navigation or selection change.
+ * Related: ui/ps_ui.h, core/ps_spools.h, ui/screens/ps_spools_editor.h
  */
 #include <stdio.h>
 
@@ -12,237 +12,289 @@
 #include "m3e/m3e_viz.h"
 
 #include "ui/ps_ui.h"
-#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_spools_editor.h"
+#include "ui/screens/ps_system_pages.h"
 
-static int32_t s_density = 1;
+#define SLOT_MAX 16
+
+typedef struct slot_view {
+    char label[16];
+    const char *material;
+    uint32_t rgb;
+    float grams;
+    uint32_t pct;
+    bool has_pct;
+    bool present;
+    bool active;
+} slot_view;
+
+static int32_t s_tab = 0;     /* 0 Toolheads, 1 Spoolman */
+static int32_t s_density = 0; /* 0 Auto-Fit, 1 List, 2 2x2, 3 4x2 */
+static uint32_t slot_pct(float value, bool *known) {
+    if (value < 0.0f || value > 100.0f) {
+        *known = false;
+        return 0;
+    }
+    *known = true;
+    return (uint32_t)(value + 0.5f);
+}
+
+static void fill_slot(slot_view *out, uint8_t slot, uint8_t tool, bool present, uint32_t rgb,
+                      const char *material, float grams, float percent, bool active) {
+    snprintf(out->label, sizeof(out->label), "S%u (T%u)", (unsigned)slot, (unsigned)tool);
+    out->material = material && material[0] ? material : (present ? "Loaded" : "Empty");
+    out->rgb = rgb;
+    out->grams = grams;
+    out->pct = slot_pct(percent, &out->has_pct);
+    out->present = present;
+    out->active = active;
+}
+
+/* Local toolhead lanes first, then Spoolman spools, then one empty card per toolhead. */
+static uint8_t collect_slots(const ps_ui_model *m, slot_view *out, bool inventory) {
+    const ps_spools *sp = &m->spools;
+    uint8_t n = 0;
+    if (inventory && sp->spool_count > 0) {
+        for (uint8_t i = 0; i < sp->spool_count && n < SLOT_MAX; i++) {
+            const ps_spool *s = &sp->spools[i];
+            uint8_t tool = m->toolheads ? (uint8_t)(i % m->toolheads) : 0;
+            bool active = s->active || (sp->active_id != 0 && s->id == sp->active_id);
+            fill_slot(&out[n++], (uint8_t)(i + 1), tool, true, s->color_rgb, s->material,
+                      s->remaining_g, s->remaining_pct, active);
+        }
+        return n;
+    }
+    if (sp->lane_count > 0) {
+        for (uint8_t i = 0; i < sp->lane_count && n < SLOT_MAX; i++) {
+            const ps_tool_lane *lane = &sp->lanes[i];
+            uint8_t slot =
+                lane->spool_id > 0 ? (uint8_t)lane->spool_id : (uint8_t)(lane->index + 1);
+            bool present = lane->present || lane->material[0] != '\0';
+            bool active = lane->spool_id > 0 && (uint32_t)lane->spool_id == sp->active_id;
+            fill_slot(&out[n++], slot, lane->index, present, lane->color_rgb, lane->material, 0.0f,
+                      present ? lane->remaining_pct : -1.0f, active);
+        }
+        return n;
+    }
+    if (sp->spool_count > 0) {
+        for (uint8_t i = 0; i < sp->spool_count && n < SLOT_MAX; i++) {
+            const ps_spool *s = &sp->spools[i];
+            uint8_t tool = m->toolheads ? (uint8_t)(i % m->toolheads) : 0;
+            bool active = s->active || (sp->active_id != 0 && s->id == sp->active_id);
+            fill_slot(&out[n++], (uint8_t)(i + 1), tool, true, s->color_rgb, s->material,
+                      s->remaining_g, s->remaining_pct, active);
+        }
+        return n;
+    }
+    uint8_t tools = m->toolheads ? m->toolheads : 1;
+    for (uint8_t i = 0; i < tools && n < SLOT_MAX; i++)
+        fill_slot(&out[n++], (uint8_t)(i + 1), i, false, 0, NULL, 0.0f, -1.0f, false);
+    return n;
+}
+
+static void tab_pressed(lv_event_t *e) {
+    s_tab = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_ui_refresh_screen();
+}
 
 static void density_pressed(lv_event_t *e) {
     s_density = (int32_t)(intptr_t)lv_event_get_user_data(e);
     ps_ui_refresh_screen();
 }
 
-static void tool_pressed(lv_event_t *e) {
-    uint8_t tool = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_select_tool(tool));
-}
-
-static void load_pressed(lv_event_t *e) {
-    uint32_t id = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_spool_load(id));
-}
-
-static void unload_pressed(lv_event_t *e) {
+static void mmu_pressed(lv_event_t *e) {
     (void)e;
-    (void)ps_ui_intent_submit(ps_intent_spool_unload());
+    ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_MMU);
 }
 
-static bool known_pct(float pct, uint32_t *out) {
-    if (pct < 0.0f || pct > 100.0f)
-        return false;
-    *out = (uint32_t)pct;
-    return true;
+static void open_editor(lv_event_t *e) {
+    (void)e;
+    ps_spool_editor_open(ps_ui_layer(), ps_ui_ctx_get());
 }
 
-static bool spoolman_capable(const ps_ui_model *m) {
-    return (m->caps.flags & PS_CAP_SPOOLMAN) != 0;
-}
-
-static lv_obj_t *unavailable(lv_obj_t *parent, const char *why) {
-    ps_card_parts card = ps_ui_card(parent, "Spoolman", M3E_CARD_OUTLINED);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    ps_ui_label(card.body, why, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_caption(card.body, "Enable the Spoolman module on the printer to manage spools.",
-                  M3E_ROLE_ON_SURFACE_VARIANT);
-    return card.card;
-}
-
-static lv_obj_t *active_card(lv_obj_t *parent, const ps_ui_model *model, bool compact) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_ELEVATED);
-    lv_obj_set_width(card.card, LV_PCT(compact ? 56 : 40));
-    lv_obj_set_height(card.card, compact ? 100 : 168);
-    ps_ui_pad(card.card, 4, 2, 0);
-    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    const ps_spool *active =
-        model->spools.active_id ? ps_spools_find(&model->spools, model->spools.active_id) : NULL;
-    if (active == NULL) {
-        ps_ui_label(card.body, "No spool loaded", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_t *row = ps_ui_row(card.body);
-        lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_t *pick = ps_ui_caption(row, "Tap a spool to load it", M3E_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_fit(pick);
-        return card.card;
+static lv_obj_t *segment_box(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                             uint32_t active, lv_event_cb_t cb) {
+    lv_obj_t *box = ps_ui_flat_box(parent, 30, M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_set_width(box, LV_SIZE_CONTENT);
+    lv_obj_set_height(box, 30);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    ps_ui_pad(box, 0, 0, 1);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_obj_t *btn =
+            m3e_button_create(box, labels[i], i == active ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
+        lv_obj_set_height(btn, 28);
+        ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+        lv_obj_set_ext_click_area(btn, 8);
+        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
     }
-    uint32_t pct = 0;
-    bool has_pct = known_pct(active->remaining_pct, &pct);
-    lv_obj_t *row = ps_ui_row(card.body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 44);
-    if (compact) {
-        ps_ui_color_swatch(row, active->color_rgb, 18);
-    } else {
-        lv_obj_t *ring = m3e_spool_ring_create(row, 92);
-        m3e_spool_ring_set_value(ring, has_pct ? pct : 0);
-    }
-    lv_obj_t *col = ps_ui_col(row);
-    lv_obj_set_flex_grow(col, 1);
-    ps_ui_pad(col, 0, 0, m3e_space(1));
-    lv_obj_t *name = ps_ui_label(col, active->name[0] ? active->name : "Spool",
-                                 compact ? M3E_TEXT_BODY : M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
-    ps_ui_fit(name);
-    lv_obj_t *material = ps_ui_row(col);
-    ps_ui_pad(material, 0, 0, 4);
-    ps_ui_color_swatch(material, active->color_rgb, 10);
-    ps_ui_label(material, active->material, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    char line[48];
-    if (has_pct)
-        snprintf(line, sizeof(line), "%.0f g - %u%%", (double)active->remaining_g, (unsigned)pct);
+    return box;
+}
+
+static const slot_view *shown_slot(const slot_view *slots, uint8_t count) {
+    for (uint8_t i = 0; i < count; i++)
+        if (slots[i].active)
+            return &slots[i];
+    return count > 0 ? &slots[0] : NULL;
+}
+
+static void loaded_pill(lv_obj_t *parent, const slot_view *slots, uint8_t count) {
+    const slot_view *slot = shown_slot(slots, count);
+    lv_obj_t *pill = ps_ui_flat_box(parent, 26, M3E_ROLE_SURFACE_CONTAINER, true);
+    lv_obj_set_size(pill, LV_SIZE_CONTENT, 26);
+    ps_ui_pad(pill, 0, 0, 1);
+    if (slot && slot->present && slot->rgb != 0)
+        (void)ps_ui_color_swatch(pill, slot->rgb, 8);
     else
-        snprintf(line, sizeof(line), "%.0f g", (double)active->remaining_g);
-    lv_obj_t *stat = ps_ui_caption(col, line, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(stat, &lv_font_montserrat_10);
-    lv_obj_t *unload_row = ps_ui_row(card.body);
-    lv_obj_set_width(unload_row, LV_PCT(100));
-    lv_obj_set_flex_align(unload_row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *unload = m3e_button_create(unload_row, "Unload", M3E_BUTTON_TONAL);
-    lv_obj_set_size(unload, 84, 32);
-    ps_ui_dense(unload);
-    lv_obj_set_ext_click_area(unload, 6);
-    lv_obj_add_event_cb(unload, unload_pressed, LV_EVENT_CLICKED, NULL);
-    return card.card;
+        (void)ps_ui_dot(pill, M3E_ROLE_OUTLINE, 8);
+    char text[40];
+    if (slot == NULL)
+        snprintf(text, sizeof(text), "No slots");
+    else
+        snprintf(text, sizeof(text), "%s", slot->label);
+    lv_obj_t *label = ps_ui_label(pill, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_text_font(label, &lv_font_montserrat_10);
+    lv_obj_set_height(label, 14);
 }
 
-static lv_obj_t *lanes_card(lv_obj_t *parent, const ps_ui_model *model, bool compact) {
-    ps_card_parts card = ps_ui_card(parent, "MMU lanes", M3E_CARD_STANDARD);
+static void build_toolbar(lv_obj_t *parent, const slot_view *slots, uint8_t count) {
+    static const char *const tabs[] = {"Toolheads", "Spoolman"};
+    static const char *const density[] = {"Auto-Fit", "List", "2x2", "4x2"};
+    lv_obj_t *bar = ps_ui_row(parent);
+    lv_obj_set_width(bar, LV_PCT(100));
+    lv_obj_set_height(bar, 30);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(bar, 0, 0, 1);
+    lv_obj_set_scrollable(bar, true);
+    lv_obj_set_scroll_dir(bar, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(bar, LV_SCROLLBAR_MODE_OFF);
+    (void)segment_box(bar, tabs, 2, (uint32_t)s_tab, tab_pressed);
+    (void)segment_box(bar, density, 4, (uint32_t)s_density, density_pressed);
+    lv_obj_t *spacer = ps_ui_row(bar);
+    lv_obj_set_width(spacer, 0);
+    lv_obj_set_height(spacer, 1);
+    lv_obj_set_flex_grow(spacer, 1);
+    lv_obj_set_clickable(spacer, false);
+    loaded_pill(bar, slots, count);
+    lv_obj_t *mmu = m3e_button_create(bar, "MMU", M3E_BUTTON_STANDARD);
+    lv_obj_set_height(mmu, 28);
+    ps_ui_text_font(lv_obj_get_child(mmu, 0), &lv_font_montserrat_10);
+    lv_obj_set_ext_click_area(mmu, 8);
+    lv_obj_add_event_cb(mmu, mmu_pressed, LV_EVENT_CLICKED, NULL);
+}
+
+static lv_obj_t *act_pill(lv_obj_t *parent) {
+    lv_obj_t *pill = ps_ui_flat_box(parent, 16, M3E_ROLE_PRIMARY, false);
+    lv_obj_set_size(pill, LV_SIZE_CONTENT, 16);
+    lv_obj_t *label = ps_ui_label(pill, "ACT", M3E_TEXT_MICRO, M3E_ROLE_ON_PRIMARY);
+    lv_obj_set_clickable(label, false);
+    return pill;
+}
+
+static void detail_text(char *buf, size_t cap, const slot_view *slot) {
+    if (!slot->present)
+        snprintf(buf, cap, "Empty • tap to assign");
+    else if (slot->has_pct)
+        snprintf(buf, cap, "%s • %.0f g • %u%%", slot->material, (double)slot->grams,
+                 (unsigned)slot->pct);
+    else
+        snprintf(buf, cap, "%s • %.0f g", slot->material, (double)slot->grams);
+}
+
+static lv_obj_t *slot_card(lv_obj_t *parent, const slot_view *slot, bool list, bool fill) {
+    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_flex_grow(card.card, 1);
-    lv_obj_set_height(card.card, compact ? 100 : 168);
-    ps_ui_pad(card.card, 4, 2, 0);
-    if (model->spools.lane_count == 0) {
-        ps_ui_label(card.body, "Direct drive 1:1 - no lanes", M3E_TEXT_LABEL,
-                    M3E_ROLE_ON_SURFACE_VARIANT);
-        return card.card;
+    lv_obj_set_height(card.card, fill ? LV_PCT(100) : (list ? 104 : 120));
+    ps_ui_card_fill(&card);
+    ps_ui_pad(card.card, 1, 0, 0);
+    lv_obj_add_event_cb(card.card, open_editor, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_set_flex_flow(card.header, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(card.header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *title = ps_ui_label(card.header, slot->label, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(title, &lv_font_montserrat_10);
+    ps_ui_single_line(title);
+    if (slot->active)
+        (void)act_pill(card.header);
+
+    lv_obj_set_flex_flow(card.body, list ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(card.body, 0, 1, 1);
+
+    lv_obj_t *ring_box = ps_ui_row(card.body);
+    lv_obj_set_size(ring_box, 80, 80);
+    lv_obj_t *ring = m3e_spool_ring_create(ring_box, 80);
+    m3e_spool_ring_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
+    if (slot->present && slot->rgb != 0) {
+        lv_obj_t *core = ps_ui_color_swatch(ring_box, slot->rgb, 44);
+        lv_obj_center(core);
     }
-    lv_obj_t *grid = ps_ui_row(card.body);
-    lv_obj_set_width(grid, LV_PCT(100));
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(grid, 0, 2, 2);
-    for (uint8_t i = 0; i < model->spools.lane_count && i < 4; i++) {
-        const ps_tool_lane *lane = &model->spools.lanes[i];
-        char label[24];
-        uint32_t pct = 0;
-        if (known_pct(lane->remaining_pct, &pct))
-            snprintf(label, sizeof(label), "T%u %u%%", (unsigned)lane->index, (unsigned)pct);
-        else
-            snprintf(label, sizeof(label), "T%u --", (unsigned)lane->index);
-        lv_obj_t *button =
-            m3e_button_create(grid, label, lane->present ? M3E_BUTTON_TONAL : M3E_BUTTON_OUTLINED);
-        lv_obj_set_size(button, compact ? 76 : 104, 28);
-        ps_ui_dense(button);
-        lv_obj_set_ext_click_area(button, 8);
-        if (!lane->present)
-            lv_obj_add_state(button, LV_STATE_DISABLED);
-        else
-            lv_obj_add_event_cb(button, tool_pressed, LV_EVENT_CLICKED,
-                                (void *)(uintptr_t)lane->index);
+
+    char line[72];
+    detail_text(line, sizeof(line), slot);
+    lv_obj_t *detail = ps_ui_label(card.body, line, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_text_font(detail, &lv_font_montserrat_10);
+    if (list) {
+        lv_obj_set_flex_grow(detail, 1);
+        ps_ui_single_line(detail);
+    } else {
+        lv_obj_set_width(detail, LV_PCT(100));
+        ps_ui_text_center(detail);
+        lv_label_set_long_mode(detail, LV_LABEL_LONG_DOT);
     }
     return card.card;
 }
 
-static lv_obj_t *spool_list(lv_obj_t *parent, const ps_ui_model *model, bool compact) {
-    lv_obj_t *grid = lv_obj_create(parent);
+static uint32_t grid_cols(uint8_t count) {
+    if (s_density == 1)
+        return 1;
+    if (s_density == 2)
+        return 2;
+    if (s_density == 3)
+        return 4;
+    if (count <= 1)
+        return 1;
+    return count <= 4 ? count : 4;
+}
+
+static void build_grid(lv_obj_t *parent, const slot_view *slots, uint8_t count) {
+    lv_obj_t *grid = ps_ui_col(parent);
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(grid, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_START);
     lv_obj_set_scrollable(grid, true);
     lv_obj_set_scroll_dir(grid, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(grid, LV_SCROLLBAR_MODE_OFF);
     ps_ui_transparent(grid);
-    ps_ui_pad(grid, 0, m3e_space(1), m3e_space(1));
-    if (model->spools.spool_count == 0) {
-        ps_ui_label(grid, "No spools reported by Spoolman.", M3E_TEXT_BODY,
-                    M3E_ROLE_ON_SURFACE_VARIANT);
-        return grid;
-    }
-    for (uint8_t i = 0; i < model->spools.spool_count; i++) {
-        const ps_spool *spool = &model->spools.spools[i];
-        ps_card_parts card = ps_ui_card(grid, NULL, M3E_CARD_STANDARD);
-        lv_obj_set_size(card.card, LV_PCT(compact ? 49 : 31), compact ? 88 : 92);
-        ps_ui_pad(card.card, 4, 2, 0);
-        lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
-                              LV_FLEX_ALIGN_START);
-        lv_obj_t *row = ps_ui_row(card.body);
+    ps_ui_pad(grid, 0, 1, 0);
+    uint32_t cols = grid_cols(count);
+    uint32_t rows = count == 0 ? 1 : (count + cols - 1) / cols;
+    bool fill = s_density == 0 && rows == 1;
+    for (uint32_t r = 0; r < rows; r++) {
+        lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
-        ps_ui_pad(row, 0, 0, m3e_space(1));
-        ps_ui_color_swatch(row, spool->color_rgb, 16);
-        lv_obj_t *title = ps_ui_label(row, spool->name[0] ? spool->name : "Spool", M3E_TEXT_LABEL,
-                                      M3E_ROLE_ON_SURFACE);
-        lv_obj_set_flex_grow(title, 1);
-        ps_ui_fit(title);
-        char detail[64];
-        uint32_t pct = 0;
-        if (known_pct(spool->remaining_pct, &pct))
-            snprintf(detail, sizeof(detail), "%s - %.0f g - %u%%", spool->material,
-                     (double)spool->remaining_g, (unsigned)pct);
-        else
-            snprintf(detail, sizeof(detail), "%s - %.0f g", spool->material,
-                     (double)spool->remaining_g);
-        lv_obj_t *caption = ps_ui_caption(card.body, detail, M3E_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_fit(caption);
-        ps_ui_text_font(caption, &lv_font_montserrat_10);
-        lv_obj_t *action_row = ps_ui_row(card.body);
-        lv_obj_set_width(action_row, LV_PCT(100));
-        lv_obj_set_flex_align(action_row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER,
-                              LV_FLEX_ALIGN_CENTER);
-        if (spool->active) {
-            (void)ps_ui_chip(action_row, "Loaded", M3E_ROLE_SURFACE_CONTAINER_HIGH,
-                             M3E_ROLE_ON_SURFACE_VARIANT);
-        } else {
-            lv_obj_t *load = m3e_button_create(action_row, "Load", M3E_BUTTON_OUTLINED);
-            lv_obj_set_size(load, 72, 32);
-            ps_ui_dense(load);
-            lv_obj_set_ext_click_area(load, 6);
-            lv_obj_add_event_cb(load, load_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)spool->id);
+        lv_obj_set_height(row, fill ? LV_PCT(100) : (s_density == 1 ? 104 : 120));
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        ps_ui_pad(row, 0, 0, 1);
+        for (uint32_t c = 0; c < cols; c++) {
+            uint32_t i = r * cols + c;
+            if (i >= count)
+                break;
+            (void)slot_card(row, &slots[i], s_density == 1, fill);
         }
     }
-    return grid;
 }
 
 lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
-    bool compact = ps_breakpoint_compact(ctx->bp);
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(root, 0, m3e_space(2), 0);
+    ps_ui_pad(root, 0, 1, 0);
 
-    lv_obj_t *toolbar = ps_ui_row(root);
-    lv_obj_set_width(toolbar, LV_PCT(100));
-    lv_obj_set_flex_align(toolbar, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_label(toolbar, "Spools", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
-    const char *state = model->spools.available ? "Spoolman online" : "Spoolman unavailable";
-    (void)ps_ui_chip(toolbar, state, M3E_ROLE_SURFACE_CONTAINER_HIGH,
-                     model->spools.available ? M3E_ROLE_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
-
-    if (!spoolman_capable(model) || !model->spools.enabled || !model->spools.available) {
-        lv_obj_set_flex_grow(unavailable(root, spoolman_capable(model)
-                                                   ? "Spoolman is not configured or unreachable."
-                                                   : "This printer does not expose Spoolman."),
-                             1);
-        return root;
-    }
-    const char *density_names[] = {"List", "2x2", "4x2"};
-    lv_obj_set_width(ps_ui_segment(root, density_names, 3, (uint32_t)s_density, density_pressed),
-                     LV_PCT(100));
-
-    lv_obj_t *top = ps_ui_row(root);
-    lv_obj_set_width(top, LV_PCT(100));
-    ps_ui_pad(top, 0, 0, m3e_space(1));
-    lv_obj_set_flex_align(top, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    (void)active_card(top, model, compact);
-    (void)lanes_card(top, model, compact);
-    (void)spool_list(root, model, compact);
+    slot_view slots[SLOT_MAX];
+    uint8_t count = collect_slots(model, slots, s_tab == 1);
+    build_toolbar(root, slots, count);
+    build_grid(root, slots, count);
     return root;
 }

@@ -19,6 +19,14 @@ lv_obj_t *ps_modal_open(lv_obj_t *parent, const char *title);
 void ps_modal_finish(lv_obj_t *dialog);
 lv_obj_t *ps_modal_footer_button(lv_obj_t *dialog, const char *label, m3e_button_variant_t variant);
 
+/* Shared action-row helpers for the motion/preheat/light/fans dialogs. */
+int32_t ps_modal_action_height(void);
+lv_obj_t *ps_modal_action_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb,
+                                 uintptr_t code, m3e_button_variant_t variant);
+lv_obj_t *ps_modal_slider_block(lv_obj_t *parent, const char *name, int32_t min, int32_t max,
+                                int32_t value, const char *suffix, lv_obj_t **out_label);
+void ps_modal_slider_label_cb(lv_event_t *e);
+
 void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
                    ps_heater_target heater, int initial);
 void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx);

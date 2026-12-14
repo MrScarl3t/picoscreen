@@ -231,6 +231,20 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
             }
             ps_session_merge_status(session, yyjson_arr_get(params, 0), now);
             session->status.last_message_monotonic_ms = now;
+        } else if (strcmp(name, "notify_gcode_response") == 0 && yyjson_is_arr(params) &&
+                   yyjson_arr_size(params) >= 1) {
+            yyjson_val *entry = yyjson_arr_get(params, 0);
+            if (yyjson_is_arr(entry)) {
+                size_t count = yyjson_arr_size(entry);
+                for (size_t i = 0; i < count; i++) {
+                    yyjson_val *item = yyjson_arr_get(entry, i);
+                    if (yyjson_is_str(item)) {
+                        ps_session_console_push(session, yyjson_get_str(item));
+                    }
+                }
+            } else if (yyjson_is_str(entry)) {
+                ps_session_console_push(session, yyjson_get_str(entry));
+            }
         } else if (strcmp(name, "notify_filelist_changed") == 0) {
             session->dirty |= PS_SESSION_DIRTY_FILES;
         } else if (strcmp(name, "notify_job_queue_changed") == 0) {

@@ -170,6 +170,31 @@ void ps_session_init(ps_session *session) {
     session->status.command_result = PS_OK;
 }
 
+void ps_session_console_push(ps_session *session, const char *line) {
+    size_t length;
+    if (session == NULL || line == NULL) {
+        return;
+    }
+    length = strlen(line);
+    while (length > 0 &&
+           (line[length - 1] == '\n' || line[length - 1] == '\r' || line[length - 1] == ' ')) {
+        length--;
+    }
+    if (length == 0) {
+        return;
+    }
+    if (length >= PS_SESSION_CONSOLE_WIDTH) {
+        length = PS_SESSION_CONSOLE_WIDTH - 1;
+    }
+    memcpy(session->console[session->console_head], line, length);
+    session->console[session->console_head][length] = '\0';
+    session->console_head = (session->console_head + 1u) % PS_SESSION_CONSOLE_LINES;
+    if (session->console_count < PS_SESSION_CONSOLE_LINES) {
+        session->console_count++;
+    }
+    session->console_seq++;
+}
+
 ps_err_t ps_session_configure(ps_session *session, const char *url, const char *token,
                               const ps_http_timeouts *timeouts) {
     ps_err_t error;
@@ -266,4 +291,65 @@ const ps_session_status *ps_session_status_get(const ps_session *session) {
 
 const ps_snapshot *ps_session_snapshot_get(const ps_session *session) {
     return session == NULL ? NULL : &session->snapshot;
+}
+
+void ps_session_seed_gcode_store(ps_session *session, const char *json, size_t length) {
+    yyjson_doc *document;
+    yyjson_val *root;
+    yyjson_val *result;
+    yyjson_val *responses;
+    size_t index;
+    size_t total;
+    if (session == NULL || json == NULL || length == 0) {
+        return;
+    }
+    document = yyjson_read(json, length, 0);
+    if (document == NULL) {
+        return;
+    }
+    root = yyjson_doc_get_root(document);
+    result = yyjson_obj_get(root, "result");
+    responses = yyjson_is_obj(result) ? yyjson_obj_get(result, "responses") : NULL;
+    if (!yyjson_is_arr(responses) && yyjson_is_obj(result))
+        responses = yyjson_obj_get(result, "gcode_store");
+    if (yyjson_is_arr(responses)) {
+        total = yyjson_arr_size(responses);
+        for (index = 0; index < total; index++) {
+            yyjson_val *item = yyjson_arr_get(responses, index);
+            if (yyjson_is_obj(item))
+                item = yyjson_obj_get(item, "message");
+            if (yyjson_is_str(item))
+                ps_session_console_push(session, yyjson_get_str(item));
+        }
+    }
+    yyjson_doc_free(document);
+}
+
+/* Slices the "kinematics:" line out of a printer.cfg body and normalises it. */
+void ps_session_set_kinematics(ps_session *session, const char *cfg, size_t len) {
+    static const char *const keys[] = {"corexy", "corexz", "cartesian", "delta", "polar"};
+    static const char *const names[] = {"CoreXY", "CoreXZ", "Cartesian", "Delta", "Polar"};
+    const char *line = cfg;
+    const char *end = cfg ? cfg + len : NULL;
+    if (!session || !cfg || len == 0 || session->kinematics[0])
+        return;
+    while (line && line < end) {
+        const char *eol = memchr(line, '\n', (size_t)(end - line));
+        const char *stop = eol ? eol : end;
+        if ((size_t)(stop - line) > 11 && memcmp(line, "kinematics", 10) == 0) {
+            const char *value = line + 10;
+            size_t span;
+            while (value < stop && (*value == ':' || *value == ' ' || *value == '\t'))
+                value++;
+            span = (size_t)(stop - value);
+            for (size_t k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
+                size_t key_len = strlen(keys[k]);
+                if (span >= key_len && memcmp(value, keys[k], key_len) == 0) {
+                    snprintf(session->kinematics, sizeof(session->kinematics), "%s", names[k]);
+                    return;
+                }
+            }
+        }
+        line = eol ? eol + 1 : end;
+    }
 }

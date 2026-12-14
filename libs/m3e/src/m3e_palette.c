@@ -91,6 +91,42 @@ uint32_t m3e__palette_tone(const m3e_palette_seed_t *seed, double sat, double li
     return m3e__palette_hue_tone(seed->hue, sat, light, seed->chroma);
 }
 
+/* Exact reference dark roles for the shipped default seed (the :root block in
+ * docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html). Only the roles
+ * pinned here differ from the generated HSL path; every other seed, and light
+ * mode, keeps the computed palette. Screens read these through m3e_color() and
+ * never repeat the hexes. */
+typedef struct {
+    m3e_role_t role;
+    uint32_t rgb;
+} m3e_reference_role_t;
+
+static const m3e_reference_role_t k_reference_dark[] = {
+    {M3E_ROLE_SURFACE, 0x0F1218u},
+    {M3E_ROLE_SURFACE_LOW, 0x151922u},
+    {M3E_ROLE_SURFACE_CONTAINER, 0x1B202Bu},
+    {M3E_ROLE_SURFACE_CONTAINER_HIGH, 0x242A38u},
+    {M3E_ROLE_OUTLINE, 0x3A4356u},
+    {M3E_ROLE_OUTLINE_VARIANT, 0x2F3747u},
+    {M3E_ROLE_PRIMARY, 0x93C5FDu},
+    {M3E_ROLE_ON_PRIMARY, 0x0F172Au},
+    {M3E_ROLE_PRIMARY_CONTAINER, 0x1E3A8Au},
+    {M3E_ROLE_ON_PRIMARY_CONTAINER, 0xDBEAFEu},
+    {M3E_ROLE_ON_SURFACE, 0xE5E7EBu},
+    {M3E_ROLE_ON_SURFACE_VARIANT, 0x9CA3AFu},
+    {M3E_ROLE_ERROR, 0xDC2626u},
+    {M3E_ROLE_ON_ERROR, 0xFFFFFFu},
+    {M3E_ROLE_WARNING, 0xF97316u},
+};
+
+#define M3E_REFERENCE_DARK_SEED 0x3B82F6u
+#define M3E_REFERENCE_DARK_COUNT (sizeof(k_reference_dark) / sizeof(k_reference_dark[0]))
+
+static void apply_reference_dark(uint32_t out[M3E_ROLE_COUNT]) {
+    for (unsigned i = 0; i < (unsigned)M3E_REFERENCE_DARK_COUNT; i++)
+        out[k_reference_dark[i].role] = k_reference_dark[i].rgb;
+}
+
 void m3e__palette_build(uint32_t seed_rgb, bool dark, uint32_t out[M3E_ROLE_COUNT]) {
     if (!out)
         return;
@@ -146,6 +182,9 @@ void m3e__palette_build(uint32_t seed_rgb, bool dark, uint32_t out[M3E_ROLE_COUN
     out[M3E_ROLE_ON_SURFACE_VARIANT] =
         m3e__ensure_contrast(out[M3E_ROLE_ON_SURFACE_VARIANT], out[M3E_ROLE_SURFACE], 4.5);
     out[M3E_ROLE_OUTLINE] = m3e__ensure_contrast(out[M3E_ROLE_OUTLINE], out[M3E_ROLE_SURFACE], 3.0);
+
+    if (dark && seed_rgb == M3E_REFERENCE_DARK_SEED)
+        apply_reference_dark(out);
 
 #undef TONE
 #undef TONE_H

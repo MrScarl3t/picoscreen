@@ -11,16 +11,13 @@
 #include "m3e/m3e_tokens.h"
 
 #define M3E_HOLD_MS 550U
-#define M3E_DANGER_RGB 0xDC2626u
-#define M3E_DANGER_BORDER_RGB 0xF87171u
 
 typedef struct {
     m3e_role_t bg;
     m3e_role_t fg;
-    uint32_t bg_rgb;
-    uint32_t fg_rgb;
     bool solid;
     bool outline;
+    bool danger;
     bool emphasis;
     int32_t radius;
 } variant_style_t;
@@ -31,7 +28,7 @@ typedef struct {
 } hold_state_t;
 
 static variant_style_t variant_style(m3e_button_variant_t variant) {
-    variant_style_t st = {M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY, 0, 0, true, false, true, 12};
+    variant_style_t st = {M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY, true, false, false, true, 12};
     switch (variant) {
     case M3E_BUTTON_TONAL:
         st.bg = M3E_ROLE_PRIMARY_CONTAINER;
@@ -59,9 +56,10 @@ static variant_style_t variant_style(m3e_button_variant_t variant) {
         break;
     case M3E_BUTTON_DANGER:
     case M3E_BUTTON_ESTOP:
-        st.bg_rgb = M3E_DANGER_RGB;
-        st.fg_rgb = 0xFFFFFFu;
+        st.bg = M3E_ROLE_ERROR;
+        st.fg = M3E_ROLE_ON_ERROR;
         st.outline = true;
+        st.danger = true;
         break;
     case M3E_BUTTON_PILL:
         st.radius = LV_RADIUS_CIRCLE;
@@ -73,22 +71,36 @@ static variant_style_t variant_style(m3e_button_variant_t variant) {
     return st;
 }
 
+/* Integer RGB scaling so a danger border is a darker red, never a bright ring. */
+static uint32_t shade_rgb(uint32_t rgb, uint32_t num, uint32_t den) {
+    uint32_t r = (((rgb >> 16) & 0xFFu) * num / den) & 0xFFu;
+    uint32_t g = (((rgb >> 8) & 0xFFu) * num / den) & 0xFFu;
+    uint32_t b = ((rgb & 0xFFu) * num / den) & 0xFFu;
+    return (r << 16) | (g << 8) | b;
+}
+
 static void apply_variant(lv_obj_t *btn, const variant_style_t *st) {
     if (st->solid)
         m3e_style_apply_bg(btn, st->bg);
     lv_obj_set_style_bg_opa(btn, st->solid ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    if (st->bg_rgb)
-        lv_obj_set_style_bg_color(btn, lv_color_hex(st->bg_rgb), 0);
     if (st->outline) {
-        uint32_t border =
-            st->bg_rgb ? M3E_DANGER_BORDER_RGB : m3e_color_hex(M3E_ROLE_OUTLINE_VARIANT);
+        uint32_t border = st->danger ? shade_rgb(m3e_color_hex(M3E_ROLE_ERROR), 3, 4)
+                                     : m3e_color_hex(M3E_ROLE_OUTLINE_VARIANT);
         lv_obj_set_style_border_width(btn, 1, 0);
         lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
         lv_obj_set_style_border_color(btn, lv_color_hex(border), 0);
     } else {
         lv_obj_set_style_border_width(btn, 0, 0);
+        lv_obj_set_style_border_opa(btn, LV_OPA_TRANSP, 0);
     }
     lv_obj_set_style_radius(btn, st->radius, 0);
+    /* Focus/checked states must never draw a white or primary ring. */
+    lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_shadow_width(btn, 0, LV_STATE_FOCUSED);
+    lv_obj_set_style_shadow_width(btn, 0, LV_STATE_FOCUS_KEY);
 }
 
 static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant) {
@@ -112,16 +124,15 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
 
-    lv_obj_t *text =
-        m3e_label_create(btn, label, M3E_TEXT_LABEL, st.fg_rgb ? M3E_ROLE_ON_SURFACE : st.fg);
-    if (st.fg_rgb)
-        lv_obj_set_style_text_color(text, lv_color_hex(st.fg_rgb), 0);
+    lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_LABEL, st.fg);
     if (compact || st.emphasis)
         lv_obj_set_style_text_font(text, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16,
                                    0);
     lv_obj_center(text);
-    lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
-    lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
+    if (!st.danger) {
+        lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
+        lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
+    }
     return btn;
 }
 

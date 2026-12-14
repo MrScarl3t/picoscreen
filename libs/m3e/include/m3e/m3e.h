@@ -10,6 +10,7 @@
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_card.h"
+#include "m3e/m3e_icon_badge.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_motion.h"

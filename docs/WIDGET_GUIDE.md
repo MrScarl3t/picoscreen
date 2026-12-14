@@ -28,6 +28,19 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 5. Update `docs/M3E_CATALOG.md` if a reusable m3e component changed.
 6. Run `/check` in WSL.
 
+## Tonal badges and segments
+
+- Cards and tiles lead with `m3e_icon_badge_*` (26-32 px tonal squircle); the
+  badge is never clickable and bubbles events so the whole card stays the hit
+  target. Bind clicks with `bind_clickable_tree()` in tiles.
+- Segmented controls are one `m3e_chip_bar`/`ps_ui_segment` shell on
+  `SURFACE_LOW` with a 1 px `OUTLINE_VARIANT` hairline and a
+  `PRIMARY_CONTAINER` active chip; never border the active chip.
+- Compact buttons cap at 30 px. `ps_ui_text_font(button, ...)` does not reach an
+  `m3e_button` label, which installs its own local font style; target
+  `lv_obj_get_child(button, 0)` instead. The bundled Montserrat has no U+00B7,
+  so separators use U+2022 (`•`).
+
 ## Binding rules
 
 - Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.

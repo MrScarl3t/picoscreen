@@ -9,7 +9,7 @@
 
 #include <string.h>
 
-#include "m3e/m3e_inputs.h"
+#include "m3e/m3e_tokens.h"
 
 typedef struct ps_bool_text {
     lv_obj_t *label;
@@ -104,16 +104,6 @@ lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_rol
     return m3e_label_create(parent, text, M3E_TEXT_LABEL, color_role);
 }
 
-lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role) {
-    lv_obj_t *chip = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg_role);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(chip, m3e_color(bg_role), 0);
-    lv_obj_set_style_radius(chip, m3e_shape_radius(M3E_SHAPE_FULL), 0);
-    lv_obj_set_style_pad_hor(chip, m3e_space(2), 0);
-    lv_obj_set_style_pad_ver(chip, m3e_space(1), 0);
-    return chip;
-}
-
 static void bool_text_cb(lv_observer_t *observer, lv_subject_t *subject) {
     ps_bool_text *ctx = lv_observer_get_user_data(observer);
     if (!ctx || !ctx->label)
@@ -195,11 +185,11 @@ lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size) {
     if (rgb == 0) {
         return ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
     }
-    swatch = ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
+    swatch = ps_ui_dot(parent, M3E_ROLE_OUTLINE_VARIANT, size);
     lv_obj_set_style_bg_color(
         swatch, lv_color_make((uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb), 0);
     lv_obj_set_style_border_width(swatch, 1, 0);
-    lv_obj_set_style_border_color(swatch, m3e_color(M3E_ROLE_OUTLINE), 0);
+    lv_obj_set_style_border_color(swatch, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
     lv_obj_set_style_border_opa(swatch, LV_OPA_COVER, 0);
     return swatch;
 }
@@ -245,41 +235,6 @@ void ps_ui_fit(lv_obj_t *label) {
     font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     if (font)
         lv_obj_set_height(label, lv_font_get_line_height(font));
-}
-
-lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
-                        uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *bar = m3e_chip_bar_create(parent);
-    if (!bar)
-        return NULL;
-    for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *chip = m3e_chip_bar_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
-        if (!chip)
-            continue;
-        /* 30 px pills: the library default would overflow a 300 px tall panel. */
-        ps_ui_dense(chip);
-        lv_obj_set_height(chip, 30);
-        if (i == active) {
-            lv_obj_set_style_border_width(chip, 1, 0);
-            lv_obj_set_style_border_color(chip, m3e_color(M3E_ROLE_PRIMARY), 0);
-        }
-    }
-    return bar;
-}
-
-lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline) {
-    lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_clickable(box, true);
-    lv_obj_set_height(box, height);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, 0, 0, 0);
-    m3e_style_apply_bg(box, bg);
-    if (outline)
-        m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
-    return box;
 }
 
 bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id) {

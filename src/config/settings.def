@@ -15,7 +15,7 @@
     X(LANGUAGE, "language", PS_SETTING_STRING, "en", 0, 0, "ui", "")                            \
     X(TOUCH_BEEP, "touch_beep", PS_SETTING_BOOL, "false", 0, 0, "ui", "")                       \
     X(TOUCH_LOCK_HOLD_MS, "touch_lock_hold_ms", PS_SETTING_INT, "800", 100, 5000, "ui", "")     \
-    X(THUMBNAILS, "thumbnails", PS_SETTING_BOOL, "false", 0, 0, "features", "")                 \
+    X(THUMBNAILS, "thumbnails", PS_SETTING_BOOL, "true", 0, 0, "features", "")                 \
     X(BED_MESH_3D, "bed_mesh_3d", PS_SETTING_BOOL, "true", 0, 0, "features", "")                \
     X(SHAPER_GRAPH, "shaper_graph", PS_SETTING_BOOL, "true", 0, 0, "features", "")              \
     X(POLL_RATE_HZ, "poll_rate_hz", PS_SETTING_INT, "4", 1, 30, "features", "")                 \
@@ -31,7 +31,6 @@
     X(DEBUG_OVERLAY, "debug_overlay", PS_SETTING_BOOL, "false", 0, 0, "performance", "")        \
     X(TOUCH_TARGETS, "touch_targets", PS_SETTING_BOOL, "true", 0, 0, "performance", "")         \
     X(AUTO_RECONNECT, "auto_reconnect", PS_SETTING_BOOL, "true", 0, 0, "connection", "")        \
-    X(REMOTE_UI_PORT, "remote_ui_port", PS_SETTING_INT, "0", 0, 65535, "connection", "")        \
     X(NETWORK_TIMEOUT, "network_timeout", PS_SETTING_INT, "5", 1, 120, "connection",            \
       "retry_delay_s")                                                                          \
     X(MOONRAKER_URL, "moonraker_url", PS_SETTING_STRING, "http://127.0.0.1:7125", 0, 0,         \

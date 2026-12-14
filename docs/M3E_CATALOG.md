@@ -24,17 +24,22 @@ are forced OFF so the application never depends on SDL2.
 | `m3e_button` | Filled, Tonal, Outlined, Text, Danger/E-Stop variants; button groups; split button; hold-to-wobble | `m3e_button_create(parent,label,variant)`, `m3e_button_set_label()`, `m3e_button_set_checked()/get_checked()`, `m3e_button_group_create()/add()`, `m3e_split_button_create()`, `m3e_hold_button_create()`, `m3e_hold_button_set_cb()` |
 | `m3e_card` | Standard, Elevated, Outlined surfaces with header/body/footer slots | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
 | `m3e_nav` | Adaptive rail/bar (max 6 items), drawn icon + optional 10 px label, selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_compact(nav,labels_visible)`, `m3e_nav_set_icon_only()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
+| `m3e_icon_badge` | Tonal icon badge: 26-32 px squircle/circle in `PRIMARY_CONTAINER` with `ON_PRIMARY_CONTAINER` glyph, RGB swatch, or custom icon; never clickable, bubbles events to the card | `m3e_icon_badge_create()`, `m3e_icon_badge_glyph()`, `m3e_icon_badge_icon()`, `m3e_icon_badge_swatch()`, `m3e_icon_badge_set_shape()` |
 | `m3e_icon` | Monochrome 24-grid vector icons (home, spool, print, terminal, gear) drawn with LVGL draw primitives at any pixel size | `m3e_icon_create(parent,id,size,role)` |
 | `m3e_progress` | Circular ring and linear bar with bounded percentages | `m3e_ring_create()`, `m3e_ring_set_value()/value()`, `m3e_ring_bind_value()`, `m3e_bar_create()`, `m3e_bar_set_value()/value()` |
 | `m3e_modal` | Dialog shell with header/28 px close and compact spacing, confirm dialog, toast; legacy keypad temperature dialog kept for the standalone gallery | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
 | `m3e_inputs` | Slider, stepper, chip bar, compact keyboard | `m3e_slider_create()`, `m3e_slider_set_value()/get_value()`, `m3e_stepper_create()`, `m3e_stepper_set_value()/set_step()`, `m3e_chip_bar_create()/add()`, `m3e_keyboard_create()` |
-| `m3e_viz` | 128-point rolling temperature graph with dashed grid lines and right-side labels (fixed 20-230 C by default, optional range/auto), palette or exact-RGB series with per-series visibility toggles, rotary temperature dial, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_graph_add_series()`, `m3e_graph_add_series_rgb()`, `m3e_graph_set_series_visible()`, `m3e_graph_visible_count()`, `m3e_series_rgb()`, `m3e_temp_graph_set_range()`, `m3e_temp_graph_set_auto()`, `m3e_temp_dial_create()/set_value()/set_range()/step()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
+| `m3e_viz` | 128-point rolling temperature graph with dashed grid lines and left-gutter degree labels (fixed 20-230 C by default, optional range/auto), palette or exact-RGB series with per-series visibility toggles, rotary temperature dial, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_graph_add_series()`, `m3e_graph_add_series_rgb()`, `m3e_graph_set_series_visible()`, `m3e_graph_visible_count()`, `m3e_series_rgb()`, `m3e_temp_graph_set_range()`, `m3e_temp_graph_set_auto()`, `m3e_temp_dial_create()/set_value()/set_range()/step()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
 
 ## Rules
 
-- Palette matches `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`:
-  `hexToHsl` + chroma-clamped HSL tones (seed `#3B82F6` -> `#0f1115` surface,
-  `#9fbeef` primary dark), not a generic HCT seed.
+- Palette matches `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`.
+  Seeds other than `#3B82F6` follow `hexToHsl` + chroma-clamped HSL tones; the
+  `#3B82F6` dark theme applies the exact reference table from
+  `ps_ui`/`m3e_palette` (surface `#0F1218`, surface-low `#151922`, container
+  `#1B202B`, container-high `#242A38`, outline `#3A4356`, outline-variant
+  `#2F3747`, primary `#93C5FD`, primary-container `#1E3A8A`, error `#DC2626`,
+  warning `#F97316`), not a generic HCT seed.
 - All components use global `lv_style_t` role tokens from `m3e_tokens`; no raw
   `lv_obj_set_style_*` colour/layout duplication in app screens.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`

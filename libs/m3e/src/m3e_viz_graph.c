@@ -1,5 +1,5 @@
 /*
- * Purpose: bounded live temperature chart with dashed gridlines, right-side degree labels
+ * Purpose: bounded live temperature chart with dashed gridlines, left-side degree labels
  *          and exact per-series RGB colours.
  * Ownership: chart, gridline labels and series state belong to the returned LVGL object.
  * Thread/reentrancy: single UI thread only; no shared state between charts.
@@ -44,13 +44,13 @@ static graph_state_t *graph_state(lv_obj_t *chart) {
 static void position_grid(const graph_state_t *st) {
     if (!st)
         return;
-    int32_t cw = lv_obj_get_content_width(st->chart);
     int32_t ch = lv_obj_get_content_height(st->chart);
     for (int i = 0; i < M3E_GRAPH_GRIDLINES; i++) {
         if (!st->grid[i])
             continue;
         int32_t y = (int32_t)((int64_t)ch * i / (M3E_GRAPH_GRIDLINES - 1)) - 6;
-        lv_obj_align(st->grid[i], LV_ALIGN_TOP_LEFT, cw + 4, y);
+        /* Degree labels sit inside the left gutter reserved by pad_left. */
+        lv_obj_align(st->grid[i], LV_ALIGN_TOP_LEFT, 2, y);
     }
 }
 
@@ -92,14 +92,16 @@ static void recompute_range(graph_state_t *st) {
     if (!st || !st->auto_scale)
         return;
     int32_t mn = INT32_MAX, mx = INT32_MIN;
+    /* Auto-scale tracks only series the user can actually see: toggling a pill
+     * off must immediately re-fit the axis to the remaining curves. */
     if (st->primed)
         scan_series(st, st->series, &mn, &mx);
     for (uint8_t i = 0; i < st->extra_count; i++) {
-        if (st->extra[i].primed)
+        if (st->extra[i].primed && st->extra[i].visible)
             scan_series(st, st->extra[i].series, &mn, &mx);
     }
     if (mn > mx) {
-        apply_range(st, st->fallback_min, st->fallback_max);
+        apply_range(st, 0, 100);
         return;
     }
     int32_t lo = mn - 10;
@@ -124,8 +126,7 @@ static void push_value(graph_state_t *st, lv_chart_series_t *ser, bool *primed, 
 }
 
 static void graph_size_event(lv_event_t *e) {
-    graph_state_t *st = graph_state(lv_event_get_current_target(e));
-    position_grid(st);
+    position_grid(graph_state(lv_event_get_current_target(e)));
 }
 
 static void graph_delete(lv_event_t *e) {
@@ -151,8 +152,8 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
     lv_chart_set_div_line_count(chart, M3E_GRAPH_GRIDLINES, 4);
     lv_obj_set_style_bg_opa(chart, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(chart, 0, 0);
-    lv_obj_set_style_pad_left(chart, 4, 0);
-    lv_obj_set_style_pad_right(chart, 34, 0);
+    lv_obj_set_style_pad_left(chart, 30, 0);
+    lv_obj_set_style_pad_right(chart, 6, 0);
     lv_obj_set_style_pad_top(chart, 10, 0);
     lv_obj_set_style_pad_bottom(chart, 6, 0);
     /* Dashed hairline gridlines; series lines use LV_PART_ITEMS and stay solid. */
@@ -171,7 +172,6 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
     st->chart = chart;
     st->fallback_min = min;
     st->fallback_max = max;
-    st->auto_scale = false;
     lv_obj_set_user_data(chart, st);
     lv_obj_add_event_cb(chart, graph_delete, LV_EVENT_DELETE, st);
     lv_obj_add_event_cb(chart, graph_size_event, LV_EVENT_SIZE_CHANGED, NULL);

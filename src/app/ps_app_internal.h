@@ -24,7 +24,6 @@
 #include "core/ps_diag.h"
 #endif
 #include "lvgl.h"
-#include "net/ps_remote_ui.h"
 #include "net/ps_session.h"
 #include "platform/ps_backlight.h"
 #include "platform/ps_evdev.h"
@@ -51,7 +50,6 @@ typedef struct ps_app {
     uint16_t *draw_buf;
     ps_session session;
     bool session_ready;
-    ps_remote_ui remote_ui;
     ps_app_files files;
 #if PS_TIER_ID >= 3
     ps_app_spools spools;
@@ -69,6 +67,10 @@ typedef struct ps_app {
     bool stale_seen;
     ps_app_touch_sample touch_queue[PS_APP_TOUCH_QUEUE];
     ps_app_touch_sample touch_last;
+    bool console_seeded;
+    int64_t console_retry_ms;
+    bool kinematics_seeded;
+    int64_t kinematics_retry_ms;
     uint8_t touch_head;
     uint8_t touch_tail;
     uint8_t touch_count;

@@ -153,11 +153,18 @@ lv_obj_t *m3e_chip_bar_create(lv_obj_t *parent) {
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_set_scrollable(bar, false);
     lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(bar, 0, 0);
-    lv_obj_set_style_pad_all(bar, 0, 0);
-    lv_obj_set_style_pad_gap(bar, m3e_space(2), 0);
+    /* One segmented shell: low surface, 1 px outline-variant hairline, 12 px
+     * corners and a 3 px inset so the chips never look detached. */
+    m3e_style_apply_bg(bar, M3E_ROLE_SURFACE_LOW);
+    lv_obj_set_style_border_width(bar, 1, 0);
+    lv_obj_set_style_border_opa(bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(bar, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
+    lv_obj_set_style_radius(bar, 12, 0);
+    lv_obj_set_style_pad_all(bar, 3, 0);
+    lv_obj_set_style_pad_column(bar, 2, 0);
+    lv_obj_set_style_pad_row(bar, 2, 0);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     return bar;
 }
 
@@ -178,16 +185,24 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
     lv_obj_t *chip = lv_button_create(bar);
     lv_obj_set_scrollable(chip, false);
     lv_obj_set_checkable(chip, true);
-    lv_obj_set_style_min_height(chip, 48, 0);
-    lv_obj_set_style_min_width(chip, 64, 0);
-    lv_obj_set_style_pad_hor(chip, m3e_space(4), 0);
-    lv_obj_set_style_pad_ver(chip, m3e_space(2), 0);
-    m3e_style_apply_shape(chip, M3E_SHAPE_FULL);
-    lv_obj_add_style(chip, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
-    lv_obj_add_style(chip, m3e_bg_style(M3E_ROLE_SECONDARY_CONTAINER), LV_STATE_CHECKED);
+    lv_obj_set_style_min_height(chip, 26, 0);
+    lv_obj_set_style_min_width(chip, 0, 0);
+    lv_obj_set_style_pad_hor(chip, m3e_space(3), 0);
+    lv_obj_set_style_pad_ver(chip, 2, 0);
+    lv_obj_set_style_shadow_width(chip, 0, 0);
+    lv_obj_set_style_radius(chip, 9, 0);
+    /* Unselected chips are flat: no fill, no border, no ring. The active chip
+     * is the only filled pill in the shell. */
+    lv_obj_set_style_bg_opa(chip, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(chip, 0, 0);
+    lv_obj_set_style_outline_width(chip, 0, LV_STATE_FOCUSED);
+    lv_obj_set_style_outline_width(chip, 0, LV_STATE_FOCUS_KEY);
+    lv_obj_add_style(chip, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
+    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, LV_STATE_CHECKED);
+    lv_obj_set_style_radius(chip, 9, LV_STATE_CHECKED);
     lv_obj_t *text =
         m3e_label_create(chip, label ? label : "", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_SECONDARY_CONTAINER), LV_STATE_CHECKED);
+    lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
     lv_obj_center(text);
     if (selected) {
         lv_obj_add_state(chip, LV_STATE_CHECKED);

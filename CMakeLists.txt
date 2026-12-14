@@ -109,6 +109,7 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_CORE_SOURCES src/core/ps_spools.c)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_spools_net.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
 endif()
 if(_ps_tier_id GREATER_EQUAL 4)
@@ -210,6 +211,7 @@ add_library(ps_ui STATIC
   src/ui/ps_shell.c
   src/ui/ps_subjects.c
   src/ui/ps_ui_util.c
+  src/ui/ps_ui_segments.c
   src/ui/ps_ui_cube.c
   src/ui/ps_ui_thumb.c
   src/ui/screens/ps_home.c
@@ -226,11 +228,16 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_keyboard.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c
+  src/ui/screens/ps_system_pages_info.c
   src/ui/screens/ps_system_display.c
   src/ui/screens/ps_modals.c
   src/ui/screens/ps_modal_temp.c
+  src/ui/screens/ps_modal_temp_ui.c
   src/ui/screens/ps_modal_print.c
   src/ui/screens/ps_modals_actions.c
+  src/ui/screens/ps_modals_motion.c
+  src/ui/screens/ps_modals_preheat.c
+  src/ui/screens/ps_modals_light_fans.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)
@@ -245,8 +252,6 @@ add_library(ps_app STATIC
   src/app/ps_app_cli.c
   src/app/ps_app_session.c
   src/app/ps_app_sync.c
-  src/net/ps_remote_ui.c
-  src/net/ps_remote_ui_page.c
   sim/ps_mock.c
   ${PS_TIER_APP_SOURCES})
 target_include_directories(ps_app PUBLIC ${PS_PUBLIC_INCLUDE_DIRS}

@@ -30,7 +30,7 @@
 #define PS_UI_HISTORY_MAX 12
 #define PS_UI_ALERTS_MAX 4
 #define PS_UI_COLORS_MAX 6
-#define PS_UI_CONSOLE_LINES 8
+#define PS_UI_CONSOLE_LINES 24
 #define PS_UI_CONSOLE_WIDTH 96
 #define PS_UI_FANS_MAX 3
 #define PS_UI_PATH_MAX 192
@@ -129,8 +129,11 @@ typedef struct ps_ui_model {
 
     char console[PS_UI_CONSOLE_LINES][PS_UI_CONSOLE_WIDTH];
     uint8_t console_count;
+    uint32_t console_seq;
 
     char gcode[96];
+    /* Discovered printer kinematics: CoreXY, Cartesian, Delta; empty until known. */
+    char kinematics[16];
     m3e_mode_t theme;
     uint32_t seed;
     int32_t rotation;

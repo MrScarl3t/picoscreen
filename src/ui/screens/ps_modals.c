@@ -67,6 +67,8 @@ lv_obj_t *ps_modal_footer_button(lv_obj_t *dialog, const char *label,
     int32_t height = m3e_tokens_compact() ? 32 : 44;
     ps_ui_dense(button);
     lv_obj_set_height(button, height);
-    ps_ui_button_fit(button);
+    /* Footer buttons keep their own text width; callers may grow one of them. */
+    lv_obj_set_width(button, LV_SIZE_CONTENT);
+    lv_obj_set_flex_grow(button, 0);
     return button;
 }

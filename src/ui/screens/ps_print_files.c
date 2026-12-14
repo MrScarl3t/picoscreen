@@ -1,15 +1,14 @@
 /*
- * Purpose: Renders the Print files body and cards for the shared idle header.
- * Ownership: Creates widgets under the caller's parent; index is module-static.
+ * Purpose: Renders the Print files body: sortable G-code cards with thumbnails and actions.
+ * Ownership: Creates widgets under the caller's parent; the filtered index is module-static.
  * Threading: Single UI thread only.
  * Lifetime: Static bounded file index; widgets are LVGL-owned.
- * Related: ui/screens/ps_print.c, core/ps_files.h, ui/ps_ui_util.h
+ * Related: ui/screens/ps_print.c, core/ps_files.h, ui/ps_ui_thumb.c
  */
 #include "ui/screens/ps_print_screens.h"
 
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
@@ -18,6 +17,9 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+
+/* U+2022 BULLET: the only separator glyph present in the baked Montserrat fonts. */
+#define META_DOT " \xE2\x80\xA2 "
 
 static ps_file_list s_files;
 
@@ -58,91 +60,114 @@ static void fill_index(const ps_ui_model *m) {
     ps_files_apply(&s_files, ps_print_query(), ps_print_sort());
 }
 
-/* Material and size on one line; modified date and estimate on the next. */
-static void file_lines(const ps_file_entry *file, char *material, char *when) {
-    char date[16] = "Unknown date";
-    time_t stamp = (time_t)file->modified;
-    struct tm *tm;
+/* Real slicer metadata when present; file size only as the last resort. */
+static void meta_text(const ps_file_entry *file, char *buf, size_t cap) {
     uint32_t minutes = file->estimated_s / 60u;
-    if (file->modified > 0 && (tm = gmtime(&stamp)) != NULL)
-        (void)strftime(date, sizeof(date), "%Y-%m-%d", tm);
-    snprintf(material, 64, "%s - %.1f MB",
-             file->filament_type[0] ? file->filament_type : "Material",
-             (double)file->size / (1024.0 * 1024.0));
+    bool grams = file->filament_g > 0.05f;
+    bool typed = file->filament_type[0] != '\0';
+    char duration[20] = "";
     if (minutes >= 60)
-        snprintf(when, 64, "%s - Est %uh %02um", date, minutes / 60u, minutes % 60u);
+        snprintf(duration, sizeof(duration), "%uh%02um", minutes / 60u, minutes % 60u);
     else if (minutes > 0)
-        snprintf(when, 64, "%s - Est %um", date, (unsigned)minutes);
+        snprintf(duration, sizeof(duration), "%um", minutes);
+    if (duration[0] && grams && typed)
+        snprintf(buf, cap, "%s" META_DOT "%.0fg %s", duration, (double)file->filament_g,
+                 file->filament_type);
+    else if (duration[0] && grams)
+        snprintf(buf, cap, "%s" META_DOT "%.0fg", duration, (double)file->filament_g);
+    else if (duration[0])
+        snprintf(buf, cap, "%s", duration);
+    else if (grams && typed)
+        snprintf(buf, cap, "%.0fg %s", (double)file->filament_g, file->filament_type);
+    else if (file->size >= 50000u)
+        snprintf(buf, cap, "%.1f MB", (double)file->size / (1024.0 * 1024.0));
     else
-        snprintf(when, 64, "%s", date);
+        buf[0] = '\0';
 }
 
-static lv_obj_t *action_row(lv_obj_t *parent, const ps_file_entry *file, int32_t height) {
+/* 40 px surface-low preview box; a cube only when the slicer key is absent. */
+static lv_obj_t *thumb_box(lv_obj_t *parent, const ps_file_entry *file, int32_t size) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_size(box, size, size);
+    lv_obj_set_scrollable(box, false);
+    ps_ui_pad(box, 0, 0, 0);
+    m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
+    m3e_style_apply_shape(box, M3E_SHAPE_XS);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    if (file->thumbnail[0] != '\0')
+        (void)ps_ui_thumb(box, file->thumbnail, size);
+    else
+        (void)ps_ui_cube(box, size);
+    return box;
+}
+
+static lv_obj_t *action_row(lv_obj_t *parent, const ps_file_entry *file, bool tight) {
     lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, m3e_space(1));
-    lv_obj_t *print = m3e_button_create(row, "Print", M3E_BUTTON_TONAL);
+    lv_obj_t *print = m3e_button_create(row, "Print", M3E_BUTTON_PILL);
     lv_obj_set_flex_grow(print, 1);
-    lv_obj_set_height(print, height);
-    ps_ui_dense(print);
+    lv_obj_set_height(print, 30);
     ps_ui_button_fit(print);
-    lv_obj_set_ext_click_area(print, 6);
+    lv_obj_set_ext_click_area(print, 4);
     lv_obj_add_event_cb(print, print_pressed, LV_EVENT_CLICKED, (void *)file);
-    lv_obj_t *queue = m3e_button_create(row, "+", M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(queue, height);
-    lv_obj_set_ext_click_area(queue, 6);
+    lv_obj_t *queue = m3e_button_create(row, tight ? "+" : "+ Queue", M3E_BUTTON_OUTLINED);
+    lv_obj_set_size(queue, tight ? 34 : 74, 30);
+    ps_ui_button_fit(queue);
+    lv_obj_set_ext_click_area(queue, 4);
     lv_obj_add_event_cb(queue, queue_pressed, LV_EVENT_CLICKED, (void *)file);
     return row;
 }
 
+static lv_obj_t *card_header(lv_obj_t *card, const ps_file_entry *file, bool four) {
+    char meta[64];
+    meta_text(file, meta, sizeof(meta));
+    lv_obj_t *head = ps_ui_row(card);
+    lv_obj_set_width(head, LV_PCT(100));
+    ps_ui_pad(head, 0, 0, m3e_space(1));
+    (void)thumb_box(head, file, four ? 30 : 40);
+    lv_obj_t *info = ps_ui_col(head);
+    lv_obj_set_flex_grow(info, 1);
+    lv_obj_set_width(info, 0);
+    lv_obj_t *name = ps_ui_label(info, file->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_fit(name);
+    ps_ui_text_font(name, four ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    lv_obj_t *line = ps_ui_row(info);
+    lv_obj_set_width(line, LV_PCT(100));
+    if (!four) {
+        lv_obj_t *badge =
+            ps_ui_chip(line, "GCODE", M3E_ROLE_PRIMARY_CONTAINER, M3E_ROLE_ON_PRIMARY_CONTAINER);
+        ps_ui_text_font(badge, &lv_font_montserrat_10);
+    }
+    lv_obj_t *meta_label = ps_ui_caption(line, meta, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_flex_grow(meta_label, 1);
+    ps_ui_text_font(meta_label, &lv_font_montserrat_10);
+    ps_ui_fit(meta_label);
+    return head;
+}
+
 static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, const ps_ui_model *m) {
     bool list = ps_print_density() == PS_PRINT_DENSITY_LIST;
-    bool wide = ps_print_density() == PS_PRINT_DENSITY_2X2;
+    bool four = ps_print_density() == PS_PRINT_DENSITY_4X2;
     bool last = m->snap.filename[0] != '\0' && strcmp(m->snap.filename, file->name) == 0;
-    char material[64];
-    char plain[64];
-    char when[96];
-    file_lines(file, material, plain);
-    if (last)
-        snprintf(when, sizeof(when), "Last printed - %s", plain);
-    else
-        set_str(when, sizeof(when), plain);
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(wide ? 48 : 23));
-    lv_obj_set_height(card.card, list ? 62 : wide ? 142 : 130);
+    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(four ? 23 : 48));
+    lv_obj_set_height(card.card, list ? 72 : 106);
     ps_ui_pad(card.card, 2, m3e_space(1), 0);
-    ps_ui_card_fill(&card);
-    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     if (last)
         m3e_style_apply_outline(card.card, M3E_ROLE_PRIMARY);
 
-    lv_obj_t *row = ps_ui_row(card.body);
-    lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(1));
-    if (file->thumbnail[0] != '\0')
-        (void)ps_ui_thumb(row, file->thumbnail, list ? 44 : wide ? 44 : 30);
-    else
-        (void)ps_ui_cube(row, list ? 44 : wide ? 44 : 30);
-    lv_obj_t *info = ps_ui_col(row);
-    lv_obj_set_flex_grow(info, 1);
-    lv_obj_set_width(info, 0);
-    lv_obj_t *name =
-        ps_ui_label(info, file->name, list ? M3E_TEXT_BODY : M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    ps_ui_fit(name);
-    lv_obj_t *mat = ps_ui_caption(info, material, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_fit(mat);
-    lv_obj_t *actions;
     if (list) {
-        lv_obj_t *sub = ps_ui_caption(info, when, M3E_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_fit(sub);
-        actions = action_row(row, file, 34);
-        lv_obj_set_width(actions, 118);
-    } else {
-        lv_obj_t *sub = ps_ui_caption(card.body, when, M3E_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_fit(sub);
-        actions = action_row(card.body, file, wide ? 30 : 28);
-        lv_obj_set_width(actions, LV_PCT(100));
+        lv_obj_t *head = card_header(card.body, file, false);
+        lv_obj_set_flex_grow(head, 1);
+        lv_obj_t *actions = action_row(head, file, true);
+        lv_obj_set_width(actions, 106);
+        return card.card;
     }
+    (void)card_header(card.body, file, four);
+    (void)action_row(card.body, file, four);
     lv_obj_add_event_cb(card.card, print_pressed, LV_EVENT_CLICKED, (void *)file);
     return card.card;
 }
@@ -195,6 +220,7 @@ lv_obj_t *ps_print_files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
+    lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
     (void)ps_print_header(root, ctx);
     if (ps_print_tab() == PS_PRINT_TAB_QUEUE) {

@@ -16,8 +16,6 @@ language: en
 moonraker_url: http://127.0.0.1:7125
 network_timeout: 5
 auto_reconnect: true
-# Tiny built-in web UI bound to 0.0.0.0:<port>; 0 disables it (LAN only, no auth).
-remote_ui_port: 0
 
 [display]
 backlight: 100

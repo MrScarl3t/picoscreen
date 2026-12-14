@@ -47,9 +47,10 @@ static void paint_nav(lv_obj_t *nav) {
         ps_ui_pad(nav, 4, 2, 0);
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
             lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
-            lv_obj_set_width(btn, 44);
+            lv_obj_set_width(btn, LV_PCT(100));
             lv_obj_set_height(btn, 40);
-            lv_obj_set_style_min_height(btn, 40, 0);
+            lv_obj_set_style_min_height(btn, 0, 0);
+            lv_obj_set_style_pad_hor(btn, 0, 0);
         }
     }
     if (!s_badge)
@@ -59,8 +60,12 @@ static void paint_nav(lv_obj_t *nav) {
         if (strcmp(k_items[i].label, "System") != 0)
             continue;
         if (lv_obj_get_child_count(btn) == 2) {
+            lv_obj_t *icon = lv_obj_get_child(btn, 0);
             lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, 8);
-            lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -2, 2);
+            /* Floating keeps the dot out of the button's flex column so it can
+             * sit on the icon's top-right corner instead of pushing the label. */
+            lv_obj_set_floating(dot, true);
+            lv_obj_align_to(dot, icon, LV_ALIGN_TOP_RIGHT, 3, -3);
         }
         break;
     }
@@ -81,8 +86,26 @@ static void estop_pressed(lv_event_t *e) {
     (void)ps_ui_intent_submit(ps_intent_estop(PS_ESTOP_PROMPT));
 }
 
+/* Stop-octagon glyph in the on-error role: a rounded square outline reads as
+ * the classic E-STOP octagon without pulling in a bitmap font. */
+static lv_obj_t *estop_glyph(lv_obj_t *parent) {
+    lv_obj_t *oct = lv_obj_create(parent);
+    lv_obj_set_size(oct, 16, 16);
+    lv_obj_set_scrollable(oct, false);
+    lv_obj_set_style_bg_opa(oct, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(oct, 2, 0);
+    lv_obj_set_style_border_opa(oct, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(oct, m3e_color(M3E_ROLE_ON_ERROR), 0);
+    lv_obj_set_style_radius(oct, 5, 0);
+    lv_obj_set_style_pad_all(oct, 0, 0);
+    return oct;
+}
+
 static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
-    lv_obj_t *btn = m3e_button_create(parent, LV_SYMBOL_WARNING, M3E_BUTTON_ESTOP);
+    lv_obj_t *btn = m3e_button_create(parent, "", M3E_BUTTON_ESTOP);
+    lv_obj_t *placeholder = lv_obj_get_child(btn, 0);
+    if (placeholder)
+        lv_obj_delete(placeholder);
     if (full_width)
         lv_obj_set_width(btn, LV_PCT(100));
     else
@@ -90,16 +113,14 @@ static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
     lv_obj_set_height(btn, narrow ? 36 : 44);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(btn, 0, 0, 0);
+    ps_ui_pad(btn, 0, 1, 0);
     lv_obj_set_style_min_width(btn, 0, 0);
     lv_obj_set_style_min_height(btn, 0, 0);
-    lv_obj_t *glyph = lv_obj_get_child(btn, 0);
-    if (glyph)
-        ps_ui_text_font(glyph, &lv_font_montserrat_14);
-    lv_obj_t *label = m3e_label_create(btn, "E-STOP", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
-    lv_obj_remove_style(btn, m3e_shape_style(M3E_SHAPE_FULL), 0);
-    m3e_style_apply_shape(btn, M3E_SHAPE_MD);
+    estop_glyph(btn);
+    if (!narrow) {
+        lv_obj_t *label = m3e_label_create(btn, "E-STOP", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
+        ps_ui_text_font(label, &lv_font_montserrat_10);
+    }
     lv_obj_set_style_radius(btn, 12, 0);
     lv_obj_add_event_cb(btn, estop_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_set_ext_click_area(btn, 4);

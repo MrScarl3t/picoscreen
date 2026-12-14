@@ -42,15 +42,16 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
         return;
     lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
     lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
-    lv_obj_remove_style(btn, m3e_outline_style(M3E_ROLE_PRIMARY), 0);
+    /* Unselected items are pure rail: no fill and no outline box at all.
+     * Selected items are the only filled pill in the rail. */
     if (selected)
         lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
     lv_obj_set_style_bg_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(btn, selected ? 1 : 0, 0);
-    if (selected) {
-        lv_obj_set_style_border_opa(btn, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_PRIMARY), 0);
-    }
+    lv_obj_set_style_border_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_PRIMARY), 0);
+    lv_obj_set_style_outline_width(btn, 0, 0);
+    lv_obj_set_style_shadow_width(btn, 0, 0);
     lv_obj_set_style_radius(btn, 12, 0);
     for (uint32_t c = 0; c < 2; c++) {
         lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
@@ -161,7 +162,12 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
                               LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_all(btn, m3e_space(1), 0);
         lv_obj_set_style_pad_row(btn, 0, 0);
-        m3e_style_apply_shape(btn, M3E_SHAPE_FULL);
+        lv_obj_set_style_radius(btn, 12, 0);
+        lv_obj_set_style_shadow_width(btn, 0, 0);
+        lv_obj_set_style_outline_width(btn, 0, 0);
+        lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUSED);
+        lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUS_KEY);
+        lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, LV_STATE_FOCUSED);
         if (st->items[i].icon != M3E_ICON_NONE)
             m3e_icon_create(btn, st->items[i].icon, 20, M3E_ROLE_ON_SURFACE_VARIANT);
         else

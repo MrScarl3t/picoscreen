@@ -68,7 +68,7 @@ lv_obj_t *m3e_modal_create(lv_obj_t *parent, const char *title) {
     lv_obj_set_height(dialog, LV_SIZE_CONTENT);
     lv_obj_set_style_max_width(dialog, 440, 0);
     lv_obj_center(dialog);
-    m3e_style_apply_bg(dialog, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    m3e_style_apply_bg(dialog, M3E_ROLE_SURFACE_CONTAINER);
     m3e_style_apply_shape(dialog, M3E_SHAPE_XXL);
     lv_obj_set_style_shadow_width(dialog, 24, 0);
     lv_obj_set_style_shadow_opa(dialog, LV_OPA_30, 0);

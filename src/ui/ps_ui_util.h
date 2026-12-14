@@ -87,6 +87,11 @@ lv_obj_t *ps_ui_cube(lv_obj_t *parent, int32_t size);
 lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t cb);
 
+/* Content-width toolbar variant: 26 px pills, 10 px labels, 6 px ext click.
+ * Two fit on one 438 px line; callback user_data is the index. */
+lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uint8_t count,
+                                uint8_t selected, lv_event_cb_t cb);
+
 /* Pill chip label with token colours (no click behaviour). */
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role);
 
