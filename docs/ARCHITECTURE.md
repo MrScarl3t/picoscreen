@@ -79,7 +79,11 @@ filesystem, or network knowledge.
   `ps_print_files`, `ps_print_active`, and queue/history views. Console adds
   `ps_console_tune`, `ps_console_calibrate`, and `ps_console_keyboard`; System
   opens `ps_system_pages` sections (Printers, Network, Display & Theme, Safety &
-  UI, AFC/MMU, Host Health, Updates, About). Modal actions live in
+  UI, AFC/MMU, Host Health, Updates, About) plus nested Recovery, Maintenance,
+  Backup, and Guide pages (`ps_system_recovery`, `ps_system_utility`). Shared
+  canonical 100-entry UI event ring lives in `ps_ui_events` and is observed by
+  `ps_ui`; settings notify a single observer and app actions dispatch through
+  `ps_ui_request_action`. Modal actions live in
   `ps_modals_actions`/`ps_modals_motion`/`ps_modals_preheat`/
   `ps_modals_light_fans`; the temperature dialog splits into `ps_modal_temp`
   (state, paint, callbacks) and `ps_modal_temp_ui` (layout). Spools adds
@@ -139,7 +143,11 @@ only for native targets.
 - `layout.toml`: screens/widgets, order/visibility/size, and safe `hw_guard`
   AST expressions. Invalid guards fail closed. M2.
 - `picoscreen.cfg`: compatibility/import path. Secrets never enter snapshots,
-  fixtures, or logs. M1 parser is bounded to 64 KiB and 255-byte lines.
+  fixtures, or logs. Parser is bounded to 64 KiB and 255-byte lines; M11 added
+  atomic debounced saves, and M12 extends the schema with theme font/motion
+  speed, UI safety/estop/fault/log/language, ambient sleep controls, connection
+  auto-reconnect/retry, and maintenance hour counters. Export/import/reset use
+  `.export`/`.pre-reset` sibling files with confirmations.
 - X-macro registries (`widgets.def`, `screens.def`, `settings.def`) are the
   single source of truth for list-driven UI and settings. M1 ships
   `settings.def`; the UI registries land with their modules.

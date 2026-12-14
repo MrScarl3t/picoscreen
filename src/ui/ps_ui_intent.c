@@ -14,6 +14,7 @@
 
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_events.h"
 
 static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
@@ -85,13 +86,25 @@ static void report(ps_err_t error) {
     }
 }
 
+static void record_firmware_result(ps_intent_kind kind, ps_err_t error) {
+    if (kind != PS_INTENT_FIRMWARE_RESTART)
+        return;
+    if (error == PS_OK)
+        ps_ui_events_record("Firmware recovery", "Firmware restart requested");
+    else
+        ps_ui_events_record("Firmware recovery failed", ps_err_name(error));
+}
+
 static ps_err_t deliver(const ps_command_intent *intent) {
     ps_err_t error;
     if (s_sink == NULL) {
+        error = PS_ERR_UNSUPPORTED;
+        record_firmware_result(intent->kind, error);
         feedback("Control is unavailable in this session", true);
-        return PS_ERR_UNSUPPORTED;
+        return error;
     }
     error = s_sink(intent, s_sink_user);
+    record_firmware_result(intent->kind, error);
     report(error);
     return error;
 }
@@ -115,6 +128,10 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
     case PS_INTENT_ESTOP:
         snprintf(title, title_cap, "Emergency stop?");
         snprintf(message, message_cap, "This immediately halts motion and heaters.");
+        break;
+    case PS_INTENT_FIRMWARE_RESTART:
+        snprintf(title, title_cap, "Firmware restart?");
+        snprintf(message, message_cap, "Restart printer firmware? Active prints will stop.");
         break;
     default:
         snprintf(title, title_cap, "Confirm command?");
@@ -148,10 +165,12 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
     char title[64];
     char message[192];
     if (s_sink == NULL) {
+        record_firmware_result(intent.kind, PS_ERR_UNSUPPORTED);
         feedback("Control is unavailable in this session", true);
         return PS_ERR_UNSUPPORTED;
     }
     if (!s_control) {
+        record_firmware_result(intent.kind, PS_ERR_READ_ONLY);
         feedback("Session is read-only; control is disabled", true);
         return PS_ERR_READ_ONLY;
     }

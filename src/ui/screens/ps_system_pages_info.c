@@ -15,6 +15,11 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 
+static void backup_pressed(lv_event_t *e) {
+    (void)e;
+    ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_BACKUP);
+}
+
 #if PS_TIER_ID >= 4
 static void update_pressed(lv_event_t *e) {
     const char *name = (const char *)lv_event_get_user_data(e);
@@ -71,4 +76,5 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "UI", "LVGL 9.6 / m3e");
     ps_sys_note(card.body, "Backup picoscreen.cfg and the binary before upgrading.");
     ps_sys_note(card.body, "Maintenance notes live in docs/ARCHITECTURE.md.");
+    ps_sys_action(card.body, "Backup & Restore", backup_pressed, NULL, M3E_BUTTON_TONAL);
 }

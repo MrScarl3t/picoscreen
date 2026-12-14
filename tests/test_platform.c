@@ -16,6 +16,7 @@
 
 #include "app/ps_app.h"
 #include "app/ps_app_internal.h"
+#include "app/ps_app_sync.h"
 #include "config/ps_settings.h"
 #include "core/ps_time.h"
 #include "layout/ps_layout.h"
@@ -498,6 +499,68 @@ static void test_kinematics_seed_retry(void) {
     ps_mock_stop(&server);
 }
 
+static void test_model_sync_preserves_settings(void) {
+    ps_ui_model model;
+    ps_session session;
+    uint64_t sequence = 0;
+    int32_t link_seen = -1;
+    bool stale_seen = false;
+    int64_t now = ps_now_ms();
+    memset(&model, 0, sizeof(model));
+    ps_session_init(&session);
+    session.state = PS_SESSION_LIVE;
+    session.status.state = PS_SESSION_LIVE;
+    session.status.connected = true;
+    session.status.klippy_ready = true;
+    session.status.last_message_monotonic_ms = now;
+    session.status.last_status_monotonic_ms = now;
+    session.snapshot.sequence = 7;
+    session.snapshot.updated_monotonic_ms = now;
+    session.snapshot.hotend.present = true;
+    session.snapshot.hotend.current_c = 201.0f;
+    session.generation = 9;
+    session.control_enabled = true;
+    model.font = 3;
+    model.motion_speed = 150;
+    model.sleep_during_print = true;
+    model.ambient_mode = 2;
+    model.ambient_brightness = 45;
+    model.ambient_content = 1;
+    model.ambient_pixel_shift = false;
+    model.estop_mode = 2;
+    model.touch_lock_hold_ms = 3000;
+    model.fault_attention = 3;
+    model.log_level = 4;
+    model.language = 2;
+    model.auto_reconnect = false;
+    model.network_timeout = 12;
+    model.maint_carbon_h = 11;
+    model.maint_nozzle_h = 22;
+    model.maint_lube_h = 33;
+    model.active_screen = 2;
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(model.snap.hotend.current_c == 201.0f);
+    PS_CHECK(model.font == 3);
+    PS_CHECK(model.motion_speed == 150);
+    PS_CHECK(model.sleep_during_print);
+    PS_CHECK(model.ambient_mode == 2);
+    PS_CHECK(model.ambient_brightness == 45);
+    PS_CHECK(model.ambient_content == 1);
+    PS_CHECK(!model.ambient_pixel_shift);
+    PS_CHECK(model.estop_mode == 2);
+    PS_CHECK(model.touch_lock_hold_ms == 3000);
+    PS_CHECK(model.fault_attention == 3);
+    PS_CHECK(model.log_level == 4);
+    PS_CHECK(model.language == 2);
+    PS_CHECK(!model.auto_reconnect);
+    PS_CHECK(model.network_timeout == 12);
+    PS_CHECK(model.maint_carbon_h == 11);
+    PS_CHECK(model.maint_nozzle_h == 22);
+    PS_CHECK(model.maint_lube_h == 33);
+    PS_CHECK(model.active_screen == 2);
+    PS_CHECK(model.generation == 9);
+}
+
 static void test_headless_bench(void) {
     ps_app_options options;
     memset(&options, 0, sizeof(options));
@@ -525,6 +588,7 @@ int main(void) {
     test_console_seed_async();
     test_kinematics_seed_fallback();
     test_kinematics_seed_retry();
+    test_model_sync_preserves_settings();
     test_headless_bench();
     return ps_test_report("platform");
 }

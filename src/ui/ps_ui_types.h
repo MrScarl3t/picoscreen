@@ -142,6 +142,23 @@ typedef struct ps_ui_model {
     int32_t backlight;
     int32_t auto_sleep;
     int32_t motion_level;
+    int32_t font;
+    int32_t motion_speed;
+    bool sleep_during_print;
+    int32_t ambient_mode;
+    int32_t ambient_brightness;
+    int32_t ambient_content;
+    bool ambient_pixel_shift;
+    int32_t estop_mode;
+    int32_t touch_lock_hold_ms;
+    int32_t fault_attention;
+    int32_t log_level;
+    int32_t language; /* index 0=EN,1=NL,2=DE,3=FR,4=ES */
+    bool auto_reconnect;
+    int32_t network_timeout;
+    int32_t maint_carbon_h;
+    int32_t maint_nozzle_h;
+    int32_t maint_lube_h;
     int32_t active_screen;
     int32_t link_state;
     bool link_stale;

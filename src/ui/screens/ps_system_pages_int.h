@@ -3,7 +3,7 @@
  * Ownership: Helpers create children of the caller's parent; caller owns the tree.
  * Threading: Single UI thread only; no shared state.
  * Lifetime: Returned objects are borrowed LVGL children; no heap.
- * Related: ui/screens/ps_system_pages.c, ps_system_display.c, ps_system_pages_info.c
+ * Related: ps_system_pages.c, ps_system_display.c, ps_system_recovery.c, ps_system_utility.c
  */
 #ifndef PS_SYSTEM_PAGES_INT_H
 #define PS_SYSTEM_PAGES_INT_H
@@ -59,6 +59,50 @@ static inline void ps_sys_note(lv_obj_t *body, const char *text) {
     lv_obj_set_width(label, LV_PCT(100));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(label, &lv_font_montserrat_10);
+}
+
+/* Content-height token-coloured row tile used by recovery, events, and guide rows. */
+static inline lv_obj_t *ps_sys_tile(lv_obj_t *parent, m3e_role_t bg) {
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_width(box, LV_PCT(100));
+    lv_obj_set_height(box, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    ps_ui_pad(box, m3e_space(1), m3e_space(1), 0);
+    m3e_style_apply_bg(box, bg);
+    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
+    m3e_style_apply_shape(box, M3E_SHAPE_SM);
+    return box;
+}
+
+/* Shared auto-sleep choice mapping (Never/5m/10m/30m) for Display and Safety cards. */
+static inline int32_t ps_sys_sleep_index(int32_t seconds) {
+    static const int32_t values[4] = {0, 300, 600, 1800};
+    for (int32_t i = 0; i < 4; i++)
+        if (values[i] == seconds)
+            return i;
+    return 2;
+}
+static inline int32_t ps_sys_sleep_seconds(int32_t index) {
+    static const int32_t values[4] = {0, 300, 600, 1800};
+    if (index < 0 || index > 3)
+        index = 2;
+    return values[index];
+}
+
+/* Forwards a typed System action to the UI action observer. */
+static inline bool ps_sys_request_action(ps_ui_action action, int32_t arg) {
+    return ps_ui_request_action(action, arg);
+}
+
+/* Refreshes the active screen after a confirmed action on the next LVGL tick. */
+static inline void ps_sys_refresh_cb(void *unused) {
+    (void)unused;
+    ps_ui_refresh_screen();
+}
+static inline void ps_sys_refresh_async(void) {
+    lv_async_call(ps_sys_refresh_cb, NULL);
 }
 
 #endif /* PS_SYSTEM_PAGES_INT_H */

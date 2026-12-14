@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "config/ps_settings.h"
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_events.h"
 
 static void set_str(char *dst, size_t cap, const char *src) {
     size_t n = strlen(src);
@@ -202,5 +204,27 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->theme = M3E_MODE_DARK;
     m->seed = 0x3B82F6;
     m->rotation = 0;
+    m->font = 0;
+    m->motion_speed = 100;
+    m->sleep_during_print = false;
+    m->ambient_mode = 1;
+    m->ambient_brightness = 25;
+    m->ambient_content = 0;
+    m->ambient_pixel_shift = true;
+    m->estop_mode = 0;
+    m->touch_lock_hold_ms = 2000;
+    m->fault_attention = 1;
+    m->log_level = 2;
+    m->language = 0;
+    m->auto_reconnect = true;
+    m->network_timeout = 5;
+    m->maint_carbon_h = 148;
+    m->maint_nozzle_h = 84;
+    m->maint_lube_h = 240;
     m->active_screen = 0;
+    if (ps_ui_events_count() == 0) {
+        ps_ui_events_record("Connection restored", "Moonraker session live");
+        ps_ui_events_record("Maintenance", "Nozzle inspection serviced");
+        ps_ui_events_record("Firmware recovery", "Firmware restart requested");
+    }
 }

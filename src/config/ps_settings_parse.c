@@ -160,6 +160,65 @@ ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const ch
                 return ps_setting_set_int(settings, id, 1800);
             }
         }
+        if (id == PS_SET_FONT) {
+            static const char *const FONTS[] = {"geometric", "sans", "mono", "material",
+                                                "condensed"};
+            size_t font;
+            for (font = 0; font < sizeof(FONTS) / sizeof(FONTS[0]); font++) {
+                if (strcmp(buffer, FONTS[font]) == 0) {
+                    return ps_setting_set_int(settings, id, (int32_t)font);
+                }
+            }
+        }
+        if (id == PS_SET_ESTOP_MODE) {
+            static const char *const MODES[] = {"prompt", "safe", "hard"};
+            size_t mode;
+            for (mode = 0; mode < sizeof(MODES) / sizeof(MODES[0]); mode++) {
+                if (strcmp(buffer, MODES[mode]) == 0) {
+                    return ps_setting_set_int(settings, id, (int32_t)mode);
+                }
+            }
+        }
+        if (id == PS_SET_FAULT_ATTENTION) {
+            if (strcmp(buffer, "off") == 0) {
+                return ps_setting_set_int(settings, id, 0);
+            }
+            if (strcmp(buffer, "steady") == 0) {
+                return ps_setting_set_int(settings, id, 1);
+            }
+            if (strcmp(buffer, "pulse") == 0 || strcmp(buffer, "pulses") == 0 ||
+                strcmp(buffer, "3pulses") == 0 || strcmp(buffer, "3_pulses") == 0) {
+                return ps_setting_set_int(settings, id, 2);
+            }
+            if (strcmp(buffer, "glow") == 0) {
+                return ps_setting_set_int(settings, id, 3);
+            }
+        }
+        if (id == PS_SET_AMBIENT_MODE) {
+            if (strcmp(buffer, "awake") == 0 || strcmp(buffer, "always") == 0 ||
+                strcmp(buffer, "always_awake") == 0) {
+                return ps_setting_set_int(settings, id, 0);
+            }
+            if (strcmp(buffer, "black") == 0 || strcmp(buffer, "false") == 0 ||
+                strcmp(buffer, "off") == 0) {
+                return ps_setting_set_int(settings, id, 1);
+            }
+            if (strcmp(buffer, "aod") == 0 || strcmp(buffer, "info") == 0 ||
+                strcmp(buffer, "always_on") == 0 || strcmp(buffer, "true") == 0 ||
+                strcmp(buffer, "on") == 0) {
+                return ps_setting_set_int(settings, id, 2);
+            }
+        }
+        if (id == PS_SET_AMBIENT_CONTENT) {
+            if (strcmp(buffer, "full") == 0 || strcmp(buffer, "false") == 0 ||
+                strcmp(buffer, "off") == 0) {
+                return ps_setting_set_int(settings, id, 0);
+            }
+            if (strcmp(buffer, "minimal") == 0 || strcmp(buffer, "true") == 0 ||
+                strcmp(buffer, "on") == 0) {
+                return ps_setting_set_int(settings, id, 1);
+            }
+        }
         if (buffer[0] == '\0') {
             parse_error(why, why_cap, "expected an integer");
             return PS_ERR_INVALID;

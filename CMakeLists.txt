@@ -207,6 +207,7 @@ add_subdirectory(libs/m3e)
 
 add_library(ps_ui STATIC
   src/ui/ps_ui.c
+  src/ui/ps_ui_events.c
   src/ui/ps_ui_intent.c
   src/ui/ps_shell.c
   src/ui/ps_subjects.c
@@ -229,6 +230,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c
   src/ui/screens/ps_system_pages_info.c
+  src/ui/screens/ps_system_recovery.c
+  src/ui/screens/ps_system_utility.c
   src/ui/screens/ps_system_display.c
   src/ui/screens/ps_modals.c
   src/ui/screens/ps_modal_temp.c

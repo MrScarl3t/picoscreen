@@ -48,15 +48,29 @@ static void open_section(lv_event_t *e) {
     ps_ui_refresh_screen();
 }
 
+static ps_system_section parent_section(ps_system_section section) {
+    switch (section) {
+    case PS_SYS_RELIABILITY:
+        return PS_SYS_SAFETY;
+    case PS_SYS_MAINTENANCE:
+        return PS_SYS_HEALTH;
+    case PS_SYS_BACKUP:
+        return PS_SYS_ABOUT;
+    default:
+        return PS_SYS_COUNT;
+    }
+}
+
 static void back_pressed(lv_event_t *e) {
     (void)e;
-    ps_system_section_set(PS_SYS_COUNT);
+    ps_system_section_set(parent_section(ps_system_section_current()));
     ps_ui_refresh_screen();
 }
 
 static void help_pressed(lv_event_t *e) {
     (void)e;
-    ps_system_section_set(PS_SYS_ABOUT);
+    ps_system_section current = ps_system_section_current();
+    ps_system_section_set(current == PS_SYS_GUIDE ? PS_SYS_COUNT : PS_SYS_GUIDE);
     ps_ui_refresh_screen();
 }
 
@@ -64,16 +78,18 @@ static void power_pressed(lv_event_t *e) {
     ps_modal_power(ps_ui_layer(), (const ps_ui_ctx *)lv_event_get_user_data(e));
 }
 
-/* Cross-screen entry used by Spools; selects System and opens the section. */
-static void open_section_async(void *data) {
-    ps_system_section_set((ps_system_section)(intptr_t)data);
+/* Cross-screen entry used by Spools and nested links; section state updates
+ * immediately while the screen rebuild is deferred to the next LVGL tick. */
+static void show_system_async(void *unused) {
+    (void)unused;
     ps_ui_show_screen(PS_SCREEN_ID_system);
 }
 
 void ps_system_open_section(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_system_section section) {
     (void)parent;
     (void)ctx;
-    lv_async_call(open_section_async, (void *)(intptr_t)section);
+    ps_system_section_set(section);
+    lv_async_call(show_system_async, NULL);
 }
 
 /* Single header row shared by the grid and every subpage. */
@@ -185,20 +201,19 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     bool temp_valid = m->mcu_temp_valid || m->host_temp_valid;
     char health[40];
     if (temp_valid)
-        snprintf(health, sizeof(health), "%s • %.0f°C", health_good(m) ? "Good" : "Check",
-                 (double)temp);
+        snprintf(health, sizeof(health), "%s %.0f°C • Maintenance",
+                 health_good(m) ? "Good" : "Check", (double)temp);
     else
-        snprintf(health, sizeof(health), "%s", health_good(m) ? "Good" : "No data");
+        snprintf(health, sizeof(health), "%s • Maintenance", health_good(m) ? "Good" : "No data");
     char updates[32];
     if (m->update_pending > 0)
         snprintf(updates, sizeof(updates), "%u available", (unsigned)m->update_pending);
     else
         snprintf(updates, sizeof(updates), "Up to date");
-    char about[64];
-    snprintf(about, sizeof(about), "v%s • %s", PS_VERSION, ps_firmware_name(m->firmware));
+    const char *about = "Info • Backup";
 
     const char *subs[8] = {host,    "Wi-Fi / LAN",
-                           display, m->control_enabled ? "Prompt • Recovery" : "Locked • Recovery",
+                           display, m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",
                            lanes,   health,
                            updates, about};
     m3e_role_t dots[8] = {M3E_ROLE_COUNT,

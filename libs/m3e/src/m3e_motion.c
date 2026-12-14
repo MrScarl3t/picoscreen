@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 static m3e_motion_mode_t s_mode = M3E_MOTION_EXPRESSIVE;
+static uint32_t s_speed_percent = 100u;
 
 static int32_t path_linear(const lv_anim_t *a) {
     if (a->duration <= 0)
@@ -49,6 +50,20 @@ m3e_motion_mode_t m3e_motion_mode(void) {
     return s_mode;
 }
 
+void m3e_motion_set_speed(uint32_t percent) {
+    if (percent < 50u) {
+        percent = 50u;
+    }
+    if (percent > 200u) {
+        percent = 200u;
+    }
+    s_speed_percent = percent;
+}
+
+int32_t m3e_motion_get_speed(void) {
+    return (int32_t)s_speed_percent;
+}
+
 lv_anim_path_cb_t m3e_motion_path(m3e_spring_kind_t spring) {
     if (s_mode == M3E_MOTION_OFF)
         return path_linear;
@@ -58,12 +73,16 @@ lv_anim_path_cb_t m3e_motion_path(m3e_spring_kind_t spring) {
 }
 
 uint32_t m3e_motion_duration(m3e_spring_kind_t spring, uint32_t base_ms) {
+    uint64_t scaled;
     if (s_mode == M3E_MOTION_OFF)
         return 0;
-    uint64_t scaled =
+    scaled =
         s_mode == M3E_MOTION_ESSENTIAL
             ? (uint64_t)base_ms * 3U / 4U
             : (spring == M3E_SPRING_SPATIAL ? (uint64_t)base_ms * 11U / 10U : (uint64_t)base_ms);
+    scaled = scaled * 100u / (uint64_t)s_speed_percent;
+    if (scaled == 0 && base_ms > 0)
+        scaled = 1;
     return scaled > UINT32_MAX ? UINT32_MAX : (uint32_t)scaled;
 }
 

@@ -145,6 +145,51 @@ static void test_reconnect_and_resubscribe(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void test_auto_reconnect_disabled_and_manual(void) {
+    ps_ws_mock mock;
+    ps_ws_mock_config config = base_config();
+    ps_session session;
+    int64_t start;
+    int64_t now;
+    config.disconnect_after_subscribe = true;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    PS_CHECK(session.auto_reconnect);
+    ps_session_set_auto_reconnect(&session, false);
+    PS_CHECK(!session.auto_reconnect);
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 3000 && session.status.reconnect_count == 0) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(session.status.reconnect_count == 1);
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(!session.status.connected);
+    PS_CHECK(!session.status.stale);
+    PS_CHECK(!session.status.klippy_ready);
+    PS_CHECK(session.next_action_ms == INT64_MAX);
+    PS_CHECK(session.status.backoff_ms == 0);
+    ps_session_step(&session, ps_now_ms() + 10000);
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(atomic_load(&mock.connections) == 1);
+    now = ps_now_ms();
+    ps_session_reconnect(&session, now);
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(session.next_action_ms == now);
+    PS_CHECK(session.backoff_ms == PS_SESSION_BACKOFF_MIN_MS);
+    PS_CHECK(session.status.backoff_ms == 0);
+    PS_CHECK(wait_live(&session, 3000));
+    PS_CHECK(atomic_load(&mock.connections) >= 2);
+    now = ps_now_ms();
+    ps_session_reconnect(&session, now);
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(session.next_action_ms == now);
+    PS_CHECK(wait_live(&session, 3000));
+    PS_CHECK(atomic_load(&mock.connections) >= 3);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+}
+
 static void test_malformed_frames(void) {
     ps_ws_mock mock;
     ps_ws_mock_config config = base_config();
@@ -229,6 +274,7 @@ int main(void) {
     test_fragmented_message();
     test_ping_keepalive();
     test_reconnect_and_resubscribe();
+    test_auto_reconnect_disabled_and_manual();
     test_malformed_frames();
     test_invalid_json_survives();
     test_stale_snapshot();

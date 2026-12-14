@@ -259,8 +259,20 @@ ps_err_t ps_app_loop(ps_app *app) {
             }
         }
         sync_ui(app);
-        ps_app_config_tick(app, ps_now_ms());
-        ps_power_step(&app->power, &app->backlight, ps_now_ms());
+        {
+            int64_t step_now = ps_now_ms();
+            bool keep_awake = !app->bench && ((ps_print_state_is_active(app->model.snap.state) &&
+                                               !app->model.sleep_during_print) ||
+                                              app->model.ambient_mode == 0);
+            if (keep_awake) {
+                app->power.last_activity_ms = step_now;
+                if (app->power.state != PS_POWER_AWAKE) {
+                    ps_power_wake(&app->power, &app->backlight, step_now);
+                }
+            }
+            ps_app_config_tick(app, step_now);
+            ps_power_step(&app->power, &app->backlight, step_now);
+        }
         ps_app_display_power(app);
     }
     return PS_OK;

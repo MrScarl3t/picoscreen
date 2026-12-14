@@ -193,16 +193,30 @@ static void close_dialog(lv_event_t *e) {
 
 static void power_reboot(void *user_data) {
     (void)user_data;
-    (void)ps_ui_intent_submit(ps_intent_host_reboot());
+    ps_command_intent intent = ps_intent_host_reboot();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
 }
 
 static void power_shutdown(void *user_data) {
     (void)user_data;
-    (void)ps_ui_intent_submit(ps_intent_host_shutdown());
+    ps_command_intent intent = ps_intent_host_shutdown();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
+}
+
+static void firmware_confirmed(void *user_data) {
+    (void)user_data;
+    ps_command_intent intent = ps_intent_firmware_restart();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
 }
 
 static void firmware_restart(lv_event_t *e) {
-    (void)ps_ui_intent_submit(ps_intent_firmware_restart());
+    m3e_confirm_dialog(
+        ps_ui_layer(), "Restart firmware?",
+        "Firmware restart will reconnect the printer and interrupt current activity.",
+        "Restart firmware", "Cancel", firmware_confirmed, NULL);
     m3e_modal_close(lv_event_get_user_data(e));
 }
 
@@ -220,8 +234,12 @@ static void shutdown_confirm(lv_event_t *e) {
 
 void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)ctx;
-    lv_obj_t *dialog = m3e_modal_create(parent, "Power");
+    lv_obj_t *dialog = ps_modal_open(parent, "Power & Host Control");
+    if (!dialog)
+        return;
     lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_set_width(body, LV_PCT(100));
+    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
     const ps_ui_model *model = ps_ui_model_get();
     bool busy = model && ps_print_state_is_active(model->snap.state);
     if (busy) {
@@ -231,13 +249,13 @@ void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     lv_obj_t *column = ps_ui_col(body);
     lv_obj_set_width(column, LV_PCT(100));
-    lv_obj_t *fw = m3e_button_create(column, "Firmware restart", M3E_BUTTON_OUTLINED);
+    lv_obj_t *fw = m3e_button_create(column, "Firmware Restart", M3E_BUTTON_OUTLINED);
     lv_obj_set_width(fw, LV_PCT(100));
     lv_obj_add_event_cb(fw, firmware_restart, LV_EVENT_CLICKED, dialog);
-    lv_obj_t *reboot = m3e_button_create(column, "Reboot host", M3E_BUTTON_OUTLINED);
+    lv_obj_t *reboot = m3e_button_create(column, "Reboot Host", M3E_BUTTON_OUTLINED);
     lv_obj_set_width(reboot, LV_PCT(100));
     lv_obj_add_event_cb(reboot, reboot_confirm, LV_EVENT_CLICKED, dialog);
-    lv_obj_t *off = m3e_button_create(column, "Shutdown host", M3E_BUTTON_DANGER);
+    lv_obj_t *off = m3e_button_create(column, "Shutdown Host", M3E_BUTTON_DANGER);
     lv_obj_set_width(off, LV_PCT(100));
     lv_obj_add_event_cb(off, shutdown_confirm, LV_EVENT_CLICKED, dialog);
     if (busy) {
@@ -245,7 +263,8 @@ void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_add_state(reboot, LV_STATE_DISABLED);
         lv_obj_add_state(off, LV_STATE_DISABLED);
     }
-    lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_add_event_cb(m3e_button_create(footer, "Close", M3E_BUTTON_TEXT), close_dialog,
-                        LV_EVENT_CLICKED, dialog);
+    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    if (close)
+        lv_obj_add_event_cb(close, close_dialog, LV_EVENT_CLICKED, dialog);
+    ps_modal_finish(dialog);
 }

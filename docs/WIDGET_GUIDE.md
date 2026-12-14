@@ -57,8 +57,13 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   visibly disabled with a reason, never a fake-success toast.
 - Compose screens from the split modules (`ps_home_graph`, `ps_home_library`,
   `ps_print_files`/`ps_print_active`, `ps_console_tune`/`ps_console_calibrate`/
-  `ps_console_keyboard`, `ps_system_pages`, `ps_modals_actions`) to respect the
-  300-line rule instead of growing one screen file.
+  `ps_console_keyboard`, `ps_system_pages`, `ps_system_recovery`,
+  `ps_system_utility`, `ps_modals_actions`) to respect the 300-line rule
+  instead of growing one screen file.
+- System controls persist settings through `ps_ui_notify_setting()` (live
+  hardware/settings apply + debounced config save) and app-hosted commands
+  through `ps_ui_request_action()`; never touch config or printer files from a
+  screen. Event History renders the canonical bounded `ps_ui_events` ring.
 
 ## Public header contract (5 lines)
 

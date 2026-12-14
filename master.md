@@ -83,16 +83,16 @@ Make every UI setting actually apply to hardware and survive restarts.
 ## M12 — Full System Subpages & Navigation Parity (`P1` · `LIVE`)
 Bring the System hub and all subpages to full HTML reference coverage.
 
-- [ ] **M12.1 — Complete `Display & Theme` Subpage**
+- [x] **M12.1 — Complete `Display & Theme` Subpage**
   - **Controls:** Dark/Light toggle, all **6 HTML M3 Seed swatches** (`Blue #3B82F6`, `Red #EF4444`, `Emerald #10B981`, `Amber #F59E0B`, `Violet #8B5CF6`, `Cyan #06B6D4`), Font selector, Rotation (`0/90/180/270°`), Backlight slider (`10–100%`), Material Motion (`Full/Essential/Off` + speed), Always-on Display / Sleep mode (`Always awake` / `Black screen` / `Always-on info` + `sleep_during_print` + `ambient_brightness` + `ambient_pixel_shift`).
-- [ ] **M12.2 — Complete `Safety & UI` Subpage**
+- [x] **M12.2 — Complete `Safety & UI` Subpage**
   - **Controls:** Real E-STOP behavior (`Prompt` / `Safe` / `Hard` wired to `ps_intent_estop`), Touch Lock hold time (`2s` / `3s`), Fault Attention mode (`Off` / `Steady` / `3 pulses` / `Glow`), Log verbosity, Language selector, `Launch Setup Wizard` button, link to `Reliability & Recovery`.
-- [ ] **M12.3 — Add Missing Nested System Subpages**
+- [x] **M12.3 — Add Missing Nested System Subpages**
   - **Reliability & Recovery** (linked from `Safety & UI` + offline banner): Connection status, `Reconnect`, `Firmware Recovery`, `Auto-reconnect` toggle + retry delay, `Event History` (last 100 events + `Acknowledge all`).
   - **Maintenance** (linked from `Host Health`): Service interval progress bars (`Carbon filter`, `Nozzle inspection`, `Motion lubrication`) + `Mark serviced` confirmation.
   - **Backup & Restore** (linked from `About`): Export/restore/reset `picoscreen.cfg` preferences (with confirmation + pre-reset backup).
   - **Help & Guide** (header `[📖]` button): Structured setup/safety/recovery quick-guide cards linking to their respective settings pages (stop routing Help to About).
-- [ ] **M12.4 — Fix `Power` & `Printers` Safety**
+- [x] **M12.4 — Fix `Power` & `Printers` Safety**
   - Add confirmation dialog to `Firmware Restart` (currently unconfirmed); unify `Power` modal on `ps_modal_open()`.
 
 ---

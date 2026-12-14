@@ -8,6 +8,8 @@
 #ifndef M3E_MOTION_H
 #define M3E_MOTION_H
 
+#include <stdint.h>
+
 #include "lvgl.h"
 
 #ifdef __cplusplus
@@ -20,6 +22,9 @@ typedef enum { M3E_SPRING_SPATIAL = 0, M3E_SPRING_EFFECTS } m3e_spring_kind_t;
 
 void m3e_motion_set_mode(m3e_motion_mode_t mode);
 m3e_motion_mode_t m3e_motion_mode(void);
+/* Global speed multiplier percent (default 100, clamped 50..200). */
+void m3e_motion_set_speed(uint32_t percent);
+int32_t m3e_motion_get_speed(void);
 
 /* Spring solver as an lv_anim_path_cb_t, adjusted by the current motion mode. */
 lv_anim_path_cb_t m3e_motion_path(m3e_spring_kind_t spring);

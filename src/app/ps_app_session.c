@@ -40,6 +40,8 @@ ps_err_t ps_app_session_open(ps_app *app) {
         return PS_ERR_INVALID;
     }
     ps_session_set_control(&app->session, !app->options.read_only);
+    ps_session_set_auto_reconnect(
+        &app->session, ps_setting_get_bool(&app->options.settings, PS_SET_AUTO_RECONNECT));
     ps_session_start(&app->session, ps_now_ms());
     app->session_ready = true;
     ps_ui_intent_set_sink(session_sink, app);

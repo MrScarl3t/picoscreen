@@ -21,6 +21,7 @@
 #include "core/ps_time.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 
 #define PS_APP_TOUCH_BATCH 32
@@ -42,7 +43,32 @@ void ps_app_request_stop(void) {
     }
 }
 
-static void model_defaults(ps_app *app);
+static int32_t clamp_i32(int32_t value, int32_t low, int32_t high) {
+    if (value < low) {
+        return low;
+    }
+    if (value > high) {
+        return high;
+    }
+    return value;
+}
+
+static const char *const k_language_codes[] = {"en", "nl", "de", "fr", "es"};
+
+static int32_t language_index(const char *code) {
+    size_t index;
+    for (index = 0; index < sizeof(k_language_codes) / sizeof(k_language_codes[0]); index++) {
+        if (code != NULL && strcmp(code, k_language_codes[index]) == 0) {
+            return (int32_t)index;
+        }
+    }
+    return 0;
+}
+
+static const char *language_code(int32_t index) {
+    index = clamp_i32(index, 0, 4);
+    return k_language_codes[index];
+}
 
 static void mark_config_dirty(ps_app *app) {
     if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
@@ -50,6 +76,127 @@ static void mark_config_dirty(ps_app *app) {
     }
     app->config_dirty = true;
     app->config_save_due_ms = ps_now_ms() + PS_APP_CONFIG_SAVE_DEBOUNCE_MS;
+}
+
+static bool save_config_now(ps_app *app) {
+    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+        app->config_save_due_ms = 0;
+        return true;
+    }
+    mark_config_dirty(app);
+    return false;
+}
+
+static bool backup_path(const char *config_path, const char *suffix, char *out, size_t cap) {
+    int written;
+    if (config_path == NULL || config_path[0] == '\0') {
+        return false;
+    }
+    written = snprintf(out, cap, "%s%s", config_path, suffix);
+    return written >= 0 && (size_t)written < cap && (size_t)written < 192u;
+}
+
+static int read_text_file(const char *path, char *buffer, size_t capacity, size_t *length) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    size_t used = 0;
+    char extra;
+    ssize_t got;
+    if (fd < 0) {
+        return -1;
+    }
+    while (used < capacity) {
+        got = read(fd, buffer + used, capacity - used);
+        if (got < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            (void)close(fd);
+            return -1;
+        }
+        if (got == 0) {
+            (void)close(fd);
+            *length = used;
+            return 0;
+        }
+        used += (size_t)got;
+    }
+    while ((got = read(fd, &extra, 1)) < 0 && errno == EINTR) {
+    }
+    (void)close(fd);
+    if (got > 0) {
+        return -2;
+    }
+    if (got < 0) {
+        return -1;
+    }
+    *length = used;
+    return 0;
+}
+
+static void model_apply_settings(ps_app *app) {
+    const ps_settings *settings = &app->options.settings;
+    int32_t theme = ps_setting_get_int(settings, PS_SET_THEME_MODE);
+    app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+    app->model.seed = ps_setting_get_color(settings, PS_SET_SEED_COLOR);
+    app->model.rotation = app->options.rotation;
+    app->model.backlight = ps_setting_get_int(settings, PS_SET_BACKLIGHT);
+    app->model.auto_sleep = ps_setting_get_int(settings, PS_SET_AUTO_SLEEP);
+    app->model.motion_level = ps_setting_get_int(settings, PS_SET_MOTION_LEVEL);
+    app->model.font = ps_setting_get_int(settings, PS_SET_FONT);
+    app->model.motion_speed = ps_setting_get_int(settings, PS_SET_MOTION_SPEED);
+    app->model.sleep_during_print = ps_setting_get_bool(settings, PS_SET_SLEEP_DURING_PRINT);
+    app->model.ambient_mode = ps_setting_get_int(settings, PS_SET_AMBIENT_MODE);
+    app->model.ambient_brightness = ps_setting_get_int(settings, PS_SET_AMBIENT_BRIGHTNESS);
+    app->model.ambient_content = ps_setting_get_int(settings, PS_SET_AMBIENT_CONTENT);
+    app->model.ambient_pixel_shift = ps_setting_get_bool(settings, PS_SET_AMBIENT_PIXEL_SHIFT);
+    app->model.estop_mode = ps_setting_get_int(settings, PS_SET_ESTOP_MODE);
+    app->model.touch_lock_hold_ms = ps_setting_get_int(settings, PS_SET_TOUCH_LOCK_HOLD_MS);
+    app->model.fault_attention = ps_setting_get_int(settings, PS_SET_FAULT_ATTENTION);
+    app->model.log_level = ps_setting_get_int(settings, PS_SET_LOG_LEVEL);
+    app->model.language = language_index(ps_setting_get_string(settings, PS_SET_LANGUAGE));
+    app->model.auto_reconnect = ps_setting_get_bool(settings, PS_SET_AUTO_RECONNECT);
+    app->model.network_timeout = ps_setting_get_int(settings, PS_SET_NETWORK_TIMEOUT);
+    app->model.maint_carbon_h = ps_setting_get_int(settings, PS_SET_MAINT_CARBON_H);
+    app->model.maint_nozzle_h = ps_setting_get_int(settings, PS_SET_MAINT_NOZZLE_H);
+    app->model.maint_lube_h = ps_setting_get_int(settings, PS_SET_MAINT_LUBE_H);
+}
+
+static void model_apply_identity(ps_app *app) {
+    model_apply_settings(app);
+    app->model.link_state = PS_LINK_DISCONNECTED;
+    app->model.active_screen = 0;
+}
+
+static void model_defaults(ps_app *app) {
+    memset(&app->model, 0, sizeof(app->model));
+    model_apply_identity(app);
+}
+
+static void apply_settings_effects(ps_app *app) {
+    int32_t rotation = ps_setting_get_int(&app->options.settings, PS_SET_DISPLAY_ROTATE);
+    if (rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270) {
+        app->options.rotation = rotation;
+    }
+    model_apply_settings(app);
+    (void)ps_backlight_set(&app->backlight, app->model.backlight);
+    if (ps_fbdev_set_rotation(&app->fb, app->model.rotation) && app->display != NULL) {
+        lv_display_set_resolution(app->display, app->fb.width, app->fb.height);
+    }
+    if (app->touch_ready) {
+        (void)ps_evdev_set_rotation(&app->touch, app->model.rotation);
+        ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+    }
+    ps_power_set_auto_sleep(&app->power, app->model.auto_sleep);
+    app->power.dim_percent =
+        clamp_i32(ps_setting_get_int(&app->options.settings, PS_SET_DIM_LEVEL), 0, 100);
+    if (app->session_ready) {
+        ps_session_set_auto_reconnect(&app->session, app->model.auto_reconnect);
+    }
+    app->ui_refresh_pending = true;
 }
 
 static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
@@ -67,6 +214,83 @@ static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     mark_config_dirty(app);
 }
 
+static bool config_export(ps_app *app) {
+    char path[256];
+    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
+        return false;
+    }
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    app->config_dirty = false;
+    app->config_save_due_ms = 0;
+    return ps_cfg_save(path, &app->options.settings) == PS_OK;
+}
+
+static bool config_import(ps_app *app) {
+    static char text[PS_CFG_MAX_BYTES];
+    char path[256];
+    char previous[256];
+    size_t length = 0;
+    ps_settings imported;
+    ps_cfg_error error;
+    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
+        return false;
+    }
+    if (read_text_file(path, text, sizeof(text), &length) != 0 || length == 0 ||
+        length > PS_CFG_MAX_BYTES) {
+        return false;
+    }
+    if (ps_cfg_parse(text, length, &imported, &error) != PS_OK) {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".pre-restore", previous, sizeof(previous))) {
+        return false;
+    }
+    if (ps_cfg_save(previous, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    app->options.settings = imported;
+    apply_settings_effects(app);
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+        app->config_save_due_ms = 0;
+    } else {
+        mark_config_dirty(app);
+    }
+    ps_ui_set_model(&app->model);
+    return true;
+}
+
+static bool config_reset(ps_app *app) {
+    char path[256];
+    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".pre-reset", path, sizeof(path))) {
+        return false;
+    }
+    if (ps_cfg_save(path, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    ps_settings_defaults(&app->options.settings);
+    apply_settings_effects(app);
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+        app->config_save_due_ms = 0;
+    } else {
+        mark_config_dirty(app);
+    }
+    ps_ui_set_model(&app->model);
+    return true;
+}
+
 static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) {
     ps_app *app = (ps_app *)user;
     if (app == NULL) {
@@ -74,7 +298,7 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
     }
     switch (kind) {
     case PS_UI_SETTING_BACKLIGHT: {
-        int32_t level = value < 0 ? 0 : (value > 100 ? 100 : value);
+        int32_t level = clamp_i32(value, 0, 100);
         if (ps_setting_set_int(&app->options.settings, PS_SET_BACKLIGHT, level) != PS_OK) {
             return;
         }
@@ -104,7 +328,7 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         break;
     }
     case PS_UI_SETTING_AUTO_SLEEP: {
-        int32_t seconds = value < 0 ? 0 : (value > 3600 ? 3600 : value);
+        int32_t seconds = clamp_i32(value, 0, 3600);
         if (ps_setting_set_int(&app->options.settings, PS_SET_AUTO_SLEEP, seconds) != PS_OK) {
             return;
         }
@@ -114,7 +338,7 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         break;
     }
     case PS_UI_SETTING_MOTION_LEVEL: {
-        int32_t level = value < 0 ? 0 : (value > 2 ? 2 : value);
+        int32_t level = clamp_i32(value, 0, 2);
         if (ps_setting_set_int(&app->options.settings, PS_SET_MOTION_LEVEL, level) != PS_OK) {
             return;
         }
@@ -122,13 +346,273 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         mark_config_dirty(app);
         break;
     }
+    case PS_UI_SETTING_FONT: {
+        int32_t font = clamp_i32(value, 0, 4);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_FONT, font) != PS_OK) {
+            return;
+        }
+        app->model.font = font;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_MOTION_SPEED: {
+        int32_t speed = clamp_i32(value, 50, 200);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_MOTION_SPEED, speed) != PS_OK) {
+            return;
+        }
+        app->model.motion_speed = speed;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_SLEEP_DURING_PRINT: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_SLEEP_DURING_PRINT, enabled) !=
+            PS_OK) {
+            return;
+        }
+        app->model.sleep_during_print = enabled;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AMBIENT_MODE: {
+        int32_t mode = clamp_i32(value, 0, 2);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_AMBIENT_MODE, mode) != PS_OK) {
+            return;
+        }
+        app->model.ambient_mode = mode;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AMBIENT_BRIGHTNESS: {
+        int32_t brightness = clamp_i32(value, 10, 100);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_AMBIENT_BRIGHTNESS, brightness) !=
+            PS_OK) {
+            return;
+        }
+        app->model.ambient_brightness = brightness;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AMBIENT_CONTENT: {
+        int32_t content = clamp_i32(value, 0, 1);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_AMBIENT_CONTENT, content) != PS_OK) {
+            return;
+        }
+        app->model.ambient_content = content;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AMBIENT_PIXEL_SHIFT: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_AMBIENT_PIXEL_SHIFT, enabled) !=
+            PS_OK) {
+            return;
+        }
+        app->model.ambient_pixel_shift = enabled;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_ESTOP_MODE: {
+        int32_t mode = clamp_i32(value, 0, 2);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_ESTOP_MODE, mode) != PS_OK) {
+            return;
+        }
+        app->model.estop_mode = mode;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_TOUCH_LOCK_HOLD: {
+        int32_t hold = clamp_i32(value, 100, 5000);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_TOUCH_LOCK_HOLD_MS, hold) != PS_OK) {
+            return;
+        }
+        app->model.touch_lock_hold_ms = hold;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_FAULT_ATTENTION: {
+        int32_t mode = clamp_i32(value, 0, 3);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_FAULT_ATTENTION, mode) != PS_OK) {
+            return;
+        }
+        app->model.fault_attention = mode;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_LOG_LEVEL: {
+        int32_t level = clamp_i32(value, 0, 4);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_LOG_LEVEL, level) != PS_OK) {
+            return;
+        }
+        app->model.log_level = level;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_LANGUAGE: {
+        int32_t index = clamp_i32(value, 0, 4);
+        if (ps_setting_set_string(&app->options.settings, PS_SET_LANGUAGE, language_code(index)) !=
+            PS_OK) {
+            return;
+        }
+        app->model.language = index;
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_AUTO_RECONNECT: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_AUTO_RECONNECT, enabled) != PS_OK) {
+            return;
+        }
+        app->model.auto_reconnect = enabled;
+        if (app->session_ready) {
+            ps_session_set_auto_reconnect(&app->session, enabled);
+        }
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_RETRY_DELAY: {
+        int32_t seconds = clamp_i32(value, 1, 120);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_NETWORK_TIMEOUT, seconds) != PS_OK) {
+            return;
+        }
+        app->model.network_timeout = seconds;
+        if (app->session_ready) {
+            app->session.timeouts.total_ms = (uint32_t)seconds * 1000u;
+        }
+        mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_RECONNECT: {
+        if (!app->session_ready || !app->session.started) {
+            break;
+        }
+        ps_ui_events_record("Reconnect requested", "Retrying Moonraker connection");
+        ps_session_reconnect(&app->session, ps_now_ms());
+        app->model.link_state = PS_LINK_DISCONNECTED;
+        app->model.link_stale = false;
+        app->link_seen = PS_LINK_DISCONNECTED;
+        app->stale_seen = false;
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_MARK_SERVICED: {
+        int32_t which = clamp_i32(value, 0, 2);
+        ps_setting_id id;
+        const char *detail;
+        int32_t *field;
+        if (which == 0) {
+            id = PS_SET_MAINT_CARBON_H;
+            detail = "Carbon filter serviced";
+            field = &app->model.maint_carbon_h;
+        } else if (which == 1) {
+            id = PS_SET_MAINT_NOZZLE_H;
+            detail = "Nozzle inspection serviced";
+            field = &app->model.maint_nozzle_h;
+        } else {
+            id = PS_SET_MAINT_LUBE_H;
+            detail = "Motion lubrication serviced";
+            field = &app->model.maint_lube_h;
+        }
+        (void)ps_setting_set_int(&app->options.settings, id, 0);
+        *field = 0;
+        ps_ui_events_record("Maintenance", detail);
+        (void)save_config_now(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_ACK_EVENTS:
+        ps_ui_events_acknowledge_all();
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_SETTING_EXPORT_CONFIG:
+        if (config_export(app)) {
+            ps_ui_events_record("Preferences exported", "Settings export saved");
+        } else {
+            ps_ui_events_record("Export failed", "Settings export could not be saved");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_SETTING_RESTORE_CONFIG:
+        if (config_import(app)) {
+            ps_ui_events_record("Preferences restored", "Settings restored from export");
+        } else {
+            ps_ui_events_record("Restore failed", "Export file missing or invalid");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_SETTING_RESET_CONFIG:
+        if (config_reset(app)) {
+            ps_ui_events_record("Preferences reset", "UI preferences restored to defaults");
+        } else {
+            ps_ui_events_record("Reset failed", "Settings backup could not be saved");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    default:
+        break;
+    }
+}
+
+static void action_requested(ps_ui_action action, int32_t arg, void *user) {
+    ps_app *app = (ps_app *)user;
+    (void)arg;
+    if (app == NULL) {
+        return;
+    }
+    switch (action) {
+    case PS_UI_ACTION_RECONNECT:
+        if (app->session_ready && app->session.started) {
+            ps_ui_events_record("Reconnect requested", "Retrying Moonraker connection");
+            ps_session_reconnect(&app->session, ps_now_ms());
+            app->model.link_state = PS_LINK_DISCONNECTED;
+            app->model.link_stale = false;
+            app->link_seen = PS_LINK_DISCONNECTED;
+            app->stale_seen = false;
+            app->ui_refresh_pending = true;
+        }
+        break;
+    case PS_UI_ACTION_EXPORT_SETTINGS:
+        if (config_export(app)) {
+            ps_ui_events_record("Preferences exported", "Settings export saved");
+        } else {
+            ps_ui_events_record("Export failed", "Settings export could not be saved");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_ACTION_IMPORT_SETTINGS:
+        if (config_import(app)) {
+            ps_ui_events_record("Preferences restored", "Settings restored from export");
+        } else {
+            ps_ui_events_record("Restore failed", "Export file missing or invalid");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_ACTION_RESET_SETTINGS:
+        if (config_reset(app)) {
+            ps_ui_events_record("Preferences reset", "UI preferences restored to defaults");
+        } else {
+            ps_ui_events_record("Reset failed", "Settings backup could not be saved");
+        }
+        app->ui_refresh_pending = true;
+        break;
+    case PS_UI_ACTION_OPEN_SETUP_WIZARD:
+        ps_ui_toast_show("Setup wizard will be available in the next milestone.", 2500, false);
+        break;
     default:
         break;
     }
 }
 
 void ps_app_config_tick(ps_app *app, int64_t now) {
-    if (app == NULL || !app->config_dirty || app->bench || app->options.config_path[0] == '\0') {
+    if (app == NULL) {
+        return;
+    }
+    if (app->ui_refresh_pending) {
+        app->ui_refresh_pending = false;
+        ps_ui_set_model(&app->model);
+        ps_ui_refresh_screen();
+    }
+    if (!app->config_dirty || app->bench || app->options.config_path[0] == '\0') {
         return;
     }
     if (now < app->config_save_due_ms) {
@@ -139,23 +623,6 @@ void ps_app_config_tick(ps_app *app, int64_t now) {
     } else {
         app->config_save_due_ms = now + 2000;
     }
-}
-
-static void model_apply_identity(ps_app *app) {
-    int32_t theme = ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE);
-    app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
-    app->model.seed = ps_setting_get_color(&app->options.settings, PS_SET_SEED_COLOR);
-    app->model.rotation = app->options.rotation;
-    app->model.backlight = ps_setting_get_int(&app->options.settings, PS_SET_BACKLIGHT);
-    app->model.auto_sleep = ps_setting_get_int(&app->options.settings, PS_SET_AUTO_SLEEP);
-    app->model.motion_level = ps_setting_get_int(&app->options.settings, PS_SET_MOTION_LEVEL);
-    app->model.link_state = PS_LINK_DISCONNECTED;
-    app->model.active_screen = 0;
-}
-
-static void model_defaults(ps_app *app) {
-    memset(&app->model, 0, sizeof(app->model));
-    model_apply_identity(app);
 }
 
 static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
@@ -336,6 +803,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_init();
     ps_ui_set_theme_observer(theme_changed, app);
     ps_ui_set_setting_observer(setting_changed, app);
+    ps_ui_set_action_observer(action_requested, app);
     ps_ui_build(lv_screen_active(), &app->model);
     lv_refr_now(app->display);
     ps_app_display_power(app);

@@ -1,7 +1,7 @@
 /*
  * Purpose: Interactive System subpages (printers, safety, MMU, health) plus the page dispatch.
- * Ownership: Appends content to the caller's subpage container; settings notify the app.
- * Threading: Single UI thread only; local UI state is file-static.
+ * Ownership: Appends content to caller's container; settings notify the app.
+ * Threading: Single UI thread only; settings state lives in model/ps_ui.
  * Lifetime: All widgets are LVGL-owned by the subpage container.
  * Related: ui/screens/ps_system.c, ps_system_display.c, ps_system_pages_info.c
  */
@@ -14,42 +14,71 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
-
-/* Safety preferences; auto-sleep notifies the app for persistence and hardware. */
-static int32_t s_estop_mode;
-static int32_t s_auto_sleep = -1;
-static const int32_t s_sleep_seconds[] = {0, 300, 600, 1800};
-
-static int32_t sleep_index(int32_t seconds) {
-    for (int32_t i = 0; i < 4; i++) {
-        if (s_sleep_seconds[i] == seconds)
-            return i;
-    }
-    return 2;
-}
-
 static void refresh_async(void *unused) {
     (void)unused;
     ps_ui_refresh_screen();
 }
-
 static void estop_selected(lv_event_t *e) {
-    s_estop_mode = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 2)
+        index = 0;
+    ps_ui_notify_setting(PS_UI_SETTING_ESTOP_MODE, index);
     lv_async_call(refresh_async, NULL);
 }
-
-static void sleep_selected(lv_event_t *e) {
+static void touch_lock_selected(lv_event_t *e) {
+    static const int32_t holds[] = {2000, 3000};
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    int32_t value = holds[index == 1 ? 1 : 0];
+    ps_ui_notify_setting(PS_UI_SETTING_TOUCH_LOCK_HOLD_MS, value);
+    lv_async_call(refresh_async, NULL);
+}
+static void fault_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index > 3)
-        index = 2;
-    s_auto_sleep = s_sleep_seconds[index];
-    ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, s_auto_sleep);
+        index = 1;
+    ps_ui_notify_setting(PS_UI_SETTING_FAULT_ATTENTION, index);
     lv_async_call(refresh_async, NULL);
 }
-
+static void log_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 4)
+        index = 2;
+    ps_ui_notify_setting(PS_UI_SETTING_LOG_LEVEL, index);
+    lv_async_call(refresh_async, NULL);
+}
+static void language_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 4)
+        index = 0;
+    ps_ui_notify_setting(PS_UI_SETTING_LANGUAGE, index);
+    lv_async_call(refresh_async, NULL);
+}
+static void sleep_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, ps_sys_sleep_seconds(index));
+    lv_async_call(refresh_async, NULL);
+}
 static void intent_pressed(lv_event_t *e) {
     ps_command_intent intent = ps_intent_make((ps_intent_kind)(intptr_t)lv_event_get_user_data(e));
     (void)ps_ui_intent_submit(intent);
+}
+static void wizard_pressed(lv_event_t *e) {
+    (void)e;
+    if (!ps_ui_request_action(PS_UI_ACTION_OPEN_SETUP_WIZARD, 0))
+        ps_ui_toast_show("Setup wizard will be available in the next milestone.", 2500, false);
+}
+static void section_pressed(lv_event_t *e) {
+    ps_system_section section = (ps_system_section)(intptr_t)lv_event_get_user_data(e);
+    ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), section);
+}
+
+static lv_obj_t *segment_row(lv_obj_t *body, const char *title, const char *const *labels,
+                             uint32_t count, uint32_t active, lv_event_cb_t cb) {
+    lv_obj_t *label = ps_ui_label(body, title, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(label, &lv_font_montserrat_12);
+    lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
+    lv_obj_set_width(seg, LV_PCT(100));
+    return seg;
 }
 
 static const char *link_name(const ps_ui_model *m) {
@@ -64,7 +93,6 @@ static const char *link_name(const ps_ui_model *m) {
         return "Offline";
     }
 }
-
 static void printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     char text[32];
@@ -79,28 +107,53 @@ static void printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                   (void *)(intptr_t)PS_INTENT_FIRMWARE_RESTART, M3E_BUTTON_OUTLINED);
     ps_sys_note(card.body, "Host changes load from picoscreen.cfg at boot.");
 }
-
 static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    if (s_auto_sleep < 0) {
-        int32_t index = sleep_index(ctx->model->auto_sleep);
-        s_auto_sleep = s_sleep_seconds[index];
-    }
+    const ps_ui_model *m = ctx->model;
+    int32_t estop_mode = (m->estop_mode >= 0 && m->estop_mode <= 2) ? m->estop_mode : 0;
+
     ps_card_parts card = ps_sys_card(parent);
-    lv_obj_t *heading =
-        ps_ui_label(card.body, "E-Stop mode", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(heading, &lv_font_montserrat_12);
-    static const char *const modes[] = {"Hold", "Tap"};
-    lv_obj_t *mode = ps_ui_segment(card.body, modes, 2, (uint32_t)s_estop_mode, estop_selected);
-    lv_obj_set_width(mode, LV_PCT(100));
+    static const char *const estop_modes[] = {"Prompt", "Safe", "Hard"};
+    (void)segment_row(card.body, "E-Stop behavior", estop_modes, 3, (uint32_t)estop_mode,
+                      estop_selected);
+    ps_sys_note(card.body, "Prompt confirms first; Safe pauses and cools down; Hard disables "
+                           "instantly.");
+
+    int32_t hold = m->touch_lock_hold_ms == 3000 ? 1 : 0;
+    static const char *const hold_modes[] = {"2s", "3s"};
+    (void)segment_row(card.body, "Touch lock hold time", hold_modes, 2, (uint32_t)hold,
+                      touch_lock_selected);
+
+    int32_t fault = (m->fault_attention >= 0 && m->fault_attention <= 3) ? m->fault_attention : 1;
+    static const char *const fault_modes[] = {"Off", "Steady", "3 pulses", "Glow"};
+    (void)segment_row(card.body, "Fault attention", fault_modes, 4, (uint32_t)fault,
+                      fault_selected);
+
+    int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
+    static const char *const log_modes[] = {"TRACE", "DEBUG", "INFO", "WARN", "ERROR"};
+    (void)segment_row(card.body, "Log verbosity", log_modes, 5, (uint32_t)log_level, log_selected);
+    if (log_level <= 1) {
+        lv_obj_t *note =
+            ps_ui_caption(card.body, "TRACE/DEBUG is verbose; enable only while troubleshooting.",
+                          M3E_ROLE_WARNING);
+        lv_obj_set_width(note, LV_PCT(100));
+        lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+        ps_ui_text_font(note, &lv_font_montserrat_10);
+    } else {
+        ps_sys_note(card.body, "WARN/ERROR keep logs small; INFO is recommended daily.");
+    }
+
+    int32_t language = (m->language >= 0 && m->language <= 4) ? m->language : 0;
+    static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
+    (void)segment_row(card.body, "Language", langs, 5, (uint32_t)language, language_selected);
+
+    ps_sys_action(card.body, "Launch Setup Wizard", wizard_pressed, NULL, M3E_BUTTON_OUTLINED);
+    ps_sys_action(card.body, "Reliability & Recovery", section_pressed,
+                  (void *)(intptr_t)PS_SYS_RELIABILITY, M3E_BUTTON_OUTLINED);
 
     ps_card_parts sleep_card = ps_sys_card(parent);
-    lv_obj_t *sleep_heading =
-        ps_ui_label(sleep_card.body, "Auto-sleep", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(sleep_heading, &lv_font_montserrat_12);
     static const char *const delays[] = {"Never", "5m", "10m", "30m"};
-    uint32_t sleep_active = (uint32_t)sleep_index(s_auto_sleep);
-    lv_obj_t *sleep = ps_ui_segment(sleep_card.body, delays, 4, sleep_active, sleep_selected);
-    lv_obj_set_width(sleep, LV_PCT(100));
+    uint32_t sleep_active = (uint32_t)ps_sys_sleep_index(m->auto_sleep);
+    (void)segment_row(sleep_card.body, "Auto-sleep", delays, 4, sleep_active, sleep_selected);
     ps_sys_note(sleep_card.body, "Applies immediately and saves to picoscreen.cfg.");
 }
 
@@ -153,6 +206,8 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Host temp", text);
     snprintf(text, sizeof(text), "%u", (unsigned)m->caps.object_count);
     ps_sys_info(card.body, "Objects", text);
+    ps_sys_action(card.body, "Maintenance", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
+                  M3E_BUTTON_OUTLINED);
 }
 
 const char *ps_system_section_title(ps_system_section section) {
@@ -160,19 +215,27 @@ const char *ps_system_section_title(ps_system_section section) {
     case PS_SYS_PRINTERS:
         return "Printers";
     case PS_SYS_NETWORK:
-        return "Network";
+        return "Network, IP & Custom DNS";
     case PS_SYS_DISPLAY:
         return "Display & Theme";
     case PS_SYS_SAFETY:
-        return "Safety & UI";
+        return "Safety & UI Behavior";
     case PS_SYS_MMU:
-        return "AFC / MMU";
+        return "AFC / MMU Settings";
     case PS_SYS_HEALTH:
-        return "Host Health";
+        return "Host SBC Health";
+    case PS_SYS_RELIABILITY:
+        return "Reliability & recovery";
+    case PS_SYS_MAINTENANCE:
+        return "Maintenance";
+    case PS_SYS_BACKUP:
+        return "Backup & restore";
+    case PS_SYS_GUIDE:
+        return "Help & setup guide";
     case PS_SYS_UPDATES:
-        return "Updates";
+        return "Software Updates";
     case PS_SYS_ABOUT:
-        return "About";
+        return "About PicoScreen";
     default:
         return "System Settings";
     }
@@ -199,6 +262,18 @@ void ps_system_build_page(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_system_sect
         break;
     case PS_SYS_HEALTH:
         health_page(parent, ctx);
+        break;
+    case PS_SYS_RELIABILITY:
+        ps_system_build_recovery_page(parent, ctx);
+        break;
+    case PS_SYS_MAINTENANCE:
+        ps_system_build_maintenance_page(parent, ctx);
+        break;
+    case PS_SYS_BACKUP:
+        ps_system_build_backup_page(parent, ctx);
+        break;
+    case PS_SYS_GUIDE:
+        ps_system_build_guide_page(parent, ctx);
         break;
     case PS_SYS_UPDATES:
         ps_system_build_updates_page(parent, ctx);

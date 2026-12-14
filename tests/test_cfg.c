@@ -119,8 +119,15 @@ static void test_roundtrip(void) {
     PS_CHECK(ps_setting_set_int(&first, PS_SET_THEME_MODE, 1) == PS_OK);
     PS_CHECK(ps_setting_set_bool(&first, PS_SET_TOUCH_BEEP, true) == PS_OK);
     PS_CHECK(ps_setting_set_string(&first, PS_SET_LANGUAGE, "nl") == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_FONT, 3) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_ESTOP_MODE, 2) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_FAULT_ATTENTION, 3) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_AMBIENT_MODE, 0) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_NETWORK_TIMEOUT, 12) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_LOG_LEVEL, 3) == PS_OK);
     PS_CHECK(ps_module_set(&first, PS_MODULE_CAMERA, true) == PS_OK);
     PS_CHECK(ps_cfg_write(&first, output, sizeof(output), &first_length) == PS_OK);
+    PS_CHECK(strstr(output, "font: 3") != NULL);
     PS_CHECK(ps_cfg_parse(output, first_length, &second, &error) == PS_OK);
     PS_CHECK(ps_cfg_write(&second, again, sizeof(again), &second_length) == PS_OK);
     PS_CHECK(first_length == second_length);
@@ -222,6 +229,128 @@ static void test_invalid(void) {
     expect_invalid("[ui]\nlanguage: bad\rvalue\n", "language");
 }
 
+static void test_new_settings_defaults(void) {
+    ps_settings settings;
+    char why[96];
+    ps_settings_defaults(&settings);
+    PS_CHECK(ps_settings_validate(&settings, why, sizeof(why)) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FONT) == 0);
+    {
+        char output[8192];
+        size_t output_length = 0;
+        PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+        PS_CHECK(strstr(output, "font: 0\n") != NULL);
+    }
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_ESTOP_MODE) == 0);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 1);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_TOUCH_LOCK_HOLD_MS) == 2000);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 1);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_BRIGHTNESS) == 25);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 0);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_AMBIENT_PIXEL_SHIFT));
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_LOG_LEVEL) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MAINT_CARBON_H) == 148);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MAINT_NOZZLE_H) == 84);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MAINT_LUBE_H) == 240);
+    PS_CHECK(ps_setting_find("maintenance", "carbon_filter_hours") == PS_SET_MAINT_CARBON_H);
+    PS_CHECK(ps_setting_find("theme", "font") == PS_SET_FONT);
+}
+
+static void test_new_setting_aliases(void) {
+    const char *named = "[theme]\nfont: condensed\n"
+                        "[ui]\nestop_mode: safe\nfault_attention: pulses\n"
+                        "[display]\nambient_mode: aod\nambient_brightness: 40\n"
+                        "ambient_content: minimal\n";
+    const char *legacy_false_true = "[display]\nambient_mode: false\nambient_content: true\n";
+    const char *legacy_true_false = "[display]\nambient_mode: true\nambient_content: false\n";
+    const char *legacy_on_off = "[display]\nambient_mode: off\nambient_content: on\n";
+    const char *numeric = "[theme]\nfont: 3\n[ui]\nestop_mode: 2\nfault_attention: 3\n"
+                          "[display]\nambient_mode: 0\nambient_content: 0\n";
+    ps_settings settings;
+    ps_cfg_error error;
+    PS_CHECK(ps_cfg_parse(named, strlen(named), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FONT) == 4);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_ESTOP_MODE) == 1);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_BRIGHTNESS) == 40);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 1);
+    PS_CHECK(ps_cfg_parse(legacy_false_true, strlen(legacy_false_true), &settings, &error) ==
+             PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 1);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 1);
+    PS_CHECK(ps_cfg_parse(legacy_true_false, strlen(legacy_true_false), &settings, &error) ==
+             PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 0);
+    PS_CHECK(ps_cfg_parse(legacy_on_off, strlen(legacy_on_off), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 1);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 1);
+    PS_CHECK(ps_cfg_parse(numeric, strlen(numeric), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FONT) == 3);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_ESTOP_MODE) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 3);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 0);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_CONTENT) == 0);
+    PS_CHECK(ps_setting_find("maintenance", "carbon_filter_hours") == PS_SET_MAINT_CARBON_H);
+}
+
+static void test_text_value_mapping(void) {
+    const char *values = "[theme]\nfont: mono\n"
+                         "[ui]\nestop_mode: hard\nfault_attention: glow\nlog_level: warn\n"
+                         "[display]\nambient_mode: always_awake\n";
+    const char *pulses = "[ui]\nfault_attention: 3pulses\n[display]\nambient_mode: always_on\n";
+    const char *underscore = "[ui]\nfault_attention: 3_pulses\n[display]\nambient_mode: info\n";
+    const char *awake = "[display]\nambient_mode: awake\n";
+    const char *black = "[display]\nambient_mode: black\n";
+    const char *aod = "[display]\nambient_mode: aod\n";
+    ps_settings settings;
+    ps_cfg_error error;
+    PS_CHECK(ps_cfg_parse(values, strlen(values), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FONT) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_ESTOP_MODE) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 3);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_LOG_LEVEL) == 3);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 0);
+    PS_CHECK(ps_cfg_parse(pulses, strlen(pulses), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 2);
+    PS_CHECK(ps_cfg_parse(underscore, strlen(underscore), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_FAULT_ATTENTION) == 2);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 2);
+    PS_CHECK(ps_cfg_parse(awake, strlen(awake), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 0);
+    PS_CHECK(ps_cfg_parse(black, strlen(black), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 1);
+    PS_CHECK(ps_cfg_parse(aod, strlen(aod), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_AMBIENT_MODE) == 2);
+}
+
+static void test_maintenance_roundtrip(void) {
+    const char *text = "[maintenance]\n"
+                       "carbon_filter_hours: 12\n"
+                       "nozzle_inspection_hours: 34\n"
+                       "motion_lubrication_hours: 56\n";
+    ps_settings first;
+    ps_settings second;
+    ps_cfg_error error;
+    char output[8192];
+    size_t output_length = 0;
+    PS_CHECK(ps_cfg_parse(text, strlen(text), &first, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&first, PS_SET_MAINT_CARBON_H) == 12);
+    PS_CHECK(ps_setting_get_int(&first, PS_SET_MAINT_NOZZLE_H) == 34);
+    PS_CHECK(ps_setting_get_int(&first, PS_SET_MAINT_LUBE_H) == 56);
+    PS_CHECK(ps_cfg_write(&first, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(strstr(output, "[maintenance]") != NULL);
+    PS_CHECK(strstr(output, "carbon_filter_hours: 12") != NULL);
+    PS_CHECK(strstr(output, "nozzle_inspection_hours: 34") != NULL);
+    PS_CHECK(strstr(output, "motion_lubrication_hours: 56") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &second, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&second, PS_SET_MAINT_CARBON_H) == 12);
+    PS_CHECK(ps_setting_get_int(&second, PS_SET_MAINT_NOZZLE_H) == 34);
+    PS_CHECK(ps_setting_get_int(&second, PS_SET_MAINT_LUBE_H) == 56);
+}
+
 int main(void) {
     test_registry();
     test_defaults();
@@ -231,5 +360,9 @@ int main(void) {
     test_invalid_reason();
     test_save();
     test_invalid();
+    test_new_settings_defaults();
+    test_new_setting_aliases();
+    test_text_value_mapping();
+    test_maintenance_roundtrip();
     return ps_test_report("cfg");
 }

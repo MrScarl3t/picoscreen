@@ -5,12 +5,18 @@
 [theme]
 theme_mode: 0
 motion_level: 2
+motion_speed: 100
+font: geometric
 seed_color: #3B82F6
 
 [ui]
 display_rotate: 0
 animations: true
 language: en
+log_level: info
+estop_mode: prompt
+fault_attention: steady
+touch_lock_hold_ms: 2000
 
 [connection]
 moonraker_url: http://127.0.0.1:7125
@@ -21,6 +27,11 @@ auto_reconnect: true
 backlight: 100
 auto_sleep: 600
 dim_level: 40
+sleep_during_print: false
+ambient_mode: black
+ambient_brightness: 25
+ambient_content: full
+ambient_pixel_shift: true
 
 [features]
 thumbnails: false
@@ -32,3 +43,8 @@ mesh: true
 input_shaper: true
 job_queue: true
 history: true
+
+[maintenance]
+carbon_filter_hours: 148
+nozzle_inspection_hours: 84
+motion_lubrication_hours: 240

@@ -96,6 +96,7 @@ typedef struct ps_app {
     bool bench;
     bool config_dirty;
     int64_t config_save_due_ms;
+    bool ui_refresh_pending;
 } ps_app;
 
 /* Creates LVGL, the partial RGB565 draw buffer, and the fbdev flush path. */

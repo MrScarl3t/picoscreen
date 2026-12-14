@@ -52,7 +52,14 @@ ps_err_t ps_session_fail(ps_session *session, ps_err_t cause, const char *messag
     } else {
         session->status.error[0] = '\0';
     }
-    schedule_backoff(session, now);
+    if (session->auto_reconnect) {
+        schedule_backoff(session, now);
+    } else {
+        session->backoff_ms = PS_SESSION_BACKOFF_MIN_MS;
+        session->status.backoff_ms = 0;
+        session->next_action_ms = INT64_MAX;
+        set_state(session, PS_SESSION_DISCONNECTED);
+    }
     return cause;
 }
 
@@ -164,6 +171,7 @@ void ps_session_init(ps_session *session) {
     session->state = PS_SESSION_DISCONNECTED;
     session->status.state = PS_SESSION_DISCONNECTED;
     session->backoff_ms = PS_SESSION_BACKOFF_MIN_MS;
+    session->auto_reconnect = true;
     session->ping_interval_ms = PS_SESSION_PING_MS;
     session->pong_timeout_ms = PS_SESSION_PONG_MS;
     session->stale_ms = PS_SNAPSHOT_FRESH_MS;
@@ -283,6 +291,23 @@ void ps_session_shutdown(ps_session *session) {
     session->awaiting_pong = false;
     set_state(session, PS_SESSION_DISCONNECTED);
     session->next_action_ms = INT64_MAX;
+}
+
+void ps_session_reconnect(ps_session *session, int64_t now) {
+    if (session == NULL || !session->started) {
+        return;
+    }
+    (void)ps_session_fail(session, PS_ERR_IO, "manual reconnect", now);
+    session->backoff_ms = PS_SESSION_BACKOFF_MIN_MS;
+    session->status.backoff_ms = 0;
+    session->next_action_ms = now;
+    set_state(session, PS_SESSION_DISCONNECTED);
+}
+
+void ps_session_set_auto_reconnect(ps_session *session, bool auto_reconnect) {
+    if (session != NULL) {
+        session->auto_reconnect = auto_reconnect;
+    }
 }
 
 const ps_session_status *ps_session_status_get(const ps_session *session) {

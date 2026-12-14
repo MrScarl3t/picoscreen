@@ -12,8 +12,8 @@ Source of truth: `master.md`
 | M9 | Done | Yes | Critical on-device bugfixes (`P0` LIVE): system subpages full-height/scroll, MCU+Host home graph series (incl. Kalico `temperature_host mainboard`) and sync Y-axis, spool Swap/atomic active_id, shared preheat presets, fans bounds guard, core/app hygiene. armv7 balanced; RSS 2.2 MiB, CPU ~6.6%. |
 | M10 | Done | Yes | Adaptive 33 ms active / 500 ms idle ticks, 0-FPS dark sleep with paused LVGL + graph timers, async console/kinematics seeding, M3 Expressive auto-dismiss command toast with duplicate-toast fix. armv7 balanced; RSS 2.3 MiB, idle CPU 6.25%, blanked 0.93%. |
 | M11 | Done | Yes | Config round-trip fixes (`job_queue` module alias under `[features]`/`[modules]`, validation message, seed example), atomic debounced `ps_cfg_save()` (temp+fsync+rename), live backlight/rotation/auto-sleep/motion controls verified via injected touch on `.145`; armv7 balanced; RSS 2.3 MiB (VmRSS 2344 kB / PSS 2332 kB), idle awake CPU 5.53% (from 6.25%). Graph skip-unchanged guard applied; see residual CPU note below. |
-| M12 | Queued | No | Next — Full System subpages and navigation parity (`P1` LIVE). |
-| M13 | Queued | No | First-boot setup wizard (`P1` LIVE). |
+| M12 | Done | Yes | Full System hub parity: Display & Theme (6 seeds, font, motion speed, always-on/sleep/ambient controls), Safety & UI (real E-Stop mode, touch lock, fault attention, log/language, wizard hook, reliability link), nested Reliability & Recovery / Maintenance / Backup & Restore / Help & Guide pages, canonical 100-event ring, and Power modal unify + Firmware Restart confirmation. armv7 balanced; VmRSS 2376 kB / PSS 2364 kB, idle awake CPU 5.38%; config font persistence verified via touch and restored. |
+| M13 | Queued | No | Next — First-boot setup wizard (`P1` LIVE). |
 | M14 | Queued | No | Hidden developer mode and resource optimizer (`P1` LIVE). |
 | M15 | Queued | No | Global overlays and safety UX (`P1` LIVE). |
 | M16 | Queued | No | Home, Spools, Print functional parity (`P1` LIVE/HOST). |
@@ -25,6 +25,12 @@ Source of truth: `master.md`
 ## M11 Idle CPU Residual Note
 
 The trivial skip-unchanged guard in `src/ui/screens/ps_home_graph.c` stops flat temperature samples from pushing into `m3e_graph_push_series()` (no chart invalidation/flush), reducing idle awake CPU from 6.25% to 5.53% (~0.72 pp) on `.145`. It is not sufficient to return to the M8b 0.44% baseline; residual work remains in the general status-update path: Moonraker status updates increment `snapshot.sequence` unconditionally in `src/net/ps_session_merge.c` even when values are unchanged, so `ps_app_model_sync()` / `ps_ui_set_model()` still run per update (with 500 ms idle polling and LVGL ticks). A deeper value-dedup/status-frame gating optimization is deferred beyond M11 (trivial-guard-only scope).
+
+## M12 Verification Notes
+
+- Visual/hardware QA on `.145` (armv7 balanced) captured System hub, Display & Theme (top + scrolls), Safety & UI (top + scrolls), Reliability & Recovery, Maintenance, Backup & Restore, Help & Guide, Power modal, and Firmware Restart confirm dialog under `/tmp/opencode/qa/m12/`. Confirmed no leftover tofu glyphs (`•` replacement) or clipped Display title; engine/nav/setting controls render at expected breakpoints.
+- Safe live check: injected touch selected Display font `Sans`; debounced config save wrote `font: 1` plus new defaults/maintenance fields, then original config was restored byte-for-byte and service restarted.
+- Safety-gated actions intentionally not executed on live hardware: E-STOP trigger modes, firmware restart/recovery, host reboot/shutdown, and printer commands. They are verified by offline tests/static wiring; Reconnect/export/import/reset and acknowledgements remain offline/confirm-gated unless manually invoked.
 
 ## Untestable on .145 Hardware
 

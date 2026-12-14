@@ -53,11 +53,48 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_BACKLIGHT = 0,
     PS_UI_SETTING_ROTATION = 1,
     PS_UI_SETTING_AUTO_SLEEP = 2,
-    PS_UI_SETTING_MOTION_LEVEL = 3
+    PS_UI_SETTING_MOTION_LEVEL = 3,
+    PS_UI_SETTING_FONT,
+    PS_UI_SETTING_MOTION_SPEED,
+    PS_UI_SETTING_SLEEP_DURING_PRINT,
+    PS_UI_SETTING_AMBIENT_MODE,
+    PS_UI_SETTING_AMBIENT_BRIGHTNESS,
+    PS_UI_SETTING_AMBIENT_CONTENT,
+    PS_UI_SETTING_AMBIENT_PIXEL_SHIFT,
+    PS_UI_SETTING_ESTOP_MODE,
+    PS_UI_SETTING_TOUCH_LOCK_HOLD,
+    PS_UI_SETTING_FAULT_ATTENTION,
+    PS_UI_SETTING_LOG_LEVEL,
+    PS_UI_SETTING_LANGUAGE,
+    PS_UI_SETTING_AUTO_RECONNECT,
+    PS_UI_SETTING_RETRY_DELAY,
+    /* action kinds; value ignored unless noted */
+    PS_UI_SETTING_RECONNECT,
+    PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */
+    PS_UI_SETTING_ACK_EVENTS,
+    PS_UI_SETTING_EXPORT_CONFIG,
+    PS_UI_SETTING_RESTORE_CONFIG,
+    PS_UI_SETTING_RESET_CONFIG,
+    /* Alias matching settings.def naming; same numeric value as TOUCH_LOCK_HOLD. */
+    PS_UI_SETTING_TOUCH_LOCK_HOLD_MS = PS_UI_SETTING_TOUCH_LOCK_HOLD
 } ps_ui_setting_kind;
 typedef void (*ps_ui_setting_observer)(ps_ui_setting_kind kind, int32_t value, void *user);
 void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user);
 void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value);
+
+/* System screen actions (config backup/restore, wizard); observer selects handler. */
+typedef enum ps_ui_action {
+    PS_UI_ACTION_RECONNECT = 0,
+    PS_UI_ACTION_EXPORT_SETTINGS,
+    PS_UI_ACTION_IMPORT_SETTINGS,
+    PS_UI_ACTION_RESET_SETTINGS,
+    PS_UI_ACTION_OPEN_SETUP_WIZARD
+} ps_ui_action;
+typedef void (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
+void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);
+/* Returns true when an action observer handled the request; false otherwise. */
+bool ps_ui_request_action(ps_ui_action action, int32_t arg);
+
 int32_t ps_ui_screen_count(void);
 const ps_ui_model *ps_ui_model_get(void);
 ps_breakpoint ps_ui_breakpoint(void);

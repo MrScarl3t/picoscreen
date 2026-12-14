@@ -111,6 +111,7 @@ typedef struct ps_session {
     ps_session_pending pending;
     bool awaiting_pong;
     bool started;
+    bool auto_reconnect;
     uint32_t ping_interval_ms;
     uint32_t pong_timeout_ms;
     uint32_t stale_ms;
@@ -137,6 +138,10 @@ ps_err_t ps_session_configure(ps_session *session, const char *url, const char *
 void ps_session_start(ps_session *session, int64_t now);
 void ps_session_step(ps_session *session, int64_t now);
 void ps_session_shutdown(ps_session *session);
+/* Forces an immediate reconnect attempt and resets backoff. */
+void ps_session_reconnect(ps_session *session, int64_t now);
+/* When false, failures stay disconnected until a manual reconnect. */
+void ps_session_set_auto_reconnect(ps_session *session, bool auto_reconnect);
 /* Appends one bounded console line; oldest lines are overwritten after 24. */
 void ps_session_console_push(ps_session *session, const char *line);
 /* Seeds the console ring from a /server/gcode_store JSON body (oldest first). */

@@ -15,6 +15,7 @@
 
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
+#include "ui/ps_ui_events.h"
 
 static ps_ui_model s_model;
 static ps_layout s_layout;
@@ -29,6 +30,8 @@ static ps_ui_theme_observer s_theme_observer;
 static void *s_theme_user;
 static ps_ui_setting_observer s_setting_observer;
 static void *s_setting_user;
+static ps_ui_action_observer s_action_observer;
+static void *s_action_user;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
 
@@ -36,12 +39,16 @@ static void apply_motion(const ps_ui_model *m) {
     int32_t level = m ? m->motion_level : 0;
     const ps_tier_budget *tier = ps_tier_current();
     int32_t cap = tier ? (int32_t)tier->motion : (int32_t)PS_MOTION_EXPRESSIVE;
+    int32_t speed = m ? m->motion_speed : 0;
     if (level < 0)
         level = 0;
     if (level > 2)
         level = 2;
     if (level > cap)
         level = cap;
+    if (speed <= 0)
+        speed = 100;
+    m3e_motion_set_speed((uint32_t)speed);
     switch (level) {
     case 0:
         m3e_motion_set_mode(M3E_MOTION_OFF);
@@ -146,6 +153,7 @@ void ps_ui_set_layout_path(const char *path) {
 
 void ps_ui_init(void) {
     ps_subjects_init();
+    m3e_motion_set_speed(100);
     const ps_tier_budget *tier = ps_tier_current();
     if (tier) {
         if (tier->motion == PS_MOTION_OFF)
@@ -165,6 +173,7 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
     if (model)
         s_model = *model;
+    ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     apply_motion(&s_model);
     lv_obj_set_style_bg_color(parent, m3e_color(M3E_ROLE_SURFACE), 0);
@@ -219,6 +228,7 @@ void ps_ui_set_model(const ps_ui_model *model) {
                   files_differ(model);
     s_model = *model;
     s_model.active_screen = active;
+    ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed)
         m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     apply_motion(&s_model);
@@ -282,6 +292,18 @@ void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user) {
     s_setting_user = user;
 }
 
+void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user) {
+    s_action_observer = observer;
+    s_action_user = user;
+}
+
+bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
+    if (s_action_observer == NULL)
+        return false;
+    s_action_observer(action, arg, s_action_user);
+    return true;
+}
+
 void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
     switch (kind) {
     case PS_UI_SETTING_BACKLIGHT:
@@ -310,6 +332,116 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
             value = 2;
         s_model.motion_level = value;
         apply_motion(&s_model);
+        break;
+    case PS_UI_SETTING_FONT:
+        if (value < 0)
+            value = 0;
+        if (value > 4)
+            value = 4;
+        s_model.font = value;
+        break;
+    case PS_UI_SETTING_MOTION_SPEED:
+        if (value < 50)
+            value = 50;
+        if (value > 200)
+            value = 200;
+        s_model.motion_speed = value;
+        apply_motion(&s_model);
+        break;
+    case PS_UI_SETTING_SLEEP_DURING_PRINT:
+        value = value ? 1 : 0;
+        s_model.sleep_during_print = value != 0;
+        break;
+    case PS_UI_SETTING_AMBIENT_MODE:
+        if (value < 0)
+            value = 0;
+        if (value > 2)
+            value = 2;
+        s_model.ambient_mode = value;
+        break;
+    case PS_UI_SETTING_AMBIENT_BRIGHTNESS:
+        if (value < 10)
+            value = 10;
+        if (value > 100)
+            value = 100;
+        s_model.ambient_brightness = value;
+        break;
+    case PS_UI_SETTING_AMBIENT_CONTENT:
+        if (value < 0)
+            value = 0;
+        if (value > 1)
+            value = 1;
+        s_model.ambient_content = value;
+        break;
+    case PS_UI_SETTING_AMBIENT_PIXEL_SHIFT:
+        value = value ? 1 : 0;
+        s_model.ambient_pixel_shift = value != 0;
+        break;
+    case PS_UI_SETTING_ESTOP_MODE:
+        if (value < 0)
+            value = 0;
+        if (value > 2)
+            value = 2;
+        s_model.estop_mode = value;
+        break;
+    case PS_UI_SETTING_TOUCH_LOCK_HOLD:
+        if (value < 100)
+            value = 100;
+        if (value > 5000)
+            value = 5000;
+        s_model.touch_lock_hold_ms = value;
+        break;
+    case PS_UI_SETTING_FAULT_ATTENTION:
+        if (value < 0)
+            value = 0;
+        if (value > 3)
+            value = 3;
+        s_model.fault_attention = value;
+        break;
+    case PS_UI_SETTING_LOG_LEVEL:
+        if (value < 0)
+            value = 0;
+        if (value > 4)
+            value = 4;
+        s_model.log_level = value;
+        break;
+    case PS_UI_SETTING_LANGUAGE:
+        if (value < 0)
+            value = 0;
+        if (value > 4)
+            value = 4;
+        s_model.language = value;
+        break;
+    case PS_UI_SETTING_AUTO_RECONNECT:
+        value = value ? 1 : 0;
+        s_model.auto_reconnect = value != 0;
+        break;
+    case PS_UI_SETTING_RETRY_DELAY:
+        if (value < 1)
+            value = 1;
+        if (value > 120)
+            value = 120;
+        s_model.network_timeout = value;
+        break;
+    case PS_UI_SETTING_MARK_SERVICED:
+        if (value < 0)
+            value = 0;
+        if (value > 2)
+            value = 2;
+        if (value == 0)
+            s_model.maint_carbon_h = 0;
+        else if (value == 1)
+            s_model.maint_nozzle_h = 0;
+        else
+            s_model.maint_lube_h = 0;
+        break;
+    case PS_UI_SETTING_ACK_EVENTS:
+        ps_ui_events_acknowledge_all();
+        break;
+    case PS_UI_SETTING_RECONNECT:
+    case PS_UI_SETTING_EXPORT_CONFIG:
+    case PS_UI_SETTING_RESTORE_CONFIG:
+    case PS_UI_SETTING_RESET_CONFIG:
         break;
     default:
         return;

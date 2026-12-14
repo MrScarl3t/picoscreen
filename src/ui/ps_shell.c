@@ -15,8 +15,10 @@
 #include "m3e/m3e_icon.h"
 #include "m3e/m3e_nav.h"
 
+#include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages.h"
 
 static lv_obj_t *s_content;
 static lv_obj_t *s_nav;
@@ -83,7 +85,20 @@ static void nav_changed(lv_event_t *e) {
 
 static void estop_pressed(lv_event_t *e) {
     (void)e;
-    (void)ps_ui_intent_submit(ps_intent_estop(PS_ESTOP_PROMPT));
+    const ps_ui_model *model = ps_ui_model_get();
+    int32_t configured = model ? model->estop_mode : (int32_t)PS_ESTOP_PROMPT;
+    ps_estop_mode mode = PS_ESTOP_PROMPT;
+    if (configured == (int32_t)PS_ESTOP_SAFE)
+        mode = PS_ESTOP_SAFE;
+    else if (configured == (int32_t)PS_ESTOP_HARD)
+        mode = PS_ESTOP_HARD;
+    (void)ps_ui_intent_submit(ps_intent_estop(mode));
+}
+
+static void banner_pressed(lv_event_t *e) {
+    (void)e;
+    ps_system_section_set(PS_SYS_RELIABILITY);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
 }
 
 /* Stop-octagon glyph in the on-error role: a rounded square outline reads as
@@ -189,10 +204,13 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     s_banner = ps_ui_label(s_content, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR_CONTAINER);
     lv_obj_set_hidden(s_banner, true);
     lv_obj_set_width(s_banner, LV_PCT(100));
+    lv_obj_set_style_min_height(s_banner, 48, 0);
     lv_obj_set_style_bg_opa(s_banner, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s_banner, m3e_color(M3E_ROLE_ERROR_CONTAINER), 0);
     lv_obj_set_style_pad_all(s_banner, m3e_space(2), 0);
     lv_obj_set_style_radius(s_banner, m3e_shape_radius(M3E_SHAPE_SM), 0);
+    lv_obj_set_clickable(s_banner, true);
+    lv_obj_add_event_cb(s_banner, banner_pressed, LV_EVENT_CLICKED, NULL);
 
     if (bottom) {
         lv_obj_t *bottom_row = ps_ui_row(root);
