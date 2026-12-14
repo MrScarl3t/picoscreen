@@ -20,9 +20,28 @@ typedef struct {
     bool icon_only;
     bool compact;
     bool labels_visible;
+    m3e_role_t fg_override[M3E_NAV_MAX_ITEMS];
 } nav_state_t;
 
-static void apply_item_fonts(const nav_state_t *st, lv_obj_t *btn) {
+static m3e_role_t item_fg_role(const nav_state_t *st, size_t index, bool selected) {
+    if (index < M3E_NAV_MAX_ITEMS && st->fg_override[index] < M3E_ROLE_COUNT)
+        return st->fg_override[index];
+    return selected ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT;
+}
+
+static void apply_item_fg(const nav_state_t *st, size_t index, lv_obj_t *btn, bool selected) {
+    m3e_role_t role = item_fg_role(st, index, selected);
+    for (uint32_t c = 0; c < lv_obj_get_child_count(btn); c++) {
+        lv_obj_t *child = lv_obj_get_child(btn, (int32_t)c);
+        if (!child)
+            continue;
+        for (int r = 0; r < (int)M3E_ROLE_COUNT; r++)
+            lv_obj_remove_style(child, m3e_fg_style((m3e_role_t)r), 0);
+        lv_obj_add_style(child, m3e_fg_style(role), 0);
+    }
+}
+
+static void apply_item_fonts(const nav_state_t *st, size_t index, lv_obj_t *btn) {
     lv_obj_t *sym = lv_obj_get_child(btn, 0);
     lv_obj_t *txt = lv_obj_get_child(btn, 1);
     bool labels = !st->icon_only && (!st->compact || st->labels_visible);
@@ -34,6 +53,7 @@ static void apply_item_fonts(const nav_state_t *st, lv_obj_t *btn) {
             txt, st->compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
     }
+    apply_item_fg(st, index, btn, (int32_t)index == st->selected);
 }
 
 static void style_item(nav_state_t *st, size_t i, bool selected) {
@@ -53,17 +73,7 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
     lv_obj_set_style_outline_width(btn, 0, 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
     lv_obj_set_style_radius(btn, 12, 0);
-    for (uint32_t c = 0; c < 2; c++) {
-        lv_obj_t *label = lv_obj_get_child(btn, (int32_t)c);
-        if (!label)
-            continue;
-        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), 0);
-        lv_obj_remove_style(label, m3e_fg_style(M3E_ROLE_ON_SURFACE_VARIANT), 0);
-        lv_obj_add_style(
-            label,
-            m3e_fg_style(selected ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT),
-            0);
-    }
+    apply_item_fg(st, i, btn, selected);
 }
 
 static void apply_layout(lv_obj_t *nav) {
@@ -92,7 +102,7 @@ static void apply_layout(lv_obj_t *nav) {
         lv_obj_set_style_pad_ver(btn, st->compact ? 2 : m3e_space(1), 0);
         lv_obj_set_style_pad_hor(btn, st->compact ? 0 : m3e_space(1), 0);
         lv_obj_set_style_pad_row(btn, 0, 0);
-        apply_item_fonts(st, btn);
+        apply_item_fonts(st, i, btn);
     }
 }
 
@@ -141,6 +151,8 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
     if (!st)
         return nav;
     lv_memset(st, 0, sizeof(*st));
+    for (size_t i = 0; i < M3E_NAV_MAX_ITEMS; i++)
+        st->fg_override[i] = M3E_ROLE_COUNT;
     st->count = count > M3E_NAV_MAX_ITEMS ? M3E_NAV_MAX_ITEMS : count;
     st->selected = 0;
     st->layout = M3E_NAV_BAR;
@@ -231,7 +243,7 @@ void m3e_nav_set_icon_only(lv_obj_t *nav, bool icon_only) {
         lv_obj_t *btn = st->buttons[i];
         if (!btn)
             continue;
-        apply_item_fonts(st, btn);
+        apply_item_fonts(st, i, btn);
         lv_obj_set_height(btn, icon_only ? 44 : (st->compact ? 40 : 56));
     }
 }
@@ -250,4 +262,12 @@ void m3e_nav_set_compact(lv_obj_t *nav, bool labels_visible) {
 void m3e_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb) {
     if (nav && cb)
         lv_obj_add_event_cb(nav, cb, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+void m3e_nav_set_item_fg_role(lv_obj_t *nav, size_t index, m3e_role_t role) {
+    nav_state_t *st = nav ? lv_obj_get_user_data(nav) : NULL;
+    if (!st || index >= st->count || index >= M3E_NAV_MAX_ITEMS)
+        return;
+    st->fg_override[index] = role < M3E_ROLE_COUNT ? role : M3E_ROLE_COUNT;
+    style_item(st, index, (int32_t)index == st->selected);
 }

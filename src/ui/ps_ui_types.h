@@ -21,9 +21,7 @@
 #if PS_TIER_ID >= 4
 #include "core/ps_updates.h"
 #endif
-#if PS_TIER_ID >= 5
 #include "core/ps_diag.h"
-#endif
 
 #define PS_UI_FILES_MAX 16
 #define PS_UI_QUEUE_MAX 8
@@ -156,6 +154,18 @@ typedef struct ps_ui_model {
     int32_t language; /* index 0=EN,1=NL,2=DE,3=FR,4=ES */
     bool auto_reconnect;
     bool first_run_complete;
+    bool dev_mode;
+    int32_t profile;
+    bool show_graph;
+    int32_t overview_mode;
+    int32_t graph_history_pts;
+    bool thumbnails;
+    bool animations;
+    int32_t poll_rate_hz;
+    bool changed_only;
+    int32_t console_limit;
+    bool debug_overlay;
+    bool touch_targets;
     int32_t network_timeout;
     int32_t maint_carbon_h;
     int32_t maint_nozzle_h;
@@ -175,9 +185,7 @@ typedef struct ps_ui_model {
     ps_update_status updates;
     ps_power_devices power;
 #endif
-#if PS_TIER_ID >= 5
     ps_diag diag;
-#endif
 } ps_ui_model;
 
 #endif /* PS_UI_TYPES_H */

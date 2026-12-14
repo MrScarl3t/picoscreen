@@ -114,9 +114,9 @@ Match the 5-step HTML first-boot wizard with persistent completion flag.
 ## M14 — Hidden Developer Mode & Resource Optimizer Tab (`P1` · `LIVE`)
 Match the HTML hidden Dev tab for live performance tuning and diagnostics.
 
-- [ ] **M14.1 — 5-Tap Unlock in `About`**
+- [x] **M14.1 — 5-Tap Unlock in `About`**
   - Tap version button (`v0.1.0`) 5 times within 2 s to unlock `Dev` nav item in `ps_shell.c` (with toast countdown + `Disable Dev Mode` button).
-- [ ] **M14.2 — Implement `src/ui/screens/ps_dev.c/.h`**
+- [x] **M14.2 — Implement `src/ui/screens/ps_dev.c/.h`**
   - Performance profile selector (`Eco` / `Balanced` / `Full`) that updates feature toggles in one tap.
   - Qualitative CPU/RAM impact cards for: `show_graph`, `graph_history_pts`, `overview_mode`, `thumbnails`, `animations`, `motion_level`, `poll_rate_hz`, `changed_only`, `console_limit`, `debug_overlay`, `touch_targets`.
   - Live `picoscreen.cfg` preview box + real process RSS/PSS/CPU readout (from `ps_diag`).

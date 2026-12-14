@@ -73,6 +73,19 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         int32_t log_level = model->log_level;
         int32_t language = model->language;
         bool auto_reconnect = model->auto_reconnect;
+        bool first_run_complete = model->first_run_complete;
+        bool dev_mode = model->dev_mode;
+        int32_t profile = model->profile;
+        bool show_graph = model->show_graph;
+        int32_t overview_mode = model->overview_mode;
+        int32_t graph_history_pts = model->graph_history_pts;
+        bool thumbnails = model->thumbnails;
+        bool animations = model->animations;
+        int32_t poll_rate_hz = model->poll_rate_hz;
+        bool changed_only = model->changed_only;
+        int32_t console_limit = model->console_limit;
+        bool debug_overlay = model->debug_overlay;
+        bool touch_targets = model->touch_targets;
         int32_t network_timeout = model->network_timeout;
         int32_t maint_carbon_h = model->maint_carbon_h;
         int32_t maint_nozzle_h = model->maint_nozzle_h;
@@ -85,9 +98,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         ps_update_status updates = model->updates;
         ps_power_devices power = model->power;
 #endif
-#if PS_TIER_ID >= 5
         ps_diag diag = model->diag;
-#endif
         memset(model, 0, sizeof(*model));
         model->theme = theme;
         model->seed = seed;
@@ -108,6 +119,19 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->log_level = log_level;
         model->language = language;
         model->auto_reconnect = auto_reconnect;
+        model->first_run_complete = first_run_complete;
+        model->dev_mode = dev_mode;
+        model->profile = profile;
+        model->show_graph = show_graph;
+        model->overview_mode = overview_mode;
+        model->graph_history_pts = graph_history_pts;
+        model->thumbnails = thumbnails;
+        model->animations = animations;
+        model->poll_rate_hz = poll_rate_hz;
+        model->changed_only = changed_only;
+        model->console_limit = console_limit;
+        model->debug_overlay = debug_overlay;
+        model->touch_targets = touch_targets;
         model->network_timeout = network_timeout;
         model->maint_carbon_h = maint_carbon_h;
         model->maint_nozzle_h = maint_nozzle_h;
@@ -120,9 +144,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->updates = updates;
         model->power = power;
 #endif
-#if PS_TIER_ID >= 5
         model->diag = diag;
-#endif
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;

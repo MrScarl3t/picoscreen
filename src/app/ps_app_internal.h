@@ -20,9 +20,7 @@
 #if PS_TIER_ID >= 4
 #include "app/ps_app_updates.h"
 #endif
-#if PS_TIER_ID >= 5
 #include "core/ps_diag.h"
-#endif
 #include "lvgl.h"
 #include "net/ps_http.h"
 #include "net/ps_http_async.h"
@@ -63,10 +61,8 @@ typedef struct ps_app {
 #if PS_TIER_ID >= 4
     ps_app_updates updates;
 #endif
-#if PS_TIER_ID >= 5
     ps_diag diag;
     int64_t next_diag_ms;
-#endif
     ps_ui_model model;
     uint64_t sequence;
     int32_t link_seen;

@@ -13,11 +13,17 @@
 
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_dev.h"
 #include "ui/screens/ps_system_pages_int.h"
 
 static void backup_pressed(lv_event_t *e) {
     (void)e;
     ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_BACKUP);
+}
+
+static void version_pressed(lv_event_t *e) {
+    (void)e;
+    ps_dev_version_tap();
 }
 
 #if PS_TIER_ID >= 4
@@ -67,7 +73,12 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_sys_card(parent);
     char text[96];
     snprintf(text, sizeof(text), "v%s", PS_VERSION);
-    ps_sys_info(card.body, "PicoScreen", text);
+    lv_obj_t *version = m3e_button_create(card.body, text, M3E_BUTTON_TONAL);
+    lv_obj_set_width(version, LV_PCT(100));
+    ps_ui_dense(version);
+    lv_obj_set_height(version, 40);
+    lv_obj_set_ext_click_area(version, 4);
+    lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
     ps_sys_info(card.body, "Build tier", PS_TIER_NAME);
     ps_sys_info(card.body, "Firmware", ps_firmware_name(ctx->model->firmware));
     snprintf(text, sizeof(text), "%s:%u", ctx->model->snap.printer.host,

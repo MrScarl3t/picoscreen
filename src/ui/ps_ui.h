@@ -69,6 +69,18 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_AUTO_RECONNECT,
     PS_UI_SETTING_RETRY_DELAY,
     PS_UI_SETTING_FIRST_RUN_COMPLETE,
+    PS_UI_SETTING_DEV_MODE,
+    PS_UI_SETTING_PROFILE,
+    PS_UI_SETTING_SHOW_GRAPH,
+    PS_UI_SETTING_OVERVIEW_MODE,
+    PS_UI_SETTING_GRAPH_HISTORY_PTS,
+    PS_UI_SETTING_THUMBNAILS,
+    PS_UI_SETTING_ANIMATIONS,
+    PS_UI_SETTING_POLL_RATE_HZ,
+    PS_UI_SETTING_CHANGED_ONLY,
+    PS_UI_SETTING_CONSOLE_LIMIT,
+    PS_UI_SETTING_DEBUG_OVERLAY,
+    PS_UI_SETTING_TOUCH_TARGETS,
     /* action kinds; value ignored unless noted */
     PS_UI_SETTING_RECONNECT,
     PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */
@@ -82,6 +94,13 @@ typedef enum ps_ui_setting_kind {
 typedef void (*ps_ui_setting_observer)(ps_ui_setting_kind kind, int32_t value, void *user);
 void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user);
 void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value);
+
+/* Serializes the current configuration for the System preview pane. The
+ * provider returns the byte length written (NUL-terminated by the facade), or
+ * 0 on failure/insufficient capacity. */
+typedef size_t (*ps_ui_cfg_preview_cb)(char *out, size_t cap, void *user);
+void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user);
+size_t ps_ui_cfg_preview(char *out, size_t cap);
 
 /* System screen actions (config backup/restore, wizard); observer selects handler. */
 typedef enum ps_ui_action {
@@ -112,6 +131,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_print(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx);
 lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx);
+lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx);
 #if PS_TIER_ID >= 3
 lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx);
 #endif

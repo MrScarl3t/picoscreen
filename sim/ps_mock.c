@@ -187,19 +187,18 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
         }
     }
 #endif
-#if PS_TIER_ID >= 5
-    m->diag.rss_kib = 2304;
+    m->diag.rss_kib = 2380;
     m->diag.hwm_kib = 2560;
-    m->diag.pss_kib = 2290;
+    m->diag.pss_kib = 2368;
     m->diag.flush_count = 1234;
     m->diag.elapsed_ms = 20000;
     m->diag.ws_reconnects = 1;
     m->diag.ws_rtt_ms = 12;
     m->diag.ws_messages = 48;
     m->diag.fps_x10 = 598;
+    m->diag.cpu_pct_x10 = 50;
     m->diag.uptime_s = 20;
     m->diag.proc_ok = true;
-#endif
 
     m->theme = M3E_MODE_DARK;
     m->seed = 0x3B82F6;
@@ -217,6 +216,19 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->log_level = 2;
     m->language = 0;
     m->auto_reconnect = true;
+    m->first_run_complete = false;
+    m->dev_mode = false;
+    m->profile = 0;
+    m->show_graph = true;
+    m->overview_mode = 0;
+    m->graph_history_pts = 60;
+    m->thumbnails = true;
+    m->animations = true;
+    m->poll_rate_hz = 4;
+    m->changed_only = true;
+    m->console_limit = 200;
+    m->debug_overlay = false;
+    m->touch_targets = true;
     m->network_timeout = 5;
     m->maint_carbon_h = 148;
     m->maint_nozzle_h = 84;

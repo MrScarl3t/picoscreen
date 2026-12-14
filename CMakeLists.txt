@@ -117,9 +117,6 @@ if(_ps_tier_id GREATER_EQUAL 4)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_updates_net.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_updates.c)
 endif()
-if(_ps_tier_id GREATER_EQUAL 5)
-  list(APPEND PS_TIER_CORE_SOURCES src/core/ps_diag.c)
-endif()
 
 add_library(ps_core STATIC
   src/core/ps_err.c
@@ -132,6 +129,7 @@ add_library(ps_core STATIC
   src/core/ps_inflate.c
   src/core/ps_png_decode.c
   src/core/ps_thumb_cache.c
+  src/core/ps_diag.c
   src/config/ps_settings.c
   src/config/ps_settings_parse.c
   src/config/ps_cfg.c
@@ -243,6 +241,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modals_light_fans.c
   src/ui/screens/ps_wizard.c
   src/ui/screens/ps_wizard_steps.c
+  src/ui/screens/ps_dev.c
+  src/ui/screens/ps_dev_cards.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core)

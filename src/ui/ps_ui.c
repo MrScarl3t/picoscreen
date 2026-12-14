@@ -32,6 +32,9 @@ static ps_ui_setting_observer s_setting_observer;
 static void *s_setting_user;
 static ps_ui_action_observer s_action_observer;
 static void *s_action_user;
+static ps_ui_cfg_preview_cb s_cfg_preview_cb;
+static void *s_cfg_preview_user;
+static bool s_built_dev_mode;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
 
@@ -139,8 +142,11 @@ static lv_obj_t *(*const k_factories[])(lv_obj_t *, const ps_ui_ctx *) = {
 static void rebuild(void) {
     if (!s_parent)
         return;
+    if (s_model.active_screen == PS_SCREEN_ID_dev && !s_model.dev_mode)
+        s_model.active_screen = PS_SCREEN_ID_system;
     lv_obj_clean(s_parent);
     ps_shell_build(s_parent, &s_model, s_ctx.bp, ps_ui_show_screen);
+    s_built_dev_mode = s_model.dev_mode;
     ps_ui_show_screen(s_model.active_screen);
 }
 
@@ -173,6 +179,8 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
     if (model)
         s_model = *model;
+    if (s_model.active_screen == PS_SCREEN_ID_dev && !s_model.dev_mode)
+        s_model.active_screen = PS_SCREEN_ID_system;
     ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     apply_motion(&s_model);
@@ -222,11 +230,15 @@ void ps_ui_set_model(const ps_ui_model *model) {
     int32_t active = s_model.active_screen;
     bool theme_changed = model->theme != s_model.theme;
     bool seed_changed = model->seed != s_model.seed;
-    bool reflow = theme_changed || seed_changed || model->snap.state != s_model.snap.state ||
+    bool dev_changed = model->dev_mode != s_model.dev_mode || model->dev_mode != s_built_dev_mode;
+    bool reflow = theme_changed || seed_changed || dev_changed ||
+                  model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
                   files_differ(model);
     s_model = *model;
+    if (active == PS_SCREEN_ID_dev && !s_model.dev_mode)
+        active = PS_SCREEN_ID_system;
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed)
@@ -249,6 +261,8 @@ void ps_ui_apply(void) {
 void ps_ui_show_screen(int32_t index) {
     if (!s_parent || index < 0 || index >= ps_ui_screen_count())
         return;
+    if (index == PS_SCREEN_ID_dev && !s_model.dev_mode)
+        index = PS_SCREEN_ID_system;
     s_model.active_screen = index;
     lv_subject_set_int(ps_subj_screen, index);
     ps_shell_set_selected(index);
@@ -295,6 +309,24 @@ void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user) {
 void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user) {
     s_action_observer = observer;
     s_action_user = user;
+}
+
+void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user) {
+    s_cfg_preview_cb = cb;
+    s_cfg_preview_user = user;
+}
+
+size_t ps_ui_cfg_preview(char *out, size_t cap) {
+    size_t len;
+    if (out == NULL || cap == 0 || s_cfg_preview_cb == NULL)
+        return 0;
+    len = s_cfg_preview_cb(out, cap, s_cfg_preview_user);
+    if (len == 0 || len >= cap) {
+        out[0] = '\0';
+        return 0;
+    }
+    out[len] = '\0';
+    return len;
 }
 
 bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
@@ -387,6 +419,69 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
     case PS_UI_SETTING_FIRST_RUN_COMPLETE:
         value = value ? 1 : 0;
         s_model.first_run_complete = value != 0;
+        break;
+    case PS_UI_SETTING_DEV_MODE:
+        value = value ? 1 : 0;
+        s_model.dev_mode = value != 0;
+        break;
+    case PS_UI_SETTING_PROFILE:
+        if (value < 0)
+            value = 0;
+        if (value > 3)
+            value = 3;
+        s_model.profile = value;
+        break;
+    case PS_UI_SETTING_SHOW_GRAPH:
+        value = value ? 1 : 0;
+        s_model.show_graph = value != 0;
+        break;
+    case PS_UI_SETTING_OVERVIEW_MODE:
+        if (value < 0)
+            value = 0;
+        if (value > 3)
+            value = 3;
+        s_model.overview_mode = value;
+        break;
+    case PS_UI_SETTING_GRAPH_HISTORY_PTS:
+        if (value < 10)
+            value = 10;
+        if (value > 600)
+            value = 600;
+        s_model.graph_history_pts = value;
+        break;
+    case PS_UI_SETTING_THUMBNAILS:
+        value = value ? 1 : 0;
+        s_model.thumbnails = value != 0;
+        break;
+    case PS_UI_SETTING_ANIMATIONS:
+        value = value ? 1 : 0;
+        s_model.animations = value != 0;
+        break;
+    case PS_UI_SETTING_POLL_RATE_HZ:
+        if (value < 1)
+            value = 1;
+        if (value > 30)
+            value = 30;
+        s_model.poll_rate_hz = value;
+        break;
+    case PS_UI_SETTING_CHANGED_ONLY:
+        value = value ? 1 : 0;
+        s_model.changed_only = value != 0;
+        break;
+    case PS_UI_SETTING_CONSOLE_LIMIT:
+        if (value < 0)
+            value = 0;
+        if (value > 1000)
+            value = 1000;
+        s_model.console_limit = value;
+        break;
+    case PS_UI_SETTING_DEBUG_OVERLAY:
+        value = value ? 1 : 0;
+        s_model.debug_overlay = value != 0;
+        break;
+    case PS_UI_SETTING_TOUCH_TARGETS:
+        value = value ? 1 : 0;
+        s_model.touch_targets = value != 0;
         break;
     case PS_UI_SETTING_TOUCH_LOCK_HOLD:
         if (value < 100)

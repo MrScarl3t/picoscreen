@@ -261,11 +261,10 @@ void ps_subjects_update(const ps_ui_model *m) {
     pending = (int32_t)m->update_pending;
 #endif
     pub_int(ps_subj_update_pending, pending);
-#if PS_TIER_ID >= 5
     pressure = (int32_t)m->diag.rss_kib;
-#else
-    pressure = m->host_pressure;
-#endif
+    if (pressure == 0) {
+        pressure = m->host_pressure;
+    }
     pub_int(ps_subj_host_pressure, pressure);
     pub_str(ps_subj_alert_text, alert_text(m));
     pub_str(ps_subj_console, console_text(m));

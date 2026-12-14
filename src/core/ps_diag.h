@@ -29,6 +29,7 @@ typedef struct ps_diag {
     uint32_t ws_rtt_ms;
     uint32_t ws_messages;
     uint32_t fps_x10;
+    uint32_t cpu_pct_x10;
     uint32_t uptime_s;
     bool proc_ok;
 } ps_diag;

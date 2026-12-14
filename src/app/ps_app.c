@@ -161,6 +161,18 @@ static void model_apply_settings(ps_app *app) {
     app->model.language = language_index(ps_setting_get_string(settings, PS_SET_LANGUAGE));
     app->model.auto_reconnect = ps_setting_get_bool(settings, PS_SET_AUTO_RECONNECT);
     app->model.first_run_complete = ps_setting_get_bool(settings, PS_SET_FIRST_RUN_COMPLETE);
+    app->model.dev_mode = ps_setting_get_bool(settings, PS_SET_DEV_MODE);
+    app->model.profile = ps_setting_get_int(settings, PS_SET_PROFILE);
+    app->model.show_graph = ps_setting_get_bool(settings, PS_SET_SHOW_GRAPH);
+    app->model.overview_mode = ps_setting_get_int(settings, PS_SET_OVERVIEW_MODE);
+    app->model.graph_history_pts = ps_setting_get_int(settings, PS_SET_GRAPH_HISTORY_PTS);
+    app->model.thumbnails = ps_setting_get_bool(settings, PS_SET_THUMBNAILS);
+    app->model.animations = ps_setting_get_bool(settings, PS_SET_ANIMATIONS);
+    app->model.poll_rate_hz = ps_setting_get_int(settings, PS_SET_POLL_RATE_HZ);
+    app->model.changed_only = ps_setting_get_bool(settings, PS_SET_CHANGED_ONLY);
+    app->model.console_limit = ps_setting_get_int(settings, PS_SET_CONSOLE_LIMIT);
+    app->model.debug_overlay = ps_setting_get_bool(settings, PS_SET_DEBUG_OVERLAY);
+    app->model.touch_targets = ps_setting_get_bool(settings, PS_SET_TOUCH_TARGETS);
     app->model.network_timeout = ps_setting_get_int(settings, PS_SET_NETWORK_TIMEOUT);
     app->model.maint_carbon_h = ps_setting_get_int(settings, PS_SET_MAINT_CARBON_H);
     app->model.maint_nozzle_h = ps_setting_get_int(settings, PS_SET_MAINT_NOZZLE_H);
@@ -214,6 +226,18 @@ static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
                              mode == M3E_MODE_LIGHT ? 1 : 0);
     (void)ps_setting_set_color(&app->options.settings, PS_SET_SEED_COLOR, app->model.seed);
     mark_config_dirty(app);
+}
+
+static size_t cfg_preview_cb(char *out, size_t cap, void *user) {
+    ps_app *app = (ps_app *)user;
+    size_t length = 0;
+    if (app == NULL || out == NULL || cap == 0) {
+        return 0;
+    }
+    if (ps_cfg_write(&app->options.settings, out, cap, &length) != PS_OK || length >= cap) {
+        return 0;
+    }
+    return length;
 }
 
 static bool config_export(ps_app *app) {
@@ -480,6 +504,155 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         }
         app->model.first_run_complete = complete;
         (void)save_config_now(app);
+        break;
+    }
+    case PS_UI_SETTING_DEV_MODE: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_DEV_MODE, enabled) != PS_OK) {
+            return;
+        }
+        app->model.dev_mode = enabled;
+        mark_config_dirty(app);
+        ps_ui_set_model(&app->model);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_PROFILE: {
+        int32_t profile = clamp_i32(value, 0, 3);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_PROFILE, profile) != PS_OK) {
+            return;
+        }
+        app->model.profile = profile;
+        if (profile < 3) {
+            bool eco = profile == 0;
+            bool full = profile == 2;
+            bool show_graph = !eco;
+            bool animations = !eco;
+            bool thumbnails = !eco;
+            int32_t graph_pts = full ? 120 : 30;
+            int32_t poll_hz = full ? 2 : 1;
+            bool bed_mesh = full;
+            bool shaper = !eco;
+            bool low_power = eco;
+            bool camera = !eco;
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, show_graph);
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_ANIMATIONS, animations);
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_THUMBNAILS, thumbnails);
+            (void)ps_setting_set_int(&app->options.settings, PS_SET_GRAPH_HISTORY_PTS, graph_pts);
+            (void)ps_setting_set_int(&app->options.settings, PS_SET_POLL_RATE_HZ, poll_hz);
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_BED_MESH_3D, bed_mesh);
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_SHAPER_GRAPH, shaper);
+            (void)ps_setting_set_bool(&app->options.settings, PS_SET_LOW_POWER_POLL, low_power);
+            (void)ps_module_set(&app->options.settings, PS_MODULE_CAMERA, camera);
+            app->model.show_graph = show_graph;
+            app->model.animations = animations;
+            app->model.thumbnails = thumbnails;
+            app->model.graph_history_pts = graph_pts;
+            app->model.poll_rate_hz = poll_hz;
+        }
+        mark_config_dirty(app);
+        ps_ui_set_model(&app->model);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_SHOW_GRAPH: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, enabled) != PS_OK) {
+            return;
+        }
+        app->model.show_graph = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_OVERVIEW_MODE: {
+        int32_t mode = clamp_i32(value, 0, 3);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_OVERVIEW_MODE, mode) != PS_OK) {
+            return;
+        }
+        app->model.overview_mode = mode;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_GRAPH_HISTORY_PTS: {
+        int32_t points = clamp_i32(value, 10, 600);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_GRAPH_HISTORY_PTS, points) != PS_OK) {
+            return;
+        }
+        app->model.graph_history_pts = points;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_THUMBNAILS: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_THUMBNAILS, enabled) != PS_OK) {
+            return;
+        }
+        app->model.thumbnails = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_ANIMATIONS: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_ANIMATIONS, enabled) != PS_OK) {
+            return;
+        }
+        app->model.animations = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_POLL_RATE_HZ: {
+        int32_t rate = clamp_i32(value, 1, 30);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_POLL_RATE_HZ, rate) != PS_OK) {
+            return;
+        }
+        app->model.poll_rate_hz = rate;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_CHANGED_ONLY: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_CHANGED_ONLY, enabled) != PS_OK) {
+            return;
+        }
+        app->model.changed_only = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_CONSOLE_LIMIT: {
+        int32_t limit = clamp_i32(value, 0, 1000);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_CONSOLE_LIMIT, limit) != PS_OK) {
+            return;
+        }
+        app->model.console_limit = limit;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_DEBUG_OVERLAY: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_DEBUG_OVERLAY, enabled) != PS_OK) {
+            return;
+        }
+        app->model.debug_overlay = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_TOUCH_TARGETS: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_TOUCH_TARGETS, enabled) != PS_OK) {
+            return;
+        }
+        app->model.touch_targets = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
         break;
     }
     case PS_UI_SETTING_RETRY_DELAY: {
@@ -809,15 +982,14 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 #if PS_TIER_ID >= 4
     ps_app_updates_init(&app->updates, options, !app->bench);
 #endif
-#if PS_TIER_ID >= 5
     ps_diag_init(&app->diag);
     app->next_diag_ms = 0;
-#endif
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
     ps_ui_set_theme_observer(theme_changed, app);
     ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_set_action_observer(action_requested, app);
+    ps_ui_set_cfg_preview_provider(cfg_preview_cb, app);
     ps_ui_build(lv_screen_active(), &app->model);
     if (!app->bench && !ps_setting_get_bool(&options->settings, PS_SET_FIRST_RUN_COMPLETE)) {
         (void)ps_wizard_open();

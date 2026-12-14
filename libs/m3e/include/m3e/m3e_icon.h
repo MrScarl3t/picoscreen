@@ -24,7 +24,8 @@ typedef enum m3e_icon_id {
     M3E_ICON_SPOOL,
     M3E_ICON_PRINT,
     M3E_ICON_TERMINAL,
-    M3E_ICON_GEAR
+    M3E_ICON_GEAR,
+    M3E_ICON_CODE
 } m3e_icon_id_t;
 
 /* Draws a monochrome icon at `size` px using the given role colour. */

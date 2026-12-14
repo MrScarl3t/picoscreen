@@ -119,6 +119,7 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
 static void sync_ui(ps_app *app) {
     bool ui_changed = false;
     bool tier_changed = false;
+    bool diag_refresh = false;
     const ps_session_status *status = ps_session_status_get(&app->session);
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
@@ -140,7 +141,6 @@ static void sync_ui(ps_app *app) {
         tier_changed = true;
     }
 #endif
-#if PS_TIER_ID >= 5
     if (now >= app->next_diag_ms) {
         ps_diag_inputs inputs;
         memset(&inputs, 0, sizeof(inputs));
@@ -154,17 +154,19 @@ static void sync_ui(ps_app *app) {
         ps_diag_sample(&app->diag, &inputs);
         app->model.diag = app->diag;
         app->next_diag_ms = now + 3000;
-        if (app->model.active_screen == PS_SCREEN_ID_system) {
-            ps_ui_set_model(&app->model);
-            ps_ui_refresh_screen();
-            return;
+        ui_changed = true;
+        {
+            const ps_ui_model *ui_model = ps_ui_model_get();
+            if (ui_model != NULL && (ui_model->active_screen == PS_SCREEN_ID_system ||
+                                     ui_model->active_screen == PS_SCREEN_ID_dev)) {
+                diag_refresh = true;
+            }
         }
     }
-#endif
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
         ps_ui_set_model(&app->model);
         ps_ui_refresh_screen();
-    } else if (tier_changed) {
+    } else if (tier_changed || diag_refresh) {
         ps_ui_set_model(&app->model);
         ps_ui_refresh_screen();
     } else if (ui_changed) {

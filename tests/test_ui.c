@@ -88,6 +88,20 @@ static int distinct_colors(int32_t w, int32_t h) {
     return count;
 }
 
+static void render_dev_view(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.dev_mode = true;
+    model.active_screen = PS_SCREEN_ID_dev;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_dev);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("dev", w, h);
+    PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_dev);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+}
+
 static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme,
                         const char *tag) {
     ps_ui_model model;
@@ -389,6 +403,108 @@ static void check_extended_settings(void) {
     PS_CHECK(!ps_ui_request_action(PS_UI_ACTION_RECONNECT, 0));
 }
 
+static size_t cfg_preview_test_text(char *out, size_t cap, void *user) {
+    static const char text[] = "dev: false\n";
+    size_t length = sizeof(text) - 1;
+    size_t copy;
+    (void)user;
+    if (out == NULL || cap == 0) {
+        return 0;
+    }
+    copy = length < cap ? length : cap;
+    memcpy(out, text, copy);
+    return length;
+}
+
+static size_t cfg_preview_test_fail(char *out, size_t cap, void *user) {
+    (void)out;
+    (void)cap;
+    (void)user;
+    return 0;
+}
+
+static void check_cfg_preview(void) {
+    char out[64];
+    PS_CHECK(ps_ui_cfg_preview(out, sizeof(out)) == 0);
+    ps_ui_set_cfg_preview_provider(cfg_preview_test_text, NULL);
+    memset(out, 'x', sizeof(out));
+    PS_CHECK(ps_ui_cfg_preview(out, sizeof(out)) == 11);
+    PS_CHECK(strcmp(out, "dev: false\n") == 0);
+    out[0] = 'x';
+    PS_CHECK(ps_ui_cfg_preview(out, 4) == 0);
+    PS_CHECK(out[0] == '\0');
+    PS_CHECK(ps_ui_cfg_preview(NULL, sizeof(out)) == 0);
+    ps_ui_set_cfg_preview_provider(cfg_preview_test_fail, NULL);
+    out[0] = 'x';
+    PS_CHECK(ps_ui_cfg_preview(out, sizeof(out)) == 0);
+    PS_CHECK(out[0] == '\0');
+    ps_ui_set_cfg_preview_provider(NULL, NULL);
+    PS_CHECK(ps_ui_cfg_preview(out, sizeof(out)) == 0);
+}
+
+static void check_dev_settings(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+
+    setting_capture capture = {0};
+    ps_ui_set_setting_observer(capture_setting, &capture);
+    static const setting_case cases[] = {
+        {PS_UI_SETTING_DEV_MODE, 5, 1},
+        {PS_UI_SETTING_DEV_MODE, 0, 0},
+        {PS_UI_SETTING_PROFILE, 9, 3},
+        {PS_UI_SETTING_PROFILE, 1, 1},
+        {PS_UI_SETTING_SHOW_GRAPH, 0, 0},
+        {PS_UI_SETTING_SHOW_GRAPH, 2, 1},
+        {PS_UI_SETTING_OVERVIEW_MODE, 9, 3},
+        {PS_UI_SETTING_OVERVIEW_MODE, 2, 2},
+        {PS_UI_SETTING_GRAPH_HISTORY_PTS, 1, 10},
+        {PS_UI_SETTING_GRAPH_HISTORY_PTS, 999, 600},
+        {PS_UI_SETTING_GRAPH_HISTORY_PTS, 45, 45},
+        {PS_UI_SETTING_THUMBNAILS, 0, 0},
+        {PS_UI_SETTING_THUMBNAILS, 3, 1},
+        {PS_UI_SETTING_ANIMATIONS, 0, 0},
+        {PS_UI_SETTING_ANIMATIONS, 1, 1},
+        {PS_UI_SETTING_POLL_RATE_HZ, 0, 1},
+        {PS_UI_SETTING_POLL_RATE_HZ, 99, 30},
+        {PS_UI_SETTING_POLL_RATE_HZ, 7, 7},
+        {PS_UI_SETTING_CHANGED_ONLY, 0, 0},
+        {PS_UI_SETTING_CHANGED_ONLY, 1, 1},
+        {PS_UI_SETTING_CONSOLE_LIMIT, -5, 0},
+        {PS_UI_SETTING_CONSOLE_LIMIT, 5000, 1000},
+        {PS_UI_SETTING_CONSOLE_LIMIT, 250, 250},
+        {PS_UI_SETTING_DEBUG_OVERLAY, 0, 0},
+        {PS_UI_SETTING_DEBUG_OVERLAY, 2, 1},
+        {PS_UI_SETTING_TOUCH_TARGETS, 0, 0},
+        {PS_UI_SETTING_TOUCH_TARGETS, 1, 1},
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        ps_ui_notify_setting(cases[i].kind, cases[i].input);
+        PS_CHECK(capture.calls == (int)i + 1);
+        PS_CHECK(capture.kind == cases[i].kind && capture.value == cases[i].expected);
+    }
+    const ps_ui_model *m = ps_ui_model_get();
+    PS_CHECK(!m->dev_mode);
+    PS_CHECK(m->profile == 1);
+    PS_CHECK(m->show_graph);
+    PS_CHECK(m->overview_mode == 2);
+    PS_CHECK(m->graph_history_pts == 45);
+    PS_CHECK(m->thumbnails);
+    PS_CHECK(m->animations);
+    PS_CHECK(m->poll_rate_hz == 7);
+    PS_CHECK(m->changed_only);
+    PS_CHECK(m->console_limit == 250);
+    PS_CHECK(m->debug_overlay);
+    PS_CHECK(m->touch_targets);
+    ps_ui_set_setting_observer(NULL, NULL);
+
+    ps_ui_show_screen(PS_SCREEN_ID_dev);
+    PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
+}
+
 static void check_wizard_render(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_mock_fill(&model, false, true);
@@ -441,12 +557,15 @@ int main(void) {
 #endif
         if ((sizes[i].w == 800 && sizes[i].h == 480) || (sizes[i].w == 532 && sizes[i].h == 300)) {
             check_wizard_render(sizes[i].w, sizes[i].h);
+            render_dev_view(sizes[i].w, sizes[i].h);
         }
     }
     check_command_feedback_toast();
     check_temp_apply_toast();
     check_setting_observer();
     check_extended_settings();
+    check_dev_settings();
+    check_cfg_preview();
     free(s_fb);
     return ps_test_report("ui");
 }

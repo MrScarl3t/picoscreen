@@ -21,9 +21,7 @@
 #if PS_TIER_ID >= 4
 #include "net/ps_updates_net.h"
 #endif
-#if PS_TIER_ID >= 5
 #include "core/ps_diag.h"
-#endif
 
 static void test_tier_shape(void) {
     const ps_tier_budget *tier = ps_tier_current();
@@ -159,11 +157,11 @@ static void test_update_parse(void) {
 }
 #endif
 
-#if PS_TIER_ID >= 5
 static void test_diag_sample(void) {
     ps_diag diag;
     ps_diag_inputs inputs;
     ps_diag_init(&diag);
+    PS_CHECK(diag.cpu_pct_x10 == 0);
     memset(&inputs, 0, sizeof(inputs));
     inputs.flush_count = 600;
     inputs.elapsed_ms = 10000;
@@ -174,10 +172,10 @@ static void test_diag_sample(void) {
     PS_CHECK(diag.fps_x10 == 600);
     PS_CHECK(diag.ws_reconnects == 2);
     PS_CHECK(diag.ws_rtt_ms == 11);
+    PS_CHECK(diag.cpu_pct_x10 <= 10000u);
     PS_CHECK(diag.uptime_s == 10);
     (void)ps_diag_read_proc(&diag);
 }
-#endif
 
 static void test_server_capabilities(void) {
     static char json[] = "{\"result\":{\"moonraker_version\":\"v0.9.1\",\"components\":["
@@ -202,8 +200,6 @@ int main(void) {
 #if PS_TIER_ID >= 4
     test_update_parse();
 #endif
-#if PS_TIER_ID >= 5
     test_diag_sample();
-#endif
     return ps_test_report("tiers");
 }

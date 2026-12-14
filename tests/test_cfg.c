@@ -373,6 +373,31 @@ static void test_first_run_complete(void) {
     expect_invalid("[ui]\nfirst_run_complete: maybe\n", "first_run_complete");
 }
 
+static void test_dev_mode(void) {
+    const char *enabled = "[ui]\ndev: true\n";
+    const char *disabled = "[ui]\ndev: false\n";
+    ps_settings settings;
+    ps_cfg_error error;
+    char output[8192];
+    size_t output_length = 0;
+    ps_settings_defaults(&settings);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
+    PS_CHECK(ps_setting_find("ui", "dev") == PS_SET_DEV_MODE);
+    PS_CHECK(ps_cfg_parse(enabled, strlen(enabled), &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(strstr(output, "dev: true") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &settings, &error) == PS_OK);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
+    PS_CHECK(ps_cfg_parse(disabled, strlen(disabled), &settings, &error) == PS_OK);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
+    PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+    PS_CHECK(strstr(output, "dev: false") != NULL);
+    PS_CHECK(ps_cfg_parse(output, output_length, &settings, &error) == PS_OK);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
+    expect_invalid("[ui]\ndev: maybe\n", "dev");
+}
+
 int main(void) {
     test_registry();
     test_defaults();
@@ -387,5 +412,6 @@ int main(void) {
     test_text_value_mapping();
     test_maintenance_roundtrip();
     test_first_run_complete();
+    test_dev_mode();
     return ps_test_report("cfg");
 }

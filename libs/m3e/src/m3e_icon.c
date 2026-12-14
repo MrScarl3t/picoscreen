@@ -115,6 +115,16 @@ static void draw_terminal(lv_layer_t *layer, lv_color_t c, lv_opa_t opa, int32_t
     seg(layer, c, opa, w, gx(g, 12), gy(g, 17), gx(g, 20), gy(g, 17));
 }
 
+static void draw_code(lv_layer_t *layer, lv_color_t c, lv_opa_t opa, int32_t w,
+                      const icon_grid *g) {
+    static const int32_t left[] = {8, 6, 3, 12, 8, 18};
+    static const int32_t right[] = {16, 6, 21, 12, 16, 18};
+    static const int32_t slash[] = {14, 5, 10, 19};
+    draw_path(layer, c, opa, w, g, left, 3, false);
+    draw_path(layer, c, opa, w, g, right, 3, false);
+    draw_path(layer, c, opa, w, g, slash, 2, false);
+}
+
 static void draw_gear(lv_layer_t *layer, lv_color_t c, lv_opa_t opa, int32_t w,
                       const icon_grid *g) {
     static const int32_t dirs[8][2] = {{1000, 0},  {707, 707},   {0, 1000},  {-707, 707},
@@ -170,6 +180,9 @@ static void icon_draw(lv_event_t *e) {
         break;
     case M3E_ICON_GEAR:
         draw_gear(layer, color, opa, stroke, &g);
+        break;
+    case M3E_ICON_CODE:
+        draw_code(layer, color, opa, stroke, &g);
         break;
     default:
         break;
