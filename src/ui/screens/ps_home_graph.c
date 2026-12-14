@@ -37,10 +37,13 @@ struct graph_state {
     int count;
     int64_t last_ms;
     lv_timer_t *timer;
+    bool paused;
 };
 
 /* Active Home graph so ps_ui_apply() can push new history samples immediately. */
 static graph_state *s_active;
+/* Display-dark pause state; new graph cards inherit it. */
+static bool s_paused;
 
 void ps_home_graph_tick(void);
 
@@ -199,8 +202,21 @@ static void graph_tick(lv_timer_t *timer) {
         push_history(st);
 }
 
+void ps_home_graph_set_paused(bool paused) {
+    s_paused = paused;
+    if (!s_active)
+        return;
+    s_active->paused = paused;
+    if (!s_active->timer)
+        return;
+    if (paused)
+        lv_timer_pause(s_active->timer);
+    else
+        lv_timer_resume(s_active->timer);
+}
+
 void ps_home_graph_tick(void) {
-    if (s_active)
+    if (s_active && !s_active->paused)
         push_history(s_active);
 }
 
@@ -230,6 +246,7 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!st)
         return card.card;
     memset(st, 0, sizeof(*st));
+    st->paused = s_paused;
     s_active = st;
     lv_obj_set_user_data(card.card, st);
     lv_obj_add_event_cb(card.card, graph_delete, LV_EVENT_DELETE, st);
@@ -258,7 +275,10 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         add_pill(legend, pill, spec);
     }
 
-    push_history(st);
+    if (!st->paused)
+        push_history(st);
     st->timer = lv_timer_create(graph_tick, 1000, st);
+    if (st->paused && st->timer)
+        lv_timer_pause(st->timer);
     return card.card;
 }

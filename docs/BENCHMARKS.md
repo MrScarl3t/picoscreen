@@ -154,6 +154,38 @@ at 7 s `backlight=0 blank=4` (off), and a restart restored
 `backlight=100 blank=0`. Tap-to-wake is covered by the platform power tests;
 the panel has no `/dev/uinput`, so a synthetic tap cannot be injected.
 
+## M10 - Adaptive refresh and 0-FPS power (.145), armv7 balanced
+
+Measured on the printer with the M10 loop build
+`picoscreen-0.1.0-armv7-balanced` (static musl, stripped, 898576 bytes, sha256
+`b769c3a8...f8661b69`) against live Moonraker on `127.0.0.1:80`, 532x300,
+backlight 100. The final shipped artifact after the review-cycle UI fixes is
+899072 bytes, sha256 `55176ee268ca4f689f84047bed19bf3c6f2b3da31af965b7f5cf2a63851ecb27`
+(same adaptive loop; fresh idle sample on the final binary: 50 jiffies over
+8.00 s = 6.25 %). CPU % is the delta of `utime + stime` from
+`/proc/<pid>/stat` (USER_HZ 100) over `/proc/uptime`.
+
+| State | Tick / FPS | Jiffies | Window | CPU % |
+| --- | --- | --- | --- | ---: |
+| Idle awake (no touch) | 500 ms cap (~2 FPS) | 245 | 40.01 s | 6.12 |
+| Idle awake repeat | 500 ms cap (~2 FPS) | 186 | 30.02 s | 6.20 |
+| Blanked (display OFF) | 0 FPS (timers paused) | 37 | 40.02 s | 0.93 |
+
+- Idle awake stays near the M9 live-Moonraker baseline (~6.6 %); the single
+  WebSocket read/paint path dominates, not the display tick. Blanking the
+  panel pauses `lv_timer_handler()` and the 1 s graph timer, drops the CPU to
+  0.93 %, and makes `poll()` block indefinitely on touch/WS/wake-pipe.
+- Active touch state uses a 33 ms tick ceiling (`PS_APP_ACTIVE_TICK_MS`), i.e.
+  up to ~30 FPS for the 1.5 s touch/animation window. A synthetic touch cannot
+  be injected on this panel (`/dev/uinput` absent), so active FPS is verified
+  by the platform loop tests and tick cap, not by a physical capture.
+- `--headless-bench 5 --size 532x300` (mock, idle): 9 frames in 5 s (~1.8 FPS),
+  RSS 1932 KiB, PSS 1512 KiB, 62 ms CPU (~1.24 %).
+- Blanked measurement temporarily set `auto_sleep: 5`; the config was restored
+  byte-identically (`sha256 9d57995c...077256`) and the process restarted with
+  `blank=0`, `backlight=100`.
+- Process footprint: 1 thread, VmRSS 2340 kB, PSS 2328 kB, Private_Dirty 1448 kB.
+
 ## Notes
 
 - Bench mode uses an in-memory RGB565 framebuffer and the deterministic mock

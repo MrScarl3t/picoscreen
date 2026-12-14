@@ -24,6 +24,8 @@
 #include "core/ps_diag.h"
 #endif
 #include "lvgl.h"
+#include "net/ps_http.h"
+#include "net/ps_http_async.h"
 #include "net/ps_session.h"
 #include "platform/ps_backlight.h"
 #include "platform/ps_evdev.h"
@@ -37,6 +39,9 @@ typedef struct ps_app_touch_sample {
 } ps_app_touch_sample;
 
 #define PS_APP_TOUCH_QUEUE 8
+#define PS_APP_TOUCH_ACTIVE_MS 1500
+#define PS_APP_ACTIVE_TICK_MS 33
+#define PS_APP_IDLE_TICK_MS 500
 
 typedef struct ps_app {
     ps_app_options options;
@@ -67,10 +72,18 @@ typedef struct ps_app {
     bool stale_seen;
     ps_app_touch_sample touch_queue[PS_APP_TOUCH_QUEUE];
     ps_app_touch_sample touch_last;
+    bool touch_down;
+    int64_t last_touch_ms;
+    bool display_dark;
     bool console_seeded;
     int64_t console_retry_ms;
+    ps_http_async console_job;
+    ps_http_response console_resp;
     bool kinematics_seeded;
     int64_t kinematics_retry_ms;
+    uint8_t kinematics_path;
+    ps_http_async kinematics_job;
+    ps_http_response kinematics_resp;
     uint8_t touch_head;
     uint8_t touch_tail;
     uint8_t touch_count;
@@ -88,6 +101,20 @@ ps_err_t ps_app_display_init(ps_app *app);
 void ps_app_indev_init(ps_app *app);
 /* Blanks the panel when the power state is off; unblanks and relights on wake. */
 void ps_app_display_power(ps_app *app);
+/* Tracks OFF transitions and notifies the UI dark hook once per change. */
+bool ps_app_display_dark(ps_app *app);
+/* Pure activity predicate shared with offline tick tests. */
+bool ps_app_display_active_state(bool touch_down, uint32_t touch_count, int64_t last_touch_ms,
+                                 bool animation_running, int64_t now);
+/* True while touch, animation, or recent touch requires the fast tick. */
+bool ps_app_display_active(const ps_app *app, int64_t now);
+/* False while dark; the loop skips lv_timer_handler() when this is false. */
+bool ps_app_loop_timers_enabled(bool dark);
+/* Computes the poll timeout, including active/idle caps and job deadlines. */
+int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t now);
+/* Async seeding state machines; exposed for offline loopback-mock tests. */
+void ps_app_seed_console(ps_app *app, bool live, int64_t now);
+void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now);
 /* Runs the poll loop until a deadline, signal, or fatal poll error. */
 ps_err_t ps_app_loop(ps_app *app);
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */

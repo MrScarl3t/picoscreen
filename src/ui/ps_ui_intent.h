@@ -1,14 +1,15 @@
 /*
- * Purpose: Routes UI command intents through confirmation and an optional sink.
- * Ownership: Module owns one sink pointer and one pending confirmed intent.
+ * Purpose: Routes UI command intents through confirmation and single-active toasts.
+ * Ownership: Module owns one sink pointer, one pending intent, and the active toast.
  * Threading: Single UI thread only; sink is called inline from LVGL events.
- * Lifetime: Pending intent is a static value; no heap and no owned widgets.
- * Related: core/ps_intent.h, ui/ps_shell.c, sim/ps_live.c.
+ * Lifetime: Pending intent is a static value; the UI layer owns the active toast.
+ * Related: core/ps_intent.h, ui/ps_shell.c, ui/ps_ui.c.
  */
 #ifndef PS_UI_INTENT_H
 #define PS_UI_INTENT_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "core/ps_err.h"
 #include "core/ps_intent.h"
@@ -18,6 +19,9 @@ typedef ps_err_t (*ps_intent_sink_fn)(const ps_command_intent *intent, void *use
 void ps_ui_intent_set_sink(ps_intent_sink_fn sink, void *user_data);
 void ps_ui_intent_set_control(bool enabled);
 bool ps_ui_intent_control(void);
+
+/* Replaces any active toast in the UI layer; falls back to ps_shell_banner. */
+void ps_ui_toast_show(const char *text, uint32_t duration_ms, bool error);
 
 /* Stamps the model generation; may open a confirm dialog and return CONFIRM_REQUIRED. */
 ps_err_t ps_ui_intent_submit(ps_command_intent intent);

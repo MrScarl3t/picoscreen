@@ -89,6 +89,8 @@ void ps_app_touch_disable(ps_app *app) {
     ps_evdev_close(&app->touch);
     app->touch_ready = false;
     app->touch_last.pressed = false;
+    app->touch_down = false;
+    app->last_touch_ms = ps_now_ms() - PS_APP_TOUCH_ACTIVE_MS;
     app->touch_count = 0;
     app->touch_head = 0;
     app->touch_tail = 0;
@@ -98,6 +100,7 @@ void ps_app_touch_drain(ps_app *app) {
     int loops;
     for (loops = 0; loops < PS_APP_TOUCH_BATCH; loops++) {
         ps_touch_event event;
+        int64_t now;
         int got = ps_evdev_read(&app->touch, &event);
         if (got < 0) {
             ps_app_touch_disable(app);
@@ -106,7 +109,10 @@ void ps_app_touch_drain(ps_app *app) {
         if (got == 0) {
             return;
         }
-        if (!ps_power_touch(&app->power, &app->backlight, event.pressed, ps_now_ms())) {
+        now = ps_now_ms();
+        app->last_touch_ms = now;
+        app->touch_down = event.pressed;
+        if (!ps_power_touch(&app->power, &app->backlight, event.pressed, now)) {
             app->touch_count = 0;
             app->touch_head = 0;
             app->touch_tail = 0;
@@ -167,6 +173,8 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 #if PS_TIER_ID >= 4
     app->updates.job.fd = -1;
 #endif
+    app->console_job.fd = -1;
+    app->kinematics_job.fd = -1;
     app->options = *options;
     app->bench = options->bench_seconds > 0;
     s_stop_requested = 0;
@@ -244,6 +252,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     lv_refr_now(app->display);
     ps_app_display_power(app);
     app->started_ms = ps_now_ms();
+    app->last_touch_ms = app->started_ms;
     if (app->bench) {
         app->deadline_ms = app->started_ms + (int64_t)options->bench_seconds * 1000;
     }
@@ -261,6 +270,8 @@ cleanup:
 #if PS_TIER_ID >= 4
     ps_app_updates_close(&app->updates);
 #endif
+    ps_http_async_abort(&app->console_job);
+    ps_http_async_abort(&app->kinematics_job);
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
     }

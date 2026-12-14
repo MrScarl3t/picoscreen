@@ -7,12 +7,16 @@
  */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #include "lvgl.h"
 
 #include "ps_mock.h"
 #include "ps_test_util.h"
+#include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
+#include "ui/screens/ps_modal_temp_internal.h"
 #include "ui/screens/ps_modals.h"
 
 typedef struct size_case {
@@ -100,6 +104,125 @@ static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t th
                              lv_display_get_vertical_resolution(NULL)) >= 3);
 }
 
+static ps_err_t sink_result(const ps_command_intent *intent, void *user_data) {
+    (void)intent;
+    return *(const ps_err_t *)user_data;
+}
+
+static void toast_delete_cb(lv_event_t *e) {
+    bool *deleted = lv_event_get_user_data(e);
+    if (deleted)
+        *deleted = true;
+}
+
+static const char *toast_text(lv_obj_t *toast) {
+    lv_obj_t *label = toast ? lv_obj_get_child(toast, 1) : NULL;
+    return label ? lv_label_get_text(label) : "";
+}
+
+static void advance_ms(uint32_t ms) {
+    for (uint32_t i = 0; i < ms; i += 10) {
+        lv_tick_inc(10);
+        lv_timer_handler();
+    }
+}
+
+static void check_command_feedback_toast(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+
+    lv_obj_t *banner = lv_obj_get_child(ps_shell_content(), 0);
+    lv_obj_t *layer = ps_ui_layer();
+    PS_CHECK(banner != NULL);
+    PS_CHECK(layer == lv_layer_top());
+    PS_CHECK(lv_obj_is_hidden(banner));
+    PS_CHECK(strcmp(lv_label_get_text(banner), "") == 0);
+
+    lv_obj_clean(layer);
+    ps_ui_intent_set_control(true);
+    ps_err_t result = PS_OK;
+    ps_ui_intent_set_sink(sink_result, &result);
+
+    PS_CHECK(ps_ui_intent_submit(ps_intent_home(PS_HOME_ALL)) == PS_OK);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    lv_obj_t *first = lv_obj_get_child(layer, 0);
+    PS_CHECK(first != NULL);
+    PS_CHECK(strcmp(toast_text(first), "Command sent to Moonraker") == 0);
+    PS_CHECK(lv_obj_is_hidden(banner));
+    PS_CHECK(strcmp(lv_label_get_text(banner), "") == 0);
+
+    bool first_deleted = false;
+    lv_obj_add_event_cb(first, toast_delete_cb, LV_EVENT_DELETE, &first_deleted);
+    result = PS_ERR_IO;
+    PS_CHECK(ps_ui_intent_submit(ps_intent_home(PS_HOME_ALL)) == PS_ERR_IO);
+    PS_CHECK(first_deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    lv_obj_t *second = lv_obj_get_child(layer, 0);
+    PS_CHECK(second != NULL);
+    PS_CHECK(strcmp(toast_text(second), "Not connected to Moonraker") == 0);
+    PS_CHECK(lv_obj_is_hidden(banner));
+    PS_CHECK(strcmp(lv_label_get_text(banner), "") == 0);
+
+    lv_obj_clean(layer);
+    ps_toast(layer, "First notice");
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    lv_obj_t *first_plain = lv_obj_get_child(layer, 0);
+    PS_CHECK(first_plain != NULL);
+    PS_CHECK(strcmp(toast_text(first_plain), "First notice") == 0);
+    bool plain_deleted = false;
+    lv_obj_add_event_cb(first_plain, toast_delete_cb, LV_EVENT_DELETE, &plain_deleted);
+    ps_toast(layer, "Second notice");
+    PS_CHECK(plain_deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    PS_CHECK(strcmp(toast_text(lv_obj_get_child(layer, 0)), "Second notice") == 0);
+
+    lv_obj_clean(layer);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+}
+
+static void check_temp_apply_toast(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_intent_set_control(true);
+    ps_err_t result = PS_OK;
+    ps_ui_intent_set_sink(sink_result, &result);
+
+    ps_modal_temp(layer, ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 205);
+    PS_CHECK(ps_temp_open_dialog != NULL);
+    temp_state *st = lv_obj_get_user_data(ps_temp_open_dialog);
+    PS_CHECK(st != NULL && st->apply != NULL);
+    lv_obj_send_event(st->apply, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(ps_temp_open_dialog == NULL);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    lv_obj_t *toast = lv_obj_get_child(layer, 0);
+    PS_CHECK(toast != NULL);
+    PS_CHECK(strcmp(toast_text(toast), "Command sent to Moonraker") == 0);
+
+    bool deleted = false;
+    lv_obj_add_event_cb(toast, toast_delete_cb, LV_EVENT_DELETE, &deleted);
+    advance_ms(140);
+    PS_CHECK(!deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    advance_ms(2800);
+    PS_CHECK(deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -120,6 +243,8 @@ int main(void) {
         render_view(PS_SCREEN_ID_spools, false, false, M3E_MODE_DARK, "spools");
 #endif
     }
+    check_command_feedback_toast();
+    check_temp_apply_toast();
     free(s_fb);
     return ps_test_report("ui");
 }

@@ -8,6 +8,7 @@
 #ifndef PS_UI_H
 #define PS_UI_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -38,6 +39,8 @@ void ps_ui_rebuild(void);
 void ps_ui_refresh_screen(void);
 void ps_ui_theme_toggle(void);
 void ps_ui_set_seed(uint32_t seed);
+/* Pauses LVGL graph sampling while the display is dark; resumes on wake. */
+void ps_ui_set_display_dark(bool dark);
 
 /* Called after a user-driven theme/seed change so the app can keep its
  * authoritative model and settings in sync. Single UI thread only. */

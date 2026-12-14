@@ -11,6 +11,7 @@
 
 #include "lvgl.h"
 
+#include "m3e/m3e_modal.h"
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_nav.h"
 #include "m3e/m3e_tokens.h"
@@ -111,6 +112,64 @@ static void check_graph_dial(void) {
     lv_display_delete(display);
 }
 
+static void toast_deleted_cb(lv_event_t *e) {
+    bool *deleted = lv_event_get_user_data(e);
+    if (deleted)
+        *deleted = true;
+}
+
+static void advance_ms(uint32_t ms) {
+    for (uint32_t i = 0; i < ms; i += 5) {
+        lv_tick_inc(5);
+        lv_timer_handler();
+    }
+}
+
+static void toast_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
+    (void)area;
+    (void)px_map;
+    lv_display_flush_ready(disp);
+}
+
+static void check_toast(void) {
+    static uint8_t draw[320 * 10 * 2];
+    lv_display_t *display = lv_display_create(320, 240);
+    PS_CHECK(display != NULL);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, toast_flush_cb);
+    lv_obj_t *screen = lv_obj_create(NULL);
+    PS_CHECK(screen != NULL);
+    lv_screen_load(screen);
+
+    lv_obj_t *layer = lv_layer_top();
+    lv_obj_t *toast = m3e_toast_create(layer, "Saved", 10);
+    PS_CHECK(toast != NULL);
+    PS_CHECK(lv_obj_get_parent(toast) == layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    PS_CHECK(lv_obj_get_style_pad_left(toast, LV_PART_MAIN) == 14);
+    PS_CHECK(lv_obj_get_style_pad_right(toast, LV_PART_MAIN) == 14);
+    PS_CHECK(lv_obj_get_style_pad_top(toast, LV_PART_MAIN) == 6);
+    PS_CHECK(lv_obj_get_style_pad_bottom(toast, LV_PART_MAIN) == 6);
+    lv_obj_t *label = lv_obj_get_child(toast, 1);
+    PS_CHECK(label != NULL);
+    PS_CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == &lv_font_montserrat_12);
+    bool deleted = false;
+    lv_obj_add_event_cb(toast, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
+    advance_ms(140);
+    PS_CHECK(!deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    lv_obj_update_layout(layer);
+    int32_t bottom = lv_obj_get_y(toast) + lv_obj_get_height(toast);
+    PS_CHECK(lv_display_get_vertical_resolution(display) - bottom == 12);
+    advance_ms(60);
+    PS_CHECK(!deleted);
+    advance_ms(300);
+    PS_CHECK(deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_display_delete(display);
+}
+
 int main(void) {
     lv_init();
     check_mode(M3E_MODE_DARK);
@@ -133,6 +192,7 @@ int main(void) {
     PS_CHECK(m3e_motion_duration(M3E_SPRING_EFFECTS, 200) == 200);
     check_nav_click();
     check_graph_dial();
+    check_toast();
 
     return ps_test_report("m3e");
 }

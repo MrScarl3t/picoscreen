@@ -179,7 +179,6 @@ void ps_temp_apply(lv_event_t *e) {
         return;
     (void)ps_ui_intent_submit(
         ps_intent_heater((ps_heater_target)st->active, (float)st->target[st->active]));
-    ps_toast(ps_ui_layer(), "Heater target sent");
     m3e_modal_close(st->dialog);
 }
 

@@ -44,8 +44,6 @@ static void queue_pressed(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
     if (ps_ui_intent_submit(ps_intent_queue_add(st->name)) == PS_OK)
         m3e_modal_close(st->dialog);
-    else
-        ps_toast(ps_ui_layer(), "Queue is unavailable");
 }
 
 static void print_toggle(lv_event_t *e) {
@@ -66,8 +64,6 @@ static void print_start(lv_event_t *e) {
     if (ps_ui_intent_submit(ps_intent_print_start_ex(st->name, st->mesh, st->level, st->purge)) ==
         PS_OK)
         m3e_modal_close(st->dialog);
-    else
-        ps_toast(ps_ui_layer(), "Print start rejected");
 }
 
 static void close_print(lv_event_t *e) {

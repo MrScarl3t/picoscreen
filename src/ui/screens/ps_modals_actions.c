@@ -14,6 +14,7 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
 static void close_modal(lv_event_t *e) {
@@ -21,7 +22,8 @@ static void close_modal(lv_event_t *e) {
 }
 
 void ps_toast(lv_obj_t *parent, const char *text) {
-    m3e_toast_create(parent, text, 2200);
+    (void)parent;
+    ps_ui_toast_show(text, 2200, false);
 }
 
 int32_t ps_modal_action_height(void) {

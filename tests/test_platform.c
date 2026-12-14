@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "app/ps_app.h"
+#include "app/ps_app_internal.h"
 #include "config/ps_settings.h"
 #include "core/ps_time.h"
 #include "layout/ps_layout.h"
@@ -228,6 +229,182 @@ static void test_http_async(void) {
     ps_http_async_abort(&job);
 }
 
+static void init_test_app(ps_app *app) {
+    memset(app, 0, sizeof(*app));
+    app->fb.fd = -1;
+    app->touch.fd = -1;
+    app->backlight.fd = -1;
+    app->files.job.fd = -1;
+    app->console_job.fd = -1;
+    app->kinematics_job.fd = -1;
+    app->wake_fds[0] = -1;
+    app->wake_fds[1] = -1;
+}
+
+static void test_adaptive_tick_and_dark(void) {
+    ps_app app;
+    ps_backlight bl;
+    bool dark;
+    init_test_app(&app);
+    memset(&bl, 0, sizeof(bl));
+    bl.fd = -1;
+    bl.percent = 100;
+    ps_power_init(&app.power, 10, 40);
+    ps_power_wake(&app.power, &bl, 1000);
+    app.last_touch_ms = 1000;
+    PS_CHECK(ps_app_display_active_state(false, 0, 1000, false, 2499));
+    PS_CHECK(!ps_app_display_active_state(false, 0, 1000, false, 2500));
+    PS_CHECK(ps_app_display_active_state(false, 0, 0, true, 5000));
+    PS_CHECK(ps_app_display_active_state(true, 0, 0, false, 5000));
+    PS_CHECK(ps_app_display_active_state(false, 1, 0, false, 5000));
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 2499) == PS_APP_ACTIVE_TICK_MS);
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 2500) == PS_APP_IDLE_TICK_MS);
+    PS_CHECK(ps_app_poll_timeout(&app, false, 17, 2500) == 17);
+    PS_CHECK(ps_app_poll_timeout(&app, false, 900, 2500) == PS_APP_IDLE_TICK_MS);
+    ps_power_step(&app.power, &bl, 20000);
+    PS_CHECK(app.power.state == PS_POWER_OFF);
+    dark = ps_app_display_dark(&app);
+    PS_CHECK(dark);
+    PS_CHECK(!ps_app_loop_timers_enabled(dark));
+    PS_CHECK(ps_app_poll_timeout(&app, dark, 0, 20000) == -1);
+    app.last_touch_ms = 20001;
+    PS_CHECK(!ps_power_touch(&app.power, &bl, true, 20001));
+    PS_CHECK(app.power.state == PS_POWER_AWAKE);
+    dark = ps_app_display_dark(&app);
+    PS_CHECK(!dark);
+    PS_CHECK(ps_app_loop_timers_enabled(dark));
+    PS_CHECK(ps_app_poll_timeout(&app, dark, UINT32_MAX, 20001) == PS_APP_ACTIVE_TICK_MS);
+}
+
+static void pump_console(ps_app *app, int64_t now) {
+    int64_t deadline = ps_now_ms() + 2000;
+    ps_app_seed_console(app, true, now);
+    while (ps_http_async_active(&app->console_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app->console_job.fd, ps_http_async_events(&app->console_job), 0};
+        (void)poll(&probe, 1, 10);
+        ps_app_seed_console(app, true, now);
+    }
+    PS_CHECK(!ps_http_async_active(&app->console_job));
+}
+
+static void pump_kinematics(ps_app *app, int64_t now) {
+    int64_t deadline = ps_now_ms() + 2000;
+    ps_app_seed_kinematics(app, true, now);
+    while (ps_http_async_active(&app->kinematics_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app->kinematics_job.fd, ps_http_async_events(&app->kinematics_job),
+                               0};
+        (void)poll(&probe, 1, 10);
+        ps_app_seed_kinematics(app, true, now);
+    }
+    PS_CHECK(!ps_http_async_active(&app->kinematics_job));
+}
+
+static void test_console_seed_async(void) {
+    char json[4096];
+    char response[PS_HTTP_MAX_BODY + 512];
+    size_t length = 0;
+    int response_length;
+    ps_mock_server server;
+    ps_app app;
+    char base[64];
+    int64_t now = ps_now_ms();
+    PS_CHECK(ps_fixture_read("gcode_store.json", json, sizeof(json), &length));
+    response_length = snprintf(response, sizeof(response),
+                               "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
+                               length, json);
+    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
+    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    init_test_app(&app);
+    ps_session_init(&app.session);
+    PS_CHECK(ps_session_configure(&app.session, base, "secret-token", NULL) == PS_OK);
+    pump_console(&app, now);
+    PS_CHECK(app.console_seeded);
+    PS_CHECK(app.session.console_count == 3);
+    PS_CHECK(strcmp(app.session.console[0], "// Klipper state: Ready") == 0);
+    PS_CHECK(strcmp(app.session.console[1], "// Last print complete") == 0);
+    PS_CHECK(strcmp(app.session.console[2], "ok") == 0);
+    ps_mock_stop(&server);
+}
+
+static void test_kinematics_seed_fallback(void) {
+    static const char missing[] =
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    static const char cfg[] = "[printer]\nkinematics: corexy\n";
+    char response[256];
+    int response_length;
+    ps_mock_server server;
+    ps_app app;
+    char base[64];
+    int64_t now = ps_now_ms();
+    response_length = snprintf(response, sizeof(response),
+                               "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
+                               sizeof(cfg) - 1, cfg);
+    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
+    init_test_app(&app);
+    ps_session_init(&app.session);
+    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    pump_kinematics(&app, now);
+    PS_CHECK(!app.kinematics_seeded);
+    PS_CHECK(app.kinematics_path == 1);
+    PS_CHECK(app.session.kinematics[0] == '\0');
+    ps_mock_stop(&server);
+    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    pump_kinematics(&app, now);
+    PS_CHECK(app.kinematics_seeded);
+    PS_CHECK(app.kinematics_path == 1);
+    PS_CHECK(strcmp(app.session.kinematics, "CoreXY") == 0);
+    ps_mock_stop(&server);
+}
+
+static void test_kinematics_seed_retry(void) {
+    static const char missing[] =
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    static const char cfg[] = "[printer]\nkinematics: delta\n";
+    char response[256];
+    int response_length;
+    ps_mock_server server;
+    ps_app app;
+    char base[64];
+    int64_t now = ps_now_ms();
+    response_length = snprintf(response, sizeof(response),
+                               "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
+                               sizeof(cfg) - 1, cfg);
+    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
+    init_test_app(&app);
+    ps_session_init(&app.session);
+    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    pump_kinematics(&app, now);
+    PS_CHECK(app.kinematics_path == 1);
+    ps_mock_stop(&server);
+    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    pump_kinematics(&app, now);
+    PS_CHECK(!app.kinematics_seeded);
+    PS_CHECK(app.kinematics_path == 0);
+    PS_CHECK(app.kinematics_retry_ms == now + 15000);
+    ps_mock_stop(&server);
+    ps_app_seed_kinematics(&app, true, now + 14999);
+    PS_CHECK(!ps_http_async_active(&app.kinematics_job));
+    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    pump_kinematics(&app, now + 15000);
+    PS_CHECK(app.kinematics_seeded);
+    PS_CHECK(strcmp(app.session.kinematics, "Delta") == 0);
+    ps_mock_stop(&server);
+}
+
 static void test_headless_bench(void) {
     ps_app_options options;
     memset(&options, 0, sizeof(options));
@@ -248,6 +425,10 @@ int main(void) {
     test_fbdev_rotation();
     test_backlight_and_power();
     test_http_async();
+    test_adaptive_tick_and_dark();
+    test_console_seed_async();
+    test_kinematics_seed_fallback();
+    test_kinematics_seed_retry();
     test_headless_bench();
     return ps_test_report("platform");
 }

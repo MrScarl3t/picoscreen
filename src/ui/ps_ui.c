@@ -33,6 +33,19 @@ static void *s_theme_user;
 /* Provided by the Home graph screen when present; weak no-op keeps linking. */
 void ps_home_graph_tick(void) __attribute__((weak));
 void ps_home_graph_tick(void) {}
+void ps_home_graph_set_paused(bool paused) __attribute__((weak));
+void ps_home_graph_set_paused(bool paused) {
+    (void)paused;
+}
+
+static bool s_display_dark;
+
+void ps_ui_set_display_dark(bool dark) {
+    if (s_display_dark == dark)
+        return;
+    s_display_dark = dark;
+    ps_home_graph_set_paused(dark);
+}
 
 static void history_push(const ps_ui_model *model) {
     ps_temp_sample_t sample;

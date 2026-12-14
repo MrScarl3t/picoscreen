@@ -10,6 +10,7 @@
 #include <stdlib.h>
 
 #include "core/ps_time.h"
+#include "ui/ps_ui.h"
 
 static uint32_t tick_cb(void) {
     return (uint32_t)ps_now_ms();
@@ -96,6 +97,68 @@ void ps_app_display_power(ps_app *app) {
     if (ps_fbdev_set_blank(&app->fb, off) && !off) {
         (void)ps_backlight_apply(&app->backlight, app->backlight.percent);
     }
+}
+
+bool ps_app_display_dark(ps_app *app) {
+    bool dark = app->power.state == PS_POWER_OFF;
+    if (dark != app->display_dark) {
+        app->display_dark = dark;
+        ps_ui_set_display_dark(dark);
+    }
+    return dark;
+}
+
+bool ps_app_display_active_state(bool touch_down, uint32_t touch_count, int64_t last_touch_ms,
+                                 bool animation_running, int64_t now) {
+    if (touch_down || touch_count > 0) {
+        return true;
+    }
+    if (now - last_touch_ms < PS_APP_TOUCH_ACTIVE_MS) {
+        return true;
+    }
+    return animation_running;
+}
+
+bool ps_app_display_active(const ps_app *app, int64_t now) {
+    return ps_app_display_active_state(app->touch_down, app->touch_count, app->last_touch_ms,
+                                       lv_anim_count_running() > 0, now);
+}
+
+bool ps_app_loop_timers_enabled(bool dark) {
+    return !dark;
+}
+
+static void fold_deadline(int64_t *deadline, int64_t value) {
+    if (value > 0 && (*deadline <= 0 || value < *deadline)) {
+        *deadline = value;
+    }
+}
+
+int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t now) {
+    int64_t deadline = ps_app_files_deadline(&app->files);
+    int timeout;
+    fold_deadline(&deadline, app->deadline_ms);
+    fold_deadline(&deadline, ps_http_async_deadline(&app->console_job));
+    fold_deadline(&deadline, ps_http_async_deadline(&app->kinematics_job));
+#if PS_TIER_ID >= 3
+    fold_deadline(&deadline, ps_app_spools_deadline(&app->spools));
+#endif
+#if PS_TIER_ID >= 4
+    fold_deadline(&deadline, ps_app_updates_deadline(&app->updates));
+#endif
+    if (dark) {
+        timeout = -1;
+    } else {
+        int cap = ps_app_display_active(app, now) ? PS_APP_ACTIVE_TICK_MS : PS_APP_IDLE_TICK_MS;
+        timeout = idle_ms < (uint32_t)cap ? (int)idle_ms : cap;
+    }
+    if (deadline > 0) {
+        int64_t remaining = deadline > now ? deadline - now : 0;
+        if (timeout < 0 || remaining < (int64_t)timeout) {
+            timeout = remaining > INT32_MAX ? INT32_MAX : (int)remaining;
+        }
+    }
+    return timeout;
 }
 
 void ps_app_display_free(ps_app *app) {

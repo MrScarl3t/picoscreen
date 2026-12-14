@@ -1,8 +1,8 @@
 /*
- * Purpose: Implements intent confirmation, banner feedback, and sink dispatch.
- * Ownership: Holds a static pending intent and caller-provided sink pointers.
+ * Purpose: Implements intent confirmation, toast feedback, and sink dispatch.
+ * Ownership: Holds a static pending intent, toast handle, and sink pointers.
  * Threading: Single UI thread; never blocks or performs I/O itself.
- * Lifetime: No allocation; dialogs copy their strings and self-delete.
+ * Lifetime: No allocation; dialogs/toasts copy strings and self-delete.
  * Related: ui/ps_ui_intent.h, ui/ps_shell.c, libs/m3e/m3e_modal.h.
  */
 #include "ui/ps_ui_intent.h"
@@ -19,37 +19,68 @@ static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
 static bool s_control;
 static ps_command_intent s_pending;
+static lv_obj_t *s_toast;
+
+#define TOAST_SUCCESS_MS 2400
+#define TOAST_ERROR_MS 3200
+
+static void toast_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) == s_toast)
+        s_toast = NULL;
+}
+
+void ps_ui_toast_show(const char *text, uint32_t duration_ms, bool error) {
+    lv_obj_t *layer = ps_ui_layer();
+    if (layer == NULL) {
+        ps_shell_banner(text, error);
+        return;
+    }
+    if (s_toast) {
+        lv_obj_delete(s_toast);
+        s_toast = NULL;
+    }
+    s_toast = m3e_toast_create(layer, text, duration_ms);
+    if (s_toast == NULL) {
+        ps_shell_banner(text, error);
+        return;
+    }
+    lv_obj_add_event_cb(s_toast, toast_deleted, LV_EVENT_DELETE, NULL);
+}
+
+static void feedback(const char *text, bool error) {
+    ps_ui_toast_show(text, error ? TOAST_ERROR_MS : TOAST_SUCCESS_MS, error);
+}
 
 static void report(ps_err_t error) {
     char message[96];
     switch (error) {
     case PS_OK:
-        ps_shell_banner("Command sent to Moonraker", false);
+        feedback("Command sent to Moonraker", false);
         return;
     case PS_ERR_STALE:
-        ps_shell_banner("Snapshot stale - wait for the next update", true);
+        feedback("Snapshot stale - wait for the next update", true);
         return;
     case PS_ERR_READ_ONLY:
-        ps_shell_banner("Session is read-only; control is disabled", true);
+        feedback("Session is read-only; control is disabled", true);
         return;
     case PS_ERR_UNSUPPORTED:
-        ps_shell_banner("Command not supported by this printer", true);
+        feedback("Command not supported by this printer", true);
         return;
     case PS_ERR_INVALID:
-        ps_shell_banner("Command rejected by safety checks", true);
+        feedback("Command rejected by safety checks", true);
         return;
     case PS_ERR_UNCERTAIN:
-        ps_shell_banner("Outcome uncertain - verify the printer before retrying", true);
+        feedback("Outcome uncertain - verify the printer before retrying", true);
         return;
     case PS_ERR_IO:
-        ps_shell_banner("Not connected to Moonraker", true);
+        feedback("Not connected to Moonraker", true);
         return;
     case PS_ERR_BUSY:
-        ps_shell_banner("Command queue is busy; try again", true);
+        feedback("Command queue is busy; try again", true);
         return;
     default:
         snprintf(message, sizeof(message), "Command failed: %s", ps_err_name(error));
-        ps_shell_banner(message, true);
+        feedback(message, true);
         return;
     }
 }
@@ -57,7 +88,7 @@ static void report(ps_err_t error) {
 static ps_err_t deliver(const ps_command_intent *intent) {
     ps_err_t error;
     if (s_sink == NULL) {
-        ps_shell_banner("Control is unavailable in this session", true);
+        feedback("Control is unavailable in this session", true);
         return PS_ERR_UNSUPPORTED;
     }
     error = s_sink(intent, s_sink_user);
@@ -117,11 +148,11 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
     char title[64];
     char message[192];
     if (s_sink == NULL) {
-        ps_shell_banner("Control is unavailable in this session", true);
+        feedback("Control is unavailable in this session", true);
         return PS_ERR_UNSUPPORTED;
     }
     if (!s_control) {
-        ps_shell_banner("Session is read-only; control is disabled", true);
+        feedback("Session is read-only; control is disabled", true);
         return PS_ERR_READ_ONLY;
     }
     intent.snapshot_gen = model == NULL ? 0 : model->generation;
