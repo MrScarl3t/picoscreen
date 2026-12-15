@@ -16,6 +16,7 @@
 
 #include "core/ps_time.h"
 #include "net/ps_http_async.h"
+#include "net/ps_tls.h"
 #include "net/ps_url.h"
 #include "ps_test_util.h"
 
@@ -71,6 +72,19 @@ static ps_err_t execute_http(const char *raw, size_t raw_length, uint32_t delay_
     }
     ps_mock_stop(&server);
     return error;
+}
+
+static void test_tls_unavailable(void) {
+    ps_url url;
+    ps_http_async job;
+    if (ps_tls_available()) {
+        return;
+    }
+    memset(&url, 0, sizeof(url));
+    snprintf(url.host, sizeof(url.host), "127.0.0.1");
+    url.port = 1;
+    url.tls = true;
+    PS_CHECK(ps_http_async_begin(&job, &url, "/x", NULL, NULL) == PS_ERR_UNSUPPORTED);
 }
 
 static void test_begin_step_ok(void) {
@@ -226,6 +240,7 @@ static void test_header_safety(void) {
 }
 
 int main(void) {
+    test_tls_unavailable();
     test_begin_step_ok();
     test_chunked_incremental();
     test_begin_validation();

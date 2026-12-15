@@ -93,6 +93,9 @@ ps_err_t ps_ws_open_start(ps_ws *ws, const ps_url *url, const char *path, const 
         return PS_ERR_INVALID;
     }
     ps_ws_destroy(ws);
+    if (url->tls) {
+        return fail(ws, PS_ERR_UNSUPPORTED);
+    }
     ws->timeouts = *timeouts;
     ws->handshake_deadline_ms = now + (int64_t)timeouts->total_ms;
     error = build_request(ws, url, request_path, token);

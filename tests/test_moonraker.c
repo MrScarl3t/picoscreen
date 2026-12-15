@@ -6,6 +6,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "core/ps_intent.h"
 #include "core/ps_snapshot.h"
 #include "net/ps_json.h"
 #include "net/ps_moonraker.h"
@@ -474,6 +475,108 @@ static bool capture_snapshot_request(bool with_mesh, char *request_out, size_t c
     return true;
 }
 
+static void test_m19_capabilities(void) {
+    char json[PS_HTTP_MAX_BODY];
+    size_t length = 0;
+    ps_capabilities capabilities;
+    PS_CHECK(read_json("objects_list_m19.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_objects_list(json, length, &capabilities) == PS_OK);
+    PS_CHECK(capabilities.object_count == 9);
+    PS_CHECK((capabilities.flags & PS_CAP_AFC) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_CHAMBER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_CAMERA) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_PURGE_LINE) != 0);
+
+    {
+        char afc_lane[] = "{\"result\":{\"objects\":[\"AFC_lane\"]}}";
+        PS_CHECK(ps_parse_objects_list(afc_lane, strlen(afc_lane), &capabilities) == PS_OK);
+        PS_CHECK((capabilities.flags & PS_CAP_AFC) != 0);
+        PS_CHECK((capabilities.flags & PS_CAP_MMU) == 0);
+    }
+    {
+        char webcam[] = "{\"result\":{\"objects\":[\"webcam main\"]}}";
+        PS_CHECK(ps_parse_objects_list(webcam, strlen(webcam), &capabilities) == PS_OK);
+        PS_CHECK((capabilities.flags & PS_CAP_CAMERA) != 0);
+    }
+    {
+        char camera[] = "{\"result\":{\"objects\":[\"Camera\"]}}";
+        PS_CHECK(ps_parse_objects_list(camera, strlen(camera), &capabilities) == PS_OK);
+        PS_CHECK((capabilities.flags & PS_CAP_CAMERA) != 0);
+    }
+    {
+        char dryer[] = "{\"result\":{\"objects\":[\"filament_dryer\"]}}";
+        PS_CHECK(ps_parse_objects_list(dryer, strlen(dryer), &capabilities) == PS_OK);
+        PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
+    }
+    {
+        char dryer_box[] = "{\"result\":{\"objects\":[\"Dryer Box\"]}}";
+        PS_CHECK(ps_parse_objects_list(dryer_box, strlen(dryer_box), &capabilities) == PS_OK);
+        PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
+    }
+}
+
+static void test_m19_chamber(void) {
+    static const char SENSOR_CHAMBER[] =
+        "{\"result\":{\"status\":{\"temperature_sensor chamber\":{\"temperature\":41.25}}}}";
+    static const char MERGE_CHAMBER[] =
+        "{\"result\":{\"status\":{\"heater_chamber\":{\"temperature\":42.5,\"target\":45.0}}}}";
+    char json[PS_HTTP_MAX_BODY];
+    size_t length = 0;
+    ps_capabilities capabilities;
+    ps_snapshot snapshot;
+    ps_snapshot sensor_snapshot;
+    ps_session session;
+    ps_intent_context context;
+    ps_intent_gate gate;
+    ps_command_intent intent;
+
+    PS_CHECK(read_json("objects_list_m19.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_objects_list(json, length, &capabilities) == PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_CHAMBER) != 0);
+    PS_CHECK(read_json("objects_query_chamber.json", json, sizeof(json), &length));
+    PS_CHECK(ps_parse_query(json, length, &snapshot) == PS_OK);
+    PS_CHECK(snapshot.chamber.present);
+    PS_CHECK(fabsf(snapshot.chamber.current_c - 43.5f) < 0.01f);
+    PS_CHECK(fabsf(snapshot.chamber.target_c - 45.0f) < 0.01f);
+
+    PS_CHECK(ps_parse_query((char *)SENSOR_CHAMBER, strlen(SENSOR_CHAMBER), &sensor_snapshot) ==
+             PS_OK);
+    PS_CHECK(sensor_snapshot.chamber.present);
+    PS_CHECK(fabsf(sensor_snapshot.chamber.current_c - 41.25f) < 0.01f);
+    PS_CHECK(sensor_snapshot.chamber.target_c == 0.0f);
+
+    ps_session_init(&session);
+    PS_CHECK(merge_status_json(&session, MERGE_CHAMBER, strlen(MERGE_CHAMBER), 100));
+    PS_CHECK(session.snapshot.chamber.present);
+    PS_CHECK(fabsf(session.snapshot.chamber.current_c - 42.5f) < 0.01f);
+    PS_CHECK(fabsf(session.snapshot.chamber.target_c - 45.0f) < 0.01f);
+
+    ps_snapshot_touch(&snapshot, 1000);
+    memset(&context, 0, sizeof(context));
+    context.snapshot = &snapshot;
+    context.caps = &capabilities;
+    context.now_ms = 1500;
+    context.session = PS_INTENT_CONTROL;
+    context.firmware = PS_FIRMWARE_KALICO;
+    memset(&gate, 0, sizeof(gate));
+    gate.session_gen = 9;
+
+    intent = ps_intent_heater(PS_HEATER_CHAMBER, 60.0f);
+    intent.snapshot_gen = 9;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_OK);
+    intent = ps_intent_heater(PS_HEATER_CHAMBER, 70.0f);
+    intent.snapshot_gen = 9;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_OK);
+    intent = ps_intent_heater(PS_HEATER_CHAMBER, 71.0f);
+    intent.snapshot_gen = 9;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_INVALID);
+    capabilities.flags &= ~(uint32_t)PS_CAP_CHAMBER;
+    intent = ps_intent_heater(PS_HEATER_CHAMBER, 40.0f);
+    intent.snapshot_gen = 9;
+    PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_UNSUPPORTED);
+}
+
 static void test_legacy_query_includes_bed_mesh(void) {
     char request[1024];
     PS_CHECK(capture_snapshot_request(true, request, sizeof(request)));
@@ -497,5 +600,7 @@ int main(void) {
     test_bed_mesh_validation();
     test_subscribe_includes_bed_mesh();
     test_legacy_query_includes_bed_mesh();
+    test_m19_capabilities();
+    test_m19_chamber();
     return ps_test_report("moonraker");
 }

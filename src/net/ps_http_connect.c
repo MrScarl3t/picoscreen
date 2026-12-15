@@ -121,10 +121,17 @@ ps_err_t ps_http_finish_connect(int fd) {
 }
 
 ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
-                         int64_t total_deadline, int *out_fd) {
+                         int64_t total_deadline, int *out_fd, ps_tls_conn *tls) {
     int fd = -1;
     int result;
-    ps_err_t status = ps_http_open_socket(url, &fd);
+    ps_err_t status;
+    if (url == NULL || out_fd == NULL || (url->tls && tls == NULL)) {
+        return PS_ERR_INVALID;
+    }
+    if (url->tls && !ps_tls_available()) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    status = ps_http_open_socket(url, &fd);
     if (status != PS_OK) {
         return status;
     }
@@ -142,6 +149,13 @@ ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
     if (status != PS_OK) {
         close(fd);
         return status;
+    }
+    if (url->tls) {
+        status = ps_tls_connect(tls, fd, url->host, total_deadline);
+        if (status != PS_OK) {
+            close(fd);
+            return status;
+        }
     }
     *out_fd = fd;
     return PS_OK;

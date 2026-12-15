@@ -8,6 +8,7 @@
 #define PS_TIER_NAME "@PS_TIER@"
 #define PS_TIER_MOTION "@_ps_motion@"
 #define PS_TIER_ALLOWS_TLS @_ps_tls_allowed@
+#define PS_HAVE_MBEDTLS @PS_HAVE_MBEDTLS@
 #define PS_TIER_TARGET_RSS_KIB @_ps_target_rss_kib@
 #define PS_OPT_FLAG "@_ps_opt_flag@"
 

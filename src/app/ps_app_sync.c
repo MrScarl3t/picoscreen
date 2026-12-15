@@ -8,6 +8,7 @@
 #include "app/ps_app_sync.h"
 
 #include <ctype.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -138,7 +139,15 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
 #endif
         ps_diag diag = model->diag;
         snprintf(klippy_state, sizeof(klippy_state), "%s", model->klippy_state);
-        memset(model, 0, sizeof(*model));
+        {
+            /* USB presence/mount and cached list are owned by app/ps_app_usb. */
+            size_t usb_start = offsetof(ps_ui_model, usb_present);
+            size_t usb_end = offsetof(ps_ui_model, queue);
+            memset(model, 0, usb_start);
+            if (usb_end < sizeof(*model)) {
+                memset((unsigned char *)model + usb_end, 0, sizeof(*model) - usb_end);
+            }
+        }
         model->theme = theme;
         model->seed = seed;
         model->rotation = rotation;

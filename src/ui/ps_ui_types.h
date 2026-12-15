@@ -24,6 +24,7 @@
 #include "core/ps_diag.h"
 
 #define PS_UI_FILES_MAX 16
+#define PS_UI_USB_FILES_MAX 16
 #define PS_UI_QUEUE_MAX 8
 #define PS_UI_HISTORY_MAX 12
 #define PS_UI_ALERTS_MAX 4
@@ -124,6 +125,10 @@ typedef struct ps_ui_model {
 
     ps_ui_file files[PS_UI_FILES_MAX];
     uint8_t file_count;
+    bool usb_present;
+    char usb_mount[PS_UI_PATH_MAX];
+    ps_ui_file usb_files[PS_UI_USB_FILES_MAX];
+    uint8_t usb_file_count;
     ps_ui_queue_item queue[PS_UI_QUEUE_MAX];
     uint8_t queue_count;
     ps_ui_history_item history[PS_UI_HISTORY_MAX];

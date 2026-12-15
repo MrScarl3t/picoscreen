@@ -5,6 +5,8 @@
 #include <string.h>
 #include <sys/socket.h>
 
+#include "ps_build_config.h"
+
 static bool valid_port(const char *text, const char *end, uint16_t *port) {
     unsigned long value = 0;
     size_t digits = 0;
@@ -44,14 +46,20 @@ ps_err_t ps_url_parse(const char *text, ps_url *url) {
     const char *host_end;
     size_t length;
     uint16_t port = 80;
+    bool tls = false;
     if (text == NULL || url == NULL) {
         return PS_ERR_INVALID;
     }
     memset(url, 0, sizeof(*url));
-    if (strncmp(text, "http://", 7) != 0) {
+    if (strncmp(text, "http://", 7) == 0) {
+        cursor = text + 7;
+    } else if (strncmp(text, "https://", 8) == 0 && PS_TIER_ALLOWS_TLS) {
+        tls = true;
+        port = 443;
+        cursor = text + 8;
+    } else {
         return PS_ERR_UNSUPPORTED;
     }
-    cursor = text + 7;
     host_start = cursor;
     if (*host_start == '[') {
         host_start++;
@@ -97,5 +105,6 @@ ps_err_t ps_url_parse(const char *text, ps_url *url) {
         return PS_ERR_UNSUPPORTED;
     }
     url->port = port;
+    url->tls = tls;
     return PS_OK;
 }

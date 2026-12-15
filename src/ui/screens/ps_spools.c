@@ -14,6 +14,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_mmu_path.h"
+#include "ui/screens/ps_spools_dryer.h"
 #include "ui/screens/ps_spools_editor.h"
 #include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_host.h"
@@ -104,34 +105,36 @@ static void loaded_pill(lv_obj_t *parent, const ps_spool_host_slot *const *slots
 }
 
 static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count,
-                          const ps_ui_model *model) {
+                          const ps_ui_ctx *ctx) {
+    const ps_ui_model *model = ctx->model;
     static const char *const tabs[] = {"Toolheads", "Spoolman"};
     static const char *const density[] = {"Auto-Fit", "List", "2x2", "4x2"};
-    lv_obj_t *bar = ps_ui_row(parent);
+    lv_obj_t *bar = ps_ui_col(parent);
     lv_obj_set_width(bar, LV_PCT(100));
-    lv_obj_set_height(bar, 30);
-    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(bar, 0, 0, 1);
-    lv_obj_set_scrollable(bar, true);
-    lv_obj_set_scroll_dir(bar, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(bar, LV_SCROLLBAR_MODE_OFF);
-    (void)segment_box(bar, tabs, 2, (uint32_t)s_tab, tab_pressed);
-    (void)segment_box(bar, density, 4, (uint32_t)s_density, density_pressed);
-    lv_obj_t *spacer = ps_ui_row(bar);
-    lv_obj_set_width(spacer, 0);
-    lv_obj_set_height(spacer, 1);
-    lv_obj_set_flex_grow(spacer, 1);
-    lv_obj_set_clickable(spacer, false);
-    loaded_pill(bar, slots, count);
+    ps_ui_pad(bar, 0, 1, 0);
+    lv_obj_t *row1 = ps_ui_row(bar);
+    lv_obj_set_width(row1, LV_PCT(100));
+    lv_obj_set_height(row1, 30);
+    lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row1, 0, 0, 1);
+    (void)segment_box(row1, tabs, 2, (uint32_t)s_tab, tab_pressed);
+    (void)segment_box(row1, density, 4, (uint32_t)s_density, density_pressed);
+    lv_obj_t *row2 = ps_ui_row(bar);
+    lv_obj_set_width(row2, LV_PCT(100));
+    lv_obj_set_height(row2, 30);
+    lv_obj_set_flex_align(row2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row2, 0, 0, 1);
+    loaded_pill(row2, slots, count);
+    (void)ps_spools_dryer_button(row2, ctx);
     bool mmu_cap = (model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0;
     if (mmu_cap) {
-        lv_obj_t *path = m3e_button_create(bar, "Path", M3E_BUTTON_STANDARD);
+        lv_obj_t *path = m3e_button_create(row2, "Path", M3E_BUTTON_STANDARD);
         lv_obj_set_height(path, 28);
         ps_ui_text_font(lv_obj_get_child(path, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(path, 10);
         lv_obj_add_event_cb(path, path_pressed, LV_EVENT_CLICKED, NULL);
     }
-    lv_obj_t *mmu = m3e_button_create(bar, "MMU", M3E_BUTTON_STANDARD);
+    lv_obj_t *mmu = m3e_button_create(row2, "MMU", M3E_BUTTON_STANDARD);
     lv_obj_set_height(mmu, 28);
     ps_ui_text_font(lv_obj_get_child(mmu, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(mmu, 10);
@@ -283,7 +286,7 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         if (filter < 0 || slot->tool == (uint8_t)filter)
             shown[shown_count++] = slot;
     }
-    build_toolbar(root, shown, shown_count, model);
+    build_toolbar(root, shown, shown_count, ctx);
     if (tools > 1)
         ps_spools_filter_build(root, total, tools);
     build_grid(root, shown, shown_count);

@@ -15,6 +15,7 @@
 
 #include "core/ps_time.h"
 #include "net/ps_http_internal.h"
+#include "net/ps_tls.h"
 
 static size_t header_end(const char *raw, size_t length) {
     size_t index;
@@ -72,6 +73,9 @@ static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, bool
 }
 
 static bool finish(ps_http_async *job, ps_err_t error) {
+    if (job->tls.active) {
+        ps_tls_close(&job->tls);
+    }
     if (job->fd >= 0) {
         close(job->fd);
     }
@@ -88,7 +92,10 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
         if (job->raw_length >= sizeof(job->raw)) {
             return finish(job, PS_ERR_TOO_LARGE);
         }
-        received = recv(job->fd, job->raw + job->raw_length, sizeof(job->raw) - job->raw_length, 0);
+        received = job->tls.active ? ps_tls_read(&job->tls, job->raw + job->raw_length,
+                                                 sizeof(job->raw) - job->raw_length)
+                                   : recv(job->fd, job->raw + job->raw_length,
+                                          sizeof(job->raw) - job->raw_length, 0);
         if (received == 0) {
             return finish(job, finish_body(job, response, true));
         }
@@ -135,8 +142,12 @@ ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *
         ps_http_timeouts_default(&defaults);
         timeouts = &defaults;
     }
+    if (url->tls && !ps_tls_available()) {
+        return PS_ERR_UNSUPPORTED;
+    }
     memset(job, 0, sizeof(*job));
     job->fd = -1;
+    ps_tls_conn_init(&job->tls);
     result = ps_http_build_request(url, path, token, job->request, sizeof(job->request),
                                    &job->request_length);
     if (result != PS_OK) {
@@ -145,6 +156,15 @@ ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *
     result = ps_http_open_socket(url, &fd);
     if (result != PS_OK) {
         return result;
+    }
+    if (url->tls) {
+        result = ps_tls_start(&job->tls, fd, url->host);
+        if (result != PS_OK) {
+            close(fd);
+            memset(&job->tls, 0, sizeof(job->tls));
+            job->tls.fd = -1;
+            return result;
+        }
     }
     job->fd = fd;
     job->state = PS_HTTP_ASYNC_CONNECTING;
@@ -156,11 +176,17 @@ short ps_http_async_events(const ps_http_async *job) {
     if (job == NULL) {
         return 0;
     }
-    if (job->state == PS_HTTP_ASYNC_CONNECTING || job->state == PS_HTTP_ASYNC_SENDING) {
+    if (job->state == PS_HTTP_ASYNC_CONNECTING) {
         return POLLOUT;
     }
+    if (job->state == PS_HTTP_ASYNC_HANDSHAKE) {
+        return job->tls.want_write ? POLLOUT : POLLIN;
+    }
+    if (job->state == PS_HTTP_ASYNC_SENDING) {
+        return job->tls.active ? (job->tls.want_write ? POLLOUT : POLLIN) : POLLOUT;
+    }
     if (job->state == PS_HTTP_ASYNC_RECEIVING) {
-        return POLLIN;
+        return job->tls.active ? (job->tls.want_write ? POLLOUT : POLLIN) : POLLIN;
     }
     return 0;
 }
@@ -197,11 +223,26 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
         if (connected != PS_OK) {
             return finish(job, connected);
         }
+        job->state = job->tls.active ? PS_HTTP_ASYNC_HANDSHAKE : PS_HTTP_ASYNC_SENDING;
+    }
+    if (job->state == PS_HTTP_ASYNC_HANDSHAKE) {
+        bool want_write = false;
+        ps_err_t handshake = ps_tls_handshake(&job->tls, &want_write);
+        if (handshake == PS_ERR_INCOMPLETE) {
+            job->tls.want_write = want_write;
+            return false;
+        }
+        if (handshake != PS_OK) {
+            return finish(job, handshake);
+        }
         job->state = PS_HTTP_ASYNC_SENDING;
     }
     if (job->state == PS_HTTP_ASYNC_SENDING) {
-        ssize_t sent = send(job->fd, job->request + job->request_sent,
-                            job->request_length - job->request_sent, MSG_NOSIGNAL);
+        ssize_t sent = job->tls.active
+                           ? ps_tls_write(&job->tls, job->request + job->request_sent,
+                                          job->request_length - job->request_sent)
+                           : send(job->fd, job->request + job->request_sent,
+                                  job->request_length - job->request_sent, MSG_NOSIGNAL);
         if (sent < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
                 return false;
@@ -223,6 +264,9 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
 void ps_http_async_abort(ps_http_async *job) {
     if (job == NULL) {
         return;
+    }
+    if (job->tls.active) {
+        ps_tls_close(&job->tls);
     }
     if (job->fd >= 0) {
         close(job->fd);

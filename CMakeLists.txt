@@ -71,6 +71,21 @@ if(_ps_tier_id GREATER_EQUAL 4)
   set(_ps_tls_allowed 1)
 endif()
 
+option(PS_ENABLE_TLS "Build optional mbedTLS backend for TLS-capable tiers" ON)
+set(PS_HAVE_MBEDTLS 0)
+set(PS_MBEDTLS_INCLUDE_DIR "")
+set(PS_MBEDTLS_LIBS "")
+if(_ps_tls_allowed AND PS_ENABLE_TLS)
+  find_path(PS_MBEDTLS_INCLUDE_DIR mbedtls/ssl.h)
+  find_library(PS_MBEDTLS_SSL_LIB mbedtls)
+  find_library(PS_MBEDTLS_X509_LIB x509)
+  find_library(PS_MBEDTLS_CRYPTO_LIB crypto)
+  if(PS_MBEDTLS_INCLUDE_DIR AND PS_MBEDTLS_SSL_LIB AND PS_MBEDTLS_X509_LIB AND PS_MBEDTLS_CRYPTO_LIB)
+    set(PS_HAVE_MBEDTLS 1)
+    set(PS_MBEDTLS_LIBS ${PS_MBEDTLS_SSL_LIB} ${PS_MBEDTLS_X509_LIB} ${PS_MBEDTLS_CRYPTO_LIB})
+  endif()
+endif()
+
 set(PS_BUILD_TESTS_DEFAULT ON)
 if(CMAKE_CROSSCOMPILING)
   set(PS_BUILD_TESTS_DEFAULT OFF)
@@ -115,6 +130,7 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_color_grid.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_spool_color.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_mmu_path.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_dryer.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
 endif()
 if(_ps_tier_id GREATER_EQUAL 4)
@@ -165,6 +181,7 @@ add_library(ps_net STATIC
   src/net/ps_ws_send.c
   src/net/ps_ws_handshake.c
   src/net/ps_ws_accept.c
+  src/net/ps_tls.c
   src/net/ps_session.c
   src/net/ps_session_parse.c
   src/net/ps_session_merge.c
@@ -180,6 +197,10 @@ add_library(ps_net STATIC
   ${PS_TIER_NET_SOURCES})
 target_include_directories(ps_net PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
+if(PS_HAVE_MBEDTLS)
+  target_include_directories(ps_net PRIVATE ${PS_MBEDTLS_INCLUDE_DIR})
+  target_link_libraries(ps_net PRIVATE ${PS_MBEDTLS_LIBS})
+endif()
 
 add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
@@ -188,7 +209,8 @@ add_library(ps_platform STATIC
   src/platform/ps_backlight.c
   src/platform/ps_net_wifi.c
   src/platform/ps_net_wifi_cmd.c
-  src/platform/ps_net_wifi_parse.c)
+  src/platform/ps_net_wifi_parse.c
+  src/platform/ps_usb_mount.c)
 target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_platform PUBLIC ps_core)
 
@@ -232,6 +254,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_print.c
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_folders.c
+  src/ui/screens/ps_print_usb.c
   src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_print_active.c
   src/ui/screens/ps_modal_stats.c
@@ -253,6 +276,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modals.c
   src/ui/screens/ps_modal_temp.c
   src/ui/screens/ps_modal_temp_ui.c
+  src/ui/screens/ps_modal_camera.c
+  src/ui/screens/ps_modal_dryer.c
   src/ui/screens/ps_modal_print.c
   src/ui/screens/ps_modals_actions.c
   src/ui/screens/ps_modals_motion.c
@@ -269,6 +294,7 @@ add_library(ps_ui STATIC
   src/ui/ps_overlay_lock.c
   src/ui/ps_overlay_aod.c
   src/ui/ps_overlay_fault.c
+  src/ui/ps_usb_banner.c
   src/ui/screens/ps_modal_reset.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
@@ -279,6 +305,7 @@ add_library(ps_app STATIC
   src/app/ps_app.c
   src/app/ps_app_display.c
   src/app/ps_app_files.c
+  src/app/ps_app_usb.c
   src/app/ps_app_loop.c
   src/app/ps_app_bench.c
   src/app/ps_app_cli.c

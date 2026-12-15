@@ -13,6 +13,7 @@
 
 #include "app/ps_app.h"
 #include "app/ps_app_files.h"
+#include "app/ps_app_usb.h"
 #include "ps_build_config.h"
 #if PS_TIER_ID >= 3
 #include "app/ps_app_spools.h"
@@ -28,6 +29,7 @@
 #include "platform/ps_backlight.h"
 #include "platform/ps_evdev.h"
 #include "platform/ps_fbdev.h"
+#include "platform/ps_usb_mount.h"
 #include "ui/ps_ui_types.h"
 
 typedef struct ps_app_touch_sample {
@@ -59,6 +61,9 @@ typedef struct ps_app {
     ps_session session;
     bool session_ready;
     ps_app_files files;
+    ps_usb_mount usb_mount;
+    int64_t next_usb_poll_ms;
+    ps_app_usb usb;
 #if PS_TIER_ID >= 3
     ps_app_spools spools;
 #endif

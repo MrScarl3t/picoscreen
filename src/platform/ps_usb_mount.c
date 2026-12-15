@@ -1,0 +1,174 @@
+#include "platform/ps_usb_mount.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#define PS_USB_MOUNTS_BUFFER 8192
+
+static bool fstype_allowed(const char *field, size_t length) {
+    static const char *const types[] = {"vfat", "exfat", "ntfs", "ntfs3", "msdos", "fuseblk"};
+    for (size_t index = 0; index < sizeof(types) / sizeof(types[0]); index++) {
+        size_t want = strlen(types[index]);
+        if (length == want && memcmp(field, types[index], want) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool mountpoint_allowed(const char *path) {
+    return strncmp(path, "/mnt/", 5) == 0 || strncmp(path, "/media/", 7) == 0 ||
+           strncmp(path, "/run/media/", 11) == 0;
+}
+
+static bool decode_mountpoint(const char *field, size_t length, char *output, size_t capacity) {
+    size_t out = 0;
+    for (size_t index = 0; index < length; index++) {
+        char value = field[index];
+        if (value == '\\' && index + 3 < length && field[index + 1] >= '0' &&
+            field[index + 1] <= '7' && field[index + 2] >= '0' && field[index + 2] <= '7' &&
+            field[index + 3] >= '0' && field[index + 3] <= '7') {
+            unsigned decoded = (unsigned)(field[index + 1] - '0') * 64u +
+                               (unsigned)(field[index + 2] - '0') * 8u +
+                               (unsigned)(field[index + 3] - '0');
+            if (decoded == 0 || decoded > 0xFFu) {
+                return false;
+            }
+            value = (char)decoded;
+            index += 3;
+        }
+        if (out + 1 >= capacity) {
+            return false;
+        }
+        output[out++] = value;
+    }
+    output[out] = '\0';
+    return out > 0;
+}
+
+bool ps_usb_mount_parse(const char *text, size_t length, char *mount, size_t capacity) {
+    const char *line;
+    const char *limit;
+    if (text == NULL || mount == NULL || capacity == 0) {
+        return false;
+    }
+    mount[0] = '\0';
+    line = text;
+    limit = text + length;
+    while (line < limit) {
+        const char *newline = memchr(line, '\n', (size_t)(limit - line));
+        const char *end = newline != NULL ? newline : limit;
+        const char *fields[3];
+        size_t field_lengths[3];
+        const char *cursor = line;
+        size_t count = 0;
+        while (cursor < end && count < 3) {
+            while (cursor < end && (*cursor == ' ' || *cursor == '\t')) {
+                cursor++;
+            }
+            if (cursor >= end) {
+                break;
+            }
+            fields[count] = cursor;
+            while (cursor < end && *cursor != ' ' && *cursor != '\t') {
+                cursor++;
+            }
+            field_lengths[count] = (size_t)(cursor - fields[count]);
+            count++;
+        }
+        if (count == 3 && fstype_allowed(fields[2], field_lengths[2])) {
+            char decoded[PS_USB_MOUNT_PATH_MAX];
+            if (decode_mountpoint(fields[1], field_lengths[1], decoded, sizeof(decoded)) &&
+                mountpoint_allowed(decoded) && strlen(decoded) < capacity) {
+                memcpy(mount, decoded, strlen(decoded) + 1);
+                return true;
+            }
+        }
+        if (newline == NULL) {
+            break;
+        }
+        line = newline + 1;
+    }
+    return false;
+}
+
+static bool read_mounts(char *buffer, size_t capacity, size_t *length) {
+    int fd = open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
+    size_t used = 0;
+    if (fd < 0) {
+        return false;
+    }
+    while (used + 1 < capacity) {
+        ssize_t got = read(fd, buffer + used, capacity - used - 1);
+        if (got > 0) {
+            used += (size_t)got;
+            continue;
+        }
+        if (got < 0 && errno == EINTR) {
+            continue;
+        }
+        if (got < 0) {
+            close(fd);
+            return false;
+        }
+        break;
+    }
+    close(fd);
+    buffer[used] = '\0';
+    *length = used;
+    return true;
+}
+
+static void query_mount(bool *present, char *path, size_t capacity) {
+    const char *override = getenv("PICOSCREEN_USB_MOUNT");
+    char text[PS_USB_MOUNTS_BUFFER];
+    size_t length = 0;
+    *present = false;
+    if (capacity > 0) {
+        path[0] = '\0';
+    }
+    if (override != NULL) {
+        size_t size = strlen(override);
+        if (size == 0 || strcmp(override, "none") == 0 || size >= capacity) {
+            return;
+        }
+        memcpy(path, override, size + 1);
+        *present = true;
+        return;
+    }
+    if (!read_mounts(text, sizeof(text), &length)) {
+        return;
+    }
+    if (ps_usb_mount_parse(text, length, path, capacity)) {
+        *present = true;
+    }
+}
+
+void ps_usb_mount_init(ps_usb_mount *mount) {
+    if (mount == NULL) {
+        return;
+    }
+    memset(mount, 0, sizeof(*mount));
+}
+
+bool ps_usb_mount_poll(ps_usb_mount *state) {
+    bool present = false;
+    char path[PS_USB_MOUNT_PATH_MAX];
+    bool changed;
+    if (state == NULL) {
+        return false;
+    }
+    query_mount(&present, path, sizeof(path));
+    changed = state->present != present || (present && strcmp(state->mount, path) != 0);
+    state->inserted = present && !state->present;
+    state->present = present;
+    if (present) {
+        memcpy(state->mount, path, sizeof(state->mount));
+    } else {
+        state->mount[0] = '\0';
+    }
+    return changed;
+}

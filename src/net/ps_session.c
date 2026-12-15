@@ -214,6 +214,10 @@ ps_err_t ps_session_configure(ps_session *session, const char *url, const char *
     if (error != PS_OK) {
         return error;
     }
+    /* WebSocket transport is plaintext ws:// only; never downgrade TLS URLs. */
+    if (session->url.tls) {
+        return PS_ERR_UNSUPPORTED;
+    }
     session->token[0] = '\0';
     if (token != NULL && token[0] != '\0') {
         length = strlen(token);

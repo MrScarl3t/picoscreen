@@ -259,6 +259,12 @@ static uint32_t capability_for(const char *name) {
     if (strstr(name, "chamber") != NULL) {
         return PS_CAP_CHAMBER;
     }
+    if (contains_ci(name, "webcam") || contains_ci(name, "camera")) {
+        return PS_CAP_CAMERA;
+    }
+    if (contains_ci(name, "dryer") || contains_ci(name, "filament_dryer")) {
+        return PS_CAP_DRYER;
+    }
     if (strcmp(name, "probe") == 0 || strcmp(name, "probe_eddy_current") == 0) {
         return PS_CAP_PROBE;
     }

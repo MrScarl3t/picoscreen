@@ -23,9 +23,12 @@
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_modal_camera.h"
 #include "ui/screens/ps_modal_color.h"
+#include "ui/screens/ps_modal_dryer.h"
 #include "ui/screens/ps_modal_exclude.h"
 #include "ui/screens/ps_modal_mmu_path.h"
 #include "ui/screens/ps_modal_stats.h"
@@ -2018,6 +2021,616 @@ static void check_m18_calibration(int32_t w, int32_t h) {
     ps_system_section_set(PS_SYS_COUNT);
 }
 
+static void check_m19_camera(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *layer;
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    model.caps.flags &= ~PS_CAP_CAMERA;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_camera_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    PS_CHECK(find_label_text(layer, "No camera stream configured", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Camera", false) == NULL);
+    lv_obj_clean(layer);
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    model.modules &= ~(1u << PS_MODULE_CAMERA);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_camera_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    PS_CHECK(find_label_text(layer, "Camera disabled", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Camera", false) == NULL);
+    lv_obj_clean(layer);
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_camera_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Camera", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Toolhead", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Overview", false) != NULL);
+    PS_CHECK(find_label_text(layer, "No live stream configured", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Timelapse: On", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Zoom 1x", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Rotate: Off", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Flip: Off", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Mirror: Off", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-camera", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    click_label_button(layer, "Overview");
+    click_label_button(layer, "Toolhead");
+    click_label_button(layer, "Timelapse: On");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Timelapse: Off", false) != NULL);
+    click_label_button(layer, "Capture frame");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Enable timelapse first", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Frames captured: 0", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Captured frame", true) == NULL);
+
+    click_label_button(layer, "Timelapse: Off");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Timelapse: On", false) != NULL);
+    click_label_button(layer, "Capture frame");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Captured frame 1", true) != NULL);
+    click_label_button(layer, "Capture frame");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Captured frame 2", true) != NULL);
+    click_label_button(layer, "Reset frames");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Frames captured: 0", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Captured frame", true) == NULL);
+
+    click_label_button(layer, "Zoom 1x");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Zoom 2x", false) != NULL);
+    click_label_button(layer, "Zoom 2x");
+    click_label_button(layer, "Zoom 4x");
+    click_label_button(layer, "Zoom 8x");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Zoom 1x", false) != NULL);
+    click_label_button(layer, "Rotate: Off");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Rotate: On", false) != NULL);
+    click_label_button(layer, "Flip: Off");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Flip: On", false) != NULL);
+    click_label_button(layer, "Mirror: Off");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Mirror: On", false) != NULL);
+    click_label_button(layer, "Refresh");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "No live stream configured - refresh 1", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Refresh requested", false) != NULL);
+
+    click_label_button(layer, "Close");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Camera", false) == NULL);
+    lv_obj_clean(layer);
+
+    ps_modal_camera_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Timelapse: On", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Zoom 1x", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Rotate: Off", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Frames captured: 0", false) != NULL);
+    lv_obj_clean(layer);
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    layer = ps_ui_layer();
+    lv_obj_t *cam_label = find_label_text(ps_shell_content(), "Camera", false);
+    PS_CHECK(cam_label != NULL);
+    if (cam_label)
+        lv_obj_send_event(lv_obj_get_parent(cam_label), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Camera", false) != NULL);
+    PS_CHECK(find_label_text(layer, "No live stream configured", false) != NULL);
+    lv_obj_clean(lv_layer_top());
+}
+
+#if PS_TIER_ID >= 3
+static void check_spools_toolbar_label_inside(lv_obj_t *content, const char *text) {
+    lv_obj_t *label = find_label_text(content, text, false);
+    PS_CHECK(label != NULL);
+    if (!label)
+        return;
+    lv_obj_t *widget = lv_obj_get_parent(label);
+    lv_area_t widget_area;
+    lv_area_t label_area;
+    lv_area_t content_area;
+    lv_obj_get_coords(widget, &widget_area);
+    lv_obj_get_coords(label, &label_area);
+    lv_obj_get_coords(content, &content_area);
+    PS_CHECK(widget_area.x1 >= content_area.x1);
+    PS_CHECK(widget_area.x2 <= content_area.x2);
+    PS_CHECK(widget_area.y1 >= content_area.y1);
+    PS_CHECK(widget_area.y2 <= content_area.y2);
+    PS_CHECK(label_area.x2 <= content_area.x2);
+    PS_CHECK(lv_obj_get_width(label) > 0 && lv_obj_get_height(label) > 0);
+}
+
+static void check_m19_spools_toolbar(int32_t w, int32_t h) {
+    ps_ui_model toolbar;
+    ps_ui_model saved = *ps_ui_model_get();
+    gcode_capture cap;
+    lv_obj_t *layer;
+    static const char *const toolbar_labels[] = {
+        "Toolheads", "Spoolman", "Auto-Fit", "List", "2x2",
+        "4x2",       "S1 (T0)",  "Dryer",    "Path", "MMU",
+    };
+    static const char *const drying_labels[] = {"Drying 55C", "Path", "MMU", "S1 (T0)"};
+
+    fill_live(&toolbar, false, true);
+    toolbar.active_screen = PS_SCREEN_ID_spools;
+    toolbar.caps.flags |= PS_CAP_DRYER | PS_CAP_MMU | PS_CAP_AFC;
+    toolbar.toolheads = 2;
+    memset(&toolbar.spools, 0, sizeof(toolbar.spools));
+    toolbar.spools.enabled = true;
+    toolbar.spools.available = true;
+    toolbar.spools.active_id = 1;
+    toolbar.spools.lane_count = 2;
+    for (uint8_t i = 0; i < toolbar.spools.lane_count; i++) {
+        ps_tool_lane *lane = &toolbar.spools.lanes[i];
+        lane->index = i;
+        lane->spool_id = (int32_t)i + 1;
+        snprintf(lane->material, sizeof(lane->material), "%s", i == 0 ? "PLA" : "PETG");
+        lane->color_rgb = i == 0 ? 0x2563EBu : 0xF59E0Bu;
+        lane->remaining_pct = 75.0f;
+        lane->present = true;
+    }
+    ps_modal_dryer_reset();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &toolbar);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-spools-toolbar", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    for (size_t i = 0; i < sizeof(toolbar_labels) / sizeof(toolbar_labels[0]); i++)
+        check_spools_toolbar_label_inside(ps_shell_content(), toolbar_labels[i]);
+
+    ps_ui_intent_set_control(true);
+    memset(&cap, 0, sizeof(cap));
+    ps_ui_intent_set_sink(sink_capture_gcode, &cap);
+    click_label_button(ps_shell_content(), "Dryer");
+    layer = ps_ui_layer();
+    lv_obj_update_layout(layer);
+    click_label_button(layer, "PETG/TPU 55C 6h");
+    click_label_button(layer, "Start");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
+    advance_ms(20);
+    lv_obj_update_layout(ps_shell_content());
+    for (size_t i = 0; i < sizeof(drying_labels) / sizeof(drying_labels[0]); i++)
+        check_spools_toolbar_label_inside(ps_shell_content(), drying_labels[i]);
+
+    click_label_button(ps_shell_content(), "Drying 55C");
+    lv_obj_update_layout(layer);
+    click_label_button(layer, "Stop dryer");
+    lv_obj_update_layout(layer);
+    advance_ms(20);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_modal_dryer_reset();
+    lv_obj_clean(lv_layer_top());
+
+    ps_ui_build(lv_screen_active(), &saved);
+    ps_ui_show_screen(saved.active_screen);
+}
+#endif
+
+static void check_m19_dryer(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_ui_model off;
+    gcode_capture cap;
+    lv_obj_t *layer;
+
+    ps_modal_dryer_reset();
+    fill_live(&model, false, true);
+    model.caps.flags |= PS_CAP_DRYER;
+    model.active_screen = PS_SCREEN_ID_home;
+
+    off = model;
+    off.caps.flags &= ~PS_CAP_DRYER;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &off);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_dryer_open(layer);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "No filament dryer configured", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) == NULL);
+    lv_obj_clean(layer);
+
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_intent_set_control(true);
+    memset(&cap, 0, sizeof(cap));
+    ps_ui_intent_set_sink(sink_capture_gcode, &cap);
+    ps_modal_dryer_open(layer);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) != NULL);
+    PS_CHECK(find_label_text(layer, "PLA 45C 4h", false) != NULL);
+    PS_CHECK(find_label_text(layer, "PETG/TPU 55C 6h", false) != NULL);
+    PS_CHECK(find_label_text(layer, "ABS/ASA 65C 6h", false) != NULL);
+    PS_CHECK(find_label_text(layer, "PA/PC 75C 8h", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Start", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Cancel", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-dryer", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    click_label_button(layer, "PETG/TPU 55C 6h");
+    click_label_button(layer, "Start");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
+    PS_CHECK(strcmp(cap.text, "DRYER_START TEMP=55 DURATION=360") == 0);
+    PS_CHECK(find_label_text(layer, "Filament Dryer started: PETG/TPU (55C - 6h)", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) == NULL);
+    PS_CHECK(ps_modal_dryer_is_drying());
+    PS_CHECK(ps_modal_dryer_temp_c() == 55);
+    advance_ms(20);
+
+    ps_modal_dryer_open(layer);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Drying PETG/TPU", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Stop dryer", false) != NULL);
+    PS_CHECK(find_label_text(layer, "PLA 45C 4h", false) == NULL);
+    click_label_button(layer, "Cancel");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) == NULL);
+    PS_CHECK(ps_modal_dryer_is_drying());
+
+    ps_modal_dryer_open(layer);
+    lv_obj_update_layout(layer);
+    click_label_button(layer, "Stop dryer");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 2 && cap.kind == PS_INTENT_GCODE);
+    PS_CHECK(strcmp(cap.text, "DRYER_STOP") == 0);
+    PS_CHECK(find_label_text(layer, "Filament Dryer stopped", false) != NULL);
+    PS_CHECK(!ps_modal_dryer_is_drying());
+    PS_CHECK(ps_modal_dryer_temp_c() == 0);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) == NULL);
+    advance_ms(20);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_modal_dryer_reset();
+    lv_obj_clean(lv_layer_top());
+
+#if PS_TIER_ID >= 3
+    check_m19_spools_toolbar(w, h);
+    ps_modal_dryer_reset();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-dryer-spools", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(find_label_text(ps_shell_content(), "Dryer", false) != NULL);
+
+    ps_ui_intent_set_control(true);
+    memset(&cap, 0, sizeof(cap));
+    ps_ui_intent_set_sink(sink_capture_gcode, &cap);
+    click_label_button(ps_shell_content(), "Dryer");
+    layer = ps_ui_layer();
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Filament Dryer", false) != NULL);
+    click_label_button(layer, "Start");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
+    PS_CHECK(strcmp(cap.text, "DRYER_START TEMP=45 DURATION=240") == 0);
+    PS_CHECK(find_label_text(layer, "Filament Dryer started: PLA (45C - 4h)", false) != NULL);
+    advance_ms(20);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "Drying 45C", false) != NULL);
+
+    click_label_button(ps_shell_content(), "Drying 45C");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Stop dryer", false) != NULL);
+    click_label_button(layer, "Stop dryer");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 2 && strcmp(cap.text, "DRYER_STOP") == 0);
+    advance_ms(20);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "Dryer", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "Drying 45C", false) == NULL);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_modal_dryer_reset();
+    lv_obj_clean(lv_layer_top());
+
+    off = model;
+    off.caps.flags &= ~PS_CAP_DRYER;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &off);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "Dryer", false) == NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "Drying 45C", false) == NULL);
+    lv_obj_clean(lv_layer_top());
+#endif
+    ps_modal_dryer_reset();
+}
+
+static void mock_usb_files(ps_ui_model *model) {
+    static const char *const names[] = {"USB_Benchy.gcode", "USB_Cube.gcode"};
+    static const char *const paths[] = {"usb/USB_Benchy.gcode", "usb/USB_Cube.gcode"};
+    model->usb_present = true;
+    snprintf(model->usb_mount, sizeof(model->usb_mount), "%s", "/media/usb0");
+    model->usb_file_count = 2;
+    for (uint8_t i = 0; i < model->usb_file_count; i++) {
+        snprintf(model->usb_files[i].name, sizeof(model->usb_files[i].name), "%s", names[i]);
+        snprintf(model->usb_files[i].path, sizeof(model->usb_files[i].path), "%s", paths[i]);
+        snprintf(model->usb_files[i].filament_type, sizeof(model->usb_files[i].filament_type), "%s",
+                 "PLA");
+        model->usb_files[i].size = 480000u + (uint64_t)i * 1000u;
+        model->usb_files[i].modified = 1700000000 + (int64_t)i * 100;
+        model->usb_files[i].minutes = 22u + (uint32_t)i;
+        model->usb_files[i].grams = 42.0f + (float)i;
+    }
+}
+
+static void check_quick_action_geometry(lv_obj_t *content, lv_obj_t *banner_box,
+                                        lv_obj_t *quick_card, const char *text) {
+    lv_obj_t *label = find_label_text(content, text, false);
+    PS_CHECK(label != NULL);
+    if (!label)
+        return;
+    lv_obj_t *button = lv_obj_get_parent(label);
+    lv_area_t label_area;
+    lv_area_t button_area;
+    lv_area_t card_area;
+    lv_area_t banner_area;
+    lv_area_t content_area;
+    lv_obj_get_coords(label, &label_area);
+    lv_obj_get_coords(button, &button_area);
+    lv_obj_get_coords(quick_card, &card_area);
+    lv_obj_get_coords(banner_box, &banner_area);
+    lv_obj_get_coords(content, &content_area);
+    PS_CHECK(!lv_obj_is_hidden(label) && !lv_obj_is_hidden(button));
+    PS_CHECK(lv_obj_get_width(label) > 0 && lv_obj_get_height(label) > 0);
+    PS_CHECK(lv_obj_get_width(button) > 0 && lv_obj_get_height(button) > 0);
+    PS_CHECK(button_area.x1 >= card_area.x1 && button_area.x2 <= card_area.x2);
+    PS_CHECK(button_area.y1 >= card_area.y1 && button_area.y2 <= card_area.y2);
+    PS_CHECK(label_area.x1 >= button_area.x1 && label_area.x2 <= button_area.x2);
+    PS_CHECK(label_area.y1 >= button_area.y1 && label_area.y2 <= button_area.y2);
+    PS_CHECK(label_area.x1 >= card_area.x1 && label_area.x2 <= card_area.x2);
+    PS_CHECK(label_area.y1 >= card_area.y1 && label_area.y2 <= card_area.y2);
+    PS_CHECK(button_area.y1 >= banner_area.y2);
+    PS_CHECK(label_area.y1 >= banner_area.y2);
+    PS_CHECK(button_area.x1 >= content_area.x1 && button_area.x2 <= content_area.x2);
+    PS_CHECK(label_area.x1 >= content_area.x1 && label_area.x2 <= content_area.x2);
+}
+
+static void check_m19_usb(int32_t w, int32_t h) {
+    static const char *const banner_text = "USB drive connected - tap to view files";
+    ps_ui_model model;
+    ps_ui_model empty;
+    ps_ui_model off;
+    lv_obj_t *layer;
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_print;
+    mock_usb_files(&model);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    ps_usb_banner_reset();
+    lv_obj_clean(lv_layer_top());
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "USB", false) != NULL);
+
+    ps_print_show_tab(PS_PRINT_TAB_USB);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(ps_print_tab() == PS_PRINT_TAB_USB);
+    PS_CHECK(find_label_text(ps_shell_content(), "USB drive", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "/media/usb0", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "USB_Benchy.gcode", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "USB_Cube.gcode", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "Print", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-usb", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    empty = model;
+    empty.usb_file_count = 0;
+    ps_ui_set_model(&empty);
+    ps_print_show_tab(PS_PRINT_TAB_USB);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "No files on USB drive", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-usb-empty", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    off = model;
+    off.usb_present = false;
+    ps_ui_set_model(&off);
+    ps_print_show_tab(PS_PRINT_TAB_USB);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(ps_print_tab() == PS_PRINT_TAB_FILES);
+    PS_CHECK(find_label_text(ps_shell_content(), "USB", false) == NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "Files", false) != NULL);
+
+    lv_obj_clean(lv_layer_top());
+    ps_usb_banner_reset();
+    ps_ui_build(lv_screen_active(), &off);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    layer = ps_ui_layer();
+    PS_CHECK(find_label_text(ps_shell_content(), banner_text, false) == NULL);
+    ps_ui_set_model(&model);
+    lv_obj_update_layout(ps_shell_content());
+    lv_obj_t *content = ps_shell_content();
+    PS_CHECK(find_label_text(layer, banner_text, false) == NULL);
+    PS_CHECK(find_label_text(content, banner_text, false) != NULL);
+    lv_obj_t *banner = find_label_text(content, banner_text, false);
+    if (banner)
+        lv_obj_send_event(lv_obj_get_parent(banner), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(ps_print_tab() == PS_PRINT_TAB_USB);
+    PS_CHECK(find_label_text(ps_shell_content(), "USB drive", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), banner_text, false) == NULL);
+
+    ps_usb_banner_reset();
+    ps_ui_set_model(&off);
+    ps_ui_set_model(&model);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    banner = find_label_text(content, banner_text, false);
+    PS_CHECK(banner != NULL);
+    lv_obj_clean(layer);
+    lv_obj_update_layout(content);
+    PS_CHECK(find_label_text(content, banner_text, false) != NULL);
+    advance_ms(5100);
+    PS_CHECK(find_label_text(content, banner_text, false) == NULL);
+
+    ps_usb_banner_reset();
+    ps_print_show_tab(PS_PRINT_TAB_FILES);
+    lv_obj_clean(lv_layer_top());
+    fill_live(&model, false, true);
+    model.caps.flags |= PS_CAP_CAMERA;
+    model.modules |= (1u << PS_MODULE_CAMERA);
+    model.active_screen = PS_SCREEN_ID_home;
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    mock_usb_files(&model);
+    ps_ui_set_model(&model);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-usb-home", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    lv_obj_t *home_banner = find_label_text(content, banner_text, false);
+    lv_obj_t *move = find_label_text(content, "Move / Home", false);
+    lv_obj_t *preheat = find_label_text(content, "Preheat", false);
+    lv_obj_t *camera = find_label_text(content, "Camera", false);
+    PS_CHECK(home_banner != NULL);
+    PS_CHECK(move != NULL);
+    PS_CHECK(preheat != NULL);
+    PS_CHECK(camera != NULL);
+    PS_CHECK(find_label_text(ps_ui_layer(), banner_text, false) == NULL);
+    if (home_banner && move && preheat && camera) {
+        lv_obj_t *banner_box = lv_obj_get_parent(home_banner);
+        lv_obj_t *quick_card =
+            lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(move))));
+        lv_area_t banner_area;
+        lv_area_t card_area;
+        lv_obj_get_coords(banner_box, &banner_area);
+        lv_obj_get_coords(quick_card, &card_area);
+        PS_CHECK(banner_area.y2 <= card_area.y1);
+        PS_CHECK(banner_area.x2 < card_area.x1 || card_area.x2 < banner_area.x1 ||
+                 banner_area.y2 < card_area.y1 || card_area.y2 < banner_area.y1);
+        PS_CHECK(lv_obj_get_width(home_banner) > 0 && lv_obj_get_height(home_banner) > 0);
+        check_quick_action_geometry(content, banner_box, quick_card, "Move / Home");
+        check_quick_action_geometry(content, banner_box, quick_card, "Preheat");
+        check_quick_action_geometry(content, banner_box, quick_card, "Camera");
+    }
+    lv_obj_clean(ps_ui_layer());
+    lv_obj_update_layout(content);
+    PS_CHECK(find_label_text(content, banner_text, false) != NULL);
+    advance_ms(5100);
+    PS_CHECK(find_label_text(content, banner_text, false) == NULL);
+
+    ps_usb_banner_reset();
+    lv_obj_clean(lv_layer_top());
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+}
+
+static void check_m19_chamber(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_ui_model off;
+    lv_obj_t *layer;
+
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "CHAMBER", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "38\xC2\xB0", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-chamber", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_temp(layer, ps_ui_ctx_get(), "Chamber", PS_HEATER_CHAMBER, 40);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Chm", false) != NULL);
+    PS_CHECK(find_label_text(layer, "T0", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Bed", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m19-chamber-modal", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    click_label_button(layer, "Cancel");
+    lv_obj_update_layout(layer);
+    PS_CHECK(ps_temp_open_dialog == NULL);
+
+    off = model;
+    off.caps.flags &= ~PS_CAP_CHAMBER;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &off);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "CHAMBER", false) == NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "MOTORS", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "TOOLHEAD", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "BED", false) != NULL);
+
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_temp(layer, ps_ui_ctx_get(), "Chamber", PS_HEATER_CHAMBER, 40);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Chm", false) == NULL);
+    PS_CHECK(find_label_text(layer, "T0", false) != NULL);
+    click_label_button(layer, "Cancel");
+    lv_obj_update_layout(layer);
+    PS_CHECK(ps_temp_open_dialog == NULL);
+
+    lv_obj_clean(lv_layer_top());
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -2060,6 +2673,10 @@ int main(void) {
             check_m17_autocomplete(sizes[i].w, sizes[i].h);
             check_m17_console_tabs();
             check_m18_calibration(sizes[i].w, sizes[i].h);
+            check_m19_camera(sizes[i].w, sizes[i].h);
+            check_m19_dryer(sizes[i].w, sizes[i].h);
+            check_m19_usb(sizes[i].w, sizes[i].h);
+            check_m19_chamber(sizes[i].w, sizes[i].h);
 #if PS_TIER_ID >= 3
             check_spools_mmu(sizes[i].w, sizes[i].h);
 #endif

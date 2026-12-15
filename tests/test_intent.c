@@ -433,6 +433,38 @@ static void test_extended_intents(void) {
     PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
 }
 
+static void test_select_tool_capabilities(void) {
+    ps_command_intent intent;
+    setup();
+    caps.flags = PS_CAP_AFC;
+    PS_CHECK(check_intent(ps_intent_select_tool(1)) == PS_ERR_CONFIRM_REQUIRED);
+    intent = ps_intent_select_tool(1);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_select_tool(8)) == PS_ERR_INVALID);
+    expect_text(ps_intent_select_tool(1), PS_CMD_GCODE_SCRIPT, "{\"script\":\"T1\"}");
+
+    setup();
+    caps.flags = PS_CAP_MMU;
+    intent = ps_intent_select_tool(1);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    expect_text(ps_intent_select_tool(1), PS_CMD_GCODE_SCRIPT, "{\"script\":\"T1\"}");
+
+    setup();
+    caps.flags = PS_CAP_MMU | PS_CAP_AFC;
+    intent = ps_intent_select_tool(1);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+
+    setup();
+    caps.flags = 0;
+    PS_CHECK(check_intent(ps_intent_select_tool(1)) == PS_ERR_UNSUPPORTED);
+    intent = ps_intent_select_tool(1);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
+}
+
 static void test_extended_encoding(void) {
     setup();
     expect_text(ps_intent_queue_add("part.gcode"), PS_CMD_QUEUE_ADD,
@@ -477,5 +509,6 @@ int main(void) {
     test_tier_encoding();
     test_extended_intents();
     test_extended_encoding();
+    test_select_tool_capabilities();
     return ps_test_report("intent");
 }

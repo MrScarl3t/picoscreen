@@ -4,6 +4,9 @@
  * Threading: One ps_ws instance is driven by one thread; no globals or worker threads.
  * Lifetime: Events point at internal buffers valid until the next ps_ws_read call.
  * Related: net/ps_http_connect.c, net/ps_session.h.
+ *
+ * Transport is plaintext ws:// over HTTP only. TLS/WSS is out of scope, so
+ * TLS URLs are rejected with PS_ERR_UNSUPPORTED and PS_WS_FAILED (no socket).
  */
 #ifndef PS_WS_H
 #define PS_WS_H
@@ -89,7 +92,7 @@ void ps_ws_init(ps_ws *ws);
 void ps_ws_destroy(ps_ws *ws);
 bool ps_ws_is_open(const ps_ws *ws);
 
-/* Starts the non-blocking connect and HTTP Upgrade; returns OK or INCOMPLETE. */
+/* Starts the plaintext connect/Upgrade; TLS URLs fail with PS_ERR_UNSUPPORTED. */
 ps_err_t ps_ws_open_start(ps_ws *ws, const ps_url *url, const char *path, const char *token,
                           const ps_http_timeouts *timeouts, int64_t now);
 

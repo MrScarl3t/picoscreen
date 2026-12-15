@@ -9,6 +9,7 @@
 
 #include "core/ps_time.h"
 #include "net/ps_http_internal.h"
+#include "net/ps_tls.h"
 #include "ps_build_config.h"
 
 void ps_http_timeouts_default(ps_http_timeouts *timeouts) {
@@ -47,16 +48,17 @@ ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *
     char host[PS_URL_HOST_MAX + 16];
     int written;
     const char *auth = "";
+    uint16_t default_port = url->tls ? 443u : 80u;
     if (!ps_http_token_valid(token, PS_HTTP_MAX_TOKEN)) {
         return PS_ERR_INVALID;
     }
     if (strchr(url->host, ':') != NULL) {
-        if (url->port == 80) {
+        if (url->port == default_port) {
             snprintf(host, sizeof(host), "[%s]", url->host);
         } else {
             snprintf(host, sizeof(host), "[%s]:%u", url->host, (unsigned)url->port);
         }
-    } else if (url->port == 80) {
+    } else if (url->port == default_port) {
         snprintf(host, sizeof(host), "%s", url->host);
     } else {
         snprintf(host, sizeof(host), "%s:%u", url->host, (unsigned)url->port);
@@ -83,11 +85,13 @@ ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *
     return PS_OK;
 }
 
-static ps_err_t send_request(int fd, const char *request, size_t length,
+static ps_err_t send_request(int fd, ps_tls_conn *tls, const char *request, size_t length,
                              const ps_http_timeouts *timeouts, int64_t total_deadline) {
     size_t offset = 0;
+    bool tls_active = tls != NULL && tls->active;
     while (offset < length) {
-        ssize_t written = send(fd, request + offset, length - offset, MSG_NOSIGNAL);
+        ssize_t written = tls_active ? ps_tls_write(tls, request + offset, length - offset)
+                                     : send(fd, request + offset, length - offset, MSG_NOSIGNAL);
         if (written > 0) {
             offset += (size_t)written;
             continue;
@@ -95,7 +99,8 @@ static ps_err_t send_request(int fd, const char *request, size_t length,
         if (written < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
             int64_t deadline =
                 ps_http_deadline_after(ps_now_ms(), timeouts->write_ms, total_deadline);
-            int ready = ps_http_poll_ready(fd, POLLOUT, deadline);
+            short events = tls_active ? (tls->want_write ? POLLOUT : POLLIN) : POLLOUT;
+            int ready = ps_http_poll_ready(fd, events, deadline);
             if (ready == 0) {
                 return PS_ERR_TIMEOUT;
             }
@@ -157,6 +162,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     int fd = -1;
     int64_t total_deadline;
     ps_err_t result;
+    ps_tls_conn tls;
     if (url == NULL || path == NULL || response == NULL) {
         return PS_ERR_INVALID;
     }
@@ -172,14 +178,15 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
         return PS_ERR_UNSUPPORTED;
     }
     memset(response, 0, sizeof(*response));
+    ps_tls_conn_init(&tls);
     total_deadline = ps_now_ms() + (int64_t)timeouts->total_ms;
-    result = ps_http_connect(url, timeouts, total_deadline, &fd);
+    result = ps_http_connect(url, timeouts, total_deadline, &fd, &tls);
     if (result != PS_OK) {
         return result;
     }
     result = ps_http_build_request(url, path, token, request, sizeof(request), &request_length);
     if (result == PS_OK) {
-        result = send_request(fd, request, request_length, timeouts, total_deadline);
+        result = send_request(fd, &tls, request, request_length, timeouts, total_deadline);
     }
     while (result == PS_OK && !complete) {
         ssize_t received;
@@ -189,7 +196,8 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
             break;
         }
         deadline = ps_http_deadline_after(ps_now_ms(), timeouts->read_ms, total_deadline);
-        ready = ps_http_poll_ready(fd, POLLIN, deadline);
+        ready = ps_http_poll_ready(fd, url->tls ? (tls.want_write ? POLLOUT : POLLIN) : POLLIN,
+                                   deadline);
         if (ready == 0) {
             result = PS_ERR_TIMEOUT;
             break;
@@ -198,7 +206,8 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
             result = PS_ERR_IO;
             break;
         }
-        received = recv(fd, raw + raw_length, sizeof(raw) - raw_length, 0);
+        received = url->tls ? ps_tls_read(&tls, raw + raw_length, sizeof(raw) - raw_length)
+                            : recv(fd, raw + raw_length, sizeof(raw) - raw_length, 0);
         if (received == 0) {
             eof = true;
         } else if (received < 0) {
@@ -253,6 +262,9 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     if (result == PS_OK) {
         result =
             copy_body(raw + header_length, raw_length - header_length, response, chunked, response);
+    }
+    if (url->tls) {
+        ps_tls_close(&tls);
     }
     if (fd >= 0) {
         close(fd);

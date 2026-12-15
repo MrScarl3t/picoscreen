@@ -70,6 +70,23 @@ are forced OFF so the application never depends on SDL2.
 - Dead `m3e_hct.c`/`.h` were removed in M18.3; the table above lists the only
   remaining modules.
 
+## M19 notes
+
+- No new `libs/m3e` module was added for M19. The camera modal
+  (`ps_modal_camera`), filament dryer modal (`ps_modal_dryer`), Spools dryer
+  action (`ps_spools_dryer`), Print USB tab (`ps_print_usb`), and USB hot-plug
+  banner (`ps_usb_banner`) are app-side UI in `src/ui/`; they compose
+  `m3e_modal`, `m3e_button`, `m3e_card`, and `m3e_tokens` role surfaces without
+  raw styles or hex literals.
+- M19 capability-gated UI: the Home Camera button requires `PS_CAP_CAMERA`
+  and `PS_MODULE_CAMERA`; dryer controls require `PS_CAP_DRYER`; the Print USB
+  tab appears only while a USB mount is present. Missing capabilities render
+  honest unavailable toasts/states instead of fake controls.
+- Chamber UI was audited and already used the existing gated temperature tile
+  and `Chm` temperature-dialog pill; no new m3e API was required.
+- USB discovery/lists and TLS/HTTPS belong to `platform`/`app`/`net`; they do
+  not add dependencies to standalone `libs/m3e`.
+
 ## Gallery and snapshots
 
 - `m3e_gallery` (SDL2, host-only): interactive 800x480 preview, 4 pages

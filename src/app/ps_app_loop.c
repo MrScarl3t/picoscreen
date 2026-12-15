@@ -22,6 +22,7 @@
 #define PS_CONSOLE_STORE_MS 900
 #define PS_CONSOLE_STORE_RETRY_MS 15000
 #define PS_KINEMATICS_PATH_COUNT 2
+#define PS_USB_MOUNT_POLL_MS 1000
 #define PS_HASH_OFFSET 1469598103934665603ULL
 #define PS_HASH_PRIME 1099511628211ULL
 
@@ -158,6 +159,26 @@ static void sync_ui(ps_app *app) {
                                                 &app->link_seen, &app->stale_seen)) {
         ui_changed = true;
         (void)ps_app_files_reapply(&app->files, &app->model);
+        (void)ps_app_usb_reapply(&app->usb, &app->model);
+    }
+    if (now >= app->next_usb_poll_ms) {
+        app->next_usb_poll_ms = now + PS_USB_MOUNT_POLL_MS;
+        if (ps_usb_mount_poll(&app->usb_mount)) {
+            bool changed = app->model.usb_present != app->usb_mount.present ||
+                           strcmp(app->model.usb_mount, app->usb_mount.mount) != 0;
+            app->model.usb_present = app->usb_mount.present;
+            snprintf(app->model.usb_mount, sizeof(app->model.usb_mount), "%s",
+                     app->usb_mount.mount);
+            if (!app->usb_mount.present) {
+                memset(app->model.usb_files, 0, sizeof(app->model.usb_files));
+                app->model.usb_file_count = 0;
+            }
+            if (changed) {
+                app->usb.next_list_ms = 0;
+                ui_changed = true;
+                refresh_screen = true;
+            }
+        }
     }
 #if PS_TIER_ID >= 3
     if (app->session_ready && ps_app_spools_step(&app->spools, live, now, &app->model.spools)) {
@@ -199,6 +220,10 @@ static void sync_ui(ps_app *app) {
         ui_changed = true;
         refresh_screen = true;
     }
+    if (ps_app_usb_step(&app->usb, &app->model, live, now)) {
+        ui_changed = true;
+        refresh_screen = true;
+    }
     if (ui_changed || refresh_screen) {
         uint64_t hash = model_fingerprint(&app->model);
         bool changed = !app->ui_model_hash_valid || hash != app->ui_model_hash;
@@ -211,7 +236,7 @@ static void sync_ui(ps_app *app) {
 ps_err_t ps_app_loop(ps_app *app) {
     bool running = true;
     while (running) {
-        struct pollfd fds[8];
+        struct pollfd fds[12];
         nfds_t count = 0;
         int32_t touch_index = -1;
         int32_t wake_index;
@@ -231,6 +256,15 @@ ps_err_t ps_app_loop(ps_app *app) {
         } else {
             timeout = ps_app_poll_timeout(app, dark, 0, ps_now_ms());
         }
+        {
+            int64_t usb_deadline = ps_app_usb_deadline(&app->usb);
+            if (usb_deadline > 0) {
+                int64_t remaining = usb_deadline > now ? usb_deadline - now : 0;
+                if (timeout < 0 || remaining < (int64_t)timeout) {
+                    timeout = remaining > INT32_MAX ? INT32_MAX : (int)remaining;
+                }
+            }
+        }
         if (app->touch_ready && app->touch.fd >= 0) {
             fds[count].fd = app->touch.fd;
             fds[count].events = POLLIN;
@@ -244,6 +278,11 @@ ps_err_t ps_app_loop(ps_app *app) {
         if (ps_app_files_fd(&app->files) >= 0) {
             fds[count].fd = ps_app_files_fd(&app->files);
             fds[count].events = ps_app_files_events(&app->files);
+            count++;
+        }
+        if (ps_app_usb_fd(&app->usb) >= 0) {
+            fds[count].fd = ps_app_usb_fd(&app->usb);
+            fds[count].events = ps_app_usb_events(&app->usb);
             count++;
         }
 #if PS_TIER_ID >= 3

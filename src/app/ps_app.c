@@ -1048,6 +1048,9 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
     app->files.job.fd = -1;
+    app->usb.job.fd = -1;
+    ps_usb_mount_init(&app->usb_mount);
+    app->next_usb_poll_ms = 0;
 #if PS_TIER_ID >= 3
     app->spools.job.fd = -1;
 #endif
@@ -1125,6 +1128,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         ps_ui_intent_set_control(false);
     }
     ps_app_files_init(&app->files, options, !app->bench);
+    ps_app_usb_init(&app->usb, options, !app->bench);
 #if PS_TIER_ID >= 3
     ps_app_spools_init(&app->spools, options, !app->bench);
 #endif
@@ -1165,6 +1169,7 @@ cleanup:
         }
     }
     ps_app_files_close(&app->files);
+    ps_app_usb_close(&app->usb);
 #if PS_TIER_ID >= 3
     ps_app_spools_close(&app->spools);
 #endif

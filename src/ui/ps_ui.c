@@ -18,6 +18,7 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_events.h"
+#include "ui/ps_usb_banner.h"
 
 static ps_ui_model s_model;
 static ps_layout s_layout;
@@ -42,6 +43,7 @@ static void *s_cfg_io_user;
 static ps_ui_cfg_reset_cb s_cfg_reset_cb;
 static void *s_cfg_reset_user;
 static bool s_built_dev_mode;
+static bool s_usb_prev;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
 #define PS_SCROLL_MAX 8
@@ -236,6 +238,7 @@ static void rebuild(void) {
     s_built_dev_mode = s_model.dev_mode;
     ps_ui_show_screen(s_model.active_screen);
     update_status_banner();
+    ps_usb_banner_attach();
     ps_overlays_update(&s_model);
 }
 
@@ -259,6 +262,7 @@ void ps_ui_init(void) {
             m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
     }
     memset(&s_model, 0, sizeof(s_model));
+    s_usb_prev = false;
     ps_layout_load(&s_layout, s_layout_path);
     s_ctx.layout = &s_layout;
     s_ctx.model = &s_model;
@@ -286,6 +290,8 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     }
     s_layer = lv_layer_top();
     ps_overlays_attach(s_layer);
+    ps_usb_banner_reset();
+    s_usb_prev = s_model.usb_present;
     refresh_ui_styles();
     ps_ui_apply();
     s_ctx.bp = resolve_breakpoint();
@@ -294,9 +300,29 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     ps_overlays_update(&s_model);
 }
 
+static bool usb_differ(const ps_ui_model *model) {
+    uint16_t index;
+    if (model->usb_present != s_model.usb_present ||
+        model->usb_file_count != s_model.usb_file_count ||
+        strcmp(model->usb_mount, s_model.usb_mount) != 0) {
+        return true;
+    }
+    for (index = 0; index < model->usb_file_count && index < PS_UI_USB_FILES_MAX; index++) {
+        const ps_ui_file *a = &model->usb_files[index];
+        const ps_ui_file *b = &s_model.usb_files[index];
+        if (a->size != b->size || a->modified != b->modified || a->minutes != b->minutes ||
+            a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
+            strcmp(a->path, b->path) != 0 || strcmp(a->filament_type, b->filament_type) != 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool files_differ(const ps_ui_model *model) {
     uint16_t index;
-    if (model->file_count != s_model.file_count || model->queue_count != s_model.queue_count ||
+    if (usb_differ(model) || model->file_count != s_model.file_count ||
+        model->queue_count != s_model.queue_count ||
         model->history_count != s_model.history_count) {
         return true;
     }
@@ -360,6 +386,10 @@ void ps_ui_apply(void) {
     history_push(&s_model);
     ps_subjects_update(&s_model);
     update_status_banner();
+    if (s_usb_prev != s_model.usb_present) {
+        s_usb_prev = s_model.usb_present;
+        ps_usb_banner_update(s_model.usb_present);
+    }
     ps_overlays_update(&s_model);
     ps_home_graph_tick();
 }
@@ -384,10 +414,11 @@ void ps_ui_show_screen(int32_t index) {
     lv_obj_t *content = ps_shell_content();
     if (!content)
         return;
-    /* Keep the persistent status and transient banner labels at indices 0..1. */
+    /* Keep status/transient at 0..1 and the optional USB strip slot at 2. */
     uint32_t keep = 0;
-    while (lv_obj_get_child_count(content) > 2) {
-        lv_obj_t *child = lv_obj_get_child(content, 2);
+    uint32_t fixed = ps_shell_usb_slot() ? 3u : 2u;
+    while (lv_obj_get_child_count(content) > fixed) {
+        lv_obj_t *child = lv_obj_get_child(content, (int32_t)fixed);
         lv_obj_delete(child);
         if (++keep > 8)
             break;

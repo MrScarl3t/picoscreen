@@ -1,9 +1,9 @@
 /*
- * Purpose: Implements the adaptive rail/bar shell, E-STOP, and banner layer.
+ * Purpose: Implements adaptive rail/bar shell, E-STOP, banners, and USB banner slot.
  * Ownership: Static chrome pointers owned by this module; rebuilt per screen.
  * Threading: Single UI thread only.
- * Lifetime: LVGL-owned objects; banner uses a static label object.
- * Related: ui/ps_shell.h, ui/screens.def, libs/m3e/m3e_nav.h
+ * Lifetime: LVGL-owned objects; banner slots use static label/container objects.
+ * Related: ui/ps_shell.h, ui/ps_usb_banner.c, ui/screens.def, libs/m3e/m3e_nav.h
  */
 #include "ui/ps_shell.h"
 
@@ -25,6 +25,7 @@ static lv_obj_t *s_content;
 static lv_obj_t *s_nav;
 static lv_obj_t *s_status_banner;
 static lv_obj_t *s_banner;
+static lv_obj_t *s_usb_slot;
 static lv_obj_t *s_estop;
 static ps_shell_nav_cb s_on_nav;
 static bool s_suppress;
@@ -168,6 +169,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
                     ps_shell_nav_cb on_nav) {
     (void)bp;
     s_on_nav = on_nav;
+    s_usb_slot = NULL;
     lv_display_t *disp = lv_display_get_default();
     int32_t disp_w = lv_display_get_horizontal_resolution(disp);
     int32_t disp_h = lv_display_get_vertical_resolution(disp);
@@ -276,6 +278,32 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
 
 lv_obj_t *ps_shell_content(void) {
     return s_content;
+}
+
+lv_obj_t *ps_shell_usb_slot(void) {
+    return s_usb_slot;
+}
+
+lv_obj_t *ps_shell_usb_slot_open(void) {
+    if (!s_content)
+        return NULL;
+    if (s_usb_slot)
+        return s_usb_slot;
+    /* Created before the active screen page so flex layout reserves height
+     * and pushes the page down instead of layering over its controls. */
+    s_usb_slot = ps_ui_col(s_content);
+    lv_obj_set_width(s_usb_slot, LV_PCT(100));
+    ps_ui_pad(s_usb_slot, 0, 0, 0);
+    lv_obj_move_to_index(s_usb_slot, 2);
+    return s_usb_slot;
+}
+
+void ps_shell_usb_slot_close(void) {
+    if (!s_usb_slot)
+        return;
+    lv_obj_t *slot = s_usb_slot;
+    s_usb_slot = NULL;
+    lv_obj_delete(slot);
 }
 
 void ps_shell_set_selected(int32_t index) {

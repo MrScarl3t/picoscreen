@@ -1,0 +1,104 @@
+/*
+ * Purpose: Shows a tappable shell-slot USB hot-plug strip with 5 s auto-hide.
+ * Ownership: Module owns static root/timer/insertion state; LVGL owns widgets.
+ * Threading: Single UI thread only; timer runs on the LVGL loop.
+ * Lifetime: Root/timer self-delete with shell rebuild; delete clears root/timer.
+ * Related: ui/ps_usb_banner.h, ui/ps_shell.c, ui/ps_ui.c, ui/screens/ps_print.c
+ */
+#include "ui/ps_usb_banner.h"
+
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_shell.h"
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_util.h"
+#include "ui/screens/ps_print_screens.h"
+
+#define USB_BANNER_MS 5000u
+#define USB_BANNER_TEXT "USB drive connected - tap to view files"
+
+static lv_obj_t *s_root;
+static lv_timer_t *s_timer;
+static bool s_seen;
+static bool s_visible;
+
+static void stop_timer(void) {
+    if (s_timer) {
+        lv_timer_delete(s_timer);
+        s_timer = NULL;
+    }
+}
+
+static void hide_banner(bool clear_seen) {
+    stop_timer();
+    s_visible = false;
+    if (clear_seen)
+        s_seen = false;
+    if (s_root) {
+        lv_obj_t *root = s_root;
+        s_root = NULL;
+        lv_obj_delete(root);
+    }
+    ps_shell_usb_slot_close();
+}
+
+static void banner_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_root)
+        return;
+    stop_timer();
+    s_root = NULL;
+}
+
+static void banner_clicked(lv_event_t *e) {
+    (void)e;
+    hide_banner(false);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    ps_print_show_tab(PS_PRINT_TAB_USB);
+}
+
+static void banner_timeout(lv_timer_t *timer) {
+    if (s_timer == timer) {
+        lv_timer_delete(s_timer);
+        s_timer = NULL;
+    }
+    hide_banner(false);
+}
+
+static void create_banner(void) {
+    lv_obj_t *slot = ps_shell_usb_slot_open();
+    if (!slot || s_root)
+        return;
+    lv_obj_t *box = ps_ui_flat_box(slot, 48, M3E_ROLE_PRIMARY_CONTAINER, false);
+    if (!box)
+        return;
+    lv_obj_set_width(box, LV_PCT(100));
+    ps_ui_pad(box, m3e_space(1), 0, m3e_space(1));
+    lv_obj_t *label =
+        m3e_label_create(box, USB_BANNER_TEXT, M3E_TEXT_LABEL, M3E_ROLE_ON_PRIMARY_CONTAINER);
+    ps_ui_single_line(label);
+    lv_obj_add_event_cb(box, banner_deleted, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(box, banner_clicked, LV_EVENT_CLICKED, NULL);
+    s_root = box;
+    s_timer = lv_timer_create(banner_timeout, USB_BANNER_MS, NULL);
+}
+
+void ps_usb_banner_attach(void) {
+    if (s_visible && !s_root)
+        create_banner();
+}
+
+void ps_usb_banner_update(bool present) {
+    if (!present) {
+        hide_banner(true);
+        return;
+    }
+    if (s_seen)
+        return;
+    s_seen = true;
+    s_visible = true;
+    create_banner();
+}
+
+void ps_usb_banner_reset(void) {
+    hide_banner(true);
+}

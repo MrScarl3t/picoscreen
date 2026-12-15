@@ -127,6 +127,42 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   `updates_net`; screen rules remain <=300 lines, zero raw
   `lv_obj_set_style_*`, and zero 6-digit hex literals.
 
+## M19 optional hardware and capability-gated UI
+
+- Optional features check both capability flags and module enables, then show
+  an honest unavailable toast/state when absent. The reference printer lacks
+  chamber, camera, USB, dryer, and AFC support, so none of these controls may
+  assume hardware is present.
+- Camera: the Home Camera action opens `ps_modal_camera` only with
+  `PS_CAP_CAMERA` and `PS_MODULE_CAMERA`; otherwise it toasts. The modal uses
+  `Toolhead`/`Overview` source tabs, a dark `No live stream configured`
+  placeholder preview (never a fake stream image), local Zoom
+  `1x/2x/4x/8x`, Rotate/Flip/Mirror toggles, Refresh, Timelapse On/Off,
+  Capture frame/Reset frames, and Close. State is bounded static module state
+  and clears on dialog delete.
+- Filament dryer: `ps_spools_dryer` adds a compact Spools toolbar
+  `Dryer`/`Drying <temp>C` action only with `PS_CAP_DRYER`.
+  `ps_modal_dryer` offers PLA 45C/4h, PETG-TPU 55C/6h, ABS-ASA 65C/6h, and
+  PA-PC 75C/8h presets; Start submits bounded
+  `DRYER_START TEMP=<C> DURATION=<minutes>` gcode and Stop submits
+  `DRYER_STOP`. Drying state persists across modal reopen until reset/stop.
+- USB: Print shows a third `USB` tab only while `usb_present` is true and falls
+  back to Files when absent. The USB page shows mount, filenames, and Print
+  actions or `No files on USB drive`/`USB drive disconnected`. A 5 s
+  layout-reserved shell strip banner appears above the page on insertion (and
+  re-attaches across shell rebuilds); tapping it opens Print -> USB.
+- Chamber: existing Home `CHAMBER` tile and temperature-dialog `Chm` pill are
+  `PS_CAP_CHAMBER` gated; without the cap the tile becomes `MOTORS` and the
+  `Chm` pill is omitted.
+- TLS/HTTPS is transport-only (`src/net`, tier-gated `pro`/`full`, mbedTLS
+  optional); WebSocket remains plaintext-only and rejects WSS explicitly.
+  UI code must not probe transport state directly.
+- Coverage: `test_ui` snapshots include `m19-camera`, `m19-dryer`,
+  `m19-dryer-spools`, `m19-usb`, `m19-usb-empty`, `m19-chamber`, and
+  `m19-chamber-modal`, plus assertions for unavailable/fallback paths. The
+  21-test host suite also covers AFC/MMU `SELECT_TOOL`, chamber parsing,
+  camera/dryer capabilities, TLS gating, and USB mount/list sync.
+
 ## Public header contract (5 lines)
 
 Every public `.h` starts with:

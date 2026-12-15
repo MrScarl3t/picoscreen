@@ -1,0 +1,1 @@
+{"result":{"eventtime":2048.0,"status":{"print_stats":{"state":"standby","filename":"","print_duration":0.0,"total_duration":0.0},"extruder":{"temperature":28.0,"target":0.0},"heater_bed":{"temperature":26.0,"target":0.0},"heater_chamber":{"temperature":43.5,"target":45.0},"display_status":{"progress":0.0,"message":""},"virtual_sdcard":{"progress":0.0,"file_position":0}}}}

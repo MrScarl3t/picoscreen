@@ -1,9 +1,13 @@
 /*
- * Purpose: Starts and polls a non-blocking TCP connection for the WebSocket codec.
+ * Purpose: Starts/polls plaintext non-blocking TCP for the WebSocket codec.
  * Ownership: Creates a descriptor on success; the caller owns and closes it.
  * Threading: Non-blocking calls only; one owner drives each descriptor.
  * Lifetime: No allocation; the socket is returned through out_fd.
  * Related: net/ps_ws_internal.h, net/ps_ws_handshake.c.
+ *
+ * TLS/WSS is intentionally unsupported: ps_url.tls URLs are rejected with
+ * PS_ERR_UNSUPPORTED before any socket is created, so an https:// printer URL
+ * can never silently downgrade the WebSocket handshake to plaintext.
  */
 #include "net/ps_ws_internal.h"
 
@@ -56,6 +60,9 @@ ps_err_t ps_ws_connect_start(const ps_url *url, int *out_fd) {
     int result;
     if (url == NULL || out_fd == NULL) {
         return PS_ERR_INVALID;
+    }
+    if (url->tls) {
+        return PS_ERR_UNSUPPORTED;
     }
     length = fill_address(url, &storage);
     if (length == 0) {

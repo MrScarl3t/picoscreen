@@ -13,11 +13,13 @@
 
 #include "core/ps_err.h"
 #include "net/ps_http.h"
+#include "net/ps_tls.h"
 #include "net/ps_url.h"
 
 typedef enum ps_http_async_state {
     PS_HTTP_ASYNC_IDLE = 0,
     PS_HTTP_ASYNC_CONNECTING,
+    PS_HTTP_ASYNC_HANDSHAKE,
     PS_HTTP_ASYNC_SENDING,
     PS_HTTP_ASYNC_RECEIVING
 } ps_http_async_state;
@@ -25,6 +27,7 @@ typedef enum ps_http_async_state {
 typedef struct ps_http_async {
     int fd;
     ps_http_async_state state;
+    ps_tls_conn tls;
     ps_err_t error;
     int64_t deadline_ms;
     char request[PS_HTTP_MAX_REQUEST];

@@ -64,9 +64,9 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->caps.flags = PS_CAP_EXTRUDER | PS_CAP_HEATER_BED | PS_CAP_PROBE | PS_CAP_BED_MESH |
                     PS_CAP_MPC | PS_CAP_GCODE_MOVE | PS_CAP_PRINT_STATS | PS_CAP_VIRTUAL_SDCARD;
     if (full_caps)
-        m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_CAMERA | PS_CAP_EXCLUDE_OBJECT |
-                         PS_CAP_JOB_QUEUE | PS_CAP_HISTORY | PS_CAP_SPOOLMAN | PS_CAP_POWER |
-                         PS_CAP_UPDATE;
+        m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_AFC | PS_CAP_CAMERA |
+                         PS_CAP_EXCLUDE_OBJECT | PS_CAP_JOB_QUEUE | PS_CAP_HISTORY |
+                         PS_CAP_SPOOLMAN | PS_CAP_POWER | PS_CAP_UPDATE;
     m->modules = (1u << PS_MODULE_JOB_QUEUE) | (1u << PS_MODULE_HISTORY) |
                  (1u << PS_MODULE_CAMERA) | (1u << PS_MODULE_SPOOLMAN) |
                  (1u << PS_MODULE_TIMELAPSE) | (1u << PS_MODULE_MMU) | (1u << PS_MODULE_MESH) |

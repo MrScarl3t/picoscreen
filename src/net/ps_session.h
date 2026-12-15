@@ -133,6 +133,7 @@ void ps_session_init(ps_session *session);
 
 /* Extracts "kinematics:" from a printer.cfg body and normalises common values. */
 void ps_session_set_kinematics(ps_session *session, const char *cfg, size_t len);
+/* Configures URL/token/timeouts; rejects TLS URLs (no WSS) with PS_ERR_UNSUPPORTED. */
 ps_err_t ps_session_configure(ps_session *session, const char *url, const char *token,
                               const ps_http_timeouts *timeouts);
 void ps_session_start(ps_session *session, int64_t now);

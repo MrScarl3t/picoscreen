@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "net/ps_http.h"
+#include "net/ps_tls.h"
 
 int64_t ps_http_deadline_after(int64_t now, uint32_t timeout_ms, int64_t total_deadline);
 int ps_http_poll_ready(int fd, short events, int64_t deadline);
@@ -22,8 +23,9 @@ ps_err_t ps_http_finish_connect(int fd);
 bool ps_http_safe_text(const char *text, size_t capacity);
 ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *token,
                                char *request, size_t capacity, size_t *length);
+/* Connects TCP and, when url->tls, completes TLS verification into tls. */
 ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
-                         int64_t total_deadline, int *out_fd);
+                         int64_t total_deadline, int *out_fd, ps_tls_conn *tls);
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
                                bool *chunked);
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response);

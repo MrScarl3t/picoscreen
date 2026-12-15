@@ -190,6 +190,46 @@ filesystem, or network knowledge.
   CTest tests. Screens remain <=300 lines with zero raw `lv_obj_set_style_*`
   and zero 6-digit hex literals.
 
+## M19 optional capabilities, camera/dryer UI, USB, and TLS
+
+- Capabilities: `PS_CAP_DRYER` is bit 26. `ps_moonraker_parse` maps
+  webcam/camera object names to `PS_CAP_CAMERA` and dryer/filament_dryer names
+  to `PS_CAP_DRYER`; chamber detection accepts any object name containing
+  `chamber` (including heater and temperature-sensor chamber objects). AFC/MMU
+  multi-tool handling and `SELECT_TOOL` validation accept either
+  `PS_CAP_MMU` or `PS_CAP_AFC`. Mock data and fixtures cover AFC, chamber,
+  camera, and dryer. The reference printer lacks chamber, camera, USB, dryer,
+  and AFC, so every related UI surface stays capability-gated and degrades to
+  an honest unavailable state.
+- Camera: `ps_modal_camera.c/.h` implements the Home Camera button path, gated
+  on `PS_CAP_CAMERA` plus `PS_MODULE_CAMERA`. It provides Toolhead/Overview
+  source tabs, a dark placeholder preview with `No live stream configured`
+  (never a fake stream), local Zoom 1x/2x/4x/8x, Rotate/Flip/Mirror toggles,
+  Refresh, Timelapse On/Off, capture-frame counting/reset, and Close. Missing
+  capability/module shows a toast instead of opening the modal.
+- Filament dryer: `ps_modal_dryer.c/.h` provides gated PLA, PETG/TPU, ABS/ASA,
+  and PA/PC presets and persistent UI drying state. Start emits bounded
+  `DRYER_START TEMP=<C> DURATION=<minutes>` gcode; Stop emits `DRYER_STOP`.
+  `ps_spools_dryer.c/.h` adds the Spools toolbar `Dryer`/`Drying <temp>C`
+  action only when `PS_CAP_DRYER` is present.
+- USB hot-plug: `src/platform/ps_usb_mount.c/.h` parses bounded
+  `/proc/self/mounts` and supports the `PICOSCREEN_USB_MOUNT` test/override
+  watcher. `src/app/ps_app_usb.c/.h` performs bounded asynchronous
+  `/server/files/list?root=usb` refreshes into model
+  `usb_present`/`usb_mount`/`usb_files[16]`. `ps_print_usb.c/.h` renders the
+  third Print `USB` tab only while a drive is present and falls back to Files
+  when it disappears. `ps_usb_banner.c/.h` shows a 5 s layer-top insertion
+  banner on a false->true transition; tapping it opens Print -> USB.
+- TLS/HTTPS: CMake `PS_ENABLE_TLS` detects mbedTLS and sets
+  `PS_HAVE_MBEDTLS` to 0/1. `src/net/ps_tls.c/.h` provides SNI, certificate
+  verification, and a bounded non-blocking handshake/read/write when built;
+  otherwise it returns `PS_ERR_UNSUPPORTED`. `ps_url` parses `https://` only
+  for TLS-capable tiers (`pro`/`full`; `eco`/`balanced` reject it), and HTTP
+  sync/async transports wire TLS without requiring mbedTLS for cross/release
+  builds. The WebSocket transport remains plaintext-only and explicitly rejects
+  TLS/WSS URLs in `ps_ws_connect`/`ps_ws_open_start` and
+  `ps_session_configure`; it never silently downgrades.
+
 ## Build and tiers
 
 CMake + Ninja; production artifacts use `zig cc`, static musl, LTO, stripping,
@@ -249,6 +289,13 @@ only for native targets.
 - Warnings are errors in every tier build.
 - Host test suite is 21 tests; M18 adds offline `http_async`, `spools_net`, and
   `updates_net` coverage alongside cfg, platform, UI, and release checks.
+- M19 adds fixtures `objects_list_m19.json` and
+  `objects_query_chamber.json`. Coverage includes AFC-only/MMU-only
+  `SELECT_TOOL`, chamber parse/merge/validation, camera/dryer capability
+  detection, TLS gating and explicit HTTPS/WSS rejection, USB mount
+  parser/watcher plus async list/model sync, and UI snapshots
+  `m19-camera`, `m19-dryer`, `m19-dryer-spools`, `m19-usb`, `m19-usb-empty`,
+  `m19-chamber`, and `m19-chamber-modal`.
 - M14.5 WiFi command/parser offline tests remain pending; printer profile
   store tests run offline alongside cfg tests.
 - `scripts/check-ui-refs.py` compares HTML reference tokens/sections and

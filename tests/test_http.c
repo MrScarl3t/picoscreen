@@ -2,7 +2,9 @@
 #include <string.h>
 
 #include "net/ps_http.h"
+#include "net/ps_tls.h"
 #include "net/ps_url.h"
+#include "ps_build_config.h"
 #include "ps_test_util.h"
 
 static void test_url(void) {
@@ -10,9 +12,21 @@ static void test_url(void) {
     PS_CHECK(ps_url_parse("http://127.0.0.1:7125", &url) == PS_OK);
     PS_CHECK(strcmp(url.host, "127.0.0.1") == 0);
     PS_CHECK(url.port == 7125);
+    PS_CHECK(!url.tls);
     PS_CHECK(ps_url_parse("http://localhost", &url) == PS_OK);
     PS_CHECK(url.port == 80);
+    PS_CHECK(!url.tls);
+#if PS_TIER_ALLOWS_TLS
+    PS_CHECK(ps_url_parse("https://127.0.0.1:7125", &url) == PS_OK);
+    PS_CHECK(strcmp(url.host, "127.0.0.1") == 0);
+    PS_CHECK(url.port == 7125);
+    PS_CHECK(url.tls);
+    PS_CHECK(ps_url_parse("https://localhost", &url) == PS_OK);
+    PS_CHECK(url.port == 443);
+    PS_CHECK(url.tls);
+#else
     PS_CHECK(ps_url_parse("https://127.0.0.1:7125", &url) == PS_ERR_UNSUPPORTED);
+#endif
     PS_CHECK(ps_url_parse("http://example.invalid:7125", &url) == PS_ERR_UNSUPPORTED);
     PS_CHECK(ps_url_parse("http://127.0.0.1:0", &url) == PS_ERR_INVALID);
     PS_CHECK(ps_url_parse("http://127.0.0.1:70000", &url) == PS_ERR_INVALID);
@@ -23,6 +37,27 @@ static void test_url(void) {
         }
         PS_CHECK(path_error == PS_ERR_UNSUPPORTED);
     }
+}
+
+static void test_tls_unavailable(void) {
+    if (ps_tls_available()) {
+        return;
+    }
+    {
+        ps_url url;
+        ps_http_response response;
+        memset(&url, 0, sizeof(url));
+        snprintf(url.host, sizeof(url.host), "127.0.0.1");
+        url.port = 1;
+        url.tls = true;
+        PS_CHECK(ps_http_get(&url, "/server/info", NULL, NULL, &response) == PS_ERR_UNSUPPORTED);
+    }
+#if !PS_TIER_ALLOWS_TLS
+    {
+        ps_url url;
+        PS_CHECK(ps_url_parse("https://127.0.0.1:7125", &url) == PS_ERR_UNSUPPORTED);
+    }
+#endif
 }
 
 static void test_success(void) {
@@ -165,6 +200,7 @@ static void test_malformed_http(void) {
 
 int main(void) {
     test_url();
+    test_tls_unavailable();
     test_success();
     test_chunked_and_fragmentation();
     test_unterminated_chunked();

@@ -14,6 +14,7 @@
 #include "core/ps_time.h"
 #include "net/ps_session.h"
 #include "net/ps_ws.h"
+#include "net/ps_ws_internal.h"
 #include "ps_test_util.h"
 #include "ps_ws_mock.h"
 
@@ -356,8 +357,58 @@ static void test_send_timeout_errors(void) {
     close(fds[1]);
 }
 
+static void test_tls_websocket_rejected(void) {
+    struct sockaddr_in address;
+    socklen_t address_length = sizeof(address);
+    ps_http_timeouts timeouts = fast_timeouts();
+    ps_session session;
+    ps_url url;
+    ps_ws ws;
+    int listener;
+    int out_fd = -1;
+    int flags;
+    listener = socket(AF_INET, SOCK_STREAM, 0);
+    PS_CHECK(listener >= 0);
+    if (listener < 0) {
+        return;
+    }
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    PS_CHECK(bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
+    PS_CHECK(listen(listener, 1) == 0);
+    PS_CHECK(getsockname(listener, (struct sockaddr *)&address, &address_length) == 0);
+    memset(&url, 0, sizeof(url));
+    snprintf(url.host, sizeof(url.host), "127.0.0.1");
+    url.port = (uint16_t)ntohs(address.sin_port);
+    url.tls = true;
+    PS_CHECK(ps_ws_connect_start(&url, &out_fd) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(out_fd == -1);
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", NULL, &timeouts, ps_now_ms()) ==
+             PS_ERR_UNSUPPORTED);
+    PS_CHECK(ws.state == PS_WS_FAILED);
+    PS_CHECK(ws.fd == -1);
+    flags = fcntl(listener, F_GETFL, 0);
+    PS_CHECK(flags >= 0);
+    PS_CHECK(fcntl(listener, F_SETFL, flags | O_NONBLOCK) == 0);
+    {
+        int accepted = accept(listener, NULL, NULL);
+        PS_CHECK(accepted < 0 && (errno == EAGAIN || errno == EWOULDBLOCK));
+        if (accepted >= 0) {
+            close(accepted);
+        }
+    }
+    ps_ws_destroy(&ws);
+    close(listener);
+    ps_session_init(&session);
+    PS_CHECK(ps_session_configure(&session, "https://127.0.0.1:1", NULL, NULL) ==
+             PS_ERR_UNSUPPORTED);
+}
+
 int main(void) {
     load_fixtures();
+    test_tls_websocket_rejected();
     test_accept_key();
     test_secure_handshake_keys();
     test_send_timeout_errors();

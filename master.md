@@ -221,12 +221,18 @@ Fix all low-level bugs flagged in the `src/net/` and `src/platform/` audit.
 ## M19 — Hardware-Blocked / Optional Integrations (`P3` · `HOST` / Future Hardware)
 Items that **cannot be live-tested on `192.168.178.145`** without additional hardware or OS changes; keep cleanly gated behind capability flags:
 
-- [ ] **M19.1 — Chamber Heater & Thermistor** (`PS_CAP_CHAMBER` = 0 on `.145`).
-- [ ] **M19.2 — AFC / MMU Multi-Lane & Multi-Tool (`T1`–`T9`)** (`.145` is 1T direct drive; also fix `SELECT_TOOL` to accept `PS_CAP_AFC` alongside `PS_CAP_MMU`).
-- [ ] **M19.3 — Camera Modal & Timelapse** (`PS_CAP_CAMERA` = 0 on `.145`).
-- [ ] **M19.4 — USB Drive Hot-Plug Tab & Banner** (requires BusyBox mount watcher + USB stick).
-- [ ] **M19.5 — TLS / HTTPS (`pro` & `full` tiers)** (mbedTLS integration; `.145` uses plaintext HTTP `:80`).
-- [ ] **M19.6 — Filament Dryer Modal** (hardware/Moonraker accessory dependent).
+- [x] **M19.1 — Chamber Heater & Thermistor** (`PS_CAP_CHAMBER` = 0 on `.145`).
+  - Audited existing capability-gated chamber parse/merge/query, Home tile, graph series, temp-dialog `Chm` pill with 70 °C bounds; added chamber fixtures/parse+merge+validation tests and host snapshots; absent hardware degrades cleanly.
+- [x] **M19.2 — AFC / MMU Multi-Lane & Multi-Tool (`T1`–`T9`)** (`.145` is 1T direct drive; also fix `SELECT_TOOL` to accept `PS_CAP_AFC` alongside `PS_CAP_MMU`).
+  - `SELECT_TOOL` validation now accepts `PS_CAP_MMU` or `PS_CAP_AFC` (AFC-only tests + `T1` serialization); multi-lane/tool filter pills, path modal, two-row Spools toolbar and host slots verified with mock 2-tool lanes.
+- [x] **M19.3 — Camera Modal & Timelapse** (`PS_CAP_CAMERA` = 0 on `.145`).
+  - Added capability/module-gated `ps_modal_camera` (Toolhead/Overview, honest `No live stream configured`, zoom/rotate/flip/mirror/refresh, timelapse on/off, capture/requires timelapse, reset frames) wired from Home; webcam/camera capability detection + snapshots.
+- [x] **M19.4 — USB Drive Hot-Plug Tab & Banner** (requires BusyBox mount watcher + USB stick).
+  - Bounded `/proc/self/mounts` watcher + env override, async `/server/files/list?root=usb`, Print third `USB` tab with files/empty/fallback, 5 s layout-reserved shell-strip insertion banner opening Print→USB; compact Home quick card adjusted so all actions remain visible below banner; offline tests/device QA with fake mount/root.
+- [x] **M19.5 — TLS / HTTPS (`pro` & `full` tiers)** (mbedTLS integration; `.145` uses plaintext HTTP `:80`).
+  - Tier-gated `https://` parsing, optional CMake mbedTLS detection (`PS_HAVE_MBEDTLS`), guarded SNI/cert-verified nonblocking `ps_tls`, sync/async HTTP wiring, honest `PS_ERR_UNSUPPORTED` without engine; WSS explicitly rejected without plaintext downgrade; host tier/URL/HTTP/WS tests.
+- [x] **M19.6 — Filament Dryer Modal** (hardware/Moonraker accessory dependent).
+  - `PS_CAP_DRYER` detection, gated Spools `Dryer`/`Drying <t>C` toolbar entry, modal presets PLA 45°C 4h / PETG-TPU 55°C 6h / ABS-ASA 65°C 6h / PA-PC 75°C 8h, bounded `DRYER_START`/`DRYER_STOP` gcode + toasts, hidden gracefully when absent; host/device fake-capability QA.
 
 ---
 

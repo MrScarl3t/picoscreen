@@ -14,6 +14,7 @@
 #include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_home_library.h"
 #include "ui/screens/ps_home_overview.h"
+#include "ui/screens/ps_modal_camera.h"
 #include "ui/screens/ps_modals.h"
 
 void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx);
@@ -28,7 +29,7 @@ static void preheat_pressed(lv_event_t *e) {
 
 static void camera_pressed(lv_event_t *e) {
     (void)e;
-    ps_toast(ps_ui_layer(), "No camera stream configured");
+    ps_modal_camera_open(ps_ui_layer(), ps_ui_ctx_get());
 }
 
 /* Tonal action: 16 px icon above a centred 10 px caption, or inline when expanded. */
@@ -69,18 +70,49 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
-    row = stack ? ps_ui_col(card.body) : ps_ui_row(card.body);
+    if (stack) {
+        /* Compact side card: top full-width action and a bottom two-up row
+         * keep all three actions inside the 94 px top row. */
+        row = ps_ui_col(card.body);
+        lv_obj_set_width(row, LV_PCT(100));
+        lv_obj_set_flex_grow(row, 1);
+        ps_ui_pad(row, 0, m3e_space(1), 0);
+        move = quick_button(row, LV_SYMBOL_GPS, "Move / Home", move_pressed, (void *)ctx, true);
+        lv_obj_set_width(move, LV_PCT(100));
+        lv_obj_set_height(move, 0);
+        lv_obj_set_flex_grow(move, 1);
+
+        lv_obj_t *bottom = ps_ui_row(row);
+        lv_obj_set_width(bottom, LV_PCT(100));
+        lv_obj_set_height(bottom, 0);
+        lv_obj_set_flex_grow(bottom, 1);
+        ps_ui_pad(bottom, 0, 0, m3e_space(1));
+        heat = quick_button(bottom, LV_SYMBOL_TINT, "Preheat", preheat_pressed, (void *)ctx, false);
+        lv_obj_set_flex_grow(heat, 1);
+        lv_obj_set_width(heat, 0);
+        lv_obj_set_height(heat, LV_PCT(100));
+        if (camera) {
+            lv_obj_t *cam =
+                quick_button(bottom, LV_SYMBOL_EYE_OPEN, "Camera", camera_pressed, NULL, false);
+            lv_obj_set_flex_grow(cam, 1);
+            lv_obj_set_width(cam, 0);
+            lv_obj_set_height(cam, LV_PCT(100));
+        }
+        return;
+    }
+
+    row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_grow(row, 1);
-    ps_ui_pad(row, 0, stack ? 3 : 0, stack ? 0 : m3e_space(1));
+    ps_ui_pad(row, 0, 0, m3e_space(1));
     move = quick_button(row, LV_SYMBOL_GPS, "Move / Home", move_pressed, (void *)ctx, expanded);
     heat = quick_button(row, LV_SYMBOL_TINT, "Preheat", preheat_pressed, (void *)ctx, expanded);
     lv_obj_set_flex_grow(move, 1);
     lv_obj_set_flex_grow(heat, 1);
-    lv_obj_set_width(move, stack ? LV_PCT(100) : 0);
-    lv_obj_set_width(heat, stack ? LV_PCT(100) : 0);
-    lv_obj_set_height(move, stack ? 0 : LV_PCT(100));
-    lv_obj_set_height(heat, stack ? 0 : LV_PCT(100));
+    lv_obj_set_width(move, 0);
+    lv_obj_set_width(heat, 0);
+    lv_obj_set_height(move, LV_PCT(100));
+    lv_obj_set_height(heat, LV_PCT(100));
 
     if (camera && expanded) {
         lv_obj_t *cam = quick_button(row, LV_SYMBOL_EYE_OPEN, "Camera", camera_pressed, NULL, true);

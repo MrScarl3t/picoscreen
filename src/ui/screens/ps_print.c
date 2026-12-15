@@ -1,5 +1,5 @@
 /*
- * Purpose: Composes Print: idle header with tabs/controls, files/queue body, active job view.
+ * Purpose: Composes Print: idle header with tabs/controls, files/queue/USB body, active view.
  * Ownership: Creates widgets under the shell content parent; tab/filter state is static.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; the search dialog closes with its layer.
@@ -18,6 +18,7 @@
 #include "ui/screens/ps_modal_stats.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_screens.h"
+#include "ui/screens/ps_print_usb.h"
 
 static int s_tab;
 static int s_density = PS_PRINT_DENSITY_2X2;
@@ -26,7 +27,21 @@ static char s_query[48];
 static lv_obj_t *s_search_modal;
 
 int ps_print_tab(void) {
+    const ps_ui_model *m = ps_ui_model_get();
+    if (s_tab == PS_PRINT_TAB_USB && !(m && m->usb_present))
+        s_tab = PS_PRINT_TAB_FILES;
     return s_tab;
+}
+
+void ps_print_show_tab(int32_t tab) {
+    const ps_ui_model *m = ps_ui_model_get();
+    if (tab < PS_PRINT_TAB_FILES || tab > PS_PRINT_TAB_USB)
+        tab = PS_PRINT_TAB_FILES;
+    if (tab == PS_PRINT_TAB_USB && !(m && m->usb_present))
+        tab = PS_PRINT_TAB_FILES;
+    s_tab = (int)tab;
+    if (m && m->active_screen == PS_SCREEN_ID_print)
+        ps_ui_refresh_screen();
 }
 
 int ps_print_density(void) {
@@ -131,9 +146,13 @@ static lv_obj_t *pill_bar(lv_obj_t *parent, const char *const *labels, uint32_t 
     return bar;
 }
 
-static void tab_bar(lv_obj_t *parent) {
-    const char *labels[] = {"Files", "Queue & History"};
-    lv_obj_t *tabs = pill_bar(parent, labels, 2, (uint32_t)s_tab, tab_pressed);
+static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
+    const char *labels[] = {"Files", "Queue & History", "USB"};
+    uint32_t count = (m && m->usb_present) ? 3u : 2u;
+    uint32_t active = (uint32_t)ps_print_tab();
+    if (active >= count)
+        active = PS_PRINT_TAB_FILES;
+    lv_obj_t *tabs = pill_bar(parent, labels, count, active, tab_pressed);
     if (tabs)
         lv_obj_set_height(tabs, 32);
 }
@@ -196,9 +215,10 @@ static void queue_actions(lv_obj_t *parent, const ps_ui_ctx *ctx, bool compact) 
 }
 
 static void header_controls(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
-    if (ps_print_tab() == PS_PRINT_TAB_QUEUE)
+    int tab = ps_print_tab();
+    if (tab == PS_PRINT_TAB_QUEUE)
         queue_actions(row, ctx, compact);
-    else
+    else if (tab == PS_PRINT_TAB_FILES)
         file_controls(row, compact);
 }
 
@@ -209,13 +229,27 @@ lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(wrap, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_t *tabs = ps_ui_row(wrap);
     lv_obj_set_width(tabs, LV_PCT(100));
-    tab_bar(tabs);
+    tab_bar(tabs, ctx->model);
     header_controls(wrap, ctx, compact);
     return wrap;
+}
+
+static lv_obj_t *usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    lv_obj_t *root = ps_ui_col(parent);
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    ps_ui_pad(root, 0, m3e_space(1), 0);
+    lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    (void)ps_print_header(root, ctx);
+    (void)ps_print_usb_page(root, ctx);
+    return root;
 }
 
 lv_obj_t *ps_screen_print(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_print_state state = ctx->model->snap.state;
     bool active = state == PS_PRINT_PRINTING || state == PS_PRINT_PAUSED;
-    return active ? ps_print_active_view(parent, ctx) : ps_print_files_page(parent, ctx);
+    if (active)
+        return ps_print_active_view(parent, ctx);
+    if (ps_print_tab() == PS_PRINT_TAB_USB)
+        return usb_page(parent, ctx);
+    return ps_print_files_page(parent, ctx);
 }

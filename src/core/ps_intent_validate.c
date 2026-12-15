@@ -16,6 +16,10 @@ static bool caps_have(const ps_capabilities *caps, uint32_t bits) {
     return caps != NULL && (caps->flags & bits) == bits;
 }
 
+static bool caps_have_any(const ps_capabilities *caps, uint32_t bits) {
+    return caps != NULL && (caps->flags & bits) != 0;
+}
+
 static bool object_name_ok(const char *name) {
     size_t index;
     if (name == NULL || name[0] == '\0') {
@@ -57,6 +61,7 @@ static bool filename_ok(const char *name) {
 
 static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_capabilities *caps) {
     uint32_t need = 0;
+    uint32_t need_any = 0;
     ps_heater_target target = PS_HEATER_TOOLHEAD;
     switch (intent->kind) {
     case PS_INTENT_HOME:
@@ -127,7 +132,7 @@ static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_cap
         need = PS_CAP_SPOOLMAN;
         break;
     case PS_INTENT_SELECT_TOOL:
-        need = PS_CAP_MMU;
+        need_any = PS_CAP_MMU | PS_CAP_AFC;
         break;
     case PS_INTENT_BED_MESH_CALIBRATE:
         need = PS_CAP_BED_MESH;
@@ -168,7 +173,13 @@ static ps_err_t check_capabilities(const ps_command_intent *intent, const ps_cap
         need = 0;
         break;
     }
-    return need == 0 || caps_have(caps, need) ? PS_OK : PS_ERR_UNSUPPORTED;
+    if (need != 0 && !caps_have(caps, need)) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    if (need_any != 0 && !caps_have_any(caps, need_any)) {
+        return PS_ERR_UNSUPPORTED;
+    }
+    return PS_OK;
 }
 
 static ps_err_t check_firmware(const ps_command_intent *intent, ps_firmware firmware) {
