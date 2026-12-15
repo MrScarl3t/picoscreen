@@ -12,6 +12,7 @@
 
 #include "m3e/m3e_modal.h"
 
+#include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
@@ -105,6 +106,8 @@ static ps_err_t deliver(const ps_command_intent *intent) {
     }
     error = s_sink(intent, s_sink_user);
     record_firmware_result(intent->kind, error);
+    if (error == PS_OK && intent->kind == PS_INTENT_ESTOP)
+        ps_overlays_raise_fault("Emergency stop - restart required");
     report(error);
     return error;
 }
@@ -164,6 +167,10 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
     const ps_ui_model *model = ps_ui_model_get();
     char title[64];
     char message[192];
+    if (intent.kind == PS_INTENT_SCREEN_LOCK) {
+        ps_overlays_set_locked(intent.data.lock.locked);
+        return PS_OK;
+    }
     if (s_sink == NULL) {
         record_firmware_result(intent.kind, PS_ERR_UNSUPPORTED);
         feedback("Control is unavailable in this session", true);

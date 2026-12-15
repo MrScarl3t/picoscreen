@@ -74,6 +74,8 @@ typedef struct ps_app {
     bool touch_down;
     int64_t last_touch_ms;
     bool display_dark;
+    int32_t display_brightness;
+    bool display_brightness_valid;
     bool console_seeded;
     int64_t console_retry_ms;
     ps_http_async console_job;
@@ -103,16 +105,16 @@ typedef struct ps_app {
 ps_err_t ps_app_display_init(ps_app *app);
 /* Registers a pointer indev fed by the evdev polling loop. */
 void ps_app_indev_init(ps_app *app);
-/* Blanks the panel when the power state is off; unblanks and relights on wake. */
+/* Applies blanking, AOD overlay, fault attention, and backlight for current power. */
 void ps_app_display_power(ps_app *app);
-/* Tracks OFF transitions and notifies the UI dark hook once per change. */
+/* Pauses the UI graph while asleep; returns true only when timers must stop. */
 bool ps_app_display_dark(ps_app *app);
 /* Pure activity predicate shared with offline tick tests. */
 bool ps_app_display_active_state(bool touch_down, uint32_t touch_count, int64_t last_touch_ms,
                                  bool animation_running, int64_t now);
 /* True while touch, animation, or recent touch requires the fast tick. */
 bool ps_app_display_active(const ps_app *app, int64_t now);
-/* False while dark; the loop skips lv_timer_handler() when this is false. */
+/* False while timers/rendering are disabled; AOD and fault keep timers active. */
 bool ps_app_loop_timers_enabled(bool dark);
 /* Computes the poll timeout, including active/idle caps and job deadlines. */
 int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t now);

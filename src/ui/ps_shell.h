@@ -24,6 +24,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
 lv_obj_t *ps_shell_content(void);
 void ps_shell_set_selected(int32_t index);
 void ps_shell_banner(const char *text, bool error);
+void ps_shell_status_banner(const char *text);
 int32_t ps_shell_screen_count(void);
 
 #endif /* PS_SHELL_H */

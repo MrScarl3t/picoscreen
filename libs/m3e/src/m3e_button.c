@@ -10,7 +10,7 @@
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
 
-#define M3E_HOLD_MS 550U
+#define M3E_HOLD_MS 450U
 
 typedef struct {
     m3e_role_t bg;
@@ -25,6 +25,7 @@ typedef struct {
 typedef struct {
     lv_event_cb_t cb;
     uint32_t pressed_at;
+    bool suppress_click;
 } hold_state_t;
 
 static variant_style_t variant_style(m3e_button_variant_t variant) {
@@ -207,11 +208,22 @@ lv_obj_t *m3e_split_button_create(lv_obj_t *parent, const char *label, const cha
 static void hold_apply_cb(lv_event_t *e) {
     hold_state_t *st = lv_event_get_user_data(e);
     lv_obj_t *btn = lv_event_get_target(e);
+    bool held = st && st->cb && lv_tick_elaps(st->pressed_at) >= M3E_HOLD_MS;
     /* Stop the wobble before invoking caller code: the callback may delete the button. */
-    lv_event_cb_t cb = st && st->cb && lv_tick_elaps(st->pressed_at) >= M3E_HOLD_MS ? st->cb : NULL;
+    lv_event_cb_t cb = held ? st->cb : NULL;
+    if (held && st)
+        st->suppress_click = true;
     m3e_motion_wobble_stop(btn);
     if (cb)
         cb(e);
+}
+
+static void hold_click_cb(lv_event_t *e) {
+    hold_state_t *st = lv_event_get_user_data(e);
+    if (!st || !st->suppress_click)
+        return;
+    st->suppress_click = false;
+    lv_event_stop_processing(e);
 }
 
 static void hold_lost_cb(lv_event_t *e) {
@@ -220,8 +232,10 @@ static void hold_lost_cb(lv_event_t *e) {
 
 static void hold_press_cb(lv_event_t *e) {
     hold_state_t *st = lv_event_get_user_data(e);
-    if (st)
+    if (st) {
         st->pressed_at = lv_tick_get();
+        st->suppress_click = false;
+    }
     m3e_motion_wobble_start(lv_event_get_target(e));
 }
 
@@ -239,11 +253,14 @@ static hold_state_t *hold_state(lv_obj_t *btn) {
             return NULL;
         st->cb = NULL;
         st->pressed_at = 0;
+        st->suppress_click = false;
         lv_obj_set_user_data(btn, st);
         lv_obj_add_event_cb(btn, hold_delete_cb, LV_EVENT_DELETE, st);
         lv_obj_add_event_cb(btn, hold_press_cb, LV_EVENT_PRESSED, st);
         lv_obj_add_event_cb(btn, hold_apply_cb, LV_EVENT_RELEASED, st);
         lv_obj_add_event_cb(btn, hold_lost_cb, LV_EVENT_PRESS_LOST, st);
+        lv_obj_add_event_cb(btn, hold_click_cb, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, st);
+        lv_obj_add_event_cb(btn, hold_click_cb, LV_EVENT_SHORT_CLICKED | LV_EVENT_PREPROCESS, st);
     }
     return st;
 }

@@ -7,10 +7,36 @@
  */
 #include "app/ps_app_sync.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "core/ps_time.h"
+#include "core/ps_types.h"
+
+static bool contains_ci(const char *text, const char *needle) {
+    size_t needle_length;
+    size_t index;
+    if (text == NULL || needle == NULL) {
+        return false;
+    }
+    needle_length = strlen(needle);
+    if (needle_length == 0) {
+        return false;
+    }
+    for (; *text != '\0'; text++) {
+        for (index = 0; index < needle_length; index++) {
+            if (text[index] == '\0' ||
+                tolower((unsigned char)text[index]) != tolower((unsigned char)needle[index])) {
+                break;
+            }
+        }
+        if (index == needle_length) {
+            return true;
+        }
+    }
+    return false;
+}
 
 static int32_t link_state(const ps_session *session, int64_t now) {
     const ps_session_status *status = ps_session_status_get(session);
@@ -33,6 +59,8 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
     int32_t link;
     bool stale;
     bool console_changed;
+    bool klippy_shutdown_now;
+    bool klippy_changed;
     if (model == NULL || session == NULL || sequence == NULL || link_seen == NULL ||
         stale_seen == NULL) {
         return false;
@@ -45,15 +73,25 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
     link = link_state(session, now);
     stale = link == PS_LINK_STALE;
     console_changed = session->console_seq != model->console_seq;
+    if (session->server.klippy_state[0] != '\0') {
+        klippy_shutdown_now = contains_ci(session->server.klippy_state, "shutdown");
+        klippy_changed = strcmp(model->klippy_state, session->server.klippy_state) != 0 ||
+                         model->klippy_shutdown != klippy_shutdown_now;
+    } else {
+        klippy_shutdown_now = model->klippy_shutdown;
+        klippy_changed = false;
+    }
     {
         bool meta_changed = model->generation != session->generation ||
                             model->control_enabled != session->control_enabled;
         if (snapshot->sequence == *sequence && link == *link_seen && stale == *stale_seen &&
-            !meta_changed && !console_changed) {
+            !meta_changed && !console_changed && !klippy_changed) {
             return false;
         }
     }
     if (snapshot->sequence != *sequence) {
+        char klippy_state[PS_VERSION_MAX];
+        bool klippy_shutdown = model->klippy_shutdown;
         m3e_mode_t theme = model->theme;
         uint32_t seed = model->seed;
         int32_t rotation = model->rotation;
@@ -99,6 +137,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         ps_power_devices power = model->power;
 #endif
         ps_diag diag = model->diag;
+        snprintf(klippy_state, sizeof(klippy_state), "%s", model->klippy_state);
         memset(model, 0, sizeof(*model));
         model->theme = theme;
         model->seed = seed;
@@ -145,6 +184,8 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->power = power;
 #endif
         model->diag = diag;
+        snprintf(model->klippy_state, sizeof(model->klippy_state), "%s", klippy_state);
+        model->klippy_shutdown = klippy_shutdown;
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;
@@ -199,6 +240,11 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
     model->generation = session->generation;
     snprintf(model->kinematics, sizeof(model->kinematics), "%s", session->kinematics);
     model->control_enabled = session->control_enabled;
+    if (session->server.klippy_state[0] != '\0') {
+        snprintf(model->klippy_state, sizeof(model->klippy_state), "%s",
+                 session->server.klippy_state);
+        model->klippy_shutdown = klippy_shutdown_now;
+    }
     model->link_state = link;
     model->link_stale = stale;
     *sequence = snapshot->sequence;

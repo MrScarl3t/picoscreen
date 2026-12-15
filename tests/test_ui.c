@@ -16,6 +16,7 @@
 
 #include "ps_mock.h"
 #include "ps_test_util.h"
+#include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
@@ -35,6 +36,11 @@ typedef struct size_case {
 static uint16_t *s_fb;
 /* Optional PPM dump for side-by-side visual review: PS_UI_RENDER_DIR=<dir>. */
 static const char *s_render_dir;
+
+static void fill_live(ps_ui_model *model, bool printing, bool full_caps) {
+    ps_mock_fill(model, printing, full_caps);
+    model->link_state = PS_LINK_LIVE;
+}
 
 static void dump_ppm(const char *tag, int32_t w, int32_t h) {
     if (!s_render_dir || !s_fb)
@@ -227,7 +233,7 @@ static lv_obj_t *find_label_text(lv_obj_t *obj, const char *text, bool prefix) {
 
 static void render_dev_view(int32_t w, int32_t h) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.dev_mode = true;
     model.active_screen = PS_SCREEN_ID_dev;
     lv_obj_clean(lv_layer_top());
@@ -242,7 +248,7 @@ static void render_dev_view(int32_t w, int32_t h) {
 static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme,
                         const char *tag) {
     ps_ui_model model;
-    ps_mock_fill(&model, printing, true);
+    fill_live(&model, printing, true);
     model.theme = theme;
     model.active_screen = screen;
     lv_obj_clean(lv_layer_top());
@@ -286,13 +292,13 @@ static void advance_ms(uint32_t ms) {
 
 static void check_command_feedback_toast(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = 0;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(0);
 
-    lv_obj_t *banner = lv_obj_get_child(ps_shell_content(), 0);
+    lv_obj_t *banner = lv_obj_get_child(ps_shell_content(), 1);
     lv_obj_t *layer = ps_ui_layer();
     PS_CHECK(banner != NULL);
     PS_CHECK(layer == lv_layer_top());
@@ -344,7 +350,7 @@ static void check_command_feedback_toast(void) {
 
 static void check_temp_apply_toast(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = 0;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
@@ -395,7 +401,7 @@ static void capture_setting(ps_ui_setting_kind kind, int32_t value, void *user) 
 
 static void check_setting_observer(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     model.rotation = 0;
     model.backlight = 80;
@@ -464,7 +470,7 @@ static void capture_action(ps_ui_action action, int32_t arg, void *user) {
 
 static void check_extended_settings(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
@@ -625,7 +631,7 @@ static void check_cfg_io(void) {
 
 static void check_dev_settings(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
@@ -688,7 +694,7 @@ static void check_dev_settings(void) {
 
 static void check_wizard_render(int32_t w, int32_t h) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = 0;
     if (ps_wizard_active())
         ps_wizard_close();
@@ -732,7 +738,7 @@ static void capture_theme(m3e_mode_t mode, uint32_t seed, void *user) {
 
 static void check_theme_toggle_light(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_DISPLAY);
     lv_obj_clean(lv_layer_top());
@@ -759,7 +765,7 @@ static void check_theme_toggle_light(void) {
 
 static void check_color_modal(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_DISPLAY);
     lv_obj_clean(lv_layer_top());
@@ -827,7 +833,7 @@ static void check_color_modal(void) {
 
 static void check_rainbow_visible(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_DISPLAY);
     lv_obj_clean(lv_layer_top());
@@ -867,7 +873,7 @@ static void check_rainbow_visible(void) {
 
 static void check_scroll_preservation(void) {
     ps_ui_model model;
-    ps_mock_fill(&model, false, true);
+    fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_DISPLAY);
     lv_obj_clean(lv_layer_top());
@@ -875,7 +881,7 @@ static void check_scroll_preservation(void) {
     ps_ui_show_screen(PS_SCREEN_ID_system);
     lv_obj_t *content = ps_shell_content();
     lv_obj_update_layout(content);
-    lv_obj_t *page = lv_obj_get_child(content, 1);
+    lv_obj_t *page = lv_obj_get_child(content, 2);
     lv_obj_t *scroll = find_vertical_scrollable(page);
     PS_CHECK(scroll != NULL);
     if (!scroll) {
@@ -890,7 +896,7 @@ static void check_scroll_preservation(void) {
     PS_CHECK(before > 0);
     ps_ui_refresh_screen();
     lv_obj_update_layout(content);
-    lv_obj_t *page2 = lv_obj_get_child(content, 1);
+    lv_obj_t *page2 = lv_obj_get_child(content, 2);
     lv_obj_t *scroll2 = find_vertical_scrollable(page2);
     PS_CHECK(scroll2 != NULL);
     if (scroll2) {
@@ -901,11 +907,257 @@ static void check_scroll_preservation(void) {
     ps_ui_show_screen(PS_SCREEN_ID_home);
     ps_ui_show_screen(PS_SCREEN_ID_system);
     lv_obj_update_layout(content);
-    lv_obj_t *page3 = lv_obj_get_child(content, 1);
+    lv_obj_t *page3 = lv_obj_get_child(content, 2);
     lv_obj_t *scroll3 = find_vertical_scrollable(page3);
     if (scroll3)
         PS_CHECK(lv_obj_get_scroll_y(scroll3) == 0);
     ps_system_section_set(PS_SYS_COUNT);
+}
+
+typedef struct cfg_reset_capture {
+    int calls;
+    char key[32];
+} cfg_reset_capture;
+
+static bool cfg_reset_test(const char *key, void *user) {
+    cfg_reset_capture *capture = user;
+    capture->calls++;
+    snprintf(capture->key, sizeof(capture->key), "%s", key ? key : "");
+    return strcmp(key ? key : "", "theme.mode") == 0;
+}
+
+static void check_cfg_reset(void) {
+    cfg_reset_capture capture = {0};
+    PS_CHECK(!ps_ui_cfg_reset("theme.mode"));
+    ps_ui_set_cfg_reset_provider(cfg_reset_test, &capture);
+    PS_CHECK(ps_ui_cfg_reset("theme.mode"));
+    PS_CHECK(capture.calls == 1 && strcmp(capture.key, "theme.mode") == 0);
+    PS_CHECK(!ps_ui_cfg_reset("missing.key"));
+    PS_CHECK(capture.calls == 2 && strcmp(capture.key, "missing.key") == 0);
+    PS_CHECK(!ps_ui_cfg_reset(NULL));
+    PS_CHECK(capture.calls == 2);
+    ps_ui_set_cfg_reset_provider(NULL, NULL);
+    PS_CHECK(!ps_ui_cfg_reset("theme.mode"));
+}
+
+static void check_lock_overlay(int32_t w, int32_t h) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    model.touch_lock_hold_ms = 2000;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+
+    PS_CHECK(ps_ui_intent_submit(ps_intent_screen_lock(true)) == PS_OK);
+    PS_CHECK(ps_overlays_locked());
+    lv_obj_t *layer = ps_ui_layer();
+    PS_CHECK(find_label_text(layer, "TOUCHSCREEN LOCKED", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m15-lock", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    lv_obj_t *lock_label = find_label_text(layer, "LOCK", false);
+    PS_CHECK(lock_label != NULL);
+    if (!lock_label) {
+        lv_obj_clean(lv_layer_top());
+        return;
+    }
+    lv_obj_t *button = lv_obj_get_parent(lock_label);
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    advance_ms(900);
+    lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    advance_ms(1600);
+    PS_CHECK(ps_overlays_locked());
+
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    advance_ms(2050);
+    PS_CHECK(!ps_overlays_locked());
+    PS_CHECK(find_label_text(layer, "TOUCHSCREEN LOCKED", false) == NULL);
+    PS_CHECK(find_label_text(layer, "Touchscreen Unlocked", false) != NULL);
+    advance_ms(3200);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_aod_overlay(int32_t w, int32_t h) {
+    ps_ui_model model;
+    fill_live(&model, true, true);
+    model.active_screen = 0;
+    model.snap.progress = 0.68f;
+    model.eta_s = 2040;
+    model.ambient_pixel_shift = true;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+
+    ps_overlays_set_ambient(PS_AMBIENT_OVERLAY_AOD);
+    PS_CHECK(ps_overlays_ambient_aod());
+    lv_obj_t *layer = ps_ui_layer();
+    PS_CHECK(find_label_text(layer, "Estimated time left", false) != NULL);
+    PS_CHECK(find_label_text(layer, "68% complete", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Tool 205°C • Bed 60°C", false) != NULL);
+    PS_CHECK(find_label_text(layer, "34m", false) != NULL);
+    lv_obj_update_layout(layer);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m15-aod", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    advance_ms(1100);
+    PS_CHECK(ps_overlays_ambient_aod());
+    ps_overlays_set_ambient(PS_AMBIENT_OVERLAY_NONE);
+    PS_CHECK(!ps_overlays_ambient_aod());
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_fault_overlay(int32_t w, int32_t h) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    lv_obj_t *layer = ps_ui_layer();
+
+    ps_overlays_raise_fault("Emergency stop — restart required");
+    PS_CHECK(ps_overlays_fault_active());
+    lv_obj_t *lbl = find_label_text(layer, "Emergency stop", true);
+    PS_CHECK(lbl != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m15-fault", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    if (lbl)
+        lv_obj_send_event(lv_obj_get_parent(lbl), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(!ps_overlays_fault_active());
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_obj_clean(lv_layer_top());
+
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    model.klippy_shutdown = true;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    PS_CHECK(ps_overlays_fault_active());
+    lbl = find_label_text(layer, "Firmware shutdown", true);
+    PS_CHECK(lbl != NULL);
+    if (lbl)
+        lv_obj_send_event(lv_obj_get_parent(lbl), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(!ps_overlays_fault_active());
+    ps_ui_set_model(&model);
+    PS_CHECK(!ps_overlays_fault_active());
+    model.klippy_shutdown = false;
+    ps_ui_set_model(&model);
+    model.klippy_shutdown = true;
+    ps_ui_set_model(&model);
+    PS_CHECK(ps_overlays_fault_active());
+    if (ps_overlays_fault_active()) {
+        lbl = find_label_text(layer, "Firmware shutdown", true);
+        if (lbl)
+            lv_obj_send_event(lv_obj_get_parent(lbl), LV_EVENT_CLICKED, NULL);
+    }
+    PS_CHECK(!ps_overlays_fault_active());
+    lv_obj_clean(lv_layer_top());
+
+    fill_live(&model, true, true);
+    model.active_screen = 0;
+    model.snap.state = PS_PRINT_ERROR;
+    model.alert_count = 0;
+    snprintf(model.snap.message, sizeof(model.snap.message), "Filament runout detected");
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    PS_CHECK(ps_overlays_fault_active());
+    PS_CHECK(find_label_text(layer, "Filament runout", true) != NULL);
+    model.fault_attention = 2;
+    ps_ui_set_model(&model);
+    advance_ms(1000);
+    if (ps_overlays_fault_active()) {
+        lbl = find_label_text(layer, "Filament runout", true);
+        if (lbl)
+            lv_obj_send_event(lv_obj_get_parent(lbl), LV_EVENT_CLICKED, NULL);
+    }
+    PS_CHECK(!ps_overlays_fault_active());
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_status_banner(void) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    lv_obj_t *content = ps_shell_content();
+    lv_obj_t *status = lv_obj_get_child(content, 0);
+    lv_obj_t *transient = lv_obj_get_child(content, 1);
+    PS_CHECK(status != NULL && transient != NULL);
+    if (!status || !transient)
+        return;
+    PS_CHECK(lv_obj_is_hidden(status));
+    PS_CHECK(strcmp(lv_label_get_text(status), "") == 0);
+    ps_shell_banner("Transient", true);
+    PS_CHECK(!lv_obj_is_hidden(transient));
+    ps_shell_banner(NULL, false);
+    PS_CHECK(lv_obj_is_hidden(transient));
+
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_set_model(&model);
+    PS_CHECK(!lv_obj_is_hidden(status));
+    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
+                     strlen("Moonraker disconnected")) == 0);
+    ps_shell_banner("Transient", true);
+    PS_CHECK(!lv_obj_is_hidden(status));
+    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
+                     strlen("Moonraker disconnected")) == 0);
+    ps_shell_banner("", false);
+    PS_CHECK(!lv_obj_is_hidden(status));
+
+    model.link_state = PS_LINK_STALE;
+    ps_ui_set_model(&model);
+    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker connection stale",
+                     strlen("Moonraker connection stale")) == 0);
+    model.link_state = PS_LINK_CONNECTING;
+    ps_ui_set_model(&model);
+    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
+                     strlen("Moonraker disconnected")) == 0);
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_set_model(&model);
+    PS_CHECK(lv_obj_is_hidden(status));
+
+    model.klippy_shutdown = true;
+    ps_ui_set_model(&model);
+    PS_CHECK(!lv_obj_is_hidden(status));
+    PS_CHECK(strncmp(lv_label_get_text(status), "Klipper shutdown", strlen("Klipper shutdown")) ==
+             0);
+    PS_CHECK(ps_overlays_fault_active());
+    lv_obj_clean(lv_layer_top());
+    PS_CHECK(!ps_overlays_fault_active());
+}
+
+static void check_overlay_cleanup(void) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    ps_overlays_set_locked(true);
+    ps_overlays_set_ambient(PS_AMBIENT_OVERLAY_AOD);
+    ps_overlays_raise_fault("Test fault");
+    PS_CHECK(ps_overlays_locked());
+    PS_CHECK(ps_overlays_ambient_aod());
+    PS_CHECK(ps_overlays_fault_active());
+    lv_obj_clean(lv_layer_top());
+    PS_CHECK(!ps_overlays_locked());
+    PS_CHECK(!ps_overlays_ambient_aod());
+    PS_CHECK(!ps_overlays_fault_active());
+    ps_ui_build(lv_screen_active(), &model);
+    lv_refr_now(lv_display_get_default());
+    PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 0);
 }
 
 int main(void) {
@@ -930,6 +1182,9 @@ int main(void) {
         if ((sizes[i].w == 800 && sizes[i].h == 480) || (sizes[i].w == 532 && sizes[i].h == 300)) {
             check_wizard_render(sizes[i].w, sizes[i].h);
             render_dev_view(sizes[i].w, sizes[i].h);
+            check_lock_overlay(sizes[i].w, sizes[i].h);
+            check_aod_overlay(sizes[i].w, sizes[i].h);
+            check_fault_overlay(sizes[i].w, sizes[i].h);
         }
         if (sizes[i].w == 532 && sizes[i].h == 300) {
             check_theme_toggle_light();
@@ -945,6 +1200,9 @@ int main(void) {
     check_dev_settings();
     check_cfg_preview();
     check_cfg_io();
+    check_cfg_reset();
+    check_status_banner();
+    check_overlay_cleanup();
     free(s_fb);
     return ps_test_report("ui");
 }

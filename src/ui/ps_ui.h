@@ -109,6 +109,10 @@ void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user);
 bool ps_ui_cfg_get(const char *key, char *out, size_t cap);
 bool ps_ui_cfg_set(const char *key, const char *value);
 
+typedef bool (*ps_ui_cfg_reset_cb)(const char *key, void *user);
+void ps_ui_set_cfg_reset_provider(ps_ui_cfg_reset_cb cb, void *user);
+bool ps_ui_cfg_reset(const char *key);
+
 /* System screen actions (config backup/restore, wizard); observer selects handler. */
 typedef enum ps_ui_action {
     PS_UI_ACTION_RECONNECT = 0,

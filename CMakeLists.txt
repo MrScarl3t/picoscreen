@@ -253,6 +253,11 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_color.c
   src/ui/screens/ps_system_network.c
   src/ui/screens/ps_system_printers.c
+  src/ui/ps_overlays.c
+  src/ui/ps_overlay_lock.c
+  src/ui/ps_overlay_aod.c
+  src/ui/ps_overlay_fault.c
+  src/ui/screens/ps_modal_reset.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform)

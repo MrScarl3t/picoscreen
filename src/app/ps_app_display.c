@@ -10,6 +10,7 @@
 #include <stdlib.h>
 
 #include "core/ps_time.h"
+#include "ui/ps_overlays.h"
 #include "ui/ps_ui.h"
 
 static uint32_t tick_cb(void) {
@@ -90,27 +91,94 @@ void ps_app_indev_init(ps_app *app) {
     lv_indev_set_mode(app->indev, LV_INDEV_MODE_EVENT);
 }
 
+static int32_t clamp_percent(int32_t percent) {
+    if (percent < 0) {
+        return 0;
+    }
+    if (percent > 100) {
+        return 100;
+    }
+    return percent;
+}
+
+static void apply_display_brightness(ps_app *app, int32_t percent) {
+    percent = clamp_percent(percent);
+    if (app->backlight.fd > 2) {
+        if (app->backlight.applied == percent) {
+            app->display_brightness = percent;
+            app->display_brightness_valid = true;
+            return;
+        }
+    } else if (app->display_brightness_valid && app->display_brightness == percent) {
+        return;
+    }
+    app->display_brightness = percent;
+    app->display_brightness_valid = true;
+    (void)ps_backlight_apply(&app->backlight, percent);
+}
+
 void ps_app_display_power(ps_app *app) {
-    bool off;
-    if (app == NULL || app->fb.fd < 0) {
+    bool fault;
+    bool sleeping;
+    ps_ambient_overlay_t ambient = PS_AMBIENT_OVERLAY_NONE;
+    bool blank = false;
+    int32_t brightness;
+    if (app == NULL) {
         return;
     }
-    off = app->power.state == PS_POWER_OFF;
-    if (app->fb.blanked == off) {
-        return;
+    fault = ps_overlays_fault_active();
+    sleeping = app->power.state == PS_POWER_OFF;
+    if (fault) {
+        ambient = PS_AMBIENT_OVERLAY_NONE;
+        blank = false;
+        brightness = 100;
+    } else if (sleeping && app->model.ambient_mode == 2) {
+        ambient = PS_AMBIENT_OVERLAY_AOD;
+        blank = false;
+        brightness = app->model.ambient_brightness;
+        if (brightness < 10) {
+            brightness = 10;
+        }
+        if (brightness > 100) {
+            brightness = 100;
+        }
+    } else {
+        ambient = PS_AMBIENT_OVERLAY_NONE;
+        blank = sleeping;
+        if (sleeping) {
+            brightness = 0;
+        } else if (app->power.state == PS_POWER_DIM) {
+            brightness = app->power.dim_percent;
+        } else {
+            brightness = app->backlight.percent;
+        }
     }
-    if (ps_fbdev_set_blank(&app->fb, off) && !off) {
-        (void)ps_backlight_apply(&app->backlight, app->backlight.percent);
+    ps_overlays_set_ambient(ambient);
+    if (app->fb.blanked != blank) {
+        if (blank)
+            ps_fbdev_clear(&app->fb);
+        (void)ps_fbdev_set_blank(&app->fb, blank);
+        if (!blank && lv_screen_active())
+            lv_obj_invalidate(lv_screen_active());
     }
+    apply_display_brightness(app, brightness);
 }
 
 bool ps_app_display_dark(ps_app *app) {
-    bool dark = app->power.state == PS_POWER_OFF;
-    if (dark != app->display_dark) {
-        app->display_dark = dark;
-        ps_ui_set_display_dark(dark);
+    bool sleeping;
+    bool fault;
+    bool timers_disabled;
+    if (app == NULL) {
+        return false;
     }
-    return dark;
+    sleeping = app->power.state == PS_POWER_OFF;
+    if (sleeping != app->display_dark) {
+        app->display_dark = sleeping;
+        ps_ui_set_display_dark(sleeping);
+    }
+    fault = ps_overlays_fault_active();
+    timers_disabled = sleeping && app->model.ambient_mode != 2 && !fault;
+    return timers_disabled;
 }
 
 bool ps_app_display_active_state(bool touch_down, uint32_t touch_count, int64_t last_touch_ms,

@@ -14,6 +14,7 @@
 
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_color.h"
+#include "ui/screens/ps_modal_reset.h"
 #include "ui/screens/ps_system_pages_int.h"
 
 int32_t ps_system_display_rotation(const ps_ui_model *model) {
@@ -153,7 +154,9 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     bool dark = m->theme == M3E_MODE_DARK;
     static const char *const modes[] = {"Dark", "Light"};
-    (void)segment_row(card.body, "Appearance", modes, 2, dark ? 0u : 1u, theme_selected);
+    lv_obj_t *appearance =
+        segment_row(card.body, "Appearance", modes, 2, dark ? 0u : 1u, theme_selected);
+    ps_modal_reset_attach_segment(appearance, "Appearance", "theme.theme_mode", NULL);
 
     (void)heading(card.body, "M3 seed color");
     lv_obj_t *seeds = ps_ui_row(card.body);
@@ -166,8 +169,10 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
 static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     static const char *const angles[] = {"0°", "90°", "180°", "270°"};
-    (void)segment_row(card.body, "Rotation", angles, 4,
-                      (uint32_t)(ps_system_display_rotation(m) / 90), rotation_selected);
+    lv_obj_t *rotation_seg =
+        segment_row(card.body, "Rotation", angles, 4,
+                    (uint32_t)(ps_system_display_rotation(m) / 90), rotation_selected);
+    ps_modal_reset_attach_segment(rotation_seg, "Rotation", "ui.display_rotate", NULL);
 
     int32_t backlight = clamp_range(m->backlight, 10, 100);
     char text[32];
@@ -178,17 +183,21 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
 
     int32_t motion = clamp_index(m->motion_level, 0, 2, 2);
     static const char *const motion_modes[] = {"Full", "Essential", "Off"};
-    (void)segment_row(card.body, "Motion", motion_modes, 3, (uint32_t)(2 - motion),
-                      motion_selected);
+    lv_obj_t *motion_seg =
+        segment_row(card.body, "Motion", motion_modes, 3, (uint32_t)(2 - motion), motion_selected);
+    ps_modal_reset_attach_segment(motion_seg, "Motion", "theme.motion_level", NULL);
 
     int32_t speed = m->motion_speed;
     uint32_t speed_active = speed == 150 ? 0u : speed == 70 ? 2u : 1u;
     static const char *const speed_modes[] = {"Fast", "Normal", "Relaxed"};
-    (void)segment_row(card.body, "Motion speed", speed_modes, 3, speed_active, speed_selected);
+    lv_obj_t *speed_seg =
+        segment_row(card.body, "Motion speed", speed_modes, 3, speed_active, speed_selected);
+    ps_modal_reset_attach_segment(speed_seg, "Motion speed", "theme.motion_speed", NULL);
 
     int32_t font = clamp_index(m->font, 0, 4, 0);
     static const char *const fonts[] = {"Geometric", "Sans", "Mono", "Material", "Condensed"};
-    (void)segment_row(card.body, "Font", fonts, 5, (uint32_t)font, font_selected);
+    lv_obj_t *font_seg = segment_row(card.body, "Font", fonts, 5, (uint32_t)font, font_selected);
+    ps_modal_reset_attach_segment(font_seg, "Font", "theme.font", NULL);
     ps_sys_note(card.body, "Rotation, backlight, motion and font apply immediately and save to "
                            "picoscreen.cfg.");
 }
@@ -197,18 +206,25 @@ static void build_ambient(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     int32_t ambient_mode = clamp_index(m->ambient_mode, 0, 2, 1);
     static const char *const modes[] = {"Always awake", "Black screen", "Always-on info"};
-    (void)segment_row(card.body, "Always-on / sleep mode", modes, 3, (uint32_t)ambient_mode,
-                      ambient_mode_selected);
+    lv_obj_t *ambient_seg = segment_row(card.body, "Always-on / sleep mode", modes, 3,
+                                        (uint32_t)ambient_mode, ambient_mode_selected);
+    ps_modal_reset_attach_segment(ambient_seg, "Always-on / sleep mode", "display.ambient_mode",
+                                  NULL);
     ps_sys_note(card.body,
                 "Black screen turns the panel off; Always-on info dims to ambient brightness.");
 
     static const char *const delays[] = {"Never", "5m", "10m", "30m"};
-    (void)segment_row(card.body, "Inactive display timeout", delays, 4,
-                      (uint32_t)ps_sys_sleep_index(m->auto_sleep), sleep_timeout_selected);
+    lv_obj_t *timeout_seg =
+        segment_row(card.body, "Inactive display timeout", delays, 4,
+                    (uint32_t)ps_sys_sleep_index(m->auto_sleep), sleep_timeout_selected);
+    ps_modal_reset_attach_segment(timeout_seg, "Inactive display timeout", "display.auto_sleep",
+                                  NULL);
 
     static const char *const off_on[] = {"Off", "On"};
-    (void)segment_row(card.body, "Sleep during print", off_on, 2, m->sleep_during_print ? 1u : 0u,
-                      sleep_print_selected);
+    lv_obj_t *sleep_seg = segment_row(card.body, "Sleep during print", off_on, 2,
+                                      m->sleep_during_print ? 1u : 0u, sleep_print_selected);
+    ps_modal_reset_attach_segment(sleep_seg, "Sleep during print", "display.sleep_during_print",
+                                  NULL);
 
     int32_t brightness = clamp_range(m->ambient_brightness, 10, 100);
     char text[40];
@@ -219,10 +235,15 @@ static void build_ambient(lv_obj_t *parent, const ps_ui_model *m) {
                         brightness_label);
 
     static const char *const density[] = {"Full info", "Minimal"};
-    (void)segment_row(card.body, "Information density", density, 2,
-                      (uint32_t)clamp_index(m->ambient_content, 0, 1, 0), ambient_content_selected);
-    (void)segment_row(card.body, "Ambient pixel shift", off_on, 2, m->ambient_pixel_shift ? 1u : 0u,
-                      pixel_shift_selected);
+    lv_obj_t *density_seg =
+        segment_row(card.body, "Information density", density, 2,
+                    (uint32_t)clamp_index(m->ambient_content, 0, 1, 0), ambient_content_selected);
+    ps_modal_reset_attach_segment(density_seg, "Information density", "display.ambient_content",
+                                  NULL);
+    lv_obj_t *shift_seg = segment_row(card.body, "Ambient pixel shift", off_on, 2,
+                                      m->ambient_pixel_shift ? 1u : 0u, pixel_shift_selected);
+    ps_modal_reset_attach_segment(shift_seg, "Ambient pixel shift", "display.ambient_pixel_shift",
+                                  NULL);
     ps_sys_note(card.body, "Changes apply live and save to picoscreen.cfg.");
 }
 

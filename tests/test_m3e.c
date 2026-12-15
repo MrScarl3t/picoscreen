@@ -11,6 +11,7 @@
 
 #include "lvgl.h"
 
+#include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_nav.h"
@@ -170,6 +171,51 @@ static void check_toast(void) {
     lv_display_delete(display);
 }
 
+static int s_hold_hits;
+static int s_hold_clicks;
+static void hold_done_cb(lv_event_t *e) {
+    (void)e;
+    s_hold_hits++;
+}
+
+static void hold_click_cb(lv_event_t *e) {
+    (void)e;
+    s_hold_clicks++;
+}
+
+static void check_hold(void) {
+    static uint8_t draw[320 * 10 * 2];
+    lv_display_t *display = lv_display_create(320, 240);
+    PS_CHECK(display != NULL);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_obj_t *screen = lv_obj_create(NULL);
+    PS_CHECK(screen != NULL);
+    lv_obj_t *button = m3e_hold_button_create(screen, "Hold", hold_done_cb);
+    PS_CHECK(button != NULL);
+    lv_obj_add_event_cb(button, hold_click_cb, LV_EVENT_CLICKED, NULL);
+    s_hold_hits = 0;
+    s_hold_clicks = 0;
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    lv_tick_inc(449);
+    lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    PS_CHECK(s_hold_hits == 0);
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    lv_tick_inc(450);
+    lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    PS_CHECK(s_hold_hits == 1);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(s_hold_clicks == 0);
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    lv_tick_inc(100);
+    lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(s_hold_hits == 1);
+    PS_CHECK(s_hold_clicks == 1);
+    lv_obj_delete(screen);
+    lv_display_delete(display);
+}
+
 int main(void) {
     lv_init();
     check_mode(M3E_MODE_DARK);
@@ -211,6 +257,7 @@ int main(void) {
     check_nav_click();
     check_graph_dial();
     check_toast();
+    check_hold();
 
     return ps_test_report("m3e");
 }

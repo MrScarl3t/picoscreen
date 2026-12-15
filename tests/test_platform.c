@@ -28,6 +28,7 @@
 #include "platform/ps_evdev.h"
 #include "platform/ps_fbdev.h"
 #include "ps_test_util.h"
+#include "ui/ps_overlays.h"
 
 static void expect_point(const char *label, int32_t raw_x, int32_t raw_y, const ps_touch_cal *cal,
                          int32_t rotation, int32_t width, int32_t height, int32_t want_x,
@@ -380,6 +381,55 @@ static void test_adaptive_tick_and_dark(void) {
     PS_CHECK(ps_app_poll_timeout(&app, dark, UINT32_MAX, 20001) == PS_APP_TOUCH_TICK_MS);
 }
 
+static void test_display_ambient_modes(void) {
+    ps_app app;
+    init_test_app(&app);
+    app.backlight.percent = 100;
+    app.model.ambient_brightness = 25;
+    ps_power_init(&app.power, 10, 40);
+    ps_power_wake(&app.power, &app.backlight, 1000);
+    ps_power_step(&app.power, &app.backlight, 20000);
+    PS_CHECK(app.power.state == PS_POWER_OFF);
+
+    app.model.ambient_mode = 1; /* black screen */
+    PS_CHECK(ps_app_display_dark(&app));
+    ps_app_display_power(&app);
+    PS_CHECK(!ps_overlays_ambient_aod());
+    PS_CHECK(app.display_brightness_valid && app.display_brightness == 0);
+
+    app.model.ambient_mode = 2; /* always-on info */
+    PS_CHECK(!ps_app_display_dark(&app));
+    ps_app_display_power(&app);
+    PS_CHECK(ps_overlays_ambient_aod());
+    PS_CHECK(app.display_brightness == 25);
+
+    app.model.ambient_brightness = 1;
+    ps_app_display_power(&app);
+    PS_CHECK(app.display_brightness == 10);
+    app.model.ambient_brightness = 250;
+    ps_app_display_power(&app);
+    PS_CHECK(app.display_brightness == 100);
+    app.model.ambient_brightness = 25;
+    ps_app_display_power(&app);
+    PS_CHECK(app.display_brightness == 25);
+
+    PS_CHECK(!ps_power_touch(&app.power, &app.backlight, true, 20001));
+    PS_CHECK(app.power.state == PS_POWER_AWAKE);
+    PS_CHECK(!ps_app_display_dark(&app));
+    ps_app_display_power(&app);
+    PS_CHECK(!ps_overlays_ambient_aod());
+    PS_CHECK(app.display_brightness == 100);
+
+    ps_power_wake(&app.power, &app.backlight, 21000);
+    ps_power_step(&app.power, &app.backlight, 40000);
+    PS_CHECK(app.power.state == PS_POWER_OFF);
+    app.model.ambient_mode = 1;
+    PS_CHECK(ps_app_display_dark(&app));
+    ps_app_display_power(&app);
+    PS_CHECK(!ps_overlays_ambient_aod());
+    PS_CHECK(app.display_brightness == 0);
+}
+
 static void set_input_event(struct input_event *event, uint16_t type, uint16_t code,
                             int32_t value) {
     memset(event, 0, sizeof(*event));
@@ -661,6 +711,50 @@ static void test_model_sync_preserves_settings(void) {
     PS_CHECK(model.generation == 9);
 }
 
+static void test_model_sync_klippy_state(void) {
+    ps_ui_model model;
+    ps_session session;
+    uint64_t sequence = 0;
+    int32_t link_seen = -1;
+    bool stale_seen = false;
+    int64_t now = ps_now_ms();
+    memset(&model, 0, sizeof(model));
+    ps_session_init(&session);
+    session.state = PS_SESSION_LIVE;
+    session.status.state = PS_SESSION_LIVE;
+    session.status.connected = true;
+    session.status.klippy_ready = true;
+    session.status.last_message_monotonic_ms = now;
+    session.status.last_status_monotonic_ms = now;
+    session.snapshot.sequence = 12;
+    session.snapshot.updated_monotonic_ms = now;
+    snprintf(session.server.klippy_state, sizeof(session.server.klippy_state), "shutdown");
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(strcmp(model.klippy_state, "shutdown") == 0);
+    PS_CHECK(model.klippy_shutdown);
+
+    /* Klippy state changes must reach the UI without a new snapshot sequence. */
+    snprintf(session.server.klippy_state, sizeof(session.server.klippy_state), "Ready");
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(strcmp(model.klippy_state, "Ready") == 0);
+    PS_CHECK(!model.klippy_shutdown);
+
+    /* Snapshot rebuilds preserve the klippy fields and case-insensitive match. */
+    snprintf(session.server.klippy_state, sizeof(session.server.klippy_state),
+             "Printer is in SHUTDOWN");
+    session.snapshot.sequence++;
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(strcmp(model.klippy_state, "Printer is in SHUTDOWN") == 0);
+    PS_CHECK(model.klippy_shutdown);
+
+    /* An empty server field must not wipe the retained klippy state on rebuild. */
+    session.server.klippy_state[0] = '\0';
+    session.snapshot.sequence++;
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(strcmp(model.klippy_state, "Printer is in SHUTDOWN") == 0);
+    PS_CHECK(model.klippy_shutdown);
+}
+
 static void test_headless_bench(void) {
     ps_app_options options;
     memset(&options, 0, sizeof(options));
@@ -687,10 +781,12 @@ int main(void) {
     test_backlight_and_power();
     test_http_async();
     test_adaptive_tick_and_dark();
+    test_display_ambient_modes();
     test_console_seed_async();
     test_kinematics_seed_fallback();
     test_kinematics_seed_retry();
     test_model_sync_preserves_settings();
+    test_model_sync_klippy_state();
     test_headless_bench();
     return ps_test_report("platform");
 }

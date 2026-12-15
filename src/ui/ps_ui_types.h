@@ -173,6 +173,8 @@ typedef struct ps_ui_model {
     int32_t active_screen;
     int32_t link_state;
     bool link_stale;
+    char klippy_state[PS_VERSION_MAX];
+    bool klippy_shutdown;
     uint64_t generation;
     bool control_enabled;
     uint32_t update_pending;

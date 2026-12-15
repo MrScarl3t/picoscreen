@@ -13,6 +13,7 @@
 
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_reset.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_system_printers.h"
 static void refresh_async(void *unused) {
@@ -102,24 +103,29 @@ static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     ps_card_parts card = ps_sys_card(parent);
     static const char *const estop_modes[] = {"Prompt", "Safe", "Hard"};
-    (void)segment_row(card.body, "E-Stop behavior", estop_modes, 3, (uint32_t)estop_mode,
-                      estop_selected);
+    lv_obj_t *estop_seg = segment_row(card.body, "E-Stop behavior", estop_modes, 3,
+                                      (uint32_t)estop_mode, estop_selected);
+    ps_modal_reset_attach_segment(estop_seg, "E-Stop behavior", "ui.estop_mode", NULL);
     ps_sys_note(card.body, "Prompt confirms first; Safe pauses and cools down; Hard disables "
                            "instantly.");
 
     int32_t hold = m->touch_lock_hold_ms == 3000 ? 1 : 0;
     static const char *const hold_modes[] = {"2s", "3s"};
-    (void)segment_row(card.body, "Touch lock hold time", hold_modes, 2, (uint32_t)hold,
-                      touch_lock_selected);
+    lv_obj_t *hold_seg = segment_row(card.body, "Touch lock hold time", hold_modes, 2,
+                                     (uint32_t)hold, touch_lock_selected);
+    ps_modal_reset_attach_segment(hold_seg, "Touch lock hold time", "ui.touch_lock_hold_ms", NULL);
 
     int32_t fault = (m->fault_attention >= 0 && m->fault_attention <= 3) ? m->fault_attention : 1;
     static const char *const fault_modes[] = {"Off", "Steady", "3 pulses", "Glow"};
-    (void)segment_row(card.body, "Fault attention", fault_modes, 4, (uint32_t)fault,
-                      fault_selected);
+    lv_obj_t *fault_seg =
+        segment_row(card.body, "Fault attention", fault_modes, 4, (uint32_t)fault, fault_selected);
+    ps_modal_reset_attach_segment(fault_seg, "Fault attention", "ui.fault_attention", NULL);
 
     int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
     static const char *const log_modes[] = {"TRACE", "DEBUG", "INFO", "WARN", "ERROR"};
-    (void)segment_row(card.body, "Log verbosity", log_modes, 5, (uint32_t)log_level, log_selected);
+    lv_obj_t *log_seg =
+        segment_row(card.body, "Log verbosity", log_modes, 5, (uint32_t)log_level, log_selected);
+    ps_modal_reset_attach_segment(log_seg, "Log verbosity", "ui.log_level", NULL);
     if (log_level <= 1) {
         lv_obj_t *note =
             ps_ui_caption(card.body, "TRACE/DEBUG is verbose; enable only while troubleshooting.",
@@ -133,7 +139,9 @@ static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     int32_t language = (m->language >= 0 && m->language <= 4) ? m->language : 0;
     static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
-    (void)segment_row(card.body, "Language", langs, 5, (uint32_t)language, language_selected);
+    lv_obj_t *lang_seg =
+        segment_row(card.body, "Language", langs, 5, (uint32_t)language, language_selected);
+    ps_modal_reset_attach_segment(lang_seg, "Language", "ui.language", NULL);
 
     ps_sys_action(card.body, "Launch Setup Wizard", wizard_pressed, NULL, M3E_BUTTON_OUTLINED);
     ps_sys_action(card.body, "Reliability & Recovery", section_pressed,
@@ -142,7 +150,9 @@ static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts sleep_card = ps_sys_card(parent);
     static const char *const delays[] = {"Never", "5m", "10m", "30m"};
     uint32_t sleep_active = (uint32_t)ps_sys_sleep_index(m->auto_sleep);
-    (void)segment_row(sleep_card.body, "Auto-sleep", delays, 4, sleep_active, sleep_selected);
+    lv_obj_t *sleep_seg =
+        segment_row(sleep_card.body, "Auto-sleep", delays, 4, sleep_active, sleep_selected);
+    ps_modal_reset_attach_segment(sleep_seg, "Auto-sleep", "display.auto_sleep", NULL);
     ps_sys_note(sleep_card.body, "Applies immediately and saves to picoscreen.cfg.");
 }
 

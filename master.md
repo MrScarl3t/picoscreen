@@ -144,17 +144,18 @@ High-priority post-M14 UX/input/theme/connectivity pass, verified on `.145`.
 ## M15 — Global Overlays & Safety UX (`P1` · `LIVE`)
 Implement all missing full-screen overlays from the HTML reference.
 
-- [ ] **M15.1 — Hold-to-Unlock Screen Lock Overlay (`src/ui/ps_overlays.c`)**
+- [x] **M15.1 — Hold-to-Unlock Screen Lock Overlay (`src/ui/ps_overlays.c`)**
   - Fix `PS_INTENT_SCREEN_LOCK` handling (local UI overlay, not rejected as backend error).
   - Full-screen dark scrim with centered lock button + circular progress ring driven by `touch_lock_hold_ms` (`2.0s` / `3.0s`).
-- [ ] **M15.2 — Sleep / Ambient (AOD) Overlay**
+- [x] **M15.2 — Sleep / Ambient (AOD) Overlay**
   - When `ambient_mode = black`: pure black 0-FPS screen (`FBIOBLANK`), tap anywhere wakes (swallowing the wake tap).
   - When `ambient_mode = aod`: dimmed black screen showing clock, printer status, active print ETA/progress, Tool/Bed temps, and anti-burn-in pixel shift every 60 s.
-- [ ] **M15.3 — Fault Attention Overlay & Persistent Offline Banner**
+- [x] **M15.3 — Fault Attention Overlay & Persistent Offline Banner**
   - Persistent top red banner when Moonraker WS disconnects or Klippy enters `shutdown` (tapping opens `Reliability & Recovery`).
   - Full-screen fault attention overlay on E-STOP / firmware shutdown / runout with temporary 100% brightness override and tap-to-acknowledge.
-- [ ] **M15.4 — Hold-to-Wobble Default Reset**
+- [x] **M15.4 — Hold-to-Wobble Default Reset**
   - Wire `m3e_hold_button` (~450 ms hold) on settings buttons to prompt `"Reset to default?"`.
+  - Implemented: `ps_overlays` + lock/AOD/fault modules, local lock intercept, persistent offline banner, 450 ms hold with click suppression, `ps_modal_reset` on Display/Safety segments, backend klippy/black/AOD/fault power paths, and M15 tests/snapshots. Deployed `.145` armv7/balanced binary SHA-256 `5cff1d7c…53c8`; idle CPU 1.60%, VmRSS 1944 kB / PSS 1932 kB, 1 thread; reviewer PASS (100%).
 
 ---
 

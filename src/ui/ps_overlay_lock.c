@@ -1,0 +1,252 @@
+/*
+ * Purpose: Full-screen hold-to-unlock screen-lock overlay with ring progress.
+ * Ownership: Static widget/timer pointers owned by this module; LVGL-owned trees.
+ * Threading: Single UI thread only; input and timers run on the UI loop.
+ * Allocation/lifetime: LVGL objects/timers; delete callback clears static pointers.
+ * Related: ui/ps_overlays.c, ui/ps_ui_intent.c, ui/ps_ui.c
+ */
+#include "ui/ps_overlays.h"
+
+#include <stdio.h>
+
+#include "m3e/m3e_button.h"
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
+
+#define LOCK_HOLD_DEFAULT_MS 2000
+#define LOCK_HOLD_MIN_MS 100
+#define LOCK_HOLD_MAX_MS 5000
+#define LOCK_TIMER_MS 25
+
+static lv_obj_t *s_layer;
+static lv_obj_t *s_root;
+static lv_obj_t *s_arc;
+static lv_obj_t *s_hint;
+static lv_obj_t *s_button;
+static lv_timer_t *s_timer;
+static bool s_locked;
+static bool s_pressed;
+static uint32_t s_press_start;
+static int32_t s_hold_ms = LOCK_HOLD_DEFAULT_MS;
+
+void ps_overlay_fault_front(void);
+
+static void stop_timer(void) {
+    if (s_timer) {
+        lv_timer_delete(s_timer);
+        s_timer = NULL;
+    }
+}
+
+static void refresh_async(void *user) {
+    (void)user;
+    ps_ui_refresh_screen();
+}
+
+static void hint_update(void) {
+    char text[64];
+    if (!s_hint)
+        return;
+    snprintf(text, sizeof(text), "Press & hold for %.1fs to unlock", (double)s_hold_ms / 1000.0);
+    lv_label_set_text(s_hint, text);
+}
+
+static void lock_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_root)
+        return;
+    stop_timer();
+    s_root = NULL;
+    s_arc = NULL;
+    s_hint = NULL;
+    s_button = NULL;
+    s_pressed = false;
+    s_locked = false;
+}
+
+static void finish_unlock(void) {
+    stop_timer();
+    s_pressed = false;
+    s_locked = false;
+    if (s_arc)
+        lv_arc_set_value(s_arc, 0);
+    if (s_root) {
+        lv_obj_t *root = s_root;
+        lv_obj_delete(root);
+    }
+    ps_ui_toast_show("Touchscreen Unlocked", 2400, false);
+    lv_async_call(refresh_async, NULL);
+}
+
+static void lock_timer_cb(lv_timer_t *timer) {
+    uint32_t elapsed;
+    int32_t hold;
+    int32_t percent;
+    (void)timer;
+    if (!s_pressed || !s_locked || !s_root) {
+        stop_timer();
+        return;
+    }
+    elapsed = lv_tick_elaps(s_press_start);
+    hold = s_hold_ms > 0 ? s_hold_ms : LOCK_HOLD_DEFAULT_MS;
+    percent = (int32_t)((uint64_t)elapsed * 100u / (uint64_t)hold);
+    if (percent > 100)
+        percent = 100;
+    if (s_arc)
+        lv_arc_set_value(s_arc, percent);
+    if (elapsed >= (uint32_t)hold)
+        finish_unlock();
+}
+
+static void press_cb(lv_event_t *e) {
+    (void)e;
+    if (!s_locked || !s_root)
+        return;
+    s_pressed = true;
+    s_press_start = lv_tick_get();
+    if (s_arc)
+        lv_arc_set_value(s_arc, 0);
+    if (!s_timer)
+        s_timer = lv_timer_create(lock_timer_cb, LOCK_TIMER_MS, NULL);
+}
+
+static void cancel_cb(lv_event_t *e) {
+    (void)e;
+    if (!s_pressed && !s_timer)
+        return;
+    s_pressed = false;
+    stop_timer();
+    if (s_arc)
+        lv_arc_set_value(s_arc, 0);
+}
+
+static int32_t sanise_hold(int32_t value) {
+    if (value <= 0)
+        return LOCK_HOLD_DEFAULT_MS;
+    if (value < LOCK_HOLD_MIN_MS)
+        return LOCK_HOLD_MIN_MS;
+    if (value > LOCK_HOLD_MAX_MS)
+        return LOCK_HOLD_MAX_MS;
+    return value;
+}
+
+static void create_root(void) {
+    const ps_ui_model *model;
+    lv_obj_t *title;
+    lv_obj_t *center;
+    lv_obj_t *label;
+    if (!s_layer || s_root)
+        return;
+    model = ps_ui_model_get();
+    if (model)
+        s_hold_ms = sanise_hold(model->touch_lock_hold_ms);
+    s_locked = true;
+    s_root = lv_obj_create(s_layer);
+    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(s_root, false);
+    lv_obj_set_clickable(s_root, true);
+    lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(s_root, 230, 0);
+    lv_obj_set_style_border_width(s_root, 0, 0);
+    lv_obj_set_style_radius(s_root, 0, 0);
+    lv_obj_set_style_pad_all(s_root, m3e_space(2), 0);
+    lv_obj_set_style_pad_row(s_root, m3e_space(2), 0);
+    lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL);
+
+    title = m3e_label_create(s_root, "TOUCHSCREEN LOCKED", M3E_TEXT_TITLE, M3E_ROLE_ON_ERROR);
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+
+    center = lv_obj_create(s_root);
+    lv_obj_set_size(center, 132, 132);
+    lv_obj_set_scrollable(center, false);
+    lv_obj_set_clickable(center, false);
+    ps_ui_transparent(center);
+
+    s_arc = lv_arc_create(center);
+    lv_obj_set_size(s_arc, 132, 132);
+    lv_obj_center(s_arc);
+    lv_obj_remove_style(s_arc, NULL, LV_PART_KNOB);
+    lv_obj_set_style_arc_width(s_arc, 10, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(s_arc, 10, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_MAIN);
+    lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(s_arc, m3e_color(M3E_ROLE_OUTLINE_VARIANT), LV_PART_MAIN);
+    lv_obj_set_style_arc_color(s_arc, m3e_color(M3E_ROLE_PRIMARY), LV_PART_INDICATOR);
+    lv_arc_set_rotation(s_arc, 0);
+    lv_arc_set_bg_angles(s_arc, 0, 359);
+    lv_arc_set_range(s_arc, 0, 100);
+    lv_arc_set_value(s_arc, 0);
+    lv_obj_set_clickable(s_arc, false);
+
+    s_button = m3e_button_create(center, "LOCK", M3E_BUTTON_FILLED);
+    lv_obj_set_size(s_button, 104, 104);
+    lv_obj_center(s_button);
+    m3e_style_apply_shape(s_button, M3E_SHAPE_FULL);
+    label = lv_obj_get_child(s_button, 0);
+    if (label) {
+        ps_ui_text_font(label, &lv_font_montserrat_16);
+        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    lv_obj_set_ext_click_area(s_button, 4);
+    lv_obj_add_event_cb(s_button, press_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_PRESS_LOST, NULL);
+
+    s_hint = m3e_label_create(s_root, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
+    ps_ui_text_font(s_hint, &lv_font_montserrat_12);
+    lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
+    hint_update();
+
+    lv_obj_move_foreground(s_root);
+    if (ps_overlays_fault_active())
+        ps_overlay_fault_front();
+}
+
+void ps_overlay_lock_attach(lv_obj_t *layer) {
+    if (!layer)
+        return;
+    s_layer = layer;
+    if (s_locked && !s_root)
+        create_root();
+}
+
+void ps_overlay_lock_update(const ps_ui_model *model) {
+    int32_t hold;
+    if (!model)
+        return;
+    hold = sanise_hold(model->touch_lock_hold_ms);
+    if (hold != s_hold_ms) {
+        s_hold_ms = hold;
+        hint_update();
+    }
+}
+
+void ps_overlay_lock_set(bool locked) {
+    if (!locked) {
+        if (!s_locked && !s_root)
+            return;
+        s_locked = false;
+        s_pressed = false;
+        stop_timer();
+        if (s_arc)
+            lv_arc_set_value(s_arc, 0);
+        if (s_root) {
+            lv_obj_t *root = s_root;
+            lv_obj_delete(root);
+        }
+        return;
+    }
+    if (s_locked && s_root)
+        return;
+    s_locked = true;
+    if (s_layer && !s_root)
+        create_root();
+}
+
+bool ps_overlay_lock_is_locked(void) {
+    return s_locked;
+}

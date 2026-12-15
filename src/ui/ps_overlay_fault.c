@@ -1,0 +1,225 @@
+/*
+ * Purpose: Full-screen red fault overlay with tap-to-acknowledge and attention animation.
+ * Ownership: Static widget/timer/reason state owned by this module; LVGL-owned trees.
+ * Threading: Single UI thread only; attention timer runs only while visible.
+ * Allocation/lifetime: LVGL objects/timers; delete callback clears static pointers.
+ * Related: ui/ps_overlays.c, ui/ps_ui_intent.c, ui/ps_ui.c
+ */
+#include "ui/ps_overlays.h"
+
+#include <ctype.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_util.h"
+
+#define FAULT_REASON_MAX 128
+#define FAULT_TEXT_MAX 192
+#define FAULT_PULSE_MS 150u
+#define FAULT_GLOW_MS 50u
+
+static lv_obj_t *s_layer;
+static lv_obj_t *s_root;
+static lv_obj_t *s_label;
+static lv_timer_t *s_timer;
+static bool s_active;
+static int32_t s_attention = 1;
+static int32_t s_pulse_step;
+static char s_reason[FAULT_REASON_MAX];
+static char s_suppressed[FAULT_REASON_MAX];
+
+static void stop_timer(void) {
+    if (s_timer) {
+        lv_timer_delete(s_timer);
+        s_timer = NULL;
+    }
+}
+
+static void attention_tick(lv_timer_t *timer) {
+    (void)timer;
+    if (!s_root || !s_active) {
+        stop_timer();
+        return;
+    }
+    if (s_attention == 2) {
+        lv_opa_t opa = (s_pulse_step % 2 == 0) ? (lv_opa_t)140 : LV_OPA_COVER;
+        lv_obj_set_style_bg_opa(s_root, opa, 0);
+        s_pulse_step++;
+        if (s_pulse_step >= 6) {
+            stop_timer();
+            lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+        }
+    } else if (s_attention == 3) {
+        uint32_t phase = lv_tick_get() % 1200u;
+        uint32_t tri = phase < 600u ? phase * 95u / 600u : (1200u - phase) * 95u / 600u;
+        lv_obj_set_style_bg_opa(s_root, (lv_opa_t)(160u + tri), 0);
+    }
+}
+
+static void start_attention(void) {
+    stop_timer();
+    s_pulse_step = 0;
+    if (!s_root)
+        return;
+    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    if (s_attention == 2)
+        s_timer = lv_timer_create(attention_tick, FAULT_PULSE_MS, NULL);
+    else if (s_attention == 3)
+        s_timer = lv_timer_create(attention_tick, FAULT_GLOW_MS, NULL);
+}
+
+static int32_t clamp_attention(int32_t value) {
+    if (value < 0)
+        return 0;
+    if (value > 3)
+        return 3;
+    return value;
+}
+
+static void fault_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_root)
+        return;
+    stop_timer();
+    s_root = NULL;
+    s_label = NULL;
+    s_active = false;
+    s_pulse_step = 0;
+    s_reason[0] = '\0';
+}
+
+static void fault_clicked(lv_event_t *e) {
+    (void)e;
+    if (!s_active)
+        return;
+    snprintf(s_suppressed, sizeof(s_suppressed), "%s", s_reason);
+    s_active = false;
+    stop_timer();
+    if (s_root) {
+        lv_obj_t *root = s_root;
+        lv_obj_delete(root);
+    }
+}
+
+static void create_root(void) {
+    const ps_ui_model *model;
+    char text[FAULT_TEXT_MAX];
+    if (!s_layer || s_root)
+        return;
+    s_active = true;
+    model = ps_ui_model_get();
+    s_attention = clamp_attention(model ? model->fault_attention : 1);
+    s_root = lv_obj_create(s_layer);
+    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(s_root, false);
+    lv_obj_set_clickable(s_root, true);
+    m3e_style_apply_fill(s_root, M3E_ROLE_ERROR);
+    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(s_root, 0, 0);
+    lv_obj_set_style_radius(s_root, 0, 0);
+    lv_obj_set_style_pad_all(s_root, m3e_space(4), 0);
+    lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(s_root, fault_deleted, LV_EVENT_DELETE, NULL);
+    lv_obj_add_event_cb(s_root, fault_clicked, LV_EVENT_CLICKED, NULL);
+
+    snprintf(text, sizeof(text), "%s\n\nTouch screen to acknowledge",
+             s_reason[0] ? s_reason : "Printer fault");
+    s_label = m3e_label_create(s_root, text, M3E_TEXT_TITLE, M3E_ROLE_ON_ERROR);
+    lv_obj_set_width(s_label, LV_PCT(80));
+    lv_label_set_long_mode(s_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(s_label, &lv_font_montserrat_20, 0);
+
+    start_attention();
+    lv_obj_move_foreground(s_root);
+}
+
+static void raise_internal(const char *reason) {
+    if (!reason || !reason[0] || s_active)
+        return;
+    if (s_suppressed[0] && strcmp(s_suppressed, reason) == 0)
+        return;
+    snprintf(s_reason, sizeof(s_reason), "%s", reason);
+    s_active = true;
+    if (s_layer && !s_root)
+        create_root();
+}
+
+static bool contains_ci(const char *hay, const char *needle) {
+    size_t needle_len;
+    if (!hay || !needle)
+        return false;
+    needle_len = strlen(needle);
+    if (needle_len == 0)
+        return true;
+    for (const char *p = hay; *p; p++) {
+        size_t i = 0;
+        while (i < needle_len && p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)needle[i]))
+            i++;
+        if (i == needle_len)
+            return true;
+    }
+    return false;
+}
+
+static bool runout_condition(const ps_ui_model *model) {
+    uint8_t count;
+    if (!model || model->snap.state != PS_PRINT_ERROR)
+        return false;
+    if (contains_ci(model->snap.message, "runout") || contains_ci(model->snap.message, "filament"))
+        return true;
+    count = model->alert_count;
+    if (count > PS_UI_ALERTS_MAX)
+        count = PS_UI_ALERTS_MAX;
+    for (uint8_t i = 0; i < count; i++) {
+        if (contains_ci(model->alerts[i], "runout") || contains_ci(model->alerts[i], "filament"))
+            return true;
+    }
+    return false;
+}
+
+void ps_overlay_fault_attach(lv_obj_t *layer) {
+    if (!layer)
+        return;
+    s_layer = layer;
+    if (s_active && !s_root)
+        create_root();
+}
+
+void ps_overlay_fault_update(const ps_ui_model *model) {
+    int32_t attention;
+    if (!model)
+        return;
+    attention = clamp_attention(model->fault_attention);
+    if (s_root && attention != s_attention) {
+        s_attention = attention;
+        start_attention();
+    }
+    if (s_suppressed[0] && !model->klippy_shutdown && model->snap.state != PS_PRINT_ERROR)
+        s_suppressed[0] = '\0';
+    if (s_active)
+        return;
+    if (model->klippy_shutdown) {
+        raise_internal("Firmware shutdown - restart required");
+        return;
+    }
+    if (runout_condition(model))
+        raise_internal("Filament runout - reload and resume");
+}
+
+void ps_overlay_fault_raise(const char *reason) {
+    raise_internal(reason);
+}
+
+bool ps_overlay_fault_is_active(void) {
+    return s_active;
+}
+
+void ps_overlay_fault_front(void) {
+    if (s_root)
+        lv_obj_move_foreground(s_root);
+}

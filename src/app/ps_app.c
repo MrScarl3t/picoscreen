@@ -326,6 +326,35 @@ static bool cfg_set_cb(const char *key, const char *value, void *user) {
     return true;
 }
 
+static bool cfg_reset_cb(const char *key, void *user) {
+    ps_app *app = (ps_app *)user;
+    char section[24];
+    char name[PS_SETTING_KEY_MAX];
+    char why[96];
+    ps_setting_id id;
+    const ps_setting_meta *meta;
+    if (app == NULL || !cfg_split_key(key, section, sizeof(section), name, sizeof(name))) {
+        return false;
+    }
+    id = ps_setting_find(section, name);
+    if (id >= PS_SET_COUNT) {
+        return false;
+    }
+    meta = ps_setting_meta_at(id);
+    if (meta == NULL || meta->default_text == NULL) {
+        return false;
+    }
+    why[0] = '\0';
+    if (ps_setting_parse_text(&app->options.settings, id, meta->default_text, why, sizeof(why)) !=
+        PS_OK) {
+        return false;
+    }
+    mark_config_dirty(app);
+    model_apply_settings(app);
+    app->ui_refresh_pending = true;
+    return true;
+}
+
 static bool config_export(ps_app *app) {
     char path[256];
     if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
@@ -1079,6 +1108,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_set_action_observer(action_requested, app);
     ps_ui_set_cfg_preview_provider(cfg_preview_cb, app);
+    ps_ui_set_cfg_reset_provider(cfg_reset_cb, app);
     ps_ui_set_cfg_io(cfg_get_cb, cfg_set_cb, app);
     ps_ui_build(lv_screen_active(), &app->model);
     if (!app->bench && !ps_setting_get_bool(&options->settings, PS_SET_FIRST_RUN_COMPLETE)) {

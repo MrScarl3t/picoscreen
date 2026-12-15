@@ -14,6 +14,7 @@
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_events.h"
@@ -38,6 +39,8 @@ static void *s_cfg_preview_user;
 static ps_ui_cfg_get_cb s_cfg_get_cb;
 static ps_ui_cfg_set_cb s_cfg_set_cb;
 static void *s_cfg_io_user;
+static ps_ui_cfg_reset_cb s_cfg_reset_cb;
+static void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
@@ -204,6 +207,17 @@ static lv_obj_t *(*const k_factories[])(lv_obj_t *, const ps_ui_ctx *) = {
 #undef X
 };
 
+static void update_status_banner(void) {
+    const char *text = "";
+    if (s_model.klippy_shutdown)
+        text = "Klipper shutdown - tap to open Reliability & Recovery";
+    else if (s_model.link_state == PS_LINK_DISCONNECTED || s_model.link_state == PS_LINK_CONNECTING)
+        text = "Moonraker disconnected - tap to open Reliability & Recovery";
+    else if (s_model.link_state == PS_LINK_STALE)
+        text = "Moonraker connection stale - tap to open Reliability & Recovery";
+    ps_shell_status_banner(text);
+}
+
 static void rebuild(void) {
     if (!s_parent)
         return;
@@ -221,6 +235,8 @@ static void rebuild(void) {
     ps_shell_build(s_parent, &s_model, s_ctx.bp, ps_ui_show_screen);
     s_built_dev_mode = s_model.dev_mode;
     ps_ui_show_screen(s_model.active_screen);
+    update_status_banner();
+    ps_overlays_update(&s_model);
 }
 
 void ps_ui_set_layout_path(const char *path) {
@@ -269,11 +285,13 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
         m3e_style_apply_fill(screen, M3E_ROLE_SURFACE);
     }
     s_layer = lv_layer_top();
+    ps_overlays_attach(s_layer);
     refresh_ui_styles();
     ps_ui_apply();
     s_ctx.bp = resolve_breakpoint();
     s_reset_scroll_on_rebuild = true;
     rebuild();
+    ps_overlays_update(&s_model);
 }
 
 static bool files_differ(const ps_ui_model *model) {
@@ -341,6 +359,8 @@ void ps_ui_apply(void) {
     s_ctx.guard.firmware = s_model.firmware;
     history_push(&s_model);
     ps_subjects_update(&s_model);
+    update_status_banner();
+    ps_overlays_update(&s_model);
     ps_home_graph_tick();
 }
 
@@ -364,9 +384,10 @@ void ps_ui_show_screen(int32_t index) {
     lv_obj_t *content = ps_shell_content();
     if (!content)
         return;
+    /* Keep the persistent status and transient banner labels at indices 0..1. */
     uint32_t keep = 0;
-    while (lv_obj_get_child_count(content) > 1) {
-        lv_obj_t *child = lv_obj_get_child(content, 1);
+    while (lv_obj_get_child_count(content) > 2) {
+        lv_obj_t *child = lv_obj_get_child(content, 2);
         lv_obj_delete(child);
         if (++keep > 8)
             break;
@@ -445,6 +466,17 @@ bool ps_ui_cfg_set(const char *key, const char *value) {
     if (key == NULL || value == NULL || s_cfg_set_cb == NULL)
         return false;
     return s_cfg_set_cb(key, value, s_cfg_io_user);
+}
+
+void ps_ui_set_cfg_reset_provider(ps_ui_cfg_reset_cb cb, void *user) {
+    s_cfg_reset_cb = cb;
+    s_cfg_reset_user = user;
+}
+
+bool ps_ui_cfg_reset(const char *key) {
+    if (key == NULL || s_cfg_reset_cb == NULL)
+        return false;
+    return s_cfg_reset_cb(key, s_cfg_reset_user);
 }
 
 bool ps_ui_request_action(ps_ui_action action, int32_t arg) {

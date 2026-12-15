@@ -12,6 +12,7 @@
 #include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_overlays.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -146,13 +147,12 @@ static void zoffset_row(lv_obj_t *parent) {
     ps_ui_text_font(plus, &lv_font_montserrat_10);
 }
 
-static bool s_locked;
 static void lock_pressed(lv_event_t *e) {
-    ps_err_t error = ps_ui_intent_submit(ps_intent_screen_lock(!s_locked));
+    bool locked = ps_overlays_locked();
+    ps_err_t error = ps_ui_intent_submit(ps_intent_screen_lock(!locked));
     if (error != PS_OK)
         return;
-    s_locked = !s_locked;
-    m3e_button_set_label(lv_event_get_target(e), s_locked ? "Unlock" : "Lock");
+    m3e_button_set_label(lv_event_get_target(e), ps_overlays_locked() ? "Unlock" : "Lock");
 }
 
 /* No object picker exists, so exclusion stays visible but inert. */
@@ -285,7 +285,8 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(extra, LV_PCT(100));
     ps_ui_pad(extra, 0, 0, m3e_space(1));
     disabled_action(extra, "Exclude");
-    lv_obj_t *lock = m3e_button_create(extra, s_locked ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
+    lv_obj_t *lock =
+        m3e_button_create(extra, ps_overlays_locked() ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);
     lv_obj_set_height(lock, 38);
     ps_ui_dense(lock);

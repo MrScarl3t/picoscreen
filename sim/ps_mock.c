@@ -55,6 +55,8 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
                  (1u << PS_MODULE_TIMELAPSE) | (1u << PS_MODULE_MMU) | (1u << PS_MODULE_MESH) |
                  (1u << PS_MODULE_INPUT_SHAPER);
     m->firmware = PS_FIRMWARE_KLIPPER;
+    set_str(m->klippy_state, sizeof(m->klippy_state), "Ready");
+    m->klippy_shutdown = false;
     m->toolheads = 1;
     m->z_offset = -0.02f;
     m->layer = printing ? 142 : 0;
