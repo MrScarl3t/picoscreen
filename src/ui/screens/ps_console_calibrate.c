@@ -1,28 +1,46 @@
 /*
- * Purpose: Console calibrate pane: sub-pills, isometric bed mesh and calibration actions.
+ * Purpose: Console calibrate pane: sub-pills and Bed Mesh / Shaper / Sheets / PID panes.
  * Ownership: Creates children under caller's parent; static pane and sub-tab tracking.
  * Threading: Single UI thread only.
- * Lifetime: Widgets are LVGL-owned; mesh data is rebuilt with the pane.
- * Related: ui/screens/ps_console.c, libs/m3e/m3e_viz.h
+ * Lifetime: Widgets are LVGL-owned; sub-pane modules reset on rebuild/delete.
+ * Related: ui/screens/ps_console.c, ps_console_calibrate_int.h, libs/m3e/m3e_tokens.h
  */
 #include "ui/screens/ps_console_calibrate.h"
 
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
-#include "ui/ps_ui.h"
-#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_console_calibrate_int.h"
 #include "ui/screens/ps_console_mesh.h"
 
 static lv_obj_t *s_panes[4];
 static uint32_t s_sub_tab;
 
+static void exclusive_chip(lv_event_t *e) {
+    lv_obj_t *chip = lv_event_get_current_target(e);
+    lv_obj_t *bar = lv_obj_get_parent(chip);
+    if (!bar)
+        return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *child = lv_obj_get_child(bar, (int32_t)i);
+        lv_obj_t *label = lv_obj_get_child(child, 0);
+        if (child == chip) {
+            lv_obj_add_state(child, LV_STATE_CHECKED);
+            if (label)
+                lv_obj_add_state(label, LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(child, LV_STATE_CHECKED);
+            if (label)
+                lv_obj_remove_state(label, LV_STATE_CHECKED);
+        }
+    }
+}
+
 static void sub_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    exclusive_chip(e);
     if (index < 0)
         index = 0;
     if (index > 3)
@@ -38,157 +56,65 @@ static void pane_deleted(lv_event_t *e) {
     (void)e;
     for (int i = 0; i < 4; i++)
         s_panes[i] = NULL;
+    ps_calibrate_heaters_end();
 }
 
-static ps_command_intent s_pending;
+static void bed_mesh_confirm(lv_event_t *e) {
+    (void)e;
+    ps_calibrate_ask("Bed mesh calibrate?", "Probes the bed and saves a new bed mesh profile.",
+                     "Calibrate", ps_intent_bed_mesh_calibrate());
+}
 
-static float heater_target(ps_heater_target target) {
-    const ps_ui_model *model = ps_ui_model_get();
-    float value = 0.0f;
-    if (model != NULL) {
-        value = target == PS_HEATER_BED ? model->snap.bed.target_c : model->snap.hotend.target_c;
+static lv_obj_t *bed_mesh_tab(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *model = ctx->model;
+    const ps_calibration *cal = model ? &model->cal : NULL;
+    lv_obj_t *wrap = ps_ui_col(parent);
+    lv_obj_set_size(wrap, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(wrap, true);
+    lv_obj_set_scroll_dir(wrap, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(wrap, LV_SCROLLBAR_MODE_OFF);
+    ps_ui_pad(wrap, 0, m3e_space(1), 0);
+    if (cal == NULL || !cal->bed_mesh_present || !cal->mesh_min_valid || !cal->mesh_max_valid) {
+        (void)ps_calibrate_suggestion_card(wrap, "Not calibrated in printer.cfg - tap to calibrate",
+                                           "Calibrate Bed Mesh", bed_mesh_confirm, NULL);
+    } else {
+        char text[192];
+        int used = snprintf(text, sizeof(text), "Mesh %.1f,%.1f to %.1f,%.1f mm", cal->mesh_min_x,
+                            cal->mesh_min_y, cal->mesh_max_x, cal->mesh_max_y);
+        if (cal->mesh_count_valid && used > 0 && (size_t)used < sizeof(text)) {
+            used += snprintf(text + used, sizeof(text) - (size_t)used, " | Probe %ux%u",
+                             cal->probe_count_x, cal->probe_count_y);
+        }
+        if (cal->mesh_algorithm[0] != '\0' && used > 0 && (size_t)used < sizeof(text)) {
+            (void)snprintf(text + used, sizeof(text) - (size_t)used, " | %.15s",
+                           cal->mesh_algorithm);
+        }
+        (void)ps_calibrate_info_card(wrap, "printer.cfg bed_mesh", text);
     }
-    if (value <= 0.0f)
-        value = target == PS_HEATER_BED ? 60.0f : 210.0f;
-    if (target == PS_HEATER_BED) {
-        if (value > PS_INTENT_MAX_BED_C)
-            value = PS_INTENT_MAX_BED_C;
-    } else if (value < PS_INTENT_MIN_EXTRUDE_C) {
-        value = PS_INTENT_MIN_EXTRUDE_C;
-    } else if (value > PS_INTENT_MAX_TOOLHEAD_C) {
-        value = PS_INTENT_MAX_TOOLHEAD_C;
+    {
+        lv_obj_t *mesh = ps_console_mesh_pane(wrap, ctx);
+        lv_obj_set_size(mesh, LV_PCT(100), LV_PCT(100));
+        lv_obj_set_flex_grow(mesh, 0);
     }
-    return value;
-}
-
-static void pid_pressed(lv_event_t *e) {
-    ps_heater_target target = (ps_heater_target)(intptr_t)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_pid_calibrate(target, heater_target(target)));
-}
-
-static void confirm_submit(void *user_data) {
-    (void)user_data;
-    s_pending.confirmed = true;
-    (void)ps_ui_intent_submit(s_pending);
-}
-
-static void ask(const char *title, const char *message, const char *action,
-                ps_command_intent intent) {
-    s_pending = intent;
-    m3e_confirm_dialog(ps_ui_layer(), title, message, action, "Back", confirm_submit, NULL);
-}
-
-static void shaper_pressed(lv_event_t *e) {
-    char axis = (char)(intptr_t)lv_event_get_user_data(e);
-    ask("Input shaper?", "Runs SHAPER_CALIBRATE on this axis; the toolhead will move.", "Calibrate",
-        ps_intent_input_shaper(axis));
-}
-
-static void probe_pressed(lv_event_t *e) {
-    (void)e;
-    ask("Probe calibrate?", "The nozzle probes the bed to set the probe Z offset.", "Probe",
-        ps_intent_probe_calibrate());
-}
-
-static void save_pressed(lv_event_t *e) {
-    (void)e;
-    ask("Save config?", "Writes printer config; a firmware restart is required.", "Save",
-        ps_intent_save_config());
-}
-
-static void mpc_pressed(lv_event_t *e) {
-    (void)e;
-    (void)ps_ui_intent_submit(
-        ps_intent_mpc_calibrate(PS_HEATER_TOOLHEAD, heater_target(PS_HEATER_TOOLHEAD)));
-}
-
-static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb, void *data,
-                               m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(parent, label, variant);
-    lv_obj_set_flex_grow(button, 1);
-    lv_obj_set_height(button, 34);
-    ps_ui_dense(button);
-    ps_ui_button_fit(button);
-    lv_obj_set_ext_click_area(button, 6);
-    lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
-    return button;
-}
-
-static lv_obj_t *shaper_pane(lv_obj_t *parent) {
-    lv_obj_t *pane = ps_ui_col(parent);
-    lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(2), 0);
-    lv_obj_t *text = ps_ui_label(pane,
-                                 "Resonance calibration moves each axis and measures ringing. "
-                                 "Confirm the toolhead path is clear before starting.",
-                                 M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, LV_PCT(100));
-    lv_obj_t *row = ps_ui_row(pane);
-    lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(2));
-    action_button(row, "SHAPER_CALIBRATE X", shaper_pressed, (void *)(intptr_t)'X',
-                  M3E_BUTTON_TONAL);
-    action_button(row, "SHAPER_CALIBRATE Y", shaper_pressed, (void *)(intptr_t)'Y',
-                  M3E_BUTTON_TONAL);
-    return pane;
-}
-
-static lv_obj_t *probe_pane(lv_obj_t *parent) {
-    lv_obj_t *pane = ps_ui_col(parent);
-    lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(2), 0);
-    lv_obj_t *text = ps_ui_label(pane,
-                                 "Probe calibration maps the nozzle to the bed probe. Sheets "
-                                 "must be loaded before probing.",
-                                 M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, LV_PCT(100));
-    lv_obj_t *row = ps_ui_row(pane);
-    lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(2));
-    action_button(row, "PROBE_CALIBRATE", probe_pressed, NULL, M3E_BUTTON_FILLED);
-    action_button(row, "SAVE_CONFIG", save_pressed, NULL, M3E_BUTTON_OUTLINED);
-    return pane;
-}
-
-static lv_obj_t *pid_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *pane = ps_ui_col(parent);
-    lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(2), 0);
-    lv_obj_t *text = ps_ui_label(pane,
-                                 "PID tunes heaters at their current target. MPC uses Kalico's "
-                                 "filament feedforward model.",
-                                 M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, LV_PCT(100));
-    lv_obj_t *row1 = ps_ui_row(pane);
-    lv_obj_set_width(row1, LV_PCT(100));
-    ps_ui_pad(row1, 0, 0, m3e_space(2));
-    action_button(row1, "PID toolhead", pid_pressed, (void *)(intptr_t)PS_HEATER_TOOLHEAD,
-                  M3E_BUTTON_TONAL);
-    action_button(row1, "PID bed", pid_pressed, (void *)(intptr_t)PS_HEATER_BED, M3E_BUTTON_TONAL);
-    lv_obj_t *row2 = ps_ui_row(pane);
-    lv_obj_set_width(row2, LV_PCT(100));
-    ps_ui_pad(row2, 0, 0, m3e_space(2));
-    if (ctx->guard.firmware == PS_FIRMWARE_KALICO)
-        action_button(row2, "MPC_CALIBRATE toolhead", mpc_pressed, NULL, M3E_BUTTON_OUTLINED);
-    action_button(row2, "SAVE_CONFIG", save_pressed, NULL, M3E_BUTTON_OUTLINED);
-    return pane;
+    return wrap;
 }
 
 lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
-    const char *pills[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets", "PID & Level"};
-    lv_obj_t *seg = ps_ui_segment(root, pills, 4, s_sub_tab, sub_selected);
+    bool kalico = ctx->model != NULL && ctx->model->firmware == PS_FIRMWARE_KALICO;
+    const char *pills_kalico[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets",
+                                  "PID / MPC & Level"};
+    const char *pills_classic[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets", "PID & Level"};
+    lv_obj_t *seg =
+        ps_ui_segment(root, kalico ? pills_kalico : pills_classic, 4, s_sub_tab, sub_selected);
     lv_obj_set_width(seg, LV_PCT(100));
 
-    s_panes[0] = ps_console_mesh_pane(root, ctx);
-    s_panes[1] = shaper_pane(root);
-    s_panes[2] = probe_pane(root);
-    s_panes[3] = pid_pane(root, ctx);
+    s_panes[0] = bed_mesh_tab(root, ctx);
+    s_panes[1] = ps_calibrate_shaper_pane(root, ctx);
+    s_panes[2] = ps_calibrate_probe_pane(root, ctx);
+    s_panes[3] = ps_calibrate_pid_pane(root, ctx);
     for (int i = 0; i < 4; i++) {
         lv_obj_set_flex_grow(s_panes[i], 1);
         lv_obj_set_hidden(s_panes[i], i != (int32_t)s_sub_tab);

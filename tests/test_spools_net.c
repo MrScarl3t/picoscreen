@@ -82,6 +82,60 @@ static void test_parse_status_and_id(void) {
     PS_CHECK(ps_parse_spoolman_spool_id(malformed, strlen(malformed), &spools) == PS_OK);
 }
 
+static void test_parse_real_status_and_spool_list(void) {
+    static char real_status[] =
+        "{\"result\":{\"spoolman_connected\":true,\"pending_reports\":[],\"spool_id\":null}}";
+    static char disconnected[] = "{\"result\":{\"spoolman_connected\":false}}";
+    static char list_wrapped[] =
+        "{\"result\":[{\"id\":7,\"filament\":{\"name\":\"Galaxy Black\","
+        "\"vendor\":{\"name\":\"Prusament\"},\"material\":\"PETG\","
+        "\"color_hex\":\"112233\",\"weight\":1000},\"remaining_weight\":250,"
+        "\"initial_weight\":1000},{\"id\":8,\"name\":\"Partner\","
+        "\"used_weight\":100,\"initial_weight\":500},{\"id\":0,\"name\":\"bad\"},"
+        "{\"id\":9}]}";
+    static char list_bare[] =
+        "[{\"id\":3,\"name\":\"White\",\"material\":\"PLA\",\"color_hex\":\"#FFFFFF\","
+        "\"remaining_weight\":800,\"remaining_pct\":80}]";
+    static char list_empty[] = "{\"result\":[]}";
+    static char list_obj[] =
+        "{\"result\":{\"active_spool_id\":4,\"spools\":[{\"id\":4,\"name\":\"ASA\","
+        "\"filament\":{\"material\":\"ASA\"}}]}}";
+    static char list_bad_shape[] = "{\"result\":{}}";
+    ps_spools spools;
+    PS_CHECK(ps_parse_spoolman_status(real_status, strlen(real_status), &spools) == PS_OK);
+    PS_CHECK(spools.enabled && spools.available);
+    PS_CHECK(spools.spool_count == 0 && spools.active_id == 0);
+    PS_CHECK(ps_parse_spoolman_status(disconnected, strlen(disconnected), &spools) ==
+             PS_ERR_UNSUPPORTED);
+    PS_CHECK(!spools.enabled && !spools.available);
+    PS_CHECK(ps_parse_spoolman_spools(list_wrapped, strlen(list_wrapped), &spools) == PS_OK);
+    PS_CHECK(spools.enabled && spools.available && spools.spool_count == 3);
+    PS_CHECK(spools.spools[0].id == 7);
+    PS_CHECK(strcmp(spools.spools[0].name, "Prusament Galaxy Black") == 0);
+    PS_CHECK(strcmp(spools.spools[0].material, "PETG") == 0);
+    PS_CHECK(spools.spools[0].color_rgb == 0x112233u);
+    PS_CHECK(spools.spools[0].remaining_g > 249.9f && spools.spools[0].remaining_g < 250.1f);
+    PS_CHECK(spools.spools[0].remaining_pct > 24.9f && spools.spools[0].remaining_pct < 25.1f);
+    PS_CHECK(spools.spools[1].id == 8 && strcmp(spools.spools[1].name, "Partner") == 0);
+    PS_CHECK(spools.spools[1].remaining_g > 399.9f && spools.spools[1].remaining_g < 400.1f);
+    PS_CHECK(spools.spools[1].remaining_pct > 79.9f && spools.spools[1].remaining_pct < 80.1f);
+    PS_CHECK(spools.spools[2].id == 9 && strcmp(spools.spools[2].name, "Spool") == 0);
+    PS_CHECK(spools.spools[2].remaining_g == 0.0f && spools.spools[2].remaining_pct == 0.0f);
+    PS_CHECK(ps_parse_spoolman_spools(list_bare, strlen(list_bare), &spools) == PS_OK);
+    PS_CHECK(spools.spool_count == 1 && spools.spools[0].id == 3);
+    PS_CHECK(spools.spools[0].color_rgb == 0xFFFFFFu);
+    PS_CHECK(spools.spools[0].remaining_pct > 79.9f && spools.spools[0].remaining_pct < 80.1f);
+    PS_CHECK(ps_parse_spoolman_spools(list_obj, strlen(list_obj), &spools) == PS_OK);
+    PS_CHECK(spools.spool_count == 1 && spools.active_id == 4 && spools.spools[0].active);
+    PS_CHECK(ps_parse_spoolman_spools(list_empty, strlen(list_empty), &spools) == PS_OK);
+    PS_CHECK(spools.spool_count == 0 && spools.enabled && spools.available);
+    PS_CHECK(ps_parse_spoolman_spools(list_bad_shape, strlen(list_bad_shape), &spools) ==
+             PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_spoolman_spools((char *)"{", 1, &spools) != PS_OK);
+    PS_CHECK(ps_parse_spoolman_spools((char *)"[]", 2, &spools) == PS_OK);
+    PS_CHECK(spools.spool_count == 0);
+}
+
 static int make_http_response(char *buffer, size_t capacity, int status_code, const char *body,
                               size_t body_length) {
     return snprintf(buffer, capacity,
@@ -139,6 +193,7 @@ static void test_fetch_loopback(void) {
 int main(void) {
     test_configure_token_validation();
     test_parse_status_and_id();
+    test_parse_real_status_and_spool_list();
     test_fetch_loopback();
     return ps_test_report("spools_net");
 }

@@ -130,10 +130,16 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         int32_t maint_nozzle_h = model->maint_nozzle_h;
         int32_t maint_lube_h = model->maint_lube_h;
         int32_t screen = model->active_screen;
+        int32_t active_sheet = model->active_sheet;
+        int32_t sheet_offsets_milli[4];
+        ps_calibration cal = model->cal;
+        int32_t mpc_fan_breakpoints = model->mpc_fan_breakpoints;
+        bool mpc_ambient_sensor = model->mpc_ambient_sensor;
+        memcpy(sheet_offsets_milli, model->sheet_offsets_milli, sizeof(sheet_offsets_milli));
 #if PS_TIER_ID >= 3
         ps_spools spools = model->spools;
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
         ps_update_status updates = model->updates;
         ps_power_devices power = model->power;
 #endif
@@ -185,10 +191,21 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->maint_nozzle_h = maint_nozzle_h;
         model->maint_lube_h = maint_lube_h;
         model->active_screen = screen;
+        model->active_sheet = active_sheet;
+        memcpy(model->sheet_offsets_milli, sheet_offsets_milli, sizeof(sheet_offsets_milli));
+        model->cal = cal;
+        {
+            const ps_calibration *live = ps_session_calibration_get(session);
+            if (live != NULL && live->seen) {
+                model->cal = *live;
+            }
+        }
+        model->mpc_fan_breakpoints = mpc_fan_breakpoints;
+        model->mpc_ambient_sensor = mpc_ambient_sensor;
 #if PS_TIER_ID >= 3
         model->spools = spools;
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
         model->updates = updates;
         model->power = power;
 #endif

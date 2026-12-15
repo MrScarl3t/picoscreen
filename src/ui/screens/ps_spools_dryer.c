@@ -33,8 +33,8 @@ lv_obj_t *ps_spools_dryer_button(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         snprintf(label, sizeof(label), "Dryer");
     lv_obj_t *btn =
         m3e_button_create(parent, label, drying ? M3E_BUTTON_TONAL : M3E_BUTTON_STANDARD);
-    lv_obj_set_height(btn, 28);
-    lv_obj_set_ext_click_area(btn, 10);
+    lv_obj_set_height(btn, 32);
+    lv_obj_set_ext_click_area(btn, 8);
     lv_obj_t *text = lv_obj_get_child(btn, 0);
     if (text)
         ps_ui_text_font(text, &lv_font_montserrat_10);

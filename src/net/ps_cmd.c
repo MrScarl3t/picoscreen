@@ -81,6 +81,16 @@ static void script_format(char *script, size_t capacity, const char *format, ...
     va_end(args);
 }
 
+static const char *calibration_heater(ps_heater_target target) {
+    if (target == PS_HEATER_BED) {
+        return "heater_bed";
+    }
+    if (target == PS_HEATER_CHAMBER) {
+        return "chamber";
+    }
+    return "extruder";
+}
+
 static const char *home_axis_suffix(ps_home_axes axes) {
     switch (axes) {
     case PS_HOME_X:
@@ -168,6 +178,30 @@ static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilit
         script_format(script, capacity, "SET_GCODE_OFFSET Z_ADJUST=%.3f MOVE=1",
                       (double)intent->data.zoffset.delta_mm);
         return PS_OK;
+    case PS_INTENT_SET_ZOFFSET_ABS:
+        script_format(script, capacity, "SET_GCODE_OFFSET Z=%.3f",
+                      (double)intent->data.zoffset_abs.offset_mm);
+        return PS_OK;
+    case PS_INTENT_SCREWS_TILT_CALCULATE:
+        script_format(script, capacity, "SCREWS_TILT_CALCULATE");
+        return PS_OK;
+    case PS_INTENT_TUNE_ALL_HEATERS: {
+        uint8_t index;
+        uint8_t count = intent->data.tune_all.count;
+        if (count > PS_INTENT_MAX_TUNE_JOBS) {
+            count = PS_INTENT_MAX_TUNE_JOBS;
+        }
+        for (index = 0; index < count; index++) {
+            const ps_tune_job *job = &intent->data.tune_all.jobs[index];
+            if (index > 0) {
+                script_format(script, capacity, "\n");
+            }
+            script_format(script, capacity, "%s HEATER=%s TARGET=%.1f",
+                          job->mpc ? "MPC_CALIBRATE" : "PID_CALIBRATE",
+                          calibration_heater(job->target), (double)job->target_c);
+        }
+        return PS_OK;
+    }
     case PS_INTENT_ESTOP:
         if (intent->data.estop.mode == PS_ESTOP_SAFE) {
             script_format(script, capacity, "M112");
@@ -186,8 +220,7 @@ static ps_err_t encode_gcode(const ps_command_intent *intent, const ps_capabilit
         return PS_OK;
     case PS_INTENT_PID_CALIBRATE:
     case PS_INTENT_MPC_CALIBRATE: {
-        const char *heater =
-            intent->data.calibrate.target == PS_HEATER_BED ? "heater_bed" : "extruder";
+        const char *heater = calibration_heater(intent->data.calibrate.target);
         script_format(script, capacity, "%s HEATER=%s TARGET=%.1f",
                       intent->kind == PS_INTENT_MPC_CALIBRATE ? "MPC_CALIBRATE" : "PID_CALIBRATE",
                       heater, (double)intent->data.calibrate.target_c);
@@ -260,6 +293,16 @@ const char *ps_cmd_method_name(ps_cmd_method method) {
         return "machine.reboot";
     case PS_CMD_MACHINE_SHUTDOWN:
         return "machine.shutdown";
+    case PS_CMD_FILES_DELETE:
+        return "server.files.delete_file";
+    case PS_CMD_FILES_COPY:
+        return "server.files.copy";
+    case PS_CMD_SPOOLMAN_PROXY:
+        return "server.spoolman.proxy";
+    case PS_CMD_UPDATE_ALL:
+        return "machine.update.all";
+    case PS_CMD_UPDATE_REFRESH:
+        return "machine.update.refresh";
     case PS_CMD_GCODE_SCRIPT:
     default:
         return "printer.gcode.script";
@@ -362,6 +405,14 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
         writer_json_string(&out, intent->data.update.name);
         writer_text(&out, "}");
         break;
+    case PS_INTENT_UPDATE_ALL:
+        *method = PS_CMD_UPDATE_ALL;
+        writer_text(&out, "{}");
+        break;
+    case PS_INTENT_UPDATE_REFRESH:
+        *method = PS_CMD_UPDATE_REFRESH;
+        writer_text(&out, "{}");
+        break;
     case PS_INTENT_POWER_TOGGLE:
         *method = PS_CMD_DEVICE_POWER;
         writer_text(&out, "{\"device\":");
@@ -369,6 +420,28 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
         writer_text(&out, ",\"action\":");
         writer_json_string(&out, intent->data.power.on ? "on" : "off");
         writer_text(&out, "}");
+        break;
+    case PS_INTENT_FILE_DELETE:
+        *method = PS_CMD_FILES_DELETE;
+        writer_text(&out, "{\"path\":");
+        writer_json_string(&out, intent->data.file_delete.path);
+        writer_text(&out, "}");
+        break;
+    case PS_INTENT_FILE_COPY:
+        *method = PS_CMD_FILES_COPY;
+        writer_text(&out, "{\"source\":");
+        writer_json_string(&out, intent->data.file_copy.source);
+        writer_text(&out, ",\"dest\":");
+        writer_json_string(&out, intent->data.file_copy.dest);
+        writer_text(&out, "}");
+        break;
+    case PS_INTENT_SPOOL_WEIGHT:
+        *method = PS_CMD_SPOOLMAN_PROXY;
+        writer_text(&out, "{\"request_method\":\"PATCH\",\"path\":\"/v1/spool/");
+        writer_format(&out, "%u", (unsigned)intent->data.spool_weight.spool_id);
+        writer_text(&out, "\",\"body\":{\"remaining_weight\":");
+        writer_format(&out, "%.1f", (double)intent->data.spool_weight.remaining_g);
+        writer_text(&out, "}}");
         break;
     default:
         *method = PS_CMD_GCODE_SCRIPT;

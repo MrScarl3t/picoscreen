@@ -3,7 +3,7 @@
  * Ownership: Owns one async HTTP job, its response, and parsed result models.
  * Threading: Single-threaded; all calls happen on the runtime thread.
  * Lifetime: Fixed-size fields; close() aborts any in-flight socket.
- * Related: net/ps_updates_net.h, core/ps_updates.h, ui/ps_system.c.
+ * Related: net/ps_updates_net.h, core/ps_updates.h, ui/screens/ps_system_updates.c.
  */
 #ifndef PS_APP_UPDATES_H
 #define PS_APP_UPDATES_H

@@ -31,7 +31,7 @@ static void modal_close_event(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
 }
 
-/* Compact spacing: 18 px radius, 12 px padding, 12 px header, 28x28 close. */
+/* Compact spacing: 18 px radius, 12 px padding, 12 px header, 32x32 close. */
 static void apply_compact(lv_obj_t *dialog, bool compact) {
     lv_obj_set_style_radius(dialog, compact ? 18 : 22, 0);
     lv_obj_set_style_pad_all(dialog, compact ? m3e_space(3) : m3e_space(6), 0);
@@ -45,12 +45,12 @@ static void apply_compact(lv_obj_t *dialog, bool compact) {
         lv_obj_add_style(title, m3e_text_style(compact ? M3E_TEXT_CAPTION : M3E_TEXT_TITLE), 0);
     }
     if (close) {
-        int32_t size = compact ? 28 : 32;
+        int32_t size = 32;
         lv_obj_set_size(close, size, size);
         lv_obj_set_style_min_width(close, 0, 0);
         lv_obj_set_style_min_height(close, 0, 0);
         lv_obj_set_style_pad_all(close, 0, 0);
-        lv_obj_set_ext_click_area(close, compact ? 8 : 6);
+        lv_obj_set_ext_click_area(close, compact ? 10 : 8);
     }
 }
 
@@ -99,7 +99,7 @@ lv_obj_t *m3e_modal_create(lv_obj_t *parent, const char *title) {
     lv_obj_t *close = m3e_button_create(head, LV_SYMBOL_CLOSE, M3E_BUTTON_TEXT);
     lv_obj_t *close_label = lv_obj_get_child(close, 0);
     if (close_label)
-        lv_obj_set_style_text_font(close_label, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_font(close_label, m3e_font_resolve(&lv_font_montserrat_16), 0);
     lv_obj_add_event_cb(close, modal_close_event, LV_EVENT_CLICKED, dialog);
 
     lv_obj_t *body = lv_obj_create(dialog);

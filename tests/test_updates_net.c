@@ -108,6 +108,69 @@ static void test_parse_component_states(void) {
     PS_CHECK(ps_parse_update_status((char *)"{}", 2, &updates) == PS_ERR_UNSUPPORTED);
 }
 
+static void test_parse_mixed_status(void) {
+    static char json[] =
+        "{\"result\":{\"version_info\":{"
+        "\"klipper\":{\"version\":\"v0.12.0-86-gabc123\","
+        "\"remote_version\":\"v0.12.0-95-gdef456\",\"commits_behind\":[\"a\",\"b\",\"c\"]},"
+        "\"moonraker\":{\"version\":\"v0.9.3\",\"remote_version\":\"v0.9.3\"},"
+        "\"fluidd\":{\"version\":\"1.29.0\",\"remote_version\":\"1.30.0\"},"
+        "\"mainsail\":{\"version\":\"2.13.0\",\"remote_version\":\"2.13.0\"},"
+        "\"system\":{\"version\":\"2026.11.2\",\"remote_version\":\"2026.12.1\","
+        "\"dirty\":true},"
+        "\"very_long_component_name_that_exceeds_the_limit_xx\":{\"version\":\"x\"},"
+        "\"long_version\":{"
+        "\"version\":\"012345678901234567890123456789012345678901234567890123\","
+        "\"remote_version\":\"short\"},"
+        "\"no_remote\":{\"version\":\"local-only\"}"
+        "}}}";
+    static char empty[] = "{\"result\":{\"version_info\":{}}}";
+    static char error_body[] =
+        "{\"error\":{\"code\":400,\"message\":\"update manager unavailable\"}}";
+    static char malformed[] = "{\"result\":{";
+    ps_update_status updates;
+    const ps_update_component *component;
+    PS_CHECK(ps_parse_update_status(json, strlen(json), &updates) == PS_OK);
+    PS_CHECK(updates.enabled && updates.available && !updates.truncated);
+    PS_CHECK(updates.count == 7);
+    PS_CHECK(ps_updates_pending(&updates) == 4);
+    component = find_component(&updates, "klipper");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    PS_CHECK(component != NULL && component->commits_behind == 3);
+    PS_CHECK(strcmp(component->current, "v0.12.0-86-gabc123") == 0);
+    PS_CHECK(strcmp(component->remote, "v0.12.0-95-gdef456") == 0);
+    component = find_component(&updates, "moonraker");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    component = find_component(&updates, "fluidd");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    component = find_component(&updates, "mainsail");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    component = find_component(&updates, "system");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_DIRTY);
+    component = find_component(&updates, "long_version");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    PS_CHECK(component != NULL && strlen(component->current) == PS_UPDATE_VERSION_MAX - 1);
+    component = find_component(&updates, "no_remote");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    PS_CHECK(find_component(&updates, "very_long_component_name_that_exceeds_the_limit_xx") ==
+             NULL);
+    PS_CHECK(ps_parse_update_status(empty, strlen(empty), &updates) == PS_OK);
+    PS_CHECK(updates.enabled && updates.available && updates.count == 0);
+    PS_CHECK(ps_updates_pending(&updates) == 0);
+    PS_CHECK(ps_parse_update_status(error_body, strlen(error_body), &updates) ==
+             PS_ERR_UNSUPPORTED);
+    PS_CHECK(ps_parse_update_status(malformed, strlen(malformed), &updates) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_update_status(NULL, 0, &updates) == PS_ERR_INVALID);
+}
+
+static void test_refresh_request_flag(void) {
+    PS_CHECK(!ps_updates_take_refresh_request());
+    ps_updates_request_refresh();
+    ps_updates_request_refresh();
+    PS_CHECK(ps_updates_take_refresh_request());
+    PS_CHECK(!ps_updates_take_refresh_request());
+}
+
 static void test_parse_power_devices(void) {
     static char json[] =
         "{\"result\":{\"devices\":["
@@ -184,6 +247,8 @@ static void test_fetch_loopback(void) {
 int main(void) {
     test_configure_token_validation();
     test_parse_component_states();
+    test_parse_mixed_status();
+    test_refresh_request_flag();
     test_parse_power_devices();
     test_fetch_loopback();
     return ps_test_report("updates_net");

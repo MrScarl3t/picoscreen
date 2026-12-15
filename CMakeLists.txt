@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(picoscreen VERSION 0.1.0 LANGUAGES C CXX ASM)
+project(picoscreen VERSION 0.0.1 LANGUAGES C CXX ASM)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
@@ -123,17 +123,22 @@ set(PS_TIER_APP_SOURCES)
 if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_CORE_SOURCES src/core/ps_spools.c)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_spools_net.c)
+  list(APPEND PS_TIER_NET_SOURCES src/net/ps_spools_parse.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_host.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_cards.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_item.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_pick.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_filter.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_color_grid.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_spool_color.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_mmu_path.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_dryer.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_remaining.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_system_updates.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_system_updates_rows.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
-endif()
-if(_ps_tier_id GREATER_EQUAL 4)
   list(APPEND PS_TIER_CORE_SOURCES src/core/ps_updates.c)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_updates_net.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_updates.c)
@@ -149,6 +154,7 @@ add_library(ps_core STATIC
   src/core/ps_files.c
   src/core/ps_inflate.c
   src/core/ps_png_decode.c
+  src/core/ps_png_pixels.c
   src/core/ps_thumb_cache.c
   src/core/ps_diag.c
   src/config/ps_settings.c
@@ -185,6 +191,8 @@ add_library(ps_net STATIC
   src/net/ps_session.c
   src/net/ps_session_parse.c
   src/net/ps_session_merge.c
+  src/net/ps_session_calcfg.c
+  src/net/ps_session_calcfg_apply.c
   src/net/ps_session_cmd.c
   src/net/ps_session_request.c
   src/net/ps_session_state.c
@@ -206,6 +214,7 @@ add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
   src/platform/ps_fbdev_present.c
   src/platform/ps_evdev.c
+  src/platform/ps_evdev_map.c
   src/platform/ps_backlight.c
   src/platform/ps_net_wifi.c
   src/platform/ps_net_wifi_cmd.c
@@ -255,13 +264,22 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_folders.c
   src/ui/screens/ps_print_usb.c
+  src/ui/screens/ps_print_actions.c
   src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_print_active.c
   src/ui/screens/ps_modal_stats.c
   src/ui/screens/ps_modal_exclude.c
   src/ui/screens/ps_console.c
   src/ui/screens/ps_console_tune.c
+  src/ui/screens/ps_console_macros.c
   src/ui/screens/ps_console_calibrate.c
+  src/ui/screens/ps_console_calibrate_common.c
+  src/ui/screens/ps_console_calibrate_fft.c
+  src/ui/screens/ps_console_calibrate_shaper.c
+  src/ui/screens/ps_console_calibrate_probe.c
+  src/ui/screens/ps_console_calibrate_heaters.c
+  src/ui/screens/ps_console_calibrate_pid.c
+  src/ui/screens/ps_console_calibrate_tune_all.c
   src/ui/screens/ps_console_keyboard.c
   src/ui/screens/ps_console_autocomplete.c
   src/ui/screens/ps_console_mesh.c
@@ -279,12 +297,15 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_camera.c
   src/ui/screens/ps_modal_dryer.c
   src/ui/screens/ps_modal_print.c
+  src/ui/screens/ps_modal_usb.c
   src/ui/screens/ps_modals_actions.c
   src/ui/screens/ps_modals_motion.c
   src/ui/screens/ps_modals_preheat.c
   src/ui/screens/ps_modals_light_fans.c
   src/ui/screens/ps_wizard.c
   src/ui/screens/ps_wizard_steps.c
+  src/ui/screens/ps_wizard_extra.c
+  src/ui/screens/ps_guide_tour.c
   src/ui/screens/ps_dev.c
   src/ui/screens/ps_dev_cards.c
   src/ui/screens/ps_modal_color.c
@@ -298,12 +319,13 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_reset.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform)
+target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
 
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC
   src/app/ps_app.c
   src/app/ps_app_display.c
+  src/app/ps_app_touch.c
   src/app/ps_app_files.c
   src/app/ps_app_usb.c
   src/app/ps_app_loop.c
@@ -393,6 +415,7 @@ if(PS_BUILD_TESTS)
   if(_ps_tier_id LESS 3)
     list(APPEND _ps_spools_net_test_extra
       src/net/ps_spools_net.c
+      src/net/ps_spools_parse.c
       src/core/ps_spools.c)
   endif()
   add_executable(test_spools_net
@@ -406,7 +429,7 @@ if(PS_BUILD_TESTS)
   add_test(NAME spools_net COMMAND test_spools_net)
 
   set(_ps_updates_net_test_extra)
-  if(_ps_tier_id LESS 4)
+  if(_ps_tier_id LESS 3)
     list(APPEND _ps_updates_net_test_extra
       src/net/ps_updates_net.c
       src/core/ps_updates.c)

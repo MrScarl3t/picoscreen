@@ -181,7 +181,7 @@ static lv_obj_t *add_stepper(lv_obj_t *parent, temp_state_t *st, const char *tex
     lv_obj_set_style_min_width(btn, 0, 0);
     lv_obj_set_style_pad_hor(btn, 0, 0);
     lv_obj_set_size(btn, size, size);
-    lv_obj_set_ext_click_area(btn, 6);
+    lv_obj_set_ext_click_area(btn, 8);
     lv_obj_set_user_data(btn, (void *)(intptr_t)delta);
     lv_obj_add_event_cb(btn, stepper_pressed, LV_EVENT_PRESSED, st);
     lv_obj_add_event_cb(btn, stepper_released, LV_EVENT_RELEASED, st);
@@ -193,7 +193,8 @@ static void add_key(lv_obj_t *pad, const char *text, temp_state_t *st, bool comp
     lv_obj_t *btn = m3e_button_create(pad, text, M3E_BUTTON_TONAL);
     lv_obj_set_width(btn, LV_PCT(31));
     lv_obj_set_style_min_width(btn, 0, 0);
-    lv_obj_set_style_min_height(btn, compact ? 26 : 40, 0);
+    lv_obj_set_style_min_height(btn, compact ? 32 : 40, 0);
+    lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, key_cb, LV_EVENT_CLICKED, st);
 }
 
@@ -232,8 +233,9 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
     st->display = m3e_label_create(left, "0 °C", M3E_TEXT_HEADLINE, M3E_ROLE_PRIMARY);
     lv_obj_set_width(st->display, LV_PCT(100));
     lv_obj_set_style_text_align(st->display, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(st->display,
-                               compact ? &lv_font_montserrat_24 : &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(
+        st->display, m3e_font_resolve(compact ? &lv_font_montserrat_24 : &lv_font_montserrat_28),
+        0);
     st->state = m3e_label_create(left, "Heater off", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(st->state, LV_PCT(100));
     lv_obj_set_style_text_align(st->state, LV_TEXT_ALIGN_CENTER, 0);
@@ -247,11 +249,11 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
     lv_obj_set_flex_flow(steppers, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(steppers, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    add_stepper(steppers, st, "-", -1, compact ? 30 : 38);
-    add_stepper(steppers, st, "+", 1, compact ? 30 : 38);
+    add_stepper(steppers, st, "-", -1, compact ? 32 : 38);
+    add_stepper(steppers, st, "+", 1, compact ? 32 : 38);
 
     lv_obj_t *step_row = add_box(left, M3E_ROLE_SURFACE, M3E_SHAPE_FULL);
-    lv_obj_set_size(step_row, LV_PCT(100), compact ? 22 : 26);
+    lv_obj_set_size(step_row, LV_PCT(100), compact ? 24 : 26);
     lv_obj_set_style_pad_column(step_row, m3e_space(1), 0);
     for (int i = 0; i < 3; i++) {
         lv_obj_t *pill = add_box(
@@ -259,6 +261,7 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
         lv_obj_set_flex_grow(pill, 1);
         lv_obj_set_height(pill, LV_PCT(100));
         lv_obj_set_user_data(pill, (void *)(intptr_t)STEPS[i]);
+        lv_obj_set_ext_click_area(pill, 8);
         lv_obj_add_event_cb(pill, step_cb, LV_EVENT_CLICKED, st);
         char text[4];
         snprintf(text, sizeof(text), "%d°", STEPS[i]);
@@ -279,7 +282,8 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
     for (int i = 0; i < 3; i++) {
         lv_obj_t *chip = add_box(presets, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_SHAPE_FULL);
         lv_obj_set_flex_grow(chip, 1);
-        lv_obj_set_height(chip, compact ? 26 : 32);
+        lv_obj_set_height(chip, compact ? 28 : 32);
+        lv_obj_set_ext_click_area(chip, 8);
         lv_obj_set_user_data(chip, (void *)(intptr_t)PRESETS[i]);
         lv_obj_add_event_cb(chip, preset_cb, LV_EVENT_CLICKED, st);
         lv_obj_t *label =

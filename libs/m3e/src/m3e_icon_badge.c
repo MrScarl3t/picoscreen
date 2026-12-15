@@ -47,7 +47,7 @@ lv_obj_t *m3e_icon_badge_glyph(lv_obj_t *parent, const char *symbol, int32_t siz
     lv_obj_t *label = lv_label_create(badge);
     lv_label_set_text(label, symbol);
     lv_obj_set_style_text_color(label, m3e_color(M3E_ROLE_ON_PRIMARY_CONTAINER), 0);
-    lv_obj_set_style_text_font(label, glyph_font(size), 0);
+    lv_obj_set_style_text_font(label, m3e_font_resolve(glyph_font(size)), 0);
     lv_obj_set_clickable(label, false);
     lv_obj_set_event_bubble(label, true);
     return badge;

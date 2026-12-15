@@ -144,17 +144,17 @@ void ps_ui_dense(lv_obj_t *obj) {
     lv_obj_set_style_min_width(obj, 0, 0);
     lv_obj_set_style_pad_ver(obj, 4, 0);
     lv_obj_set_style_pad_hor(obj, 8, 0);
-    lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(obj, m3e_font_resolve(&lv_font_montserrat_14), 0);
     for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
         lv_obj_t *child = lv_obj_get_child(obj, (int32_t)i);
         if (child && lv_obj_check_type(child, &lv_label_class))
-            lv_obj_set_style_text_font(child, &lv_font_montserrat_14, 0);
+            lv_obj_set_style_text_font(child, m3e_font_resolve(&lv_font_montserrat_14), 0);
     }
 }
 
 void ps_ui_text_font(lv_obj_t *obj, const lv_font_t *font) {
     if (obj && font)
-        lv_obj_set_style_text_font(obj, font, 0);
+        lv_obj_set_style_text_font(obj, m3e_font_resolve(font), 0);
 }
 
 void ps_ui_button_fit(lv_obj_t *button) {

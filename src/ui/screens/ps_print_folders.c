@@ -16,6 +16,8 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_print_actions.h"
+#include "ui/screens/ps_print_screens.h"
 
 #define FOLDER_MAX PS_UI_FILES_MAX
 #define META_DOT " \xE2\x80\xA2 "
@@ -233,41 +235,56 @@ static void folder_pressed(lv_event_t *e) {
     ps_ui_refresh_screen();
 }
 
-static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, int density) {
+    bool list = density == PS_PRINT_DENSITY_LIST;
+    bool four = density == PS_PRINT_DENSITY_4X2;
+    bool compact = m3e_tokens_compact();
+    char counts[48];
+    ps_card_parts card = ps_print_media_card(parent);
     lv_obj_t *info;
     lv_obj_t *name;
     lv_obj_t *meta;
-    lv_obj_t *chevron;
-    char counts[48];
-    lv_obj_set_width(card.card, LV_PCT(100));
-    lv_obj_set_height(card.card, 56);
-    ps_ui_pad(card.card, 2, 0, 0);
-    lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, 0, m3e_space(1));
-    (void)m3e_icon_badge_glyph(card.body, LV_SYMBOL_DIRECTORY, 30);
+    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(four ? 23 : 48));
+    lv_obj_set_height(card.card, list ? (compact ? 56 : 64) : LV_PCT(48));
+    ps_ui_pad(card.card, m3e_space(1), 0, 0);
+    lv_obj_set_hidden(card.header, true);
+    lv_obj_set_hidden(card.footer, true);
+    ps_ui_card_fill(&card);
+    lv_obj_set_flex_flow(card.body, list ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card.body, list ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(card.body, 0, m3e_space(1), list ? m3e_space(2) : 0);
+    (void)m3e_icon_badge_glyph(card.body, LV_SYMBOL_DIRECTORY, list ? 30 : (compact ? 32 : 40));
     info = ps_ui_col(card.body);
-    lv_obj_set_flex_grow(info, 1);
-    lv_obj_set_width(info, 0);
+    if (list) {
+        lv_obj_set_flex_grow(info, 1);
+        lv_obj_set_width(info, 0);
+    } else {
+        lv_obj_set_width(info, LV_PCT(100));
+    }
+    ps_ui_pad(info, 0, 0, 0);
     name = ps_ui_label(info, s_folders[index].name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
+    ps_ui_text_font(name, (list || (!four && !compact)) ? &lv_font_montserrat_12
+                                                        : &lv_font_montserrat_10);
     ps_ui_fit(name);
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    if (!list)
+        ps_ui_text_center(name);
     snprintf(counts, sizeof(counts), "Folder" META_DOT "%u files",
              (unsigned)s_folders[index].count);
-    meta = ps_ui_caption(info, counts, M3E_ROLE_ON_SURFACE_VARIANT);
+    meta = ps_ui_label(info, counts, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(meta, LV_PCT(100));
-    ps_ui_single_line(meta);
     ps_ui_text_font(meta, &lv_font_montserrat_10);
-    chevron = ps_ui_label(card.body, LV_SYMBOL_RIGHT, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(chevron, &lv_font_montserrat_12);
+    ps_ui_fit(meta);
+    if (!list)
+        ps_ui_text_center(meta);
     lv_obj_add_event_cb(card.card, folder_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)(index + 1));
+    ps_print_media_bind(card.card);
     return card.card;
 }
 
-uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query) {
+uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
+                              int density) {
     uint8_t rendered = 0;
     if (!parent || !m)
         return 0;
@@ -275,7 +292,7 @@ uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char
     for (uint8_t i = 0; i < s_folder_count; i++) {
         if (query && query[0] != '\0' && !contains_ci(s_folders[i].name, query))
             continue;
-        (void)folder_card(parent, i);
+        (void)folder_card(parent, i, density);
         rendered++;
     }
     return rendered;

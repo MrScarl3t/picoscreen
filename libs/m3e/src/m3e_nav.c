@@ -46,11 +46,12 @@ static void apply_item_fonts(const nav_state_t *st, size_t index, lv_obj_t *btn)
     lv_obj_t *txt = lv_obj_get_child(btn, 1);
     bool labels = !st->icon_only && (!st->compact || st->labels_visible);
     if (sym && lv_obj_check_type(sym, &lv_label_class))
-        lv_obj_set_style_text_font(sym, &lv_font_montserrat_20, 0);
+        lv_obj_set_style_text_font(sym, m3e_font_resolve(&lv_font_montserrat_20), 0);
     if (txt) {
         lv_obj_set_hidden(txt, !labels);
         lv_obj_set_style_text_font(
-            txt, st->compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12, 0);
+            txt, m3e_font_resolve(st->compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12),
+            0);
         lv_obj_set_style_text_align(txt, LV_TEXT_ALIGN_CENTER, 0);
     }
     apply_item_fg(st, index, btn, (int32_t)index == st->selected);
@@ -180,6 +181,7 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
         lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUSED);
         lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUS_KEY);
         lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, LV_STATE_FOCUSED);
+        lv_obj_set_ext_click_area(btn, 8);
         if (st->items[i].icon != M3E_ICON_NONE)
             m3e_icon_create(btn, st->items[i].icon, 20, M3E_ROLE_ON_SURFACE_VARIANT);
         else

@@ -33,14 +33,15 @@ static const hub_entry s_entries[8] = {
     {LV_SYMBOL_SETTINGS, "About", PS_SYS_ABOUT},
 };
 
-static ps_system_section s_section = PS_SYS_COUNT;
-
 ps_system_section ps_system_section_current(void) {
-    return s_section;
+    return (ps_system_section)ps_ui_screen_subtab(PS_SCREEN_ID_system);
 }
 
 void ps_system_section_set(ps_system_section section) {
-    s_section = section;
+    int32_t value = (int32_t)section;
+    if (value < 0 || value > (int32_t)PS_SYS_COUNT)
+        value = (int32_t)PS_SYS_COUNT;
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_system, value);
 }
 
 static void open_section(lv_event_t *e) {
@@ -63,6 +64,8 @@ static ps_system_section parent_section(ps_system_section section) {
 
 static void back_pressed(lv_event_t *e) {
     (void)e;
+    if (ps_ui_nav_back())
+        return;
     ps_system_section_set(parent_section(ps_system_section_current()));
     ps_ui_refresh_screen();
 }
@@ -88,6 +91,9 @@ static void show_system_async(void *unused) {
 void ps_system_open_section(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_system_section section) {
     (void)parent;
     (void)ctx;
+    int32_t from = ps_ui_model_get()->active_screen;
+    if (from >= 0 && from != PS_SCREEN_ID_system)
+        ps_ui_nav_push(from, ps_ui_screen_subtab(from));
     ps_system_section_set(section);
     lv_async_call(show_system_async, NULL);
 }

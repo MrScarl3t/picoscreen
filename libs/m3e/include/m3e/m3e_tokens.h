@@ -86,6 +86,15 @@ void m3e_tokens_set_mode(m3e_mode_t mode);
 uint32_t m3e_tokens_seed(void);
 m3e_mode_t m3e_tokens_mode(void);
 
+/* Typeface family: SANS maps Montserrat; MONO maps to bundled UNSCII 16 when enabled. */
+typedef enum { M3E_FONT_SANS = 0, M3E_FONT_MONO } m3e_font_family_t;
+
+/* Updates shared text styles in place; call before rebuilding widgets after a family change. */
+void m3e_tokens_set_font_family(m3e_font_family_t family);
+m3e_font_family_t m3e_tokens_font_family(void);
+/* Maps bundled Montserrat pointers to the active family; other pointers pass through. */
+const lv_font_t *m3e_font_resolve(const lv_font_t *font);
+
 /* 0xRRGGBB role colours; contrast ratios use WCAG 2.1 relative luminance. */
 uint32_t m3e_color_hex(m3e_role_t role);
 lv_color_t m3e_color(m3e_role_t role);

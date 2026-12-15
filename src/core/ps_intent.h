@@ -29,6 +29,8 @@
 #define PS_INTENT_MAX_LEVEL_INDEX 2u
 #define PS_INTENT_MAX_PRESET 3u
 #define PS_INTENT_MAX_SPOOL_ID 0x7FFFFFFFu
+#define PS_INTENT_PATH_MAX 128
+#define PS_INTENT_MAX_TUNE_JOBS 4
 #define PS_GCODE_MAX 96
 
 typedef enum ps_intent_kind {
@@ -69,6 +71,14 @@ typedef enum ps_intent_kind {
     PS_INTENT_EXCLUDE_OBJECT,
     PS_INTENT_SCREEN_LOCK,
     PS_INTENT_GCODE,
+    PS_INTENT_SET_ZOFFSET_ABS,
+    PS_INTENT_SCREWS_TILT_CALCULATE,
+    PS_INTENT_TUNE_ALL_HEATERS,
+    PS_INTENT_FILE_DELETE,
+    PS_INTENT_FILE_COPY,
+    PS_INTENT_SPOOL_WEIGHT,
+    PS_INTENT_UPDATE_ALL,
+    PS_INTENT_UPDATE_REFRESH,
     PS_INTENT__COUNT
 } ps_intent_kind;
 
@@ -91,6 +101,12 @@ typedef enum ps_estop_mode {
     PS_ESTOP_SAFE = 1,
     PS_ESTOP_HARD = 2
 } ps_estop_mode;
+
+typedef struct ps_tune_job {
+    ps_heater_target target;
+    float target_c;
+    bool mpc;
+} ps_tune_job;
 
 typedef struct ps_command_intent {
     ps_intent_kind kind;
@@ -175,6 +191,24 @@ typedef struct ps_command_intent {
             char text[PS_GCODE_MAX];
             bool truncated;
         } gcode;
+        struct {
+            float offset_mm;
+        } zoffset_abs;
+        struct {
+            uint8_t count;
+            ps_tune_job jobs[PS_INTENT_MAX_TUNE_JOBS];
+        } tune_all;
+        struct {
+            char path[PS_INTENT_PATH_MAX];
+        } file_delete;
+        struct {
+            char source[PS_INTENT_PATH_MAX];
+            char dest[PS_INTENT_PATH_MAX];
+        } file_copy;
+        struct {
+            uint32_t spool_id;
+            float remaining_g;
+        } spool_weight;
     } data;
 } ps_command_intent;
 
@@ -219,6 +253,8 @@ ps_command_intent ps_intent_mpc_calibrate(ps_heater_target target, float target_
 ps_command_intent ps_intent_save_config(void);
 ps_command_intent ps_intent_power_toggle(const char *device, bool on, bool safe);
 ps_command_intent ps_intent_update_component(const char *name);
+ps_command_intent ps_intent_update_all(void);
+ps_command_intent ps_intent_update_refresh(void);
 ps_command_intent ps_intent_queue_add(const char *filename);
 ps_command_intent ps_intent_input_shaper(char axis);
 ps_command_intent ps_intent_probe_calibrate(void);
@@ -230,6 +266,12 @@ ps_command_intent ps_intent_spool_unload(void);
 ps_command_intent ps_intent_exclude_object(const char *name);
 ps_command_intent ps_intent_screen_lock(bool locked);
 ps_command_intent ps_intent_gcode(const char *text);
+ps_command_intent ps_intent_zoffset_abs(float offset_mm);
+ps_command_intent ps_intent_screws_tilt_calculate(void);
+ps_command_intent ps_intent_tune_all_heaters(void);
+ps_command_intent ps_intent_file_delete(const char *path);
+ps_command_intent ps_intent_file_copy(const char *source, const char *dest);
+ps_command_intent ps_intent_spool_weight(uint32_t spool_id, float remaining_g);
 
 /* True when the intent needs explicit confirmation before transmission. */
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state);

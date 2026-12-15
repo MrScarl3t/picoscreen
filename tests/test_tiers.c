@@ -18,7 +18,7 @@
 #if PS_TIER_ID >= 3
 #include "net/ps_spools_net.h"
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
 #include "net/ps_updates_net.h"
 #endif
 #include "core/ps_diag.h"
@@ -34,19 +34,27 @@ static void test_tier_shape(void) {
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 0);
     PS_CHECK(tier->motion == PS_MOTION_OFF);
 #elif PS_TIER_ID == 2
-    PS_CHECK(PS_THUMB_SLOTS == 18);
+    PS_CHECK(PS_THUMB_SLOTS == 12);
+    PS_CHECK(PS_THUMB_TILE == 64);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 256u * 1024u);
     PS_CHECK(tier->motion == PS_MOTION_ESSENTIAL);
 #elif PS_TIER_ID == 3
-    PS_CHECK(PS_THUMB_SLOTS == 44);
+    PS_CHECK(PS_THUMB_SLOTS == 13);
+    PS_CHECK(PS_THUMB_TILE == 96);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 512u * 1024u);
     PS_CHECK(tier->motion == PS_MOTION_EXPRESSIVE);
 #elif PS_TIER_ID == 4
-    PS_CHECK(PS_THUMB_SLOTS == 100);
+    PS_CHECK(PS_THUMB_SLOTS == 31);
+    PS_CHECK(PS_THUMB_TILE == 96);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 1024u * 1024u);
 #else
-    PS_CHECK(PS_THUMB_SLOTS == 200);
+    PS_CHECK(PS_THUMB_SLOTS == 64);
+    PS_CHECK(PS_THUMB_TILE == 96);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 2048u * 1024u);
+#endif
+#if PS_THUMB_SLOTS > 0
+    PS_CHECK(PS_THUMB_TILE_BYTES == (size_t)PS_THUMB_TILE * PS_THUMB_TILE * 3u);
+    PS_CHECK(sizeof(ps_thumb_cache) <= PS_THUMB_BUDGET_BYTES);
 #endif
 #if PS_TIER_ID <= 2
     PS_CHECK(PS_FILES_MAX == (PS_TIER_ID == 1 ? 16 : 64));
@@ -105,7 +113,7 @@ static void test_spool_parse(void) {
 }
 #endif
 
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
 static void test_update_parse(void) {
     static char updates_json[] =
         "{\"result\":{\"version_info\":{"
@@ -197,7 +205,7 @@ int main(void) {
 #if PS_TIER_ID >= 3
     test_spool_parse();
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     test_update_parse();
 #endif
     test_diag_sample();

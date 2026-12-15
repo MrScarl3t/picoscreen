@@ -18,10 +18,11 @@
 #if PS_TIER_ID >= 3
 #include "core/ps_spools.h"
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
 #include "core/ps_updates.h"
 #endif
 #include "core/ps_diag.h"
+#include "net/ps_session_merge.h"
 
 #define PS_UI_FILES_MAX 16
 #define PS_UI_USB_FILES_MAX 16
@@ -84,6 +85,7 @@ typedef struct ps_ui_model {
     ps_capabilities caps;
     ps_firmware firmware;
     uint8_t toolheads;
+    ps_calibration cal;
 
     float z_offset;
     bool z_offset_valid;
@@ -179,6 +181,10 @@ typedef struct ps_ui_model {
     int32_t maint_nozzle_h;
     int32_t maint_lube_h;
     int32_t active_screen;
+    int32_t active_sheet;
+    int32_t sheet_offsets_milli[4];
+    int32_t mpc_fan_breakpoints;
+    bool mpc_ambient_sensor;
     int32_t link_state;
     bool link_stale;
     char klippy_state[PS_VERSION_MAX];
@@ -191,7 +197,7 @@ typedef struct ps_ui_model {
 #if PS_TIER_ID >= 3
     ps_spools spools;
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     ps_update_status updates;
     ps_power_devices power;
 #endif

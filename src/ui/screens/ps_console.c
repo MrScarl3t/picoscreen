@@ -18,46 +18,70 @@
 #include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_console_calibrate.h"
 #include "ui/screens/ps_console_keyboard.h"
+#include "ui/screens/ps_console_macros.h"
 #include "ui/screens/ps_text_keyboard.h"
 
 #define PS_CONSOLE_LOG_MAX 2048
 
-static lv_obj_t *s_panes[3];
+static lv_obj_t *s_root;
+static lv_obj_t *s_pane;
+static int32_t s_pane_tab = -1;
 static lv_obj_t *s_log;
 static lv_obj_t *s_log_box;
 static lv_obj_t *s_input;
 static lv_obj_t *s_keyboard;
 static char s_log_buf[PS_CONSOLE_LOG_MAX];
-static int32_t s_initial_tab;
+
+static void console_mount(lv_obj_t *root, int32_t tab);
+
+static int32_t console_tab(void) {
+    int32_t tab = ps_ui_screen_subtab(PS_SCREEN_ID_console);
+    return tab < 0 ? 0 : (tab > 3 ? 3 : tab);
+}
 
 void ps_console_show_tab(int32_t index) {
-    s_initial_tab = index < 0 ? 0 : (index > 2 ? 2 : index);
+    index = index < 0 ? 0 : (index > 3 ? 3 : index);
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_console, index);
 }
 
 static void console_deleted(lv_event_t *e) {
     (void)e;
-    s_panes[0] = s_panes[1] = s_panes[2] = NULL;
-    s_log = NULL;
-    s_log_box = NULL;
-    s_input = NULL;
-    s_keyboard = NULL;
+    s_root = NULL;
+    s_pane = NULL;
+    s_pane_tab = -1;
+    s_log = s_log_box = s_input = s_keyboard = NULL;
     ps_console_autocomplete_reset();
     s_log_buf[0] = '\0';
 }
 
-static void tab_selected(lv_event_t *e) {
-    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    ps_console_show_tab(index);
-    for (int i = 0; i < 3; i++) {
-        if (s_panes[i])
-            lv_obj_set_hidden(s_panes[i], i != index);
+static void exclusive_chip(lv_event_t *e) {
+    lv_obj_t *chip = lv_event_get_current_target(e);
+    lv_obj_t *bar = lv_obj_get_parent(chip);
+    if (!bar)
+        return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *child = lv_obj_get_child(bar, (int32_t)i);
+        lv_obj_t *label = lv_obj_get_child(child, 0);
+        if (child == chip) {
+            lv_obj_add_state(child, LV_STATE_CHECKED);
+            if (label)
+                lv_obj_add_state(label, LV_STATE_CHECKED);
+        } else {
+            lv_obj_remove_state(child, LV_STATE_CHECKED);
+            if (label)
+                lv_obj_remove_state(label, LV_STATE_CHECKED);
+        }
     }
 }
 
-static void macro_pressed(lv_event_t *e) {
-    const char *name = (const char *)lv_event_get_user_data(e);
-    if (s_input && name)
-        lv_textarea_set_text(s_input, name);
+static void tab_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (ps_ui_subtab_pressed(PS_SCREEN_ID_console, index))
+        return;
+    exclusive_chip(e);
+    ps_console_show_tab(index);
+    if (s_root && index != s_pane_tab)
+        console_mount(s_root, index);
 }
 
 /* Ring buffer: drop whole oldest lines instead of freezing when full. */
@@ -193,13 +217,28 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
+    lv_obj_t *quick = ps_console_quick_row(pane, input);
+    lv_obj_move_to_index(quick, 1);
     lv_obj_t *suggest = ps_console_autocomplete_create(pane, input);
-    lv_obj_move_to_index(suggest, 1);
+    lv_obj_move_to_index(suggest, 2);
 
     s_keyboard = ps_text_keyboard(pane, input);
     lv_obj_set_width(s_keyboard, LV_PCT(100));
     lv_obj_set_hidden(s_keyboard, true);
     return pane;
+}
+
+static lv_obj_t *(*const k_console_panes[4])(lv_obj_t *, const ps_ui_ctx *) = {
+    terminal_pane, ps_console_tune_pane, ps_console_calibrate_pane, ps_console_macros_pane};
+static void console_mount(lv_obj_t *root, int32_t tab) {
+    if (s_pane)
+        lv_obj_delete(s_pane);
+    s_log = s_log_box = s_input = s_keyboard = NULL;
+    ps_console_autocomplete_reset();
+    s_pane = k_console_panes[tab](root, ps_ui_ctx_get());
+    if (s_pane)
+        lv_obj_set_flex_grow(s_pane, 1);
+    s_pane_tab = tab;
 }
 
 static void tiny(lv_obj_t *obj) {
@@ -219,45 +258,26 @@ static void badge_text(const ps_ui_model *model, char *out, size_t cap) {
         snprintf(out, cap, "%s", fw);
 }
 
-static lv_obj_t *quick_row(lv_obj_t *parent, int count) {
-    lv_obj_t *chips = ps_ui_row(parent);
-    lv_obj_set_width(chips, LV_PCT(100));
-    lv_obj_set_height(chips, 30);
-    lv_obj_set_flex_align(chips, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_scrollable(chips, true);
-    lv_obj_set_scroll_dir(chips, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(chips, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(chips, 0, 0, 0);
-    for (int i = 0; i < count; i++) {
-        const char *name = ps_console_macro_quick(i);
-        lv_obj_t *chip = m3e_button_create(chips, name, M3E_BUTTON_TONAL);
-        lv_obj_set_height(chip, 26);
-        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(chip, 6);
-        lv_obj_add_event_cb(chip, macro_pressed, LV_EVENT_CLICKED, (void *)name);
-    }
-    return chips;
-}
-
 lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root;
     char badge[48];
     lv_obj_t *seg;
     lv_obj_t *right;
-    int quick = ps_console_macros_load(ctx);
+    (void)ps_console_macros_load(ctx);
     root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
-    lv_obj_set_height(top, 30);
+    lv_obj_set_height(top, 38);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    const char *tabs[] = {"Terminal", "Tune", "Calibrate"};
-    seg = ps_ui_segment(top, tabs, 3, (uint32_t)s_initial_tab, tab_selected);
+    const char *tabs[] = {"Terminal", "Tune", "Calibrate", "Macros"};
+    int32_t tab = console_tab();
+    seg = ps_ui_segment(top, tabs, 4, (uint32_t)tab, tab_selected);
     lv_obj_set_width(seg, LV_SIZE_CONTENT);
-    lv_obj_set_height(seg, 30);
+    lv_obj_set_height(seg, 38);
     lv_obj_set_flex_flow(seg, LV_FLEX_FLOW_ROW);
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
         tiny(lv_obj_get_child(seg, (int32_t)i));
@@ -270,16 +290,11 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_chip(right, badge, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
     m3e_style_apply_outline(pill, M3E_ROLE_OUTLINE_VARIANT);
     ps_ui_text_font(pill, &lv_font_montserrat_10);
-    (void)ps_console_macros_button(right);
 
-    (void)quick_row(root, quick);
-    s_panes[0] = terminal_pane(root, ctx);
-    s_panes[1] = ps_console_tune_pane(root, ctx);
-    s_panes[2] = ps_console_calibrate_pane(root, ctx);
-    for (int i = 0; i < 3; i++) {
-        lv_obj_set_flex_grow(s_panes[i], 1);
-        lv_obj_set_hidden(s_panes[i], i != s_initial_tab);
-    }
+    s_root = root;
+    s_pane = NULL;
+    s_pane_tab = -1;
+    console_mount(root, tab);
     lv_obj_add_event_cb(root, console_deleted, LV_EVENT_DELETE, NULL);
     return root;
 }

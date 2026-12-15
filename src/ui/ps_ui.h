@@ -37,6 +37,26 @@ void ps_ui_show_screen(int32_t index);
 void ps_ui_rebuild(void);
 /* Rebuilds only the active screen; keeps shell/nav alive for cheap tab switches. */
 void ps_ui_refresh_screen(void);
+
+/* Per-tab state memory: active sub-tab (and internal scroll memory) survives
+ * main tab switches. `screen` is a PS_SCREEN_ID_* value; invalid/default
+ * sub-tabs resolve to the screen's root view. */
+int32_t ps_ui_screen_subtab(int32_t screen);
+void ps_ui_set_screen_subtab(int32_t screen, int32_t subtab);
+/* Resets one tab to its root view (sub-tab/root folder/scroll) and rebuilds it
+ * when active. Used by sidebar re-tap and sub-tab double-tap shortcuts. */
+void ps_ui_tab_root(int32_t screen);
+/* Returns true when a repeat tap on an active sub-tab was handled as the
+ * 450 ms double-tap root shortcut; single/different taps return false. */
+bool ps_ui_subtab_pressed(int32_t screen, int32_t subtab);
+
+/* Cross-tab return stack (bounded depth 8). Push the source screen/sub-tab
+ * before opening a subpage in another tab; Back pops the exact origin. */
+void ps_ui_nav_reset(void);
+void ps_ui_nav_push(int32_t from_screen, int32_t from_subtab);
+void ps_ui_nav_push_current(void);
+bool ps_ui_nav_back(void);
+int32_t ps_ui_nav_depth(void);
 void ps_ui_theme_toggle(void);
 void ps_ui_set_seed(uint32_t seed);
 /* Pauses LVGL graph sampling while the display is dark; resumes on wake. */
@@ -81,6 +101,13 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_CONSOLE_LIMIT,
     PS_UI_SETTING_DEBUG_OVERLAY,
     PS_UI_SETTING_TOUCH_TARGETS,
+    PS_UI_SETTING_ACTIVE_SHEET,
+    PS_UI_SETTING_SHEET_OFFSET_0,
+    PS_UI_SETTING_SHEET_OFFSET_1,
+    PS_UI_SETTING_SHEET_OFFSET_2,
+    PS_UI_SETTING_SHEET_OFFSET_3,
+    PS_UI_SETTING_MPC_FAN_BREAKPOINTS,
+    PS_UI_SETTING_MPC_AMBIENT_SENSOR,
     /* action kinds; value ignored unless noted */
     PS_UI_SETTING_RECONNECT,
     PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */
@@ -121,7 +148,8 @@ typedef enum ps_ui_action {
     PS_UI_ACTION_RESET_SETTINGS,
     PS_UI_ACTION_OPEN_SETUP_WIZARD,
     PS_UI_ACTION_SAVE_CONFIG,
-    PS_UI_ACTION_PRINTER_SWITCH /* arg: printer profile index */
+    PS_UI_ACTION_PRINTER_SWITCH, /* arg: printer profile index */
+    PS_UI_ACTION_EJECT_USB
 } ps_ui_action;
 typedef void (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
 void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);

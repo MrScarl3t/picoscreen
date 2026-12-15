@@ -1,30 +1,26 @@
 /*
- * Purpose: Spools editor modal: 13 filament presets, custom HSL picker, material/group draft,
- *          host-local Save, and Load / Swap / Eject intents when Spoolman spools exist.
+ * Purpose: Spools editor modal: presets, custom/Spoolman picker, material/group/remaining draft,
+ *          host-local Save, and Load / Swap / Eject intents when Spoolman online.
  * Ownership: Builds one modal subtree under the caller's layer; borrows the retained UI model.
  * Threading: Single UI thread only; callbacks fire in the LVGL loop.
- * Lifetime: LVGL-owned modal widgets; pick state is static and reset on each open.
- * Related: ui/screens/ps_spools_editor.h, ps_spools_host.h, ps_modal_spool_color.h
+ * Lifetime: LVGL-owned modal widgets; pick/remaining state reset on each open.
+ * Related: ui/screens/ps_spools_editor.h, ps_spools_host.h, ps_spools_remaining.h
  */
 #include "ui/screens/ps_spools_editor.h"
-
-#include <stdio.h>
-#include <string.h>
-
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_spools_color_grid.h"
 #include "ui/screens/ps_spools_host.h"
-
+#include "ui/screens/ps_spools_pick.h"
+#include "ui/screens/ps_spools_remaining.h"
+#include <stdio.h>
+#include <string.h>
 static const char *const k_materials[] = {"PLA", "PETG", "ABS", "ASA", "TPU"};
-
 static const ps_ui_model *s_model;
 static lv_obj_t *s_summary;
 static lv_obj_t *s_material_btns[5];
@@ -34,104 +30,147 @@ static uint32_t s_rgb;
 static uint8_t s_group;
 static uint8_t s_slot_index;
 static uint32_t s_pick_id;
-
 static void close_editor(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
 }
-
+static const ps_spool *picked_spool(const ps_spool_host_slot *slot) {
+    const ps_spool *spool = s_pick_id != 0 ? ps_spools_find(&s_model->spools, s_pick_id) : NULL;
+    if (!spool && slot && slot->source_spool_id != 0)
+        spool = ps_spools_find(&s_model->spools, slot->source_spool_id);
+    return spool;
+}
 static void repaint_summary(void) {
     if (!s_summary || !s_model)
         return;
     lv_obj_clean(s_summary);
     const ps_spool_host_slot *slot = ps_spools_host_at(s_slot_index);
-    uint8_t pct = slot && slot->present && slot->has_pct ? slot->pct : 100;
+    const ps_spool *spool = picked_spool(slot);
     (void)ps_ui_color_swatch(s_summary, s_rgb, 30);
     lv_obj_t *col = ps_ui_col(s_summary);
     lv_obj_set_flex_grow(col, 1);
     lv_obj_set_width(col, 0);
-    const ps_spool *spool = NULL;
-    if (slot && slot->source_spool_id != 0)
-        spool = ps_spools_find(&s_model->spools, slot->source_spool_id);
     const char *title = spool && spool->name[0] ? spool->name : (slot ? slot->label : "Slot");
     lv_obj_t *name = ps_ui_label(col, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(name, &lv_font_montserrat_12);
     ps_ui_fit(name);
-    char line[80];
-    snprintf(line, sizeof(line), "%s • %s • %u%%", s_material[0] ? s_material : "PLA",
-             ps_spools_host_group_label(s_group), (unsigned)pct);
+    char line[96];
+    snprintf(line, sizeof(line), "%s • %s • %u%% • %.0f g", s_material[0] ? s_material : "PLA",
+             ps_spools_host_group_label(s_group), (unsigned)ps_spools_remaining_pct(),
+             (double)ps_spools_remaining_grams());
     lv_obj_t *detail = ps_ui_caption(col, line, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(detail, &lv_font_montserrat_10);
     ps_ui_fit(detail);
 }
-
+static void remaining_changed(void *user) {
+    (void)user;
+    repaint_summary();
+}
 static void color_picked(uint32_t rgb, void *user) {
     (void)user;
     s_rgb = rgb;
     repaint_summary();
 }
-
+static void refresh_materials(void) {
+    for (uint32_t i = 0; i < sizeof(k_materials) / sizeof(k_materials[0]); i++)
+        if (s_material_btns[i])
+            m3e_button_set_checked(s_material_btns[i], strcmp(k_materials[i], s_material) == 0);
+}
 static void material_pressed(lv_event_t *e) {
     uintptr_t index = (uintptr_t)lv_event_get_user_data(e);
     if (index >= sizeof(k_materials) / sizeof(k_materials[0]))
         return;
     snprintf(s_material, sizeof(s_material), "%s", k_materials[index]);
-    for (uint32_t i = 0; i < sizeof(k_materials) / sizeof(k_materials[0]); i++)
-        m3e_button_set_checked(s_material_btns[i], i == index);
+    refresh_materials();
+    ps_spools_remaining_set_material(s_material);
     repaint_summary();
 }
-
+static void quick_picked(const ps_spool *spool, void *user) {
+    (void)user;
+    if (!spool)
+        return;
+    s_rgb = spool->color_rgb;
+    s_pick_id = spool->id;
+    for (uintptr_t i = 0; i < sizeof(k_materials) / sizeof(k_materials[0]); i++)
+        if (strcmp(k_materials[i], spool->material) == 0) {
+            snprintf(s_material, sizeof(s_material), "%s", k_materials[i]);
+            break;
+        }
+    refresh_materials();
+    ps_spools_color_grid_select(s_rgb);
+    float grams, total;
+    ps_spools_remaining_derive(ps_spools_host_at(s_slot_index), spool, &grams, &total);
+    ps_spools_remaining_set_material(s_material);
+    ps_spools_remaining_set_values(grams, total);
+    repaint_summary();
+}
+static void pick_pressed(lv_event_t *e) {
+    (void)e;
+    if (!s_model || !ps_spools_host_connected(&s_model->spools))
+        return;
+    ps_spools_pick_open(ps_ui_layer(), ps_ui_ctx_get(), quick_picked, NULL);
+}
 static void group_pressed(lv_event_t *e) {
     (void)e;
     s_group = (uint8_t)((s_group + 1) % (uint8_t)PS_SPOOL_GROUP_COUNT);
     m3e_button_set_label(s_group_btn, ps_spools_host_group_label(s_group));
     repaint_summary();
 }
-
+static bool intent_actions_ready(void) {
+    return ps_ui_intent_control() && s_model && ps_spools_host_online(&s_model->spools);
+}
 static void load_pressed(lv_event_t *e) {
     (void)e;
-    if (s_pick_id != 0)
+    if (s_pick_id != 0 && intent_actions_ready())
         (void)ps_ui_intent_submit(ps_intent_spool_load(s_pick_id));
 }
-
 static void swap_pressed(lv_event_t *e) {
     (void)e;
-    if (s_pick_id != 0)
+    if (s_pick_id != 0 && intent_actions_ready())
         (void)ps_ui_intent_submit(ps_intent_set_spool(s_pick_id));
 }
-
 static void eject_pressed(lv_event_t *e) {
     (void)e;
-    (void)ps_ui_intent_submit(ps_intent_spool_unload());
+    if (ps_ui_intent_control())
+        (void)ps_ui_intent_submit(ps_intent_spool_unload());
 }
-
 static void save_pressed(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
-    if (!ps_spools_host_save(s_slot_index, s_material, s_rgb, s_group))
+    float remaining = ps_spools_remaining_touched() ? ps_spools_remaining_grams() : -1.0f;
+    if (!ps_spools_host_save(s_slot_index, s_material, s_rgb, s_group, remaining))
         return;
     m3e_modal_close(dialog);
     ps_ui_refresh_screen();
     ps_ui_toast_show("Spool configuration saved", 2200, false);
 }
-
 static void build_materials(lv_obj_t *parent) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, 1);
+    ps_ui_pad(row, 0, 4, 4);
     lv_obj_t *caption = ps_ui_label(row, "MATERIAL", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
+    bool connected = s_model && ps_spools_host_connected(&s_model->spools);
+    lv_obj_t *pick = m3e_button_create(row, "Spoolman Pick", M3E_BUTTON_OUTLINED);
+    lv_obj_set_height(pick, 32);
+    ps_ui_text_font(lv_obj_get_child(pick, 0), &lv_font_montserrat_10);
+    lv_obj_set_ext_click_area(pick, 8);
+    lv_obj_add_event_cb(pick, pick_pressed, LV_EVENT_CLICKED, NULL);
+    if (!connected) {
+        lv_obj_add_state(pick, LV_STATE_DISABLED);
+        lv_obj_t *off = ps_ui_caption(row, "Spoolman offline", M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_text_font(off, &lv_font_montserrat_10);
+    }
     for (uintptr_t i = 0; i < sizeof(k_materials) / sizeof(k_materials[0]); i++) {
         lv_obj_t *pill = m3e_button_create(row, k_materials[i], M3E_BUTTON_TEXT);
         lv_obj_set_height(pill, 30);
         ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(pill, 9);
-        m3e_button_set_checked(pill, strcmp(k_materials[i], s_material) == 0);
         lv_obj_add_event_cb(pill, material_pressed, LV_EVENT_CLICKED, (void *)i);
         s_material_btns[i] = pill;
     }
+    refresh_materials();
 }
-
 static void build_group(lv_obj_t *parent) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
@@ -141,12 +180,22 @@ static void build_group(lv_obj_t *parent) {
         ps_ui_label(row, "INFINITE GROUP", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     s_group_btn = m3e_button_create(row, ps_spools_host_group_label(s_group), M3E_BUTTON_TONAL);
-    lv_obj_set_height(s_group_btn, 30);
+    lv_obj_set_height(s_group_btn, 32);
     ps_ui_text_font(lv_obj_get_child(s_group_btn, 0), &lv_font_montserrat_10);
-    lv_obj_set_ext_click_area(s_group_btn, 9);
+    lv_obj_set_ext_click_area(s_group_btn, 8);
     lv_obj_add_event_cb(s_group_btn, group_pressed, LV_EVENT_CLICKED, NULL);
 }
-
+static void style_footer(lv_obj_t *btn, m3e_role_t fg) {
+    lv_obj_t *label = btn ? lv_obj_get_child(btn, 0) : NULL;
+    if (btn) {
+        lv_obj_set_height(btn, 36);
+        lv_obj_set_ext_click_area(btn, 6);
+    }
+    if (label) {
+        m3e_style_apply_fg(label, fg);
+        ps_ui_text_font(label, &lv_font_montserrat_12);
+    }
+}
 void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t slot_index) {
     if (!ctx || ctx->model == NULL)
         return;
@@ -174,25 +223,22 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
             s_pick_id = s_model->spools.spools[0].id;
     }
     memset(s_material_btns, 0, sizeof(s_material_btns));
-
+    float rem_g, rem_total;
+    ps_spools_remaining_derive(slot, picked_spool(slot), &rem_g, &rem_total);
     lv_obj_t *dialog = ps_modal_open(parent, "Spool editor");
     if (!dialog)
         return;
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
-    ps_ui_pad(body, 0, 1, 1);
-
+    ps_ui_pad(body, 0, 4, 4);
     s_summary = ps_ui_row(body);
     lv_obj_set_width(s_summary, LV_PCT(100));
-    lv_obj_set_flex_align(s_summary, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(s_summary, 0, 0, 2);
-
+    ps_ui_pad(s_summary, 0, 4, 4);
     build_materials(body);
     lv_obj_t *filament = ps_ui_row(body);
     lv_obj_set_width(filament, LV_PCT(100));
     lv_obj_set_flex_align(filament, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(filament, 0, 0, 1);
+    ps_ui_pad(filament, 0, 0, 4);
     lv_obj_t *filament_caption =
         ps_ui_label(filament, "FILAMENT", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(filament_caption, &lv_font_montserrat_10);
@@ -201,13 +247,18 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     lv_obj_set_width(grid_col, 0);
     ps_spools_color_grid_build(grid_col, s_rgb, color_picked, NULL);
     build_group(body);
+    ps_spools_remaining_build(body, s_material, rem_g, rem_total, remaining_changed, NULL);
     repaint_summary();
-
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *eject = ps_modal_footer_button(dialog, "Eject", M3E_BUTTON_OUTLINED);
     lv_obj_t *swap = ps_modal_footer_button(dialog, "Swap", M3E_BUTTON_TONAL);
     lv_obj_t *load = ps_modal_footer_button(dialog, "Load", M3E_BUTTON_FILLED);
     lv_obj_t *save = ps_modal_footer_button(dialog, "Save", M3E_BUTTON_PILL);
+    style_footer(cancel, M3E_ROLE_PRIMARY);
+    style_footer(eject, M3E_ROLE_ON_SURFACE);
+    style_footer(swap, M3E_ROLE_ON_PRIMARY_CONTAINER);
+    style_footer(load, M3E_ROLE_ON_PRIMARY);
+    style_footer(save, M3E_ROLE_ON_PRIMARY);
     lv_obj_add_event_cb(cancel, close_editor, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(load, load_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(swap, swap_pressed, LV_EVENT_CLICKED, NULL);
@@ -216,15 +267,14 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     lv_obj_add_event_cb(swap, close_editor, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(eject, close_editor, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(save, save_pressed, LV_EVENT_CLICKED, dialog);
-    if (s_model->spools.active_id == 0)
+    if (s_model->spools.active_id == 0 || !ps_ui_intent_control())
         lv_obj_add_state(eject, LV_STATE_DISABLED);
-    if (s_model->spools.spool_count == 0) {
+    if (!intent_actions_ready()) {
         lv_obj_add_state(load, LV_STATE_DISABLED);
         lv_obj_add_state(swap, LV_STATE_DISABLED);
     }
     ps_modal_finish(dialog);
 }
-
 void ps_spool_editor_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!ctx || ctx->model == NULL)
         return;
@@ -232,7 +282,7 @@ void ps_spool_editor_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_spools_host_sync(&ctx->model->spools, ctx->model->toolheads, false);
     uint8_t index = 0;
     uint32_t active = ctx->model->spools.active_id;
-    if (active != 0) {
+    if (active != 0)
         for (uint8_t i = 0; i < ps_spools_host_count(); i++) {
             const ps_spool_host_slot *slot = ps_spools_host_at(i);
             if (slot && slot->source_spool_id == active) {
@@ -240,6 +290,5 @@ void ps_spool_editor_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                 break;
             }
         }
-    }
     ps_spool_editor_open_slot(parent, ctx, index);
 }

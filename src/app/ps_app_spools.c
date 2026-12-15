@@ -1,5 +1,5 @@
 /*
- * Purpose: Fetches Spoolman spool and lane status without blocking the loop.
+ * Purpose: Fetches Spoolman status then the real spool list via the proxy without blocking.
  * Ownership: Owns the async job, response buffer, and parsed spool model.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the fd.
@@ -15,55 +15,73 @@
 #include "net/ps_spools_net.h"
 
 #define PS_SPOOLS_STATUS_PATH "/server/spoolman/status"
+#define PS_SPOOLS_PROXY_PATH "/server/spoolman/proxy"
+#define PS_SPOOLS_PROXY_BODY "{\"request_method\":\"GET\",\"path\":\"/v1/spool\"}"
 #define PS_SPOOLS_REFRESH_MS 15000
 #define PS_SPOOLS_RETRY_MS 5000
+#define PS_SPOOLS_STAGE_STATUS 0
+#define PS_SPOOLS_STAGE_LIST 1
 
 static bool same_spools(const ps_spools *a, const ps_spools *b) {
     uint8_t index;
     if (a->enabled != b->enabled || a->available != b->available || a->active_id != b->active_id ||
         a->truncated != b->truncated || a->spool_count != b->spool_count ||
-        a->lane_count != b->lane_count) {
+        a->lane_count != b->lane_count)
         return false;
-    }
     for (index = 0; index < a->spool_count && index < PS_SPOOL_MAX; index++) {
-        if (a->spools[index].id != b->spools[index].id ||
-            a->spools[index].remaining_pct != b->spools[index].remaining_pct ||
-            a->spools[index].remaining_g != b->spools[index].remaining_g ||
-            a->spools[index].color_rgb != b->spools[index].color_rgb ||
-            a->spools[index].active != b->spools[index].active ||
-            strcmp(a->spools[index].name, b->spools[index].name) != 0 ||
-            strcmp(a->spools[index].material, b->spools[index].material) != 0) {
+        const ps_spool *x = &a->spools[index];
+        const ps_spool *y = &b->spools[index];
+        if (x->id != y->id || x->remaining_pct != y->remaining_pct ||
+            x->remaining_g != y->remaining_g || x->color_rgb != y->color_rgb ||
+            x->active != y->active || strcmp(x->name, y->name) != 0 ||
+            strcmp(x->material, y->material) != 0)
             return false;
-        }
     }
     for (index = 0; index < a->lane_count && index < PS_TOOL_LANE_MAX; index++) {
-        if (a->lanes[index].present != b->lanes[index].present ||
-            a->lanes[index].index != b->lanes[index].index ||
-            a->lanes[index].spool_id != b->lanes[index].spool_id ||
-            a->lanes[index].remaining_pct != b->lanes[index].remaining_pct ||
-            a->lanes[index].color_rgb != b->lanes[index].color_rgb ||
-            strcmp(a->lanes[index].material, b->lanes[index].material) != 0) {
+        const ps_tool_lane *x = &a->lanes[index];
+        const ps_tool_lane *y = &b->lanes[index];
+        if (x->present != y->present || x->index != y->index || x->spool_id != y->spool_id ||
+            x->remaining_pct != y->remaining_pct || x->color_rgb != y->color_rgb ||
+            strcmp(x->material, y->material) != 0)
             return false;
-        }
     }
     return true;
 }
 
+static bool publish(ps_app_spools *app, const ps_spools *next, ps_spools *out) {
+    bool changed = !same_spools(next, out);
+    app->spools = *next;
+    *out = *next;
+    return changed;
+}
+
+static void combine(ps_spools *out, const ps_spools *status, const ps_spools *list) {
+    uint8_t index;
+    const ps_spools *base = (list->spool_count > 0 || status->spool_count == 0) ? list : status;
+    *out = *base;
+    out->enabled = status->enabled;
+    out->available = status->available;
+    out->truncated = status->truncated || base->truncated;
+    out->lane_count = status->lane_count;
+    memcpy(out->lanes, status->lanes, sizeof(out->lanes));
+    out->active_id = status->active_id != 0 ? status->active_id : base->active_id;
+    for (index = 0; index < out->spool_count; index++)
+        out->spools[index].active = out->active_id != 0 && out->spools[index].id == out->active_id;
+}
+
 void ps_app_spools_init(ps_app_spools *spools, const ps_app_options *options, bool allow) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    if (spools == NULL || options == NULL) {
+    if (spools == NULL || options == NULL)
         return;
-    }
     memset(spools, 0, sizeof(*spools));
     ps_spools_init(&spools->spools);
+    ps_spools_init(&spools->status);
     spools->job.fd = -1;
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &spools->url) != PS_OK ||
-        !ps_url_supported_host(spools->url.host)) {
+        !ps_url_supported_host(spools->url.host))
         return;
-    }
-    if (token != NULL) {
+    if (token != NULL)
         snprintf(spools->token, sizeof(spools->token), "%s", token);
-    }
     spools->enabled = true;
 }
 
@@ -79,55 +97,123 @@ int64_t ps_app_spools_deadline(const ps_app_spools *spools) {
     return ps_http_async_deadline(&spools->job);
 }
 
-bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools *out_spools) {
-    if (spools == NULL || out_spools == NULL || !spools->enabled) {
-        return false;
+static void start_status(ps_app_spools *spools, int64_t now) {
+    ps_http_timeouts timeouts;
+    ps_http_timeouts_default(&timeouts);
+    spools->busy = true;
+    spools->stage = PS_SPOOLS_STAGE_STATUS;
+    if (ps_http_async_begin(&spools->job, &spools->url, PS_SPOOLS_STATUS_PATH, spools->token,
+                            &timeouts) != PS_OK) {
+        spools->busy = false;
+        spools->next_ms = now + PS_SPOOLS_RETRY_MS;
     }
+}
+
+static bool start_list(ps_app_spools *spools, int64_t now) {
+    ps_http_timeouts timeouts;
+    ps_http_timeouts_default(&timeouts);
+    spools->stage = PS_SPOOLS_STAGE_LIST;
+    if (ps_http_async_begin_post(&spools->job, &spools->url, PS_SPOOLS_PROXY_PATH,
+                                 "application/json", PS_SPOOLS_PROXY_BODY,
+                                 strlen(PS_SPOOLS_PROXY_BODY), spools->token, &timeouts) == PS_OK)
+        return true;
+    spools->busy = false;
+    spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+    return false;
+}
+
+bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools *out_spools) {
+    if (spools == NULL || out_spools == NULL || !spools->enabled)
+        return false;
     if (ps_http_async_active(&spools->job)) {
         ps_err_t error;
-        if (!ps_http_async_step(&spools->job, &spools->response)) {
+        if (!ps_http_async_step(&spools->job, &spools->response))
             return false;
-        }
         error = ps_http_async_error(&spools->job);
-        if (error == PS_OK) {
-            ps_spools parsed;
-            ps_spools_init(&parsed);
-            if (ps_parse_spoolman_status(spools->response.body, spools->response.body_length,
-                                         &parsed) == PS_OK) {
-                bool changed = !same_spools(&parsed, out_spools);
-                spools->spools = parsed;
-                *out_spools = parsed;
+        if (spools->stage == PS_SPOOLS_STAGE_STATUS) {
+            if (error == PS_OK) {
+                ps_spools parsed;
+                ps_err_t parsed_error;
+                ps_spools_init(&parsed);
+                parsed_error = ps_parse_spoolman_status(spools->response.body,
+                                                        spools->response.body_length, &parsed);
+                if (parsed_error == PS_OK) {
+                    spools->status = parsed;
+                    spools->have_status = true;
+                    ps_http_async_abort(&spools->job);
+                    if (start_list(spools, now))
+                        return false;
+                    {
+                        ps_spools combined;
+                        combine(&combined, &spools->status, &spools->status);
+                        return publish(spools, &combined, out_spools);
+                    }
+                }
+                if (parsed_error == PS_ERR_UNSUPPORTED) {
+                    ps_spools combined;
+                    spools->status = parsed;
+                    spools->have_status = false;
+                    ps_http_async_abort(&spools->job);
+                    spools->busy = false;
+                    spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+                    combine(&combined, &parsed, &parsed);
+                    return publish(spools, &combined, out_spools);
+                }
                 ps_http_async_abort(&spools->job);
                 spools->busy = false;
-                spools->next_ms = now + PS_SPOOLS_REFRESH_MS;
-                return changed;
+                spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+                return false;
             }
-        } else if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_AUTH) {
-            spools->enabled = false;
+            if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_AUTH ||
+                (error == PS_ERR_HTTP && spools->response.status == 404)) {
+                spools->enabled = false;
+                ps_http_async_abort(&spools->job);
+                spools->busy = false;
+                return false;
+            }
+            ps_http_async_abort(&spools->job);
+            spools->busy = false;
+            spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+            return false;
+        }
+        if (error == PS_OK) {
+            ps_spools list;
+            ps_err_t parsed_error;
+            ps_spools_init(&list);
+            parsed_error = ps_parse_spoolman_spools(spools->response.body,
+                                                    spools->response.body_length, &list);
+            ps_http_async_abort(&spools->job);
+            spools->busy = false;
+            if (parsed_error == PS_OK) {
+                ps_spools combined;
+                combine(&combined, &spools->status, &list);
+                spools->next_ms = now + PS_SPOOLS_REFRESH_MS;
+                return publish(spools, &combined, out_spools);
+            }
+            spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+            return false;
         }
         ps_http_async_abort(&spools->job);
         spools->busy = false;
         spools->next_ms = now + PS_SPOOLS_RETRY_MS;
-        return false;
-    }
-    if (!live || spools->busy || now < spools->next_ms) {
-        return false;
-    }
-    {
-        ps_http_timeouts timeouts;
-        ps_http_timeouts_default(&timeouts);
-        spools->busy = true;
-        if (ps_http_async_begin(&spools->job, &spools->url, PS_SPOOLS_STATUS_PATH, spools->token,
-                                &timeouts) != PS_OK) {
-            spools->busy = false;
-            spools->next_ms = now + PS_SPOOLS_RETRY_MS;
+        if (error == PS_ERR_AUTH) {
+            spools->enabled = false;
+            return false;
         }
+        if (spools->have_status) {
+            ps_spools combined;
+            combine(&combined, &spools->status, &spools->status);
+            return publish(spools, &combined, out_spools);
+        }
+        return false;
     }
+    if (!live || spools->busy || now < spools->next_ms)
+        return false;
+    start_status(spools, now);
     return false;
 }
 
 void ps_app_spools_close(ps_app_spools *spools) {
-    if (spools != NULL) {
+    if (spools != NULL)
         ps_http_async_abort(&spools->job);
-    }
 }

@@ -101,8 +101,16 @@ static void nav_changed(lv_event_t *e) {
     paint_nav(s_nav);
     if (s_suppress || !s_on_nav || !s_nav)
         return;
+    int32_t selected = m3e_nav_selected(s_nav);
+    const ps_ui_model *m = ps_ui_model_get();
+    int32_t current = m ? m->active_screen : -1;
     s_suppress = true;
-    s_on_nav(m3e_nav_selected(s_nav));
+    /* Re-tap on the already-active tab returns immediately to that tab's
+     * root; changing tabs preserves each tab's saved sub-tab/scroll memory. */
+    if (selected >= 0 && selected == current)
+        ps_ui_tab_root(selected);
+    else
+        s_on_nav(selected);
     s_suppress = false;
 }
 
@@ -120,6 +128,10 @@ static void estop_pressed(lv_event_t *e) {
 
 static void banner_pressed(lv_event_t *e) {
     (void)e;
+    const ps_ui_model *m = ps_ui_model_get();
+    int32_t from = m ? m->active_screen : -1;
+    if (from >= 0 && from != PS_SCREEN_ID_system)
+        ps_ui_nav_push(from, ps_ui_screen_subtab(from));
     ps_system_section_set(PS_SYS_RELIABILITY);
     ps_ui_show_screen(PS_SCREEN_ID_system);
 }

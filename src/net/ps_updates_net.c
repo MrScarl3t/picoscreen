@@ -1,8 +1,8 @@
 /*
  * Purpose: Fetches and parses bounded Moonraker update and power-device JSON.
- * Ownership: Caller owns fetcher and models; this module retains nothing.
- * Threading: Blocking poll-deadline calls; one fetcher per owner thread.
- * Lifetime: Stack arena parsing; all strings copied before release.
+ * Ownership: Caller owns fetcher/models; module retains one refresh wake flag.
+ * Threading: Blocking fetchers plus a single-threaded UI/app wake flag.
+ * Lifetime: Stack arena parsing; all strings copied; no heap retained.
  * Related: net/ps_updates_net.h, core/ps_updates.c, net/ps_json.h.
  */
 #include "net/ps_updates_net.h"
@@ -10,6 +10,8 @@
 #include <string.h>
 
 #include "net/ps_json.h"
+
+static bool s_refresh_requested;
 
 static yyjson_val *result_value(ps_json_doc *document) {
     if (!yyjson_is_obj(document->root) || yyjson_obj_get(document->root, "error") != NULL) {
@@ -53,7 +55,10 @@ static ps_update_state derive_state(const ps_update_component *component, bool i
     if (dirty) {
         return PS_UPDATE_DIRTY;
     }
-    if (component->commits_behind > 0 || strcmp(component->current, component->remote) != 0) {
+    if (component->commits_behind > 0) {
+        return PS_UPDATE_AVAILABLE;
+    }
+    if (component->remote[0] != '\0' && strcmp(component->current, component->remote) != 0) {
         return PS_UPDATE_AVAILABLE;
     }
     return PS_UPDATE_UP_TO_DATE;
@@ -80,7 +85,7 @@ static bool parse_component(const char *key, yyjson_val *item, ps_update_compone
     if (name == NULL) {
         name = key;
     }
-    if (name == NULL || strlen(name) >= sizeof(component->name)) {
+    if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof(component->name)) {
         return false;
     }
     copy_text(component->name, sizeof(component->name), name);
@@ -134,6 +139,16 @@ ps_err_t ps_parse_update_status(char *json, size_t length, ps_update_status *upd
     updates->truncated = yyjson_obj_size(info) > PS_UPDATE_COMPONENT_MAX;
     ps_json_release(&document);
     return PS_OK;
+}
+
+void ps_updates_request_refresh(void) {
+    s_refresh_requested = true;
+}
+
+bool ps_updates_take_refresh_request(void) {
+    bool requested = s_refresh_requested;
+    s_refresh_requested = false;
+    return requested;
 }
 
 ps_err_t ps_parse_power_devices(char *json, size_t length, ps_power_devices *power) {

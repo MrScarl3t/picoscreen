@@ -11,6 +11,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
+#include "core/ps_err.h"
+
 #define PS_USB_MOUNT_PATH_MAX 128
 
 typedef struct ps_usb_mount {
@@ -25,5 +27,7 @@ void ps_usb_mount_init(ps_usb_mount *mount);
 bool ps_usb_mount_parse(const char *text, size_t length, char *mount, size_t capacity);
 /* Polls env override or procfs; returns true when presence or mount path changed. */
 bool ps_usb_mount_poll(ps_usb_mount *mount);
+/* Unmounts a validated USB mount path synchronously; maps errno to ps_err_t. */
+ps_err_t ps_usb_unmount(const char *mount_path);
 
 #endif /* PS_USB_MOUNT_H */

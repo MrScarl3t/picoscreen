@@ -22,12 +22,17 @@
 #define PS_CONSOLE_STORE_MS 900
 #define PS_CONSOLE_STORE_RETRY_MS 15000
 #define PS_KINEMATICS_PATH_COUNT 2
+#define PS_CAL_CFG_PATH_COUNT 4
 #define PS_USB_MOUNT_POLL_MS 1000
 #define PS_HASH_OFFSET 1469598103934665603ULL
 #define PS_HASH_PRIME 1099511628211ULL
 
 static const char *const k_kinematics_paths[PS_KINEMATICS_PATH_COUNT] = {
     "/server/files/config/klipper-readonly/machine.cfg", "/server/files/config/printer.cfg"};
+static const char *const k_calibration_paths[PS_CAL_CFG_PATH_COUNT] = {
+    "/server/files/config/klipper-readonly/machine.cfg",
+    "/server/files/config/custom/base_settings.cfg", "/server/files/config/custom/probe_speed.cfg",
+    "/server/files/config/printer.cfg"};
 
 static void wake_drain(ps_app *app) {
     char buffer[32];
@@ -120,6 +125,64 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
     }
 }
 
+static void calibration_advance(ps_app *app, int64_t now) {
+    const ps_calibration *cal;
+    app->calibration_path++;
+    if (app->calibration_path < PS_CAL_CFG_PATH_COUNT) {
+        return;
+    }
+    app->calibration_path = 0;
+    cal = ps_session_calibration_get(&app->session);
+    if (cal != NULL && cal->seen) {
+        app->calibration_seeded = true;
+        app->calibration_retry_ms = 0;
+    } else {
+        app->calibration_retry_ms = now + PS_CONSOLE_STORE_RETRY_MS;
+    }
+}
+
+bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now) {
+    ps_http_timeouts timeouts;
+    bool updated = false;
+    if (!live) {
+        app->calibration_seeded = false;
+        app->calibration_path = 0;
+        ps_http_async_abort(&app->calibration_job);
+        return false;
+    }
+    if (ps_http_async_active(&app->calibration_job)) {
+        if (!ps_http_async_step(&app->calibration_job, &app->calibration_resp)) {
+            return false;
+        }
+        if (ps_http_async_error(&app->calibration_job) == PS_OK &&
+            app->calibration_resp.body_length > 0) {
+            ps_session_apply_calibration_cfg(&app->session, app->calibration_resp.body,
+                                             app->calibration_resp.body_length);
+            updated = true;
+        }
+        ps_http_async_abort(&app->calibration_job);
+        calibration_advance(app, now);
+        return updated;
+    }
+    if (app->calibration_seeded || now < app->calibration_retry_ms) {
+        return false;
+    }
+    if (app->calibration_path >= PS_CAL_CFG_PATH_COUNT) {
+        app->calibration_path = 0;
+    }
+    if (app->calibration_path == 0) {
+        ps_session_calibration_reset_cfg(&app->session);
+    }
+    ps_http_timeouts_default(&timeouts);
+    timeouts.total_ms = PS_CONSOLE_STORE_MS;
+    if (ps_http_async_begin(&app->calibration_job, &app->session.url,
+                            k_calibration_paths[app->calibration_path], app->session.token,
+                            &timeouts) != PS_OK) {
+        calibration_advance(app, now);
+    }
+    return false;
+}
+
 static uint64_t model_fingerprint(ps_ui_model *model) {
     uint64_t sequence = model->snap.sequence;
     int64_t updated = model->snap.updated_monotonic_ms;
@@ -155,11 +218,24 @@ static void sync_ui(ps_app *app) {
     int64_t now = ps_now_ms();
     ps_app_seed_console(app, live, now);
     ps_app_seed_kinematics(app, live, now);
+    if (ps_app_seed_calibration(app, live, now)) {
+        const ps_calibration *live_cal = ps_session_calibration_get(&app->session);
+        if (live_cal != NULL && live_cal->seen) {
+            app->model.cal = *live_cal;
+        }
+        ui_changed = true;
+        refresh_screen = true;
+    }
     if (app->session_ready && ps_app_model_sync(&app->model, &app->session, now, &app->sequence,
                                                 &app->link_seen, &app->stale_seen)) {
         ui_changed = true;
         (void)ps_app_files_reapply(&app->files, &app->model);
         (void)ps_app_usb_reapply(&app->usb, &app->model);
+    }
+    if (app->session_ready) {
+        uint32_t dirty = ps_session_take_dirty(&app->session);
+        if (dirty != 0)
+            ps_app_files_note_dirty(&app->files, dirty);
     }
     if (now >= app->next_usb_poll_ms) {
         app->next_usb_poll_ms = now + PS_USB_MOUNT_POLL_MS;
@@ -186,9 +262,10 @@ static void sync_ui(ps_app *app) {
         refresh_screen = true;
     }
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     if (app->session_ready &&
         ps_app_updates_step(&app->updates, live, now, &app->model.updates, &app->model.power)) {
+        app->model.update_pending = ps_updates_pending(&app->model.updates);
         ui_changed = true;
         refresh_screen = true;
     }
@@ -292,7 +369,7 @@ ps_err_t ps_app_loop(ps_app *app) {
             count++;
         }
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
         if (ps_app_updates_fd(&app->updates) >= 0) {
             fds[count].fd = ps_app_updates_fd(&app->updates);
             fds[count].events = ps_app_updates_events(&app->updates);
@@ -307,6 +384,11 @@ ps_err_t ps_app_loop(ps_app *app) {
         if (ps_http_async_active(&app->kinematics_job) && app->kinematics_job.fd >= 0) {
             fds[count].fd = app->kinematics_job.fd;
             fds[count].events = ps_http_async_events(&app->kinematics_job);
+            count++;
+        }
+        if (ps_http_async_active(&app->calibration_job) && app->calibration_job.fd >= 0) {
+            fds[count].fd = app->calibration_job.fd;
+            fds[count].events = ps_http_async_events(&app->calibration_job);
             count++;
         }
         fds[count].fd = app->wake_fds[0];

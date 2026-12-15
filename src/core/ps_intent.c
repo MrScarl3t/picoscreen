@@ -55,6 +55,14 @@ static const char *const KIND_NAMES[PS_INTENT__COUNT] = {
     [PS_INTENT_EXCLUDE_OBJECT] = "exclude-object",
     [PS_INTENT_SCREEN_LOCK] = "screen-lock",
     [PS_INTENT_GCODE] = "gcode",
+    [PS_INTENT_SET_ZOFFSET_ABS] = "set-zoffset-abs",
+    [PS_INTENT_SCREWS_TILT_CALCULATE] = "screws-tilt-calculate",
+    [PS_INTENT_TUNE_ALL_HEATERS] = "tune-all-heaters",
+    [PS_INTENT_FILE_DELETE] = "file-delete",
+    [PS_INTENT_FILE_COPY] = "file-copy",
+    [PS_INTENT_SPOOL_WEIGHT] = "spool-weight",
+    [PS_INTENT_UPDATE_ALL] = "update-all",
+    [PS_INTENT_UPDATE_REFRESH] = "update-refresh",
 };
 
 const char *ps_intent_kind_name(ps_intent_kind kind) {
@@ -299,6 +307,14 @@ ps_command_intent ps_intent_update_component(const char *name) {
     return intent;
 }
 
+ps_command_intent ps_intent_update_all(void) {
+    return ps_intent_make(PS_INTENT_UPDATE_ALL);
+}
+
+ps_command_intent ps_intent_update_refresh(void) {
+    return ps_intent_make(PS_INTENT_UPDATE_REFRESH);
+}
+
 ps_command_intent ps_intent_queue_add(const char *filename) {
     ps_command_intent intent = ps_intent_make(PS_INTENT_QUEUE_ADD);
     intent.data.print_start.truncated = !copy_bounded(
@@ -362,6 +378,46 @@ ps_command_intent ps_intent_gcode(const char *text) {
     return intent;
 }
 
+ps_command_intent ps_intent_zoffset_abs(float offset_mm) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SET_ZOFFSET_ABS);
+    intent.data.zoffset_abs.offset_mm = offset_mm;
+    return intent;
+}
+
+ps_command_intent ps_intent_screws_tilt_calculate(void) {
+    return ps_intent_make(PS_INTENT_SCREWS_TILT_CALCULATE);
+}
+
+ps_command_intent ps_intent_tune_all_heaters(void) {
+    return ps_intent_make(PS_INTENT_TUNE_ALL_HEATERS);
+}
+
+ps_command_intent ps_intent_file_delete(const char *path) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_FILE_DELETE);
+    if (!copy_bounded(intent.data.file_delete.path, sizeof(intent.data.file_delete.path), path)) {
+        intent.data.file_delete.path[0] = '\0';
+    }
+    return intent;
+}
+
+ps_command_intent ps_intent_file_copy(const char *source, const char *dest) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_FILE_COPY);
+    if (!copy_bounded(intent.data.file_copy.source, sizeof(intent.data.file_copy.source), source)) {
+        intent.data.file_copy.source[0] = '\0';
+    }
+    if (!copy_bounded(intent.data.file_copy.dest, sizeof(intent.data.file_copy.dest), dest)) {
+        intent.data.file_copy.dest[0] = '\0';
+    }
+    return intent;
+}
+
+ps_command_intent ps_intent_spool_weight(uint32_t spool_id, float remaining_g) {
+    ps_command_intent intent = ps_intent_make(PS_INTENT_SPOOL_WEIGHT);
+    intent.data.spool_weight.spool_id = spool_id;
+    intent.data.spool_weight.remaining_g = remaining_g;
+    return intent;
+}
+
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state) {
     if (intent == NULL) {
         return false;
@@ -377,6 +433,7 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     case PS_INTENT_SAVE_CONFIG:
     case PS_INTENT_POWER_TOGGLE:
     case PS_INTENT_UPDATE_COMPONENT:
+    case PS_INTENT_UPDATE_ALL:
     case PS_INTENT_INPUT_SHAPER:
     case PS_INTENT_PROBE_CALIBRATE:
     case PS_INTENT_FIRMWARE_RESTART:
@@ -385,9 +442,16 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     case PS_INTENT_SPOOL_LOAD:
     case PS_INTENT_SPOOL_UNLOAD:
     case PS_INTENT_EXCLUDE_OBJECT:
+    case PS_INTENT_SCREWS_TILT_CALCULATE:
+    case PS_INTENT_TUNE_ALL_HEATERS:
+    case PS_INTENT_FILE_DELETE:
         return true;
     case PS_INTENT_QUEUE_ADD:
     case PS_INTENT_SCREEN_LOCK:
+    case PS_INTENT_SET_ZOFFSET_ABS:
+    case PS_INTENT_FILE_COPY:
+    case PS_INTENT_SPOOL_WEIGHT:
+    case PS_INTENT_UPDATE_REFRESH:
         return false;
     case PS_INTENT_MOTORS_OFF:
         return ps_print_state_is_active(state);

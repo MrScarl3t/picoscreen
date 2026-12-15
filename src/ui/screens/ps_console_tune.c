@@ -107,16 +107,17 @@ static void tune_step(lv_event_t *e) {
 
 static void step_button(lv_obj_t *row, const char *label, int32_t code) {
     lv_obj_t *btn = m3e_button_create(row, label, M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(btn, 24);
-    ps_ui_dense(btn);
-    lv_obj_set_ext_click_area(btn, 10);
+    ps_ui_compact_button(btn, 32);
+    ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
+    lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, tune_step, LV_EVENT_CLICKED, (void *)(intptr_t)code);
 }
 
 static lv_obj_t *card_base(lv_obj_t *parent, int32_t width_pct) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_size(card.card, LV_PCT(width_pct), 50);
-    ps_ui_pad(card.card, m3e_space(1), 2, 0);
+    lv_obj_set_size(card.card, LV_PCT(width_pct), LV_SIZE_CONTENT);
+    ps_ui_min_height(card.card, 62);
+    ps_ui_pad(card.card, m3e_space(1), m3e_space(1), m3e_space(1));
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
     return card.card;
@@ -129,13 +130,14 @@ static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *su
     ps_ui_fit(head);
     lv_obj_t *row = ps_ui_row(card);
     lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     step_button(row, "-", down_code);
     lv_obj_t *value = ps_ui_label(row, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_bind_text(value, subject, fmt);
     ps_ui_text_center(value);
-    lv_obj_set_width(value, 52);
+    lv_obj_set_width(value, 58);
     step_button(row, "+", down_code + 1);
     return card;
 }
@@ -168,7 +170,8 @@ static void feed_pressed(lv_event_t *e) {
 
 static lv_obj_t *mpc_card(lv_obj_t *parent, bool mpc) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_ELEVATED);
-    lv_obj_set_size(card.card, LV_PCT(100), 52);
+    lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
+    ps_ui_min_height(card.card, 58);
     ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -180,8 +183,9 @@ static lv_obj_t *mpc_card(lv_obj_t *parent, bool mpc) {
                   mpc ? "MPC calibrate - target from snapshot" : "PID calibrate - classic tuning",
                   M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_t *button = m3e_button_create(card.body, mpc ? "MPC" : "PID", M3E_BUTTON_TONAL);
-    lv_obj_set_size(button, 62, 30);
-    ps_ui_dense(button);
+    lv_obj_set_size(button, 62, 32);
+    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_12);
+    lv_obj_set_ext_click_area(button, 8);
     lv_obj_add_event_cb(button, mpc_pressed, LV_EVENT_CLICKED, NULL);
     return card.card;
 }
@@ -204,7 +208,7 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent) {
     for (int i = 0; i < 3; i++) {
         lv_obj_t *btn = m3e_button_create(row, s_mpc_presets[i][0], M3E_BUTTON_TONAL);
         lv_obj_set_flex_grow(btn, 1);
-        lv_obj_set_height(btn, 30);
+        lv_obj_set_height(btn, 32);
         ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(btn, 8);
         lv_obj_add_event_cb(btn, feed_pressed, LV_EVENT_CLICKED, (void *)s_mpc_presets[i][1]);
@@ -225,7 +229,7 @@ lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(pane, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
     ps_ui_transparent(pane);
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, 0, m3e_space(1), m3e_space(1));
 
     (void)step_card(pane, "Speed factor", ps_subj_speed, "%d%%", 0);
     (void)step_card(pane, "Flow rate", ps_subj_flow, "%d%%", 2);

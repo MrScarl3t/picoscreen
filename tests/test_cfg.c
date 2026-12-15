@@ -255,6 +255,17 @@ static void test_new_settings_defaults(void) {
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_MAINT_LUBE_H) == 240);
     PS_CHECK(ps_setting_find("maintenance", "carbon_filter_hours") == PS_SET_MAINT_CARBON_H);
     PS_CHECK(ps_setting_find("theme", "font") == PS_SET_FONT);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_ACTIVE_SHEET) == 0);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_SHEET_OFFSET_0) == -45);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_SHEET_OFFSET_1) == 0);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_SHEET_OFFSET_2) == -25);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_SHEET_OFFSET_3) == 30);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MPC_FAN_BREAKPOINTS) == 3);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_MPC_AMBIENT_SENSOR));
+    PS_CHECK(ps_setting_find("features", "active_sheet") == PS_SET_ACTIVE_SHEET);
+    PS_CHECK(ps_setting_find("features", "sheet_offset_0") == PS_SET_SHEET_OFFSET_0);
+    PS_CHECK(ps_setting_find("features", "mpc_fan_breakpoints") == PS_SET_MPC_FAN_BREAKPOINTS);
+    PS_CHECK(ps_setting_find("features", "mpc_ambient_sensor") == PS_SET_MPC_AMBIENT_SENSOR);
 }
 
 static void test_new_setting_aliases(void) {

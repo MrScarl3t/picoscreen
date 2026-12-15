@@ -226,3 +226,39 @@ process telemetry over a 5 s idle window:
   path, the bounded session arena, and the async HTTP file/thumbnail buffers
   (already part of the binary's BSS, but idle in bench mode).
 - Re-run after UI or LVGL changes and update this file at each milestone.
+
+## M21 / v0.0.1 final pass (.145 armv7, .141 mipsel)
+
+Measured on both physical printers after the M3 media-tile/transparent-thumbnail
+pass and the thumbnail OOM fix. Builds are balanced static musl binaries:
+armv7/balanced 1,192,704 B SHA-256
+`0445abfa13b7ec76a52b414bf90c7d2f8f8ff87aed65378fa32cb16552b6d475`
+(archive `7c3f8a67…c79`), mipsel/balanced 1,594,916 B SHA-256
+`53c1bdea3f10f3ed21efd16f93745725395943aec05101cb51896117fd6e0dde`
+(archive `ebe01a6e…7cdf`). Idle CPU is `(utime + stime)` delta over a 10 s
+window with `CLK_TCK=100`; live Moonraker on `:80`, 1 thread each.
+
+| Printer | Resolution / framebuffer | Config | Idle CPU % | Jiffies / window | VmRSS kB | PSS kB | Threads |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `.145` Elegoo Centauri Carbon 2 (armv7l) | 532x300 32bpp, `fb0/blank=0` | thumbnails on, config SHA `9b70accd…9289` | 1.00 | 10 / 10.007 s | 1660 | 1648 | 1 |
+| `.141` Creality K1 Max (mips) | 800x480 logical via rotate 90; raw jzfb 480x800 32bpp stride 1920 | thumbnails on, QA config SHA `03fffde3…2254` | 1.20 | 12 / 10.011 s | 3480 | 3476 | 1 |
+| `.141` Creality K1 Max (mips) | same | thumbnails off | 1.80 | 18 / 10.008 s | 2620 | 2616 | 1 |
+
+- The `.145` Centauri armv7 unit meets the v0.0.1 limits (`<=2.0%` idle CPU,
+  `<=2.6 MiB` RSS, 1 thread) with transparent thumbnails enabled and preserves
+  its original config and `/etc/rc5.d/S97picoscreen` boot hook.
+- The `.141` K1 Max has a 1.5 MiB raw framebuffer mapping (vs ~0.6 MiB on
+  `.145`), so RSS is 2620 kB even with thumbnails disabled; enabling the
+  96x96 RGB565A8 thumbnail cache adds ~0.86 MiB and yields 3480 kB. Its idle
+  CPU remains below 2% in both configurations; no permanent boot hook was
+  installed and GuppyScreen was restored after QA.
+- Thumbnail OOM fix: per-widget RGB565A8 copies moved from LVGL's 256 KiB
+  built-in heap to libc `malloc`/`free`; 12 cached thumbnails now use 82,160 B
+  of LVGL heap (max 136,632 B) versus the prior 246,168 B crash threshold.
+  Regression test `check_thumb_tiles_lvgl_heap` covers both 532x300
+  (`used=82,160` B) and 800x480 (`used=82,344` B) renders, each under the
+  220 KiB heap cap and 96 KiB growth bound.
+- Release verification: full Release CTest 21/21 PASS including `release_pkg`
+  (400.25 s final rerun); ASan/UBSan Debug CTest 20/20 PASS excluding `release_pkg`;
+  `test_ui` render PASS; `check-ui-refs.py` RESULT 0 failed; 15 bundles
+  packaged twice with byte-identical `SHA256SUMS`.

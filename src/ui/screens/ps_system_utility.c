@@ -15,6 +15,7 @@
 
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_system_pages_int.h"
 
 typedef struct maint_item {
@@ -185,10 +186,22 @@ static void guide_open_pressed(lv_event_t *e) {
     ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), target);
 }
 
+static void tips_open_pressed(lv_event_t *e) {
+    (void)e;
+    ps_guide_tour_open(ps_ui_layer());
+}
+
 void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
     (void)ctx;
     if (!body)
         return;
+    ps_card_parts tips = ps_sys_card(body);
+    add_heading(tips.body, "Tips & Tricks Guide");
+    ps_sys_note(tips.body,
+                "Replay the 4-step walkthrough covering quick controls, smart navigation, power "
+                "shortcuts, and safety & sleep.");
+    ps_sys_action(tips.body, "Open Tips & Tricks Guide", tips_open_pressed, NULL,
+                  M3E_BUTTON_FILLED);
     for (size_t i = 0; i < sizeof(s_guide) / sizeof(s_guide[0]); i++) {
         ps_card_parts card = ps_sys_card(body);
         add_heading(card.body, s_guide[i].title);

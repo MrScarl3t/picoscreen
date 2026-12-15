@@ -19,6 +19,11 @@
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_usb_banner.h"
+#include "ui/screens/ps_print_folders.h"
+#include "ui/screens/ps_system_pages.h"
+#if PS_TIER_ID >= 3
+#include "ui/screens/ps_spools_filter.h"
+#endif
 
 static ps_ui_model s_model;
 static ps_layout s_layout;
@@ -44,18 +49,46 @@ static ps_ui_cfg_reset_cb s_cfg_reset_cb;
 static void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 static bool s_usb_prev;
+static bool s_font_dirty;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
 #define PS_SCROLL_MAX 8
+#define PS_UI_NAV_DEPTH 8
+#define PS_UI_RETAP_MS 450u
 
 typedef struct ps_scroll_snapshot {
     int32_t y[PS_SCROLL_MAX];
     uint8_t count;
 } ps_scroll_snapshot;
 
+typedef struct ps_tab_memory {
+    int32_t subtab;
+    bool subtab_valid;
+    ps_scroll_snapshot scroll;
+    bool scroll_valid;
+} ps_tab_memory;
+
+typedef struct ps_nav_frame {
+    int32_t from_screen;
+    int32_t from_subtab;
+} ps_nav_frame;
+
+typedef struct ps_retap_state {
+    int32_t index;
+    uint32_t tick;
+    bool valid;
+} ps_retap_state;
+
+static ps_tab_memory s_tabs[PS_SCREEN_ID_COUNT];
+static ps_nav_frame s_nav[PS_UI_NAV_DEPTH];
+static int32_t s_nav_depth;
+static bool s_nav_keep_next;
+static ps_retap_state s_retap[PS_SCREEN_ID_COUNT];
 static ps_scroll_snapshot s_pending_scroll;
 static bool s_pending_scroll_valid;
 static bool s_reset_scroll_on_rebuild;
+static bool s_reset_scroll_on_refresh;
+static void show_screen_internal(int32_t index, bool from_back);
 
 static bool vertical_scrollable(lv_obj_t *obj) {
     if (!obj || !lv_obj_is_scrollable(obj) || lv_obj_get_child_count(obj) == 0)
@@ -95,6 +128,132 @@ static ps_scroll_snapshot capture_active_scroll(void) {
     return snap;
 }
 
+static int32_t default_subtab(int32_t screen) {
+    return screen == PS_SCREEN_ID_system ? (int32_t)PS_SYS_COUNT : 0;
+}
+
+int32_t ps_ui_screen_subtab(int32_t screen) {
+    if (screen < 0 || screen >= PS_SCREEN_ID_COUNT)
+        return 0;
+    if (!s_tabs[screen].subtab_valid)
+        return default_subtab(screen);
+    return s_tabs[screen].subtab;
+}
+
+void ps_ui_set_screen_subtab(int32_t screen, int32_t subtab) {
+    if (screen < 0 || screen >= PS_SCREEN_ID_COUNT)
+        return;
+    s_tabs[screen].subtab = subtab;
+    s_tabs[screen].subtab_valid = true;
+}
+
+static void reset_scroll_memory(void) {
+    for (int32_t i = 0; i < PS_SCREEN_ID_COUNT; i++) {
+        memset(&s_tabs[i].scroll, 0, sizeof(s_tabs[i].scroll));
+        s_tabs[i].scroll_valid = false;
+    }
+    memset(&s_pending_scroll, 0, sizeof(s_pending_scroll));
+    s_pending_scroll_valid = false;
+    s_reset_scroll_on_refresh = false;
+}
+
+static void reset_retap_memory(void) {
+    memset(s_retap, 0, sizeof(s_retap));
+}
+
+static void store_scroll(int32_t screen, const ps_scroll_snapshot *snap) {
+    if (screen < 0 || screen >= PS_SCREEN_ID_COUNT || !snap)
+        return;
+    s_tabs[screen].scroll = *snap;
+    s_tabs[screen].scroll_valid = snap->count > 0;
+}
+
+void ps_ui_nav_reset(void) {
+    s_nav_depth = 0;
+    s_nav_keep_next = false;
+}
+
+void ps_ui_nav_push(int32_t from_screen, int32_t from_subtab) {
+    if (from_screen < 0 || from_screen >= PS_SCREEN_ID_COUNT)
+        return;
+    if (s_nav_depth >= PS_UI_NAV_DEPTH) {
+        memmove(&s_nav[0], &s_nav[1], sizeof(s_nav[0]) * (PS_UI_NAV_DEPTH - 1));
+        s_nav_depth = PS_UI_NAV_DEPTH - 1;
+    }
+    s_nav[s_nav_depth].from_screen = from_screen;
+    s_nav[s_nav_depth].from_subtab = from_subtab;
+    s_nav_depth++;
+    s_nav_keep_next = true;
+}
+
+void ps_ui_nav_push_current(void) {
+    const ps_ui_model *m = ps_ui_model_get();
+    int32_t screen = m ? m->active_screen : -1;
+    if (screen >= 0 && screen < PS_SCREEN_ID_COUNT)
+        ps_ui_nav_push(screen, ps_ui_screen_subtab(screen));
+}
+
+int32_t ps_ui_nav_depth(void) {
+    return s_nav_depth;
+}
+
+bool ps_ui_nav_back(void) {
+    ps_nav_frame frame;
+    if (s_nav_depth <= 0)
+        return false;
+    s_nav_depth--;
+    frame = s_nav[s_nav_depth];
+    s_nav_keep_next = false;
+    if (frame.from_screen < 0 || frame.from_screen >= ps_ui_screen_count())
+        return false;
+    ps_ui_set_screen_subtab(frame.from_screen, frame.from_subtab);
+    show_screen_internal(frame.from_screen, true);
+    return true;
+}
+
+void ps_ui_tab_root(int32_t screen) {
+    static const ps_ui_model k_empty_model;
+    if (screen < 0 || screen >= ps_ui_screen_count())
+        return;
+    ps_ui_set_screen_subtab(screen, default_subtab(screen));
+    if (screen == PS_SCREEN_ID_print)
+        ps_print_folders_sync(&k_empty_model);
+#if PS_TIER_ID >= 3
+    if (screen == PS_SCREEN_ID_spools)
+        ps_spools_filter_reset();
+#endif
+    memset(&s_tabs[screen].scroll, 0, sizeof(s_tabs[screen].scroll));
+    s_tabs[screen].scroll_valid = false;
+    s_pending_scroll_valid = false;
+    s_retap[screen].valid = false;
+    ps_ui_nav_reset();
+    if (s_model.active_screen != screen)
+        return;
+    s_reset_scroll_on_refresh = true;
+    show_screen_internal(screen, true);
+}
+
+bool ps_ui_subtab_pressed(int32_t screen, int32_t subtab) {
+    ps_retap_state *state;
+    int32_t current;
+    bool repeat;
+    if (screen < 0 || screen >= PS_SCREEN_ID_COUNT)
+        return false;
+    state = &s_retap[screen];
+    current = ps_ui_screen_subtab(screen);
+    repeat = subtab == current && state->valid && state->index == subtab &&
+             lv_tick_elaps(state->tick) <= PS_UI_RETAP_MS;
+    if (repeat) {
+        state->valid = false;
+        ps_ui_tab_root(screen);
+        return true;
+    }
+    state->index = subtab;
+    state->tick = lv_tick_get();
+    state->valid = true;
+    return false;
+}
+
 static void refresh_ui_styles(void) {
     lv_obj_report_style_change(NULL);
     lv_obj_t *screen = lv_screen_active();
@@ -106,6 +265,27 @@ static void refresh_ui_styles(void) {
         lv_obj_refresh_style(s_layer, LV_PART_ANY, LV_STYLE_PROP_ANY);
         lv_obj_invalidate(s_layer);
     }
+}
+
+static void apply_font_family(const ps_ui_model *m) {
+    bool mono = m && m->font == 2;
+    m3e_tokens_set_font_family(mono ? M3E_FONT_MONO : M3E_FONT_SANS);
+}
+
+static lv_obj_tree_walk_res_t font_remap_cb(lv_obj_t *obj, void *user) {
+    (void)user;
+    const lv_font_t *cur = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+    const lv_font_t *mapped = m3e_font_resolve(cur);
+    if (mapped != cur)
+        lv_obj_set_style_text_font(obj, mapped, 0);
+    return LV_OBJ_TREE_WALK_NEXT;
+}
+
+/* Safety net for any widget that bypassed ps_ui_text_font/m3e constructors. */
+static void apply_font_tree(void) {
+    if (!s_parent || m3e_tokens_font_family() == M3E_FONT_SANS)
+        return;
+    lv_obj_tree_walk(s_parent, font_remap_cb, NULL);
 }
 
 static void apply_motion(const ps_ui_model *m) {
@@ -240,6 +420,7 @@ static void rebuild(void) {
     update_status_banner();
     ps_usb_banner_attach();
     ps_overlays_update(&s_model);
+    apply_font_tree();
 }
 
 void ps_ui_set_layout_path(const char *path) {
@@ -262,7 +443,13 @@ void ps_ui_init(void) {
             m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
     }
     memset(&s_model, 0, sizeof(s_model));
+    memset(s_tabs, 0, sizeof(s_tabs));
+    ps_ui_nav_reset();
+    reset_scroll_memory();
+    reset_retap_memory();
     s_usb_prev = false;
+    s_font_dirty = false;
+    m3e_tokens_set_font_family(M3E_FONT_SANS);
     ps_layout_load(&s_layout, s_layout_path);
     s_ctx.layout = &s_layout;
     s_ctx.model = &s_model;
@@ -276,6 +463,8 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
         s_model.active_screen = PS_SCREEN_ID_system;
     ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    apply_font_family(&s_model);
+    s_font_dirty = false;
     apply_motion(&s_model);
     lv_obj_t *screen = lv_screen_active();
     if (parent) {
@@ -295,6 +484,9 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     refresh_ui_styles();
     ps_ui_apply();
     s_ctx.bp = resolve_breakpoint();
+    ps_ui_nav_reset();
+    reset_scroll_memory();
+    reset_retap_memory();
     s_reset_scroll_on_rebuild = true;
     rebuild();
     ps_overlays_update(&s_model);
@@ -358,8 +550,9 @@ void ps_ui_set_model(const ps_ui_model *model) {
     int32_t active = s_model.active_screen;
     bool theme_changed = model->theme != s_model.theme;
     bool seed_changed = model->seed != s_model.seed;
+    bool font_changed = model->font != s_model.font || s_font_dirty;
     bool dev_changed = model->dev_mode != s_model.dev_mode || model->dev_mode != s_built_dev_mode;
-    bool reflow = theme_changed || seed_changed || dev_changed ||
+    bool reflow = theme_changed || seed_changed || font_changed || dev_changed ||
                   model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
@@ -372,6 +565,10 @@ void ps_ui_set_model(const ps_ui_model *model) {
     if (theme_changed || seed_changed) {
         m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
         refresh_ui_styles();
+    }
+    if (font_changed) {
+        apply_font_family(&s_model);
+        s_font_dirty = false;
     }
     apply_motion(&s_model);
     ps_ui_apply();
@@ -394,19 +591,33 @@ void ps_ui_apply(void) {
     ps_home_graph_tick();
 }
 
-void ps_ui_show_screen(int32_t index) {
+static void show_screen_internal(int32_t index, bool from_back) {
     if (!s_parent || index < 0 || index >= ps_ui_screen_count())
         return;
     if (index == PS_SCREEN_ID_dev && !s_model.dev_mode)
         index = PS_SCREEN_ID_system;
     int32_t previous = s_model.active_screen;
+    bool same = index == previous;
+    if (!same && !from_back && !s_nav_keep_next)
+        ps_ui_nav_reset();
+    s_nav_keep_next = false;
     ps_scroll_snapshot saved;
     memset(&saved, 0, sizeof(saved));
     if (s_pending_scroll_valid) {
         saved = s_pending_scroll;
         s_pending_scroll_valid = false;
-    } else if (index == previous) {
-        saved = capture_active_scroll();
+        store_scroll(previous, &saved);
+    } else if (same) {
+        if (!s_reset_scroll_on_refresh) {
+            saved = capture_active_scroll();
+            store_scroll(previous, &saved);
+        }
+        s_reset_scroll_on_refresh = false;
+    } else {
+        ps_scroll_snapshot leaving = capture_active_scroll();
+        store_scroll(previous, &leaving);
+        if (index >= 0 && index < PS_SCREEN_ID_COUNT && s_tabs[index].scroll_valid)
+            saved = s_tabs[index].scroll;
     }
     s_model.active_screen = index;
     lv_subject_set_int(ps_subj_screen, index);
@@ -433,6 +644,11 @@ void ps_ui_show_screen(int32_t index) {
         int32_t scroll_index = 0;
         restore_scrolls(content, &saved, &scroll_index);
     }
+    apply_font_tree();
+}
+
+void ps_ui_show_screen(int32_t index) {
+    show_screen_internal(index, false);
 }
 
 void ps_ui_rebuild(void) {
@@ -445,7 +661,7 @@ void ps_ui_refresh_screen(void) {
      * banner and E-STOP stay alive, so tab/page switches cost one screen build
      * instead of a full tree teardown. */
     s_ctx.bp = resolve_breakpoint();
-    ps_ui_show_screen(s_model.active_screen);
+    show_screen_internal(s_model.active_screen, true);
 }
 
 void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user) {
@@ -551,7 +767,10 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
             value = 0;
         if (value > 4)
             value = 4;
-        s_model.font = value;
+        if (s_model.font != value) {
+            s_model.font = value;
+            s_font_dirty = true;
+        }
         break;
     case PS_UI_SETTING_MOTION_SPEED:
         if (value < 50)
@@ -670,6 +889,36 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
         if (value > 5000)
             value = 5000;
         s_model.touch_lock_hold_ms = value;
+        break;
+    case PS_UI_SETTING_ACTIVE_SHEET:
+        if (value < 0)
+            value = 0;
+        if (value > 3)
+            value = 3;
+        s_model.active_sheet = value;
+        break;
+    case PS_UI_SETTING_SHEET_OFFSET_0:
+    case PS_UI_SETTING_SHEET_OFFSET_1:
+    case PS_UI_SETTING_SHEET_OFFSET_2:
+    case PS_UI_SETTING_SHEET_OFFSET_3: {
+        int32_t index = (int32_t)(kind - PS_UI_SETTING_SHEET_OFFSET_0);
+        if (value < -5000)
+            value = -5000;
+        if (value > 5000)
+            value = 5000;
+        s_model.sheet_offsets_milli[index] = value;
+        break;
+    }
+    case PS_UI_SETTING_MPC_FAN_BREAKPOINTS:
+        if (value < 0)
+            value = 0;
+        if (value > 7)
+            value = 7;
+        s_model.mpc_fan_breakpoints = value;
+        break;
+    case PS_UI_SETTING_MPC_AMBIENT_SENSOR:
+        value = value ? 1 : 0;
+        s_model.mpc_ambient_sensor = value != 0;
         break;
     case PS_UI_SETTING_FAULT_ATTENTION:
         if (value < 0)

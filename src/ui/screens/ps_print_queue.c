@@ -120,7 +120,10 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *wrap = ps_ui_col(parent);
+    lv_obj_t *wrap;
+    if (!ps_ui_queue_available(ctx->model))
+        return ps_print_history_page(parent, ctx);
+    wrap = ps_ui_col(parent);
     lv_obj_set_width(wrap, LV_PCT(100));
     lv_obj_set_flex_grow(wrap, 1);
     lv_obj_t *queue = ps_print_queue_page(wrap, ctx);

@@ -35,8 +35,30 @@ grumpy_running() {
 stop_grumpy() {
     grumpy_running || return 0
     if [ -x "$GRUMPY_INIT" ]; then
-        "$GRUMPY_INIT" stop >/dev/null 2>&1 || return 1
+        "$GRUMPY_INIT" stop >/dev/null 2>&1 || true
     fi
+    i=0
+    while grumpy_running && [ "$i" -lt 20 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    grumpy_running || return 0
+    pid=$(cat /var/run/gui.pid 2>/dev/null)
+    [ -n "$pid" ] && kill -TERM "$pid" 2>/dev/null
+    i=0
+    while grumpy_running && [ "$i" -lt 10 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    grumpy_running || return 0
+    [ -n "$pid" ] && kill -KILL "$pid" 2>/dev/null
+    i=0
+    while grumpy_running && [ "$i" -lt 10 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    grumpy_running && return 1
+    return 0
 }
 
 restore_gui() {

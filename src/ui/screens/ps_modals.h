@@ -1,9 +1,9 @@
 /*
- * Purpose: Declares the eco modal set: temperature, preheat, light, fans, alerts, power.
+ * Purpose: Declares the modal set: temperature, preheat, light, fans, alerts, file actions.
  * Ownership: Modals create their own LVGL subtree under the given layer.
  * Threading: Single UI thread; all callbacks fire in the LVGL loop.
- * Lifetime: Modal objects self-delete on close; callbacks carry no heap state.
- * Related: ui/screens/ps_modals.c, libs/m3e/m3e_modal.h
+ * Lifetime: Modal objects self-delete on close; action state is freed with the dialog.
+ * Related: ui/screens/ps_modals.c, ps_modal_print.c, ps_modal_usb.c, libs/m3e/m3e_modal.h
  */
 #ifndef PS_MODALS_H
 #define PS_MODALS_H
@@ -35,7 +35,10 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx);
+/* Unified internal file action popup for the given name/path. */
 void ps_modal_print(lv_obj_t *parent, const char *filename);
+/* Tailored USB file action popup: Print, Copy to Internal, Cancel. */
+void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_name);
 void ps_toast(lv_obj_t *parent, const char *text);
 
 #endif /* PS_MODALS_H */

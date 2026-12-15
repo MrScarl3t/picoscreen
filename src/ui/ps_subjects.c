@@ -353,7 +353,7 @@ void ps_subjects_update(const ps_ui_model *m) {
     pub_int(ps_subj_link, m->link_state);
     pub_int(ps_subj_stale, m->link_stale ? 1 : 0);
     pub_str(ps_subj_link_text, link_text(m));
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     pending = (int32_t)ps_updates_pending(&m->updates);
 #else
     pending = (int32_t)m->update_pending;

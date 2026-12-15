@@ -4,6 +4,7 @@
 #include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mount.h>
 #include <unistd.h>
 
 #define PS_USB_MOUNTS_BUFFER 8192
@@ -171,4 +172,55 @@ bool ps_usb_mount_poll(ps_usb_mount *state) {
         state->mount[0] = '\0';
     }
     return changed;
+}
+
+static bool unmount_path_allowed(const char *path) {
+    static const char *const prefixes[] = {"/mnt/", "/media/", "/run/media/"};
+    size_t length;
+    size_t index;
+    bool matched = false;
+    if (path == NULL) {
+        return false;
+    }
+    length = strlen(path);
+    if (length == 0 || length >= PS_USB_MOUNT_PATH_MAX) {
+        return false;
+    }
+    for (index = 0; index < sizeof(prefixes) / sizeof(prefixes[0]); index++) {
+        size_t prefix_length = strlen(prefixes[index]);
+        if (length > prefix_length && strncmp(path, prefixes[index], prefix_length) == 0) {
+            matched = true;
+            break;
+        }
+    }
+    if (!matched || strstr(path, "..") != NULL) {
+        return false;
+    }
+    for (index = 0; index < length; index++) {
+        unsigned char character = (unsigned char)path[index];
+        if (character < 0x20u || character == 0x7fu) {
+            return false;
+        }
+    }
+    return true;
+}
+
+ps_err_t ps_usb_unmount(const char *mount_path) {
+    if (!unmount_path_allowed(mount_path)) {
+        return PS_ERR_INVALID;
+    }
+    if (umount2(mount_path, 0) == 0) {
+        return PS_OK;
+    }
+    switch (errno) {
+    case EINVAL:
+        return PS_ERR_INVALID;
+    case EBUSY:
+        return PS_ERR_BUSY;
+    case ENOENT:
+    case ENODEV:
+        return PS_ERR_INVALID;
+    default:
+        return PS_ERR_IO;
+    }
 }

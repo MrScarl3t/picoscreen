@@ -93,11 +93,28 @@ static const char *base_name(const char *path) {
     return slash == NULL ? path : slash + 1;
 }
 
+#define PS_THUMB_MAX_DIM 512
+
+typedef struct thumb_pick {
+    const char *path;
+    int64_t width;
+    int64_t height;
+} thumb_pick;
+
+static bool thumb_better(const thumb_pick *current, int64_t width, int64_t height, bool largest) {
+    if (current->path == NULL)
+        return true;
+    if (largest)
+        return width > current->width || (width == current->width && height > current->height);
+    return width < current->width || (width == current->width && height < current->height);
+}
+
 static void pick_thumbnail(yyjson_val *metadata, ps_file_entry *entry) {
     yyjson_val *thumbnails = yyjson_obj_get(metadata, "thumbnails");
+    thumb_pick best = {0};
+    thumb_pick fallback = {0};
+    const char *unknown = NULL;
     size_t index;
-    int64_t best_width = -1;
-    int64_t best_height = -1;
     if (!yyjson_is_arr(thumbnails)) {
         return;
     }
@@ -106,22 +123,41 @@ static void pick_thumbnail(yyjson_val *metadata, ps_file_entry *entry) {
         const char *path;
         int64_t width;
         int64_t height;
+        int64_t size;
         if (!yyjson_is_obj(thumb)) {
             continue;
         }
         path = text_value(thumb, "relative_path");
-        width = number_i64(thumb, "width", 0);
-        height = number_i64(thumb, "height", 0);
-        if (path == NULL || width <= 0 || height <= 0 || width > 512 || height > 512 ||
-            strlen(path) >= sizeof(entry->thumbnail) || !ps_file_path_safe(path)) {
+        if (path == NULL || strlen(path) >= PS_FILE_THUMB_MAX || !ps_file_path_safe(path)) {
             continue;
         }
-        if (width > best_width || (width == best_width && height > best_height)) {
-            best_width = width;
-            best_height = height;
-            copy_text(entry->thumbnail, sizeof(entry->thumbnail), path);
+        size = number_i64(thumb, "size", -1);
+        if (size > (int64_t)PS_FILES_THUMB_BYTES) {
+            continue;
+        }
+        width = number_i64(thumb, "width", 0);
+        height = number_i64(thumb, "height", 0);
+        if (width <= 0 || height <= 0) {
+            if (unknown == NULL)
+                unknown = path;
+        } else if (width <= PS_THUMB_MAX_DIM && height <= PS_THUMB_MAX_DIM) {
+            if (thumb_better(&best, width, height, true)) {
+                best.path = path;
+                best.width = width;
+                best.height = height;
+            }
+        } else if (thumb_better(&fallback, width, height, false)) {
+            fallback.path = path;
+            fallback.width = width;
+            fallback.height = height;
         }
     }
+    if (best.path != NULL)
+        copy_text(entry->thumbnail, sizeof(entry->thumbnail), best.path);
+    else if (fallback.path != NULL)
+        copy_text(entry->thumbnail, sizeof(entry->thumbnail), fallback.path);
+    else if (unknown != NULL)
+        copy_text(entry->thumbnail, sizeof(entry->thumbnail), unknown);
 }
 
 ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {

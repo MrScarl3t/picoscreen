@@ -178,6 +178,13 @@ static void model_apply_settings(ps_app *app) {
     app->model.maint_carbon_h = ps_setting_get_int(settings, PS_SET_MAINT_CARBON_H);
     app->model.maint_nozzle_h = ps_setting_get_int(settings, PS_SET_MAINT_NOZZLE_H);
     app->model.maint_lube_h = ps_setting_get_int(settings, PS_SET_MAINT_LUBE_H);
+    app->model.active_sheet = ps_setting_get_int(settings, PS_SET_ACTIVE_SHEET);
+    app->model.sheet_offsets_milli[0] = ps_setting_get_int(settings, PS_SET_SHEET_OFFSET_0);
+    app->model.sheet_offsets_milli[1] = ps_setting_get_int(settings, PS_SET_SHEET_OFFSET_1);
+    app->model.sheet_offsets_milli[2] = ps_setting_get_int(settings, PS_SET_SHEET_OFFSET_2);
+    app->model.sheet_offsets_milli[3] = ps_setting_get_int(settings, PS_SET_SHEET_OFFSET_3);
+    app->model.mpc_fan_breakpoints = ps_setting_get_int(settings, PS_SET_MPC_FAN_BREAKPOINTS);
+    app->model.mpc_ambient_sensor = ps_setting_get_bool(settings, PS_SET_MPC_AMBIENT_SENSOR);
 }
 
 static void model_apply_identity(ps_app *app) {
@@ -458,6 +465,16 @@ static bool config_reset(ps_app *app) {
     }
     ps_ui_set_model(&app->model);
     return true;
+}
+
+static void update_sheet_offset(ps_app *app, ps_setting_id id, uint8_t index, int32_t value) {
+    int32_t offset = clamp_i32(value, -5000, 5000);
+    if (ps_setting_set_int(&app->options.settings, id, offset) != PS_OK) {
+        return;
+    }
+    app->model.sheet_offsets_milli[index] = offset;
+    mark_config_dirty(app);
+    app->ui_refresh_pending = true;
 }
 
 static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) {
@@ -798,6 +815,50 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         app->ui_refresh_pending = true;
         break;
     }
+    case PS_UI_SETTING_ACTIVE_SHEET: {
+        int32_t sheet = clamp_i32(value, 0, 3);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_ACTIVE_SHEET, sheet) != PS_OK) {
+            return;
+        }
+        app->model.active_sheet = sheet;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_SHEET_OFFSET_0:
+        update_sheet_offset(app, PS_SET_SHEET_OFFSET_0, 0, value);
+        break;
+    case PS_UI_SETTING_SHEET_OFFSET_1:
+        update_sheet_offset(app, PS_SET_SHEET_OFFSET_1, 1, value);
+        break;
+    case PS_UI_SETTING_SHEET_OFFSET_2:
+        update_sheet_offset(app, PS_SET_SHEET_OFFSET_2, 2, value);
+        break;
+    case PS_UI_SETTING_SHEET_OFFSET_3:
+        update_sheet_offset(app, PS_SET_SHEET_OFFSET_3, 3, value);
+        break;
+    case PS_UI_SETTING_MPC_FAN_BREAKPOINTS: {
+        int32_t points = clamp_i32(value, 0, 7);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_MPC_FAN_BREAKPOINTS, points) !=
+            PS_OK) {
+            return;
+        }
+        app->model.mpc_fan_breakpoints = points;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_MPC_AMBIENT_SENSOR: {
+        bool enabled = value != 0;
+        if (ps_setting_set_bool(&app->options.settings, PS_SET_MPC_AMBIENT_SENSOR, enabled) !=
+            PS_OK) {
+            return;
+        }
+        app->model.mpc_ambient_sensor = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
     case PS_UI_SETTING_RETRY_DELAY: {
         int32_t seconds = clamp_i32(value, 1, 120);
         if (ps_setting_set_int(&app->options.settings, PS_SET_NETWORK_TIMEOUT, seconds) != PS_OK) {
@@ -879,6 +940,24 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
     default:
         break;
     }
+}
+
+static bool eject_usb(ps_app *app) {
+    if (!app->usb_mount.present || app->usb_mount.mount[0] == '\0') {
+        return false;
+    }
+    if (ps_usb_unmount(app->usb_mount.mount) != PS_OK) {
+        return false;
+    }
+    app->usb_mount.present = false;
+    app->usb_mount.inserted = false;
+    app->usb_mount.mount[0] = '\0';
+    app->model.usb_present = false;
+    app->model.usb_mount[0] = '\0';
+    app->model.usb_file_count = 0;
+    memset(app->model.usb_files, 0, sizeof(app->model.usb_files));
+    app->ui_refresh_pending = true;
+    return true;
 }
 
 static void action_requested(ps_ui_action action, int32_t arg, void *user) {
@@ -964,6 +1043,14 @@ static void action_requested(ps_ui_action action, int32_t arg, void *user) {
         app->ui_refresh_pending = true;
         break;
     }
+    case PS_UI_ACTION_EJECT_USB:
+        if (eject_usb(app)) {
+            ps_ui_set_model(&app->model);
+            ps_ui_events_record("USB ejected", "Storage can be safely removed");
+        } else {
+            ps_ui_toast_show("USB could not be ejected.", 2500, true);
+        }
+        break;
     default:
         break;
     }
@@ -1054,11 +1141,12 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 #if PS_TIER_ID >= 3
     app->spools.job.fd = -1;
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     app->updates.job.fd = -1;
 #endif
     app->console_job.fd = -1;
     app->kinematics_job.fd = -1;
+    app->calibration_job.fd = -1;
     app->options = *options;
     app->bench = options->bench_seconds > 0;
     s_stop_requested = 0;
@@ -1132,7 +1220,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
 #if PS_TIER_ID >= 3
     ps_app_spools_init(&app->spools, options, !app->bench);
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     ps_app_updates_init(&app->updates, options, !app->bench);
 #endif
     ps_diag_init(&app->diag);
@@ -1173,11 +1261,12 @@ cleanup:
 #if PS_TIER_ID >= 3
     ps_app_spools_close(&app->spools);
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     ps_app_updates_close(&app->updates);
 #endif
     ps_http_async_abort(&app->console_job);
     ps_http_async_abort(&app->kinematics_job);
+    ps_http_async_abort(&app->calibration_job);
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
     }

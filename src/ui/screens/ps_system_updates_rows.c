@@ -1,0 +1,93 @@
+/*
+ * Purpose: Renders compact Fluidd-style update rows for available and current components.
+ * Ownership: Appends widgets to the caller's list body; owns no state or heap.
+ * Threading: Single UI thread only; Update taps submit typed intents inline.
+ * Lifetime: Widgets are LVGL-owned; callbacks re-read the current UI model by index.
+ * Related: ps_system_updates.h, ps_system_updates.c, ui/ps_ui_intent.h
+ */
+#include "ui/screens/ps_system_updates.h"
+
+#include <stdio.h>
+
+#include "m3e/m3e_button.h"
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages_int.h"
+
+static lv_obj_t *list_row(lv_obj_t *parent) {
+    lv_obj_t *row = ps_sys_tile(parent, M3E_ROLE_SURFACE_LOW);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row, m3e_space(1), 0, m3e_space(1));
+    ps_ui_min_height(row, 40);
+    return row;
+}
+
+static lv_obj_t *row_info(lv_obj_t *row, const char *name, const char *detail) {
+    lv_obj_t *info = ps_ui_col(row);
+    lv_obj_set_flex_grow(info, 1);
+    ps_ui_pad(info, 0, 0, 0);
+    lv_obj_t *title = ps_ui_label(info, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_fit(title);
+    lv_obj_t *sub = ps_ui_caption(info, detail, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_text_font(sub, &lv_font_montserrat_10);
+    ps_ui_fit(sub);
+    return info;
+}
+
+static void update_pressed(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!model || index < 0 || index >= model->updates.count) {
+        return;
+    }
+    const ps_update_component *component = &model->updates.components[index];
+    if (component->state == PS_UPDATE_UP_TO_DATE || component->name[0] == '\0') {
+        return;
+    }
+    (void)ps_ui_intent_submit(ps_intent_update_component(component->name));
+}
+
+void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
+                                     const ps_update_component *component) {
+    char version[112];
+    const char *current;
+    const char *remote;
+    if (!parent || !component) {
+        return;
+    }
+    current = component->current[0] ? component->current : "installed";
+    remote = component->remote[0] ? component->remote : "unknown";
+    if (component->state == PS_UPDATE_AVAILABLE) {
+        snprintf(version, sizeof(version), "%s -> %s", current, remote);
+    } else {
+        snprintf(version, sizeof(version), "%s -> %s • %s", current, remote,
+                 ps_update_state_name(component->state));
+    }
+    lv_obj_t *row = list_row(parent);
+    (void)row_info(row, component->name, version);
+    lv_obj_t *button = m3e_button_create(row, "Update", M3E_BUTTON_TONAL);
+    lv_obj_set_size(button, 76, 34);
+    ps_ui_dense(button);
+    ps_ui_button_fit(button);
+    lv_obj_set_ext_click_area(button, 8);
+    lv_obj_add_event_cb(button, update_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)index);
+}
+
+void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component *component) {
+    lv_obj_t *row;
+    lv_obj_t *chip;
+    const char *installed;
+    if (!parent || !component) {
+        return;
+    }
+    installed = component->current[0] ? component->current : "installed";
+    row = list_row(parent);
+    (void)row_info(row, component->name, installed);
+    chip = ps_ui_chip(row, "Up to date", M3E_ROLE_SUCCESS, M3E_ROLE_ON_SUCCESS);
+    ps_ui_text_font(chip, &lv_font_montserrat_10);
+}

@@ -20,7 +20,8 @@ const char *ps_print_folder_current(void);
 bool ps_print_folder_direct(const ps_ui_file *file);
 /* Renders tappable Root / sub / ... crumbs into a horizontally scrollable row. */
 void ps_print_folder_breadcrumbs(lv_obj_t *parent);
-/* Renders direct child folder cards matching query; returns the number rendered. */
-uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query);
+/* Renders direct child folder tiles/rows matching query and density; returns count. */
+uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
+                              int density);
 
 #endif /* PS_PRINT_FOLDERS_H */

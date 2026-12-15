@@ -1,8 +1,8 @@
 /*
- * Purpose: Implements the tier-gated RGB565 thumbnail cache with LRU eviction.
+ * Purpose: Implements the tier-gated RGB565A8 thumbnail cache with LRU eviction.
  * Ownership: All slots and decoder scratch live inside caller-owned storage.
  * Threading: Single-owner; no heap or global mutable state.
- * Lifetime: Slots persist for the cache lifetime; views alias slot pixels.
+ * Lifetime: Slots persist for the cache lifetime; views alias slot buffers.
  * Related: core/ps_thumb_cache.h, core/ps_png_decode.c.
  */
 #include "core/ps_thumb_cache.h"
@@ -44,13 +44,13 @@ size_t ps_thumb_cache_used_bytes(const ps_thumb_cache *cache) {
 #endif
 }
 
-ps_err_t ps_thumb_decode_rgb565(ps_thumb_cache *cache, const uint8_t *png, size_t length,
-                                uint16_t *pixels, uint16_t width, uint16_t height) {
+ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,
+                                  uint8_t *pixels, uint16_t width, uint16_t height) {
 #if PS_THUMB_SLOTS > 0
     if (cache == NULL) {
         return PS_ERR_INVALID;
     }
-    return ps_png_decode_rgb565(png, length, pixels, width, height, &cache->scratch);
+    return ps_png_decode_rgb565a8(png, length, pixels, width, height, &cache->scratch);
 #else
     (void)cache;
     (void)png;
@@ -65,7 +65,7 @@ ps_err_t ps_thumb_decode_rgb565(ps_thumb_cache *cache, const uint8_t *png, size_
 ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const uint8_t *png,
                                 size_t length) {
 #if PS_THUMB_SLOTS > 0
-    uint16_t pixels[PS_THUMB_TILE * PS_THUMB_TILE];
+    uint8_t pixels[PS_THUMB_TILE_BYTES];
     size_t index;
     size_t target = PS_THUMB_SLOTS;
     uint64_t oldest = UINT64_MAX;
@@ -79,7 +79,7 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
         return PS_ERR_INVALID;
     }
     error =
-        ps_png_decode_rgb565(png, length, pixels, PS_THUMB_TILE, PS_THUMB_TILE, &cache->scratch);
+        ps_png_decode_rgb565a8(png, length, pixels, PS_THUMB_TILE, PS_THUMB_TILE, &cache->scratch);
     if (error != PS_OK) {
         return error;
     }
@@ -107,7 +107,7 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
         cache->slots[target].used = true;
         cache->used_slots++;
     }
-    memcpy(cache->slots[target].pixels, pixels, sizeof(pixels));
+    memcpy(cache->slots[target].pixels.bytes, pixels, PS_THUMB_TILE_BYTES);
     memcpy(cache->slots[target].key, key, key_length + 1);
     cache->slots[target].age = ++cache->clock;
     return PS_OK;
@@ -132,7 +132,8 @@ bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *v
             slot->age = ++cache->clock;
             view->width = PS_THUMB_TILE;
             view->height = PS_THUMB_TILE;
-            view->pixels = slot->pixels;
+            view->data = slot->pixels.bytes;
+            view->data_size = PS_THUMB_TILE_BYTES;
             return true;
         }
     }

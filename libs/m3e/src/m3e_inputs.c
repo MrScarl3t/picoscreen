@@ -26,6 +26,7 @@ lv_obj_t *m3e_slider_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t 
     lv_obj_t *slider = lv_slider_create(parent);
     lv_obj_set_width(slider, LV_PCT(100));
     lv_obj_set_height(slider, 24);
+    lv_obj_set_ext_click_area(slider, 8);
     lv_obj_set_style_pad_all(slider, 0, 0);
     lv_obj_add_style(slider, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
     lv_obj_add_style(slider, m3e_bg_style(M3E_ROLE_PRIMARY), LV_PART_INDICATOR);
@@ -79,6 +80,7 @@ static step_ctx_t *add_step_button(lv_obj_t *row, stepper_state_t *st, const cha
     lv_obj_t *btn = m3e_button_create(row, text, M3E_BUTTON_TONAL);
     lv_obj_set_size(btn, 48, 48);
     lv_obj_set_style_min_width(btn, 48, 0);
+    lv_obj_set_ext_click_area(btn, 8);
     step_ctx_t *ctx = lv_malloc(sizeof(*ctx));
     if (ctx) {
         ctx->st = st;
@@ -185,7 +187,8 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
     lv_obj_t *chip = lv_button_create(bar);
     lv_obj_set_scrollable(chip, false);
     lv_obj_set_checkable(chip, true);
-    lv_obj_set_style_min_height(chip, 26, 0);
+    lv_obj_set_style_min_height(chip, 32, 0);
+    lv_obj_set_ext_click_area(chip, 8);
     lv_obj_set_style_min_width(chip, 0, 0);
     lv_obj_set_style_pad_hor(chip, m3e_space(3), 0);
     lv_obj_set_style_pad_ver(chip, 2, 0);
@@ -222,7 +225,7 @@ lv_obj_t *m3e_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea) {
     lv_obj_add_style(kb, m3e_fg_style(M3E_ROLE_ON_SURFACE), LV_PART_ITEMS);
     lv_obj_add_style(kb, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER),
                      LV_PART_ITEMS | LV_STATE_PRESSED);
-    lv_obj_set_style_text_font(kb, &lv_font_montserrat_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(kb, m3e_font_resolve(&lv_font_montserrat_14), LV_PART_ITEMS);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
     if (textarea)
         lv_keyboard_set_textarea(kb, textarea);

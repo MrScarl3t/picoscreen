@@ -1,11 +1,11 @@
 /*
- * Purpose: Decodes strict 8-bit PNG thumbnails (gray/RGB/alpha) into RGB565.
+ * Purpose: Parses PNG chunks and decodes strict 8-bit thumbnails into RGB565A8.
  * Ownership: Caller owns input, output, and reusable scratch storage.
  * Threading: One scratch per thread; no mutable globals in the decoder.
  * Lifetime: No heap; row, inflate, and compressed buffers live in scratch.
- * Related: core/ps_png_decode.h, core/ps_inflate.h, core/ps_thumb_cache.c.
+ * Related: core/ps_png_decode_internal.h, core/ps_png_pixels.c, core/ps_png_decode.h.
  */
-#include "core/ps_png_decode.h"
+#include "core/ps_png_decode_internal.h"
 
 #include <string.h>
 
@@ -29,134 +29,15 @@ static uint32_t crc32_bytes(uint32_t crc, const uint8_t *data, size_t length) {
     return ~crc;
 }
 
-static uint8_t paeth(uint8_t left, uint8_t up, uint8_t upper_left) {
-    int p = (int)left + (int)up - (int)upper_left;
-    int pa = p > (int)left ? p - (int)left : (int)left - p;
-    int pb = p > (int)up ? p - (int)up : (int)up - p;
-    int pc = p > (int)upper_left ? p - (int)upper_left : (int)upper_left - p;
-    if (pa <= pb && pa <= pc) {
-        return left;
-    }
-    return pb <= pc ? up : upper_left;
-}
-
-static uint16_t to_rgb565(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha) {
-    uint16_t r = (uint16_t)(((uint32_t)red * alpha / 255u) >> 3);
-    uint16_t g = (uint16_t)(((uint32_t)green * alpha / 255u) >> 2);
-    uint16_t b = (uint16_t)(((uint32_t)blue * alpha / 255u) >> 3);
-    return (uint16_t)((r << 11) | (g << 5) | b);
-}
-
-typedef struct png_sink {
-    ps_png_scratch *scratch;
-    uint16_t *pixels;
-    uint16_t width;
-    uint16_t height;
-    uint16_t source_width;
-    uint16_t source_height;
-    uint8_t channels;
-    size_t stride;
-    size_t fill;
-    size_t row;
-    bool ok;
-} png_sink;
-
-static void finish_row(png_sink *sink) {
-    uint8_t *current = sink->scratch->rows[sink->row & 1u];
-    uint8_t *previous = sink->scratch->rows[(sink->row - 1u) & 1u];
-    uint8_t filter = current[0];
-    uint8_t *pixels = current + 1;
-    size_t index;
-    size_t x;
-    size_t y;
-    size_t y_end;
-    if (sink->row == 0) {
-        memset(previous, 0, sink->stride + 1);
-    }
-    for (index = 0; index < sink->stride; index++) {
-        uint8_t left = index >= sink->channels ? pixels[index - sink->channels] : 0;
-        uint8_t up = previous[index + 1];
-        uint8_t upper_left = index >= sink->channels ? previous[index + 1 - sink->channels] : 0;
-        if (filter == 1) {
-            pixels[index] = (uint8_t)(pixels[index] + left);
-        } else if (filter == 2) {
-            pixels[index] = (uint8_t)(pixels[index] + up);
-        } else if (filter == 3) {
-            pixels[index] = (uint8_t)(pixels[index] + ((unsigned)left + up) / 2u);
-        } else if (filter == 4) {
-            pixels[index] = (uint8_t)(pixels[index] + paeth(left, up, upper_left));
-        } else if (filter != 0) {
-            sink->ok = false;
-            return;
-        }
-    }
-    y = sink->row * (size_t)sink->height / sink->source_height;
-    y_end = (sink->row + 1u) * (size_t)sink->height / sink->source_height;
-    if (y_end <= y) {
-        y_end = y + 1;
-    }
-    if (y_end > sink->height) {
-        y_end = sink->height;
-    }
-    for (; y < y_end; y++) {
-        for (x = 0; x < sink->width; x++) {
-            size_t source_x = x * (size_t)sink->source_width / sink->width;
-            const uint8_t *pixel = pixels + source_x * sink->channels;
-            uint8_t red;
-            uint8_t green;
-            uint8_t blue;
-            uint8_t alpha = 255;
-            if (sink->channels == 1 || sink->channels == 2) {
-                red = green = blue = pixel[0];
-                if (sink->channels == 2) {
-                    alpha = pixel[1];
-                }
-            } else {
-                red = pixel[0];
-                green = pixel[1];
-                blue = pixel[2];
-                if (sink->channels == 4) {
-                    alpha = pixel[3];
-                }
-            }
-            sink->pixels[y * sink->width + x] = to_rgb565(red, green, blue, alpha);
-        }
-    }
-}
-
-static bool row_sink(void *context, const uint8_t *data, size_t length) {
-    png_sink *sink = (png_sink *)context;
-    size_t index;
-    size_t need = sink->stride + 1;
-    if (sink == NULL || !sink->ok || sink->row >= sink->source_height ||
-        length > need - sink->fill) {
-        if (sink != NULL) {
-            sink->ok = false;
-        }
-        return false;
-    }
-    for (index = 0; index < length; index++) {
-        sink->scratch->rows[sink->row & 1u][sink->fill++] = data[index];
-        if (sink->fill == need) {
-            finish_row(sink);
-            if (!sink->ok) {
-                return false;
-            }
-            sink->fill = 0;
-            sink->row++;
-        }
-    }
-    return true;
-}
-
-ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixels, uint16_t width,
-                              uint16_t height, ps_png_scratch *scratch) {
+ps_err_t ps_png_decode_rgb565a8(const uint8_t *png, size_t length, uint8_t *pixels, uint16_t width,
+                                uint16_t height, ps_png_scratch *scratch) {
     static const uint8_t SIGNATURE[8] = {137, 80, 78, 71, 13, 10, 26, 10};
-    png_sink sink;
+    ps_png_sink sink;
     size_t position = 8;
     size_t compressed_length = 0;
     uint16_t source_width = 0;
     uint16_t source_height = 0;
+    uint8_t color_type = 0;
     uint8_t channels = 0;
     bool seen_header = false;
     bool seen_data = false;
@@ -167,7 +48,10 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
         memcmp(png, SIGNATURE, sizeof(SIGNATURE)) != 0) {
         return PS_ERR_INVALID;
     }
-    memset(pixels, 0, (size_t)width * height * sizeof(*pixels));
+    memset(pixels, 0, (size_t)width * height * 3u);
+    scratch->palette_entries = 0;
+    scratch->trns_length = 0;
+    scratch->seen_plte = false;
     while (position + 12 <= length) {
         uint32_t chunk_length = read_u32(png + position);
         const uint8_t *type = png + position + 4;
@@ -184,7 +68,6 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
             return PS_ERR_PROTOCOL;
         }
         if (memcmp(type, "IHDR", 4) == 0) {
-            unsigned color_type;
             if (seen_header || chunk_length != 13) {
                 return PS_ERR_PROTOCOL;
             }
@@ -196,7 +79,7 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
                 source_width == 0 || source_height == 0) {
                 return PS_ERR_TOO_LARGE;
             }
-            if (color_type == 0) {
+            if (color_type == 0 || color_type == 3) {
                 channels = 1;
             } else if (color_type == 2) {
                 channels = 3;
@@ -208,8 +91,31 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
                 return PS_ERR_UNSUPPORTED;
             }
             seen_header = true;
+        } else if (memcmp(type, "PLTE", 4) == 0) {
+            if (!seen_header || seen_data || scratch->seen_plte || chunk_length == 0 ||
+                chunk_length > sizeof(scratch->palette) || (chunk_length % 3u) != 0) {
+                return PS_ERR_PROTOCOL;
+            }
+            memcpy(scratch->palette, data, chunk_length);
+            scratch->palette_entries = (uint16_t)(chunk_length / 3u);
+            scratch->seen_plte = true;
+        } else if (memcmp(type, "tRNS", 4) == 0) {
+            if (!seen_header || seen_data) {
+                return PS_ERR_PROTOCOL;
+            }
+            if ((color_type == 0 && chunk_length != 2) || (color_type == 2 && chunk_length != 6) ||
+                (color_type == 3 && (!scratch->seen_plte || chunk_length == 0 ||
+                                     chunk_length > scratch->palette_entries)) ||
+                (color_type != 0 && color_type != 2 && color_type != 3)) {
+                return PS_ERR_PROTOCOL;
+            }
+            memcpy(scratch->trns, data, chunk_length);
+            scratch->trns_length = (uint16_t)chunk_length;
         } else if (memcmp(type, "IDAT", 4) == 0) {
             if (!seen_header || data_closed) {
+                return PS_ERR_PROTOCOL;
+            }
+            if (color_type == 3 && (!scratch->seen_plte || scratch->palette_entries == 0)) {
                 return PS_ERR_PROTOCOL;
             }
             if (compressed_length + chunk_length > PS_PNG_COMPRESSED_MAX) {
@@ -231,9 +137,10 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
                 data_closed = true;
             }
         }
-        position += (size_t)chunk_length + 12;
+        position += (size_t)chunk_length + 12u;
     }
-    if (!seen_header || !seen_data || !seen_end || channels == 0) {
+    if (!seen_header || !seen_data || !seen_end || channels == 0 ||
+        (color_type == 3 && (!scratch->seen_plte || scratch->palette_entries == 0))) {
         return PS_ERR_PROTOCOL;
     }
     memset(&sink, 0, sizeof(sink));
@@ -243,14 +150,17 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
     sink.height = height;
     sink.source_width = source_width;
     sink.source_height = source_height;
+    sink.color_type = color_type;
     sink.channels = channels;
     sink.stride = (size_t)source_width * channels;
+    sink.acc_row = -1;
     sink.ok = true;
     {
         size_t output_length = 0;
         ps_err_t error = ps_inflate_zlib(scratch->compressed, compressed_length, &scratch->inflate,
-                                         row_sink, &sink, &output_length);
-        if (error != PS_OK || !sink.ok || output_length != (sink.stride + 1) * source_height) {
+                                         ps_png_row_sink, &sink, &output_length);
+        if (error != PS_OK || !sink.ok || sink.acc_row != -1 ||
+            output_length != (sink.stride + 1u) * source_height) {
             return PS_ERR_PROTOCOL;
         }
     }
@@ -259,8 +169,8 @@ ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixel
 
 #else
 
-ps_err_t ps_png_decode_rgb565(const uint8_t *png, size_t length, uint16_t *pixels, uint16_t width,
-                              uint16_t height, ps_png_scratch *scratch) {
+ps_err_t ps_png_decode_rgb565a8(const uint8_t *png, size_t length, uint8_t *pixels, uint16_t width,
+                                uint16_t height, ps_png_scratch *scratch) {
     (void)png;
     (void)length;
     (void)pixels;

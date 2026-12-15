@@ -1,5 +1,5 @@
 /*
- * Purpose: Discovers Linux touch devices and maps raw axes into rotated UI space.
+ * Purpose: Discovers touch devices, queues transitions, and maps axes into UI space.
  * Ownership: The caller owns ps_evdev; the module owns its fd.
  * Threading: Single-owner; read is non-blocking and poll-driven.
  * Lifetime: fd closes in ps_evdev_close; no allocation after open.
@@ -16,6 +16,7 @@
 
 #define PS_EVDEV_PATH_MAX 64
 #define PS_EVDEV_SLOTS 10
+#define PS_EVDEV_QUEUE_MAX 16
 
 typedef struct ps_touch_cal {
     int32_t min_x;
@@ -50,6 +51,13 @@ typedef struct ps_evdev {
     bool resync;
     int32_t x;
     int32_t y;
+    int32_t stable_x;
+    int32_t stable_y;
+    bool have_stable;
+    ps_touch_event queue[PS_EVDEV_QUEUE_MAX];
+    uint8_t queue_head;
+    uint8_t queue_tail;
+    uint8_t queue_count;
 } ps_evdev;
 
 /* Finds a touch event device reporting ABS or MT axes; NULL when absent. */
@@ -65,7 +73,7 @@ ps_err_t ps_evdev_set_calibration(ps_evdev *dev, const ps_touch_cal *cal);
 /* Scales and rotates one raw sample into clamped logical coordinates. */
 void ps_touch_transform(int32_t raw_x, int32_t raw_y, const ps_touch_cal *cal, int32_t rotation,
                         int32_t width, int32_t height, int32_t *out_x, int32_t *out_y);
-/* Reads pending events; 1 = state updated, 0 = none, -1 = device error. */
+/* Reads the next queued event; 1 = event, 0 = none, -1 = device error. */
 int ps_evdev_read(ps_evdev *dev, ps_touch_event *event);
 void ps_evdev_close(ps_evdev *dev);
 

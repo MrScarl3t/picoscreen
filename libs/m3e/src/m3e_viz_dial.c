@@ -87,7 +87,7 @@ lv_obj_t *m3e_temp_dial_create(lv_obj_t *parent, int32_t min, int32_t max) {
     }
 
     lv_obj_t *value = m3e_label_create(arc, "0", M3E_TEXT_HEADLINE, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_style_text_font(value, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_font(value, m3e_font_resolve(&lv_font_montserrat_28), 0);
     lv_obj_align(value, LV_ALIGN_CENTER, 0, -6);
     lv_obj_t *unit = m3e_label_create(arc, "°C", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_align(unit, LV_ALIGN_CENTER, 0, 18);

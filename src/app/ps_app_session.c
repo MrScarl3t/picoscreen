@@ -64,11 +64,15 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     }
     ps_http_async_abort(&app->console_job);
     ps_http_async_abort(&app->kinematics_job);
+    ps_http_async_abort(&app->calibration_job);
     app->console_seeded = false;
     app->console_retry_ms = 0;
     app->kinematics_seeded = false;
     app->kinematics_path = 0;
     app->kinematics_retry_ms = 0;
+    app->calibration_seeded = false;
+    app->calibration_path = 0;
+    app->calibration_retry_ms = 0;
     app->sequence = UINT64_MAX;
     app->link_seen = PS_LINK_DISCONNECTED;
     app->stale_seen = false;

@@ -90,20 +90,32 @@ static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
     ps_ui_text_center(sub);
 }
 
-/* 48 px preview box: real slicer thumbnail, or an isometric cube fallback. */
-static lv_obj_t *preview_add(lv_obj_t *parent, const ps_ui_model *m, int32_t size) {
+/* Transparent frameless preview: real thumbnail, or an isometric cube fallback.
+ * Grown containers fill the upper card area and center the largest square. */
+static lv_obj_t *preview_add(lv_obj_t *parent, const ps_ui_model *m, int32_t size, bool grow) {
     const char *key = thumb_key(m);
     lv_obj_t *box = ps_ui_col(parent);
-    lv_obj_set_size(box, size, size);
+    if (grow) {
+        lv_obj_set_width(box, LV_PCT(100));
+        lv_obj_set_height(box, 0);
+        lv_obj_set_flex_grow(box, 1);
+    } else {
+        lv_obj_set_size(box, size, size);
+    }
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_SM);
+    ps_ui_transparent(box);
     if (key[0] != '\0')
-        (void)ps_ui_thumb(box, key, size - 4);
+        (void)ps_ui_thumb(box, key, size);
     else
-        (void)ps_ui_cube(box, size - 14);
+        (void)ps_ui_cube(box, size);
     return box;
+}
+
+/* 532x300/480x320 cards leave ~82 px above text; larger cards leave ~144 px. */
+static int32_t preview_size(const ps_ui_ctx *ctx) {
+    bool compact =
+        ps_breakpoint_compact(ctx->bp) || lv_display_get_vertical_resolution(NULL) <= 360;
+    return compact ? 80 : 140;
 }
 
 static void files_pressed(lv_event_t *e) {
@@ -163,7 +175,7 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(card.card, 3, 1, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)preview_add(card.body, ctx->model, 48);
+    (void)preview_add(card.body, ctx->model, preview_size(ctx), true);
     name_meta(card.body, ctx->model);
     action_row(card.footer, ctx->model);
     return card.card;
@@ -178,7 +190,7 @@ lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(card.body, 0, 0, 4);
-    (void)preview_add(card.body, ctx->model, 44);
+    (void)preview_add(card.body, ctx->model, 44, false);
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);

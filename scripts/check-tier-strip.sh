@@ -59,12 +59,6 @@ diag_core='ps_core.dir/src/core/ps_diag.c.o'
 if ((tier <= 2)); then
     check_group absent spools "$spools_core" "$spools_net" "$spools_ui" "$spools_app"
     check_group absent updates "$updates_core" "$updates_net" '' "$updates_app"
-elif ((tier == 3)); then
-    check_group present spools "$spools_core" "$spools_net" "$spools_ui" "$spools_app"
-    check_group absent updates "$updates_core" "$updates_net" '' "$updates_app"
-elif ((tier == 4)); then
-    check_group present spools "$spools_core" "$spools_net" "$spools_ui" "$spools_app"
-    check_group present updates "$updates_core" "$updates_net" '' "$updates_app"
 else
     check_group present spools "$spools_core" "$spools_net" "$spools_ui" "$spools_app"
     check_group present updates "$updates_core" "$updates_net" '' "$updates_app"

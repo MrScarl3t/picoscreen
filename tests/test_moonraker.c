@@ -11,6 +11,7 @@
 #include "net/ps_json.h"
 #include "net/ps_moonraker.h"
 #include "net/ps_session_internal.h"
+#include "net/ps_session_merge.h"
 #include "ps_test_util.h"
 
 static bool read_json(const char *name, char *buffer, size_t capacity, size_t *length) {
@@ -577,6 +578,158 @@ static void test_m19_chamber(void) {
     PS_CHECK(ps_intent_validate(&intent, &context, &gate) == PS_ERR_UNSUPPORTED);
 }
 
+static void test_configfile_calibration(void) {
+    static const char CONFIG[] =
+        "{\"result\":{\"status\":{\"configfile\":{\"settings\":{"
+        "\"bed_mesh\":{\"mesh_min\":[10.0,10.0],\"mesh_max\":[246.0,246.0],"
+        "\"probe_count\":[7,7],\"algorithm\":\"bicubic\"},"
+        "\"input_shaper\":{\"shaper_type_x\":\"mzv\",\"shaper_freq_x\":54.6,"
+        "\"shaper_type_y\":\"mzv\",\"shaper_freq_y\":47.0},"
+        "\"load_cell_probe\":{\"z_offset\":0.0},"
+        "\"extruder\":{\"control\":\"mpc\",\"pressure_advance\":0.04,"
+        "\"nozzle_diameter\":0.4,\"max_temp\":335.0},"
+        "\"heater_bed\":{\"control\":\"pid\",\"pid_kp\":18.742,\"pid_ki\":0.289,"
+        "\"pid_kd\":304.317,\"max_temp\":125.0}},"
+        "\"config\":{},\"warnings\":[],\"save_config_pending\":false}}}}";
+    static const char PARTIAL[] =
+        "{\"result\":{\"status\":{\"configfile\":{\"warnings\":[\"w\"]}}}}";
+    static const char CONFIG_FALLBACK[] =
+        "{\"result\":{\"status\":{\"configfile\":{\"config\":{"
+        "\"bed_mesh\":{\"mesh_min\":[5,6],\"mesh_max\":[205,206],"
+        "\"probe_count\":[5,5],\"algorithm\":\"lagrange\"},"
+        "\"probe\":{\"z_offset\":0.125},"
+        "\"input_shaper\":{\"shaper_type_x\":\"ei\",\"shaper_freq_x\":40.0,"
+        "\"shaper_type_y\":\"mzv\",\"shaper_freq_y\":45.0},"
+        "\"extruder\":{\"control\":\"pid\"},"
+        "\"heater_bed\":{\"control\":\"pid\"}}}}}}";
+    static const char EMPTY[] =
+        "{\"result\":{\"status\":{\"configfile\":{\"settings\":{},\"config\":{}}}}}";
+    static const char MALFORMED[] =
+        "{\"result\":{\"status\":{\"configfile\":{\"settings\":{"
+        "\"bed_mesh\":{\"mesh_min\":[1],\"mesh_max\":\"bad\",\"probe_count\":[0,999],"
+        "\"algorithm\":\"too_long_algorithm_name\"},"
+        "\"input_shaper\":{\"shaper_type_x\":\"\",\"shaper_freq_x\":-1,\"shaper_freq_y\":0},"
+        "\"load_cell_probe\":{\"z_offset\":\"bad\"},"
+        "\"extruder\":{\"control\":123,\"pressure_advance\":-5},"
+        "\"heater_bed\":{\"control\":\"pid\",\"pid_kp\":\"bad\"}}}}}}";
+    ps_session session;
+    const ps_calibration *cal;
+    ps_session_init(&session);
+    PS_CHECK(merge_status_json(&session, CONFIG, strlen(CONFIG), 100));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL);
+    if (!cal) {
+        return;
+    }
+    PS_CHECK(cal->seen);
+    PS_CHECK(cal->bed_mesh_present);
+    PS_CHECK(cal->mesh_min_valid && cal->mesh_max_valid && cal->mesh_count_valid);
+    PS_CHECK(fabsf(cal->mesh_min_x - 10.0f) < 0.001f);
+    PS_CHECK(fabsf(cal->mesh_max_y - 246.0f) < 0.001f);
+    PS_CHECK(cal->probe_count_x == 7 && cal->probe_count_y == 7);
+    PS_CHECK(strcmp(cal->mesh_algorithm, "bicubic") == 0);
+    PS_CHECK(cal->input_shaper_present && cal->shaper_x_valid && cal->shaper_y_valid);
+    PS_CHECK(strcmp(cal->shaper_type_x, "mzv") == 0);
+    PS_CHECK(fabsf(cal->shaper_freq_x - 54.6f) < 0.001f);
+    PS_CHECK(fabsf(cal->shaper_freq_y - 47.0f) < 0.001f);
+    PS_CHECK(cal->probe_present && cal->probe_z_valid);
+    PS_CHECK(strcmp(cal->probe_section, "load_cell_probe") == 0);
+    PS_CHECK(fabsf(cal->probe_z_offset) < 0.0001f);
+    PS_CHECK(cal->extruder_present);
+    PS_CHECK(strcmp(cal->extruder_control, "mpc") == 0);
+    PS_CHECK(cal->extruder_pa_valid && fabsf(cal->extruder_pa - 0.04f) < 0.001f);
+    PS_CHECK(cal->extruder_nozzle_valid && fabsf(cal->extruder_nozzle - 0.4f) < 0.001f);
+    PS_CHECK(cal->extruder_max_temp_valid && fabsf(cal->extruder_max_temp - 335.0f) < 0.1f);
+    PS_CHECK(cal->bed_present && strcmp(cal->bed_control, "pid") == 0);
+    PS_CHECK(cal->bed_pid_valid);
+    PS_CHECK(fabsf(cal->pid_kp - 18.742f) < 0.001f);
+    PS_CHECK(fabsf(cal->pid_ki - 0.289f) < 0.001f);
+    PS_CHECK(fabsf(cal->pid_kd - 304.317f) < 0.01f);
+    PS_CHECK(cal->bed_max_temp_valid && fabsf(cal->bed_max_temp - 125.0f) < 0.1f);
+
+    /* A partial status update without config/settings must keep parsed values. */
+    PS_CHECK(merge_status_json(&session, PARTIAL, strlen(PARTIAL), 200));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL && cal->bed_mesh_present && cal->shaper_x_valid);
+
+    /* Config fallback and probe section preference. */
+    PS_CHECK(merge_status_json(&session, CONFIG_FALLBACK, strlen(CONFIG_FALLBACK), 300));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL && cal->bed_mesh_present);
+    PS_CHECK(fabsf(cal->mesh_min_x - 5.0f) < 0.001f);
+    PS_CHECK(strcmp(cal->mesh_algorithm, "lagrange") == 0);
+    PS_CHECK(cal->probe_present && cal->probe_z_valid);
+    PS_CHECK(strcmp(cal->probe_section, "probe") == 0);
+    PS_CHECK(fabsf(cal->probe_z_offset - 0.125f) < 0.0001f);
+    PS_CHECK(cal->shaper_x_valid && strcmp(cal->shaper_type_x, "ei") == 0);
+    PS_CHECK(strcmp(cal->extruder_control, "pid") == 0);
+    PS_CHECK(!cal->bed_pid_valid);
+
+    /* Missing sections clear calibration flags. */
+    PS_CHECK(merge_status_json(&session, EMPTY, strlen(EMPTY), 400));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL && cal->seen);
+    PS_CHECK(!cal->bed_mesh_present && !cal->input_shaper_present && !cal->probe_present);
+    PS_CHECK(!cal->extruder_present && !cal->bed_present);
+
+    /* Malformed fields are rejected without trusting partial values. */
+    PS_CHECK(merge_status_json(&session, MALFORMED, strlen(MALFORMED), 500));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL && cal->seen && cal->bed_mesh_present);
+    PS_CHECK(!cal->mesh_min_valid && !cal->mesh_max_valid && !cal->mesh_count_valid);
+    PS_CHECK(cal->mesh_algorithm[0] != '\0');
+    PS_CHECK(!cal->shaper_x_valid && !cal->shaper_y_valid);
+    PS_CHECK(!cal->probe_z_valid);
+    PS_CHECK(cal->extruder_present && cal->extruder_control[0] == '\0');
+    PS_CHECK(!cal->extruder_pa_valid);
+    PS_CHECK(cal->bed_present && !cal->bed_pid_valid);
+}
+
+static void test_raw_calibration_cfg(void) {
+    static const char MACHINE[] = "[extruder]\nnozzle_diameter: 0.4\nmax_temp: 335\n"
+                                  "pressure_advance: 0.04\ncontrol: pid\n"
+                                  "[input_shaper]\ndamping_ratio_x: 0.06\n"
+                                  "[heater_bed]\nmax_temp: 125\ncontrol: pid\n"
+                                  "pid_Kp: 46.504839\npid_Ki: 1.453276\npid_Kd: 372.038710\n"
+                                  "[bed_mesh]\nmesh_min: 10,10\nmesh_max: 246,246\n"
+                                  "probe_count: 9,9\nalgorithm: bicubic\n"
+                                  "[load_cell_probe]\nz_offset: 0.0\n";
+    static const char BASE[] = "[extruder]\ncontrol: mpc\n";
+    static const char PROBE[] = "[load_cell_probe]\nlift_speed: 20.0\n"
+                                "[bed_mesh]\nprobe_count: 7,7\n";
+    static const char SAVED[] = "#*# [input_shaper]\n#*# shaper_type_x = mzv\n"
+                                "#*# shaper_freq_x = 54.6\n#*# shaper_type_y = mzv\n"
+                                "#*# shaper_freq_y = 47.0\n#*# [heater_bed]\n"
+                                "#*# pid_kp = 18.742\n#*# pid_ki = 0.289\n#*# pid_kd = 304.317\n";
+    ps_session session;
+    const ps_calibration *cal;
+    ps_session_init(&session);
+    ps_session_calibration_reset_cfg(&session);
+    ps_session_apply_calibration_cfg(&session, MACHINE, strlen(MACHINE));
+    ps_session_apply_calibration_cfg(&session, BASE, strlen(BASE));
+    ps_session_apply_calibration_cfg(&session, PROBE, strlen(PROBE));
+    ps_session_apply_calibration_cfg(&session, SAVED, strlen(SAVED));
+    cal = ps_session_calibration_get(&session);
+    PS_CHECK(cal != NULL);
+    if (!cal) {
+        return;
+    }
+    PS_CHECK(cal->seen && cal->bed_mesh_present && cal->mesh_min_valid && cal->mesh_max_valid);
+    PS_CHECK(cal->mesh_count_valid && cal->probe_count_x == 7 && cal->probe_count_y == 7);
+    PS_CHECK(fabsf(cal->mesh_max_x - 246.0f) < 0.001f);
+    PS_CHECK(cal->input_shaper_present && cal->shaper_x_valid && cal->shaper_y_valid);
+    PS_CHECK(strcmp(cal->shaper_type_x, "mzv") == 0 && fabsf(cal->shaper_freq_x - 54.6f) < 0.001f);
+    PS_CHECK(strcmp(cal->shaper_type_y, "mzv") == 0 && fabsf(cal->shaper_freq_y - 47.0f) < 0.001f);
+    PS_CHECK(cal->probe_present && cal->probe_z_valid &&
+             strcmp(cal->probe_section, "load_cell_probe") == 0);
+    PS_CHECK(cal->extruder_present && strcmp(cal->extruder_control, "mpc") == 0);
+    PS_CHECK(cal->extruder_max_temp_valid && fabsf(cal->extruder_max_temp - 335.0f) < 0.1f);
+    PS_CHECK(cal->bed_present && cal->bed_pid_valid && cal->bed_max_temp_valid);
+    PS_CHECK(fabsf(cal->pid_kp - 18.742f) < 0.001f && fabsf(cal->pid_ki - 0.289f) < 0.001f);
+    PS_CHECK(fabsf(cal->pid_kd - 304.317f) < 0.01f && fabsf(cal->bed_max_temp - 125.0f) < 0.1f);
+    PS_CHECK((session.capabilities.flags & PS_CAP_MPC) != 0);
+}
+
 static void test_legacy_query_includes_bed_mesh(void) {
     char request[1024];
     PS_CHECK(capture_snapshot_request(true, request, sizeof(request)));
@@ -602,5 +755,7 @@ int main(void) {
     test_legacy_query_includes_bed_mesh();
     test_m19_capabilities();
     test_m19_chamber();
+    test_configfile_calibration();
+    test_raw_calibration_cfg();
     return ps_test_report("moonraker");
 }

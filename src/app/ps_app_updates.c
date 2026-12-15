@@ -3,7 +3,7 @@
  * Ownership: Owns the async job, response buffer, and parsed result models.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the fd.
- * Related: app/ps_app_updates.h, net/ps_updates_net.h, ui/ps_system.c.
+ * Related: app/ps_app_updates.h, net/ps_updates_net.h, ui/screens/ps_system_updates.c.
  */
 #include "app/ps_app_updates.h"
 
@@ -98,7 +98,18 @@ static void start_stage(ps_app_updates *updates, int64_t now) {
 bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
                          ps_update_status *out_updates, ps_power_devices *out_power) {
     bool changed = false;
-    if (updates == NULL || out_updates == NULL || out_power == NULL || !updates->enabled) {
+    if (updates == NULL || out_updates == NULL || out_power == NULL) {
+        return false;
+    }
+    if (ps_updates_take_refresh_request() && updates->enabled) {
+        if (ps_http_async_active(&updates->job)) {
+            ps_http_async_abort(&updates->job);
+        }
+        updates->busy = false;
+        updates->stage = 0;
+        updates->next_ms = 0;
+    }
+    if (!updates->enabled) {
         return false;
     }
     if (ps_http_async_active(&updates->job)) {

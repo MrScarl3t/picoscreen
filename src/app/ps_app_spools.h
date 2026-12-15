@@ -1,6 +1,6 @@
 /*
- * Purpose: Drives the Spoolman status fetch over the shared poll loop.
- * Ownership: Owns one async HTTP job, its response, and a parsed spool model.
+ * Purpose: Drives Spoolman status and proxy spool-list fetches over the shared poll loop.
+ * Ownership: Owns one async HTTP job, its response, and parsed status/spool models.
  * Threading: Single-threaded; all calls happen on the runtime thread.
  * Lifetime: Fixed-size fields; close() aborts any in-flight socket.
  * Related: net/ps_spools_net.h, core/ps_spools.h, ui/ps_spools.c.
@@ -22,10 +22,13 @@ typedef struct ps_app_spools {
     ps_http_response response;
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
+    ps_spools status;
     ps_spools spools;
     int64_t next_ms;
+    uint8_t stage;
     bool busy;
     bool enabled;
+    bool have_status;
 } ps_app_spools;
 
 /* Parses the Moonraker URL; `allow` false disables all fetching (bench). */

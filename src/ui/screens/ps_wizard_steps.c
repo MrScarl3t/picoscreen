@@ -264,6 +264,7 @@ static void build_finish(lv_obj_t *body) {
     lv_obj_t *line = ps_ui_label(summary, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(line, LV_PCT(100));
     lv_label_set_long_mode(line, LV_LABEL_LONG_WRAP);
+    ps_wizard_build_finish_details(summary);
 }
 
 void ps_wizard_build_step(lv_obj_t *body, int32_t step) {

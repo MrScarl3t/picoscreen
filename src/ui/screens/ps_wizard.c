@@ -15,6 +15,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_wizard_int.h"
 
 #define WIZARD_TIMER_MS 950
@@ -140,26 +141,16 @@ static void build_scanner(lv_obj_t *bottom) {
     scanner_update();
 }
 
-static void build_dots(lv_obj_t *parent) {
-    lv_obj_t *dots = ps_ui_row(parent);
-    ps_ui_pad(dots, 0, 0, m3e_space(1));
-    for (int32_t i = 1; i <= 5; i++) {
-        if (i == s_step) {
-            lv_obj_t *active = ps_ui_flat_box(dots, 8, M3E_ROLE_PRIMARY, false);
-            lv_obj_set_width(active, 28);
-        } else {
-            (void)ps_ui_dot(dots, i < s_step ? M3E_ROLE_SUCCESS : M3E_ROLE_OUTLINE_VARIANT, 10);
-        }
-    }
-}
-
 static void step_async(void *arg) {
     intptr_t delta = (intptr_t)arg;
     if (!s_root)
         return;
     if (delta > 0 && s_step >= 5) {
         ps_ui_notify_setting(PS_UI_SETTING_FIRST_RUN_COMPLETE, 1);
+        bool guide = ps_wizard_guide_enabled();
         ps_wizard_close();
+        if (guide)
+            ps_guide_tour_open(ps_ui_layer());
         ps_ui_toast_show("PicoScreen Setup Complete!", 3000, false);
         return;
     }
@@ -186,12 +177,7 @@ static void build_children(void) {
     lv_obj_set_width(top, LV_PCT(100));
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    build_dots(top);
-    char step_text[32];
-    snprintf(step_text, sizeof(step_text), "Step %d of 5", (int)s_step);
-    lv_obj_t *step_label =
-        ps_ui_label(top, step_text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(step_label, &lv_font_montserrat_12);
+    ps_wizard_build_header(top, s_step);
 
     lv_obj_t *body = ps_ui_col(s_root);
     lv_obj_set_width(body, LV_PCT(100));
@@ -220,6 +206,12 @@ static void build_children(void) {
     else
         lv_obj_add_event_cb(prev, prev_pressed, LV_EVENT_CLICKED, NULL);
 
+    if (s_step == 5) {
+        lv_obj_t *guide = ps_wizard_build_guide_toggle(nav);
+        if (guide)
+            lv_obj_set_flex_grow(guide, 1);
+    }
+
     const char *next_text = s_step == 5 ? LV_SYMBOL_OK " Finish & Save" : "Next " LV_SYMBOL_RIGHT;
     lv_obj_t *next = m3e_button_create(nav, next_text, M3E_BUTTON_FILLED);
     lv_obj_set_width(next, LV_SIZE_CONTENT);
@@ -235,6 +227,7 @@ static void reset_state(void) {
     s_timer = NULL;
     s_step = 1;
     s_stage = 0;
+    ps_wizard_guide_reset();
 }
 
 static void wizard_deleted(lv_event_t *e) {

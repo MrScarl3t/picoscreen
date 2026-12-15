@@ -9,6 +9,7 @@
 #define PS_SESSION_INTERNAL_H
 
 #include "net/ps_session.h"
+#include "net/ps_session_merge.h"
 
 #include "yyjson.h"
 
@@ -24,5 +25,7 @@ bool ps_session_update_staleness(ps_session *session, int64_t now);
 void ps_session_cmd_step(ps_session *session, int64_t now);
 void ps_session_cmd_fail(ps_session *session);
 bool ps_session_cmd_handle_result(ps_session *session, uint32_t id, yyjson_val *root);
+/* Exposes the session calibration sidecar for raw printer.cfg parsing. */
+ps_calibration *ps_session_calibration_edit(ps_session *session);
 
 #endif /* PS_SESSION_INTERNAL_H */

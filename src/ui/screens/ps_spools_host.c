@@ -1,20 +1,18 @@
 /*
- * Purpose: Implements bounded host-local spool slot drafts initialized from lanes/spools.
+ * Purpose: Implements bounded spool slots initialized from lanes/spools with sort and online.
  * Ownership: Module owns static slot storage; callers borrow read-only pointers.
  * Thread/reentrancy: Single UI thread only; pure local mutation, no I/O or heap.
  * Allocation/lifetime: Static fixed array; resync/reinit replaces values deterministically.
  * Related: ps_spools_host.h, ui/screens/ps_spools.c, ui/screens/ps_spools_editor.c
  */
 #include "ui/screens/ps_spools_host.h"
-
 #include <stdio.h>
 #include <string.h>
-
 static ps_spool_host_slot s_slots[PS_SPOOLS_HOST_MAX];
 static uint8_t s_count;
 static uint32_t s_signature;
 static bool s_initialized;
-
+static ps_spools_sort_mode s_sort_mode = PS_SPOOLS_SORT_ID;
 static uint32_t hash_u32(uint32_t hash, uint32_t value) {
     for (uint8_t i = 0; i < 4; i++) {
         hash ^= (value >> (i * 8)) & 255u;
@@ -22,7 +20,6 @@ static uint32_t hash_u32(uint32_t hash, uint32_t value) {
     }
     return hash;
 }
-
 static uint32_t hash_str(uint32_t hash, const char *text) {
     if (!text)
         return hash_u32(hash, 0);
@@ -32,16 +29,15 @@ static uint32_t hash_str(uint32_t hash, const char *text) {
     }
     return hash_u32(hash, 0);
 }
-
 static uint32_t hash_float(uint32_t hash, float value) {
     uint32_t bits = 0;
     memcpy(&bits, &value, sizeof(bits));
     return hash_u32(hash, bits);
 }
-
 static uint32_t source_signature(const ps_spools *spools, uint8_t toolheads, bool inventory) {
     uint32_t hash = 2166136261u;
     hash = hash_u32(hash, toolheads);
+    hash = hash_u32(hash, inventory ? (uint32_t)s_sort_mode : 0u);
     if (!spools)
         return hash_u32(hash, 0);
     bool use_spools = spools->spool_count > 0 && (inventory || spools->lane_count == 0);
@@ -72,7 +68,6 @@ static uint32_t source_signature(const ps_spools *spools, uint8_t toolheads, boo
     }
     return hash;
 }
-
 static bool pct_of(float value, uint8_t *out) {
     if (value < 0.0f || value > 100.0f)
         return false;
@@ -84,7 +79,6 @@ static bool pct_of(float value, uint8_t *out) {
     *out = (uint8_t)rounded;
     return true;
 }
-
 static void copy_text(char *dst, size_t cap, const char *src) {
     if (!dst || cap == 0)
         return;
@@ -96,7 +90,6 @@ static void copy_text(char *dst, size_t cap, const char *src) {
     memcpy(dst, src, n);
     dst[n] = '\0';
 }
-
 static ps_spool_host_slot *new_slot(const char *label, uint8_t tool) {
     if (s_count >= PS_SPOOLS_HOST_MAX)
         return NULL;
@@ -109,11 +102,9 @@ static ps_spool_host_slot *new_slot(const char *label, uint8_t tool) {
     s_count++;
     return slot;
 }
-
 static void label_for(char *buf, size_t cap, uint32_t slot_no, uint8_t tool) {
     snprintf(buf, cap, "S%u (T%u)", (unsigned)slot_no, (unsigned)tool);
 }
-
 static void init_from_lanes(const ps_spools *spools) {
     for (uint8_t i = 0; i < spools->lane_count && s_count < PS_SPOOLS_HOST_MAX; i++) {
         const ps_tool_lane *lane = &spools->lanes[i];
@@ -133,10 +124,48 @@ static void init_from_lanes(const ps_spools *spools) {
                   lane->material[0] ? lane->material : (slot->present ? "Loaded" : ""));
     }
 }
-
+static float remaining_score(const ps_spool *s) {
+    return s->remaining_pct >= 0.0f ? s->remaining_pct : s->remaining_g;
+}
+static bool spool_less(const ps_spool *a, const ps_spool *b) {
+    switch (s_sort_mode) {
+    case PS_SPOOLS_SORT_REMAINING:
+        if (remaining_score(a) != remaining_score(b))
+            return remaining_score(a) > remaining_score(b);
+        return a->id < b->id;
+    case PS_SPOOLS_SORT_MATERIAL: {
+        int cmp = strcmp(a->material, b->material);
+        return cmp != 0 ? cmp < 0 : a->id < b->id;
+    }
+    case PS_SPOOLS_SORT_COLOR:
+        if (a->color_rgb != b->color_rgb)
+            return a->color_rgb < b->color_rgb;
+        return a->id < b->id;
+    case PS_SPOOLS_SORT_ID:
+    default:
+        return a->id < b->id;
+    }
+}
+static uint8_t spool_order(const ps_spools *spools, const ps_spool *out[PS_SPOOL_MAX]) {
+    uint8_t count = spools->spool_count;
+    if (count > PS_SPOOL_MAX)
+        count = PS_SPOOL_MAX;
+    for (uint8_t i = 0; i < count; i++) {
+        const ps_spool *item = &spools->spools[i];
+        uint8_t j = i;
+        while (j > 0 && spool_less(item, out[j - 1])) {
+            out[j] = out[j - 1];
+            j--;
+        }
+        out[j] = item;
+    }
+    return count;
+}
 static void init_from_spools(const ps_spools *spools, uint8_t toolheads) {
-    for (uint8_t i = 0; i < spools->spool_count && s_count < PS_SPOOLS_HOST_MAX; i++) {
-        const ps_spool *s = &spools->spools[i];
+    const ps_spool *ordered[PS_SPOOL_MAX];
+    uint8_t count = spool_order(spools, ordered);
+    for (uint8_t i = 0; i < count && s_count < PS_SPOOLS_HOST_MAX; i++) {
+        const ps_spool *s = ordered[i];
         uint8_t tool = toolheads ? (uint8_t)(i % toolheads) : 0;
         char label[16];
         label_for(label, sizeof(label), (uint32_t)i + 1u, tool);
@@ -148,11 +177,14 @@ static void init_from_spools(const ps_spools *spools, uint8_t toolheads) {
         slot->rgb = s->color_rgb;
         slot->source_spool_id = s->id;
         slot->grams = s->remaining_g;
+        if (s->remaining_g > 0.0f && s->remaining_pct > 0.0f)
+            slot->total_g = s->remaining_g * 100.0f / s->remaining_pct;
+        else if (s->remaining_g > 0.0f)
+            slot->total_g = s->remaining_g;
         slot->has_pct = pct_of(s->remaining_pct, &slot->pct);
         copy_text(slot->material, sizeof(slot->material), s->material[0] ? s->material : "Loaded");
     }
 }
-
 static void init_empty(uint8_t toolheads) {
     uint8_t tools = toolheads ? toolheads : 1;
     for (uint8_t i = 0; i < tools && s_count < PS_SPOOLS_HOST_MAX; i++) {
@@ -161,14 +193,26 @@ static void init_empty(uint8_t toolheads) {
         (void)new_slot(label, i);
     }
 }
-
 void ps_spools_host_reset(void) {
     memset(s_slots, 0, sizeof(s_slots));
     s_count = 0;
     s_signature = 0;
     s_initialized = false;
+    s_sort_mode = PS_SPOOLS_SORT_ID;
 }
-
+void ps_spools_host_set_sort(ps_spools_sort_mode mode) {
+    if ((uint32_t)mode < (uint32_t)PS_SPOOLS_SORT_COUNT)
+        s_sort_mode = mode;
+}
+ps_spools_sort_mode ps_spools_host_sort(void) {
+    return s_sort_mode;
+}
+bool ps_spools_host_connected(const ps_spools *spools) {
+    return spools && spools->enabled && spools->available;
+}
+bool ps_spools_host_online(const ps_spools *spools) {
+    return ps_spools_host_connected(spools) && spools->spool_count > 0;
+}
 void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool inventory) {
     uint32_t signature = source_signature(spools, toolheads, inventory);
     if (s_initialized && signature == s_signature && s_count > 0)
@@ -181,6 +225,8 @@ void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool invent
         init_empty(toolheads);
         return;
     }
+    if (inventory && spools->spool_count == 0)
+        return;
     bool use_spools = spools->spool_count > 0 && (inventory || spools->lane_count == 0);
     if (use_spools)
         init_from_spools(spools, toolheads);
@@ -189,16 +235,14 @@ void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool invent
     else
         init_empty(toolheads);
 }
-
 uint8_t ps_spools_host_count(void) {
     return s_count;
 }
-
 const ps_spool_host_slot *ps_spools_host_at(uint8_t index) {
     return index < s_count ? &s_slots[index] : NULL;
 }
-
-bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint8_t group) {
+bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint8_t group,
+                         float remaining_g) {
     if (index >= s_count)
         return false;
     ps_spool_host_slot *slot = &s_slots[index];
@@ -209,13 +253,22 @@ bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint
         copy_text(slot->material, sizeof(slot->material), material);
     else if (!slot->material[0])
         copy_text(slot->material, sizeof(slot->material), "PLA");
+    if (remaining_g >= 0.0f) {
+        if (slot->total_g <= 0.0f && slot->grams > 0.0f && slot->has_pct && slot->pct > 0)
+            slot->total_g = slot->grams * 100.0f / (float)slot->pct;
+        if (slot->total_g <= 0.0f)
+            slot->total_g = 1000.0f;
+        slot->grams = remaining_g;
+        float pct = slot->total_g > 0.0f ? remaining_g * 100.0f / slot->total_g : 0.0f;
+        slot->pct = (uint8_t)(pct >= 100.0f ? 100.0f : (pct <= 0.0f ? 0.0f : pct + 0.5f));
+        slot->has_pct = true;
+    }
     if (!slot->has_pct) {
         slot->pct = 100;
         slot->has_pct = true;
     }
     return true;
 }
-
 const char *ps_spools_host_group_label(uint8_t group) {
     switch (group) {
     case PS_SPOOL_GROUP_A:

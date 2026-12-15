@@ -20,7 +20,6 @@
 #include "ui/screens/ps_print_screens.h"
 #include "ui/screens/ps_print_usb.h"
 
-static int s_tab;
 static int s_density = PS_PRINT_DENSITY_2X2;
 static ps_file_sort s_sort = PS_FILE_SORT_NEWEST;
 static char s_query[48];
@@ -28,9 +27,14 @@ static lv_obj_t *s_search_modal;
 
 int ps_print_tab(void) {
     const ps_ui_model *m = ps_ui_model_get();
-    if (s_tab == PS_PRINT_TAB_USB && !(m && m->usb_present))
-        s_tab = PS_PRINT_TAB_FILES;
-    return s_tab;
+    int tab = (int)ps_ui_screen_subtab(PS_SCREEN_ID_print);
+    if (tab < PS_PRINT_TAB_FILES || tab > PS_PRINT_TAB_USB)
+        tab = PS_PRINT_TAB_FILES;
+    if (tab == PS_PRINT_TAB_USB && !(m && m->usb_present)) {
+        tab = PS_PRINT_TAB_FILES;
+        ps_ui_set_screen_subtab(PS_SCREEN_ID_print, tab);
+    }
+    return tab;
 }
 
 void ps_print_show_tab(int32_t tab) {
@@ -39,12 +43,17 @@ void ps_print_show_tab(int32_t tab) {
         tab = PS_PRINT_TAB_FILES;
     if (tab == PS_PRINT_TAB_USB && !(m && m->usb_present))
         tab = PS_PRINT_TAB_FILES;
-    s_tab = (int)tab;
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_print, tab);
     if (m && m->active_screen == PS_SCREEN_ID_print)
         ps_ui_refresh_screen();
 }
 
 int ps_print_density(void) {
+    const ps_ui_model *m = ps_ui_model_get();
+    if (m && m->file_count <= 1)
+        return PS_PRINT_DENSITY_LIST;
+    if (m && m->file_count <= 4 && s_density == PS_PRINT_DENSITY_4X2)
+        return PS_PRINT_DENSITY_2X2;
     return s_density;
 }
 
@@ -129,8 +138,10 @@ static void search_pressed(lv_event_t *e) {
 }
 
 static void tab_pressed(lv_event_t *e) {
-    s_tab = (int)(intptr_t)lv_event_get_user_data(e);
-    ps_ui_refresh_screen();
+    int32_t tab = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (ps_ui_subtab_pressed(PS_SCREEN_ID_print, tab))
+        return;
+    ps_print_show_tab(tab);
 }
 
 /* Content-sized pill bar that never wraps; the row owns layout instead. */
@@ -147,7 +158,8 @@ static lv_obj_t *pill_bar(lv_obj_t *parent, const char *const *labels, uint32_t 
 }
 
 static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
-    const char *labels[] = {"Files", "Queue & History", "USB"};
+    const char *labels[] = {"Files", ps_ui_queue_available(m) ? "Queue & History" : "History",
+                            "USB"};
     uint32_t count = (m && m->usb_present) ? 3u : 2u;
     uint32_t active = (uint32_t)ps_print_tab();
     if (active >= count)
@@ -163,7 +175,7 @@ static void tune_button(lv_obj_t *button, int32_t width) {
     lv_obj_set_ext_click_area(button, 4);
 }
 
-static void file_controls(lv_obj_t *parent, bool compact) {
+static void file_controls(lv_obj_t *parent, bool compact, const ps_ui_model *m) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, m3e_space(1));
@@ -176,17 +188,30 @@ static void file_controls(lv_obj_t *parent, bool compact) {
     tune_button(sort, compact ? 104 : 132);
     lv_obj_add_event_cb(sort, sort_pressed, LV_EVENT_CLICKED, NULL);
 
-    const char *density[] = {"List", "2x2", "4x2"};
-    lv_obj_t *seg = pill_bar(row, density, 3, (uint32_t)s_density, view_pressed);
-    if (seg)
-        lv_obj_set_height(seg, 30);
+    uint8_t file_count = m ? m->file_count : 0;
+    if (file_count > 1) {
+        const char *density[] = {"List", "2x2", "4x2"};
+        uint32_t choices = file_count > 4 ? 3u : 2u;
+        uint32_t active = (uint32_t)ps_print_density();
+        lv_obj_t *seg = pill_bar(row, density, choices, active, view_pressed);
+        if (seg)
+            lv_obj_set_height(seg, 30);
+    }
 
     lv_obj_t *search = m3e_button_create(row, s_query[0] ? s_query : "Search", M3E_BUTTON_STANDARD);
     lv_obj_set_flex_grow(search, 1);
+    lv_obj_set_width(search, 0);
     lv_obj_set_height(search, 30);
     ps_ui_button_fit(search);
     lv_obj_set_ext_click_area(search, 4);
     lv_obj_add_event_cb(search, search_pressed, LV_EVENT_CLICKED, NULL);
+    if (s_query[0] != '\0') {
+        lv_obj_t *clear = m3e_button_create(row, LV_SYMBOL_CLOSE, M3E_BUTTON_TONAL);
+        ps_ui_compact_button(clear, 30);
+        lv_obj_set_size(clear, 32, 30);
+        lv_obj_set_ext_click_area(clear, 6);
+        lv_obj_add_event_cb(clear, search_clear, LV_EVENT_CLICKED, NULL);
+    }
 }
 
 static void start_next_pressed(lv_event_t *e) {
@@ -204,11 +229,13 @@ static void queue_actions(lv_obj_t *parent, const ps_ui_ctx *ctx, bool compact) 
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, m3e_space(1));
-    lv_obj_t *start = m3e_button_create(row, "Start Next", M3E_BUTTON_TONAL);
-    tune_button(start, compact ? 96 : 140);
-    lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
-    if (!ps_ui_queue_available(m) || m->queue_count == 0)
-        lv_obj_add_state(start, LV_STATE_DISABLED);
+    if (ps_ui_queue_available(m)) {
+        lv_obj_t *start = m3e_button_create(row, "Start Next", M3E_BUTTON_TONAL);
+        tune_button(start, compact ? 96 : 140);
+        lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
+        if (m->queue_count == 0)
+            lv_obj_add_state(start, LV_STATE_DISABLED);
+    }
     lv_obj_t *stats = m3e_button_create(row, compact ? "Stats" : "Statistics", M3E_BUTTON_OUTLINED);
     tune_button(stats, compact ? 68 : 104);
     lv_obj_add_event_cb(stats, stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
@@ -219,7 +246,7 @@ static void header_controls(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     if (tab == PS_PRINT_TAB_QUEUE)
         queue_actions(row, ctx, compact);
     else if (tab == PS_PRINT_TAB_FILES)
-        file_controls(row, compact);
+        file_controls(row, compact, ctx->model);
 }
 
 lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {

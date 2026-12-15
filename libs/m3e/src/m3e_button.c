@@ -108,7 +108,7 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     variant_style_t st = variant_style(variant);
     bool compact = m3e_tokens_compact();
     bool estop = variant == M3E_BUTTON_ESTOP;
-    int32_t min_h = estop ? (compact ? 44 : 48) : (compact ? 30 : 44);
+    int32_t min_h = estop ? (compact ? 44 : 48) : (compact ? 32 : 44);
 
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_set_scrollable(btn, false);
@@ -119,16 +119,15 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     lv_obj_set_style_pad_ver(btn, compact ? 4 : 8, 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    if (compact && !estop)
-        lv_obj_set_ext_click_area(btn, 7); /* keep a 44 px touch target */
+    lv_obj_set_ext_click_area(btn, compact ? 8 : 6); /* >= 48 px compact touch target */
     apply_variant(btn, &st);
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
 
     lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_LABEL, st.fg);
     if (compact || st.emphasis)
-        lv_obj_set_style_text_font(text, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16,
-                                   0);
+        lv_obj_set_style_text_font(
+            text, m3e_font_resolve(compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16), 0);
     lv_obj_center(text);
     if (!st.danger) {
         lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);

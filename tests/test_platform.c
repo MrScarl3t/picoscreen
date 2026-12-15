@@ -685,6 +685,176 @@ static void test_evdev_multi_sample(void) {
     dev.fd = -1;
 }
 
+static void test_evdev_fast_tap_fifo(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[8];
+    size_t count = 0;
+    int32_t want_x;
+    int32_t want_y;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 1000);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 1200);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+
+    ps_touch_transform(1000, 1200, &dev.cal, 0, 800, 480, &want_x, &want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == want_x && event.y == want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed && event.x == want_x && event.y == want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+    ps_evdev_close(&dev);
+    close(fds[1]);
+}
+
+static void test_evdev_press_move_release_deadzone(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[32];
+    size_t count = 0;
+    int32_t tap_x;
+    int32_t tap_y;
+    int32_t move_x;
+    int32_t move_y;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 1000);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 1000);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    /* Sitronix micro-wobble under 4 px must not emit a move. */
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 1010);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 1005);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 1300);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 1200);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+
+    ps_touch_transform(1000, 1000, &dev.cal, 0, 800, 480, &tap_x, &tap_y);
+    ps_touch_transform(1300, 1200, &dev.cal, 0, 800, 480, &move_x, &move_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == tap_x && event.y == tap_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == move_x && event.y == move_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed && event.x == move_x && event.y == move_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+    ps_evdev_close(&dev);
+    close(fds[1]);
+}
+
+static void test_evdev_queue_overflow_preserves_release(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[128];
+    size_t count = 0;
+    int read_count = 0;
+    bool saw_press = false;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+
+    for (int i = 0; i < 20; i++) {
+        int32_t raw = 100 + i * 100;
+        set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+        set_input_event(&batch[count++], EV_ABS, ABS_X, raw);
+        set_input_event(&batch[count++], EV_ABS, ABS_Y, 500);
+        set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+        set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+        set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    }
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+    while (ps_evdev_read(&dev, &event) == 1) {
+        read_count++;
+        if (event.pressed)
+            saw_press = true;
+        PS_CHECK(dev.queue_count <= PS_EVDEV_QUEUE_MAX);
+    }
+    PS_CHECK(read_count > PS_EVDEV_QUEUE_MAX);
+    PS_CHECK(saw_press);
+    PS_CHECK(!event.pressed && event.raw_x == 2000);
+    ps_evdev_close(&dev);
+    close(fds[1]);
+}
+
+static void test_indev_continue_reading(void) {
+    static uint8_t draw[320 * 10 * 2];
+    ps_app app;
+    lv_display_t *display;
+    lv_indev_read_cb_t cb;
+    lv_indev_data_t data;
+    init_test_app(&app);
+    lv_init();
+    display = lv_display_create(320, 240);
+    PS_CHECK(display != NULL);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    app.display = display;
+    ps_app_indev_init(&app);
+    PS_CHECK(app.indev != NULL);
+    cb = lv_indev_get_read_cb(app.indev);
+    PS_CHECK(cb != NULL);
+    app.touch_queue[0].pressed = true;
+    app.touch_queue[0].x = 100;
+    app.touch_queue[0].y = 50;
+    app.touch_queue[1].pressed = false;
+    app.touch_queue[1].x = 100;
+    app.touch_queue[1].y = 50;
+    app.touch_head = 0;
+    app.touch_tail = 2;
+    app.touch_count = 2;
+    memset(&data, 0, sizeof(data));
+    cb(app.indev, &data);
+    PS_CHECK(data.state == LV_INDEV_STATE_PRESSED);
+    PS_CHECK(data.point.x == 100 && data.point.y == 50);
+    PS_CHECK(data.continue_reading);
+    PS_CHECK(app.touch_count == 1);
+    memset(&data, 0, sizeof(data));
+    cb(app.indev, &data);
+    PS_CHECK(data.state == LV_INDEV_STATE_RELEASED);
+    PS_CHECK(!data.continue_reading);
+    PS_CHECK(app.touch_count == 0);
+    lv_deinit();
+    app.display = NULL;
+    app.indev = NULL;
+}
+
 static void test_touch_poll_drains_all(void) {
     int fds[2];
     ps_app app;
@@ -897,6 +1067,13 @@ static void test_model_sync_preserves_settings(void) {
     model.maint_nozzle_h = 22;
     model.maint_lube_h = 33;
     model.active_screen = 2;
+    model.active_sheet = 2;
+    model.sheet_offsets_milli[0] = -40;
+    model.sheet_offsets_milli[1] = 5;
+    model.sheet_offsets_milli[2] = -20;
+    model.sheet_offsets_milli[3] = 25;
+    model.mpc_fan_breakpoints = 5;
+    model.mpc_ambient_sensor = true;
     model.usb_present = true;
     snprintf(model.usb_mount, sizeof(model.usb_mount), "/media/usb");
     model.usb_file_count = 1;
@@ -921,6 +1098,13 @@ static void test_model_sync_preserves_settings(void) {
     PS_CHECK(model.maint_nozzle_h == 22);
     PS_CHECK(model.maint_lube_h == 33);
     PS_CHECK(model.active_screen == 2);
+    PS_CHECK(model.active_sheet == 2);
+    PS_CHECK(model.sheet_offsets_milli[0] == -40);
+    PS_CHECK(model.sheet_offsets_milli[1] == 5);
+    PS_CHECK(model.sheet_offsets_milli[2] == -20);
+    PS_CHECK(model.sheet_offsets_milli[3] == 25);
+    PS_CHECK(model.mpc_fan_breakpoints == 5);
+    PS_CHECK(model.mpc_ambient_sensor);
     PS_CHECK(model.usb_present);
     PS_CHECK(strcmp(model.usb_mount, "/media/usb") == 0);
     PS_CHECK(model.usb_file_count == 1);
@@ -1006,6 +1190,24 @@ static void test_usb_mount_parse(void) {
         PS_CHECK(strcmp(mount, "/run/media/user/USB") == 0);
         PS_CHECK(!ps_usb_mount_parse(small, strlen(small), mount, 8));
     }
+}
+
+static void test_usb_unmount_rejects(void) {
+    char long_path[PS_USB_MOUNT_PATH_MAX + 8];
+    PS_CHECK(ps_usb_unmount(NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("mnt/usb") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/mnt/") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/media") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/tmp/usb") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/mnt/../etc") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/media/usb/../x") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/media/usb/sub/..") == PS_ERR_INVALID);
+    PS_CHECK(ps_usb_unmount("/run/media/a\nb") == PS_ERR_INVALID);
+    memset(long_path, 'a', sizeof(long_path));
+    memcpy(long_path, "/media/", 7);
+    long_path[sizeof(long_path) - 1] = '\0';
+    PS_CHECK(ps_usb_unmount(long_path) == PS_ERR_INVALID);
 }
 
 static void test_usb_mount_poll(void) {
@@ -1203,6 +1405,9 @@ int main(void) {
     test_evdev_syn_dropped();
     test_evdev_eof_and_open_failure();
     test_app_touch_calibration_apply();
+    test_evdev_fast_tap_fifo();
+    test_evdev_press_move_release_deadzone();
+    test_evdev_queue_overflow_preserves_release();
     test_touch_poll_drains_all();
     test_fbdev_rotation();
     test_power_set_auto_sleep();
@@ -1216,9 +1421,11 @@ int main(void) {
     test_model_sync_preserves_settings();
     test_model_sync_klippy_state();
     test_usb_mount_parse();
+    test_usb_unmount_rejects();
     test_usb_mount_poll();
     test_usb_list_async();
     test_files_history_async();
+    test_indev_continue_reading();
     test_headless_bench();
     return ps_test_report("platform");
 }

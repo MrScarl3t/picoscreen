@@ -45,9 +45,16 @@ static void refresh_checks(void) {
     uint8_t match = 0;
     bool found = preset_index(s_rgb, &match);
     for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++)
-        m3e_button_set_checked(s_swatches[i], found && i == match);
+        if (s_swatches[i])
+            m3e_button_set_checked(s_swatches[i], found && i == match);
     if (s_custom_btn)
         m3e_button_set_checked(s_custom_btn, !found);
+}
+
+void ps_spools_color_grid_select(uint32_t rgb) {
+    s_rgb = rgb;
+    if (s_custom_btn)
+        refresh_checks();
 }
 
 static void notify_pick(uint32_t rgb) {

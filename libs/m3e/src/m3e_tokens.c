@@ -19,11 +19,89 @@ static lv_style_t s_text[M3E_TEXT_COUNT];
 static lv_style_t s_shape[M3E_SHAPE_COUNT];
 static uint32_t s_seed;
 static m3e_mode_t s_mode;
+static m3e_font_family_t s_font_family = M3E_FONT_SANS;
 static bool s_style_ready;
 static int8_t s_compact = -1; /* -1 auto, 0 forced normal, 1 forced compact */
 
 static void build_palette(void) {
     m3e__palette_build(s_seed, s_mode == M3E_MODE_DARK, s_colors);
+}
+
+static bool is_base_font(const lv_font_t *font) {
+    if (!font)
+        return false;
+#if LV_FONT_MONTSERRAT_10
+    if (font == &lv_font_montserrat_10)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_12
+    if (font == &lv_font_montserrat_12)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_14
+    if (font == &lv_font_montserrat_14)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_16
+    if (font == &lv_font_montserrat_16)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_20
+    if (font == &lv_font_montserrat_20)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_24
+    if (font == &lv_font_montserrat_24)
+        return true;
+#endif
+#if LV_FONT_MONTSERRAT_28
+    if (font == &lv_font_montserrat_28)
+        return true;
+#endif
+    return false;
+}
+
+#if LV_FONT_UNSCII_16
+static lv_font_t s_mono_font;
+static bool s_mono_font_ready;
+
+/* UNSCII 16 is ASCII-only; fall back to Montserrat for icons and symbols. */
+static const lv_font_t *mono_font(void) {
+    if (!s_mono_font_ready) {
+        s_mono_font = lv_font_unscii_16;
+#if LV_FONT_MONTSERRAT_14
+        s_mono_font.fallback = &lv_font_montserrat_14;
+#endif
+        s_mono_font_ready = true;
+    }
+    return &s_mono_font;
+}
+#endif
+
+const lv_font_t *m3e_font_resolve(const lv_font_t *font) {
+#if LV_FONT_UNSCII_16
+    if (s_font_family == M3E_FONT_MONO && is_base_font(font))
+        return mono_font();
+#endif
+    return font;
+}
+
+void m3e_tokens_set_font_family(m3e_font_family_t family) {
+    if (s_font_family == family)
+        return;
+    s_font_family = family == M3E_FONT_MONO ? M3E_FONT_MONO : M3E_FONT_SANS;
+    if (!s_style_ready)
+        return;
+    static const lv_font_t *const base[M3E_TEXT_COUNT] = {
+        &lv_font_montserrat_14, &lv_font_montserrat_16, &lv_font_montserrat_20,
+        &lv_font_montserrat_28, &lv_font_montserrat_10, &lv_font_montserrat_12};
+    for (int i = 0; i < M3E_TEXT_COUNT; i++)
+        lv_style_set_text_font(&s_text[i], m3e_font_resolve(base[i]));
+    lv_obj_report_style_change(NULL);
+}
+
+m3e_font_family_t m3e_tokens_font_family(void) {
+    return s_font_family;
 }
 
 static void init_styles(void) {
@@ -53,7 +131,7 @@ static void init_styles(void) {
                                               &lv_font_montserrat_10, &lv_font_montserrat_12};
     for (int i = 0; i < M3E_TEXT_COUNT; i++) {
         lv_style_init(&s_text[i]);
-        lv_style_set_text_font(&s_text[i], fonts[i]);
+        lv_style_set_text_font(&s_text[i], m3e_font_resolve(fonts[i]));
         lv_style_set_text_color(&s_text[i], lv_color_hex(0x000000));
     }
     static const int32_t radii[M3E_SHAPE_COUNT] = {0, 4, 8, 12, 16, 20, 28, LV_RADIUS_CIRCLE};

@@ -179,7 +179,7 @@ def modal_checks():
 
 def source_rules():
     screens = os.path.join(ROOT, "src/ui/screens")
-    raw_style, hexes, long_files = [], [], []
+    raw_style, hexes, long_files, tofu = [], [], [], []
     for name in sorted(os.listdir(screens)):
         if not name.endswith(".c"):
             continue
@@ -193,9 +193,12 @@ def source_rules():
                 raw_style.append("%s:%d" % (name, no))
             if re.search(r"0x[0-9A-Fa-f]{6}", line):
                 hexes.append("%s:%d" % (name, no))
+            if any(ord(ch) > 0x7F and ord(ch) not in (0xB0, 0x2022) for ch in line):
+                tofu.append("%s:%d" % (name, no))
     check("rules.no_raw_style", not raw_style, ",".join(raw_style[:3]))
     check("rules.no_hex_literals", not hexes, ",".join(hexes[:3]))
     check("rules.max_300_lines", not long_files, ",".join(long_files[:4]))
+    check("rules.no_tofu_glyphs", not tofu, ",".join(tofu[:4]))
 
 
 def main():

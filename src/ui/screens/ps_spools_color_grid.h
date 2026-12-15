@@ -19,5 +19,7 @@ uint32_t ps_spools_color_grid_default(void);
 /* Builds the 13 presets and Custom pill; invokes cb on every preset/custom pick. */
 void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
                                 ps_spool_color_pick_cb on_pick, void *user);
+/* Syncs swatch checkmarks after an external draft colour change (e.g. quick pick). */
+void ps_spools_color_grid_select(uint32_t rgb);
 
 #endif /* PS_SPOOLS_COLOR_GRID_H */

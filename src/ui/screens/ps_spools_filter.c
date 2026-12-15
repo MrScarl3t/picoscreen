@@ -34,9 +34,9 @@ void ps_spools_filter_reset(void) {
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 30);
+    lv_obj_set_height(row, 32);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, 1);
+    ps_ui_pad(row, 0, 0, 4);
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
@@ -51,9 +51,9 @@ void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
         bool selected = code == 0 ? s_selected < 0 : s_selected == (int32_t)(code - 1);
         lv_obj_t *pill =
             m3e_button_create(row, text, selected ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
-        lv_obj_set_height(pill, 28);
+        lv_obj_set_height(pill, 32);
         ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(pill, 10);
+        lv_obj_set_ext_click_area(pill, 8);
         m3e_button_set_checked(pill, selected);
         lv_obj_add_event_cb(pill, filter_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)code);
     }

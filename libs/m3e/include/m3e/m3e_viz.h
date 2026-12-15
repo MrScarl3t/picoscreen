@@ -73,6 +73,8 @@ void m3e_mesh_clear(lv_obj_t *mesh);
 
 lv_obj_t *m3e_spool_ring_create(lv_obj_t *parent, int32_t size);
 void m3e_spool_ring_set_value(lv_obj_t *spool, int32_t percent);
+/* Sets the full progress arc colour from 0xRRGGBB; 0 uses the theme primary role. */
+void m3e_spool_ring_set_color(lv_obj_t *spool, uint32_t rgb);
 
 #ifdef __cplusplus
 }

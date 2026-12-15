@@ -66,7 +66,7 @@ void ps_ui_compact_button(lv_obj_t *button, int32_t size);
 /* Compact viewport density: 14 px font, 32-36 px controls. */
 void ps_ui_dense(lv_obj_t *obj);
 
-/* Explicit bitmap font for 9-13 px compact labels (screens never style directly). */
+/* Explicit bitmap font for compact labels; maps Montserrat through the active typeface family. */
 void ps_ui_text_font(lv_obj_t *obj, const lv_font_t *font);
 
 /* Keeps a button's label on one line and centred. */
@@ -105,7 +105,7 @@ bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id);
 bool ps_ui_queue_available(const ps_ui_model *model);
 bool ps_ui_history_available(const ps_ui_model *model);
 
-/* Shared bounded RGB565 thumbnail cache (initialised lazily on first use). */
+/* Shared bounded RGB565A8 thumbnail cache (initialised lazily on first use). */
 ps_thumb_cache *ps_ui_thumb_cache(void);
 
 /* Rounded single-row box with role background and optional outline. */

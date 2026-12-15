@@ -97,6 +97,61 @@ static void test_metadata(void) {
         PS_CHECK(entry.modified == -9000000000000000000ll);
         PS_CHECK(entry.estimated_s == UINT32_MAX);
     }
+    {
+        const char *plus_meta =
+            "{\"result\":{\"filename\":\"base+miffy+box_PLA_0.16mm_2h35m.gcode\","
+            "\"size\":14574327,\"thumbnails\":["
+            "{\"width\":32,\"height\":32,\"size\":1270,"
+            "\"relative_path\":\".thumbs/base+miffy+box_PLA_0.16mm_2h35m-32x32.png\"},"
+            "{\"width\":144,\"height\":144,\"size\":4489,"
+            "\"relative_path\":\".thumbs/base+miffy+box_PLA_0.16mm_2h35m-144x144.png\"},"
+            "{\"width\":300,\"height\":300,\"size\":12000,"
+            "\"relative_path\":\".thumbs/base+miffy+box_PLA_0.16mm_2h35m-300x300.png\"}]}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)plus_meta, strlen(plus_meta), &entry) == PS_OK);
+        PS_CHECK(entry.size == 14574327u);
+        PS_CHECK(strcmp(entry.thumbnail, ".thumbs/base+miffy+box_PLA_0.16mm_2h35m-300x300.png") ==
+                 0);
+    }
+    {
+        const char *oversized = "{\"result\":{\"thumbnails\":["
+                                "{\"width\":32,\"height\":32,\"size\":1000,"
+                                "\"relative_path\":\".thumbs/a-32x32.png\"},"
+                                "{\"width\":300,\"height\":300,\"size\":40000,"
+                                "\"relative_path\":\".thumbs/a-300x300.png\"},"
+                                "{\"width\":144,\"height\":144,\"size\":8000,"
+                                "\"relative_path\":\".thumbs/a-144x144.png\"}]}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)oversized, strlen(oversized), &entry) == PS_OK);
+        PS_CHECK(strcmp(entry.thumbnail, ".thumbs/a-144x144.png") == 0);
+    }
+    {
+        const char *fallback = "{\"result\":{\"thumbnails\":["
+                               "{\"width\":800,\"height\":800,\"size\":30000,"
+                               "\"relative_path\":\".thumbs/b-800x800.png\"},"
+                               "{\"width\":600,\"height\":600,\"size\":20000,"
+                               "\"relative_path\":\".thumbs/b-600x600.png\"}]}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)fallback, strlen(fallback), &entry) == PS_OK);
+        PS_CHECK(strcmp(entry.thumbnail, ".thumbs/b-600x600.png") == 0);
+    }
+    {
+        const char *missing = "{\"result\":{\"thumbnails\":["
+                              "{\"relative_path\":\".thumbs/c-missing.png\"},"
+                              "{\"width\":144,\"height\":144,"
+                              "\"relative_path\":\".thumbs/c-144x144.png\"}]}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)missing, strlen(missing), &entry) == PS_OK);
+        PS_CHECK(strcmp(entry.thumbnail, ".thumbs/c-144x144.png") == 0);
+    }
+    {
+        const char *unknown_only = "{\"result\":{\"thumbnails\":[{\"size\":500,"
+                                   "\"relative_path\":\".thumbs/d-unknown.png\"}]}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)unknown_only, strlen(unknown_only), &entry) ==
+                 PS_OK);
+        PS_CHECK(strcmp(entry.thumbnail, ".thumbs/d-unknown.png") == 0);
+    }
 }
 
 static void test_queue_history(void) {
@@ -184,6 +239,30 @@ static void test_fetch_list(void) {
     PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
     PS_CHECK(ps_files_fetch_list(&fetcher, &list) == PS_OK);
     PS_CHECK(list.count == 4);
+    ps_mock_stop(&server);
+}
+
+static void test_fetch_queue(void) {
+    char json[PS_HTTP_MAX_BODY];
+    char response[PS_HTTP_MAX_BODY + 256];
+    size_t length = 0;
+    int response_length;
+    ps_mock_server server;
+    ps_files_fetcher fetcher;
+    ps_job_queue queue;
+    char base[64];
+    PS_CHECK(read_text("job_queue.json", json, sizeof(json), &length));
+    response_length = snprintf(response, sizeof(response),
+                               "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                               "Content-Length: %zu\r\n\r\n%s",
+                               length, json);
+    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    ps_files_fetcher_init(&fetcher);
+    PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
+    PS_CHECK(ps_files_fetch_queue(&fetcher, &queue) == PS_OK);
+    PS_CHECK(queue.available && queue.count == 2);
+    PS_CHECK(strcmp(queue.entries[0].name, "second.gcode") == 0);
     ps_mock_stop(&server);
 }
 
@@ -386,6 +465,14 @@ static void test_thumbnail_path_and_fetch(void) {
     ps_files_fetcher fetcher;
     uint8_t output[32];
     size_t length = 0;
+    PS_CHECK(ps_files_metadata_path("base+miffy+box_PLA_0.16mm_2h35m.gcode", path, sizeof(path)) ==
+             PS_OK);
+    PS_CHECK(strcmp(path, "/server/files/metadata?filename="
+                          "base%2Bmiffy%2Bbox_PLA_0.16mm_2h35m.gcode") == 0);
+    PS_CHECK(ps_files_thumbnail_path(".thumbs/base+miffy+box_PLA_0.16mm_2h35m-144x144.png", path,
+                                     sizeof(path)) == PS_OK);
+    PS_CHECK(strcmp(path, "/server/files/gcodes/.thumbs/"
+                          "base%2Bmiffy%2Bbox_PLA_0.16mm_2h35m-144x144.png") == 0);
     PS_CHECK(ps_files_thumbnail_path("Benchy.gcode", path, sizeof(path)) == PS_OK);
     PS_CHECK(strcmp(path, "/server/files/gcodes/Benchy.gcode") == 0);
     PS_CHECK(ps_files_thumbnail_path("calibration/My Cube.gcode", path, sizeof(path)) == PS_OK);
@@ -412,6 +499,7 @@ int main(void) {
     test_queue_history();
     test_missing_capability();
     test_fetch_list();
+    test_fetch_queue();
     test_dirty_events();
     test_exclude_objects();
     test_token_validation();

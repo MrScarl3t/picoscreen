@@ -1,5 +1,5 @@
 /*
- * Purpose: Declares a non-blocking HTTP GET state machine for the poll loop.
+ * Purpose: Declares a non-blocking HTTP GET/POST state machine for the poll loop.
  * Ownership: Caller owns the state and the response buffer it fills.
  * Threading: Driven by one poll() loop; no background work.
  * Lifetime: begin/abort bound one descriptor; buffers are fixed-size members.
@@ -9,6 +9,7 @@
 #define PS_HTTP_ASYNC_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "core/ps_err.h"
@@ -43,6 +44,10 @@ typedef struct ps_http_async {
 /* Starts a GET; returns immediately with a non-blocking fd in progress. */
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
                              const char *token, const ps_http_timeouts *timeouts);
+/* Starts a JSON POST with a bounded body; non-blocking like begin(). */
+ps_err_t ps_http_async_begin_post(ps_http_async *job, const ps_url *url, const char *path,
+                                  const char *content_type, const char *body, size_t body_length,
+                                  const char *token, const ps_http_timeouts *timeouts);
 /* Poll events to wait for; 0 when idle. */
 short ps_http_async_events(const ps_http_async *job);
 /* Absolute deadline enforced by step(). */

@@ -18,7 +18,7 @@
 #if PS_TIER_ID >= 3
 #include "app/ps_app_spools.h"
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
 #include "app/ps_app_updates.h"
 #endif
 #include "core/ps_diag.h"
@@ -67,7 +67,7 @@ typedef struct ps_app {
 #if PS_TIER_ID >= 3
     ps_app_spools spools;
 #endif
-#if PS_TIER_ID >= 4
+#if PS_TIER_ID >= 3
     ps_app_updates updates;
 #endif
     ps_diag diag;
@@ -92,6 +92,11 @@ typedef struct ps_app {
     uint8_t kinematics_path;
     ps_http_async kinematics_job;
     ps_http_response kinematics_resp;
+    bool calibration_seeded;
+    int64_t calibration_retry_ms;
+    uint8_t calibration_path;
+    ps_http_async calibration_job;
+    ps_http_response calibration_resp;
     uint8_t touch_head;
     uint8_t touch_tail;
     uint8_t touch_count;
@@ -128,6 +133,8 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
 /* Async seeding state machines; exposed for offline loopback-mock tests. */
 void ps_app_seed_console(ps_app *app, bool live, int64_t now);
 void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now);
+/* Fetches bounded raw printer.cfg includes; true when calibration fields were updated. */
+bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now);
 /* Runs the poll loop until a deadline, signal, or fatal poll error. */
 ps_err_t ps_app_loop(ps_app *app);
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */

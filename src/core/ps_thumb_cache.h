@@ -1,5 +1,5 @@
 /*
- * Purpose: Declares the bounded tier-gated RGB565 thumbnail LRU cache.
+ * Purpose: Declares the bounded tier-gated RGB565A8 thumbnail LRU cache.
  * Ownership: Caller owns cache storage; views point into cache-owned slots.
  * Threading: Single-owner; init/get/put must not race on one cache.
  * Lifetime: Views remain valid until the slot is evicted or cache cleared.
@@ -17,35 +17,44 @@
 #include "core/ps_png_decode.h"
 
 #define PS_THUMB_KEY_MAX 160
-#define PS_THUMB_TILE_BYTES (PS_THUMB_TILE * PS_THUMB_TILE * 2u)
+#define PS_THUMB_TILE_BYTES (PS_THUMB_TILE * PS_THUMB_TILE * 3u)
 
 #if PS_TIER_ID <= 1
 #define PS_THUMB_SLOTS 0u
 #define PS_THUMB_BUDGET_BYTES 0u
 #elif PS_TIER_ID == 2
-#define PS_THUMB_SLOTS 18u
+#define PS_THUMB_SLOTS 12u
 #define PS_THUMB_BUDGET_BYTES (256u * 1024u)
 #elif PS_TIER_ID == 3
-#define PS_THUMB_SLOTS 44u
+#define PS_THUMB_SLOTS 13u
 #define PS_THUMB_BUDGET_BYTES (512u * 1024u)
 #elif PS_TIER_ID == 4
-#define PS_THUMB_SLOTS 100u
+#define PS_THUMB_SLOTS 31u
 #define PS_THUMB_BUDGET_BYTES (1024u * 1024u)
 #else
-#define PS_THUMB_SLOTS 200u
+#define PS_THUMB_SLOTS 64u
 #define PS_THUMB_BUDGET_BYTES (2048u * 1024u)
 #endif
 
 typedef struct ps_thumb_view {
     uint16_t width;
     uint16_t height;
-    const uint16_t *pixels;
+    const uint8_t *data;
+    size_t data_size;
 } ps_thumb_view;
 
 #if PS_THUMB_SLOTS > 0
+/* RGB565 plane followed by an alpha plane in one contiguous aligned buffer. */
+typedef union ps_thumb_pixels {
+    uint16_t rgb[PS_THUMB_TILE * PS_THUMB_TILE];
+    uint8_t bytes[PS_THUMB_TILE_BYTES];
+} ps_thumb_pixels;
+_Static_assert(sizeof(ps_thumb_pixels) == PS_THUMB_TILE_BYTES,
+               "thumbnail pixel storage must be contiguous with no tail padding");
+
 typedef struct ps_thumb_slot {
     char key[PS_THUMB_KEY_MAX];
-    uint16_t pixels[PS_THUMB_TILE * PS_THUMB_TILE];
+    ps_thumb_pixels pixels;
     uint64_t age;
     bool used;
 } ps_thumb_slot;
@@ -73,7 +82,7 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
                                 size_t length);
 bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *view);
 void ps_thumb_cache_clear(ps_thumb_cache *cache);
-ps_err_t ps_thumb_decode_rgb565(ps_thumb_cache *cache, const uint8_t *png, size_t length,
-                                uint16_t *pixels, uint16_t width, uint16_t height);
+ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,
+                                  uint8_t *pixels, uint16_t width, uint16_t height);
 
 #endif /* PS_THUMB_CACHE_H */

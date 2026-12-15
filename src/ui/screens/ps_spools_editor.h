@@ -1,9 +1,9 @@
 /*
- * Purpose: Declares the Spools editor modal (13 presets, custom picker, draft Save, intents).
+ * Purpose: Declares the Spools editor modal (presets, custom/quick picker, draft Save, intents).
  * Ownership: Creates one self-contained modal subtree under the caller's layer parent.
  * Threading: Single UI thread only; callbacks fire in the LVGL loop.
  * Lifetime: Modal objects and static pick state self-delete with the dialog; bounded static.
- * Related: ui/screens/ps_spools.c, ps_spools_host.h, ui/screens/ps_modals.h
+ * Related: ui/screens/ps_spools.c, ps_spools_host.h, ps_spools_pick.h, ps_modals.h
  */
 #ifndef PS_SPOOLS_EDITOR_H
 #define PS_SPOOLS_EDITOR_H

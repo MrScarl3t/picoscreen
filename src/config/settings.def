@@ -30,6 +30,13 @@
     X(PRINT_HISTORY, "print_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")              \
     X(CONSOLE_HISTORY, "console_history", PS_SETTING_BOOL, "true", 0, 0, "features", "")          \
     X(SCREENSAVER, "screensaver", PS_SETTING_BOOL, "false", 0, 0, "features", "")                 \
+    X(ACTIVE_SHEET, "active_sheet", PS_SETTING_INT, "0", 0, 3, "features", "")                    \
+    X(SHEET_OFFSET_0, "sheet_offset_0", PS_SETTING_INT, "-45", -5000, 5000, "features", "")       \
+    X(SHEET_OFFSET_1, "sheet_offset_1", PS_SETTING_INT, "0", -5000, 5000, "features", "")         \
+    X(SHEET_OFFSET_2, "sheet_offset_2", PS_SETTING_INT, "-25", -5000, 5000, "features", "")       \
+    X(SHEET_OFFSET_3, "sheet_offset_3", PS_SETTING_INT, "30", -5000, 5000, "features", "")        \
+    X(MPC_FAN_BREAKPOINTS, "mpc_fan_breakpoints", PS_SETTING_INT, "3", 0, 7, "features", "")      \
+    X(MPC_AMBIENT_SENSOR, "mpc_ambient_sensor", PS_SETTING_BOOL, "true", 0, 0, "features", "")    \
     X(CHANGED_ONLY, "changed_only", PS_SETTING_BOOL, "true", 0, 0, "performance", "")             \
     X(CONSOLE_LIMIT, "console_limit", PS_SETTING_INT, "200", 0, 1000, "performance", "")          \
     X(DEBUG_OVERLAY, "debug_overlay", PS_SETTING_BOOL, "false", 0, 0, "performance", "")          \
