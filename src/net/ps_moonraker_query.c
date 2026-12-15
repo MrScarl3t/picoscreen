@@ -52,6 +52,143 @@ static bool string_at(yyjson_val *object, const char *key, char *out, size_t cap
     return true;
 }
 
+static yyjson_val *first_prefixed(yyjson_val *parent, const char *prefix) {
+    size_t prefix_length = strlen(prefix);
+    yyjson_obj_iter iterator;
+    yyjson_val *key;
+    if (!yyjson_is_obj(parent)) {
+        return NULL;
+    }
+    iterator = yyjson_obj_iter_with(parent);
+    while ((key = yyjson_obj_iter_next(&iterator)) != NULL) {
+        const char *name = yyjson_get_str(key);
+        if (name != NULL && strncmp(name, prefix, prefix_length) == 0) {
+            return yyjson_obj_iter_get_val(key);
+        }
+    }
+    return NULL;
+}
+
+static yyjson_val *extruder_object(yyjson_val *status) {
+    yyjson_val *value = object_at(status, "extruder");
+    if (value != NULL) {
+        return value;
+    }
+    value = first_prefixed(status, "extruder");
+    return yyjson_is_obj(value) ? value : NULL;
+}
+
+static void merge_extruder_telemetry(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_val *extruder = extruder_object(status);
+    yyjson_val *field;
+    double value;
+    if (extruder == NULL) {
+        return;
+    }
+    field = yyjson_obj_get(extruder, "pressure_advance");
+    if (!yyjson_is_num(field)) {
+        return;
+    }
+    value = yyjson_get_num(field);
+    if (isfinite(value) && value >= 0.0 && value <= 10.0) {
+        snapshot->pressure_advance_valid = true;
+        snapshot->pressure_advance = (float)value;
+    } else {
+        snapshot->pressure_advance_valid = false;
+    }
+}
+
+static void merge_toolhead_telemetry(yyjson_val *toolhead, ps_snapshot *snapshot) {
+    yyjson_val *field;
+    double value;
+    if (toolhead == NULL) {
+        return;
+    }
+    field = yyjson_obj_get(toolhead, "max_accel");
+    if (yyjson_is_num(field)) {
+        value = yyjson_get_num(field);
+        if (isfinite(value) && value >= 0.0 && value <= 1.0e6) {
+            snapshot->max_accel_valid = true;
+            snapshot->max_accel = (float)value;
+        } else {
+            snapshot->max_accel_valid = false;
+        }
+    }
+    field = yyjson_obj_get(toolhead, "max_velocity");
+    if (yyjson_is_num(field)) {
+        value = yyjson_get_num(field);
+        if (isfinite(value) && value >= 0.0 && value <= 1.0e5) {
+            snapshot->max_velocity_valid = true;
+            snapshot->max_velocity = (float)value;
+        } else {
+            snapshot->max_velocity_valid = false;
+        }
+    }
+}
+
+static void merge_bed_mesh(yyjson_val *status, ps_snapshot *snapshot) {
+    yyjson_val *bed_mesh = object_at(status, "bed_mesh");
+    yyjson_val *matrix;
+    size_t rows;
+    size_t cols;
+    size_t row_index;
+    size_t col_index;
+    if (bed_mesh == NULL) {
+        return;
+    }
+    snapshot->mesh_valid = false;
+    snapshot->mesh_rows = 0;
+    snapshot->mesh_cols = 0;
+    snapshot->mesh_profile[0] = '\0';
+    (void)string_at(bed_mesh, "profile_name", snapshot->mesh_profile,
+                    sizeof(snapshot->mesh_profile));
+    matrix = yyjson_obj_get(bed_mesh, "probed_matrix");
+    if (!yyjson_is_arr(matrix)) {
+        return;
+    }
+    rows = yyjson_arr_size(matrix);
+    if (rows < 2 || rows > PS_MESH_MAX) {
+        return;
+    }
+    {
+        yyjson_val *first = yyjson_arr_get(matrix, 0);
+        if (!yyjson_is_arr(first)) {
+            return;
+        }
+        cols = yyjson_arr_size(first);
+        if (cols < 2 || cols > PS_MESH_MAX) {
+            return;
+        }
+    }
+    for (row_index = 0; row_index < rows; row_index++) {
+        yyjson_val *row = yyjson_arr_get(matrix, row_index);
+        if (!yyjson_is_arr(row) || yyjson_arr_size(row) != cols) {
+            return;
+        }
+        for (col_index = 0; col_index < cols; col_index++) {
+            yyjson_val *cell = yyjson_arr_get(row, col_index);
+            double value;
+            if (!yyjson_is_num(cell)) {
+                return;
+            }
+            value = yyjson_get_num(cell);
+            if (!isfinite(value) || value < -50.0 || value > 50.0) {
+                return;
+            }
+        }
+    }
+    for (row_index = 0; row_index < rows; row_index++) {
+        yyjson_val *row = yyjson_arr_get(matrix, row_index);
+        for (col_index = 0; col_index < cols; col_index++) {
+            snapshot->mesh[row_index][col_index] =
+                (float)yyjson_get_num(yyjson_arr_get(row, col_index));
+        }
+    }
+    snapshot->mesh_rows = (uint8_t)rows;
+    snapshot->mesh_cols = (uint8_t)cols;
+    snapshot->mesh_valid = true;
+}
+
 static uint32_t seconds_or_zero(double value) {
     if (!isfinite(value) || value <= 0.0) {
         return 0;
@@ -215,6 +352,9 @@ ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot) {
     }
     read_sensors(status, snapshot);
     read_extras(status, print_stats, gcode_move, snapshot);
+    merge_extruder_telemetry(status, snapshot);
+    merge_toolhead_telemetry(object_at(status, "toolhead"), snapshot);
+    merge_bed_mesh(status, snapshot);
     if (print_stats != NULL) {
         if (string_at(print_stats, "state", state, sizeof(state))) {
             snapshot->state = ps_print_state_from_string(state);

@@ -20,9 +20,9 @@ static bool is_temperature_host(const char *name) {
 
 static bool wanted_object(const char *name) {
     static const char *const CORE[] = {
-        "print_stats",   "display_status", "virtual_sdcard", "toolhead",
-        "gcode_move",    "webhooks",       "configfile",     "mcu",
-        "exclude_object"};
+        "print_stats",    "display_status", "virtual_sdcard", "toolhead",
+        "gcode_move",     "webhooks",       "configfile",     "mcu",
+        "exclude_object", "bed_mesh"};
     size_t index;
     for (index = 0; index < sizeof(CORE) / sizeof(CORE[0]); index++) {
         if (strcmp(name, CORE[index]) == 0) {
@@ -118,6 +118,8 @@ ps_err_t ps_session_send_subscribe(ps_session *session) {
             append_text(&out, ":[\"warnings\",\"save_config_pending\"]");
         } else if (strcmp(name, "mcu") == 0) {
             append_text(&out, ":[\"app\",\"mcu_version\"]");
+        } else if (strcmp(name, "bed_mesh") == 0) {
+            append_text(&out, ":[\"probed_matrix\",\"profile_name\"]");
         } else {
             append_text(&out, ":null");
         }

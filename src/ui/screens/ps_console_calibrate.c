@@ -1,6 +1,6 @@
 /*
  * Purpose: Console calibrate pane: sub-pills, isometric bed mesh and calibration actions.
- * Ownership: Creates children under the caller's parent; no module state.
+ * Ownership: Creates children under caller's parent; static pane and sub-tab tracking.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; mesh data is rebuilt with the pane.
  * Related: ui/screens/ps_console.c, libs/m3e/m3e_viz.h
@@ -12,16 +12,22 @@
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_console_mesh.h"
 
 static lv_obj_t *s_panes[4];
+static uint32_t s_sub_tab;
 
 static void sub_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0)
+        index = 0;
+    if (index > 3)
+        index = 3;
+    s_sub_tab = (uint32_t)index;
     for (int i = 0; i < 4; i++) {
         if (s_panes[i])
             lv_obj_set_hidden(s_panes[i], i != index);
@@ -32,11 +38,6 @@ static void pane_deleted(lv_event_t *e) {
     (void)e;
     for (int i = 0; i < 4; i++)
         s_panes[i] = NULL;
-}
-
-static void intent_pressed(lv_event_t *e) {
-    ps_intent_kind kind = (ps_intent_kind)(intptr_t)lv_event_get_user_data(e);
-    (void)ps_ui_intent_submit(ps_intent_make(kind));
 }
 
 static ps_command_intent s_pending;
@@ -113,31 +114,6 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_
     return button;
 }
 
-static lv_obj_t *mesh_pane(lv_obj_t *parent) {
-    lv_obj_t *pane = ps_ui_col(parent);
-    lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
-    ps_card_parts card = ps_ui_card(pane, "Bed mesh", M3E_CARD_STANDARD);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    lv_obj_set_flex_grow(card.card, 1);
-    ps_ui_card_fill(&card);
-    lv_obj_t *viz = m3e_mesh_create(card.body, 8, 8);
-    lv_obj_set_size(viz, LV_PCT(100), LV_PCT(100));
-    for (int32_t r = 0; r < 8; r++)
-        for (int32_t c = 0; c < 8; c++)
-            m3e_mesh_set_point(viz, c, r, (float)((c - 3) * (c - 3) - (r - 3)) * 0.05f);
-    lv_obj_t *row = ps_ui_row(pane);
-    lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(1));
-    (void)ps_ui_chip(row, "FRONT - Y MIN", M3E_ROLE_PRIMARY_CONTAINER,
-                     M3E_ROLE_ON_PRIMARY_CONTAINER);
-    (void)ps_ui_chip(row, "Preview", M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_caption(row, "Mesh preview - run Bed Mesh to refresh", M3E_ROLE_ON_SURFACE_VARIANT);
-    action_button(row, "Probe", intent_pressed, (void *)(intptr_t)PS_INTENT_BED_MESH_CALIBRATE,
-                  M3E_BUTTON_FILLED);
-    return pane;
-}
-
 static lv_obj_t *shaper_pane(lv_obj_t *parent) {
     lv_obj_t *pane = ps_ui_col(parent);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
@@ -206,16 +182,16 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
     const char *pills[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets", "PID & Level"};
-    lv_obj_t *seg = ps_ui_segment(root, pills, 4, 0, sub_selected);
+    lv_obj_t *seg = ps_ui_segment(root, pills, 4, s_sub_tab, sub_selected);
     lv_obj_set_width(seg, LV_PCT(100));
 
-    s_panes[0] = mesh_pane(root);
+    s_panes[0] = ps_console_mesh_pane(root, ctx);
     s_panes[1] = shaper_pane(root);
     s_panes[2] = probe_pane(root);
     s_panes[3] = pid_pane(root, ctx);
     for (int i = 0; i < 4; i++) {
         lv_obj_set_flex_grow(s_panes[i], 1);
-        lv_obj_set_hidden(s_panes[i], i != 0);
+        lv_obj_set_hidden(s_panes[i], i != (int32_t)s_sub_tab);
     }
     lv_obj_add_event_cb(root, pane_deleted, LV_EVENT_DELETE, NULL);
     return root;

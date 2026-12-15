@@ -180,15 +180,19 @@ Close all remaining functional gaps on the 3 main operational tabs.
 ## M17 — Console, Tune & Calibrate Deep Parity (`P1` · `LIVE`)
 Wire live telemetry and Kalico-specific tuning controls.
 
-- [ ] **M17.1 — Live `Tune` Telemetry & Steppers (`LIVE`)**
+- [x] **M17.1 — Live `Tune` Telemetry & Steppers (`LIVE`)**
   - Subscribe to `extruder.pressure_advance`, `toolhead.max_accel`, and `toolhead.max_velocity` in `ps_session_merge.c`.
   - Replace `"--"` stubs in `ps_console_tune.c` with real live values and working `-`/`+` steppers (`SET_PRESSURE_ADVANCE`, `SET_VELOCITY_LIMIT`).
-- [ ] **M17.2 — Kalico MPC Filament Feedforward Card (`LIVE` on Kalico)**
+  - Implemented: bounded WS + legacy query parsing (finite/ranged, malformed rejection), subject-bound live values, clamped steppers emitting intents; verified `.145` loopback QA PA 0.04→0.05, accel 3000, velocity 300.
+- [x] **M17.2 — Kalico MPC Filament Feedforward Card (`LIVE` on Kalico)**
   - Show `PLA (1.80)`, `PETG (2.20)`, `ABS/ASA (2.40)` buttons emitting `MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=...` when `Kalico` + `MPC` are active.
-- [ ] **M17.3 — Real Bed Mesh Data & Profiles (`LIVE`)**
+  - Implemented/verified: conditional on Kalico + `PS_CAP_MPC`, emits exact MPC_SET commands; PID fallback retained.
+- [x] **M17.3 — Real Bed Mesh Data & Profiles (`LIVE`)**
   - Replace synthetic Bed Mesh preview in `ps_console_calibrate.c` with real `bed_mesh.probed_matrix` / `profile_name` from Moonraker, plus `Load` / `Clear` profile actions.
-- [ ] **M17.4 — Console G-Code Autocomplete (`LIVE`)**
+  - Implemented/verified: real 2..9×2..9 matrix (full 9×9 points drawn), profile label, empty state, `Load`/`Clear`/`Probe` gcode intents; `.145` QA confirmed 4×4 and varied 9×9 mesh, tab persistence across refresh.
+- [x] **M17.4 — Console G-Code Autocomplete (`LIVE`)**
   - Show up to 4–5 tap-to-complete suggestion chips above the console input when typing a command prefix.
+  - Implemented/verified: full alphanumeric/symbol console keyboard, permanently reserved 30px row (zero layout shift), prefix chips up to 5, tap fills input; `.145` QA typed `BED_` and filled `BED_MESH_CALIBRATE`.
 
 ---
 

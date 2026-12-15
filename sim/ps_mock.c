@@ -43,9 +43,26 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->snap.estimated_total_s = printing ? 6120u : 0u;
     set_str(m->snap.filename, sizeof(m->snap.filename),
             printing ? "Voron_StealthBurner_Main.gcode" : "Gridfinity_2x3_Bin.gcode");
+    m->snap.pressure_advance_valid = true;
+    m->snap.pressure_advance = 0.04f;
+    m->snap.max_accel_valid = true;
+    m->snap.max_accel = 3000.0f;
+    m->snap.max_velocity_valid = true;
+    m->snap.max_velocity = 300.0f;
+    m->snap.mesh_valid = true;
+    m->snap.mesh_rows = 4;
+    m->snap.mesh_cols = 4;
+    set_str(m->snap.mesh_profile, sizeof(m->snap.mesh_profile), "default");
+    for (uint8_t r = 0; r < 4; r++) {
+        for (uint8_t c = 0; c < 4; c++) {
+            float dr = (float)r - 1.5f;
+            float dc = (float)c - 1.5f;
+            m->snap.mesh[r][c] = 0.02f * (dr * dr - dc * dc);
+        }
+    }
 
     m->caps.flags = PS_CAP_EXTRUDER | PS_CAP_HEATER_BED | PS_CAP_PROBE | PS_CAP_BED_MESH |
-                    PS_CAP_GCODE_MOVE | PS_CAP_PRINT_STATS | PS_CAP_VIRTUAL_SDCARD;
+                    PS_CAP_MPC | PS_CAP_GCODE_MOVE | PS_CAP_PRINT_STATS | PS_CAP_VIRTUAL_SDCARD;
     if (full_caps)
         m->caps.flags |= PS_CAP_CHAMBER | PS_CAP_MMU | PS_CAP_CAMERA | PS_CAP_EXCLUDE_OBJECT |
                          PS_CAP_JOB_QUEUE | PS_CAP_HISTORY | PS_CAP_SPOOLMAN | PS_CAP_POWER |
@@ -54,7 +71,7 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
                  (1u << PS_MODULE_CAMERA) | (1u << PS_MODULE_SPOOLMAN) |
                  (1u << PS_MODULE_TIMELAPSE) | (1u << PS_MODULE_MMU) | (1u << PS_MODULE_MESH) |
                  (1u << PS_MODULE_INPUT_SHAPER);
-    m->firmware = PS_FIRMWARE_KLIPPER;
+    m->firmware = PS_FIRMWARE_KALICO;
     set_str(m->klippy_state, sizeof(m->klippy_state), "Ready");
     m->klippy_shutdown = false;
     m->toolheads = 1;

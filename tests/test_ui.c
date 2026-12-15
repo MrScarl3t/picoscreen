@@ -18,10 +18,12 @@
 #include "ps_test_util.h"
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
+#include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_exclude.h"
 #include "ui/screens/ps_modal_mmu_path.h"
@@ -235,6 +237,58 @@ static lv_obj_t *find_label_text(lv_obj_t *obj, const char *text, bool prefix) {
             return found;
     }
     return NULL;
+}
+
+static lv_obj_t *find_textarea(lv_obj_t *obj) {
+    if (!obj)
+        return NULL;
+    if (lv_obj_check_type(obj, &lv_textarea_class))
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_textarea(lv_obj_get_child(obj, (int32_t)i));
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+static lv_obj_t *find_card_by_title(lv_obj_t *root, const char *title) {
+    lv_obj_t *label = find_label_text(root, title, false);
+    return label ? lv_obj_get_parent(label) : NULL;
+}
+
+static bool effectively_visible(lv_obj_t *obj) {
+    while (obj) {
+        if (lv_obj_is_hidden(obj))
+            return false;
+        obj = lv_obj_get_parent(obj);
+    }
+    return true;
+}
+
+static void click_label_button(lv_obj_t *root, const char *label_text) {
+    lv_obj_t *label = find_label_text(root, label_text, false);
+    PS_CHECK(label != NULL);
+    if (label)
+        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+}
+
+typedef struct gcode_capture {
+    int calls;
+    ps_intent_kind kind;
+    char text[PS_GCODE_MAX];
+} gcode_capture;
+
+static ps_err_t sink_capture_gcode(const ps_command_intent *intent, void *user_data) {
+    gcode_capture *capture = user_data;
+    if (!capture)
+        return PS_OK;
+    capture->calls++;
+    capture->kind = intent ? intent->kind : PS_INTENT_NONE;
+    capture->text[0] = '\0';
+    if (intent && intent->kind == PS_INTENT_GCODE)
+        snprintf(capture->text, sizeof(capture->text), "%s", intent->data.gcode.text);
+    return PS_OK;
 }
 
 static void render_dev_view(int32_t w, int32_t h) {
@@ -1187,7 +1241,7 @@ static void check_home_overview_modes(int32_t w, int32_t h) {
         PS_CHECK(find_label_text(content, "Move / Home", false) != NULL);
         if (mode == 1) {
             PS_CHECK(find_label_text(content, "Ready", false) != NULL);
-            PS_CHECK(find_label_text(content, "Klipper", false) != NULL);
+            PS_CHECK(find_label_text(content, "Kalico", false) != NULL);
         } else if (mode == 2) {
             PS_CHECK(find_label_text(content, "Quick actions", false) != NULL);
             PS_CHECK(find_label_text(content, "Lock screen", false) != NULL);
@@ -1432,6 +1486,349 @@ static void check_spools_mmu(int32_t w, int32_t h) {
 }
 #endif
 
+static void check_m17_tune(int32_t w, int32_t h) {
+    ps_ui_model model;
+    gcode_capture capture = {0};
+    lv_obj_t *content;
+    lv_obj_t *card;
+    fill_live(&model, false, true);
+    model.firmware = PS_FIRMWARE_KALICO;
+    model.caps.flags |= PS_CAP_MPC;
+    model.snap.pressure_advance_valid = true;
+    model.snap.pressure_advance = 0.04f;
+    model.snap.max_accel_valid = true;
+    model.snap.max_accel = 5000.0f;
+    model.snap.max_velocity_valid = true;
+    model.snap.max_velocity = 300.0f;
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(1);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m17-tune", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    PS_CHECK(strcmp(lv_subject_get_string(ps_subj_pa), "0.04") == 0);
+    PS_CHECK(strcmp(lv_subject_get_string(ps_subj_accel), "5000") == 0);
+    PS_CHECK(strcmp(lv_subject_get_string(ps_subj_velocity), "300.0") == 0);
+    content = ps_shell_content();
+    PS_CHECK(find_label_text(content, "0.04", false) != NULL);
+    PS_CHECK(find_label_text(content, "5000", false) != NULL);
+    PS_CHECK(find_label_text(content, "300.0", false) != NULL);
+    PS_CHECK(find_label_text(content, "Kalico MPC filament feedforward", false) != NULL);
+    PS_CHECK(find_label_text(content, "PLA (1.80)", false) != NULL);
+    PS_CHECK(find_label_text(content, "PETG (2.20)", false) != NULL);
+    PS_CHECK(find_label_text(content, "ABS/ASA (2.40)", false) != NULL);
+
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
+
+    card = find_card_by_title(content, "Pressure advance");
+    PS_CHECK(card != NULL);
+    if (card) {
+        click_label_button(card, "-");
+        PS_CHECK(capture.calls == 1);
+        PS_CHECK(strcmp(capture.text, "SET_PRESSURE_ADVANCE ADVANCE=0.03") == 0);
+        click_label_button(card, "+");
+        PS_CHECK(capture.calls == 2);
+        PS_CHECK(strcmp(capture.text, "SET_PRESSURE_ADVANCE ADVANCE=0.05") == 0);
+    }
+    card = find_card_by_title(content, "Max accel");
+    PS_CHECK(card != NULL);
+    if (card) {
+        click_label_button(card, "-");
+        PS_CHECK(capture.calls == 3);
+        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT ACCEL=4900") == 0);
+        click_label_button(card, "+");
+        PS_CHECK(capture.calls == 4);
+        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT ACCEL=5100") == 0);
+    }
+    card = find_card_by_title(content, "Max velocity");
+    PS_CHECK(card != NULL);
+    if (card) {
+        click_label_button(card, "-");
+        PS_CHECK(capture.calls == 5);
+        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT VELOCITY=290.0") == 0);
+        click_label_button(card, "+");
+        PS_CHECK(capture.calls == 6);
+        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT VELOCITY=310.0") == 0);
+    }
+    card = find_card_by_title(content, "Kalico MPC filament feedforward");
+    PS_CHECK(card != NULL);
+    if (card) {
+        click_label_button(card, "PETG (2.20)");
+        PS_CHECK(capture.calls == 7);
+        PS_CHECK(strcmp(capture.text, "MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=2.20") == 0);
+    }
+
+    model.firmware = PS_FIRMWARE_KLIPPER;
+    model.caps.flags &= ~(uint32_t)PS_CAP_MPC;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(find_label_text(ps_shell_content(), "Kalico MPC filament feedforward", false) == NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "PID", false) != NULL);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_m17_autocomplete(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *input;
+    lv_obj_t *chip_label;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    input = find_textarea(ps_shell_content());
+    PS_CHECK(input != NULL);
+    if (!input)
+        return;
+    lv_textarea_set_text(input, "M1");
+    lv_obj_send_event(input, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m17-autocomplete", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(find_label_text(ps_shell_content(), "M104", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "M190", false) != NULL);
+    chip_label = find_label_text(ps_shell_content(), "M104", false);
+    if (chip_label)
+        lv_obj_send_event(lv_obj_get_parent(chip_label), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "M104") == 0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_m17_autocomplete_direct(void) {
+    lv_obj_t *host;
+    lv_obj_t *textarea;
+    lv_obj_t *row;
+    lv_obj_t *label;
+    host = lv_obj_create(lv_layer_top());
+    lv_obj_set_size(host, 420, 120);
+    textarea = lv_textarea_create(host);
+    lv_obj_set_size(textarea, 320, 40);
+    row = ps_console_autocomplete_create(host, textarea);
+    PS_CHECK(row != NULL);
+    PS_CHECK(!lv_obj_is_hidden(row));
+    PS_CHECK(lv_obj_get_child_count(row) == 0);
+
+    lv_textarea_set_text(textarea, "G2");
+    lv_obj_send_event(textarea, LV_EVENT_VALUE_CHANGED, NULL);
+    PS_CHECK(!lv_obj_is_hidden(row));
+    PS_CHECK(lv_obj_get_child_count(row) > 0);
+    label = find_label_text(row, "G28", false);
+    PS_CHECK(label != NULL);
+    if (label)
+        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(strcmp(lv_textarea_get_text(textarea), "G28") == 0);
+    PS_CHECK(lv_obj_get_child_count(row) == 0);
+
+    lv_textarea_set_text(textarea, "M1");
+    lv_obj_send_event(textarea, LV_EVENT_VALUE_CHANGED, NULL);
+    PS_CHECK(lv_obj_get_child_count(row) > 0);
+    PS_CHECK(find_label_text(row, "M104", false) != NULL);
+    lv_textarea_set_text(textarea, "");
+    lv_obj_send_event(textarea, LV_EVENT_VALUE_CHANGED, NULL);
+    PS_CHECK(lv_obj_get_child_count(row) == 0);
+
+    lv_textarea_set_text(textarea, "g28");
+    lv_obj_send_event(textarea, LV_EVENT_VALUE_CHANGED, NULL);
+    PS_CHECK(lv_obj_get_child_count(row) == 0);
+    lv_textarea_set_text(textarea, "G28 ");
+    lv_obj_send_event(textarea, LV_EVENT_VALUE_CHANGED, NULL);
+    PS_CHECK(lv_obj_get_child_count(row) == 0);
+    lv_obj_delete(host);
+}
+
+static void check_m17_mesh(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_ui_model empty;
+    gcode_capture capture = {0};
+    lv_obj_t *content;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(2);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m17-mesh", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(strcmp(lv_subject_get_string(ps_subj_mesh_profile), "default") == 0);
+    content = ps_shell_content();
+    PS_CHECK(find_label_text(content, "default", false) != NULL);
+    PS_CHECK(find_label_text(content, "Moonraker bed mesh", false) != NULL);
+    PS_CHECK(find_label_text(content, "No probed mesh yet", false) == NULL);
+    PS_CHECK(find_label_text(content, "Load", false) != NULL);
+    PS_CHECK(find_label_text(content, "Clear", false) != NULL);
+    PS_CHECK(find_label_text(content, "Probe", false) != NULL);
+
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
+    click_label_button(content, "Load");
+    PS_CHECK(capture.calls == 1);
+    PS_CHECK(capture.kind == PS_INTENT_GCODE);
+    PS_CHECK(strcmp(capture.text, "BED_MESH_PROFILE LOAD=\"default\"") == 0);
+    click_label_button(content, "Clear");
+    PS_CHECK(capture.calls == 2);
+    PS_CHECK(capture.kind == PS_INTENT_GCODE);
+    PS_CHECK(strcmp(capture.text, "BED_MESH_CLEAR") == 0);
+    click_label_button(content, "Probe");
+    click_label_button(ps_ui_layer(), "Confirm");
+    PS_CHECK(capture.calls == 3);
+    PS_CHECK(capture.kind == PS_INTENT_BED_MESH_CALIBRATE);
+
+    empty = model;
+    empty.snap.mesh_valid = false;
+    empty.snap.mesh_rows = 0;
+    empty.snap.mesh_cols = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &empty);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m17-mesh-empty", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(strcmp(lv_subject_get_string(ps_subj_mesh_profile), "None") == 0);
+    content = ps_shell_content();
+    PS_CHECK(find_label_text(content, "No probed mesh yet", false) != NULL);
+    PS_CHECK(find_label_text(content, "None", false) != NULL);
+    PS_CHECK(find_label_text(content, "Load", false) != NULL);
+    PS_CHECK(find_label_text(content, "Clear", false) != NULL);
+    PS_CHECK(find_label_text(content, "Probe", false) != NULL);
+
+    ps_ui_set_model(&model);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_m17_keyboard(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *content;
+    lv_obj_t *input;
+    lv_obj_t *toggle;
+    lv_obj_t *label;
+    lv_obj_t *pad = NULL;
+    lv_area_t pad_before;
+    lv_area_t pad_after;
+    lv_area_t input_before;
+    lv_area_t input_after;
+    int32_t sw;
+    int32_t sh;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    input = find_textarea(content);
+    PS_CHECK(input != NULL);
+    if (!input)
+        return;
+    toggle = find_label_text(content, LV_SYMBOL_KEYBOARD, false);
+    PS_CHECK(toggle != NULL);
+    if (!toggle)
+        return;
+    lv_obj_send_event(lv_obj_get_parent(toggle), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(content);
+    PS_CHECK(effectively_visible(input));
+    label = find_label_text(content, "Shift", false);
+    PS_CHECK(label != NULL);
+    if (label) {
+        pad = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(label)));
+        lv_obj_get_coords(pad, &pad_before);
+        lv_obj_get_coords(input, &input_before);
+        sw = lv_display_get_horizontal_resolution(NULL);
+        sh = lv_display_get_vertical_resolution(NULL);
+        PS_CHECK(pad_before.x1 >= 0 && pad_before.x2 < sw);
+        PS_CHECK(pad_before.y1 >= input_before.y2);
+        PS_CHECK(pad_before.y2 < sh);
+    }
+    label = find_label_text(content, "PicoScreen M6b UI connected", true);
+    PS_CHECK(label != NULL && !effectively_visible(label));
+
+    click_label_button(content, "Shift");
+    click_label_button(content, "B");
+    click_label_button(content, "E");
+    click_label_button(content, "D");
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "BED") == 0);
+    click_label_button(content, "123#");
+    click_label_button(content, "_");
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "BED_") == 0);
+    lv_obj_update_layout(content);
+    PS_CHECK(find_label_text(content, "BED_MESH_CALIBRATE", false) != NULL);
+    if (pad) {
+        lv_obj_get_coords(pad, &pad_after);
+        lv_obj_get_coords(input, &input_after);
+        PS_CHECK(pad_before.y1 == pad_after.y1);
+        PS_CHECK(input_before.y1 == input_after.y1);
+        PS_CHECK(input_before.y2 == input_after.y2);
+    }
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m17-keyboard", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_m17_console_tabs(void) {
+    ps_ui_model model;
+    lv_obj_t *content;
+    lv_obj_t *label;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+
+    click_label_button(content, "Calibrate");
+    lv_obj_update_layout(content);
+    click_label_button(content, "Input Shaper");
+    lv_obj_update_layout(content);
+    label = find_label_text(content, "SHAPER_CALIBRATE X", false);
+    PS_CHECK(label != NULL && effectively_visible(label));
+
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    label = find_label_text(content, "SHAPER_CALIBRATE X", false);
+    PS_CHECK(label != NULL && effectively_visible(label));
+
+    click_label_button(content, "Tune");
+    lv_obj_update_layout(content);
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    label = find_label_text(content, "Speed factor", false);
+    PS_CHECK(label != NULL && effectively_visible(label));
+
+    click_label_button(content, "Bed Mesh");
+    ps_console_show_tab(0);
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    label = find_label_text(content, "Speed factor", false);
+    PS_CHECK(label != NULL && !effectively_visible(label));
+    lv_obj_clean(lv_layer_top());
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -1458,6 +1855,8 @@ int main(void) {
             check_aod_overlay(sizes[i].w, sizes[i].h);
             check_fault_overlay(sizes[i].w, sizes[i].h);
             check_home_overview_modes(sizes[i].w, sizes[i].h);
+            check_m17_mesh(sizes[i].w, sizes[i].h);
+            check_m17_keyboard(sizes[i].w, sizes[i].h);
         }
         if (sizes[i].w == 532 && sizes[i].h == 300) {
             check_theme_toggle_light();
@@ -1468,6 +1867,9 @@ int main(void) {
             check_stats_modal(sizes[i].w, sizes[i].h);
             check_exclude_modal(sizes[i].w, sizes[i].h);
             check_alerts_modal(sizes[i].w, sizes[i].h);
+            check_m17_tune(sizes[i].w, sizes[i].h);
+            check_m17_autocomplete(sizes[i].w, sizes[i].h);
+            check_m17_console_tabs();
 #if PS_TIER_ID >= 3
             check_spools_mmu(sizes[i].w, sizes[i].h);
 #endif
@@ -1483,6 +1885,7 @@ int main(void) {
     check_cfg_reset();
     check_status_banner();
     check_overlay_cleanup();
+    check_m17_autocomplete_direct();
     free(s_fb);
     return ps_test_report("ui");
 }

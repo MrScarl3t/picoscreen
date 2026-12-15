@@ -3,7 +3,8 @@
  * Ownership: Creates widgets under the shell content parent; pane pointers are static.
  * Threading: Single UI thread; intents are queued, never sent from here.
  * Lifetime: Widgets are LVGL-owned and rebuilt on navigation.
- * Related: ui/screens/ps_console_tune.c, ps_console_calibrate.c, ps_console_keyboard.c
+ * Related: ui/screens/ps_console_tune.c, ps_console_calibrate.c, ps_console_keyboard.c,
+ * ps_text_keyboard.c
  */
 #include <stdio.h>
 #include <string.h>
@@ -14,8 +15,10 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_console_calibrate.h"
 #include "ui/screens/ps_console_keyboard.h"
+#include "ui/screens/ps_text_keyboard.h"
 
 #define PS_CONSOLE_LOG_MAX 2048
 
@@ -38,11 +41,13 @@ static void console_deleted(lv_event_t *e) {
     s_log_box = NULL;
     s_input = NULL;
     s_keyboard = NULL;
+    ps_console_autocomplete_reset();
     s_log_buf[0] = '\0';
 }
 
 static void tab_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_console_show_tab(index);
     for (int i = 0; i < 3; i++) {
         if (s_panes[i])
             lv_obj_set_hidden(s_panes[i], i != index);
@@ -188,8 +193,10 @@ static lv_obj_t *terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
+    lv_obj_t *suggest = ps_console_autocomplete_create(pane, input);
+    lv_obj_move_to_index(suggest, 1);
 
-    s_keyboard = ps_console_keyboard(pane, input, ctx);
+    s_keyboard = ps_text_keyboard(pane, input);
     lv_obj_set_width(s_keyboard, LV_PCT(100));
     lv_obj_set_hidden(s_keyboard, true);
     return pane;

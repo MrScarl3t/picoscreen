@@ -66,6 +66,9 @@ filesystem, or network knowledge.
   `ps_session` keeps a 24-line console ring fed by live `notify_gcode_response`
   events plus a one-shot `/server/gcode_store?count=40` seed, and resolves the
   kinematics name from `/server/files/config/klipper-readonly/machine.cfg`.
+- Moonraker merges live `extruder.pressure_advance`, `toolhead.max_accel`/
+  `max_velocity`, and `bed_mesh.probed_matrix`/`profile_name` (bounded 9x9,
+  validated) in both WebSocket and legacy query paths.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
   typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
   persistent 128-sample temperature history, shell (rail/bar + E-STOP), screen
@@ -77,7 +80,9 @@ filesystem, or network knowledge.
   `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
   second and selects exact reference series colours. Print splits into
   `ps_print_files`, `ps_print_active`, and queue/history views. Console adds
-  `ps_console_tune`, `ps_console_calibrate`, and `ps_console_keyboard`; System
+  `ps_console_tune` (live PA/accel/velocity steppers + Kalico MPC feedforward),
+  `ps_console_autocomplete` (reserved suggestion row), `ps_console_calibrate`,
+  `ps_console_mesh` (live Bed Mesh pane), and `ps_console_keyboard`; System
   opens `ps_system_pages` sections (Printers, Network, Display & Theme, Safety &
   UI, AFC/MMU, Host Health, Updates, About) plus nested Recovery, Maintenance,
   Backup, and Guide pages (`ps_system_recovery`, `ps_system_utility`). Shared

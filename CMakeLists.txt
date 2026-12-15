@@ -240,6 +240,8 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_tune.c
   src/ui/screens/ps_console_calibrate.c
   src/ui/screens/ps_console_keyboard.c
+  src/ui/screens/ps_console_autocomplete.c
+  src/ui/screens/ps_console_mesh.c
   src/ui/screens/ps_text_keyboard.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c

@@ -24,6 +24,7 @@
 #define PS_MAX_EXCLUDED 16
 /* Active exclude_object names mirrored into the UI; bounded for fixed storage. */
 #define PS_SNAPSHOT_OBJECTS_MAX 32
+#define PS_MESH_MAX 9
 
 typedef enum ps_firmware {
     PS_FIRMWARE_UNKNOWN = 0,
@@ -159,6 +160,17 @@ typedef struct ps_snapshot {
     char excluded[PS_MAX_EXCLUDED][PS_NAME_MAX];
     uint8_t object_count;
     char objects[PS_SNAPSHOT_OBJECTS_MAX][PS_NAME_MAX];
+    bool pressure_advance_valid;
+    float pressure_advance;
+    bool max_accel_valid;
+    float max_accel;
+    bool max_velocity_valid;
+    float max_velocity;
+    bool mesh_valid;
+    uint8_t mesh_rows;
+    uint8_t mesh_cols;
+    float mesh[PS_MESH_MAX][PS_MESH_MAX];
+    char mesh_profile[PS_NAME_MAX];
     uint64_t sequence;
     int64_t updated_monotonic_ms;
     char filename[PS_FILENAME_MAX];

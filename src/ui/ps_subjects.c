@@ -42,6 +42,11 @@ lv_subject_t *ps_subj_link_text;
 lv_subject_t *ps_subj_console;
 lv_subject_t *ps_subj_screen;
 lv_subject_t *ps_subj_zoffset;
+lv_subject_t *ps_subj_pa;
+lv_subject_t *ps_subj_accel;
+lv_subject_t *ps_subj_velocity;
+lv_subject_t *ps_subj_mesh_profile;
+lv_subject_t *ps_subj_mesh_seq;
 lv_subject_t *ps_subj_status;
 lv_subject_t *ps_subj_filename;
 lv_subject_t *ps_subj_theme;
@@ -54,6 +59,14 @@ static char s_file_buf[PS_FILENAME_MAX];
 static char s_file_prev[PS_FILENAME_MAX];
 static char s_zoff_buf[16];
 static char s_zoff_prev[16];
+static char s_pa_buf[16];
+static char s_pa_prev[16];
+static char s_accel_buf[16];
+static char s_accel_prev[16];
+static char s_velocity_buf[16];
+static char s_velocity_prev[16];
+static char s_mesh_profile_buf[64];
+static char s_mesh_profile_prev[64];
 static char s_alert_buf[PS_MESSAGE_MAX];
 static char s_alert_prev[PS_MESSAGE_MAX];
 static char s_link_buf[24];
@@ -62,6 +75,12 @@ static char s_console_buf[PS_UI_CONSOLE_WIDTH];
 static char s_console_prev[PS_UI_CONSOLE_WIDTH];
 static int32_t s_zoff_value;
 static bool s_zoff_valid;
+static bool s_mesh_prev_valid;
+static uint8_t s_mesh_prev_rows;
+static uint8_t s_mesh_prev_cols;
+static char s_mesh_prev_profile[64];
+static float s_mesh_prev[9][9];
+static int32_t s_mesh_seq;
 
 static int32_t round_c(float v) {
     return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
@@ -140,6 +159,23 @@ void ps_subjects_init(void) {
     lv_subject_set_string_buffer_static(ps_subj_zoffset, s_zoff_buf, s_zoff_prev,
                                         sizeof(s_zoff_buf));
     lv_subject_set_string(ps_subj_zoffset, "0.00");
+    ps_subj_pa = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(ps_subj_pa, s_pa_buf, s_pa_prev, sizeof(s_pa_buf));
+    lv_subject_set_string(ps_subj_pa, "--");
+    ps_subj_accel = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(ps_subj_accel, s_accel_buf, s_accel_prev,
+                                        sizeof(s_accel_buf));
+    lv_subject_set_string(ps_subj_accel, "--");
+    ps_subj_velocity = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(ps_subj_velocity, s_velocity_buf, s_velocity_prev,
+                                        sizeof(s_velocity_buf));
+    lv_subject_set_string(ps_subj_velocity, "--");
+    ps_subj_mesh_profile = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(ps_subj_mesh_profile, s_mesh_profile_buf,
+                                        s_mesh_profile_prev, sizeof(s_mesh_profile_buf));
+    lv_subject_set_string(ps_subj_mesh_profile, "None");
+    ps_subj_mesh_seq = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    lv_subject_set_int(ps_subj_mesh_seq, 0);
     ps_subj_status = lv_subject_create(LV_SUBJECT_TYPE_STRING);
     lv_subject_set_string_buffer_static(ps_subj_status, s_status_buf, s_status_prev,
                                         sizeof(s_status_buf));
@@ -214,6 +250,66 @@ static const char *console_text(const ps_ui_model *m) {
     return m->console[m->console_count - 1];
 }
 
+static void publish_tune(const ps_ui_model *m) {
+    char buf[16];
+    const char *profile;
+    if (m->snap.pressure_advance_valid) {
+        snprintf(buf, sizeof(buf), "%.2f", m->snap.pressure_advance);
+        pub_str(ps_subj_pa, buf);
+    } else {
+        pub_str(ps_subj_pa, "--");
+    }
+    if (m->snap.max_accel_valid) {
+        snprintf(buf, sizeof(buf), "%.0f", m->snap.max_accel);
+        pub_str(ps_subj_accel, buf);
+    } else {
+        pub_str(ps_subj_accel, "--");
+    }
+    if (m->snap.max_velocity_valid) {
+        snprintf(buf, sizeof(buf), "%.1f", m->snap.max_velocity);
+        pub_str(ps_subj_velocity, buf);
+    } else {
+        pub_str(ps_subj_velocity, "--");
+    }
+    profile = (m->snap.mesh_valid && m->snap.mesh_profile[0]) ? m->snap.mesh_profile : "None";
+    pub_str(ps_subj_mesh_profile, profile);
+}
+
+static bool mesh_changed(const ps_ui_model *m, uint8_t rows, uint8_t cols) {
+    bool changed = false;
+    if (m->snap.mesh_valid != s_mesh_prev_valid || rows != s_mesh_prev_rows ||
+        cols != s_mesh_prev_cols || strcmp(m->snap.mesh_profile, s_mesh_prev_profile) != 0) {
+        changed = true;
+    } else {
+        for (uint8_t r = 0; r < rows && !changed; r++)
+            for (uint8_t c = 0; c < cols; c++)
+                if (m->snap.mesh[r][c] != s_mesh_prev[r][c]) {
+                    changed = true;
+                    break;
+                }
+    }
+    if (!changed)
+        return false;
+    s_mesh_prev_valid = m->snap.mesh_valid;
+    s_mesh_prev_rows = rows;
+    s_mesh_prev_cols = cols;
+    snprintf(s_mesh_prev_profile, sizeof(s_mesh_prev_profile), "%s", m->snap.mesh_profile);
+    memset(s_mesh_prev, 0, sizeof(s_mesh_prev));
+    for (uint8_t r = 0; r < rows; r++)
+        for (uint8_t c = 0; c < cols; c++)
+            s_mesh_prev[r][c] = m->snap.mesh[r][c];
+    return true;
+}
+
+static void publish_mesh(const ps_ui_model *m) {
+    uint8_t rows = m->snap.mesh_rows > 9 ? 9 : m->snap.mesh_rows;
+    uint8_t cols = m->snap.mesh_cols > 9 ? 9 : m->snap.mesh_cols;
+    if (mesh_changed(m, rows, cols)) {
+        s_mesh_seq++;
+        pub_int(ps_subj_mesh_seq, s_mesh_seq);
+    }
+}
+
 void ps_subjects_update(const ps_ui_model *m) {
     int32_t progress;
     int32_t pending = 0;
@@ -280,6 +376,8 @@ void ps_subjects_update(const ps_ui_model *m) {
         s_zoff_valid = true;
         pub_str(ps_subj_zoffset, zoff);
     }
+    publish_tune(m);
+    publish_mesh(m);
     set_status(m->snap.state);
     pub_str(ps_subj_filename, m->snap.filename[0] ? m->snap.filename : "No file selected");
 }

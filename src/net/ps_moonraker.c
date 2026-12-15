@@ -24,6 +24,16 @@ static const char *chamber_object(const ps_capabilities *capabilities) {
     return NULL;
 }
 
+static bool has_object(const ps_capabilities *capabilities, const char *name) {
+    size_t object;
+    for (object = 0; object < capabilities->object_count; object++) {
+        if (strcmp(capabilities->objects[object], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool append_query_object(char *path, size_t capacity, const char *object) {
     static const char HEX[] = "0123456789ABCDEF";
     size_t used = strlen(path);
@@ -176,6 +186,9 @@ ps_err_t ps_moonraker_fetch_snapshot(ps_moonraker *moonraker) {
     chamber = chamber_object(&moonraker->capabilities);
     if (chamber != NULL) {
         (void)append_query_object(path, sizeof(path), chamber);
+    }
+    if (has_object(&moonraker->capabilities, "bed_mesh")) {
+        (void)append_query_object(path, sizeof(path), "bed_mesh");
     }
     error = fetch_body(moonraker, path, &response);
     if (error != PS_OK) {

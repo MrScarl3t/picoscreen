@@ -56,7 +56,8 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   network requests. A control that cannot work in the current state must be
   visibly disabled with a reason, never a fake-success toast.
 - Compose screens from the split modules (`ps_home_graph`, `ps_home_library`,
-  `ps_print_files`/`ps_print_active`, `ps_console_tune`/`ps_console_calibrate`/
+  `ps_print_files`/`ps_print_active`, `ps_console_tune`/
+  `ps_console_autocomplete`/`ps_console_calibrate`/`ps_console_mesh`/
   `ps_console_keyboard`, `ps_system_pages`, `ps_system_network`,
   `ps_system_printers`, `ps_system_recovery`, `ps_system_utility`,
   `ps_modals_actions`, `ps_modal_color`, `ps_text_keyboard`) to respect the
@@ -80,8 +81,9 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   position without manual screen-specific offsets.
 - Keyboard: `ps_text_keyboard(parent, textarea)` is the shared full
   alphanumeric/symbol touch keyboard (shift toggle, 123#/ABC pages, space,
-  backspace, cursor-last) used by Network and Printers modals.
-  `ps_console_keyboard` remains the G-code macro keyboard.
+  backspace, cursor-last) used by Console, Network, and Printers modals.
+  `ps_console_keyboard` remains the legacy G-code macro keyboard module.
+- Coverage: WiFi command/parser offline tests are in `tests/test_net_wifi.c`.
 - WiFi/network: System -> Network reads cached `ps_wifi_status_read()` status
   without forking on rebuilds; explicit Refresh/Scan/Disconnect/Connect refresh
   the cache. It shows real `wpa_cli`/`ip` state, bounded scan/connect/disconnect,
@@ -90,8 +92,21 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   Active badge, add/edit/rename, delete confirmation + last-printer guard, and
   Switch; switching reconfigures the live session without a binary restart and
   persists `moonraker_url`.
-- Coverage: WiFi command/parser offline tests remain pending; all screens keep
-  <=300 lines with zero raw `lv_obj_set_style_*` and zero 6-digit hex literals.
+- Coverage: all screens keep <=300 lines with zero raw `lv_obj_set_style_*` and
+  zero 6-digit hex literals.
+
+## M17 Console tune & calibrate additions
+
+- `ps_console_tune` binds live `ps_subj_pa`/`ps_subj_accel`/`ps_subj_velocity`
+  with -/+ G-code steppers (`SET_PRESSURE_ADVANCE`, `SET_VELOCITY_LIMIT`) and
+  shows the Kalico + MPC feedforward card (PLA 1.80, PETG 2.20, ABS/ASA 2.40
+  emitting `MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=...`).
+- `ps_console_autocomplete` reserves a permanent 30 px row above the input
+  (never collapses/hides) and fills it with up to 5 case-insensitive prefix
+  suggestion chips; tapping completes into the textarea and clears chips.
+- `ps_console_mesh` renders the real validated `bed_mesh.probed_matrix` up to
+  9x9 with profile label, Load (`BED_MESH_PROFILE LOAD`), Clear
+  (`BED_MESH_CLEAR`), and Probe actions; empty state when no mesh exists.
 
 ## Public header contract (5 lines)
 

@@ -1,5 +1,5 @@
 /*
- * Purpose: isometric 8x8 bed-mesh visualisation with per-cell height colouring.
+ * Purpose: isometric up-to-9x9 bed-mesh visualisation with per-cell height colouring.
  * Ownership: mesh state is allocated by the widget and freed on LV_EVENT_DELETE.
  * Thread/reentrancy: single UI thread only; point updates invalidate the widget.
  * Allocation/lifetime: one fixed state block per mesh, no per-frame allocation.
@@ -12,7 +12,7 @@
 
 #include <math.h>
 
-#define M3E_MESH_MAX 8
+#define M3E_MESH_MAX 9
 
 typedef struct {
     int32_t cols;
