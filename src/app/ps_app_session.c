@@ -1,8 +1,8 @@
 /*
- * Purpose: Opens the Moonraker session and wires the UI intent sink.
- * Ownership: Initializes the caller's ps_session; no other state.
- * Threading: Called once during startup on the runtime thread.
- * Lifetime: Session lives until ps_session_shutdown in ps_app_run cleanup.
+ * Purpose: Opens and live-switches the Moonraker session and wires the UI intent sink.
+ * Ownership: Initializes the caller's ps_session; owns no other persistent state.
+ * Threading: Runtime thread only; switching shuts down and reopens non-blocking state.
+ * Lifetime: Session lives until shutdown here or in ps_app_run cleanup.
  * Related: app/ps_app.c, net/ps_session.h, ui/ps_ui_intent.h.
  */
 #include "app/ps_app_internal.h"
@@ -26,7 +26,7 @@ static ps_err_t session_sink(const ps_command_intent *intent, void *user_data) {
     return ps_session_submit_intent(&app->session, intent, ps_now_ms());
 }
 
-ps_err_t ps_app_session_open(ps_app *app) {
+static ps_err_t session_start(ps_app *app, const char *url) {
     ps_http_timeouts timeouts;
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
     int32_t seconds = ps_setting_get_int(&app->options.settings, PS_SET_NETWORK_TIMEOUT);
@@ -35,7 +35,7 @@ ps_err_t ps_app_session_open(ps_app *app) {
         timeouts.total_ms = (uint32_t)seconds * 1000u;
     }
     ps_session_init(&app->session);
-    if (ps_session_configure(&app->session, app->options.url, token, &timeouts) != PS_OK) {
+    if (ps_session_configure(&app->session, url, token, &timeouts) != PS_OK) {
         ps_session_shutdown(&app->session);
         return PS_ERR_INVALID;
     }
@@ -47,4 +47,38 @@ ps_err_t ps_app_session_open(ps_app *app) {
     ps_ui_intent_set_sink(session_sink, app);
     ps_ui_intent_set_control(!app->options.read_only);
     return PS_OK;
+}
+
+ps_err_t ps_app_session_open(ps_app *app) {
+    return session_start(app, app->options.url);
+}
+
+ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
+    ps_err_t result;
+    if (app == NULL || url == NULL || url[0] == '\0') {
+        return PS_ERR_INVALID;
+    }
+    if (app->session_ready) {
+        ps_session_shutdown(&app->session);
+        app->session_ready = false;
+    }
+    ps_http_async_abort(&app->console_job);
+    ps_http_async_abort(&app->kinematics_job);
+    app->console_seeded = false;
+    app->console_retry_ms = 0;
+    app->kinematics_seeded = false;
+    app->kinematics_path = 0;
+    app->kinematics_retry_ms = 0;
+    app->sequence = UINT64_MAX;
+    app->link_seen = PS_LINK_DISCONNECTED;
+    app->stale_seen = false;
+    app->model.link_state = PS_LINK_DISCONNECTED;
+    app->model.link_stale = false;
+    result = session_start(app, url);
+    if (result != PS_OK) {
+        ps_ui_intent_set_sink(NULL, NULL);
+        ps_ui_intent_set_control(false);
+    }
+    app->ui_refresh_pending = true;
+    return result;
 }

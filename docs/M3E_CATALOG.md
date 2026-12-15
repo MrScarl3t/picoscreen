@@ -19,7 +19,7 @@ are forced OFF so the application never depends on SDL2.
 
 | Module | Scope | Public API surface |
 | --- | --- | --- |
-| `m3e_tokens` | Seed -> dark/light tonal roles through the reference HSL tone curve (`m3e_palette`), WCAG contrast checks, text roles (`MICRO` 10 px, `CAPTION` 12 px, `LABEL`, `BODY`, `TITLE`, `HEADLINE`), shape radii `0/4/8/12/16/20/28/full`, compact card/modal radii (12/18 vs 16/22), 4 px spacing grid, single live-retheme `lv_style_t` table | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_tokens_set_compact()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_shape_card_radius()`, `m3e_shape_modal_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_label_create()` |
+| `m3e_tokens` | Seed -> dark/light tonal roles through the reference HSL tone curve (`m3e_palette`), WCAG contrast checks, text roles (`MICRO` 10 px, `CAPTION` 12 px, `LABEL`, `BODY`, `TITLE`, `HEADLINE`), shape radii `0/4/8/12/16/20/28/full`, compact card/modal radii (12/18 vs 16/22), 4 px spacing grid, single live-retheme `lv_style_t` table, fill-only shared token styles and role-surface binding | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_tokens_set_compact()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_shape_card_radius()`, `m3e_shape_modal_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_style_apply_fill()`, `m3e_label_create()` |
 | `m3e_motion` | Spatial (underdamped) and Effects (critically damped) spring solvers as `lv_anim_path_cb_t`; `off`/`essential`/`expressive` policies; speed multiplier; wobble | `m3e_motion_set_mode()`, `m3e_motion_mode()`, `m3e_motion_set_speed()/get_speed()`, `m3e_motion_path(M3E_SPRING_SPATIAL\|M3E_SPRING_EFFECTS)`, `m3e_motion_duration()`, `m3e_motion_wobble_start()/stop()` |
 | `m3e_button` | Filled, Tonal, Outlined, Text, Danger/E-Stop variants; button groups; split button; hold-to-wobble | `m3e_button_create(parent,label,variant)`, `m3e_button_set_label()`, `m3e_button_set_checked()/get_checked()`, `m3e_button_group_create()/add()`, `m3e_split_button_create()`, `m3e_hold_button_create()`, `m3e_hold_button_set_cb()` |
 | `m3e_card` | Standard, Elevated, Outlined surfaces with header/body/footer slots | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
@@ -41,12 +41,26 @@ are forced OFF so the application never depends on SDL2.
   `#2F3747`, primary `#93C5FD`, primary-container `#1E3A8A`, error `#DC2626`,
   warning `#F97316`), not a generic HCT seed.
 - All components use global `lv_style_t` role tokens from `m3e_tokens`; no raw
-  `lv_obj_set_style_*` colour/layout duplication in app screens.
+  `lv_obj_set_style_*` colour/layout duplication in app screens. Fill-only role
+  surfaces use `m3e_style_apply_fill()`; role surfaces rebind and fully refresh
+  on theme/seed changes.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
   (`balanced`-`full`); reduced-motion wins.
 - Public headers carry a 5-line contract. `.c` files stay <= 300 lines where
   practical (largest M2a file: 231 lines).
 - No printer-specific or PicoScreen-specific symbols in `libs/m3e`.
+
+## M14.5 app-side shared UI
+
+- The compact HSL Custom Seed Color modal (hue/sat/light sliders, live
+  swatch/hex, Apply retheme + persist, Cancel) composes `m3e_modal`,
+  `m3e_slider`, `m3e_button`, and `m3e_tokens` role surfaces. It is shared app
+  UI in `src/ui/screens/ps_modal_color.c`, not part of standalone `libs/m3e`.
+- `ps_text_keyboard` is the shared full alphanumeric/symbol touch keyboard used
+  by Network and Printers modals; it composes `m3e_button` and `m3e_tokens`
+  without raw styles or hex literals.
+- Display & Theme and Wizard Step4 expose the 7th rainbow seed pill beside the
+  standard seed presets; selecting it opens the Custom Seed Color modal.
 
 ## Gallery and snapshots
 

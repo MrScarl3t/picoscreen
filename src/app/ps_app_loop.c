@@ -9,6 +9,7 @@
 
 #include <errno.h>
 #include <poll.h>
+#include <stddef.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -21,6 +22,8 @@
 #define PS_CONSOLE_STORE_MS 900
 #define PS_CONSOLE_STORE_RETRY_MS 15000
 #define PS_KINEMATICS_PATH_COUNT 2
+#define PS_HASH_OFFSET 1469598103934665603ULL
+#define PS_HASH_PRIME 1099511628211ULL
 
 static const char *const k_kinematics_paths[PS_KINEMATICS_PATH_COUNT] = {
     "/server/files/config/klipper-readonly/machine.cfg", "/server/files/config/printer.cfg"};
@@ -116,10 +119,36 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
     }
 }
 
+static uint64_t model_fingerprint(ps_ui_model *model) {
+    uint64_t sequence = model->snap.sequence;
+    int64_t updated = model->snap.updated_monotonic_ms;
+    const uint8_t *bytes = (const uint8_t *)model;
+    uint64_t hash = PS_HASH_OFFSET;
+    size_t index;
+    /* Sequence/timestamp change on every status frame even when values repeat. */
+    model->snap.sequence = 0;
+    model->snap.updated_monotonic_ms = 0;
+    for (index = 0; index < sizeof(*model); index++) {
+        hash ^= bytes[index];
+        hash *= PS_HASH_PRIME;
+    }
+    model->snap.sequence = sequence;
+    model->snap.updated_monotonic_ms = updated;
+    return hash;
+}
+
+static void apply_ui_model(ps_app *app, bool refresh, uint64_t hash) {
+    ps_ui_set_model(&app->model);
+    app->ui_model_hash = hash;
+    app->ui_model_hash_valid = true;
+    if (refresh) {
+        ps_ui_refresh_screen();
+    }
+}
+
 static void sync_ui(ps_app *app) {
     bool ui_changed = false;
-    bool tier_changed = false;
-    bool diag_refresh = false;
+    bool refresh_screen = false;
     const ps_session_status *status = ps_session_status_get(&app->session);
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
@@ -132,17 +161,20 @@ static void sync_ui(ps_app *app) {
     }
 #if PS_TIER_ID >= 3
     if (app->session_ready && ps_app_spools_step(&app->spools, live, now, &app->model.spools)) {
-        tier_changed = true;
+        ui_changed = true;
+        refresh_screen = true;
     }
 #endif
 #if PS_TIER_ID >= 4
     if (app->session_ready &&
         ps_app_updates_step(&app->updates, live, now, &app->model.updates, &app->model.power)) {
-        tier_changed = true;
+        ui_changed = true;
+        refresh_screen = true;
     }
 #endif
     if (now >= app->next_diag_ms) {
         ps_diag_inputs inputs;
+        ps_diag previous = app->model.diag;
         memset(&inputs, 0, sizeof(inputs));
         inputs.flush_count = app->flushes;
         inputs.elapsed_ms = (uint64_t)(now - app->started_ms);
@@ -154,23 +186,25 @@ static void sync_ui(ps_app *app) {
         ps_diag_sample(&app->diag, &inputs);
         app->model.diag = app->diag;
         app->next_diag_ms = now + 3000;
-        ui_changed = true;
-        {
+        if (memcmp(&previous, &app->model.diag, sizeof(previous)) != 0) {
             const ps_ui_model *ui_model = ps_ui_model_get();
+            ui_changed = true;
             if (ui_model != NULL && (ui_model->active_screen == PS_SCREEN_ID_system ||
                                      ui_model->active_screen == PS_SCREEN_ID_dev)) {
-                diag_refresh = true;
+                refresh_screen = true;
             }
         }
     }
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
-        ps_ui_set_model(&app->model);
-        ps_ui_refresh_screen();
-    } else if (tier_changed || diag_refresh) {
-        ps_ui_set_model(&app->model);
-        ps_ui_refresh_screen();
-    } else if (ui_changed) {
-        ps_ui_set_model(&app->model);
+        ui_changed = true;
+        refresh_screen = true;
+    }
+    if (ui_changed || refresh_screen) {
+        uint64_t hash = model_fingerprint(&app->model);
+        bool changed = !app->ui_model_hash_valid || hash != app->ui_model_hash;
+        if (changed || refresh_screen) {
+            apply_ui_model(app, refresh_screen, hash);
+        }
     }
 }
 
@@ -256,7 +290,10 @@ ps_err_t ps_app_loop(ps_app *app) {
                 if ((revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
                     ps_app_touch_disable(app);
                 } else if ((revents & POLLIN) != 0) {
-                    ps_app_touch_drain(app);
+                    ps_app_touch_poll(app);
+                    if (!dark) {
+                        (void)lv_timer_handler();
+                    }
                 }
             }
         }
@@ -272,7 +309,14 @@ ps_err_t ps_app_loop(ps_app *app) {
                     ps_power_wake(&app->power, &app->backlight, step_now);
                 }
             }
-            ps_app_config_tick(app, step_now);
+            {
+                bool pending = app->ui_refresh_pending;
+                ps_app_config_tick(app, step_now);
+                if (pending && !app->ui_refresh_pending) {
+                    app->ui_model_hash = model_fingerprint(&app->model);
+                    app->ui_model_hash_valid = true;
+                }
+            }
             ps_power_step(&app->power, &app->backlight, step_now);
         }
         ps_app_display_power(app);

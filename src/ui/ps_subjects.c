@@ -60,6 +60,8 @@ static char s_link_buf[24];
 static char s_link_prev[24];
 static char s_console_buf[PS_UI_CONSOLE_WIDTH];
 static char s_console_prev[PS_UI_CONSOLE_WIDTH];
+static int32_t s_zoff_value;
+static bool s_zoff_valid;
 
 static int32_t round_c(float v) {
     return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
@@ -271,9 +273,13 @@ void ps_subjects_update(const ps_ui_model *m) {
 
     z = m->z_offset;
     z100 = (int32_t)(z * 100.0f + (z >= 0 ? 0.5f : -0.5f));
-    snprintf(zoff, sizeof(zoff), "%s%d.%02d", z100 < 0 ? "-" : "", abs(z100) / 100,
-             abs(z100) % 100);
-    pub_str(ps_subj_zoffset, zoff);
+    if (!s_zoff_valid || z100 != s_zoff_value) {
+        snprintf(zoff, sizeof(zoff), "%s%d.%02d", z100 < 0 ? "-" : "", abs(z100) / 100,
+                 abs(z100) % 100);
+        s_zoff_value = z100;
+        s_zoff_valid = true;
+        pub_str(ps_subj_zoffset, zoff);
+    }
     set_status(m->snap.state);
     pub_str(ps_subj_filename, m->snap.filename[0] ? m->snap.filename : "No file selected");
 }

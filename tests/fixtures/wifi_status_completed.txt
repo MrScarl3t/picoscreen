@@ -1,0 +1,4 @@
+wpa_state=COMPLETED
+ip_address=10.0.0.42
+ssid=Cafe Lab
+bssid=aa:bb:cc:dd:ee:01

@@ -16,6 +16,49 @@
 #include <unistd.h>
 
 #define PS_EVDEV_BITS(max) (((max) / (int)(8 * sizeof(unsigned long))) + 1)
+#define PS_EVDEV_PENDING_MAX 32u
+
+/* One read() can contain several SYN_REPORT frames; keep the extras bounded
+ * and deliver them one sample per ps_evdev_read() call. */
+typedef struct ps_evdev_pending {
+    ps_evdev *owner;
+    ps_touch_event events[PS_EVDEV_PENDING_MAX];
+    uint8_t head;
+    uint8_t count;
+} ps_evdev_pending;
+
+static ps_evdev_pending s_pending;
+
+static void pending_reset(ps_evdev *dev) {
+    memset(&s_pending, 0, sizeof(s_pending));
+    s_pending.owner = dev;
+}
+
+static void pending_push(ps_evdev *dev, bool pressed, int32_t x, int32_t y) {
+    uint8_t tail;
+    if (s_pending.owner != dev) {
+        pending_reset(dev);
+    }
+    if (s_pending.count == PS_EVDEV_PENDING_MAX) {
+        s_pending.head = (uint8_t)((s_pending.head + 1u) % PS_EVDEV_PENDING_MAX);
+        s_pending.count--;
+    }
+    tail = (uint8_t)((s_pending.head + s_pending.count) % PS_EVDEV_PENDING_MAX);
+    s_pending.events[tail].pressed = pressed;
+    s_pending.events[tail].x = x;
+    s_pending.events[tail].y = y;
+    s_pending.count++;
+}
+
+static bool pending_pop(ps_evdev *dev, ps_touch_event *event) {
+    if (s_pending.owner != dev || s_pending.count == 0) {
+        return false;
+    }
+    *event = s_pending.events[s_pending.head];
+    s_pending.head = (uint8_t)((s_pending.head + 1u) % PS_EVDEV_PENDING_MAX);
+    s_pending.count--;
+    return true;
+}
 
 static bool bit_set(const unsigned long *bits, int bit) {
     return (bits[bit / (int)(8 * sizeof(unsigned long))] &
@@ -88,6 +131,7 @@ ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
     memset(dev, 0, sizeof(*dev));
     dev->fd = -1;
     dev->rotation = rotation;
+    pending_reset(dev);
     if (path == NULL || path[0] == '\0') {
         path = ps_evdev_discover(discovered, sizeof(discovered));
         if (path == NULL) {
@@ -223,8 +267,15 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
     ssize_t got;
     size_t count, index;
     bool synced = false;
+    bool queued = false;
     if (dev == NULL || event == NULL || dev->fd < 0) {
         return -1;
+    }
+    if (pending_pop(dev, event)) {
+        return 1;
+    }
+    if (s_pending.owner != dev) {
+        pending_reset(dev);
     }
     got = read(dev->fd, events, sizeof(events));
     if (got < 0) {
@@ -268,20 +319,27 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
         } else if (item->type == EV_SYN && item->code == SYN_REPORT) {
             synced = true;
             update_state(dev);
+            pending_push(dev, dev->pressed, dev->x, dev->y);
+            queued = true;
         }
     }
-    if (!synced) {
-        return 0;
+    if (synced && !queued) {
+        pending_push(dev, dev->pressed, dev->x, dev->y);
+        queued = true;
     }
-    event->pressed = dev->pressed;
-    event->x = dev->x;
-    event->y = dev->y;
-    return 1;
+    if (queued && pending_pop(dev, event)) {
+        return 1;
+    }
+    return 0;
 }
 
 void ps_evdev_close(ps_evdev *dev) {
     if (dev == NULL) {
         return;
+    }
+    if (s_pending.owner == dev) {
+        pending_reset(dev);
+        s_pending.owner = NULL;
     }
     if (dev->fd > 2) {
         close(dev->fd);

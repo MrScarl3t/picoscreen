@@ -123,6 +123,24 @@ Match the HTML hidden Dev tab for live performance tuning and diagnostics.
 
 ---
 
+## M14.5 — UX, Input, Theme & Connectivity Pass (`P1` · `LIVE`)
+High-priority post-M14 UX/input/theme/connectivity pass, verified on `.145`.
+
+- [x] **M14.5a — Touch smoothness, anti-scroll taps & idle CPU**
+  - `lv_indev_set_scroll_limit(24)` / tuned `scroll_throw`, LVGL event-mode indev, 16 ms touch cadence, full evdev multi-SYN drain + immediate `lv_timer_handler()` on touch POLLIN.
+  - Model fingerprint skips duplicate UI/model syncs; diag refresh only on changed values; idle awake CPU reduced from 5.18% to **1.2%**.
+- [x] **M14.5b — Light-mode surfaces, scroll preservation & custom color**
+  - Shared `m3e_style_apply_fill` role styles on screen/shell/nav/content + full style refresh on retheme; Light mode renders true light surfaces (captures `#FFFBF7` / `#DEE7E6`, no black).
+  - Recursive scroll capture/restore in `ps_ui.c` preserves scroll across same-screen rebuilds/clicks; resets on tab switch.
+  - 7th rainbow pill beside 6 seed presets in Display & Theme and Wizard Step 4, plus compact HSL Custom Seed Color modal (live swatch/hex preview, Apply/Cancel) retheme + persist `seed_color`; pixel-verified visible bands.
+- [x] **M14.5c — Multi-printer manager (`printers.cfg`)**
+  - Atomic max-8 profile store seeded from `moonraker_url`; System → Printers list with Active badge, Add/Edit/Rename/Delete confirm (last profile protected), and live Switch updating config + reconnecting Moonraker WS without restart.
+- [x] **M14.5d — Real Wi-Fi selector & network config**
+  - Bounded no-shell `wpa_cli`/`ip` backend (split cmd/parse/cache modules); cached non-forking status, refresh only on first build/explicit actions; live scan list (SSID, signal %, security, Connected), Connect modal with full alphanumeric touch keyboard + Disconnect, DHCP/Static IP/Gateway + DNS Auto/Custom editing, explicit unavailable notices.
+- [x] **Verification & QA** — `clang-format` clean, host `eco` build clean, **18/18** CTest incl. `test_net_wifi` + rainbow pixel checks, `check-ui-refs.py` 0 failed; armv7/balanced deployed to `.145` (binary SHA-256 `afa6865a…4eea3af`), captures `/tmp/opencode/deploy-m14.5-final/display-theme-final.png` & `wizard-step4-rainbow-final.png` plus prior evidence; idle CPU 1.2%, VmRSS 1888 kB / PSS 1876 kB; reviewer `PASS (100%)`.
+
+---
+
 ## M15 — Global Overlays & Safety UX (`P1` · `LIVE`)
 Implement all missing full-screen overlays from the HTML reference.
 

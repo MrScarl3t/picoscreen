@@ -11,14 +11,20 @@
 
 #include "lvgl.h"
 
+#include "m3e/m3e_inputs.h"
+#include "m3e/m3e_tokens.h"
+
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_temp_internal.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 
 typedef struct size_case {
@@ -88,6 +94,137 @@ static int distinct_colors(int32_t w, int32_t h) {
     return count;
 }
 
+static void dominant_rgb(int32_t w, int32_t h, uint8_t *r, uint8_t *g, uint8_t *b) {
+    uint16_t keys[64] = {0};
+    int counts[64] = {0};
+    int used = 0;
+    int best = 0;
+    for (int32_t y = 0; y < h; y += 5) {
+        for (int32_t x = 0; x < w; x += 7) {
+            uint16_t v = s_fb[(size_t)y * (size_t)w + (size_t)x];
+            int found = -1;
+            for (int i = 0; i < used; i++) {
+                if (keys[i] == v) {
+                    found = i;
+                    break;
+                }
+            }
+            if (found < 0 && used < 64) {
+                found = used;
+                keys[used++] = v;
+            }
+            if (found >= 0 && ++counts[found] > counts[best])
+                best = found;
+        }
+    }
+    uint16_t v = used > 0 ? keys[best] : 0;
+    *r = (uint8_t)((v >> 11) << 3);
+    *g = (uint8_t)(((v >> 5) & 0x3F) << 2);
+    *b = (uint8_t)((v & 0x1F) << 3);
+}
+
+static bool dominant_is_light(int32_t w, int32_t h) {
+    uint8_t r = 0, g = 0, b = 0;
+    dominant_rgb(w, h, &r, &g, &b);
+    return r > 170 && g > 170 && b > 170;
+}
+
+static lv_obj_t *find_vertical_scrollable(lv_obj_t *obj) {
+    if (!obj)
+        return NULL;
+    if (lv_obj_is_scrollable(obj) && lv_obj_get_child_count(obj) > 0 &&
+        (lv_obj_get_scroll_dir(obj) & LV_DIR_VER) != 0)
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_vertical_scrollable(lv_obj_get_child(obj, (int32_t)i));
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+static int saturated_pixels_in(lv_obj_t *obj) {
+    if (!obj || !s_fb)
+        return 0;
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    int32_t w = lv_display_get_horizontal_resolution(NULL);
+    int32_t h = lv_display_get_vertical_resolution(NULL);
+    int count = 0;
+    for (int32_t y = area.y1; y <= area.y2; y++) {
+        if (y < 0 || y >= h)
+            continue;
+        for (int32_t x = area.x1; x <= area.x2; x++) {
+            if (x < 0 || x >= w)
+                continue;
+            uint16_t v = s_fb[(size_t)y * (size_t)w + (size_t)x];
+            int r = (v >> 11) * 255 / 31;
+            int g = ((v >> 5) & 0x3F) * 255 / 63;
+            int b = (v & 0x1F) * 255 / 31;
+            int max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+            int min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+            if (max >= 100 && max - min >= 50)
+                count++;
+        }
+    }
+    return count;
+}
+
+static lv_obj_t *find_rainbow_button(lv_obj_t *obj) {
+    if (!obj)
+        return NULL;
+    if (lv_obj_get_child_count(obj) == 1) {
+        lv_obj_t *pill = lv_obj_get_child(obj, 0);
+        if (pill && lv_obj_get_child_count(pill) == 7)
+            return obj;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_rainbow_button(lv_obj_get_child(obj, (int32_t)i));
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+static lv_obj_t *rainbow_pill(lv_obj_t *content) {
+    lv_obj_t *button = find_rainbow_button(content);
+    if (!button || lv_obj_get_child_count(button) != 1)
+        return NULL;
+    lv_obj_t *pill = lv_obj_get_child(button, 0);
+    return pill && lv_obj_get_child_count(pill) == 7 ? pill : NULL;
+}
+
+static void collect_sliders(lv_obj_t *obj, lv_obj_t **out, int *count, int max) {
+    if (!obj || *count >= max)
+        return;
+    if (lv_obj_check_type(obj, &lv_slider_class)) {
+        out[(*count)++] = obj;
+        return;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        collect_sliders(lv_obj_get_child(obj, (int32_t)i), out, count, max);
+}
+
+static lv_obj_t *find_label_text(lv_obj_t *obj, const char *text, bool prefix) {
+    if (!obj)
+        return NULL;
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char *label = lv_label_get_text(obj);
+        if (label) {
+            bool match =
+                prefix ? strncmp(label, text, strlen(text)) == 0 : strcmp(label, text) == 0;
+            if (match)
+                return obj;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_label_text(lv_obj_get_child(obj, (int32_t)i), text, prefix);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
 static void render_dev_view(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_mock_fill(&model, false, true);
@@ -118,6 +255,10 @@ static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t th
              lv_display_get_vertical_resolution(NULL));
     PS_CHECK(distinct_colors(lv_display_get_horizontal_resolution(NULL),
                              lv_display_get_vertical_resolution(NULL)) >= 3);
+    if (theme == M3E_MODE_LIGHT) {
+        PS_CHECK(dominant_is_light(lv_display_get_horizontal_resolution(NULL),
+                                   lv_display_get_vertical_resolution(NULL)));
+    }
 }
 
 static ps_err_t sink_result(const ps_command_intent *intent, void *user_data) {
@@ -442,6 +583,46 @@ static void check_cfg_preview(void) {
     PS_CHECK(ps_ui_cfg_preview(out, sizeof(out)) == 0);
 }
 
+typedef struct cfg_io_capture {
+    int sets;
+    char key[32];
+    char value[32];
+} cfg_io_capture;
+
+static bool cfg_io_test_get(const char *key, char *out, size_t cap, void *user) {
+    (void)user;
+    if (strcmp(key, "theme.mode") != 0 || !out || cap == 0)
+        return false;
+    snprintf(out, cap, "light");
+    return true;
+}
+
+static bool cfg_io_test_set(const char *key, const char *value, void *user) {
+    cfg_io_capture *capture = user;
+    capture->sets++;
+    snprintf(capture->key, sizeof(capture->key), "%s", key ? key : "");
+    snprintf(capture->value, sizeof(capture->value), "%s", value ? value : "");
+    return true;
+}
+
+static void check_cfg_io(void) {
+    char out[16];
+    cfg_io_capture capture = {0};
+    PS_CHECK(!ps_ui_cfg_get("theme.mode", out, sizeof(out)));
+    PS_CHECK(!ps_ui_cfg_set("theme.mode", "dark"));
+    ps_ui_set_cfg_io(cfg_io_test_get, cfg_io_test_set, &capture);
+    PS_CHECK(ps_ui_cfg_get("theme.mode", out, sizeof(out)));
+    PS_CHECK(strcmp(out, "light") == 0);
+    PS_CHECK(!ps_ui_cfg_get("missing.key", out, sizeof(out)));
+    PS_CHECK(!ps_ui_cfg_get("theme.mode", out, 0));
+    PS_CHECK(ps_ui_cfg_set("theme.mode", "dark"));
+    PS_CHECK(capture.sets == 1 && strcmp(capture.key, "theme.mode") == 0 &&
+             strcmp(capture.value, "dark") == 0);
+    ps_ui_set_cfg_io(NULL, NULL, NULL);
+    PS_CHECK(!ps_ui_cfg_get("theme.mode", out, sizeof(out)));
+    PS_CHECK(!ps_ui_cfg_set("theme.mode", "dark"));
+}
+
 static void check_dev_settings(void) {
     ps_ui_model model;
     ps_mock_fill(&model, false, true);
@@ -536,6 +717,197 @@ static void check_wizard_render(int32_t w, int32_t h) {
     PS_CHECK(lv_obj_get_child_count(lv_layer_top()) == 0);
 }
 
+typedef struct theme_capture {
+    int calls;
+    m3e_mode_t mode;
+    uint32_t seed;
+} theme_capture;
+
+static void capture_theme(m3e_mode_t mode, uint32_t seed, void *user) {
+    theme_capture *capture = user;
+    capture->calls++;
+    capture->mode = mode;
+    capture->seed = seed;
+}
+
+static void check_theme_toggle_light(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    ps_system_section_set(PS_SYS_DISPLAY);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 205);
+    PS_CHECK(ps_temp_open_dialog != NULL);
+    ps_ui_theme_toggle();
+    lv_obj_update_layout(ps_ui_layer());
+    PS_CHECK(ps_ui_model_get()->theme == M3E_MODE_LIGHT);
+    PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(lv_screen_active(), LV_PART_MAIN),
+                         m3e_color(M3E_ROLE_SURFACE)));
+    if (ps_temp_open_dialog) {
+        lv_color_t bg = lv_obj_get_style_bg_color(ps_temp_open_dialog, LV_PART_MAIN);
+        PS_CHECK(lv_color_eq(bg, m3e_color(M3E_ROLE_SURFACE_CONTAINER)));
+    }
+    lv_obj_clean(ps_ui_layer());
+    lv_refr_now(lv_display_get_default());
+    int32_t w = lv_display_get_horizontal_resolution(NULL);
+    int32_t h = lv_display_get_vertical_resolution(NULL);
+    PS_CHECK(dominant_is_light(w, h));
+    ps_system_section_set(PS_SYS_COUNT);
+}
+
+static void check_color_modal(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    ps_system_section_set(PS_SYS_DISPLAY);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_update_layout(ps_shell_content());
+
+    lv_obj_t *rainbow = find_rainbow_button(ps_shell_content());
+    PS_CHECK(rainbow != NULL);
+    if (!rainbow)
+        return;
+    lv_obj_send_event(rainbow, LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(ps_ui_layer());
+    PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 1);
+
+    lv_obj_t *sliders[3] = {NULL, NULL, NULL};
+    int slider_count = 0;
+    collect_sliders(ps_ui_layer(), sliders, &slider_count, 3);
+    PS_CHECK(slider_count == 3);
+    if (slider_count == 3) {
+        m3e_slider_set_value(sliders[0], 120);
+        m3e_slider_set_value(sliders[1], 100);
+        m3e_slider_set_value(sliders[2], 50);
+        for (int i = 0; i < 3; i++)
+            lv_obj_send_event(sliders[i], LV_EVENT_VALUE_CHANGED, NULL);
+    }
+    lv_obj_t *hex = find_label_text(ps_ui_layer(), "#", true);
+    PS_CHECK(hex != NULL && strcmp(lv_label_get_text(hex), "#00FF00") == 0);
+
+    theme_capture tc = {0};
+    action_capture ac = {0};
+    ps_ui_set_theme_observer(capture_theme, &tc);
+    ps_ui_set_action_observer(capture_action, &ac);
+    lv_obj_t *apply = find_label_text(ps_ui_layer(), "Apply", false);
+    PS_CHECK(apply != NULL && lv_obj_get_parent(apply) != NULL);
+    if (apply)
+        lv_obj_send_event(lv_obj_get_parent(apply), LV_EVENT_CLICKED, NULL);
+    advance_ms(30);
+    uint32_t expected = 255u << 8;
+    PS_CHECK(tc.calls == 1 && tc.seed == expected && tc.mode == M3E_MODE_DARK);
+    PS_CHECK(ps_ui_model_get()->seed == expected);
+    PS_CHECK(m3e_tokens_seed() == expected);
+    PS_CHECK(ac.calls == 1 && ac.action == PS_UI_ACTION_SAVE_CONFIG && ac.arg == 0);
+    PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 0);
+
+    lv_obj_update_layout(ps_shell_content());
+    lv_obj_t *rainbow2 = find_rainbow_button(ps_shell_content());
+    PS_CHECK(rainbow2 != NULL);
+    if (rainbow2) {
+        lv_obj_send_event(rainbow2, LV_EVENT_CLICKED, NULL);
+        lv_obj_update_layout(ps_ui_layer());
+        lv_obj_t *cancel = find_label_text(ps_ui_layer(), "Cancel", false);
+        PS_CHECK(cancel != NULL && lv_obj_get_parent(cancel) != NULL);
+        if (cancel)
+            lv_obj_send_event(lv_obj_get_parent(cancel), LV_EVENT_CLICKED, NULL);
+        advance_ms(30);
+        PS_CHECK(ps_ui_model_get()->seed == expected);
+        PS_CHECK(tc.calls == 1 && ac.calls == 1);
+        PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 0);
+    }
+    ps_ui_set_theme_observer(NULL, NULL);
+    ps_ui_set_action_observer(NULL, NULL);
+    ps_system_section_set(PS_SYS_COUNT);
+}
+
+static void check_rainbow_visible(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    ps_system_section_set(PS_SYS_DISPLAY);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    lv_obj_t *pill = rainbow_pill(ps_shell_content());
+    PS_CHECK(pill != NULL);
+    if (pill)
+        PS_CHECK(saturated_pixels_in(pill) >= 5);
+
+    ps_ui_theme_toggle();
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    lv_obj_t *light_pill = rainbow_pill(ps_shell_content());
+    PS_CHECK(light_pill != NULL);
+    if (light_pill)
+        PS_CHECK(saturated_pixels_in(light_pill) >= 5);
+
+    PS_CHECK(ps_wizard_open());
+    ps_wizard_show_step(4);
+    lv_obj_update_layout(ps_ui_layer());
+    lv_refr_now(lv_display_get_default());
+    lv_obj_t *wizard_pill = rainbow_pill(ps_ui_layer());
+    PS_CHECK(wizard_pill != NULL);
+    if (wizard_pill) {
+        lv_obj_scroll_to_view(wizard_pill, LV_ANIM_OFF);
+        lv_obj_update_layout(ps_ui_layer());
+        lv_refr_now(lv_display_get_default());
+        PS_CHECK(saturated_pixels_in(wizard_pill) >= 5);
+    }
+    ps_wizard_close();
+    lv_obj_clean(ps_ui_layer());
+    ps_system_section_set(PS_SYS_COUNT);
+}
+
+static void check_scroll_preservation(void) {
+    ps_ui_model model;
+    ps_mock_fill(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    ps_system_section_set(PS_SYS_DISPLAY);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_t *content = ps_shell_content();
+    lv_obj_update_layout(content);
+    lv_obj_t *page = lv_obj_get_child(content, 1);
+    lv_obj_t *scroll = find_vertical_scrollable(page);
+    PS_CHECK(scroll != NULL);
+    if (!scroll) {
+        ps_system_section_set(PS_SYS_COUNT);
+        return;
+    }
+    lv_obj_update_layout(scroll);
+    PS_CHECK(lv_obj_get_scroll_bottom(scroll) > 40);
+    lv_obj_scroll_to_y(scroll, 90, LV_ANIM_OFF);
+    lv_obj_update_layout(scroll);
+    int32_t before = lv_obj_get_scroll_y(scroll);
+    PS_CHECK(before > 0);
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(content);
+    lv_obj_t *page2 = lv_obj_get_child(content, 1);
+    lv_obj_t *scroll2 = find_vertical_scrollable(page2);
+    PS_CHECK(scroll2 != NULL);
+    if (scroll2) {
+        int32_t after = lv_obj_get_scroll_y(scroll2);
+        PS_CHECK(after > 0);
+        PS_CHECK(after == before);
+    }
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_update_layout(content);
+    lv_obj_t *page3 = lv_obj_get_child(content, 1);
+    lv_obj_t *scroll3 = find_vertical_scrollable(page3);
+    if (scroll3)
+        PS_CHECK(lv_obj_get_scroll_y(scroll3) == 0);
+    ps_system_section_set(PS_SYS_COUNT);
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -559,6 +931,12 @@ int main(void) {
             check_wizard_render(sizes[i].w, sizes[i].h);
             render_dev_view(sizes[i].w, sizes[i].h);
         }
+        if (sizes[i].w == 532 && sizes[i].h == 300) {
+            check_theme_toggle_light();
+            check_color_modal();
+            check_rainbow_visible();
+            check_scroll_preservation();
+        }
     }
     check_command_feedback_toast();
     check_temp_apply_toast();
@@ -566,6 +944,7 @@ int main(void) {
     check_extended_settings();
     check_dev_settings();
     check_cfg_preview();
+    check_cfg_io();
     free(s_fb);
     return ps_test_report("ui");
 }

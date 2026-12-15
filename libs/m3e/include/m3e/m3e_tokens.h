@@ -109,12 +109,16 @@ int32_t m3e_shape_modal_radius(void);
 
 /* Convenience wrappers; add shared styles to an object. */
 void m3e_style_apply_bg(lv_obj_t *obj, m3e_role_t role);
+/* Fill-only shared background (colour + cover opacity; no shape/pad/border). */
+void m3e_style_apply_fill(lv_obj_t *obj, m3e_role_t role);
 void m3e_style_apply_fg(lv_obj_t *obj, m3e_role_t role);
 void m3e_style_apply_outline(lv_obj_t *obj, m3e_role_t role);
 void m3e_style_apply_shape(lv_obj_t *obj, m3e_shape_t shape);
 void m3e_style_apply_text(lv_obj_t *obj, m3e_text_role_t text_role, m3e_role_t color_role);
 lv_obj_t *m3e_label_create(lv_obj_t *parent, const char *text, m3e_text_role_t text_role,
                            m3e_role_t color_role);
+/* Rainbow capsule swatch (seven clipped bands) for custom colour pickers. */
+lv_obj_t *m3e_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height);
 
 #ifdef __cplusplus
 }

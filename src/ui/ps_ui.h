@@ -102,13 +102,22 @@ typedef size_t (*ps_ui_cfg_preview_cb)(char *out, size_t cap, void *user);
 void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user);
 size_t ps_ui_cfg_preview(char *out, size_t cap);
 
+/* String setting access for System screens; keys are "section.key". */
+typedef bool (*ps_ui_cfg_get_cb)(const char *key, char *out, size_t cap, void *user);
+typedef bool (*ps_ui_cfg_set_cb)(const char *key, const char *value, void *user);
+void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user);
+bool ps_ui_cfg_get(const char *key, char *out, size_t cap);
+bool ps_ui_cfg_set(const char *key, const char *value);
+
 /* System screen actions (config backup/restore, wizard); observer selects handler. */
 typedef enum ps_ui_action {
     PS_UI_ACTION_RECONNECT = 0,
     PS_UI_ACTION_EXPORT_SETTINGS,
     PS_UI_ACTION_IMPORT_SETTINGS,
     PS_UI_ACTION_RESET_SETTINGS,
-    PS_UI_ACTION_OPEN_SETUP_WIZARD
+    PS_UI_ACTION_OPEN_SETUP_WIZARD,
+    PS_UI_ACTION_SAVE_CONFIG,
+    PS_UI_ACTION_PRINTER_SWITCH /* arg: printer profile index */
 } ps_ui_action;
 typedef void (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
 void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);

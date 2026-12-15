@@ -36,8 +36,10 @@ typedef struct ps_app_touch_sample {
     int32_t y;
 } ps_app_touch_sample;
 
-#define PS_APP_TOUCH_QUEUE 8
+#define PS_APP_TOUCH_QUEUE 32
+#define PS_APP_TOUCH_DRAIN_MAX 256
 #define PS_APP_TOUCH_ACTIVE_MS 1500
+#define PS_APP_TOUCH_TICK_MS 16
 #define PS_APP_ACTIVE_TICK_MS 33
 #define PS_APP_IDLE_TICK_MS 500
 #define PS_APP_CONFIG_SAVE_DEBOUNCE_MS 500
@@ -93,6 +95,8 @@ typedef struct ps_app {
     bool config_dirty;
     int64_t config_save_due_ms;
     bool ui_refresh_pending;
+    uint64_t ui_model_hash;
+    bool ui_model_hash_valid;
 } ps_app;
 
 /* Creates LVGL, the partial RGB565 draw buffer, and the fbdev flush path. */
@@ -119,9 +123,10 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now);
 ps_err_t ps_app_loop(ps_app *app);
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */
 bool ps_app_stop_requested(void);
-/* Drains evdev; disables touch after an fd error. */
-void ps_app_touch_drain(ps_app *app);
+/* Disables touch after an fd error. */
 void ps_app_touch_disable(ps_app *app);
+/* Drains all bounded evdev frames and feeds queued samples to LVGL. */
+void ps_app_touch_poll(ps_app *app);
 /* Frees the draw buffer; caller deinitializes LVGL separately. */
 void ps_app_display_free(ps_app *app);
 /* True for http:// URLs that stay on the local machine. */

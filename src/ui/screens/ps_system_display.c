@@ -1,9 +1,9 @@
 /*
- * Purpose: System display/theme and network subpages with live display/preview controls.
+ * Purpose: System display/theme subpage with live display, theme, and seed controls.
  * Ownership: Appends content to caller's container; settings state lives in model/ps_ui.
  * Threading: Single UI thread; rotation/theme/seed rebuild via lv_async_call.
  * Lifetime: Widgets are LVGL-owned; no heap state.
- * Related: ui/screens/ps_system_pages.c, ps_system_pages_int.h, ps_system_pages.h
+ * Related: ui/screens/ps_system_pages.c, ps_system_pages_int.h, ps_modal_color.h
  */
 #include "ui/screens/ps_system_pages.h"
 
@@ -13,13 +13,8 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_system_pages_int.h"
-
-static uint32_t s_seed_arg;
-
-static uint32_t seed_rgb(const ps_seed_preset *seed) {
-    return ((uint32_t)seed->r << 16) | ((uint32_t)seed->g << 8) | (uint32_t)seed->b;
-}
 
 int32_t ps_system_display_rotation(const ps_ui_model *model) {
     int32_t rotation = model ? model->rotation : 0;
@@ -46,16 +41,6 @@ static void theme_selected(lv_event_t *e) {
     m3e_mode_t target = index == 0 ? M3E_MODE_DARK : M3E_MODE_LIGHT;
     if (target != ps_ui_model_get()->theme)
         lv_async_call(theme_async, NULL);
-}
-
-static void seed_async(void *unused) {
-    (void)unused;
-    ps_ui_set_seed(s_seed_arg);
-}
-
-static void seed_pressed(lv_event_t *e) {
-    s_seed_arg = (uint32_t)(intptr_t)lv_event_get_user_data(e);
-    lv_async_call(seed_async, NULL);
 }
 
 static void rotation_selected(lv_event_t *e) {
@@ -164,17 +149,6 @@ static int32_t clamp_range(int32_t value, int32_t low, int32_t high) {
     return value;
 }
 
-static void add_seed(lv_obj_t *row, const ps_seed_preset *seed) {
-    uint32_t rgb = seed_rgb(seed);
-    bool active = rgb == (ps_ui_model_get()->seed & 16777215u);
-    lv_obj_t *button =
-        ps_ui_flat_box(row, 34, active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW, true);
-    lv_obj_set_width(button, 34);
-    ps_ui_color_swatch(button, rgb, 20);
-    lv_obj_set_ext_click_area(button, 6);
-    lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)rgb);
-}
-
 static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     bool dark = m->theme == M3E_MODE_DARK;
@@ -186,10 +160,7 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(seeds, 0, m3e_space(1), m3e_space(1));
-    size_t count = 0;
-    const ps_seed_preset *presets = ps_ui_seed_presets(&count);
-    for (size_t i = 0; i < count; i++)
-        add_seed(seeds, &presets[i]);
+    (void)ps_modal_color_seed_row(seeds, 34, 20, true);
 }
 
 static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
@@ -260,22 +231,4 @@ void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     build_appearance(parent, m);
     build_screen(parent, m);
     build_ambient(parent, m);
-}
-
-void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    const ps_ui_model *m = ctx->model;
-    char text[32];
-    ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Moonraker host",
-                m->snap.printer.host[0] ? m->snap.printer.host : "Not set");
-    snprintf(text, sizeof(text), "%u", (unsigned)m->snap.printer.port);
-    ps_sys_info(card.body, "Port", text);
-    ps_sys_info(card.body, "Link",
-                m->link_state == PS_LINK_LIVE         ? "Connected"
-                : m->link_state == PS_LINK_CONNECTING ? "Connecting"
-                : m->link_state == PS_LINK_STALE      ? "Stale"
-                                                      : "Offline");
-    ps_sys_info(card.body, "Interface", "Wi-Fi / LAN");
-    ps_sys_info(card.body, "Samples", m->link_stale ? "Stale" : "Live");
-    ps_sys_note(card.body, "Interface and address changes load from picoscreen.cfg at boot.");
 }

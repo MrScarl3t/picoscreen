@@ -4,6 +4,7 @@
 #include <unistd.h>
 
 #include "config/ps_cfg.h"
+#include "config/ps_printers.h"
 #include "config/ps_settings.h"
 #include "ps_test_util.h"
 
@@ -154,7 +155,7 @@ static void test_invalid_reason(void) {
 static void test_save(void) {
     char directory[] = "/tmp/pscfgXXXXXX";
     char path[256];
-    char temporary[256];
+    char temporary[264];
     char long_path[256];
     char text[8192];
     size_t length = 0;
@@ -398,6 +399,109 @@ static void test_dev_mode(void) {
     expect_invalid("[ui]\ndev: maybe\n", "dev");
 }
 
+static void test_printers_store(void) {
+    char directory[] = "/tmp/psprintersXXXXXX";
+    char config_path[256];
+    char store_path[256];
+    char temporary[264];
+    char url[192];
+    const ps_printer_profile *profile;
+    FILE *file;
+    size_t index;
+    if (mkdtemp(directory) == NULL) {
+        PS_CHECK(false);
+        return;
+    }
+    snprintf(config_path, sizeof(config_path), "%s/picoscreen.cfg", directory);
+    snprintf(store_path, sizeof(store_path), "%s/printers.cfg", directory);
+    snprintf(temporary, sizeof(temporary), "%s.tmp", store_path);
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.1:7125", "Moonraker") == PS_OK);
+    PS_CHECK(ps_printers_count() == 1);
+    PS_CHECK(ps_printers_active() == 0);
+    PS_CHECK(ps_printers_at(1) == NULL);
+    profile = ps_printers_at(0);
+    PS_CHECK(profile != NULL);
+    if (profile != NULL) {
+        PS_CHECK(strcmp(profile->name, "Moonraker") == 0);
+        PS_CHECK(strcmp(profile->host, "127.0.0.1") == 0);
+        PS_CHECK(profile->port == 7125);
+    }
+    PS_CHECK(ps_printers_url(0, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "http://127.0.0.1:7125") == 0);
+    PS_CHECK(ps_printers_url(1, url, sizeof(url)) == false);
+    PS_CHECK(access(temporary, F_OK) != 0);
+    PS_CHECK(access(store_path, F_OK) == 0);
+    PS_CHECK(ps_printers_add("Workshop", "10.0.0.5", 7126) == PS_OK);
+    PS_CHECK(ps_printers_count() == 2);
+    PS_CHECK(ps_printers_add("Duplicate", "10.0.0.5", 7126) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Bad port", "10.0.0.5", 0) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Bad host", "10.0.0.5/evil", 7126) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_update(1, "Workshop 2", "127.0.0.2", 80) == PS_OK);
+    profile = ps_printers_at(1);
+    PS_CHECK(profile != NULL);
+    if (profile != NULL) {
+        PS_CHECK(strcmp(profile->name, "Workshop 2") == 0);
+        PS_CHECK(strcmp(profile->host, "127.0.0.2") == 0);
+        PS_CHECK(profile->port == 80);
+    }
+    PS_CHECK(ps_printers_update(2, "Missing", "127.0.0.3", 80) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_update(0, "", "127.0.0.3", 80) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.9:9999", "Other") == PS_OK);
+    PS_CHECK(ps_printers_count() == 2);
+    PS_CHECK(ps_printers_active() == 0);
+    profile = ps_printers_at(0);
+    PS_CHECK(profile != NULL && strcmp(profile->name, "Moonraker") == 0);
+    profile = ps_printers_at(1);
+    PS_CHECK(profile != NULL && strcmp(profile->name, "Workshop 2") == 0);
+    PS_CHECK(ps_printers_url(1, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "http://127.0.0.2:80") == 0);
+    PS_CHECK(ps_printers_activate(1, url, sizeof(url)) == PS_OK);
+    PS_CHECK(strcmp(url, "http://127.0.0.2:80") == 0);
+    PS_CHECK(ps_printers_active() == 1);
+    PS_CHECK(ps_printers_activate(2, url, sizeof(url)) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_activate(0, url, 4) == PS_ERR_TOO_LARGE);
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.9:9999", "Other") == PS_OK);
+    PS_CHECK(ps_printers_count() == 2);
+    PS_CHECK(ps_printers_active() == 1);
+    PS_CHECK(ps_printers_remove(1) == PS_OK);
+    PS_CHECK(ps_printers_count() == 1);
+    PS_CHECK(ps_printers_active() == 0);
+    PS_CHECK(ps_printers_at(0) != NULL && strcmp(ps_printers_at(0)->name, "Moonraker") == 0);
+    PS_CHECK(ps_printers_remove(0) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_count() == 1);
+    for (index = 1; index < PS_PRINTERS_MAX; index++) {
+        char name[32];
+        char host[32];
+        snprintf(name, sizeof(name), "Profile %u", (unsigned)index);
+        snprintf(host, sizeof(host), "10.0.0.%u", (unsigned)(index + 10));
+        PS_CHECK(ps_printers_add(name, host, (int32_t)(7100 + index)) == PS_OK);
+    }
+    PS_CHECK(ps_printers_count() == PS_PRINTERS_MAX);
+    PS_CHECK(ps_printers_add("Overflow", "10.0.0.99", 7200) == PS_ERR_TOO_LARGE);
+    file = fopen(store_path, "wb");
+    PS_CHECK(file != NULL);
+    if (file != NULL) {
+        (void)fputs("version: 1\nactive: 9\n", file);
+        fclose(file);
+    }
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.3", "Seed") == PS_OK);
+    PS_CHECK(ps_printers_count() == 1);
+    PS_CHECK(ps_printers_active() == 0);
+    profile = ps_printers_at(0);
+    PS_CHECK(profile != NULL);
+    if (profile != NULL) {
+        PS_CHECK(strcmp(profile->name, "Seed") == 0);
+        PS_CHECK(strcmp(profile->host, "127.0.0.3") == 0);
+        PS_CHECK(profile->port == 80);
+    }
+    PS_CHECK(ps_printers_init(NULL, "http://127.0.0.1:7125", "Moonraker") == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_count() == 0);
+    (void)unlink(temporary);
+    (void)unlink(store_path);
+    (void)unlink(config_path);
+    (void)rmdir(directory);
+}
+
 int main(void) {
     test_registry();
     test_defaults();
@@ -413,5 +517,6 @@ int main(void) {
     test_maintenance_roundtrip();
     test_first_run_complete();
     test_dev_mode();
+    test_printers_store();
     return ps_test_report("cfg");
 }

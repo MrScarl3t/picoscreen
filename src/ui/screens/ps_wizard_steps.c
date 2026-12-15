@@ -14,10 +14,10 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_color.h"
 
-typedef enum { APPLY_ROTATION, APPLY_THEME, APPLY_SEED, APPLY_FONT } apply_action;
+typedef enum { APPLY_ROTATION, APPLY_THEME, APPLY_FONT } apply_action;
 
-static uint32_t s_seed_arg;
 static uint32_t s_greeting_index;
 
 /* ASCII transliterations keep every greeting renderable in the Montserrat subset. */
@@ -27,12 +27,7 @@ static const char *const s_greetings[17] = {
     "Hos geldiniz", "Konnichiwa", "Hwanyeonghamnida", "Huanying",   "Ahlan wa Sahlan",
 };
 
-static void seed_apply(void) {
-    ps_ui_set_seed(s_seed_arg);
-}
-
-static void (*const s_apply[])(void) = {ps_ui_rebuild, ps_ui_theme_toggle, seed_apply,
-                                        ps_ui_refresh_screen};
+static void (*const s_apply[])(void) = {ps_ui_rebuild, ps_ui_theme_toggle, ps_ui_refresh_screen};
 
 static void apply_async(void *arg) {
     s_apply[(intptr_t)arg]();
@@ -220,11 +215,6 @@ static void mode_button(lv_obj_t *row, const char *text, bool active, m3e_mode_t
     lv_obj_add_event_cb(button, theme_selected, LV_EVENT_CLICKED, (void *)(intptr_t)mode);
 }
 
-static void seed_pressed(lv_event_t *e) {
-    s_seed_arg = (uint32_t)(intptr_t)lv_event_get_user_data(e);
-    lv_async_call(apply_async, (void *)(intptr_t)APPLY_SEED);
-}
-
 static void build_theme(lv_obj_t *body) {
     const ps_ui_model *model = ps_ui_model_get();
     lv_obj_t *box = card_start(body, "Theme & Appearance");
@@ -234,27 +224,12 @@ static void build_theme(lv_obj_t *body) {
     ps_ui_pad(modes, 0, 0, m3e_space(2));
     mode_button(modes, "Night (Dark)", dark, M3E_MODE_DARK);
     mode_button(modes, "Day (Light)", !dark, M3E_MODE_LIGHT);
-    lv_obj_t *row = ps_ui_row(box);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
-    (void)ps_ui_label(row, "Material 3 Accent Seed:", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-    lv_obj_t *swatches = ps_ui_row(row);
+    (void)ps_ui_label(box, "Material 3 Accent Seed:", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *swatches = ps_ui_row(box);
+    lv_obj_set_width(swatches, LV_PCT(100));
+    lv_obj_set_flex_flow(swatches, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(swatches, 0, 0, m3e_space(1));
-    size_t count = 0;
-    const ps_seed_preset *presets = ps_ui_seed_presets(&count);
-    uint32_t current = model->seed & 16777215u;
-    for (size_t i = 0; i < count; i++) {
-        uint32_t rgb =
-            ((uint32_t)presets[i].r << 16) | ((uint32_t)presets[i].g << 8) | (uint32_t)presets[i].b;
-        lv_obj_t *button = ps_ui_flat_box(
-            swatches, 40, rgb == current ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW, true);
-        lv_obj_set_width(button, 40);
-        ps_ui_color_swatch(button, rgb, 24);
-        lv_obj_set_ext_click_area(button, 4);
-        lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)rgb);
-    }
+    (void)ps_modal_color_seed_row(swatches, 40, 24, true);
 }
 
 static void font_selected(lv_event_t *e) {

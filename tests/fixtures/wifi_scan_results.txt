@@ -1,0 +1,7 @@
+bssid / frequency / signal level / flags / ssid
+AA:BB:CC:DD:EE:01	2412	-70	[WPA2-PSK-CCMP][ESS]	Studio
+AA:BB:CC:DD:EE:02	5180	-40	[WPA2-PSK-CCMP][SAE][ESS]	Lab WiFi
+malformed line without tabs
+AA:BB:CC:DD:EE:03	2437	-55	[WPA3-SAE][ESS]	Guest
+AA:BB:CC:DD:EE:04	2462	-80	[WPA-PSK-TKIP][ESS]	Garage
+AA:BB:CC:DD:EE:05	2412	-65	[WPA2-PSK-CCMP][ESS]	Studio

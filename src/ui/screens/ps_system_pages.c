@@ -14,6 +14,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
+#include "ui/screens/ps_system_printers.h"
 static void refresh_async(void *unused) {
     (void)unused;
     ps_ui_refresh_screen();
@@ -58,10 +59,12 @@ static void sleep_selected(lv_event_t *e) {
     ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, ps_sys_sleep_seconds(index));
     lv_async_call(refresh_async, NULL);
 }
+#if PS_TIER_ID >= 3
 static void intent_pressed(lv_event_t *e) {
     ps_command_intent intent = ps_intent_make((ps_intent_kind)(intptr_t)lv_event_get_user_data(e));
     (void)ps_ui_intent_submit(intent);
 }
+#endif
 static void wizard_pressed(lv_event_t *e) {
     (void)e;
     if (!ps_ui_request_action(PS_UI_ACTION_OPEN_SETUP_WIZARD, 0))
@@ -92,20 +95,6 @@ static const char *link_name(const ps_ui_model *m) {
     default:
         return "Offline";
     }
-}
-static void printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    const ps_ui_model *m = ctx->model;
-    char text[32];
-    ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Host", m->snap.printer.host[0] ? m->snap.printer.host : "Not set");
-    snprintf(text, sizeof(text), "%u", (unsigned)m->snap.printer.port);
-    ps_sys_info(card.body, "Port", text);
-    ps_sys_info(card.body, "Name", m->snap.printer.name[0] ? m->snap.printer.name : "Moonraker");
-    ps_sys_info(card.body, "Link", link_name(m));
-    ps_sys_info(card.body, "Firmware", ps_firmware_name(m->firmware));
-    ps_sys_action(card.body, "Restart firmware", intent_pressed,
-                  (void *)(intptr_t)PS_INTENT_FIRMWARE_RESTART, M3E_BUTTON_OUTLINED);
-    ps_sys_note(card.body, "Host changes load from picoscreen.cfg at boot.");
 }
 static void safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
@@ -246,7 +235,7 @@ void ps_system_build_page(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_system_sect
         return;
     switch (section) {
     case PS_SYS_PRINTERS:
-        printers_page(parent, ctx);
+        ps_system_build_printers_page(parent, ctx);
         break;
     case PS_SYS_NETWORK:
         ps_system_build_network_page(parent, ctx);

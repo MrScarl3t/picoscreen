@@ -83,6 +83,11 @@ void ps_app_indev_init(ps_app *app) {
     lv_indev_set_read_cb(app->indev, indev_read);
     lv_indev_set_display(app->indev, app->display);
     lv_indev_set_user_data(app->indev, app);
+    lv_indev_set_scroll_limit(app->indev, 24);
+    lv_indev_set_scroll_throw(app->indev, 8);
+    /* Event mode pauses LVGL's 33 ms read timer while idle; the poll loop
+     * drives lv_indev_read() directly when evdev has samples. */
+    lv_indev_set_mode(app->indev, LV_INDEV_MODE_EVENT);
 }
 
 void ps_app_display_power(ps_app *app) {
@@ -149,7 +154,11 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
     if (dark) {
         timeout = -1;
     } else {
-        int cap = ps_app_display_active(app, now) ? PS_APP_ACTIVE_TICK_MS : PS_APP_IDLE_TICK_MS;
+        bool touch_active = app->touch_down || app->touch_count > 0 ||
+                            (now - app->last_touch_ms < PS_APP_TOUCH_ACTIVE_MS);
+        int cap = touch_active                      ? PS_APP_TOUCH_TICK_MS
+                  : ps_app_display_active(app, now) ? PS_APP_ACTIVE_TICK_MS
+                                                    : PS_APP_IDLE_TICK_MS;
         timeout = idle_ms < (uint32_t)cap ? (int)idle_ms : cap;
     }
     if (deadline > 0) {
@@ -159,6 +168,59 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
         }
     }
     return timeout;
+}
+
+static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
+    ps_app_touch_sample *slot;
+    if (app->touch_count == PS_APP_TOUCH_QUEUE) {
+        app->touch_head = (uint8_t)((app->touch_head + 1) % PS_APP_TOUCH_QUEUE);
+        app->touch_count--;
+    }
+    slot = &app->touch_queue[app->touch_tail];
+    slot->pressed = event->pressed;
+    slot->x = event->x;
+    slot->y = event->y;
+    app->touch_tail = (uint8_t)((app->touch_tail + 1) % PS_APP_TOUCH_QUEUE);
+    app->touch_count++;
+}
+
+/* Drains every queued evdev frame (bounded) instead of stopping at 32. */
+void ps_app_touch_poll(ps_app *app) {
+    int loops;
+    app->last_touch_ms = ps_now_ms();
+    for (loops = 0; loops < PS_APP_TOUCH_DRAIN_MAX; loops++) {
+        ps_touch_event event;
+        int64_t now;
+        int got = ps_evdev_read(&app->touch, &event);
+        if (got < 0) {
+            ps_app_touch_disable(app);
+            return;
+        }
+        if (got == 0) {
+            break;
+        }
+        now = ps_now_ms();
+        app->last_touch_ms = now;
+        app->touch_down = event.pressed;
+        if (!ps_power_touch(&app->power, &app->backlight, event.pressed, now)) {
+            app->touch_count = 0;
+            app->touch_head = 0;
+            app->touch_tail = 0;
+            app->touch_last.pressed = false;
+            continue;
+        }
+        /* Flush one queued point so a burst keeps chronological order. */
+        if (app->touch_count == PS_APP_TOUCH_QUEUE && app->indev != NULL) {
+            lv_indev_read(app->indev);
+        }
+        touch_enqueue(app, &event);
+    }
+    if (app->indev != NULL) {
+        uint32_t guard = 0;
+        while (app->touch_count > 0 && guard++ < PS_APP_TOUCH_QUEUE) {
+            lv_indev_read(app->indev);
+        }
+    }
 }
 
 void ps_app_display_free(ps_app *app) {

@@ -130,6 +130,39 @@ filesystem, or network knowledge.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 
+## M14.5 touch, theme, network, and printers
+
+- Touch/loop performance: LVGL indev runs in event mode with `scroll_limit` 24
+  and `scroll_throw` 8. `PS_APP_TOUCH_TICK_MS` is 16 for bounded active touch
+  draining via `ps_app_touch_poll()`; `ps_evdev` queues multi-SYN pending
+  samples. The app skips duplicate UI updates by model fingerprint, emits diag
+  only when values change, and idles around ~1.4% CPU.
+- Theme/light and scroll: `m3e_tokens` provides fill-only shared token styles
+  (`m3e_style_apply_fill()`); role-surface widgets bind token roles and fully
+  refresh on theme/seed changes. `ps_ui` recursively captures and restores
+  nested vertical scroll offsets on same-screen refresh. Display & Theme and
+  Wizard Step4 include a 7th rainbow seed pill opening the shared compact HSL
+  Custom Seed Color modal (hue/saturation/lightness sliders, live swatch/hex;
+  Apply rethemes and persists via SAVE_CONFIG, Cancel discards).
+- WiFi/network: `src/platform/ps_net_wifi*` is split into bounded fork/execv
+  command helpers (`_cmd.c`, no shell, 1500 ms per command, 2400 ms scan
+  budget), pure parsers (`_parse.c`, including `/proc/net/route` gateway
+  fallback), and domain operations. `ps_wifi_status_read()` is a non-forking
+  cached getter; `ps_wifi_status_refresh()` runs only on first Network entry,
+  explicit Refresh, Scan, Disconnect, and Connect. System -> Network shows real
+  `wpa_cli`/`ip` status, bounded scan/connect/disconnect, DHCP/Static IP and DNS
+  config via `ps_ui_cfg_*`, and explicit unavailable/tool notices. Shared
+  `ps_text_keyboard` supplies the full alphanumeric/symbol touch keyboard for
+  Network and Printers modals.
+- Printers: `src/config/ps_printers*.c` splits store/parse/io for
+  `printers.cfg` beside `picoscreen.cfg` (versioned atomic temp + fsync + rename,
+  max 8 profiles, seeded from `moonraker_url`). System -> Printers supports
+  add/edit/rename/delete with confirm and last-printer guard, Active badge, and
+  Switch; switching shuts down, reconfigures, and starts the live session
+  without restarting the binary and persists `moonraker_url` in config.
+- Screen rules: screen `.c` files stay <=300 lines with zero raw
+  `lv_obj_set_style_*` calls and zero 6-digit hex literals.
+
 ## Build and tiers
 
 CMake + Ninja; production artifacts use `zig cc`, static musl, LTO, stripping,
@@ -148,6 +181,9 @@ only for native targets.
   speed, UI safety/estop/fault/log/language, ambient sleep controls, connection
   auto-reconnect/retry, and maintenance hour counters. Export/import/reset use
   `.export`/`.pre-reset` sibling files with confirmations.
+- `printers.cfg`: versioned printer profile store beside `picoscreen.cfg`, max
+  8 profiles seeded from `moonraker_url`, written atomically via temp + fsync +
+  rename; switching profiles persists `moonraker_url`.
 - X-macro registries (`widgets.def`, `screens.def`, `settings.def`) are the
   single source of truth for list-driven UI and settings. M1 ships
   `settings.def`; the UI registries land with their modules.
@@ -184,6 +220,8 @@ only for native targets.
   capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
   and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
+- M14.5 WiFi command/parser offline tests remain pending; printer profile
+  store tests run offline alongside cfg tests.
 - `scripts/check-ui-refs.py` compares HTML reference tokens/sections and
   rendered PPM captures (`PS_UI_RENDER_DIR`) against the palette, nav, E-STOP,
   modal geometry, edge bounds, and source rules; run it after UI render changes.

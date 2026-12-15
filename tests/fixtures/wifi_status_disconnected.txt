@@ -1,0 +1,2 @@
+wpa_state=DISCONNECTED
+key_mgmt=NONE

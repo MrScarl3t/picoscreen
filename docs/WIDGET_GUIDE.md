@@ -57,13 +57,41 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   visibly disabled with a reason, never a fake-success toast.
 - Compose screens from the split modules (`ps_home_graph`, `ps_home_library`,
   `ps_print_files`/`ps_print_active`, `ps_console_tune`/`ps_console_calibrate`/
-  `ps_console_keyboard`, `ps_system_pages`, `ps_system_recovery`,
-  `ps_system_utility`, `ps_modals_actions`) to respect the 300-line rule
-  instead of growing one screen file.
+  `ps_console_keyboard`, `ps_system_pages`, `ps_system_network`,
+  `ps_system_printers`, `ps_system_recovery`, `ps_system_utility`,
+  `ps_modals_actions`, `ps_modal_color`, `ps_text_keyboard`) to respect the
+  300-line rule instead of growing one screen file.
 - System controls persist settings through `ps_ui_notify_setting()` (live
   hardware/settings apply + debounced config save) and app-hosted commands
   through `ps_ui_request_action()`; never touch config or printer files from a
   screen. Event History renders the canonical bounded `ps_ui_events` ring.
+  Network config uses `ps_ui_cfg_get()`/`ps_ui_cfg_set()` with `"section.key"`
+  keys; Printers uses the app-hosted profile store and Switch action.
+
+## M14.5 shared UI additions
+
+- Theme/color: `m3e_style_apply_fill()` applies fill-only shared token styles;
+  role surfaces rebind and fully refresh on theme/seed changes. Display & Theme
+  and Wizard Step4 add a 7th rainbow seed pill opening the shared compact HSL
+  Custom Seed Color modal (hue/sat/light sliders, live swatch/hex; Apply
+  rethemes and requests SAVE_CONFIG; Cancel discards).
+- Scroll: `ps_ui` recursively captures/restores nested vertical scroll offsets
+  on same-screen refresh; page rebuilds should preserve the user's scroll
+  position without manual screen-specific offsets.
+- Keyboard: `ps_text_keyboard(parent, textarea)` is the shared full
+  alphanumeric/symbol touch keyboard (shift toggle, 123#/ABC pages, space,
+  backspace, cursor-last) used by Network and Printers modals.
+  `ps_console_keyboard` remains the G-code macro keyboard.
+- WiFi/network: System -> Network reads cached `ps_wifi_status_read()` status
+  without forking on rebuilds; explicit Refresh/Scan/Disconnect/Connect refresh
+  the cache. It shows real `wpa_cli`/`ip` state, bounded scan/connect/disconnect,
+  DHCP/Static + DNS config via cfg_io, and explicit unavailable notices.
+- Printers: System -> Printers lists up to 8 `printers.cfg` profiles with
+  Active badge, add/edit/rename, delete confirmation + last-printer guard, and
+  Switch; switching reconfigures the live session without a binary restart and
+  persists `moonraker_url`.
+- Coverage: WiFi command/parser offline tests remain pending; all screens keep
+  <=300 lines with zero raw `lv_obj_set_style_*` and zero 6-digit hex literals.
 
 ## Public header contract (5 lines)
 
@@ -96,6 +124,9 @@ Related: module or catalog entry.
   `m3e_series_rgb()`, never hex literals in screens.
 - Temperature dials use `m3e_temp_dial_*` inside a dialog; the dial is the
   single source of truth and presets/steps mutate it, Apply submits the value.
+- Theme/seed changes refresh role surfaces; fill-only surfaces use
+  `m3e_style_apply_fill()`. WiFi status must stay cached during rebuilds; never
+  fork `wpa_cli`/`ip` from a page builder.
 - Run `PS_UI_RENDER_DIR=<dir> test_ui` then
   `PS_UI_RENDER_DIR=<dir> python3 scripts/check-ui-refs.py` before claiming
   visual parity; the checker enforces palette, bounds, modal, and source rules.

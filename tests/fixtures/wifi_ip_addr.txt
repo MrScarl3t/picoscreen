@@ -1,0 +1,4 @@
+2: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP
+    inet 10.0.0.42/24 brd 10.0.0.255 scope global dynamic wlan0
+       valid_lft 3600sec preferred_lft 3600sec
+    inet6 fe80::1/64 scope link

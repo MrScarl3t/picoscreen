@@ -18,6 +18,7 @@
 #include "app/ps_app_bench.h"
 #include "app/ps_app_sync.h"
 #include "config/ps_cfg.h"
+#include "config/ps_printers.h"
 #include "core/ps_time.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
@@ -25,11 +26,11 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_wizard.h"
 
-#define PS_APP_TOUCH_BATCH 32
-
 static ps_app s_app;
 static int s_wake_fd = -1;
 static volatile sig_atomic_t s_stop_requested = 0;
+
+ps_err_t ps_app_session_switch(ps_app *app, const char *url);
 
 bool ps_app_stop_requested(void) {
     return s_stop_requested != 0;
@@ -225,7 +226,7 @@ static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     (void)ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE,
                              mode == M3E_MODE_LIGHT ? 1 : 0);
     (void)ps_setting_set_color(&app->options.settings, PS_SET_SEED_COLOR, app->model.seed);
-    mark_config_dirty(app);
+    (void)save_config_now(app);
 }
 
 static size_t cfg_preview_cb(char *out, size_t cap, void *user) {
@@ -238,6 +239,91 @@ static size_t cfg_preview_cb(char *out, size_t cap, void *user) {
         return 0;
     }
     return length;
+}
+
+static bool cfg_split_key(const char *key, char *section, size_t section_cap, char *name,
+                          size_t name_cap) {
+    const char *dot = key != NULL ? strchr(key, '.') : NULL;
+    size_t section_length;
+    size_t name_length;
+    if (dot == NULL || dot == key || dot[1] == '\0') {
+        return false;
+    }
+    section_length = (size_t)(dot - key);
+    name_length = strlen(dot + 1);
+    if (section_length >= section_cap || name_length >= name_cap) {
+        return false;
+    }
+    memcpy(section, key, section_length);
+    section[section_length] = '\0';
+    memcpy(name, dot + 1, name_length + 1);
+    return true;
+}
+
+static bool cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
+    ps_app *app = (ps_app *)user;
+    char section[24];
+    char name[PS_SETTING_KEY_MAX];
+    ps_setting_id id;
+    const ps_setting_meta *meta;
+    int written;
+    if (app == NULL || out == NULL || cap == 0 ||
+        !cfg_split_key(key, section, sizeof(section), name, sizeof(name))) {
+        return false;
+    }
+    id = ps_setting_find(section, name);
+    if (id >= PS_SET_COUNT) {
+        return false;
+    }
+    meta = ps_setting_meta_at(id);
+    if (meta == NULL) {
+        return false;
+    }
+    switch (meta->type) {
+    case PS_SETTING_BOOL:
+        written = snprintf(out, cap, "%s",
+                           ps_setting_get_bool(&app->options.settings, id) ? "true" : "false");
+        break;
+    case PS_SETTING_INT:
+        written = snprintf(out, cap, "%ld", (long)ps_setting_get_int(&app->options.settings, id));
+        break;
+    case PS_SETTING_COLOR:
+        written = snprintf(out, cap, "#%06lX",
+                           (unsigned long)ps_setting_get_color(&app->options.settings, id));
+        break;
+    case PS_SETTING_STRING:
+        written = snprintf(out, cap, "%s", ps_setting_get_string(&app->options.settings, id));
+        break;
+    default:
+        return false;
+    }
+    return written >= 0 && (size_t)written < cap;
+}
+
+static bool cfg_set_cb(const char *key, const char *value, void *user) {
+    ps_app *app = (ps_app *)user;
+    char section[24];
+    char name[PS_SETTING_KEY_MAX];
+    char why[96];
+    ps_setting_id id;
+    if (app == NULL || value == NULL ||
+        !cfg_split_key(key, section, sizeof(section), name, sizeof(name))) {
+        return false;
+    }
+    id = ps_setting_find(section, name);
+    if (id >= PS_SET_COUNT) {
+        return false;
+    }
+    why[0] = '\0';
+    if (ps_setting_parse_text(&app->options.settings, id, value, why, sizeof(why)) != PS_OK) {
+        return false;
+    }
+    mark_config_dirty(app);
+    if (id == PS_SET_THEME_MODE || id == PS_SET_SEED_COLOR) {
+        model_apply_settings(app);
+        app->ui_refresh_pending = true;
+    }
+    return true;
 }
 
 static bool config_export(ps_app *app) {
@@ -740,7 +826,6 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
 
 static void action_requested(ps_ui_action action, int32_t arg, void *user) {
     ps_app *app = (ps_app *)user;
-    (void)arg;
     if (app == NULL) {
         return;
     }
@@ -785,6 +870,43 @@ static void action_requested(ps_ui_action action, int32_t arg, void *user) {
             ps_ui_toast_show("Setup wizard could not be opened.", 2500, false);
         }
         break;
+    case PS_UI_ACTION_SAVE_CONFIG:
+        (void)save_config_now(app);
+        break;
+    case PS_UI_ACTION_PRINTER_SWITCH: {
+        char url[192];
+        const ps_printer_profile *profile;
+        ps_err_t result;
+        if (arg < 0 || (size_t)arg >= ps_printers_count()) {
+            ps_ui_toast_show("Printer profile unavailable.", 2500, true);
+            break;
+        }
+        profile = ps_printers_at((size_t)arg);
+        if (profile == NULL || !ps_printers_url((size_t)arg, url, sizeof(url)) ||
+            strlen(url) >= PS_SETTING_STRING_MAX) {
+            ps_ui_toast_show("Printer profile is invalid.", 2500, true);
+            break;
+        }
+        if (ps_printers_activate((size_t)arg, url, sizeof(url)) != PS_OK) {
+            ps_ui_toast_show("Printer profile could not be saved.", 2500, true);
+            break;
+        }
+        (void)snprintf(app->options.url, sizeof(app->options.url), "%s", url);
+        if (ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL, url) != PS_OK) {
+            ps_ui_toast_show("Printer URL is too long.", 2500, true);
+            break;
+        }
+        (void)save_config_now(app);
+        result = ps_app_session_switch(app, url);
+        if (result == PS_OK) {
+            ps_ui_events_record("Printer switched", profile->name);
+        } else {
+            ps_ui_events_record("Printer switch failed", ps_err_name(result));
+            ps_ui_toast_show("Moonraker URL is invalid.", 2500, true);
+        }
+        app->ui_refresh_pending = true;
+        break;
+    }
     default:
         break;
     }
@@ -812,20 +934,6 @@ void ps_app_config_tick(ps_app *app, int64_t now) {
     }
 }
 
-static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
-    ps_app_touch_sample *slot;
-    if (app->touch_count == PS_APP_TOUCH_QUEUE) {
-        app->touch_head = (uint8_t)((app->touch_head + 1) % PS_APP_TOUCH_QUEUE);
-        app->touch_count--;
-    }
-    slot = &app->touch_queue[app->touch_tail];
-    slot->pressed = event->pressed;
-    slot->x = event->x;
-    slot->y = event->y;
-    app->touch_tail = (uint8_t)((app->touch_tail + 1) % PS_APP_TOUCH_QUEUE);
-    app->touch_count++;
-}
-
 void ps_app_touch_disable(ps_app *app) {
     ps_evdev_close(&app->touch);
     app->touch_ready = false;
@@ -835,33 +943,6 @@ void ps_app_touch_disable(ps_app *app) {
     app->touch_count = 0;
     app->touch_head = 0;
     app->touch_tail = 0;
-}
-
-void ps_app_touch_drain(ps_app *app) {
-    int loops;
-    for (loops = 0; loops < PS_APP_TOUCH_BATCH; loops++) {
-        ps_touch_event event;
-        int64_t now;
-        int got = ps_evdev_read(&app->touch, &event);
-        if (got < 0) {
-            ps_app_touch_disable(app);
-            return;
-        }
-        if (got == 0) {
-            return;
-        }
-        now = ps_now_ms();
-        app->last_touch_ms = now;
-        app->touch_down = event.pressed;
-        if (!ps_power_touch(&app->power, &app->backlight, event.pressed, now)) {
-            app->touch_count = 0;
-            app->touch_head = 0;
-            app->touch_tail = 0;
-            app->touch_last.pressed = false;
-            continue;
-        }
-        touch_enqueue(app, &event);
-    }
 }
 
 static bool open_pipe(ps_app *app) {
@@ -964,6 +1045,14 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         ps_app_indev_init(app);
     }
     model_defaults(app);
+    if (options->config_path[0] != '\0') {
+        ps_err_t printers_result =
+            ps_printers_init(options->config_path, app->options.url, "Moonraker");
+        if (printers_result != PS_OK) {
+            fprintf(stderr, "picoscreen: printer profiles unavailable: %s\n",
+                    ps_err_name(printers_result));
+        }
+    }
     if (app->bench) {
         ps_mock_fill(&app->model, false, true);
         model_apply_identity(app);
@@ -990,6 +1079,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_set_action_observer(action_requested, app);
     ps_ui_set_cfg_preview_provider(cfg_preview_cb, app);
+    ps_ui_set_cfg_io(cfg_get_cb, cfg_set_cb, app);
     ps_ui_build(lv_screen_active(), &app->model);
     if (!app->bench && !ps_setting_get_bool(&options->settings, PS_SET_FIRST_RUN_COMPLETE)) {
         (void)ps_wizard_open();

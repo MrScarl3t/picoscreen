@@ -14,6 +14,7 @@
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_icon.h"
 #include "m3e/m3e_nav.h"
+#include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -179,7 +180,11 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     lv_obj_set_scrollable(root, false);
     lv_obj_set_flex_flow(root, bottom ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
-    ps_ui_transparent(root);
+    lv_obj_remove_local_style_prop(root, LV_STYLE_BG_COLOR, 0);
+    lv_obj_remove_local_style_prop(root, LV_STYLE_BG_OPA, 0);
+    m3e_style_apply_fill(root, M3E_ROLE_SURFACE);
+    lv_obj_set_style_border_width(root, 0, 0);
+    lv_obj_set_style_radius(root, 0, 0);
     ps_ui_pad(root, 0, 0, 0);
 
     int32_t edge = narrow ? 6 : 10;
@@ -189,11 +194,14 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_flex_grow(side, 0);
         lv_obj_set_flex_align(side, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_bg_color(side, m3e_color(M3E_ROLE_SURFACE_LOW), 0);
-        lv_obj_set_style_bg_opa(side, LV_OPA_COVER, 0);
-        lv_obj_set_style_border_width(side, 1, 0);
+        lv_obj_remove_local_style_prop(side, LV_STYLE_BG_COLOR, 0);
+        lv_obj_remove_local_style_prop(side, LV_STYLE_BG_OPA, 0);
+        lv_obj_remove_local_style_prop(side, LV_STYLE_BORDER_COLOR, 0);
+        lv_obj_remove_local_style_prop(side, LV_STYLE_BORDER_OPA, 0);
+        lv_obj_remove_local_style_prop(side, LV_STYLE_BORDER_WIDTH, 0);
+        m3e_style_apply_fill(side, M3E_ROLE_SURFACE_LOW);
+        m3e_style_apply_outline(side, M3E_ROLE_OUTLINE_VARIANT);
         lv_obj_set_style_border_side(side, LV_BORDER_SIDE_RIGHT, 0);
-        lv_obj_set_style_border_color(side, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
         lv_obj_set_style_radius(side, 0, 0);
         ps_ui_pad(side, 3, 2, 0);
 
@@ -210,6 +218,9 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     }
 
     s_content = ps_ui_col(root);
+    lv_obj_remove_local_style_prop(s_content, LV_STYLE_BG_COLOR, 0);
+    lv_obj_remove_local_style_prop(s_content, LV_STYLE_BG_OPA, 0);
+    m3e_style_apply_fill(s_content, M3E_ROLE_SURFACE);
     lv_obj_set_flex_grow(s_content, 1);
     if (bottom) {
         lv_obj_set_width(s_content, LV_PCT(100));

@@ -12,6 +12,7 @@
 
 #include "core/ps_budget.h"
 #include "m3e/m3e_motion.h"
+#include "m3e/m3e_tokens.h"
 
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
@@ -34,9 +35,73 @@ static ps_ui_action_observer s_action_observer;
 static void *s_action_user;
 static ps_ui_cfg_preview_cb s_cfg_preview_cb;
 static void *s_cfg_preview_user;
+static ps_ui_cfg_get_cb s_cfg_get_cb;
+static ps_ui_cfg_set_cb s_cfg_set_cb;
+static void *s_cfg_io_user;
 static bool s_built_dev_mode;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
+#define PS_SCROLL_MAX 8
+
+typedef struct ps_scroll_snapshot {
+    int32_t y[PS_SCROLL_MAX];
+    uint8_t count;
+} ps_scroll_snapshot;
+
+static ps_scroll_snapshot s_pending_scroll;
+static bool s_pending_scroll_valid;
+static bool s_reset_scroll_on_rebuild;
+
+static bool vertical_scrollable(lv_obj_t *obj) {
+    if (!obj || !lv_obj_is_scrollable(obj) || lv_obj_get_child_count(obj) == 0)
+        return false;
+    return (lv_obj_get_scroll_dir(obj) & LV_DIR_VER) != 0;
+}
+
+static void capture_scrolls(lv_obj_t *obj, ps_scroll_snapshot *snap) {
+    if (!obj || !snap)
+        return;
+    if (vertical_scrollable(obj) && snap->count < PS_SCROLL_MAX)
+        snap->y[snap->count++] = lv_obj_get_scroll_y(obj);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        capture_scrolls(lv_obj_get_child(obj, (int32_t)i), snap);
+}
+
+static void restore_scrolls(lv_obj_t *obj, const ps_scroll_snapshot *snap, int32_t *index) {
+    if (!obj || !snap || !index)
+        return;
+    if (vertical_scrollable(obj)) {
+        if (*index < snap->count && snap->y[*index] != 0)
+            lv_obj_scroll_to_y(obj, snap->y[*index], LV_ANIM_OFF);
+        (*index)++;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        restore_scrolls(lv_obj_get_child(obj, (int32_t)i), snap, index);
+}
+
+static ps_scroll_snapshot capture_active_scroll(void) {
+    ps_scroll_snapshot snap;
+    memset(&snap, 0, sizeof(snap));
+    lv_obj_t *content = ps_shell_content();
+    if (!content)
+        return snap;
+    lv_obj_update_layout(content);
+    capture_scrolls(content, &snap);
+    return snap;
+}
+
+static void refresh_ui_styles(void) {
+    lv_obj_report_style_change(NULL);
+    lv_obj_t *screen = lv_screen_active();
+    if (screen) {
+        lv_obj_refresh_style(screen, LV_PART_ANY, LV_STYLE_PROP_ANY);
+        lv_obj_invalidate(screen);
+    }
+    if (s_layer) {
+        lv_obj_refresh_style(s_layer, LV_PART_ANY, LV_STYLE_PROP_ANY);
+        lv_obj_invalidate(s_layer);
+    }
+}
 
 static void apply_motion(const ps_ui_model *m) {
     int32_t level = m ? m->motion_level : 0;
@@ -144,6 +209,14 @@ static void rebuild(void) {
         return;
     if (s_model.active_screen == PS_SCREEN_ID_dev && !s_model.dev_mode)
         s_model.active_screen = PS_SCREEN_ID_system;
+    if (s_reset_scroll_on_rebuild) {
+        memset(&s_pending_scroll, 0, sizeof(s_pending_scroll));
+        s_pending_scroll_valid = false;
+        s_reset_scroll_on_rebuild = false;
+    } else {
+        s_pending_scroll = capture_active_scroll();
+        s_pending_scroll_valid = true;
+    }
     lv_obj_clean(s_parent);
     ps_shell_build(s_parent, &s_model, s_ctx.bp, ps_ui_show_screen);
     s_built_dev_mode = s_model.dev_mode;
@@ -184,11 +257,22 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     apply_motion(&s_model);
-    lv_obj_set_style_bg_color(parent, m3e_color(M3E_ROLE_SURFACE), 0);
-    lv_obj_set_style_bg_opa(parent, LV_OPA_COVER, 0);
+    lv_obj_t *screen = lv_screen_active();
+    if (parent) {
+        lv_obj_remove_local_style_prop(parent, LV_STYLE_BG_COLOR, 0);
+        lv_obj_remove_local_style_prop(parent, LV_STYLE_BG_OPA, 0);
+        m3e_style_apply_fill(parent, M3E_ROLE_SURFACE);
+    }
+    if (screen && screen != parent) {
+        lv_obj_remove_local_style_prop(screen, LV_STYLE_BG_COLOR, 0);
+        lv_obj_remove_local_style_prop(screen, LV_STYLE_BG_OPA, 0);
+        m3e_style_apply_fill(screen, M3E_ROLE_SURFACE);
+    }
     s_layer = lv_layer_top();
+    refresh_ui_styles();
     ps_ui_apply();
     s_ctx.bp = resolve_breakpoint();
+    s_reset_scroll_on_rebuild = true;
     rebuild();
 }
 
@@ -241,8 +325,10 @@ void ps_ui_set_model(const ps_ui_model *model) {
         active = PS_SCREEN_ID_system;
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
-    if (theme_changed || seed_changed)
+    if (theme_changed || seed_changed) {
         m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+        refresh_ui_styles();
+    }
     apply_motion(&s_model);
     ps_ui_apply();
     if (reflow)
@@ -263,6 +349,15 @@ void ps_ui_show_screen(int32_t index) {
         return;
     if (index == PS_SCREEN_ID_dev && !s_model.dev_mode)
         index = PS_SCREEN_ID_system;
+    int32_t previous = s_model.active_screen;
+    ps_scroll_snapshot saved;
+    memset(&saved, 0, sizeof(saved));
+    if (s_pending_scroll_valid) {
+        saved = s_pending_scroll;
+        s_pending_scroll_valid = false;
+    } else if (index == previous) {
+        saved = capture_active_scroll();
+    }
     s_model.active_screen = index;
     lv_subject_set_int(ps_subj_screen, index);
     ps_shell_set_selected(index);
@@ -280,6 +375,11 @@ void ps_ui_show_screen(int32_t index) {
     if (page) {
         lv_obj_set_width(page, LV_PCT(100));
         lv_obj_set_flex_grow(page, 1);
+    }
+    if (saved.count > 0) {
+        lv_obj_update_layout(content);
+        int32_t scroll_index = 0;
+        restore_scrolls(content, &saved, &scroll_index);
     }
 }
 
@@ -327,6 +427,24 @@ size_t ps_ui_cfg_preview(char *out, size_t cap) {
     }
     out[len] = '\0';
     return len;
+}
+
+void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user) {
+    s_cfg_get_cb = get;
+    s_cfg_set_cb = set;
+    s_cfg_io_user = user;
+}
+
+bool ps_ui_cfg_get(const char *key, char *out, size_t cap) {
+    if (key == NULL || out == NULL || cap == 0 || s_cfg_get_cb == NULL)
+        return false;
+    return s_cfg_get_cb(key, out, cap, s_cfg_io_user);
+}
+
+bool ps_ui_cfg_set(const char *key, const char *value) {
+    if (key == NULL || value == NULL || s_cfg_set_cb == NULL)
+        return false;
+    return s_cfg_set_cb(key, value, s_cfg_io_user);
 }
 
 bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
@@ -552,6 +670,7 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
 void ps_ui_theme_toggle(void) {
     s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    refresh_ui_styles();
     lv_subject_set_int(ps_subj_theme, (int32_t)s_model.theme);
     if (s_theme_observer != NULL)
         s_theme_observer(s_model.theme, s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED,
@@ -562,6 +681,7 @@ void ps_ui_theme_toggle(void) {
 void ps_ui_set_seed(uint32_t seed) {
     s_model.seed = seed ? seed : PS_UI_DEFAULT_SEED;
     m3e_tokens_retheme(s_model.seed, s_model.theme);
+    refresh_ui_styles();
     if (s_theme_observer != NULL)
         s_theme_observer(s_model.theme, s_model.seed, s_theme_user);
     rebuild();

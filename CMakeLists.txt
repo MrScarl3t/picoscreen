@@ -134,6 +134,9 @@ add_library(ps_core STATIC
   src/config/ps_settings_parse.c
   src/config/ps_cfg.c
   src/config/ps_cfg_write.c
+  src/config/ps_printers.c
+  src/config/ps_printers_parse.c
+  src/config/ps_printers_io.c
   src/layout/ps_hw_guard.c
   src/layout/ps_breakpoint.c
   src/layout/ps_layout.c
@@ -177,7 +180,10 @@ add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
   src/platform/ps_fbdev_present.c
   src/platform/ps_evdev.c
-  src/platform/ps_backlight.c)
+  src/platform/ps_backlight.c
+  src/platform/ps_net_wifi.c
+  src/platform/ps_net_wifi_cmd.c
+  src/platform/ps_net_wifi_parse.c)
 target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_platform PUBLIC ps_core)
 
@@ -225,6 +231,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_tune.c
   src/ui/screens/ps_console_calibrate.c
   src/ui/screens/ps_console_keyboard.c
+  src/ui/screens/ps_text_keyboard.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c
   src/ui/screens/ps_system_pages_info.c
@@ -243,9 +250,12 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_wizard_steps.c
   src/ui/screens/ps_dev.c
   src/ui/screens/ps_dev_cards.c
+  src/ui/screens/ps_modal_color.c
+  src/ui/screens/ps_system_network.c
+  src/ui/screens/ps_system_printers.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_ui PUBLIC m3e ps_core)
+target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform)
 
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC
@@ -327,6 +337,13 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
+
+  add_executable(test_net_wifi tests/test_net_wifi.c tests/ps_test_util.c)
+  target_include_directories(test_net_wifi PRIVATE tests src/platform)
+  target_compile_definitions(test_net_wifi PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_net_wifi PRIVATE ps_platform Threads::Threads m)
+  add_test(NAME net_wifi COMMAND test_net_wifi)
 
   add_executable(test_tiers tests/test_tiers.c tests/ps_test_util.c)
   target_include_directories(test_tiers PRIVATE tests)

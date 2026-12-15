@@ -5,6 +5,8 @@
  * Lifetime: All buffers are closed before main returns.
  * Related: platform headers, app/ps_app.h, tests/ps_test_util.h.
  */
+#include <fcntl.h>
+#include <linux/input.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -351,10 +353,18 @@ static void test_adaptive_tick_and_dark(void) {
     PS_CHECK(ps_app_display_active_state(false, 0, 0, true, 5000));
     PS_CHECK(ps_app_display_active_state(true, 0, 0, false, 5000));
     PS_CHECK(ps_app_display_active_state(false, 1, 0, false, 5000));
-    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 2499) == PS_APP_ACTIVE_TICK_MS);
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 2499) == PS_APP_TOUCH_TICK_MS);
     PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 2500) == PS_APP_IDLE_TICK_MS);
     PS_CHECK(ps_app_poll_timeout(&app, false, 17, 2500) == 17);
     PS_CHECK(ps_app_poll_timeout(&app, false, 900, 2500) == PS_APP_IDLE_TICK_MS);
+    app.last_touch_ms = 0;
+    app.touch_down = true;
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 100000) == PS_APP_TOUCH_TICK_MS);
+    app.touch_down = false;
+    app.touch_count = 1;
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 100000) == PS_APP_TOUCH_TICK_MS);
+    app.touch_count = 0;
+    PS_CHECK(ps_app_poll_timeout(&app, false, UINT32_MAX, 100000) == PS_APP_IDLE_TICK_MS);
     ps_power_step(&app.power, &bl, 20000);
     PS_CHECK(app.power.state == PS_POWER_OFF);
     dark = ps_app_display_dark(&app);
@@ -367,7 +377,97 @@ static void test_adaptive_tick_and_dark(void) {
     dark = ps_app_display_dark(&app);
     PS_CHECK(!dark);
     PS_CHECK(ps_app_loop_timers_enabled(dark));
-    PS_CHECK(ps_app_poll_timeout(&app, dark, UINT32_MAX, 20001) == PS_APP_ACTIVE_TICK_MS);
+    PS_CHECK(ps_app_poll_timeout(&app, dark, UINT32_MAX, 20001) == PS_APP_TOUCH_TICK_MS);
+}
+
+static void set_input_event(struct input_event *event, uint16_t type, uint16_t code,
+                            int32_t value) {
+    memset(event, 0, sizeof(*event));
+    event->type = type;
+    event->code = code;
+    event->value = value;
+}
+
+static void test_evdev_multi_sample(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[12];
+    size_t count = 0;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 4095);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 4095);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 4095);
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == 0 && event.y == 0);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == 799 && event.y == 0);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed && event.x == 799 && event.y == 479);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+    close(fds[0]);
+    close(fds[1]);
+    dev.fd = -1;
+}
+
+static void test_touch_poll_drains_all(void) {
+    int fds[2];
+    ps_app app;
+    struct input_event batch[8];
+    size_t count = 0;
+    init_test_app(&app);
+    memset(&app.backlight, 0, sizeof(app.backlight));
+    app.backlight.fd = -1;
+    app.backlight.percent = 100;
+    ps_power_init(&app.power, 0, 40);
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    memset(&app.touch, 0, sizeof(app.touch));
+    app.touch.fd = fds[0];
+    app.touch.width = 800;
+    app.touch.height = 480;
+    app.touch.cal.min_x = 0;
+    app.touch.cal.max_x = 4095;
+    app.touch.cal.min_y = 0;
+    app.touch.cal.max_y = 4095;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 4095);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 4095);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+    ps_app_touch_poll(&app);
+    PS_CHECK(app.touch_count == 2);
+    PS_CHECK(app.touch_queue[0].pressed && app.touch_queue[0].x == 0 && app.touch_queue[0].y == 0);
+    PS_CHECK(app.touch_queue[1].pressed && app.touch_queue[1].x == 799 &&
+             app.touch_queue[1].y == 479);
+    PS_CHECK(app.touch_down);
+    PS_CHECK(app.last_touch_ms > 0);
+    ps_evdev_close(&app.touch);
+    close(fds[1]);
 }
 
 static void pump_console(ps_app *app, int64_t now) {
@@ -580,6 +680,8 @@ int main(void) {
     test_fbdev_argb32();
     test_fbdev_set_rotation_live();
     test_evdev_set_rotation_live();
+    test_evdev_multi_sample();
+    test_touch_poll_drains_all();
     test_fbdev_rotation();
     test_power_set_auto_sleep();
     test_backlight_and_power();
