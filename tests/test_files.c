@@ -201,6 +201,52 @@ static void test_dirty_events(void) {
              (PS_SESSION_DIRTY_FILES | PS_SESSION_DIRTY_QUEUE | PS_SESSION_DIRTY_HISTORY));
 }
 
+static void test_exclude_objects(void) {
+    ps_session session;
+    const char *update =
+        "{\"method\":\"notify_status_update\",\"params\":[{\"exclude_object\":{\"objects\":"
+        "[\"Benchy\",\"Cube\",\"bad\\u0001name\",\"\"],\"excluded_objects\":[\"Cube\"]}},1.0]}";
+    const char *reset =
+        "{\"method\":\"notify_status_update\",\"params\":[{\"exclude_object\":{\"objects\":[],"
+        "\"excluded_objects\":[]}},2.0]}";
+    char many[2048];
+    size_t used;
+    size_t index;
+    ps_session_init(&session);
+    PS_CHECK(ps_session_handle_text(&session, (const uint8_t *)update, strlen(update), 10) ==
+             PS_OK);
+    PS_CHECK(session.snapshot.object_count == 2);
+    PS_CHECK(strcmp(session.snapshot.objects[0], "Benchy") == 0);
+    PS_CHECK(strcmp(session.snapshot.objects[1], "Cube") == 0);
+    PS_CHECK(session.snapshot.excluded_count == 1);
+    PS_CHECK(strcmp(session.snapshot.excluded[0], "Cube") == 0);
+    PS_CHECK(ps_session_handle_text(&session, (const uint8_t *)reset, strlen(reset), 20) == PS_OK);
+    PS_CHECK(session.snapshot.object_count == 0);
+    PS_CHECK(session.snapshot.excluded_count == 0);
+
+    used = (size_t)snprintf(many, sizeof(many),
+                            "{\"method\":\"notify_status_update\",\"params\":[{\"exclude_object\":{"
+                            "\"objects\":[");
+    for (index = 0; index < PS_SNAPSHOT_OBJECTS_MAX + 8 && used < sizeof(many); index++) {
+        int written = snprintf(many + used, sizeof(many) - used, "%s\"part%02u\"",
+                               index == 0 ? "" : ",", (unsigned)index);
+        if (written < 0)
+            break;
+        used += (size_t)written;
+    }
+    if (used < sizeof(many)) {
+        int written =
+            snprintf(many + used, sizeof(many) - used, "],\"excluded_objects\":[]}},3.0]}");
+        if (written > 0)
+            used += (size_t)written;
+    }
+    PS_CHECK(used < sizeof(many));
+    PS_CHECK(ps_session_handle_text(&session, (const uint8_t *)many, used, 30) == PS_OK);
+    PS_CHECK(session.snapshot.object_count == PS_SNAPSHOT_OBJECTS_MAX);
+    PS_CHECK(strcmp(session.snapshot.objects[PS_SNAPSHOT_OBJECTS_MAX - 1], "part31") == 0);
+    PS_CHECK(session.snapshot.excluded_count == 0);
+}
+
 int main(void) {
     test_path_safety();
     test_encode();
@@ -210,5 +256,6 @@ int main(void) {
     test_missing_capability();
     test_fetch_list();
     test_dirty_events();
+    test_exclude_objects();
     return ps_test_report("files");
 }

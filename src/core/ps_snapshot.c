@@ -8,6 +8,19 @@ static bool bounded_string(const char *text, size_t cap) {
     return memchr(text, '\0', cap) != NULL;
 }
 
+static bool bounded_names(const char names[][PS_NAME_MAX], uint8_t count, uint8_t limit) {
+    uint8_t index;
+    if (count > limit) {
+        return false;
+    }
+    for (index = 0; index < count; index++) {
+        if (!bounded_string(names[index], PS_NAME_MAX)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static bool temperature_ok(const ps_heater_state *heater) {
     if (!heater->present) {
         return true;
@@ -54,6 +67,10 @@ bool ps_snapshot_validate(const ps_snapshot *snapshot, char *why, size_t why_cap
         reason = "filename is not terminated";
     } else if (!bounded_string(snapshot->message, sizeof(snapshot->message))) {
         reason = "message is not terminated";
+    } else if (!bounded_names(snapshot->excluded, snapshot->excluded_count, PS_MAX_EXCLUDED)) {
+        reason = "excluded object list is invalid";
+    } else if (!bounded_names(snapshot->objects, snapshot->object_count, PS_SNAPSHOT_OBJECTS_MAX)) {
+        reason = "object list is invalid";
     } else if (!temperature_ok(&snapshot->hotend) || !temperature_ok(&snapshot->bed) ||
                !temperature_ok(&snapshot->chamber)) {
         reason = "heater value is out of range";

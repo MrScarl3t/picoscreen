@@ -220,6 +220,13 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
             snprintf(model->excluded[index], sizeof(model->excluded[index]), "%s",
                      snapshot->excluded[index]);
         }
+        model->object_count = snapshot->object_count;
+        if (model->object_count > PS_UI_OBJECTS_MAX)
+            model->object_count = PS_UI_OBJECTS_MAX;
+        for (uint8_t index = 0; index < model->object_count; index++) {
+            snprintf(model->objects[index], sizeof(model->objects[index]), "%s",
+                     snapshot->objects[index]);
+        }
     }
     if (console_changed || snapshot->sequence != *sequence) {
         uint32_t count = session->console_count;

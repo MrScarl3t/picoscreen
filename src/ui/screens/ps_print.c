@@ -15,6 +15,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_stats.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_screens.h"
 
@@ -175,7 +176,12 @@ static void start_next_pressed(lv_event_t *e) {
         ps_modal_print(ps_ui_layer(), m->queue[0].name);
 }
 
-static void queue_actions(lv_obj_t *parent, const ps_ui_model *m, bool compact) {
+static void stats_pressed(lv_event_t *e) {
+    ps_modal_stats(ps_ui_layer(), lv_event_get_user_data(e));
+}
+
+static void queue_actions(lv_obj_t *parent, const ps_ui_ctx *ctx, bool compact) {
+    const ps_ui_model *m = ctx->model;
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, m3e_space(1));
@@ -186,13 +192,12 @@ static void queue_actions(lv_obj_t *parent, const ps_ui_model *m, bool compact) 
         lv_obj_add_state(start, LV_STATE_DISABLED);
     lv_obj_t *stats = m3e_button_create(row, compact ? "Stats" : "Statistics", M3E_BUTTON_OUTLINED);
     tune_button(stats, compact ? 68 : 104);
-    /* No statistics backend exists yet: keep the entry visible but inert. */
-    lv_obj_add_state(stats, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(stats, stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
 
 static void header_controls(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     if (ps_print_tab() == PS_PRINT_TAB_QUEUE)
-        queue_actions(row, ctx->model, compact);
+        queue_actions(row, ctx, compact);
     else
         file_controls(row, compact);
 }

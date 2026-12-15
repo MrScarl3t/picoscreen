@@ -668,6 +668,8 @@ static void test_model_sync_preserves_settings(void) {
     session.snapshot.updated_monotonic_ms = now;
     session.snapshot.hotend.present = true;
     session.snapshot.hotend.current_c = 201.0f;
+    session.snapshot.object_count = 1;
+    snprintf(session.snapshot.objects[0], sizeof(session.snapshot.objects[0]), "Benchy");
     session.generation = 9;
     session.control_enabled = true;
     model.font = 3;
@@ -709,6 +711,12 @@ static void test_model_sync_preserves_settings(void) {
     PS_CHECK(model.maint_lube_h == 33);
     PS_CHECK(model.active_screen == 2);
     PS_CHECK(model.generation == 9);
+    PS_CHECK(model.object_count == 1);
+    PS_CHECK(strcmp(model.objects[0], "Benchy") == 0);
+    session.snapshot.sequence++;
+    PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(model.object_count == 1);
+    PS_CHECK(strcmp(model.objects[0], "Benchy") == 0);
 }
 
 static void test_model_sync_klippy_state(void) {
@@ -755,6 +763,57 @@ static void test_model_sync_klippy_state(void) {
     PS_CHECK(model.klippy_shutdown);
 }
 
+static void test_files_history_async(void) {
+    char json[PS_HTTP_MAX_BODY];
+    char response[PS_HTTP_MAX_BODY + 256];
+    size_t length = 0;
+    int response_length;
+    ps_mock_server server;
+    ps_app_options options;
+    ps_app_files files;
+    ps_ui_model model;
+    char base[64];
+    int64_t deadline;
+    PS_CHECK(ps_fixture_read("history.json", json, sizeof(json), &length));
+    response_length = snprintf(response, sizeof(response),
+                               "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
+                               length, json);
+    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
+    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    memset(&options, 0, sizeof(options));
+    ps_settings_defaults(&options.settings);
+    snprintf(options.url, sizeof(options.url), "%s", base);
+    memset(&model, 0, sizeof(model));
+    ps_app_files_init(&files, &options, true);
+    files.have_list = true;
+    files.next_list_ms = INT64_MAX;
+    files.thumbnails = false;
+    deadline = ps_now_ms() + 2000;
+    while (!files.have_history && ps_now_ms() < deadline) {
+        int fd;
+        (void)ps_app_files_step(&files, &model, true, ps_now_ms());
+        fd = ps_app_files_fd(&files);
+        if (fd >= 0) {
+            struct pollfd probe = {fd, ps_app_files_events(&files), 0};
+            (void)poll(&probe, 1, 10);
+        }
+    }
+    PS_CHECK(files.have_history);
+    PS_CHECK(model.history_count == 2);
+    PS_CHECK(strcmp(model.history[0].name, "old.gcode") == 0);
+    PS_CHECK(strcmp(model.history[0].status, "completed") == 0);
+    PS_CHECK(model.history[0].minutes == 60);
+    PS_CHECK(model.history[0].grams > 29.9f && model.history[0].grams < 30.1f);
+    memset(model.history, 0, sizeof(model.history));
+    model.history_count = 0;
+    PS_CHECK(ps_app_files_reapply(&files, &model));
+    PS_CHECK(model.history_count == 2);
+    ps_app_files_close(&files);
+    ps_mock_stop(&server);
+}
+
 static void test_headless_bench(void) {
     ps_app_options options;
     memset(&options, 0, sizeof(options));
@@ -787,6 +846,7 @@ int main(void) {
     test_kinematics_seed_retry();
     test_model_sync_preserves_settings();
     test_model_sync_klippy_state();
+    test_files_history_async();
     test_headless_bench();
     return ps_test_report("platform");
 }

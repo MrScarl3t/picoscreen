@@ -23,8 +23,14 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_color.h"
+#include "ui/screens/ps_modal_exclude.h"
+#include "ui/screens/ps_modal_mmu_path.h"
+#include "ui/screens/ps_modal_stats.h"
 #include "ui/screens/ps_modal_temp_internal.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_print_folders.h"
+#include "ui/screens/ps_print_screens.h"
+#include "ui/screens/ps_spools_editor.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 
@@ -1160,6 +1166,272 @@ static void check_overlay_cleanup(void) {
     PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 0);
 }
 
+static void check_home_overview_modes(int32_t w, int32_t h) {
+    static const char *const tags[] = {"none", "status", "actions", "system"};
+    for (int mode = 0; mode <= 3; mode++) {
+        ps_ui_model model;
+        fill_live(&model, false, true);
+        model.show_graph = false;
+        model.overview_mode = mode;
+        model.active_screen = PS_SCREEN_ID_home;
+        lv_obj_clean(lv_layer_top());
+        ps_ui_build(lv_screen_active(), &model);
+        ps_ui_show_screen(PS_SCREEN_ID_home);
+        lv_obj_update_layout(ps_shell_content());
+        lv_refr_now(lv_display_get_default());
+        char tag[48];
+        snprintf(tag, sizeof(tag), "m16-home-overview-%s", tags[mode]);
+        dump_ppm(tag, w, h);
+        PS_CHECK(distinct_colors(w, h) >= 3);
+        lv_obj_t *content = ps_shell_content();
+        PS_CHECK(find_label_text(content, "Move / Home", false) != NULL);
+        if (mode == 1) {
+            PS_CHECK(find_label_text(content, "Ready", false) != NULL);
+            PS_CHECK(find_label_text(content, "Klipper", false) != NULL);
+        } else if (mode == 2) {
+            PS_CHECK(find_label_text(content, "Quick actions", false) != NULL);
+            PS_CHECK(find_label_text(content, "Lock screen", false) != NULL);
+        } else if (mode == 3) {
+            PS_CHECK(find_label_text(content, "Host status", false) != NULL);
+            PS_CHECK(find_label_text(content, "Host health", false) != NULL);
+        }
+    }
+}
+
+static void mock_folder_files(ps_ui_model *model) {
+    static const char *const paths[] = {"calibration/cube.gcode", "calibration/test.gcode",
+                                        "root.gcode", "sub/deep/part.gcode"};
+    static const char *const names[] = {"cube.gcode", "test.gcode", "root.gcode", "part.gcode"};
+    model->file_count = 4;
+    for (uint8_t i = 0; i < model->file_count; i++) {
+        snprintf(model->files[i].name, sizeof(model->files[i].name), "%s", names[i]);
+        snprintf(model->files[i].path, sizeof(model->files[i].path), "%s", paths[i]);
+        snprintf(model->files[i].filament_type, sizeof(model->files[i].filament_type), "PLA");
+        model->files[i].size = 100000u + (uint64_t)i * 1000u;
+        model->files[i].modified = 1700000000 + (int64_t)i * 100;
+        model->files[i].minutes = 30u + (uint32_t)i;
+        model->files[i].grams = 20.0f + (float)i;
+    }
+}
+
+static void check_print_folders(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_ui_model stale;
+    fill_live(&model, false, true);
+    mock_folder_files(&model);
+    model.active_screen = PS_SCREEN_ID_print;
+    ps_print_set_query("");
+    ps_print_folders_sync(&model);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-folders-root", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(strcmp(ps_print_folder_current(), "") == 0);
+    lv_obj_t *content = ps_shell_content();
+    PS_CHECK(find_label_text(content, "calibration", false) != NULL);
+    PS_CHECK(find_label_text(content, "sub", false) != NULL);
+    PS_CHECK(find_label_text(content, "Folder \xE2\x80\xA2 2 files", false) != NULL);
+    PS_CHECK(find_label_text(content, "root.gcode", false) != NULL);
+    PS_CHECK(find_label_text(content, "cube.gcode", false) == NULL);
+
+    lv_obj_t *cal = find_label_text(content, "calibration", false);
+    PS_CHECK(cal != NULL);
+    if (cal) {
+        lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(cal)));
+        lv_obj_send_event(card, LV_EVENT_CLICKED, NULL);
+    }
+    lv_obj_update_layout(ps_shell_content());
+    PS_CHECK(strcmp(ps_print_folder_current(), "calibration") == 0);
+    lv_obj_t *after = ps_shell_content();
+    PS_CHECK(find_label_text(after, "calibration", false) != NULL);
+    PS_CHECK(find_label_text(after, "cube.gcode", false) != NULL);
+    PS_CHECK(find_label_text(after, "test.gcode", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-folders-calibration", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    stale = model;
+    stale.file_count = 1;
+    snprintf(stale.files[0].name, sizeof(stale.files[0].name), "%s", "root.gcode");
+    snprintf(stale.files[0].path, sizeof(stale.files[0].path), "%s", "root.gcode");
+    ps_print_folders_sync(&stale);
+    PS_CHECK(strcmp(ps_print_folder_current(), "") == 0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_stats_modal(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *layer;
+    lv_obj_t *close;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_print;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_stats(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Print statistics", false) != NULL);
+    PS_CHECK(find_label_text(layer, "3", false) != NULL);
+    PS_CHECK(find_label_text(layer, "67%", false) != NULL);
+    PS_CHECK(find_label_text(layer, "2h 00m", false) != NULL);
+    PS_CHECK(find_label_text(layer, "204.0 g", false) != NULL);
+    PS_CHECK(find_label_text(layer, "0h 40m", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-stats-modal", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    close = find_label_text(layer, "Close", false);
+    PS_CHECK(close != NULL);
+    if (close)
+        lv_obj_send_event(lv_obj_get_parent(close), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    model.history_count = 0;
+    ps_ui_set_model(&model);
+    lv_obj_clean(layer);
+    ps_modal_stats(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "No print history yet", false) != NULL);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_exclude_modal(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *layer;
+    lv_obj_t *label;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_print;
+    model.object_count = 3;
+    snprintf(model.objects[0], sizeof(model.objects[0]), "%s", "Benchy");
+    snprintf(model.objects[1], sizeof(model.objects[1]), "%s", "Cube");
+    snprintf(model.objects[2], sizeof(model.objects[2]), "%s", "Lid");
+    model.excluded_count = 1;
+    snprintf(model.excluded[0], sizeof(model.excluded[0]), "%s", "Cube");
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_exclude(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Exclude Object (2D Build Plate Map)", false) != NULL);
+    PS_CHECK(find_label_text(layer, "2D BUILD PLATE MAP", false) != NULL);
+    PS_CHECK(find_label_text(layer, "Excluded", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-exclude-modal", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+
+    label = find_label_text(layer, "Benchy", false);
+    PS_CHECK(label != NULL);
+    if (label)
+        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Exclude object?", false) != NULL);
+    label = find_label_text(layer, "Cancel", false);
+    PS_CHECK(label != NULL);
+    if (label)
+        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 1);
+    label = find_label_text(layer, "Close", false);
+    PS_CHECK(label != NULL);
+    if (label)
+        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_alerts_modal(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *layer;
+    lv_obj_t *ack;
+    ps_ui_event events[PS_UI_EVENTS_MAX];
+    size_t count;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    ps_ui_events_record("M16 alert event", "Recorded fixture detail");
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_alerts(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "System Alerts & Notifications", false) != NULL);
+    PS_CHECK(find_label_text(layer, "RECENT EVENTS", false) != NULL);
+    PS_CHECK(find_label_text(layer, "M16 alert event", false) != NULL);
+    ack = find_label_text(layer, "Acknowledge", false);
+    PS_CHECK(ack != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-alerts-modal", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    if (ack)
+        lv_obj_send_event(lv_obj_get_parent(ack), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "System Alerts & Notifications", false) == NULL);
+    count = ps_ui_events_snapshot(events, PS_UI_EVENTS_MAX);
+    PS_CHECK(count > 0 && events[0].acknowledged);
+    /* Acknowledge may leave an informational toast on layer_top. */
+    lv_obj_clean(lv_layer_top());
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+}
+
+#if PS_TIER_ID >= 3
+static void check_spools_mmu(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *layer;
+    lv_obj_t *button;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_spools;
+    model.caps.flags |= PS_CAP_MMU | PS_CAP_AFC;
+    model.toolheads = 2;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    lv_obj_update_layout(ps_shell_content());
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-spools-mmu", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    PS_CHECK(find_label_text(ps_shell_content(), "Toolheads", false) != NULL);
+    PS_CHECK(find_label_text(ps_shell_content(), "Path", false) != NULL);
+
+    layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_modal_mmu_path_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Path status", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-mmu-path", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    button = find_label_text(layer, "Close", false);
+    PS_CHECK(button != NULL);
+    if (button)
+        lv_obj_send_event(lv_obj_get_parent(button), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    ps_spool_editor_open(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "Spool editor", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    dump_ppm("m16-spool-editor", w, h);
+    PS_CHECK(distinct_colors(w, h) >= 3);
+    button = find_label_text(layer, "Cancel", false);
+    PS_CHECK(button != NULL);
+    if (button)
+        lv_obj_send_event(lv_obj_get_parent(button), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+    lv_obj_clean(lv_layer_top());
+}
+#endif
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -1185,12 +1457,20 @@ int main(void) {
             check_lock_overlay(sizes[i].w, sizes[i].h);
             check_aod_overlay(sizes[i].w, sizes[i].h);
             check_fault_overlay(sizes[i].w, sizes[i].h);
+            check_home_overview_modes(sizes[i].w, sizes[i].h);
         }
         if (sizes[i].w == 532 && sizes[i].h == 300) {
             check_theme_toggle_light();
             check_color_modal();
             check_rainbow_visible();
             check_scroll_preservation();
+            check_print_folders(sizes[i].w, sizes[i].h);
+            check_stats_modal(sizes[i].w, sizes[i].h);
+            check_exclude_modal(sizes[i].w, sizes[i].h);
+            check_alerts_modal(sizes[i].w, sizes[i].h);
+#if PS_TIER_ID >= 3
+            check_spools_mmu(sizes[i].w, sizes[i].h);
+#endif
         }
     }
     check_command_feedback_toast();

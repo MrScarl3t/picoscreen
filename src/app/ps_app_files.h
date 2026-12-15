@@ -22,7 +22,8 @@ typedef enum ps_app_files_kind {
     PS_APP_FILES_IDLE = 0,
     PS_APP_FILES_LIST,
     PS_APP_FILES_META,
-    PS_APP_FILES_THUMB
+    PS_APP_FILES_THUMB,
+    PS_APP_FILES_HISTORY
 } ps_app_files_kind;
 
 typedef struct ps_app_files {
@@ -31,6 +32,7 @@ typedef struct ps_app_files {
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
     ps_file_list list;
+    ps_history history;
 
     /* Per-visible-row thumbnail path and metadata memo, indexed like model->files. */
     char thumbs[PS_UI_FILES_MAX][PS_FILE_THUMB_MAX];
@@ -56,9 +58,11 @@ typedef struct ps_app_files {
     int64_t next_list_ms;
     int64_t next_meta_ms;
     int64_t next_current_ms;
+    int64_t next_history_ms;
     uint16_t thumb_index;
     uint8_t kind;
     bool have_list;
+    bool have_history;
     bool enabled;
     bool thumbnails;
 } ps_app_files;

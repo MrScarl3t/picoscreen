@@ -162,17 +162,17 @@ Implement all missing full-screen overlays from the HTML reference.
 ## M16 — Home, Spools & Print Functional Parity (`P1` · `LIVE` / `HOST`)
 Close all remaining functional gaps on the 3 main operational tabs.
 
-- [ ] **M16.1 — Home `overview_mode` Fallback (`LIVE`)**
+- [x] **M16.1 — Home `overview_mode` Fallback (`LIVE`)**
   - When `show_graph = false`, render the selected replacement panel (`None` expands quick card, `Printer status`, `Quick actions`, or `Host status`).
-- [ ] **M16.2 — Print Folder Navigation & Breadcrumbs (`LIVE`)**
+- [x] **M16.2 — Print Folder Navigation & Breadcrumbs (`LIVE`)**
   - Parse `/` subdirectories from `/server/files/list?root=gcodes`, render `Root / subfolder` breadcrumb bar and folder cards cleanly.
-- [ ] **M16.3 — Queue & History Statistics Modal (`LIVE`)**
+- [x] **M16.3 — Queue & History Statistics Modal (`LIVE`)**
   - Enable the currently disabled `Statistics` button in `ps_print_queue.c`: compute total jobs, completed count, success rate %, total print time, and total filament from Moonraker history.
-- [ ] **M16.4 — Active Print `Exclude Object` Modal (`HOST` / `LIVE` during sliced print)**
+- [x] **M16.4 — Active Print `Exclude Object` Modal (`HOST` / `LIVE` during sliced print)**
   - Wire the disabled `Exclude` button in `ps_print_active.c` to a real `ps_modal_exclude.c` list/2D map populated from `exclude_object.objects`, submitting `ps_intent_exclude_object` with confirmation.
-- [ ] **M16.5 — Alerts Acknowledge / Clear (`LIVE`)**
+- [x] **M16.5 — Alerts Acknowledge / Clear (`LIVE`)**
   - Wire `Alerts` modal to real event history with `Acknowledge` action instead of a no-op dismiss.
-- [ ] **M16.6 — Spools Enhancements (`HOST` until Spoolman has spools)**
+- [x] **M16.6 — Spools Enhancements (`HOST` until Spoolman has spools)**
   - Add custom color picker / full 13-swatch grid, infinite spool group cycle, multi-tool filter pills, and MMU path status modal (`Prep`/`Hub`/`Tool`/`Buffer`) when `PS_CAP_MMU` or `PS_CAP_AFC` is present.
 
 ---

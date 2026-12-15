@@ -22,6 +22,8 @@
 #define PS_MAX_OBJECTS 192
 #define PS_MAX_COMPONENTS 32
 #define PS_MAX_EXCLUDED 16
+/* Active exclude_object names mirrored into the UI; bounded for fixed storage. */
+#define PS_SNAPSHOT_OBJECTS_MAX 32
 
 typedef enum ps_firmware {
     PS_FIRMWARE_UNKNOWN = 0,
@@ -155,6 +157,8 @@ typedef struct ps_snapshot {
     float filament_used_mm;
     uint8_t excluded_count;
     char excluded[PS_MAX_EXCLUDED][PS_NAME_MAX];
+    uint8_t object_count;
+    char objects[PS_SNAPSHOT_OBJECTS_MAX][PS_NAME_MAX];
     uint64_t sequence;
     int64_t updated_monotonic_ms;
     char filename[PS_FILENAME_MAX];

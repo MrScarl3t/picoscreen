@@ -1,0 +1,107 @@
+/*
+ * Purpose: Implements the 13 filament preset swatches and Custom colour modal entry.
+ * Ownership: Module owns transient static button pointers and pick callback for one editor.
+ * Thread/reentrancy: Single UI thread only; widgets belong to the caller's editor modal.
+ * Allocation/lifetime: No heap; static bounded array reset on each build.
+ * Related: ps_spools_color_grid.h, ps_modal_spool_color.h, ui/ps_ui_util.h
+ */
+#include "ui/screens/ps_spools_color_grid.h"
+
+#include "m3e/m3e_button.h"
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_spool_color.h"
+
+#define COLOR_GRID_COUNT 13
+#define RGB8(r, g, b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
+
+static const uint32_t k_presets[] = {
+    RGB8(239, 68, 68),   RGB8(249, 115, 22), RGB8(245, 158, 11), RGB8(234, 179, 8),
+    RGB8(132, 204, 22),  RGB8(16, 185, 129), RGB8(6, 182, 212),  RGB8(59, 130, 246),
+    RGB8(99, 102, 241),  RGB8(139, 92, 246), RGB8(236, 72, 153), RGB8(248, 250, 252),
+    RGB8(100, 116, 139),
+};
+
+static lv_obj_t *s_swatches[COLOR_GRID_COUNT];
+static lv_obj_t *s_custom_btn;
+static uint32_t s_rgb;
+static ps_spool_color_pick_cb s_cb;
+static void *s_user;
+
+static bool preset_index(uint32_t rgb, uint8_t *index) {
+    for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++) {
+        if (k_presets[i] == rgb) {
+            if (index)
+                *index = i;
+            return true;
+        }
+    }
+    return false;
+}
+
+static void refresh_checks(void) {
+    uint8_t match = 0;
+    bool found = preset_index(s_rgb, &match);
+    for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++)
+        m3e_button_set_checked(s_swatches[i], found && i == match);
+    if (s_custom_btn)
+        m3e_button_set_checked(s_custom_btn, !found);
+}
+
+static void notify_pick(uint32_t rgb) {
+    s_rgb = rgb;
+    refresh_checks();
+    if (s_cb)
+        s_cb(rgb, s_user);
+}
+
+static void swatch_pressed(lv_event_t *e) {
+    notify_pick((uint32_t)(uintptr_t)lv_event_get_user_data(e));
+}
+
+static void custom_applied(uint32_t rgb, void *user) {
+    (void)user;
+    notify_pick(rgb);
+}
+
+static void custom_pressed(lv_event_t *e) {
+    (void)e;
+    ps_modal_spool_color_open(ps_ui_layer(), s_rgb, custom_applied, NULL);
+}
+
+uint32_t ps_spools_color_grid_default(void) {
+    return k_presets[0];
+}
+
+void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
+                                ps_spool_color_pick_cb on_pick, void *user) {
+    if (!parent)
+        return;
+    s_rgb = initial_rgb;
+    s_cb = on_pick;
+    s_user = user;
+    s_custom_btn = NULL;
+    lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    ps_ui_pad(row, 0, 1, 1);
+    for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++) {
+        lv_obj_t *btn = m3e_button_create(row, "", M3E_BUTTON_TEXT);
+        ps_ui_compact_button(btn, 30);
+        lv_obj_set_ext_click_area(btn, 9);
+        lv_obj_t *label = lv_obj_get_child(btn, 0);
+        if (label)
+            lv_obj_set_hidden(label, true);
+        (void)ps_ui_color_swatch(btn, k_presets[i], 20);
+        lv_obj_add_event_cb(btn, swatch_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)k_presets[i]);
+        s_swatches[i] = btn;
+    }
+    s_custom_btn = m3e_button_create(row, "Custom", M3E_BUTTON_OUTLINED);
+    lv_obj_set_height(s_custom_btn, 30);
+    ps_ui_text_font(lv_obj_get_child(s_custom_btn, 0), &lv_font_montserrat_10);
+    lv_obj_set_ext_click_area(s_custom_btn, 9);
+    lv_obj_add_event_cb(s_custom_btn, custom_pressed, LV_EVENT_CLICKED, NULL);
+    refresh_checks();
+}

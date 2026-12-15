@@ -37,6 +37,7 @@
 #define PS_UI_HISTORY_STATUS_MAX 24
 #define PS_UI_TEMP_HISTORY_MAX 128
 #define PS_UI_EXCLUDED_MAX 16
+#define PS_UI_OBJECTS_MAX 32
 
 typedef struct ps_temp_sample {
     int64_t at_ms;
@@ -111,6 +112,8 @@ typedef struct ps_ui_model {
 
     char excluded[PS_UI_EXCLUDED_MAX][PS_NAME_MAX];
     uint8_t excluded_count;
+    char objects[PS_UI_OBJECTS_MAX][PS_NAME_MAX];
+    uint8_t object_count;
 
     char colors[PS_UI_COLORS_MAX][24];
     uint8_t color_count;

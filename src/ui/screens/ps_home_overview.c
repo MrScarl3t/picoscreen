@@ -1,0 +1,258 @@
+/*
+ * Purpose: Home graph replacement card: printer status, quick actions, host status.
+ * Ownership: Creates widgets under the caller's parent; no retained module state.
+ * Threading: Single UI thread only; intents are queued, never sent directly.
+ * Lifetime: Widgets are LVGL-owned; label values bind to process-lifetime subjects.
+ * Related: ui/screens/ps_home.c, ui/ps_subjects.h, ui/screens/ps_system_pages.h
+ */
+#include "ui/screens/ps_home_overview.h"
+
+#include <stdio.h>
+
+#include "m3e/m3e_button.h"
+#include "m3e/m3e_tokens.h"
+
+#include "ui/ps_subjects.h"
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages.h"
+
+#define OVERVIEW_DOT " \xE2\x80\xA2 "
+
+static const char *state_text(ps_print_state state) {
+    switch (state) {
+    case PS_PRINT_STANDBY:
+        return "Ready";
+    case PS_PRINT_PRINTING:
+        return "Printing";
+    case PS_PRINT_PAUSED:
+        return "Paused";
+    case PS_PRINT_COMPLETE:
+        return "Complete";
+    case PS_PRINT_ERROR:
+        return "Error";
+    case PS_PRINT_CANCELLED:
+        return "Cancelled";
+    case PS_PRINT_UNKNOWN:
+    default:
+        return "Unknown";
+    }
+}
+
+static m3e_role_t state_role(ps_print_state state) {
+    switch (state) {
+    case PS_PRINT_PRINTING:
+    case PS_PRINT_COMPLETE:
+        return M3E_ROLE_SUCCESS;
+    case PS_PRINT_PAUSED:
+        return M3E_ROLE_WARNING;
+    case PS_PRINT_ERROR:
+        return M3E_ROLE_ERROR;
+    case PS_PRINT_STANDBY:
+        return M3E_ROLE_PRIMARY;
+    case PS_PRINT_CANCELLED:
+        return M3E_ROLE_OUTLINE;
+    case PS_PRINT_UNKNOWN:
+    default:
+        return M3E_ROLE_OUTLINE;
+    }
+}
+
+static lv_obj_t *metric_tile(lv_obj_t *parent) {
+    lv_obj_t *tile = lv_obj_create(parent);
+    lv_obj_set_scrollable(tile, false);
+    lv_obj_set_width(tile, 0);
+    lv_obj_set_height(tile, LV_PCT(100));
+    lv_obj_set_flex_grow(tile, 1);
+    lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(tile, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    ps_ui_pad(tile, 1, 0, 0);
+    m3e_style_apply_bg(tile, M3E_ROLE_SURFACE_LOW);
+    m3e_style_apply_shape(tile, M3E_SHAPE_SM);
+    return tile;
+}
+
+static void metric_add(lv_obj_t *row, const char *caption, lv_subject_t *subject, const char *fmt,
+                       bool compact) {
+    lv_obj_t *tile = metric_tile(row);
+    lv_obj_t *name = ps_ui_caption(tile, caption, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(name, LV_PCT(100));
+    ps_ui_single_line(name);
+    ps_ui_text_font(name, &lv_font_montserrat_10);
+    lv_obj_t *value = ps_ui_bind_int(tile, subject, fmt, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(value, LV_PCT(100));
+    ps_ui_single_line(value);
+    ps_ui_text_font(value, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+}
+
+static void open_print(lv_event_t *e) {
+    (void)e;
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+}
+
+static void open_console(lv_event_t *e) {
+    (void)e;
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+}
+
+static void motors_off(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_motors_off());
+}
+
+static void lock_screen(lv_event_t *e) {
+    (void)e;
+    (void)ps_ui_intent_submit(ps_intent_screen_lock(true));
+}
+
+static void open_health(lv_event_t *e) {
+    ps_system_open_section(ps_ui_layer(), lv_event_get_user_data(e), PS_SYS_HEALTH);
+}
+
+static lv_obj_t *action_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *data,
+                               bool compact) {
+    lv_obj_t *btn = m3e_button_create(parent, text, M3E_BUTTON_TONAL);
+    lv_obj_t *label = lv_obj_get_child(btn, 0);
+    lv_obj_set_width(btn, 0);
+    lv_obj_set_flex_grow(btn, 1);
+    lv_obj_set_height(btn, LV_PCT(100));
+    ps_ui_button_fit(btn);
+    if (label) {
+        ps_ui_text_font(label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_text_center(label);
+    }
+    lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, data);
+    return btn;
+}
+
+static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
+    const ps_ui_model *m = ctx->model;
+    lv_obj_t *head = ps_ui_row(body);
+    lv_obj_t *left = ps_ui_row(head);
+    lv_obj_t *right;
+    lv_obj_t *dot;
+    lv_obj_t *state;
+    lv_obj_t *detail;
+    lv_obj_t *metrics;
+    char text[160];
+
+    lv_obj_set_width(head, LV_PCT(100));
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(head, 0, 0, m3e_space(1));
+    lv_obj_set_flex_grow(left, 1);
+    lv_obj_set_width(left, 0);
+    dot = ps_ui_dot(left, state_role(m->snap.state), compact ? 6 : 8);
+    (void)dot;
+    state = ps_ui_label(left, state_text(m->snap.state), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(state, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_single_line(state);
+    right = ps_ui_label(head, ps_firmware_name(m->firmware), M3E_TEXT_LABEL,
+                        M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_text_font(right, &lv_font_montserrat_10);
+    ps_ui_single_line(right);
+
+    if (m->snap.filename[0] != '\0') {
+        snprintf(text, sizeof(text), "%s", m->snap.filename);
+    } else {
+        const char *kin = m->kinematics[0] ? m->kinematics : "Printer";
+        unsigned tools = m->toolheads ? m->toolheads : 1u;
+        snprintf(text, sizeof(text), "%s%s%u toolhead%s", kin, OVERVIEW_DOT, tools,
+                 tools == 1u ? "" : "s");
+    }
+    detail = ps_ui_label(body, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(detail, LV_PCT(100));
+    ps_ui_fit(detail);
+    ps_ui_text_font(detail, &lv_font_montserrat_10);
+
+    metrics = ps_ui_row(body);
+    lv_obj_set_width(metrics, LV_PCT(100));
+    lv_obj_set_flex_grow(metrics, 1);
+    ps_ui_pad(metrics, 0, 0, m3e_space(1));
+    metric_add(metrics, "Progress", ps_subj_progress, "%d%%", compact);
+    metric_add(metrics, "Toolhead", ps_subj_hotend, "%d°", compact);
+    metric_add(metrics, "ETA", ps_subj_eta_min, "%dm", compact);
+    metric_add(metrics, "Host", ps_subj_host_temp, "%d°", compact);
+    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
+}
+
+static void actions_card(lv_obj_t *body, bool compact) {
+    lv_obj_t *head = ps_ui_label(body, "Quick actions", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *grid = ps_ui_col(body);
+    lv_obj_t *row1;
+    lv_obj_t *row2;
+    lv_obj_set_width(head, LV_PCT(100));
+    ps_ui_text_font(head, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_single_line(head);
+    lv_obj_set_width(grid, LV_PCT(100));
+    lv_obj_set_flex_grow(grid, 1);
+    ps_ui_pad(grid, 0, m3e_space(1), 0);
+    row1 = ps_ui_row(grid);
+    row2 = ps_ui_row(grid);
+    lv_obj_set_width(row1, LV_PCT(100));
+    lv_obj_set_width(row2, LV_PCT(100));
+    lv_obj_set_flex_grow(row1, 1);
+    lv_obj_set_flex_grow(row2, 1);
+    ps_ui_pad(row1, 0, 0, m3e_space(1));
+    ps_ui_pad(row2, 0, 0, m3e_space(1));
+    (void)action_button(row1, "Print files", open_print, NULL, compact);
+    (void)action_button(row1, "Console", open_console, NULL, compact);
+    (void)action_button(row2, "Motors off", motors_off, NULL, compact);
+    (void)action_button(row2, "Lock screen", lock_screen, NULL, compact);
+}
+
+static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
+    lv_obj_t *head = ps_ui_row(body);
+    lv_obj_t *dot;
+    lv_obj_t *title;
+    lv_obj_t *metrics;
+    lv_obj_t *health;
+    lv_obj_t *label;
+
+    lv_obj_set_width(head, LV_PCT(100));
+    ps_ui_pad(head, 0, 0, m3e_space(1));
+    dot = ps_ui_dot(head, M3E_ROLE_PRIMARY, compact ? 6 : 8);
+    (void)dot;
+    title = ps_ui_label(head, "Host status", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(title, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_single_line(title);
+
+    metrics = ps_ui_row(body);
+    lv_obj_set_width(metrics, LV_PCT(100));
+    lv_obj_set_flex_grow(metrics, 1);
+    ps_ui_pad(metrics, 0, 0, m3e_space(1));
+    metric_add(metrics, "Host", ps_subj_host_temp, "%d°", compact);
+    metric_add(metrics, "MCU", ps_subj_mcu_temp, "%d°", compact);
+    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
+
+    health = m3e_button_create(body, "Host health", M3E_BUTTON_OUTLINED);
+    lv_obj_set_width(health, LV_PCT(100));
+    lv_obj_set_height(health, compact ? 24 : 32);
+    lv_obj_set_ext_click_area(health, compact ? 10 : 6);
+    label = lv_obj_get_child(health, 0);
+    if (label) {
+        ps_ui_text_font(label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_text_center(label);
+    }
+    lv_obj_add_event_cb(health, open_health, LV_EVENT_CLICKED, (void *)ctx);
+}
+
+lv_obj_t *ps_home_overview_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    bool compact = ps_breakpoint_compact(ctx->bp);
+    int32_t mode = ctx->model->overview_mode;
+
+    lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
+    ps_ui_card_fill(&card);
+    ps_ui_pad(card.card, 3, 2, 0);
+    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    ps_ui_pad(card.body, 0, compact ? 2 : m3e_space(1), 0);
+    if (mode == 2)
+        actions_card(card.body, compact);
+    else if (mode == 3)
+        host_card(card.body, ctx, compact);
+    else
+        status_card(card.body, ctx, compact);
+    return card.card;
+}

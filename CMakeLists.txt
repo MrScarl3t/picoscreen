@@ -110,6 +110,11 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_spools_net.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_host.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_filter.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_color_grid.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_spool_color.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_mmu_path.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
 endif()
 if(_ps_tier_id GREATER_EQUAL 4)
@@ -220,13 +225,17 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_cube.c
   src/ui/ps_ui_thumb.c
   src/ui/screens/ps_home.c
+  src/ui/screens/ps_home_overview.c
   src/ui/screens/ps_home_tiles.c
   src/ui/screens/ps_home_graph.c
   src/ui/screens/ps_home_library.c
   src/ui/screens/ps_print.c
   src/ui/screens/ps_print_files.c
+  src/ui/screens/ps_print_folders.c
   src/ui/screens/ps_print_queue.c
   src/ui/screens/ps_print_active.c
+  src/ui/screens/ps_modal_stats.c
+  src/ui/screens/ps_modal_exclude.c
   src/ui/screens/ps_console.c
   src/ui/screens/ps_console_tune.c
   src/ui/screens/ps_console_calibrate.c

@@ -17,6 +17,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_exclude.h"
 #include "ui/screens/ps_print_screens.h"
 
 /* Controls stay inert while the printer is offline, reconnecting, or read-only. */
@@ -155,16 +156,10 @@ static void lock_pressed(lv_event_t *e) {
     m3e_button_set_label(lv_event_get_target(e), ps_overlays_locked() ? "Unlock" : "Lock");
 }
 
-/* No object picker exists, so exclusion stays visible but inert. */
-static void disabled_action(lv_obj_t *parent, const char *text) {
-    lv_obj_t *button = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
-    lv_obj_set_flex_grow(button, 1);
-    lv_obj_set_height(button, 38);
-    ps_ui_dense(button);
-    ps_ui_button_fit(button);
-    lv_obj_add_state(button, LV_STATE_DISABLED);
+static void exclude_pressed(lv_event_t *e) {
+    (void)e;
+    ps_modal_exclude(ps_ui_layer(), ps_ui_ctx_get());
 }
-
 static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
     bool stacked = ctx->bp == PS_BP_PORTRAIT;
@@ -284,7 +279,15 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *extra = ps_ui_row(side);
     lv_obj_set_width(extra, LV_PCT(100));
     ps_ui_pad(extra, 0, 0, m3e_space(1));
-    disabled_action(extra, "Exclude");
+    bool can_exclude = s_can_control && ps_print_state_is_active(model->snap.state) &&
+                       (model->caps.flags & PS_CAP_EXCLUDE_OBJECT) != 0u && model->object_count > 0;
+    lv_obj_t *exclude = m3e_button_create(extra, "Exclude", M3E_BUTTON_OUTLINED);
+    lv_obj_set_flex_grow(exclude, 1);
+    lv_obj_set_height(exclude, 38);
+    ps_ui_dense(exclude);
+    if (!can_exclude)
+        lv_obj_add_state(exclude, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(exclude, exclude_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_t *lock =
         m3e_button_create(extra, ps_overlays_locked() ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);

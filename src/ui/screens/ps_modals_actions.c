@@ -9,13 +9,22 @@
 
 #include <stdio.h>
 
+#include "core/ps_time.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages.h"
+
+#define ALERTS_EVENT_ROWS 24
+
+static ps_ui_event s_alert_events[ALERTS_EVENT_ROWS];
+static lv_obj_t *s_alert_dialog;
+static const ps_ui_ctx *s_alert_ctx;
 
 static void close_modal(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
@@ -66,28 +75,145 @@ lv_obj_t *ps_modal_slider_block(lv_obj_t *parent, const char *name, int32_t min,
     return slider;
 }
 
-void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *dialog = ps_modal_open(parent, "Alerts");
-    if (!dialog)
+static void alerts_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) == s_alert_dialog) {
+        s_alert_dialog = NULL;
+        s_alert_ctx = NULL;
+    }
+}
+
+static void alerts_ack(lv_event_t *e) {
+    (void)e;
+    ps_ui_notify_setting(PS_UI_SETTING_ACK_EVENTS, 1);
+    if (s_alert_dialog)
+        m3e_modal_close(s_alert_dialog);
+    ps_ui_toast_show("Notifications acknowledged", 2400, false);
+}
+
+static void alerts_history(lv_event_t *e) {
+    (void)e;
+    const ps_ui_ctx *ctx = s_alert_ctx ? s_alert_ctx : ps_ui_ctx_get();
+    if (s_alert_dialog)
+        m3e_modal_close(s_alert_dialog);
+    ps_system_open_section(ps_ui_layer(), ctx, PS_SYS_RELIABILITY);
+}
+
+static void format_event_age(int64_t at_ms, char *out, size_t cap) {
+    int64_t now = ps_now_ms();
+    if (at_ms <= 0 || now < at_ms) {
+        snprintf(out, cap, "just now");
         return;
-    lv_obj_t *body = m3e_modal_body(dialog);
-    lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
-    if (ctx->model->alert_count == 0) {
+    }
+    int64_t seconds = (now - at_ms) / 1000;
+    if (seconds < 60)
+        snprintf(out, cap, "%llds ago", (long long)seconds);
+    else if (seconds < 3600)
+        snprintf(out, cap, "%lldm ago", (long long)(seconds / 60));
+    else if (seconds < 86400)
+        snprintf(out, cap, "%lldh ago", (long long)(seconds / 3600));
+    else
+        snprintf(out, cap, "%lldd ago", (long long)(seconds / 86400));
+}
+
+static void alerts_section_caption(lv_obj_t *body, const char *text) {
+    lv_obj_t *label = ps_ui_caption(body, text, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(label, LV_PCT(100));
+    ps_ui_text_font(label, &lv_font_montserrat_10);
+}
+
+static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
+    lv_obj_t *head = ps_ui_row(body);
+    lv_obj_set_width(head, LV_PCT(100));
+    lv_obj_t *cap = ps_ui_caption(head, "ACTIVE ALERTS", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_flex_grow(cap, 1);
+    ps_ui_text_font(cap, &lv_font_montserrat_10);
+    char count[12];
+    snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
+    lv_obj_t *chip = ps_ui_chip(head, count, M3E_ROLE_ERROR_CONTAINER, M3E_ROLE_ON_ERROR_CONTAINER);
+    ps_ui_text_font(chip, &lv_font_montserrat_10);
+    if (model->alert_count == 0) {
         lv_obj_t *empty =
             ps_ui_label(body, "No active alerts", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(empty, LV_PCT(100));
+        return;
     }
-    for (uint8_t i = 0; i < ctx->model->alert_count && i < PS_UI_ALERTS_MAX; i++) {
+    for (uint8_t i = 0; i < model->alert_count && i < PS_UI_ALERTS_MAX; i++) {
         lv_obj_t *row = ps_ui_row(body);
         lv_obj_set_width(row, LV_PCT(100));
         ps_ui_dot(row, M3E_ROLE_ERROR, 8);
-        lv_obj_t *label =
-            ps_ui_label(row, ctx->model->alerts[i], M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_t *label = ps_ui_label(row, model->alerts[i], M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
         lv_obj_set_flex_grow(label, 1);
+        lv_obj_set_width(label, 0);
         lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+        ps_ui_text_font(label, &lv_font_montserrat_12);
     }
-    lv_obj_t *dismiss = ps_modal_footer_button(dialog, "Dismiss", M3E_BUTTON_TONAL);
-    lv_obj_add_event_cb(dismiss, close_modal, LV_EVENT_CLICKED, dialog);
+}
+
+static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
+    ps_card_parts card = ps_ui_card(body, NULL, M3E_CARD_STANDARD);
+    lv_obj_set_width(card.card, LV_PCT(100));
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
+    lv_obj_t *title = ps_ui_label(card.body, event->title[0] ? event->title : "Event",
+                                  M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_fit(title);
+    ps_ui_text_font(title, &lv_font_montserrat_12);
+    if (event->detail[0]) {
+        lv_obj_t *detail = ps_ui_caption(card.body, event->detail, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_set_width(detail, LV_PCT(100));
+        lv_label_set_long_mode(detail, LV_LABEL_LONG_WRAP);
+        ps_ui_text_font(detail, &lv_font_montserrat_10);
+    }
+    char age[24];
+    char meta[64];
+    format_event_age(event->at_ms, age, sizeof(age));
+    snprintf(meta, sizeof(meta), "%s • %s", age, event->acknowledged ? "Acknowledged" : "New");
+    lv_obj_t *label = ps_ui_caption(
+        card.body, meta, event->acknowledged ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_PRIMARY);
+    ps_ui_text_font(label, &lv_font_montserrat_10);
+}
+
+void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    if (!parent)
+        parent = ps_ui_layer();
+    if (!parent || !ctx || !ctx->model || s_alert_dialog)
+        return;
+    bool compact = m3e_tokens_compact();
+    lv_obj_t *dialog = ps_modal_open(parent, "System Alerts & Notifications");
+    if (!dialog)
+        return;
+    s_alert_dialog = dialog;
+    s_alert_ctx = ctx;
+    lv_obj_add_event_cb(dialog, alerts_deleted, LV_EVENT_DELETE, NULL);
+    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_set_width(body, LV_PCT(100));
+    ps_ui_pad(body, 0, compact ? m3e_space(1) : m3e_space(2),
+              compact ? m3e_space(1) : m3e_space(2));
+
+    alerts_active_section(body, ctx->model);
+    alerts_section_caption(body, "RECENT EVENTS");
+    size_t count = ps_ui_events_snapshot(s_alert_events, ALERTS_EVENT_ROWS);
+    if (count == 0) {
+        lv_obj_t *empty =
+            ps_ui_label(body, "No events yet", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_set_width(empty, LV_PCT(100));
+    }
+    for (size_t i = 0; i < count; i++)
+        alerts_event_row(body, &s_alert_events[i]);
+
+    lv_obj_t *ack = ps_modal_footer_button(dialog, "Acknowledge", M3E_BUTTON_TONAL);
+    lv_obj_t *history = ps_modal_footer_button(dialog, "Event history", M3E_BUTTON_OUTLINED);
+    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    if (ack) {
+        lv_obj_set_ext_click_area(ack, 8);
+        lv_obj_add_event_cb(ack, alerts_ack, LV_EVENT_CLICKED, NULL);
+    }
+    if (history) {
+        lv_obj_set_ext_click_area(history, 8);
+        lv_obj_add_event_cb(history, alerts_history, LV_EVENT_CLICKED, NULL);
+    }
+    if (close) {
+        lv_obj_set_ext_click_area(close, 8);
+        lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
+    }
     ps_modal_finish(dialog);
 }

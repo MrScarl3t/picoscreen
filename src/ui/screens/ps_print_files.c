@@ -17,6 +17,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_print_folders.h"
 
 /* U+2022 BULLET: the only separator glyph present in the baked Montserrat fonts. */
 #define META_DOT " \xE2\x80\xA2 "
@@ -44,6 +45,8 @@ static void fill_index(const ps_ui_model *m) {
     ps_files_init(&s_files);
     for (uint8_t i = 0; i < m->file_count && i < PS_UI_FILES_MAX; i++) {
         ps_file_entry entry;
+        if (!ps_print_folder_direct(&m->files[i]))
+            continue;
         memset(&entry, 0, sizeof(entry));
         set_str(entry.path, sizeof(entry.path), m->files[i].path);
         set_str(entry.name, sizeof(entry.name), m->files[i].name);
@@ -188,7 +191,11 @@ static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
 
 static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     bool list = ps_print_density() == PS_PRINT_DENSITY_LIST;
-    lv_obj_t *content = lv_obj_create(parent);
+    const char *query = ps_print_query();
+    uint8_t folders;
+    lv_obj_t *content;
+    ps_print_folders_sync(m);
+    content = lv_obj_create(parent);
     lv_obj_set_width(content, LV_PCT(100));
     lv_obj_set_flex_grow(content, 1);
     lv_obj_set_flex_flow(content, list ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW_WRAP);
@@ -202,9 +209,13 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
         return content;
     }
     fill_index(m);
+    folders = ps_print_folder_cards(content, m, query);
     if (s_files.visible_count == 0) {
-        lv_obj_t *label = ps_ui_label(content, "No files match this search", M3E_TEXT_BODY,
-                                      M3E_ROLE_ON_SURFACE_VARIANT);
+        if (folders > 0)
+            return content;
+        lv_obj_t *label = ps_ui_label(
+            content, query[0] != '\0' ? "No files match this search" : "This folder is empty",
+            M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(label, LV_PCT(100));
         return content;
     }
@@ -218,6 +229,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
 
 lv_obj_t *ps_print_files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
+    ps_print_folders_sync(ctx->model);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
     lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
@@ -227,6 +239,7 @@ lv_obj_t *ps_print_files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         (void)ps_print_queue_history_page(root, ctx);
         return root;
     }
+    ps_print_folder_breadcrumbs(root);
     (void)files_content(root, ctx->model);
     return root;
 }
