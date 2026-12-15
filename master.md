@@ -199,18 +199,22 @@ Wire live telemetry and Kalico-specific tuning controls.
 ## M18 — Network, Security & Platform Hardening (`P2` · `LIVE` / `HOST`)
 Fix all low-level bugs flagged in the `src/net/` and `src/platform/` audit.
 
-- [ ] **M18.1 — WebSocket & HTTP Client Fixes (`src/net/`)**
+- [x] **M18.1 — WebSocket & HTTP Client Fixes (`src/net/`)**
   - Replace weak LCG/time WS key/mask RNG with `/dev/urandom` (`getrandom()`).
   - Fix `ps_ws_send_*` ignoring timeout args and returning `OK` on `INCOMPLETE`.
   - Handle JSON-RPC `result: null` cleanly instead of treating it as a protocol error.
   - Fix `ps_files_fetch_thumbnail` encoding `/` as `%2F`; add CR/LF header injection checks on Bearer tokens in files/spools/updates fetchers; fix update-state double assignment.
   - Add unit tests for `ps_http_async`, `ps_spools_net`, and `ps_updates_net`.
-- [ ] **M18.2 — Platform `evdev` & `fbdev` Hardening (`src/platform/`)**
+  - Implemented/verified: `getrandom()`/`/dev/urandom` entropy error-propagating for handshake Key + frame mask (mask_counter removed); timeout_honoring bounded WS send propagating INCOMPLETE/TIMEOUT/IO; present `result:null` accepted, missing result protocol error; segment-preserving thumbnail path; token CR/LF+oversize rejection in fetchers/HTTP; single coherent update state derivation; new loopback tests `http_async`/`spools_net`/`updates_net` + ws/ws_cmd/files coverage.
+- [x] **M18.2 — Platform `evdev` & `fbdev` Hardening (`src/platform/`)**
   - Handle `SYN_DROPPED` and `EOF` cleanly in `ps_evdev.c`; log/surface `EVIOCGABS` failure.
   - Add 5-point touch calibration overlay + persisted calibration bounds (`min_x/max_x/min_y/max_y`) in `picoscreen.cfg`.
   - Add memory-surface size overflow check in `ps_fbdev.c`.
-- [ ] **M18.3 — Clean Dead Code (`libs/m3e/`)**
+  - Implemented/verified: `SYN_DROPPED` resets all touch state/pending until fresh `SYN_REPORT`; EOF closes/fails device cleanly; EVIOCGABS failures log axis+errno and `ps_evdev_open` closes fd/returns IO (single-touch fallback fd-safe); `raw_x/raw_y` events + validated `ps_evdev_set_calibration`; `[touch]` min_x/max_x/min_y/max_y config persisted/applied startup+`cfg_set` live; `ps_calibration` 5-target rotation-aware overlay least-squares bounds fit + Display & Theme `Calibrate touch` action; fbdev memory-surface overflow reject `PS_ERR_TOO_LARGE`. Device persistence verified `[touch] 0/532/0/300` then config restored. Captures `/tmp/opencode/deploy-m18/` and `deploy-m18-fix/`.
+- [x] **M18.3 — Clean Dead Code (`libs/m3e/`)**
   - Either wire `m3e_hct.c` or remove unused dead code so binary size stays minimal.
+  - Implemented/verified: removed unused `m3e_hct.c/.h` + CMake entry and updated color contracts/catalog; no references remain.
+- Verification: full CTest 21/21 PASS incl `http_async`/`spools_net`/`updates_net`; clang-format clean; eco build clean; `test_ui` render PASS incl `m18-calibration`; `check-ui-refs.py` 0 failed; deployed `.145` armv7/balanced archive SHA-256 `efd3e6a1…bcf59` binary SHA-256 `17fcb289…8feda` (static ARM musl stripped, no `DT_NEEDED`/`INTERP`), config restored `8c95c83d…31ca2f`, PID 13513 threads 1, Moonraker ready, idle CPU 1.40% / VmRSS 2424 kB / PSS 2412 kB; strict GLM-5.3 reviewer PASS (100%).
 
 ---
 

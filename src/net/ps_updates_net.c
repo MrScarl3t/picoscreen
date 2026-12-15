@@ -45,11 +45,12 @@ static bool bool_value(yyjson_val *object, const char *key, bool fallback) {
     return yyjson_is_bool(value) ? yyjson_get_bool(value) : fallback;
 }
 
-static ps_update_state derive_state(const ps_update_component *component) {
-    if (component->state == PS_UPDATE_INVALID) {
+static ps_update_state derive_state(const ps_update_component *component, bool invalid,
+                                    bool dirty) {
+    if (invalid) {
         return PS_UPDATE_INVALID;
     }
-    if (component->state == PS_UPDATE_DIRTY) {
+    if (dirty) {
         return PS_UPDATE_DIRTY;
     }
     if (component->commits_behind > 0 || strcmp(component->current, component->remote) != 0) {
@@ -88,14 +89,13 @@ static bool parse_component(const char *key, yyjson_val *item, ps_update_compone
     component->commits_behind = commits_behind_value(item);
     component->detached =
         bool_value(item, "detached", false) || bool_value(item, "is_detached", false);
-    component->state =
-        (bool_value(item, "invalid", false) || bool_value(item, "corrupt", false) ||
-         (yyjson_obj_get(item, "is_valid") != NULL && !bool_value(item, "is_valid", true)))
-            ? PS_UPDATE_INVALID
-        : (bool_value(item, "dirty", false) || bool_value(item, "is_dirty", false))
-            ? PS_UPDATE_DIRTY
-            : PS_UPDATE_UNKNOWN;
-    component->state = derive_state(component);
+    {
+        bool invalid =
+            bool_value(item, "invalid", false) || bool_value(item, "corrupt", false) ||
+            (yyjson_obj_get(item, "is_valid") != NULL && !bool_value(item, "is_valid", true));
+        bool dirty = bool_value(item, "dirty", false) || bool_value(item, "is_dirty", false);
+        component->state = derive_state(component, invalid, dirty);
+    }
     return true;
 }
 
@@ -207,6 +207,9 @@ ps_err_t ps_updates_fetcher_configure(ps_updates_fetcher *fetcher, const char *u
                                       const char *token, const ps_http_timeouts *timeouts) {
     ps_err_t error;
     if (fetcher == NULL || url == NULL) {
+        return PS_ERR_INVALID;
+    }
+    if (!ps_http_token_valid(token, sizeof(fetcher->token))) {
         return PS_ERR_INVALID;
     }
     error = ps_url_parse(url, &fetcher->url);

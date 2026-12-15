@@ -11,9 +11,9 @@
 #define PS_CFG_SAVE_PATH_MAX 192
 #define PS_CFG_SAVE_TMP_MAX 256
 
-static const char *WRITE_SECTIONS[] = {"theme",       "home",       "ui",         "features",
-                                       "performance", "connection", "display",    "macros",
-                                       "network",     "modules",    "maintenance"};
+static const char *WRITE_SECTIONS[] = {"theme",       "home",       "ui",      "features",
+                                       "performance", "connection", "display", "macros",
+                                       "network",     "touch",      "modules", "maintenance"};
 
 static ps_err_t append(char *buffer, size_t capacity, size_t *used, const char *format, ...) {
     va_list args;

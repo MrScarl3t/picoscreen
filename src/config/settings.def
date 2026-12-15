@@ -57,6 +57,10 @@
     X(NET_DNS_MODE, "net_dns_mode", PS_SETTING_INT, "0", 0, 1, "network", "")                     \
     X(NET_DNS1, "net_dns1", PS_SETTING_STRING, "", 0, 0, "network", "")                           \
     X(NET_DNS2, "net_dns2", PS_SETTING_STRING, "", 0, 0, "network", "")                           \
+    X(TOUCH_MIN_X, "min_x", PS_SETTING_INT, "0", 0, 1000000, "touch", "")                         \
+    X(TOUCH_MAX_X, "max_x", PS_SETTING_INT, "0", 0, 1000000, "touch", "")                         \
+    X(TOUCH_MIN_Y, "min_y", PS_SETTING_INT, "0", 0, 1000000, "touch", "")                         \
+    X(TOUCH_MAX_Y, "max_y", PS_SETTING_INT, "0", 0, 1000000, "touch", "")                         \
     X(MAINT_CARBON_H, "carbon_filter_hours", PS_SETTING_INT, "148", 0, 100000, "maintenance", "") \
     X(MAINT_NOZZLE_H, "nozzle_inspection_hours", PS_SETTING_INT, "84", 0, 100000, "maintenance",  \
       "")                                                                                         \

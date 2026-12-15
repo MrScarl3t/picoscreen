@@ -34,6 +34,8 @@ typedef struct ps_app_touch_sample {
     bool pressed;
     int32_t x;
     int32_t y;
+    int32_t raw_x;
+    int32_t raw_y;
 } ps_app_touch_sample;
 
 #define PS_APP_TOUCH_QUEUE 32
@@ -129,6 +131,10 @@ bool ps_app_stop_requested(void);
 void ps_app_touch_disable(ps_app *app);
 /* Drains all bounded evdev frames and feeds queued samples to LVGL. */
 void ps_app_touch_poll(ps_app *app);
+/* Applies persisted touch bounds; invalid spans clear calibration when requested. */
+void ps_app_touch_apply_calibration(ps_app *app, bool clear_invalid);
+/* Handles one cfg key/value update; false for unknown keys or invalid values. */
+bool ps_app_cfg_set(ps_app *app, const char *key, const char *value);
 /* Frees the draw buffer; caller deinitializes LVGL separately. */
 void ps_app_display_free(ps_app *app);
 /* True for http:// URLs that stay on the local machine. */

@@ -7,9 +7,9 @@
 #define PS_CFG_LINE_MAX 256
 #define PS_CFG_SECTION_MAX 24
 
-static const char *SECTIONS[] = {"theme",       "home",       "ui",         "features",
-                                 "performance", "connection", "display",    "macros",
-                                 "network",     "modules",    "maintenance"};
+static const char *SECTIONS[] = {"theme",       "home",       "ui",      "features",
+                                 "performance", "connection", "display", "macros",
+                                 "network",     "touch",      "modules", "maintenance"};
 
 static bool is_section(const char *text) {
     size_t index;

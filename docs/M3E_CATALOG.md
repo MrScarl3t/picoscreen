@@ -62,6 +62,14 @@ are forced OFF so the application never depends on SDL2.
 - Display & Theme and Wizard Step4 expose the 7th rainbow seed pill beside the
   standard seed presets; selecting it opens the Custom Seed Color modal.
 
+## M18 notes
+
+- No new `libs/m3e` module was added for M18.2 touch calibration; the app-side
+  `ps_calibration` overlay composes `m3e_tokens` shared role styles and
+  `m3e_button` directly.
+- Dead `m3e_hct.c`/`.h` were removed in M18.3; the table above lists the only
+  remaining modules.
+
 ## Gallery and snapshots
 
 - `m3e_gallery` (SDL2, host-only): interactive 800x480 preview, 4 pages

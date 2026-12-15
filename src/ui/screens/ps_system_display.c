@@ -13,6 +13,7 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_reset.h"
 #include "ui/screens/ps_system_pages_int.h"
@@ -48,6 +49,11 @@ static void rotation_selected(lv_event_t *e) {
     int32_t rotation = (int32_t)(intptr_t)lv_event_get_user_data(e) * 90;
     ps_ui_notify_setting(PS_UI_SETTING_ROTATION, rotation);
     lv_async_call(refresh_async, NULL);
+}
+
+static void calibrate_pressed(lv_event_t *e) {
+    (void)e;
+    ps_calibration_open();
 }
 
 static void backlight_changed(lv_event_t *e) {
@@ -180,6 +186,9 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *backlight_label = heading(card.body, text);
     lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
+
+    (void)heading(card.body, "Touch");
+    ps_sys_action(card.body, "Calibrate touch", calibrate_pressed, NULL, M3E_BUTTON_TONAL);
 
     int32_t motion = clamp_index(m->motion_level, 0, 2, 2);
     static const char *const motion_modes[] = {"Full", "Essential", "Off"};

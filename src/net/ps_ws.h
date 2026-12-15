@@ -83,7 +83,6 @@ typedef struct ps_ws {
     uint64_t frames_out;
     uint64_t bytes_in;
     uint64_t bytes_out;
-    uint64_t mask_counter;
 } ps_ws;
 
 void ps_ws_init(ps_ws *ws);

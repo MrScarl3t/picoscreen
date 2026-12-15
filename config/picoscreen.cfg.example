@@ -39,6 +39,12 @@ ambient_pixel_shift: true
 thumbnails: false
 poll_rate_hz: 4
 
+[touch]
+min_x: 0
+max_x: 0
+min_y: 0
+max_y: 0
+
 [modules]
 mmu: false
 mesh: true

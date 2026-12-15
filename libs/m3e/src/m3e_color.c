@@ -1,9 +1,9 @@
 /*
  * Purpose: sRGB/linear/XYZ conversions, WCAG contrast, and colour blending helpers.
- * Ownership: stateless helpers shared by m3e_hct and m3e_tokens.
+ * Ownership: stateless helpers shared by m3e_tokens and visualisation modules.
  * Thread/reentrancy: pure functions; safe from any single UI thread.
  * Allocation/lifetime: no allocation, no globals.
- * Related: m3e_hct.c, m3e_tokens.c, m3e_viz_mesh.c
+ * Related: m3e_tokens.c, m3e_viz_mesh.c
  */
 #include "m3e_color.h"
 

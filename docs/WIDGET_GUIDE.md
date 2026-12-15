@@ -60,8 +60,8 @@ factory; never copy switch tables or boilerplate lists into multiple files.
   `ps_console_autocomplete`/`ps_console_calibrate`/`ps_console_mesh`/
   `ps_console_keyboard`, `ps_system_pages`, `ps_system_network`,
   `ps_system_printers`, `ps_system_recovery`, `ps_system_utility`,
-  `ps_modals_actions`, `ps_modal_color`, `ps_text_keyboard`) to respect the
-  300-line rule instead of growing one screen file.
+  `ps_modals_actions`, `ps_modal_color`, `ps_text_keyboard`, `ps_calibration`)
+  to respect the 300-line rule instead of growing one screen file.
 - System controls persist settings through `ps_ui_notify_setting()` (live
   hardware/settings apply + debounced config save) and app-hosted commands
   through `ps_ui_request_action()`; never touch config or printer files from a
@@ -107,6 +107,25 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 - `ps_console_mesh` renders the real validated `bed_mesh.probed_matrix` up to
   9x9 with profile label, Load (`BED_MESH_PROFILE LOAD`), Clear
   (`BED_MESH_CLEAR`), and Probe actions; empty state when no mesh exists.
+
+## M18 touch calibration additions
+
+- `ps_calibration.h/.c` is the 5-point full-screen calibration overlay on
+  `ps_ui_layer()`; targets are TL, TR, BR, BL, center at 15%/85% margins plus
+  center. Logical targets map through model rotation 0/90/180/270 to unrotated
+  physical coordinates; `ps_calibration_feed()` samples on press edge and fits
+  raw `min_x`/`max_x`/`min_y`/`max_y` by least-squares with span validation.
+- Valid calibration writes `touch.min_x`/`max_x`/`min_y`/`max_y` via
+  `ps_ui_cfg_set()` in order and requests `PS_UI_ACTION_SAVE_CONFIG`, shows the
+  `Touch calibration saved` toast, and closes; errors keep retry or close with
+  an error toast. Cancel and root delete clear static state for safe
+  `lv_obj_clean(lv_layer_top())`.
+- Display & Theme adds a `Touch` heading and `Calibrate touch` action that
+  opens `ps_calibration_open()`; the overlay uses `m3e_tokens` role styles and
+  `m3e_button` without adding an m3e module.
+- Coverage: offline CTest targets now include `http_async`, `spools_net`, and
+  `updates_net`; screen rules remain <=300 lines, zero raw
+  `lv_obj_set_style_*`, and zero 6-digit hex literals.
 
 ## Public header contract (5 lines)
 

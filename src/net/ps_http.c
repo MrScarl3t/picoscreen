@@ -32,11 +32,24 @@ bool ps_http_safe_text(const char *text, size_t capacity) {
     return strchr(text, '\r') == NULL && strchr(text, '\n') == NULL;
 }
 
+bool ps_http_token_valid(const char *token, size_t capacity) {
+    if (token == NULL) {
+        return true;
+    }
+    if (capacity == 0) {
+        return false;
+    }
+    return ps_http_safe_text(token, capacity);
+}
+
 ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *token,
                                char *request, size_t capacity, size_t *length) {
     char host[PS_URL_HOST_MAX + 16];
     int written;
     const char *auth = "";
+    if (!ps_http_token_valid(token, PS_HTTP_MAX_TOKEN)) {
+        return PS_ERR_INVALID;
+    }
     if (strchr(url->host, ':') != NULL) {
         if (url->port == 80) {
             snprintf(host, sizeof(host), "[%s]", url->host);

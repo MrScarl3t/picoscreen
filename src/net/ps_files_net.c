@@ -73,6 +73,9 @@ ps_err_t ps_files_fetcher_configure(ps_files_fetcher *fetcher, const char *url, 
     if (fetcher == NULL || url == NULL) {
         return PS_ERR_INVALID;
     }
+    if (!ps_http_token_valid(token, sizeof(fetcher->token))) {
+        return PS_ERR_INVALID;
+    }
     error = ps_url_parse(url, &fetcher->url);
     if (error != PS_OK) {
         return error;
@@ -235,21 +238,16 @@ ps_err_t ps_files_fetch_history(ps_files_fetcher *fetcher, uint32_t limit, ps_hi
 ps_err_t ps_files_fetch_thumbnail(ps_files_fetcher *fetcher, const char *relative_path,
                                   uint8_t *buffer, size_t capacity, size_t *length) {
     ps_http_response response;
-    char encoded[PS_FILE_THUMB_MAX * 3];
     char path[PS_HTTP_MAX_PATH];
     ps_err_t error;
-    int written;
     if (fetcher == NULL || buffer == NULL || capacity == 0 || length == NULL ||
         !ps_file_path_safe(relative_path)) {
         return PS_ERR_INVALID;
     }
     *length = 0;
-    if (!ps_files_encode(relative_path, encoded, sizeof(encoded))) {
-        return PS_ERR_TOO_LARGE;
-    }
-    written = snprintf(path, sizeof(path), "/server/files/gcodes/%s", encoded);
-    if (written < 0 || (size_t)written >= sizeof(path)) {
-        return PS_ERR_TOO_LARGE;
+    error = ps_files_thumbnail_path(relative_path, path, sizeof(path));
+    if (error != PS_OK) {
+        return error;
     }
     error = request(fetcher, path, &response);
     if (error != PS_OK) {

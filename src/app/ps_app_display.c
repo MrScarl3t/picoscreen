@@ -12,6 +12,7 @@
 #include "core/ps_time.h"
 #include "ui/ps_overlays.h"
 #include "ui/ps_ui.h"
+#include "ui/screens/ps_calibration.h"
 
 static uint32_t tick_cb(void) {
     return (uint32_t)ps_now_ms();
@@ -29,6 +30,7 @@ static void flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *pixe
 
 static void indev_read(lv_indev_t *indev, lv_indev_data_t *data) {
     ps_app *app = lv_indev_get_user_data(indev);
+    bool popped = false;
     if (app == NULL) {
         data->state = LV_INDEV_STATE_RELEASED;
         return;
@@ -37,6 +39,10 @@ static void indev_read(lv_indev_t *indev, lv_indev_data_t *data) {
         app->touch_last = app->touch_queue[app->touch_head];
         app->touch_head = (uint8_t)((app->touch_head + 1) % PS_APP_TOUCH_QUEUE);
         app->touch_count--;
+        popped = true;
+    }
+    if (popped && ps_calibration_active()) {
+        ps_calibration_feed(app->touch_last.raw_x, app->touch_last.raw_y, app->touch_last.pressed);
     }
     data->point.x = app->touch_last.x;
     data->point.y = app->touch_last.y;
@@ -248,6 +254,8 @@ static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
     slot->pressed = event->pressed;
     slot->x = event->x;
     slot->y = event->y;
+    slot->raw_x = event->raw_x;
+    slot->raw_y = event->raw_y;
     app->touch_tail = (uint8_t)((app->touch_tail + 1) % PS_APP_TOUCH_QUEUE);
     app->touch_count++;
 }

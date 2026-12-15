@@ -204,6 +204,7 @@ static void apply_settings_effects(ps_app *app) {
     if (app->touch_ready) {
         (void)ps_evdev_set_rotation(&app->touch, app->model.rotation);
         ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+        ps_app_touch_apply_calibration(app, true);
     }
     ps_power_set_auto_sleep(&app->power, app->model.auto_sleep);
     app->power.dim_percent =
@@ -300,8 +301,23 @@ static bool cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
     return written >= 0 && (size_t)written < cap;
 }
 
-static bool cfg_set_cb(const char *key, const char *value, void *user) {
-    ps_app *app = (ps_app *)user;
+void ps_app_touch_apply_calibration(ps_app *app, bool clear_invalid) {
+    ps_touch_cal cal;
+    if (app == NULL || !app->touch_ready) {
+        return;
+    }
+    cal.min_x = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_X);
+    cal.max_x = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MAX_X);
+    cal.min_y = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_Y);
+    cal.max_y = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MAX_Y);
+    if (cal.max_x > cal.min_x && cal.max_y > cal.min_y) {
+        (void)ps_evdev_set_calibration(&app->touch, &cal);
+    } else if (clear_invalid) {
+        (void)ps_evdev_set_calibration(&app->touch, NULL);
+    }
+}
+
+bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
     char section[24];
     char name[PS_SETTING_KEY_MAX];
     char why[96];
@@ -323,7 +339,15 @@ static bool cfg_set_cb(const char *key, const char *value, void *user) {
         model_apply_settings(app);
         app->ui_refresh_pending = true;
     }
+    if (id == PS_SET_TOUCH_MIN_X || id == PS_SET_TOUCH_MAX_X || id == PS_SET_TOUCH_MIN_Y ||
+        id == PS_SET_TOUCH_MAX_Y) {
+        ps_app_touch_apply_calibration(app, true);
+    }
     return true;
+}
+
+static bool cfg_set_cb(const char *key, const char *value, void *user) {
+    return ps_app_cfg_set((ps_app *)user, key, value);
 }
 
 static bool cfg_reset_cb(const char *key, void *user) {
@@ -351,6 +375,10 @@ static bool cfg_reset_cb(const char *key, void *user) {
     }
     mark_config_dirty(app);
     model_apply_settings(app);
+    if (id == PS_SET_TOUCH_MIN_X || id == PS_SET_TOUCH_MAX_X || id == PS_SET_TOUCH_MIN_Y ||
+        id == PS_SET_TOUCH_MAX_Y) {
+        ps_app_touch_apply_calibration(app, true);
+    }
     app->ui_refresh_pending = true;
     return true;
 }
@@ -967,6 +995,8 @@ void ps_app_touch_disable(ps_app *app) {
     ps_evdev_close(&app->touch);
     app->touch_ready = false;
     app->touch_last.pressed = false;
+    app->touch_last.raw_x = 0;
+    app->touch_last.raw_y = 0;
     app->touch_down = false;
     app->last_touch_ms = ps_now_ms() - PS_APP_TOUCH_ACTIVE_MS;
     app->touch_count = 0;
@@ -1050,6 +1080,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         if (result == PS_OK) {
             app->touch_ready = true;
             ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+            ps_app_touch_apply_calibration(app, false);
         } else {
             fprintf(stderr, "picoscreen: touch unavailable: %s\n", ps_err_name(result));
             result = PS_OK;

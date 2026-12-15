@@ -1,0 +1,238 @@
+/*
+ * Purpose: Loopback tests for the non-blocking ps_http_async GET state machine.
+ * Ownership: Each test owns its mock server, job, and response buffers.
+ * Threading: Test thread drives the state machine; mock owns one local thread.
+ * Lifetime: Mock and job values are stack-local and stopped before return.
+ * Related: net/ps_http_async.h, tests/ps_test_util.h.
+ */
+#include <arpa/inet.h>
+#include <errno.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+#include "core/ps_time.h"
+#include "net/ps_http_async.h"
+#include "net/ps_url.h"
+#include "ps_test_util.h"
+
+static ps_err_t run_job(ps_http_async *job, ps_http_response *response, uint32_t max_ms) {
+    int64_t start = ps_now_ms();
+    while (ps_http_async_active(job) && ps_now_ms() - start < (int64_t)max_ms) {
+        struct pollfd item;
+        short events = ps_http_async_events(job);
+        int ready;
+        if (events == 0) {
+            break;
+        }
+        item.fd = job->fd;
+        item.events = events;
+        item.revents = 0;
+        ready = poll(&item, 1, 10);
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            ps_http_async_abort(job);
+            return PS_ERR_IO;
+        }
+        if (ps_http_async_step(job, response)) {
+            break;
+        }
+    }
+    if (ps_http_async_active(job)) {
+        ps_http_async_abort(job);
+        return PS_ERR_TIMEOUT;
+    }
+    return ps_http_async_error(job);
+}
+
+static ps_err_t execute_http(const char *raw, size_t raw_length, uint32_t delay_ms,
+                             size_t chunk_size, const ps_http_timeouts *timeouts,
+                             ps_http_response *response) {
+    ps_mock_server server;
+    char base[64];
+    ps_url url;
+    ps_http_async job;
+    ps_err_t error;
+    if (ps_mock_start(&server, raw, raw_length, delay_ms, chunk_size) != PS_OK) {
+        return PS_ERR_IO;
+    }
+    ps_mock_url(&server, base, sizeof(base));
+    error = ps_url_parse(base, &url);
+    if (error == PS_OK) {
+        error = ps_http_async_begin(&job, &url, "/server/info", "token", timeouts);
+    }
+    if (error == PS_OK) {
+        error = run_job(&job, response, 1000);
+    }
+    ps_mock_stop(&server);
+    return error;
+}
+
+static void test_begin_step_ok(void) {
+    static const char *RESPONSE = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                                  "Content-Length: 2\r\n\r\n{}";
+    ps_mock_server server;
+    char base[64];
+    ps_url url;
+    ps_http_async job;
+    ps_http_response response;
+    ps_http_timeouts timeouts = {500, 500, 500, 1000};
+    PS_CHECK(ps_mock_start(&server, RESPONSE, strlen(RESPONSE), 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/server/info", "secret", &timeouts) == PS_OK);
+    PS_CHECK(ps_http_async_active(&job));
+    PS_CHECK(ps_http_async_events(&job) == POLLOUT);
+    PS_CHECK(ps_http_async_deadline(&job) > ps_now_ms());
+    PS_CHECK(ps_http_async_error(&job) == PS_OK);
+    PS_CHECK(run_job(&job, &response, 1000) == PS_OK);
+    PS_CHECK(!ps_http_async_active(&job));
+    PS_CHECK(ps_http_async_error(&job) == PS_OK);
+    PS_CHECK(ps_http_async_events(&job) == 0);
+    PS_CHECK(ps_http_async_deadline(&job) == 0);
+    PS_CHECK(response.status == 200);
+    PS_CHECK(response.body_length == 2);
+    PS_CHECK(strcmp(response.body, "{}") == 0);
+    PS_CHECK(strcmp(response.content_type, "application/json") == 0);
+    ps_mock_stop(&server);
+}
+
+static void test_chunked_incremental(void) {
+    static const char *RESPONSE = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                  "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
+    ps_http_response response;
+    PS_CHECK(execute_http(RESPONSE, strlen(RESPONSE), 0, 3, NULL, &response) == PS_OK);
+    PS_CHECK(response.body_length == 9);
+    PS_CHECK(strcmp(response.body, "Wikipedia") == 0);
+}
+
+static void test_begin_validation(void) {
+    ps_url url;
+    ps_http_async job;
+    char long_token[PS_HTTP_MAX_TOKEN + 1];
+    PS_CHECK(ps_url_parse("http://127.0.0.1:1", &url) == PS_OK);
+    PS_CHECK(ps_http_async_begin(NULL, &url, "/x", NULL, NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_http_async_begin(&job, NULL, "/x", NULL, NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_http_async_begin(&job, &url, NULL, NULL, NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_http_async_begin(&job, &url, "relative", NULL, NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/bad\r\nX: y", NULL, NULL) == PS_ERR_INVALID);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/ok", "bad\r\nX: y", NULL) == PS_ERR_INVALID);
+    memset(long_token, 'a', sizeof(long_token));
+    long_token[PS_HTTP_MAX_TOKEN] = '\0';
+    PS_CHECK(ps_http_async_begin(&job, &url, "/ok", long_token, NULL) == PS_ERR_INVALID);
+}
+
+static void test_abort_closes_job(void) {
+    struct sockaddr_in address;
+    socklen_t address_length = sizeof(address);
+    int listener;
+    ps_url url;
+    ps_http_async job;
+    char base[64];
+    listener = socket(AF_INET, SOCK_STREAM, 0);
+    PS_CHECK(listener >= 0);
+    if (listener < 0) {
+        return;
+    }
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    PS_CHECK(bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
+    PS_CHECK(listen(listener, 1) == 0);
+    PS_CHECK(getsockname(listener, (struct sockaddr *)&address, &address_length) == 0);
+    snprintf(base, sizeof(base), "http://127.0.0.1:%u", (unsigned)ntohs(address.sin_port));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/x", NULL, NULL) == PS_OK);
+    PS_CHECK(ps_http_async_active(&job));
+    PS_CHECK(job.fd >= 0);
+    ps_http_async_abort(&job);
+    PS_CHECK(!ps_http_async_active(&job));
+    PS_CHECK(job.fd == -1);
+    PS_CHECK(ps_http_async_error(&job) == PS_OK);
+    PS_CHECK(ps_http_async_events(&job) == 0);
+    PS_CHECK(ps_http_async_deadline(&job) == 0);
+    close(listener);
+}
+
+static void test_deadline_timeout(void) {
+    static const char *RESPONSE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
+    ps_http_timeouts timeouts = {500, 500, 500, 30};
+    ps_http_response response;
+    PS_CHECK(execute_http(RESPONSE, strlen(RESPONSE), 80, 0, &timeouts, &response) ==
+             PS_ERR_TIMEOUT);
+}
+
+static void test_connection_failure(void) {
+    struct sockaddr_in address;
+    socklen_t address_length = sizeof(address);
+    char base[64];
+    ps_url url;
+    ps_http_async job;
+    ps_http_response response;
+    ps_http_timeouts timeouts = {200, 200, 200, 500};
+    ps_err_t error;
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    PS_CHECK(fd >= 0);
+    if (fd < 0) {
+        return;
+    }
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    PS_CHECK(bind(fd, (struct sockaddr *)&address, sizeof(address)) == 0);
+    PS_CHECK(getsockname(fd, (struct sockaddr *)&address, &address_length) == 0);
+    close(fd);
+    snprintf(base, sizeof(base), "http://127.0.0.1:%u", (unsigned)ntohs(address.sin_port));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    error = ps_http_async_begin(&job, &url, "/x", NULL, &timeouts);
+    if (error == PS_OK) {
+        error = run_job(&job, &response, 500);
+    }
+    PS_CHECK(error == PS_ERR_IO);
+    PS_CHECK(!ps_http_async_active(&job));
+}
+
+static void test_oversized_and_status_errors(void) {
+    static const char *OVERSIZED = "HTTP/1.1 200 OK\r\nContent-Length: 32769\r\n\r\n";
+    static const char *NOT_FOUND = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+    static const char *UNAUTHORIZED = "HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n";
+    ps_http_response response;
+    PS_CHECK(execute_http(OVERSIZED, strlen(OVERSIZED), 0, 0, NULL, &response) == PS_ERR_TOO_LARGE);
+    PS_CHECK(execute_http(NOT_FOUND, strlen(NOT_FOUND), 0, 0, NULL, &response) == PS_ERR_HTTP);
+    PS_CHECK(execute_http(UNAUTHORIZED, strlen(UNAUTHORIZED), 0, 0, NULL, &response) ==
+             PS_ERR_AUTH);
+}
+
+static void test_header_safety(void) {
+    static const char *BAD_STATUS = "HTTP/1.1 XYZ Bad\r\n\r\n";
+    static const char *BAD_LENGTH = "HTTP/1.1 200 OK\r\nContent-Length: nope\r\n\r\n";
+    char long_line[512];
+    int used = snprintf(long_line, sizeof(long_line), "HTTP/1.1 200 OK\r\nX-Long: ");
+    ps_http_response response;
+    memset(long_line + used, 'a', 300);
+    used += 300;
+    used += snprintf(long_line + used, sizeof(long_line) - (size_t)used,
+                     "\r\nContent-Length: 0\r\n\r\n");
+    PS_CHECK(execute_http(BAD_STATUS, strlen(BAD_STATUS), 0, 0, NULL, &response) ==
+             PS_ERR_PROTOCOL);
+    PS_CHECK(execute_http(BAD_LENGTH, strlen(BAD_LENGTH), 0, 0, NULL, &response) ==
+             PS_ERR_PROTOCOL);
+    PS_CHECK(execute_http(long_line, (size_t)used, 0, 0, NULL, &response) == PS_ERR_PROTOCOL);
+}
+
+int main(void) {
+    test_begin_step_ok();
+    test_chunked_incremental();
+    test_begin_validation();
+    test_abort_closes_job();
+    test_deadline_timeout();
+    test_connection_failure();
+    test_oversized_and_status_errors();
+    test_header_safety();
+    return ps_test_report("http_async");
+}

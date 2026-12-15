@@ -7,8 +7,11 @@
  */
 #include <stdatomic.h>
 #include <stdbool.h>
+#include <string.h>
 
 #include "core/ps_intent.h"
+#include "net/ps_json.h"
+#include "net/ps_session_internal.h"
 #include "ps_ws_test_support.h"
 
 static void test_command_ack(void) {
@@ -110,10 +113,46 @@ static void test_command_uncertain_no_retry(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void check_command_result(char *json_text, uint32_t id, ps_err_t expected) {
+    ps_session session;
+    ps_json_doc document;
+    ps_session_init(&session);
+    session.cmd_state = PS_CMD_INFLIGHT;
+    session.cmd_id = id;
+    session.cmd_deadline_ms = 1234;
+    session.cmd_result = PS_ERR_IO;
+    session.status.command_state = PS_CMD_INFLIGHT;
+    session.status.command_result = PS_ERR_IO;
+    PS_CHECK(ps_json_parse(json_text, strlen(json_text), session.arena, sizeof(session.arena),
+                           &document) == PS_OK);
+    PS_CHECK(ps_session_cmd_handle_result(&session, id, document.root));
+    PS_CHECK(session.cmd_result == expected);
+    PS_CHECK(session.status.command_result == expected);
+    PS_CHECK(session.cmd_state == PS_CMD_IDLE);
+    PS_CHECK(session.status.command_state == PS_CMD_IDLE);
+    PS_CHECK(session.cmd_id == 0);
+    PS_CHECK(session.cmd_deadline_ms == 0);
+    ps_json_release(&document);
+}
+
+static void test_command_result_variants(void) {
+    char null_result[] = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":null}";
+    char object_result[] = "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ok\":true}}";
+    char missing_result[] = "{\"jsonrpc\":\"2.0\",\"id\":3}";
+    char error_object[] = "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":null,\"error\":{\"code\":-1}}";
+    char error_string[] = "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":null,\"error\":\"boom\"}";
+    check_command_result(null_result, 1, PS_OK);
+    check_command_result(object_result, 2, PS_OK);
+    check_command_result(missing_result, 3, PS_ERR_PROTOCOL);
+    check_command_result(error_object, 4, PS_ERR_PROTOCOL);
+    check_command_result(error_string, 5, PS_ERR_PROTOCOL);
+}
+
 int main(void) {
     load_fixtures();
     test_command_ack();
     test_command_read_only();
     test_command_uncertain_no_retry();
+    test_command_result_variants();
     return ps_test_report("ws_cmd");
 }

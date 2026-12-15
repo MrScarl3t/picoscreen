@@ -34,7 +34,8 @@ static void pending_reset(ps_evdev *dev) {
     s_pending.owner = dev;
 }
 
-static void pending_push(ps_evdev *dev, bool pressed, int32_t x, int32_t y) {
+static void pending_push(ps_evdev *dev, bool pressed, int32_t x, int32_t y, int32_t raw_x,
+                         int32_t raw_y) {
     uint8_t tail;
     if (s_pending.owner != dev) {
         pending_reset(dev);
@@ -47,6 +48,8 @@ static void pending_push(ps_evdev *dev, bool pressed, int32_t x, int32_t y) {
     s_pending.events[tail].pressed = pressed;
     s_pending.events[tail].x = x;
     s_pending.events[tail].y = y;
+    s_pending.events[tail].raw_x = raw_x;
+    s_pending.events[tail].raw_y = raw_y;
     s_pending.count++;
 }
 
@@ -112,18 +115,25 @@ const char *ps_evdev_discover(char *path, size_t capacity) {
     return NULL;
 }
 
-static void read_bounds(int fd, int32_t axis, int32_t *minimum, int32_t *maximum) {
+static bool read_bounds(int fd, int32_t axis, int32_t *minimum, int32_t *maximum) {
     struct input_absinfo info;
     memset(&info, 0, sizeof(info));
-    if (ioctl(fd, EVIOCGABS(axis), &info) == 0) {
-        *minimum = info.minimum;
-        *maximum = info.maximum;
+    if (ioctl(fd, EVIOCGABS(axis), &info) != 0) {
+        int saved_errno = errno;
+        fprintf(stderr, "picoscreen: touch EVIOCGABS axis %d failed: %s\n", (int)axis,
+                strerror(saved_errno));
+        return false;
     }
+    *minimum = info.minimum;
+    *maximum = info.maximum;
+    return true;
 }
 
 ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
     char discovered[PS_EVDEV_PATH_MAX];
+    ps_touch_cal cal;
     bool has_mt = false;
+    bool bounds_ok;
     int fd;
     if (dev == NULL || (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270)) {
         return PS_ERR_INVALID;
@@ -146,15 +156,25 @@ ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
         close(fd);
         return PS_ERR_UNSUPPORTED;
     }
+    memset(&cal, 0, sizeof(cal));
+    if (has_mt) {
+        bounds_ok = read_bounds(fd, ABS_MT_POSITION_X, &cal.min_x, &cal.max_x) &&
+                    read_bounds(fd, ABS_MT_POSITION_Y, &cal.min_y, &cal.max_y);
+    } else {
+        bounds_ok = read_bounds(fd, ABS_X, &cal.min_x, &cal.max_x) &&
+                    read_bounds(fd, ABS_Y, &cal.min_y, &cal.max_y);
+    }
+    if (!bounds_ok) {
+        close(fd);
+        memset(dev, 0, sizeof(*dev));
+        dev->fd = -1;
+        dev->rotation = rotation;
+        pending_reset(dev);
+        return PS_ERR_IO;
+    }
     dev->fd = fd;
     dev->has_mt = has_mt;
-    if (has_mt) {
-        read_bounds(fd, ABS_MT_POSITION_X, &dev->cal.min_x, &dev->cal.max_x);
-        read_bounds(fd, ABS_MT_POSITION_Y, &dev->cal.min_y, &dev->cal.max_y);
-    } else {
-        read_bounds(fd, ABS_X, &dev->cal.min_x, &dev->cal.max_x);
-        read_bounds(fd, ABS_Y, &dev->cal.min_y, &dev->cal.max_y);
-    }
+    dev->cal = cal;
     return PS_OK;
 }
 
@@ -225,16 +245,20 @@ void ps_touch_transform(int32_t raw_x, int32_t raw_y, const ps_touch_cal *cal, i
     *out_y = clamp_coord(ly, height);
 }
 
+static void recompute_current(ps_evdev *dev) {
+    if (dev->have_x && dev->have_y) {
+        ps_touch_transform(dev->raw_x, dev->raw_y, &dev->cal, dev->rotation, dev->width,
+                           dev->height, &dev->x, &dev->y);
+    }
+}
+
 void ps_evdev_set_screen(ps_evdev *dev, int32_t width, int32_t height) {
     if (dev == NULL) {
         return;
     }
     dev->width = width;
     dev->height = height;
-    if (dev->have_x && dev->have_y) {
-        ps_touch_transform(dev->raw_x, dev->raw_y, &dev->cal, dev->rotation, width, height, &dev->x,
-                           &dev->y);
-    }
+    recompute_current(dev);
 }
 
 bool ps_evdev_set_rotation(ps_evdev *dev, int32_t rotation) {
@@ -242,11 +266,47 @@ bool ps_evdev_set_rotation(ps_evdev *dev, int32_t rotation) {
         return false;
     }
     dev->rotation = rotation;
-    if (dev->have_x && dev->have_y) {
-        ps_touch_transform(dev->raw_x, dev->raw_y, &dev->cal, dev->rotation, dev->width,
-                           dev->height, &dev->x, &dev->y);
-    }
+    recompute_current(dev);
     return true;
+}
+
+ps_err_t ps_evdev_set_calibration(ps_evdev *dev, const ps_touch_cal *cal) {
+    if (dev == NULL) {
+        return PS_ERR_INVALID;
+    }
+    if (cal == NULL || (cal->min_x == 0 && cal->max_x == 0 && cal->min_y == 0 && cal->max_y == 0)) {
+        memset(&dev->cal, 0, sizeof(dev->cal));
+        recompute_current(dev);
+        return PS_OK;
+    }
+    if (cal->max_x <= cal->min_x || cal->max_y <= cal->min_y) {
+        return PS_ERR_INVALID;
+    }
+    dev->cal = *cal;
+    recompute_current(dev);
+    return PS_OK;
+}
+
+static void reset_touch_state(ps_evdev *dev) {
+    memset(dev->slot_down, 0, sizeof(dev->slot_down));
+    dev->btn_down = false;
+    dev->slot = 0;
+    dev->raw_x = 0;
+    dev->raw_y = 0;
+    dev->have_x = false;
+    dev->have_y = false;
+    dev->pressed = false;
+    dev->x = 0;
+    dev->y = 0;
+}
+
+static void fail_device(ps_evdev *dev) {
+    if (dev->fd >= 0) {
+        close(dev->fd);
+    }
+    dev->fd = -1;
+    pending_reset(dev);
+    reset_touch_state(dev);
 }
 
 static void update_state(ps_evdev *dev) {
@@ -266,7 +326,6 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
     struct input_event events[64];
     ssize_t got;
     size_t count, index;
-    bool synced = false;
     bool queued = false;
     if (dev == NULL || event == NULL || dev->fd < 0) {
         return -1;
@@ -277,19 +336,36 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
     if (s_pending.owner != dev) {
         pending_reset(dev);
     }
-    got = read(dev->fd, events, sizeof(events));
+    do {
+        got = read(dev->fd, events, sizeof(events));
+    } while (got < 0 && errno == EINTR);
     if (got < 0) {
-        if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) {
+        if (errno == EAGAIN || errno == EWOULDBLOCK) {
             return 0;
         }
+        fail_device(dev);
         return -1;
     }
     if (got == 0) {
-        return 0;
+        fail_device(dev);
+        return -1;
     }
     count = (size_t)got / sizeof(events[0]);
     for (index = 0; index < count; index++) {
         const struct input_event *item = &events[index];
+        if (dev->resync) {
+            if (item->type == EV_SYN && item->code == SYN_REPORT) {
+                dev->resync = false;
+            }
+            continue;
+        }
+        if (item->type == EV_SYN && item->code == SYN_DROPPED) {
+            reset_touch_state(dev);
+            pending_reset(dev);
+            dev->resync = true;
+            queued = false;
+            continue;
+        }
         if (item->type == EV_ABS) {
             if (item->code == ABS_X || item->code == ABS_MT_POSITION_X) {
                 dev->raw_x = item->value;
@@ -310,22 +386,11 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
             }
         } else if (item->type == EV_KEY && item->code == BTN_TOUCH) {
             dev->btn_down = item->value != 0;
-        } else if (item->type == EV_SYN && item->code == SYN_DROPPED) {
-            memset(dev->slot_down, 0, sizeof(dev->slot_down));
-            dev->btn_down = false;
-            dev->slot = 0;
-            update_state(dev);
-            synced = true;
         } else if (item->type == EV_SYN && item->code == SYN_REPORT) {
-            synced = true;
             update_state(dev);
-            pending_push(dev, dev->pressed, dev->x, dev->y);
+            pending_push(dev, dev->pressed, dev->x, dev->y, dev->raw_x, dev->raw_y);
             queued = true;
         }
-    }
-    if (synced && !queued) {
-        pending_push(dev, dev->pressed, dev->x, dev->y);
-        queued = true;
     }
     if (queued && pending_pop(dev, event)) {
         return 1;

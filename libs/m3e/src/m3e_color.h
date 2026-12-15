@@ -3,7 +3,7 @@
  * Ownership: private to libs/m3e; not installed.
  * Thread/reentrancy: pure functions, no shared state.
  * Allocation/lifetime: no allocation.
- * Related: m3e_hct.c, m3e_tokens.c, m3e_viz_mesh.c
+ * Related: m3e_tokens.c, m3e_viz_mesh.c
  */
 #ifndef M3E_COLOR_H
 #define M3E_COLOR_H

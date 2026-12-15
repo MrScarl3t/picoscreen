@@ -168,6 +168,28 @@ filesystem, or network knowledge.
 - Screen rules: screen `.c` files stay <=300 lines with zero raw
   `lv_obj_set_style_*` calls and zero 6-digit hex literals.
 
+## M18 network, platform, and calibration hardening
+
+- Network: WebSocket client key/mask entropy uses secure `getrandom()` with
+  `/dev/urandom` fallback; timeout-honoring `ps_ws` send propagates incomplete or
+  timed-out writes; JSON-RPC accepts present `result: null` as success while a
+  missing result is a protocol error; thumbnail path encoding preserves path
+  segments; Bearer token CR/LF and oversize rejection covers files, spools, and
+  updates fetchers; update state has a single derivation path.
+- Platform: `ps_evdev` logs `EVIOCGABS` failures and fails open, closes the
+  device on EOF/errors, resets state and pending samples on `SYN_DROPPED` until
+  a fresh `SYN_REPORT`, emits `raw_x`/`raw_y` events, and validates spans in
+  `ps_evdev_set_calibration`; `ps_fbdev` rejects memory-surface overflow.
+- Calibration/config/UI: `[touch]` `min_x`/`max_x`/`min_y`/`max_y` persist in
+  `picoscreen.cfg` and apply at startup or live cfg set; new `ps_calibration`
+  provides a full-screen 5-point rotation-aware touch calibration overlay on
+  `ps_ui_layer()` opened from Display & Theme, fitting raw bounds by
+  least-squares and saving via `touch.*` + `PS_UI_ACTION_SAVE_CONFIG`.
+- Cleanup/tests: dead `libs/m3e/src/m3e_hct.c`/`.h` removed; new offline tests
+  `http_async`, `spools_net`, and `updates_net` added; host suite is now 21
+  CTest tests. Screens remain <=300 lines with zero raw `lv_obj_set_style_*`
+  and zero 6-digit hex literals.
+
 ## Build and tiers
 
 CMake + Ninja; production artifacts use `zig cc`, static musl, LTO, stripping,
@@ -225,6 +247,8 @@ only for native targets.
   capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
   and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
+- Host test suite is 21 tests; M18 adds offline `http_async`, `spools_net`, and
+  `updates_net` coverage alongside cfg, platform, UI, and release checks.
 - M14.5 WiFi command/parser offline tests remain pending; printer profile
   store tests run offline alongside cfg tests.
 - `scripts/check-ui-refs.py` compares HTML reference tokens/sections and

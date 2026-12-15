@@ -1,8 +1,14 @@
+#include <arpa/inet.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/socket.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "core/ps_intent.h"
 #include "core/ps_time.h"
@@ -266,9 +272,95 @@ static void test_accept_key(void) {
     PS_CHECK(strcmp(accept, "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=") == 0);
 }
 
+static void test_secure_handshake_keys(void) {
+    struct sockaddr_in address;
+    socklen_t address_length = sizeof(address);
+    char base[64];
+    char first[sizeof(((ps_ws *)0)->key)];
+    ps_http_timeouts timeouts = fast_timeouts();
+    ps_url url;
+    ps_ws ws;
+    int listener = socket(AF_INET, SOCK_STREAM, 0);
+    PS_CHECK(listener >= 0);
+    if (listener < 0) {
+        return;
+    }
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    PS_CHECK(bind(listener, (struct sockaddr *)&address, sizeof(address)) == 0);
+    PS_CHECK(listen(listener, 4) == 0);
+    PS_CHECK(getsockname(listener, (struct sockaddr *)&address, &address_length) == 0);
+    snprintf(base, sizeof(base), "http://127.0.0.1:%u", (unsigned)ntohs(address.sin_port));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", NULL, &timeouts, ps_now_ms()) == PS_OK);
+    PS_CHECK(strlen(ws.key) > 0);
+    memcpy(first, ws.key, sizeof(first));
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", NULL, &timeouts, ps_now_ms()) == PS_OK);
+    PS_CHECK(strcmp(first, ws.key) != 0);
+    ps_ws_destroy(&ws);
+    close(listener);
+}
+
+static void open_full_ws(ps_ws *ws, int fds[2]) {
+    uint8_t fill[1024];
+    int flags;
+    int size = 4096;
+    memset(fill, 'f', sizeof(fill));
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+    flags = fcntl(fds[0], F_GETFL, 0);
+    PS_CHECK(flags >= 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, flags | O_NONBLOCK) == 0);
+    (void)setsockopt(fds[0], SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
+    ps_ws_init(ws);
+    ws->fd = fds[0];
+    ws->state = PS_WS_OPEN;
+    while (send(fds[0], fill, sizeof(fill), MSG_DONTWAIT) > 0) {
+    }
+    PS_CHECK(errno == EAGAIN || errno == EWOULDBLOCK);
+}
+
+static void test_send_timeout_errors(void) {
+    int fds[2];
+    ps_ws ws;
+    int64_t start;
+    int64_t elapsed;
+
+    open_full_ws(&ws, fds);
+    PS_CHECK(ps_ws_send_text(&ws, "x", 1, 0) == PS_ERR_INCOMPLETE);
+    PS_CHECK(ps_ws_tx_pending(&ws));
+    PS_CHECK(ws.state == PS_WS_OPEN);
+    PS_CHECK(ps_ws_send_ping(&ws, 0) == PS_ERR_INCOMPLETE);
+    ps_ws_destroy(&ws);
+    close(fds[1]);
+
+    open_full_ws(&ws, fds);
+    start = ps_now_ms();
+    PS_CHECK(ps_ws_send_text(&ws, "x", 1, 20) == PS_ERR_TIMEOUT);
+    elapsed = ps_now_ms() - start;
+    PS_CHECK(elapsed >= 10 && elapsed < 500);
+    PS_CHECK(ps_ws_tx_pending(&ws));
+    PS_CHECK(ws.state == PS_WS_OPEN);
+    ps_ws_destroy(&ws);
+    close(fds[1]);
+
+    open_full_ws(&ws, fds);
+    PS_CHECK(ps_ws_send_ping(&ws, 10) == PS_ERR_TIMEOUT);
+    ps_ws_destroy(&ws);
+    close(fds[1]);
+
+    open_full_ws(&ws, fds);
+    PS_CHECK(ps_ws_send_close(&ws, 1000, 10) == PS_ERR_TIMEOUT);
+    ps_ws_destroy(&ws);
+    close(fds[1]);
+}
+
 int main(void) {
     load_fixtures();
     test_accept_key();
+    test_secure_handshake_keys();
+    test_send_timeout_errors();
     test_discovery_and_merge();
     test_kalico_host_sensor();
     test_fragmented_message();

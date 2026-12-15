@@ -40,6 +40,8 @@ typedef struct ps_http_response {
 } ps_http_response;
 
 void ps_http_timeouts_default(ps_http_timeouts *timeouts);
+/* Validates a bearer token: NULL/empty allowed; rejects CR/LF and overflow. */
+bool ps_http_token_valid(const char *token, size_t capacity);
 ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
                      const ps_http_timeouts *timeouts, ps_http_response *response);
 

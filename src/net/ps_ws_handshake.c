@@ -22,8 +22,7 @@ static bool safe_text(const char *text) {
 static ps_err_t build_request(ps_ws *ws, const ps_url *url, const char *path, const char *token) {
     char host[PS_WS_ACCEPT_MAX * 3];
     uint8_t seed[16];
-    uint64_t value = (uint64_t)ws;
-    size_t index;
+    ps_err_t error;
     int used;
     if (strchr(url->host, ':') != NULL) {
         if (url->port == 80) {
@@ -36,9 +35,9 @@ static ps_err_t build_request(ps_ws *ws, const ps_url *url, const char *path, co
     } else {
         snprintf(host, sizeof(host), "%s:%u", url->host, (unsigned)url->port);
     }
-    for (index = 0; index < sizeof(seed); index++) {
-        value = value * 6364136223846793005ull + 1442695040888963407ull;
-        seed[index] = (uint8_t)((value >> 56) ^ (uint64_t)index);
+    error = ps_ws_random_bytes(seed, sizeof(seed));
+    if (error != PS_OK) {
+        return error;
     }
     ps_ws_base64_encode(seed, sizeof(seed), ws->key, sizeof(ws->key));
     used = snprintf(ws->request, sizeof(ws->request),

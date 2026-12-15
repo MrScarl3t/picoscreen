@@ -246,6 +246,9 @@ ps_err_t ps_spools_fetcher_configure(ps_spools_fetcher *fetcher, const char *url
     if (fetcher == NULL || url == NULL) {
         return PS_ERR_INVALID;
     }
+    if (!ps_http_token_valid(token, sizeof(fetcher->token))) {
+        return PS_ERR_INVALID;
+    }
     error = ps_url_parse(url, &fetcher->url);
     if (error != PS_OK) {
         return error;

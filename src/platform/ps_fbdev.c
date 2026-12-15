@@ -187,15 +187,27 @@ bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked) {
 ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, uint8_t bpp,
                                  int32_t rotation) {
     size_t bytes_per_pixel;
+    size_t stride;
     size_t bytes;
     if (fb == NULL || width <= 0 || height <= 0 || (bpp != 16 && bpp != 32) ||
         !rotation_valid(rotation)) {
         return PS_ERR_INVALID;
     }
+    bytes_per_pixel = bpp / 8u;
+    if (bytes_per_pixel < 1u || bytes_per_pixel > 4u ||
+        (size_t)width > SIZE_MAX / bytes_per_pixel) {
+        return PS_ERR_TOO_LARGE;
+    }
+    stride = (size_t)width * bytes_per_pixel;
+    if (stride > (size_t)INT32_MAX || (size_t)height > SIZE_MAX / stride) {
+        return PS_ERR_TOO_LARGE;
+    }
+    bytes = stride * (size_t)height;
+    if (bytes == 0) {
+        return PS_ERR_INVALID;
+    }
     memset(fb, 0, sizeof(*fb));
     fb->fd = -1;
-    bytes_per_pixel = bpp / 8u;
-    bytes = (size_t)width * (size_t)height * bytes_per_pixel;
     fb->mem = calloc(1, bytes);
     if (fb->mem == NULL) {
         return PS_ERR_NOMEM;
@@ -204,7 +216,7 @@ ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, ui
     fb->mem_owned = true;
     fb->phys_w = width;
     fb->phys_h = height;
-    fb->stride = width * (int32_t)bytes_per_pixel;
+    fb->stride = (int32_t)stride;
     fb->bpp = bpp;
     fb->rotation = rotation;
     fb->width = width;

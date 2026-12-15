@@ -1,17 +1,20 @@
 /*
  * Purpose: Queues and flushes masked RFC 6455 client frames without blocking.
  * Ownership: Mutates only the caller's ps_ws socket state and counters.
- * Threading: Non-blocking; one owner drives all writes from one thread.
+ * Threading: Non-blocking sockets with bounded poll deadlines; one owner thread.
  * Lifetime: Fixed in-struct TX buffer; no allocation.
  * Related: net/ps_ws.h, net/ps_ws.c.
  */
 #include "net/ps_ws.h"
 
 #include <errno.h>
+#include <limits.h>
+#include <poll.h>
 #include <string.h>
 #include <sys/socket.h>
 
 #include "core/ps_time.h"
+#include "net/ps_ws_internal.h"
 
 ps_err_t ps_ws_flush(ps_ws *ws) {
     if (ws == NULL) {
@@ -40,11 +43,67 @@ bool ps_ws_tx_pending(const ps_ws *ws) {
     return ws != NULL && ws->tx_pos < ws->tx_len;
 }
 
-static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_t length) {
+static ps_err_t flush_with_timeout(ps_ws *ws, uint32_t timeout_ms) {
+    int64_t deadline = 0;
+    bool bounded = timeout_ms > 0;
+    if (ws == NULL) {
+        return PS_ERR_INVALID;
+    }
+    if (bounded) {
+        int64_t start = ps_now_ms();
+        if (start < 0) {
+            return PS_ERR_IO;
+        }
+        deadline = start + (int64_t)timeout_ms;
+    }
+    for (;;) {
+        ps_err_t error = ps_ws_flush(ws);
+        struct pollfd item;
+        int64_t now;
+        int64_t remaining;
+        int ready;
+        if (error != PS_ERR_INCOMPLETE) {
+            return error;
+        }
+        if (!bounded) {
+            return PS_ERR_INCOMPLETE;
+        }
+        now = ps_now_ms();
+        if (now < 0) {
+            return PS_ERR_IO;
+        }
+        if (now >= deadline) {
+            return PS_ERR_TIMEOUT;
+        }
+        remaining = deadline - now;
+        item.fd = ws->fd;
+        item.events = POLLOUT;
+        item.revents = 0;
+        ready = poll(&item, 1, remaining > INT_MAX ? INT_MAX : (int)remaining);
+        if (ready < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            ws->state = PS_WS_FAILED;
+            return PS_ERR_IO;
+        }
+        if (ready == 0) {
+            return PS_ERR_TIMEOUT;
+        }
+        if ((item.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0 && (item.revents & POLLOUT) == 0) {
+            ws->state = PS_WS_FAILED;
+            return PS_ERR_IO;
+        }
+    }
+}
+
+static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_t length,
+                           uint32_t timeout_ms) {
     uint8_t header[14];
-    uint64_t key;
+    uint8_t mask[4];
     size_t header_length;
     size_t index;
+    ps_err_t error;
     if (!ps_ws_is_open(ws) || (length > 0 && data == NULL) || length > PS_WS_MAX_SEND) {
         return PS_ERR_INVALID;
     }
@@ -54,16 +113,14 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
     if (ps_ws_tx_pending(ws)) {
         return PS_ERR_INCOMPLETE;
     }
-    key = ps_now_ms() >= 0 ? (uint64_t)ps_now_ms() : 0;
-    key ^= ++ws->mask_counter * 0x9E3779B97F4A7C15ull;
-    key ^= key >> 29;
-    if (key == 0) {
-        key = 0xA5A5A5A5u;
+    error = ps_ws_random_bytes(mask, sizeof(mask));
+    if (error != PS_OK) {
+        return error;
     }
-    ws->key[0] = (char)(key & 0xFFu);
-    ws->key[1] = (char)((key >> 8) & 0xFFu);
-    ws->key[2] = (char)((key >> 16) & 0xFFu);
-    ws->key[3] = (char)((key >> 24) & 0xFFu);
+    ws->key[0] = (char)mask[0];
+    ws->key[1] = (char)mask[1];
+    ws->key[2] = (char)mask[2];
+    ws->key[3] = (char)mask[3];
     header[0] = (uint8_t)(0x80u | opcode);
     if (length < 126u) {
         header[1] = (uint8_t)(0x80u | length);
@@ -89,31 +146,28 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
     ws->tx_len = header_length + length;
     ws->tx_pos = 0;
     ws->frames_out++;
-    if (ps_ws_flush(ws) != PS_OK) {
-        return ws->state == PS_WS_FAILED ? PS_ERR_IO : PS_OK;
+    error = flush_with_timeout(ws, timeout_ms);
+    if (error != PS_OK) {
+        return error;
     }
     return PS_OK;
 }
 
 ps_err_t ps_ws_send_text(ps_ws *ws, const char *text, size_t length, uint32_t timeout_ms) {
-    (void)timeout_ms;
-    return send_frame(ws, 0x1u, (const uint8_t *)text, length);
+    return send_frame(ws, 0x1u, (const uint8_t *)text, length, timeout_ms);
 }
 
 ps_err_t ps_ws_send_ping(ps_ws *ws, uint32_t timeout_ms) {
-    (void)timeout_ms;
-    return send_frame(ws, 0x9u, NULL, 0);
+    return send_frame(ws, 0x9u, NULL, 0, timeout_ms);
 }
 
 ps_err_t ps_ws_send_pong(ps_ws *ws, const uint8_t *data, size_t length, uint32_t timeout_ms) {
-    (void)timeout_ms;
-    return send_frame(ws, 0xAu, data, length);
+    return send_frame(ws, 0xAu, data, length, timeout_ms);
 }
 
 ps_err_t ps_ws_send_close(ps_ws *ws, uint16_t code, uint32_t timeout_ms) {
     uint8_t payload[2];
-    (void)timeout_ms;
     payload[0] = (uint8_t)(code >> 8);
     payload[1] = (uint8_t)(code & 0xFFu);
-    return send_frame(ws, 0x8u, payload, sizeof(payload));
+    return send_frame(ws, 0x8u, payload, sizeof(payload), timeout_ms);
 }

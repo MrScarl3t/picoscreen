@@ -243,6 +243,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_autocomplete.c
   src/ui/screens/ps_console_mesh.c
   src/ui/screens/ps_text_keyboard.c
+  src/ui/screens/ps_calibration.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c
   src/ui/screens/ps_system_pages_info.c
@@ -353,6 +354,45 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
+
+  add_executable(test_http_async tests/test_http_async.c tests/ps_test_util.c)
+  target_include_directories(test_http_async PRIVATE tests)
+  target_compile_definitions(test_http_async PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_http_async PRIVATE ps_net Threads::Threads m)
+  add_test(NAME http_async COMMAND test_http_async)
+
+  set(_ps_spools_net_test_extra)
+  if(_ps_tier_id LESS 3)
+    list(APPEND _ps_spools_net_test_extra
+      src/net/ps_spools_net.c
+      src/core/ps_spools.c)
+  endif()
+  add_executable(test_spools_net
+    tests/test_spools_net.c
+    tests/ps_test_util.c
+    ${_ps_spools_net_test_extra})
+  target_include_directories(test_spools_net PRIVATE tests)
+  target_compile_definitions(test_spools_net PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_spools_net PRIVATE ps_net ps_core Threads::Threads m)
+  add_test(NAME spools_net COMMAND test_spools_net)
+
+  set(_ps_updates_net_test_extra)
+  if(_ps_tier_id LESS 4)
+    list(APPEND _ps_updates_net_test_extra
+      src/net/ps_updates_net.c
+      src/core/ps_updates.c)
+  endif()
+  add_executable(test_updates_net
+    tests/test_updates_net.c
+    tests/ps_test_util.c
+    ${_ps_updates_net_test_extra})
+  target_include_directories(test_updates_net PRIVATE tests)
+  target_compile_definitions(test_updates_net PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_updates_net PRIVATE ps_net ps_core Threads::Threads m)
+  add_test(NAME updates_net COMMAND test_updates_net)
 
   add_executable(test_net_wifi tests/test_net_wifi.c tests/ps_test_util.c)
   target_include_directories(test_net_wifi PRIVATE tests src/platform)
