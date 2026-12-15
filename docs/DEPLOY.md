@@ -61,6 +61,24 @@ and stops `grumpyscreen` before starting so PicoScreen owns `/dev/fb0` and
 `grumpyscreen` again for a clean rollback. The GUI process is identified by
 `/var/run/gui.pid`, the same pidfile `gui-switcher` uses.
 
+### Reboot persistence hook (verified on `.145`)
+
+Cosmos boots into runlevel 5 (`/etc/inittab` -> `/etc/init.d/rc 5`). The vendor
+GUI launcher is `/etc/rc5.d/S96gui-switcher`. Add one later symlink in the
+persistent `/etc` overlay so PicoScreen's init script stops the vendor UI and
+takes the framebuffer/touch after it starts:
+
+```sh
+ln -s ../init.d/picoscreen /etc/rc5.d/S97picoscreen
+```
+
+This does not change `config-manager ui screen_ui`; the vendor UI still starts
+first and PicoScreen's `stop_grumpy` handoff cleans it up. It requires the init
+script to be installed at `/etc/init.d/picoscreen`. Verify with
+`ls -l /etc/rc5.d/S9*` and `/etc/init.d/picoscreen status` after a power cycle.
+Note: the symlink was installed on `.145` and service health verified, but an
+actual reboot was not exercised during release validation.
+
 ## gui-switcher coordination
 
 `gui-switcher` starts whichever UI is configured in

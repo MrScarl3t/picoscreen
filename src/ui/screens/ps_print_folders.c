@@ -219,16 +219,17 @@ void ps_print_folder_breadcrumbs(lv_obj_t *parent) {
 
 static void folder_pressed(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e) - 1;
-    char next[PS_UI_PATH_MAX];
+    char next[PS_UI_PATH_MAX + PS_NAME_MAX + 1];
     if (index < 0 || index >= s_folder_count)
         return;
     if (s_current[0] != '\0')
         snprintf(next, sizeof(next), "%s/%s", s_current, s_folders[index].name);
     else
         snprintf(next, sizeof(next), "%s", s_folders[index].name);
-    if (strlen(next) >= sizeof(s_current))
+    size_t next_len = strlen(next);
+    if (next_len >= sizeof(s_current))
         return;
-    snprintf(s_current, sizeof(s_current), "%s", next);
+    memcpy(s_current, next, next_len + 1);
     ps_ui_refresh_screen();
 }
 

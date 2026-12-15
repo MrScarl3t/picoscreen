@@ -237,11 +237,14 @@ Items that **cannot be live-tested on `192.168.178.145`** without additional har
 ---
 
 ## M20 — Final Release Matrix, Reboot Persistence & Merge to `main` (`P1` · `LIVE`)
-- [ ] **M20.1 — Full Gate & 15-Bundle Release Rebuild**
+- [x] **M20.1 — Full Gate & 15-Bundle Release Rebuild**
   - Run `/check` (`clang-format --dry-run --Werror`, Release builds, ASan/UBSan Debug CTest, `scripts/check-ui-refs.py`).
   - Rebuild all 15 static `musl` bundles (`armv7`/`aarch64`/`mipsel` × 5 tiers) and verify `SHA256SUMS` + byte reproducibility.
-- [ ] **M20.2 — Optional Reboot Persistence Hook on `.145`**
+  - Implemented/verified: format clean (src/tests/libs/m3e); Release build + CTest 21/21 PASS; ASan/UBSan Debug build + CTest 21/21 PASS (leak detection on); `test_ui` render PASS; `check-ui-refs.py` 0 failed; fixed GCC `format-truncation` folder-path compose in `ps_print_folders.c`; all 15 static musl bundles rebuilt from final commit, `SHA256SUMS` verified, second packaging run byte-identical (static stripped no `DT_NEEDED`/`INTERP`, ARM/AArch64/MIPS verified).
+- [x] **M20.2 — Optional Reboot Persistence Hook on `.145`**
   - Add clean `/etc/init.d/picoscreen` boot hook (stopping `grumpyscreen` cleanly) if desired so PicoScreen survives power cycles.
-- [ ] **M20.3 — Final Documentation & Local Merge**
+  - Implemented/verified: persistent `/etc/rc5.d/S97picoscreen -> ../init.d/picoscreen` installed after vendor `S96gui-switcher` in `/etc` overlay (init script unchanged hash `e00c3200…b9c4`); current service health verified (PID 22876, 1 thread, fb0 blank 0, grumpyscreen stopped, Moonraker `:80` ready); actual power-cycle not exercised; documented in `docs/DEPLOY.md`.
+- [x] **M20.3 — Final Documentation & Local Merge**
   - Update `docs/BENCHMARKS.md` and `docs/PLAN.md` with final RSS/PSS/adaptive-FPS/0-FPS numbers.
   - Fast-forward/merge `feat/ui-m3-expressive` onto local `main` (do not push until explicitly requested).
+  - Implemented/verified: `docs/BENCHMARKS.md` final M14.5–M19 telemetry + adaptive/0-FPS notes, `docs/PLAN.md` final measured status/resolved decisions, `docs/STATUS.md` M20 row/notes; `feat/ui-m3-expressive` fast-forward merged into local `main`; nothing pushed.

@@ -413,15 +413,35 @@ update, deploy, or rollback.
 Never: contact the printer from tests, CI, or unattended jobs; print tokens/API
 keys; mutate state during a print.
 
+## M20 final measured status
+
+- On `.145` armv7/balanced (532x300, live Moonraker `:80`): final idle awake
+  CPU ~1.2–1.8% (M19 final sample 1.40%, 7 jiffies / 5 s), VmRSS ~2.5 MiB /
+  PSS ~2.5 MiB (M19 2544/2532 kB), 1 thread; M10 0-FPS blanked mode remains
+  ~0.9% or better with `FBIOBLANK` + framebuffer clear; adaptive touch cadence
+  is 16 ms event-mode with 500 ms idle cap and change-gated model updates.
+- `yyjson` is the single JSON parser; LVGL/LVGL partial draw, bounded caches,
+  and tier source stripping are locked by `tier_strip`/`release_pkg` tests.
+- `mipsel`, `aarch64`, `armv7` are all built and verified in the 15-bundle
+  static musl release matrix (no `DT_NEEDED`, no `INTERP`, stripped).
+- 3D mesh/Input Shaper use bounded 9x9 mesh data with table/2D fallback.
+- Authentication secrets stay outside the repository and logs; `.145` uses a
+  local plaintext Moonraker `:80` connection, while optional mbedTLS HTTPS is
+  compile-gated for `pro`/`full` and WSS is rejected rather than downgraded.
+
 ## Open decisions
 
 - `jsmn` versus `yyjson` is selected at M1 from fixed-structure parsing tests,
-  code size, and RSS; only one JSON parser enters a tier artifact.
+  code size, and RSS; only one JSON parser enters a tier artifact. (Resolved:
+  `yyjson`.)
 - Exact LVGL object/cache budgets and optional mbedTLS configuration are
-  finalized from measurements, not guesses.
+  finalized from measurements, not guesses. (Resolved: bounded tier caches,
+  optional `PS_HAVE_MBEDTLS` detection, honest unsupported fallback.)
 - `mipsel` toolchain support remains unclaimed until the cross-build and a
-  device artifact are verified.
+  device artifact are verified. (Resolved: all 15 bundles cross-built; no
+  `mipsel` device qualification claimed.)
 - 3D mesh/Input Shaper rendering budgets are finalized at M4 from measurements,
-  with 2D/table fallback preserved.
+  with 2D/table fallback preserved. (Resolved: bounded mesh points 9x9.)
 - Authentication storage is decided at M3; secrets never enter the repository,
-  snapshots, fixtures, or logs.
+  snapshots, fixtures, or logs. (Resolved: no secret storage in repo; env/token
+  only at runtime.)

@@ -186,6 +186,37 @@ backlight 100. The final shipped artifact after the review-cycle UI fixes is
   `blank=0`, `backlight=100`.
 - Process footprint: 1 thread, VmRSS 2340 kB, PSS 2328 kB, Private_Dirty 1448 kB.
 
+## M14.5–M19 final UX and platform pass (.145), armv7 balanced
+
+Final measured artifact: M19 armv7/balanced static musl binary SHA-256
+`a8e87960eadcb211ab351d78c6253c45fa01f5e954bddc8156e064f3b52fc2e7`, 532x300,
+live Moonraker on `:80`, 100% backlight, original config restored. Signed
+process telemetry over a 5 s idle window:
+
+| Milestone | Idle awake CPU % | Jiffies / 5 s | VmRSS kB | PSS kB | Threads |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| M14.5 (event-mode touch + model fingerprint) | 1.20 | 6 | 1888 | 1876 | 1 |
+| M15 (overlays / hold reset) | 1.60 | 8 | 1944 | 1932 | 1 |
+| M17 (console telemetry / mesh / autocomplete) | 1.40 | 7 | 1980 | 1968 | 1 |
+| M18 (network / evdev / calibration) | 1.40 | 7 | 2424 | 2412 | 1 |
+| M19 (capability-gated integrations) | 1.40 | 7 | 2544 | 2532 | 1 |
+
+- **Adaptive refresh:** touch input uses event-mode LVGL indev with a 16 ms
+  active cadence (`PS_APP_TOUCH_TICK_MS`) and immediate `lv_timer_handler()`
+  after evdev `POLLIN`; idle wakeups are gated by changed-only model/diag
+  fingerprints and the 500 ms idle poll cap. This reduced idle awake CPU from
+  the M10/M11 5–6% range to ~1.2–1.8% while keeping injected taps responsive.
+- **0-FPS sleep:** `ambient_mode: black` blanks the panel via `FBIOBLANK`
+  (`blank=4`, backlight 0, timers paused), clears the framebuffer memory, and
+  a wake tap is swallowed while the screen unblanks/redraws. Re-verified in
+  M15 fix QA (`/tmp/opencode/deploy-m15-fix/`, entire fb0 memory zero while
+  blanked, normal Home after wake). AOD (`ambient_mode: aod`) keeps an opaque
+  black ambient overlay at configured ambient brightness with a 1 s clock
+  update and 60 s anti-burn-in shift.
+- **Memory:** bounded tier tables keep VmRSS in the ~1.9–2.6 MiB range across
+  feature milestones; `full` BSS accounts for the larger thumbnail/spool/
+  history caches in cross artifacts.
+
 ## Notes
 
 - Bench mode uses an in-memory RGB565 framebuffer and the deterministic mock
