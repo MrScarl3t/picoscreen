@@ -3,8 +3,8 @@
 [![C11](https://img.shields.io/badge/C-11-00599C?style=for-the-badge&logo=c&logoColor=white)](https://en.cppreference.com/w/c)
 [![LVGL 9.6](https://img.shields.io/badge/LVGL-9.6-00A0B0?style=for-the-badge)](https://lvgl.io/)
 [![Static musl](https://img.shields.io/badge/static-musl-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
-[![RAM](https://img.shields.io/badge/RAM-~1.1--2.2%20MiB-1565C0?style=for-the-badge)](docs/BENCHMARKS.md)
-[![Idle CPU](https://img.shields.io/badge/idle%20CPU-%3C1%25-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
+[![RAM](https://img.shields.io/badge/RAM-~1.0--2.2%20MiB-1565C0?style=for-the-badge)](docs/BENCHMARKS.md)
+[![Idle CPU](https://img.shields.io/badge/idle%20CPU-%3C1.5%25-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-6A1B9A?style=for-the-badge)](#what-is-picoscreen)
 [![License](https://img.shields.io/badge/license-Source--Available%20(All%20Rights%20Reserved)-B71C1C?style=for-the-badge)](LICENSE)
 
@@ -42,16 +42,18 @@ any v0.0.2 build), check the repository's GitHub Releases page and
 
 | Device | Architecture | Display | Tier | Idle CPU | VmRSS | Threads |
 | --- | --- | --- | --- | ---: | ---: | ---: |
-| Elegoo Centauri Carbon 2 | `armv7l` (`arm-linux-musleabihf`) | 532x300 32bpp | `balanced` | 0.899% (9 ticks / 10.010 s) | 1636 kB (~1.6 MiB) | 1 |
-| Creality K1 Max | `mips` (`mipsel-linux-musleabi`) | 480x800 raw, 800x480 logical (`display_rotate: 90`) | `balanced` | 0.599% (6 ticks / 10.010 s) | 2188 kB (~2.1 MiB) | 1 |
+| Elegoo Centauri Carbon 2 | `armv7l` (`arm-linux-musleabihf`) | 532x300 32bpp | `balanced` | 0.800% (8 ticks / 10.0 s) | 1024-1176 kB soak (868-924 settled) | 1 |
+| Creality K1 Max | `mips` (`mipsel-linux-musleabi`) | 480x800 raw, 800x480 logical (`display_rotate: 90`) | `balanced` | 1.199% (12 ticks / 10.0 s) | 2188 kB (~2.1 MiB) | 1 |
 | Host benchmark (WSL2 x86_64 static musl) | `x86_64-linux-musl` | 800x480 mock | `ultra-eco` to `full` | 0.0-0.1% | 2060-2248 KiB | 1 |
 
-On the Centauri Carbon 2, the v0.0.1 `armv7/balanced` binary is 1,260,748 bytes
-stripped and measured 1636 kB VmRSS (~1.6 MiB) versus a 6800 kB GrumpyScreen
-baseline re-measured on the same panel. On the K1 Max, the v0.0.1
-`mipsel/balanced` binary is 1,695,300 bytes stripped and measured 2188 kB VmRSS
-(~2.1 MiB) with thumbnails enabled; `/dev/fb0` mapping reports 0 kB Rss/Pss in
-smaps on that kernel, and the ARGB32 framebuffer alpha is forced opaque.
+On the Centauri Carbon 2, the v0.0.1 `armv7/balanced` binary is 1,261,788 bytes
+stripped (SHA-256 `e4c00ba9…5256ccd`) and measured 1024-1176 kB VmRSS in a 60 s
+soak (868-924 kB settled, ~1.0 MiB) versus a 6800 kB GrumpyScreen baseline
+re-measured on the same panel. On the K1 Max, the v0.0.1 `mipsel/balanced`
+binary is 1,696,996 bytes stripped (SHA-256 `daa8f535…200c6790`) and measured
+2188 kB VmRSS (~2.1 MiB) with thumbnails enabled; `/dev/fb0` mapping reports
+0 kB Rss/Pss in smaps on that kernel, and the ARGB32 framebuffer alpha is
+forced opaque.
 Physical-screen `dp` scaling renders the 532x300 3.5" panel at 100% and the
 800x480 4.3" logical panel at ~125%. Full measurements, cross-build sizes, and
 reproducibility hashes are in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).

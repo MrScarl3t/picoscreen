@@ -320,34 +320,68 @@ live Moonraker on `:80`/`:7125`, 1 thread each.
 ## Final `dp` Scaling, Device Profiles, Browser & OEM Pass (.145 armv7, .141 mipsel)
 
 Measured on both physical printers after the final `dp` scaling, persistent
-`device.cfg`, cached capability, File Browser Sort, and installer auto-seed
-changes. Balanced static musl binaries: armv7/balanced binary 1,260,748 B,
-SHA-256 `5ac69b5e3d2de63929ff137b9470f7f8b97d5e4af879f6490a7b82fbfa8b6d24`;
-mipsel/balanced binary 1,695,300 B, SHA-256
-`a3e0179d69ad85c4fc0d3a9112c83465210d1c91b254c5ab43dfb5fcc7a0f33b`.
+`device.cfg`, cached capability, File Browser Sort, installer auto-seed,
+bug-hunt cycle 2 fixes, and final reviewer `N/A` badge fix. Balanced static
+musl binaries: armv7/balanced 1,261,788 B SHA-256
+`e4c00ba972dd9850c435485ad2a15e2ddde6f624cc48b9bb29e8ee8215256ccd`
+(tar SHA `07ffb6a72ea92b71a8ba5c7b1030bffba18d572fcd8379b897fce3d52812150b`);
+mipsel/balanced 1,696,996 B SHA-256
+`daa8f53578ffd491e8d29ae3a14eb1ebb3594ba010c9a27317afe90a200c6790`
+(tar SHA `b6917378ad2a8646e36c16da6ff01c24fd81aff95f757fb83ee5c2e3605df94d`).
 Idle CPU is `(utime + stime)` delta over a 10 s window with `CLK_TCK=100`;
 telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
 1 thread each.
 
 | Printer | Resolution / scale | Config / hardware profile | Idle CPU % | Jiffies / window | VmRSS kB | PSS kB | Private_Dirty kB |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `.145` Elegoo Centauri Carbon 2 (armv7l) | 532x300, 3.5", 100% | original config SHA `9b70accd…9289`; `device.cfg` `f086b0fd…179f87` (`centauri-carbon-2`, pwrite) | 0.90 | 9 / 10.010 s | 1636 | 1624 | 460 |
-| `.141` Creality K1 Max (mips) | 480x800 raw / 800x480 logical rotate 90, 4.3", ~125% | original config SHA `9c5cb388…1ca2f` untouched; QA `qa-final.cfg` `654d6a56…7da256a`; `device.cfg` `b18772a1…1bee` (`k1-max`, mmap) | 0.60 | 6 / 10.010 s | 2188 | 2184 | 740 |
+| `.145` Elegoo Centauri Carbon 2 (armv7l) | 532x300, 3.5", 100% | original config SHA `9b70accd…9289`; `device.cfg` `f086b0fd…179f87` (`centauri-carbon-2`, pwrite) | 0.800 | 8 / 10.0 s | 1024–1176 soak (868–924 settled) | 1012–1164 | 356–432 |
+| `.141` Creality K1 Max (mips) | 480x800 raw / 800x480 logical rotate 90, 4.3", ~125% | original config SHA `9c5cb388…1ca2f` preserved; QA `qa-final.cfg` `654d6a56…7da256a`; `device.cfg` `b18772a1…1bee` (`k1-max`, mmap) | 1.199 | 12 / 10.0 s | 2188 | 2184 | 736 |
 
+- `.145` final 60 s soak: VmRSS 1024 -> 1176 kB (settled 924 -> 868 kB),
+  PSS 1012 -> 1164 kB, Private_Dirty 356 -> 432 kB; settled idle CPU 0.800%
+  (60 s avg 0.917%; initial post-restart transient 1.799%); 1 thread, 9 FDs,
+  `fb0/blank=0`, backlight 100/100; original config unchanged and `rc5` hook
+  intact.
+- `.141` final 60 s soak: VmRSS 2188 kB stable start/end, PSS 2184 kB,
+  Private_Dirty 736 kB (<1024); settled idle CPU 1.199% (60 s avg 1.449%;
+  initial post-restart transient 2.198%); 1 thread, 9 FDs, backlight 300/300,
+  no AOD during soak; original config unchanged, no permanent boot hook,
+  GuppyScreen stopped. Live Kalico telemetry: `chamber_temp=21.98°C`,
+  `mcu_temp=30.52°C`, `nozzle_mcu_temp=42.14°C`, `chamber_fan` target 35°C
+  power 0; Home shows Chm 22°, MCU 30°, Toolhead 29°, Bed 24°, Chamber 22°,
+  Host `--`.
 - `dp` scaling uses `[display] screen_diagonal_in` auto-detection
   (`532x300→3.5"`, `800x480→4.3"`, `1024x600→7.0"`) or an explicit value, with
-  a `174.5 PPI` baseline at 532x300/3.5" and clamp `85–130%`; `.141` 800x480 at
-  4.3" (~218 PPI) renders ~125% typography, icons, padding and touch targets.
-- Both printers beat the `<=1.5%` awake idle CPU target and recent RSS history:
-  `.145` 0.899% / 1636 kB (vs 1.499% / 1104 kB in the Phase 1 pass) and `.141`
-  0.599% / 2188 kB (vs 0.599% / 2268 kB). The earlier 1.998% `.141` reading was
+  a `174.5 PPI` baseline at 532x300/3.5"; `ps_layout_physical_metrics` clamps
+  the derived `dp` scale to `85–130%` before `m3e_tokens_set_scale_pct` clamps
+  its token-API input to `85–135%`. `.141` 800x480 at 4.3" (~218 PPI) renders
+  ~125% typography, icons, padding and touch targets.
+- Both printers beat the `<=1.5%` awake idle CPU target and RSS history:
+  `.145` 0.800% / 1024–1176 kB soak (vs 1.499% / 1104 kB Phase 1) and `.141`
+  1.199% / 2188 kB (vs 0.599% / 2268 kB). The earlier 1.998% `.141` reading was
   taken after 52 min idle in the configured AOD overlay rather than awake Home.
+- Bug-hunt cycle 1 found and fixed two real `.141` defects: Software Updates
+  action buttons clipped/wrapped at ~125% scaling (`Update All`/`Update`,
+  fixed via measured scaled widths/heights in `ps_system_updates.c` and
+  `ps_system_updates_rows.c` + 125% geometry regression in `tests/test_ui.c`),
+  and fluidd falsely showed available when installed `v1.38.1` vs remote
+  `1.38.1` (fixed by optional leading `v`/`V` normalization in
+  `ps_updates_net.c` + `test_version_prefix_normalization`). Cycle 2 verified
+  both fixes live on `.141` (all components “Up to date”, single-line buttons,
+  fluidd `v1.38.1` up to date) and recaptured/inspected the full screen set on
+  both printers with 0 new real visual/functional defects; bug-hunt stopped
+  after 2 cycles. The strict reviewer gate then caught one remaining contract
+  defect (unknown file-type badge `?` instead of required `N/A`); fixed in
+  `ps_print_titles.c` + contracts/`test_ui.c`, all gates re-run clean, and
+  candidate3 deployed/verified on both printers with refreshed captures and
+  telemetry. Camera modal stays the known M19.3 honest placeholder
+  (`No live stream configured`, no live stream endpoint configured/exercised).
 - Persistent hardware profiles: `.145` `device.cfg` (`299 B`, 532x300, rotate 0,
   3.5", pwrite, event0, backlight) and `.141` `device.cfg` (`257 B`, 480x800
-  native, rotate 90, 4.3", mmap, event0, backlight_pwm0) survived upgrade and
+  native, rotate 90, 4.3", mmap, event0, backlight_pwm0) survived upgrades and
   reload. A fresh temp-prefix `.141` installer run with no
-  `PICOSCREEN_BOARD_ID`/override seeded `board_id: k1-max` via the new
-  `uname -m` / framebuffer-size fallback chain.
+  `PICOSCREEN_BOARD_ID`/override seeded `board_id: k1-max` via the
+  `uname -m`/framebuffer-size fallback chain.
 - File Browser QA on both: single-row header `Files | Queue & History` +
   single-line `Sort ▾` (no wrap/clipping at 532x300 or 800x480) + `Search`,
   Auto-Fit grid, smart shortened titles (`base miffy box`), `GCODE` overlays
@@ -359,12 +393,24 @@ telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
   (`allow_dev_mode = false`) hid Dev nav and blocked 5-tap About unlock; policy
   removed and original config SHA restored exact, `rc5` hook intact. `.141`
   kept no permanent boot hook and GuppyScreen stayed stopped. Both left running
-  active on Home.
-- Final gates: clang-format dry-run clean; Release eco CTest **24/24 PASS**
-  (470.52 s; `release_pkg` 461.10 s); ASan/UBSan Debug CTest **23/23 PASS**
-  excluding `release_pkg` with leak detection on; `test_ui` render PASS;
-  `check-ui-refs.py` RESULT 0 failed. QA captures and logs under
-  `/tmp/picoscreen-qa/final-dp-20261217/` (`145_home_final.png`,
-  `145_print_files.png`, `145_display_theme_a/b.png`, `145_policy_*.png`,
-  `141_home.png`, `141_print_files.png`, `141_display_theme_a/b.png`,
-  `final-status-*.txt`, `*_awake_metrics.txt`). `.181` was never contacted.
+  active awake Home; print state standby; `.181` never contacted.
+- Final-tree gates (2026-12-17): clang-format dry-run clean; Release eco CTest
+  **24/24 PASS** including `release_pkg` (final-tree gate; script hardening
+  revalidated); ASan/UBSan Debug CTest **23/23 PASS** excluding `release_pkg`
+  with leak detection on; `test_ui` render PASS; `check-ui-refs.py` RESULT 0
+  failed. QA captures and logs under `/tmp/picoscreen-qa/dp-q3-20261217/`
+  (`REPORT.md`, `145_*.png`, `141_*.png`, `deploy-*.log`, `final-*.txt`,
+  `telemetry-*.txt`); policy proof remains under
+  `/tmp/picoscreen-qa/dp-q1-20261217/`. `.181` was never contacted.
+- Badge coverage evidence: `ps_print_titles.c`/`ps_print_badge.c` map unknown
+  extensions to `N/A` alongside `GCODE`, `3MF` and `TXT`; `tests/test_ui.c`
+  asserts label text, error color class and fit. Live QA libraries had only
+  `.gcode` files, so `N/A` was never displayed on device and the headless
+  RGB565 `test_ui` render is the sole visual evidence for that string.
+- Final release matrix: `scripts/package-releases.sh` validates
+  `PS_PKG_BUILD_ROOT` outside the repository and clears each
+  `$BUILD_ROOT/pkg-<isa>-<tier>` before configure/build; all 15 static musl
+  bundles (`armv7`/`aarch64`/`mipsel` × `ultra-eco`/`eco`/`balanced`/`pro`/`full`)
+  were rebuilt twice with fresh independent build/release roots and produced
+  byte-identical `SHA256SUMS`, with `LICENSE`, `THIRD_PARTY_LICENSES.md`,
+  release docs and device profiles in every archive.

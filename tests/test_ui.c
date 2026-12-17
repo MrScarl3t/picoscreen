@@ -3527,6 +3527,46 @@ static void seed_update_component(ps_update_component *component, const char *na
     component->commits_behind = state == PS_UPDATE_AVAILABLE ? 4u : 0u;
 }
 
+static int check_update_button_labels(lv_obj_t *obj, const char *text) {
+    int count = 0;
+    if (!obj)
+        return 0;
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char *label_text = lv_label_get_text(obj);
+        if (label_text && strcmp(label_text, text) == 0) {
+            lv_obj_t *button = lv_obj_get_parent(obj);
+            const lv_font_t *font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+            lv_point_t size = {0, 0};
+            lv_area_t la;
+            lv_area_t ba;
+            PS_CHECK(button != NULL);
+            PS_CHECK(font != NULL);
+            if (button && font) {
+                lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                lv_obj_get_coords(obj, &la);
+                lv_obj_get_coords(button, &ba);
+                int32_t lw = la.x2 - la.x1 + 1;
+                int32_t lh = la.y2 - la.y1 + 1;
+                int32_t bw = ba.x2 - ba.x1 + 1;
+                int32_t bh = ba.y2 - ba.y1 + 1;
+                int32_t line_h = lv_font_get_line_height(font);
+                PS_CHECK(size.x > 0 && size.y > 0);
+                PS_CHECK(lw >= size.x);
+                PS_CHECK(bw >= size.x);
+                PS_CHECK(lh <= line_h + 2);
+                PS_CHECK(lh <= size.y + 2);
+                PS_CHECK(bh >= line_h);
+                PS_CHECK(la.x1 >= ba.x1 && la.x2 <= ba.x2);
+                PS_CHECK(la.y1 >= ba.y1 && la.y2 <= ba.y2);
+            }
+            count++;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        count += check_update_button_labels(lv_obj_get_child(obj, (int32_t)i), text);
+    return count;
+}
+
 static void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_model model;
     lv_obj_t *content;
@@ -3581,6 +3621,16 @@ static void check_m21_system_updates(int32_t w, int32_t h) {
     click_label_button(layer, "Cancel");
     lv_obj_update_layout(layer);
     PS_CHECK(find_label_text(layer, "Update all components?", false) == NULL);
+
+    /* Regression: .141 800x480 at ~125% dp scale keeps update buttons single-line. */
+    m3e_tokens_set_scale_pct(125);
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    PS_CHECK(check_update_button_labels(content, "Update All") == 1);
+    PS_CHECK(check_update_button_labels(content, "Update") == 2);
+    PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
+    m3e_tokens_set_scale_pct(100);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
 }
@@ -3993,7 +4043,7 @@ static void check_print_titles_and_badges(int32_t w, int32_t h) {
     PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_GCODE), "GCODE") == 0);
     PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_3MF), "3MF") == 0);
     PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_TEXT), "TXT") == 0);
-    PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_UNKNOWN), "?") == 0);
+    PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_UNKNOWN), "N/A") == 0);
 
     ps_print_badge_roles(PS_PRINT_FILE_GCODE, &bg, &fg);
     PS_CHECK(bg == M3E_ROLE_PRIMARY_CONTAINER && fg == M3E_ROLE_ON_PRIMARY_CONTAINER);
@@ -4034,7 +4084,7 @@ static void check_print_titles_and_badges(int32_t w, int32_t h) {
     PS_CHECK(count_label_text(content, "GCODE", false) >= 1);
     PS_CHECK(find_label_text(content, "3MF", false) != NULL);
     PS_CHECK(find_label_text(content, "TXT", false) != NULL);
-    PS_CHECK(find_label_text(content, "?", false) != NULL);
+    PS_CHECK(find_label_text(content, "N/A", false) != NULL);
 
     badge = find_label_text(content, "GCODE", false);
     PS_CHECK(badge != NULL);
@@ -4052,7 +4102,7 @@ static void check_print_titles_and_badges(int32_t w, int32_t h) {
     if (badge)
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
                              m3e_color(M3E_ROLE_SURFACE_HIGH)));
-    badge = find_label_text(content, "?", false);
+    badge = find_label_text(content, "N/A", false);
     if (badge)
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
                              m3e_color(M3E_ROLE_ERROR_CONTAINER)));

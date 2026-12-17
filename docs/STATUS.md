@@ -122,15 +122,17 @@ The trivial skip-unchanged guard in `src/ui/screens/ps_home_graph.c` stops flat 
   `board_id`, framebuffer path/native dimensions/rotation/diagonal,
   `present_mode` (`pwrite`/`mmap`), touch evdev path and backlight path, seeded
   from `config/devices/centauri-carbon-2.cfg` or `k1-max.cfg` on fresh installs
-  and updated atomically from detected runtime values. Installer auto-seed now
+  and updated atomically from detected runtime values. Installer auto-seed
   falls back through env override, device-tree model, framebuffer
-  `virtual_size` and `uname -m` so a K1 Max seeds `k1-max` without an override.
-  Cached printer capability flags (`firmware`, `kinematics`, `job_queue`,
-  `spoolman`, `update_manager`, `chamber`, `webcam`, `extruder_mpc`, `bed_mpc`)
-  persist per printer profile in `printers.cfg` for instant capability-gated UI
-  before live Moonraker refresh. `PS_OEM_LOCK_DEV` is wired in CMake (default
-  OFF) and `policy.cfg` `allow_theme_edit`/`lock_settings` checks are enforced
-  in `ps_system_display.c`.
+  `virtual_size` and `uname -m` so a K1 Max seeds `k1-max` without an override
+  (verified on `.141` with a fresh temp prefix: `board_id: k1-max`,
+  `display_rotate: 90`). Cached printer capability flags (`firmware`,
+  `kinematics`, `job_queue`, `spoolman`, `update_manager`, `chamber`, `webcam`,
+  `extruder_mpc`, `bed_mpc`) persist per printer profile in `printers.cfg` for
+  instant capability-gated UI before live Moonraker refresh. `PS_OEM_LOCK_DEV`
+  is wired in CMake (default OFF) and `policy.cfg`
+  `allow_theme_edit`/`lock_settings` checks are enforced in
+  `ps_system_display.c`.
 - **Smart File Browser + badges:** Single-row Print header
   `Files | Queue & History` + single-line `Sort ▾` + `Search` (no wrapping at
   532x300 or 800x480), `Auto-Fit` grid default with `Display & Theme → File
@@ -139,48 +141,103 @@ The trivial skip-unchanged guard in `src/ui/screens/ps_home_graph.c` stops flat 
   overlays (`GCODE`, `3MF`, `TXT`, `N/A`) over transparent 3D parts. Home
   `ALERTS` values (`OK` / `No alerts`) are centered and stacked consistently,
   and Quick Card buttons keep balanced proportions at both scale factors.
+- **Dual-printer bug-hunt (2 cycles + final reviewer badge fix, stopped at 0
+  new REAL defects):** cycle 1
+  on `.145`/`.141` found two real `.141` visual/functional defects: Software
+  Updates action buttons clipped/wrapped at ~125% scale (`Update All`,
+  `Update`), and fluidd was falsely marked update-available when installed
+  `v1.38.1` only differed by a leading `v` from remote `1.38.1`. Fixed with
+  measured scaled button widths/heights in `ps_system_updates.c` /
+  `ps_system_updates_rows.c` plus a 125% geometry regression in `tests/test_ui.c`,
+  and optional leading `v`/`V` normalization in `ps_updates_net.c` plus
+  `test_version_prefix_normalization`. Cycle 2 on fixed candidate2 verified
+  both fixes live (Updates all “Up to date”, single-line buttons, fluidd
+  `v1.38.1` up to date), captured and inspected the full Home/Print/File
+  Action/Spools/Console/Display & Theme/Updates/policy sets on both printers,
+  and found no new real visual or functional defects. The strict reviewer gate
+  then caught one remaining contract defect: unknown file-type badge rendered
+  `?` instead of the required `N/A`; fixed in `ps_print_titles.c` +
+  contracts/`test_ui.c`, re-ran all gates, and deployed candidate3 to both
+  printers for final captures/telemetry. Camera modal remains the known M19.3
+  honest placeholder (`No live stream configured`, no live stream endpoint
+  configured/exercised; local `/webcam/?action=snapshot` returned 404) and is
+  documented as an untestable/unimplemented live-stream limitation, not a new
+  defect.
 - **All gates PASS after final fixes:** clang-format dry-run clean; Release eco
-  CTest **24/24 PASS** (470.52 s; `release_pkg` 461.10 s); ASan/UBSan Debug
+  CTest **24/24 PASS** including `release_pkg` (2026-12-17 final-tree gate);
+  ASan/UBSan Debug
   CTest **23/23 PASS** excluding `release_pkg` with leak detection
   (`ASAN_OPTIONS=detect_leaks=1`, `UBSAN_OPTIONS=print_stacktrace=1`);
   `test_ui` render PASS at 532x300 and 800x480; `scripts/check-ui-refs.py`
   `RESULT: 0 failed` (including no raw styles, no hex literals, 300-line cap,
-  no tofu glyphs).
-- **Dual-printer QA (awake Home, 10 s window, `CLK_TCK=100`):**
-  - `.145` (armv7/balanced, 532x300, 3.5"): binary SHA
-    `5ac69b5e3d2de63929ff137b9470f7f8b97d5e4af879f6490a7b82fbfa8b6d24`
-    (1,260,748 B), original config SHA
+  no tofu glyphs). Reconnect/backoff coverage passed incl `test_ws`,
+  `test_ws_backoff`, and `ctest -R 'updates_net|ws_backoff|moonraker' -> 3/3`.
+- **Dual-printer final QA (candidate3, awake Home, 10 s window, `CLK_TCK=100`):**
+  - `.145` (armv7/balanced, 532x300, 3.5"): binary 1,261,788 B SHA
+    `e4c00ba972dd9850c435485ad2a15e2ddde6f624cc48b9bb29e8ee8215256ccd`,
+    tar SHA `07ffb6a72ea92b71a8ba5c7b1030bffba18d572fcd8379b897fce3d52812150b`;
+    original config SHA
     `9b70accd443c0de33536aaa5248166e2c780c4492428a8aa879b0423e6fe9289`
-    unchanged, `device.cfg` SHA `f086b0fd...b596179f87` (centauri-carbon-2,
-    532x300, rotate 0, 3.5", pwrite), layout SHA `5ed7f7c9...d8b9c8`.
-    Telemetry PID 9730: **0.899% CPU** (9 ticks / 10.010 s), **VmRSS 1636 kB**,
-    PSS 1624 kB, Private_Dirty 460 kB, 1 thread; `fb0/blank=0`, backlight 100,
+    preserved, `device.cfg` SHA `f086b0fd...b596179f87`
+    (centauri-carbon-2, 532x300, rotate 0, 3.5", pwrite), layout SHA
+    `5ed7f7c9...d8b9c8`. Final PID 20203: 60 s soak VmRSS **1024 -> 1176 kB**
+    (settled 924 -> 868 kB), PSS 1012 -> 1164 kB, Private_Dirty 356 -> 432 kB;
+    settled idle CPU **0.800%** (10 s; 60 s avg 0.917%; post-restart transient
+    1.799%); 1 thread, 9 FDs; `fb0/blank=0`, backlight 100/100;
     `/etc/rc5.d/S97picoscreen` intact. Temporary `policy.cfg`
-    (`allow_dev_mode = false`) hid Dev nav and blocked 5-tap About unlock; then
-    removed and config restored exact.
+    (`allow_dev_mode = false`) hid Dev nav and blocked 5-tap About unlock
+    (cycle 1 proof); then removed and original config restored exact, policy
+    absent.
   - `.141` (mipsel/balanced, 480x800 raw / 800x480 logical rotate 90, 4.3"):
-    binary SHA `a3e0179d69ad85c4fc0d3a9112c83465210d1c91b254c5ab43dfb5fcc7a0f33b`
-    (1,695,300 B), original config SHA
+    binary 1,696,996 B SHA
+    `daa8f53578ffd491e8d29ae3a14eb1ebb3594ba010c9a27317afe90a200c6790`,
+    tar SHA `b6917378ad2a8646e36c16da6ff01c24fd81aff95f757fb83ee5c2e3605df94d`;
+    original config SHA
     `9c5cb388d6234340fa7ec0b21e830246db2db83c03ad04f80379c8230fa45362`
-    unchanged, `qa-final.cfg` SHA `654d6a56...7da256a`, `device.cfg` SHA
+    preserved, `qa-final.cfg` SHA `654d6a56...7da256a`, `device.cfg` SHA
     `b18772a15b9d057245e16abb7e5cf67ed54716be4bad425236482daf096b1bee`
     (k1-max, 480x800 native, rotate 90, 4.3", mmap), layout SHA
-    `5ed7f7c9...d8b9c8`. Telemetry PID 3462: **0.599% CPU** (6 ticks /
-    10.010 s), **VmRSS 2188 kB**, PSS 2184 kB, Private_Dirty 740 kB, 1 thread;
-    backlight 300, no permanent `/etc/init.d` or `/etc/rc5.d` hook, GuppyScreen
-    stopped. Fresh temp-prefix installer test without env override seeded
-    `board_id: k1-max`.
-  - Both printers left with PicoScreen running awake on Home. Captures under
-    `/tmp/picoscreen-qa/final-dp-20261217/`: `145_home_final.png`,
-    `145_print_files.png`, `145_display_theme_a.png`, `145_display_theme_b.png`,
-    `145_policy_home.png`, `145_policy_about_5tap.png`, `141_home.png`,
-    `141_print_files.png`, `141_display_theme_a.png`,
-    `141_display_theme_b.png`, plus `final-status-145.txt` / `-141.txt` and
-    `145_awake_metrics.txt` / `141_awake_metrics.txt`. All inspected: `Sort ▾`
-    single-line, Auto-Fit grids, smart titles, GCODE badges, no Root bar,
-    centered ALERTS `OK`/`No alerts`, balanced Quick Card, and both Screen Size
-    + File Browser Layout rows visible.
-  - `.181` was never contacted; no heaters, motion, E-STOP, firmware restart, or
-    host reboot were triggered. Public identity is `MrScarl3t` only; tracked
-    files contain no private legal name, AI/tool names, temporary agent-output
-    paths, printer API keys, tokens, or private keys.
+    `5ed7f7c9...d8b9c8`. Final PID 14800: 60 s soak VmRSS **2188 kB stable**,
+    PSS 2184 kB, Private_Dirty **736 kB** (<1024); settled idle CPU **1.199%**
+    (10 s; 60 s avg 1.449%; post-restart transient 2.198%); 1 thread, 9 FDs;
+    backlight 300/300, no AOD during soak; no permanent `/etc/init.d` or
+    `/etc/rc5.d` hook, GuppyScreen stopped. Live Kalico chamber/MCU data:
+    `chamber_temp=21.98°C`, `mcu_temp=30.52°C`, `nozzle_mcu_temp=42.14°C`,
+    `chamber_fan` target 35°C power 0; Home shows Chm 22°, MCU 30°, Toolhead
+    29°, Bed 24°, Chamber 22°, Host `--`; camera modal opens
+    controls/capture/timelapse with honest no-live-stream text and reset frames.
+  - Both printers left with PicoScreen running active awake Home; print state
+    standby; no heaters, motion, E-STOP, or host reboot triggered. `.181` was
+    never contacted. Final captures under
+    `/tmp/picoscreen-qa/dp-q3-20261217/`: `145_home_dark.png`,
+    `145_home_light.png`, `145_home_final_awake.png`, `145_print_autofit.png`,
+    `145_file_action_popup.png`, `145_spools.png`,
+    `145_console_{terminal,tune,calibrate,macros}.png`, `145_system.png`,
+    `145_display_theme_{top,layout,light}.png`, `145_updates.png`;
+    `141_home_dark.png`, `141_home_light.png`, `141_home_final_awake.png`,
+    `141_print_autofit.png`, `141_file_action_popup.png`, `141_spools.png`,
+    `141_console_{terminal,tune,calibrate,macros}.png`, `141_system.png`,
+    `141_display_theme_{layout,light}.png`, `141_updates.png`,
+    `141_camera.png`, plus `REPORT.md`, deployment/restart logs, and
+    telemetry/final status files. Policy proof remains under
+    `/tmp/picoscreen-qa/dp-q1-20261217/`. All inspected clean: single-row
+    sort/search header, Auto-Fit grids, smart shortened names, transparent 3D
+    parts/badges, hidden Root bar, centered ALERTS, no button wrap/clip, and
+    both Screen Size + File Browser Layout rows visible.
+- **Final release packaging gate:** `scripts/package-releases.sh` validates
+  `PS_PKG_BUILD_ROOT` stays outside the repository and clears each
+  `$BUILD_ROOT/pkg-<isa>-<tier>` directory before configure/build so stale
+  objects can never enter a bundle. All 15 static musl bundles
+  (`armv7`/`aarch64`/`mipsel` × `ultra-eco`/`eco`/`balanced`/`pro`/`full`)
+  were rebuilt twice with fresh independent build/release roots and produced
+  byte-identical `SHA256SUMS`, with `LICENSE`, `THIRD_PARTY_LICENSES.md`,
+  release docs and device profiles in every archive.
+- File-type badge evidence: `ps_print_titles.c`/`ps_print_badge.c` map unknown
+  extensions to the `N/A` badge alongside `GCODE`, `3MF` and `TXT`
+  (`tests/test_ui.c` asserts the `N/A` label, error-container color class and
+  label fit). Live QA libraries exposed only `.gcode` files, so no
+  unknown-extension badge appeared on device; the headless RGB565 `test_ui`
+  render is the sole visual evidence for the `N/A` string.
+- Public identity is `MrScarl3t` only; tracked files contain no private legal
+  name, AI/tool names, temporary agent-output paths, printer API keys, tokens,
+  credentials, or private keys.

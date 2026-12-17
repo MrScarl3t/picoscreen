@@ -25,12 +25,28 @@ static void heading(lv_obj_t *body, const char *text) {
     ps_ui_text_font(label, &lv_font_montserrat_12);
 }
 
-static lv_obj_t *action_button(lv_obj_t *parent, const char *label, int32_t width, lv_event_cb_t cb,
-                               void *data, m3e_button_variant_t variant) {
+static int32_t dense_button_width(lv_obj_t *button, const char *label, int32_t min_width) {
+    int32_t width = m3e_scale_px(min_width);
+    lv_obj_t *text = lv_obj_get_child(button, 0);
+    if (text && label) {
+        const lv_font_t *font = lv_obj_get_style_text_font(text, LV_PART_MAIN);
+        lv_point_t size = {0, 0};
+        if (font) {
+            lv_text_get_size(&size, label, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            int32_t needed = size.x + 2 * 8 + 2; /* ps_ui_dense pad + rounding slack */
+            if (needed > width)
+                width = needed;
+        }
+    }
+    return width;
+}
+
+static lv_obj_t *action_button(lv_obj_t *parent, const char *label, int32_t min_width,
+                               lv_event_cb_t cb, void *data, m3e_button_variant_t variant) {
     lv_obj_t *button = m3e_button_create(parent, label, variant);
-    lv_obj_set_size(button, width, 34);
     ps_ui_dense(button);
     ps_ui_button_fit(button);
+    lv_obj_set_size(button, dense_button_width(button, label, min_width), m3e_scale_px(34));
     lv_obj_set_ext_click_area(button, 8);
     if (cb) {
         lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);

@@ -47,6 +47,10 @@ static bool bool_value(yyjson_val *object, const char *key, bool fallback) {
     return yyjson_is_bool(value) ? yyjson_get_bool(value) : fallback;
 }
 
+static const char *normalized_version(const char *version) {
+    return (version[0] == 'v' || version[0] == 'V') ? version + 1 : version;
+}
+
 static ps_update_state derive_state(const ps_update_component *component, bool invalid,
                                     bool dirty) {
     if (invalid) {
@@ -58,7 +62,8 @@ static ps_update_state derive_state(const ps_update_component *component, bool i
     if (component->commits_behind > 0) {
         return PS_UPDATE_AVAILABLE;
     }
-    if (component->remote[0] != '\0' && strcmp(component->current, component->remote) != 0) {
+    if (component->remote[0] != '\0' && strcmp(normalized_version(component->current),
+                                               normalized_version(component->remote)) != 0) {
         return PS_UPDATE_AVAILABLE;
     }
     return PS_UPDATE_UP_TO_DATE;

@@ -23,8 +23,29 @@ static lv_obj_t *list_row(lv_obj_t *parent) {
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, m3e_space(1), 0, m3e_space(1));
-    ps_ui_min_height(row, 40);
+    ps_ui_min_height(row, m3e_scale_px(40));
     return row;
+}
+
+static lv_obj_t *row_update_button(lv_obj_t *row, const char *label) {
+    lv_obj_t *button = m3e_button_create(row, label, M3E_BUTTON_TONAL);
+    lv_obj_t *text = lv_obj_get_child(button, 0);
+    int32_t width = m3e_scale_px(76);
+    ps_ui_dense(button);
+    ps_ui_button_fit(button);
+    if (text) {
+        const lv_font_t *font = lv_obj_get_style_text_font(text, LV_PART_MAIN);
+        lv_point_t size = {0, 0};
+        if (font) {
+            lv_text_get_size(&size, label, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            int32_t needed = size.x + 2 * 8 + 2; /* ps_ui_dense pad + rounding slack */
+            if (needed > width)
+                width = needed;
+        }
+    }
+    lv_obj_set_size(button, width, m3e_scale_px(34));
+    lv_obj_set_ext_click_area(button, 8);
+    return button;
 }
 
 static lv_obj_t *row_info(lv_obj_t *row, const char *name, const char *detail) {
@@ -71,11 +92,7 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
     }
     lv_obj_t *row = list_row(parent);
     (void)row_info(row, component->name, version);
-    lv_obj_t *button = m3e_button_create(row, "Update", M3E_BUTTON_TONAL);
-    lv_obj_set_size(button, 76, 34);
-    ps_ui_dense(button);
-    ps_ui_button_fit(button);
-    lv_obj_set_ext_click_area(button, 8);
+    lv_obj_t *button = row_update_button(row, "Update");
     lv_obj_add_event_cb(button, update_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)index);
 }
 

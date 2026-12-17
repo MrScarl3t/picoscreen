@@ -163,6 +163,44 @@ static void test_parse_mixed_status(void) {
     PS_CHECK(ps_parse_update_status(NULL, 0, &updates) == PS_ERR_INVALID);
 }
 
+static void test_version_prefix_normalization(void) {
+    static char json[] =
+        "{\"result\":{\"version_info\":{"
+        "\"fluidd\":{\"version\":\"v1.38.1\",\"remote_version\":\"1.38.1\"},"
+        "\"mixed_case\":{\"version\":\"v1\",\"remote_version\":\"V1\"},"
+        "\"remote_prefixed\":{\"version\":\"1.2.3\",\"remote_version\":\"v1.2.3\"},"
+        "\"both_prefixed\":{\"version\":\"v1.0\",\"remote_version\":\"V1.0\"},"
+        "\"different\":{\"version\":\"v1.2.3\",\"remote_version\":\"1.2.4\"},"
+        "\"behind\":{\"version\":\"v1\",\"remote_version\":\"1\",\"commits_behind\":2},"
+        "\"dirty\":{\"version\":\"v1\",\"remote_version\":\"1\",\"dirty\":true},"
+        "\"no_remote\":{\"version\":\"v1\"}"
+        "}}}";
+    ps_update_status updates;
+    const ps_update_component *component;
+    PS_CHECK(ps_parse_update_status(json, strlen(json), &updates) == PS_OK);
+    PS_CHECK(updates.count == 8);
+    component = find_component(&updates, "fluidd");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    PS_CHECK(component != NULL && strcmp(component->current, "v1.38.1") == 0);
+    PS_CHECK(component != NULL && strcmp(component->remote, "1.38.1") == 0);
+    component = find_component(&updates, "mixed_case");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    component = find_component(&updates, "remote_prefixed");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    component = find_component(&updates, "both_prefixed");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    component = find_component(&updates, "different");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    component = find_component(&updates, "behind");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    component = find_component(&updates, "dirty");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_DIRTY);
+    component = find_component(&updates, "no_remote");
+    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    /* Pending counts every non-up-to-date component: available + behind + dirty. */
+    PS_CHECK(ps_updates_pending(&updates) == 3);
+}
+
 static void test_refresh_request_flag(void) {
     PS_CHECK(!ps_updates_take_refresh_request());
     ps_updates_request_refresh();
@@ -248,6 +286,7 @@ int main(void) {
     test_configure_token_validation();
     test_parse_component_states();
     test_parse_mixed_status();
+    test_version_prefix_normalization();
     test_refresh_request_flag();
     test_parse_power_devices();
     test_fetch_loopback();

@@ -230,6 +230,6 @@ const char *ps_print_file_type_label(ps_print_file_type type) {
     case PS_PRINT_FILE_TEXT:
         return "TXT";
     default:
-        return "?";
+        return "N/A";
     }
 }

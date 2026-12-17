@@ -48,6 +48,39 @@ case $ROOT/ in
     ;;
 esac
 
+if [[ -z $BUILD_ROOT ]]; then
+    echo "package-releases: PS_PKG_BUILD_ROOT must not be empty" >&2
+    exit 1
+fi
+if [[ $BUILD_ROOT != /* ]]; then
+    BUILD_ROOT=$PWD/$BUILD_ROOT
+fi
+while [[ $BUILD_ROOT == */ && $BUILD_ROOT != / ]]; do
+    BUILD_ROOT=${BUILD_ROOT%/}
+done
+if [[ $BUILD_ROOT == / ]]; then
+    echo "package-releases: PS_PKG_BUILD_ROOT must not be /" >&2
+    exit 1
+fi
+case $BUILD_ROOT/ in
+"$ROOT"/*)
+    echo "package-releases: PS_PKG_BUILD_ROOT must stay outside the repository" >&2
+    exit 1
+    ;;
+esac
+mkdir -p -- "$BUILD_ROOT"
+BUILD_ROOT=$(cd -- "$BUILD_ROOT" && pwd -P)
+if [[ $BUILD_ROOT == / ]]; then
+    echo "package-releases: PS_PKG_BUILD_ROOT must not be /" >&2
+    exit 1
+fi
+case $BUILD_ROOT/ in
+"$ROOT"/*)
+    echo "package-releases: PS_PKG_BUILD_ROOT must stay outside the repository" >&2
+    exit 1
+    ;;
+esac
+
 if [[ -n ${SOURCE_DATE_EPOCH:-} ]]; then
     EPOCH=$SOURCE_DATE_EPOCH
 else
@@ -124,7 +157,16 @@ verify_binary() {
 build_one() {
     local isa=$1 tier=$2 build_dir bin toolchain
     toolchain=$(toolchain_for "$isa")
+    case $tier in
+    '' | . | .. | *[!A-Za-z0-9._-]*) fail "invalid tier: $tier" ;;
+    esac
     build_dir=$BUILD_ROOT/pkg-$isa-$tier
+    case $build_dir in
+    "$BUILD_ROOT"/pkg-*) ;;
+    *) fail "unsafe build directory: $build_dir" ;;
+    esac
+    rm -rf -- "$build_dir"
+    mkdir -p -- "$build_dir"
     bin=$build_dir/picoscreen
     cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$tier" \
         -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release \
@@ -186,7 +228,7 @@ EOF
     printf '%s\n' "$archive"
 }
 
-mkdir -p "$RELEASE_ROOT" "$BUILD_ROOT"
+mkdir -p -- "$RELEASE_ROOT" "$BUILD_ROOT"
 total=$((${#isa_list[@]} * ${#tier_list[@]}))
 index=0
 archives=()

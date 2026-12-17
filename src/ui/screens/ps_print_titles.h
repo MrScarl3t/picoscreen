@@ -25,7 +25,7 @@ void ps_print_smart_title(const char *filename, char *out, size_t cap);
 /* Classifies by file extension (case-insensitive): GCODE/3MF/text/unknown. */
 ps_print_file_type ps_print_file_type_of(const char *filename);
 
-/* Compact badge label: "GCODE", "3MF", "TXT", or "?" for unknown/binary. */
+/* Compact badge label: "GCODE", "3MF", "TXT", or "N/A" for unknown/binary. */
 const char *ps_print_file_type_label(ps_print_file_type type);
 
 #endif /* PS_PRINT_TITLES_H */
