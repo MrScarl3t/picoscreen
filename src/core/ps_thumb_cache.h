@@ -1,8 +1,9 @@
 /*
  * Purpose: Declares the bounded tier-gated RGB565A8 thumbnail LRU cache.
  * Ownership: Caller owns cache storage; views point into cache-owned slots.
- * Threading: Single-owner; init/get/put must not race on one cache.
- * Lifetime: Views remain valid until the slot is evicted or cache cleared.
+ * Threading: Single-owner; init/get/put/retain/release must not race.
+ * Lifetime: Views stay valid until evicted or cleared; retain pins a slot
+ *            against eviction and clear resets all pins to zero.
  * Related: core/ps_png_decode.h, core/ps_files.h, ui/ps_ui_util.c.
  */
 #ifndef PS_THUMB_CACHE_H
@@ -24,10 +25,10 @@
 #define PS_THUMB_BUDGET_BYTES 0u
 #elif PS_TIER_ID == 2
 #define PS_THUMB_SLOTS 12u
-#define PS_THUMB_BUDGET_BYTES (256u * 1024u)
+#define PS_THUMB_BUDGET_BYTES (200u * 1024u)
 #elif PS_TIER_ID == 3
-#define PS_THUMB_SLOTS 13u
-#define PS_THUMB_BUDGET_BYTES (512u * 1024u)
+#define PS_THUMB_SLOTS 12u
+#define PS_THUMB_BUDGET_BYTES (240u * 1024u)
 #elif PS_TIER_ID == 4
 #define PS_THUMB_SLOTS 31u
 #define PS_THUMB_BUDGET_BYTES (1024u * 1024u)
@@ -54,18 +55,22 @@ _Static_assert(sizeof(ps_thumb_pixels) == PS_THUMB_TILE_BYTES,
 
 typedef struct ps_thumb_slot {
     char key[PS_THUMB_KEY_MAX];
-    ps_thumb_pixels pixels;
     uint64_t age;
+    uint16_t pins;
     bool used;
 } ps_thumb_slot;
 #endif
 
+/*
+ * Decode scratch is allocated transiently per PNG decode and released
+ * immediately, so it is not resident in the cache struct.
+ */
 typedef struct ps_thumb_cache {
     uint64_t clock;
     uint16_t used_slots;
 #if PS_THUMB_SLOTS > 0
     ps_thumb_slot slots[PS_THUMB_SLOTS];
-    ps_png_scratch scratch;
+    ps_thumb_pixels pixels[PS_THUMB_SLOTS];
 #endif
 } ps_thumb_cache;
 
@@ -81,6 +86,10 @@ size_t ps_thumb_cache_used_bytes(const ps_thumb_cache *cache);
 ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const uint8_t *png,
                                 size_t length);
 bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *view);
+/* Non-pinning lookup plus pin increment and LRU age touch. */
+bool ps_thumb_cache_retain(ps_thumb_cache *cache, const char *key, ps_thumb_view *view);
+/* Decrement pin count for the slot matching view->data; safe no-op otherwise. */
+void ps_thumb_cache_release(ps_thumb_cache *cache, const ps_thumb_view *view);
 void ps_thumb_cache_clear(ps_thumb_cache *cache);
 ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,
                                   uint8_t *pixels, uint16_t width, uint16_t height);

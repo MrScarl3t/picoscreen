@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -70,6 +71,8 @@ static int macro_count(const ps_ui_model *model, bool internal) {
 
 static void macro_run(lv_event_t *e) {
     const char *name = lv_event_get_user_data(e);
+    if (!ps_policy_allow_terminal())
+        return;
     if (name && name[0])
         (void)ps_ui_intent_submit(ps_intent_gcode(name));
 }

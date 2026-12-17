@@ -9,6 +9,7 @@
 
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "core/ps_intent.h"
 
 #include "m3e/m3e_button.h"
@@ -45,29 +46,32 @@ int32_t ps_shell_screen_count(void) {
     return PS_SCREEN_COUNT;
 }
 
-/* Dev nav entry is hidden until Developer Mode is enabled. Child index i maps
- * to k_items[i] because m3e_nav creates one direct button child per item. */
-static void apply_dev_visibility(lv_obj_t *nav) {
+/* Runtime policy hides Dev until unlocked and hides Console when terminal is
+ * disabled. Child index i maps to k_items[i] because m3e_nav creates one
+ * direct button child per item. */
+static void apply_policy_visibility(lv_obj_t *nav) {
     if (!nav)
         return;
     const ps_ui_model *model = ps_ui_model_get();
-    bool visible = model && model->dev_mode;
+    bool dev_visible = model && model->dev_mode && ps_policy_allow_dev_mode();
+    bool console_visible = ps_policy_allow_terminal();
     uint32_t count = lv_obj_get_child_count(nav);
     if (count > PS_SCREEN_COUNT)
         count = PS_SCREEN_COUNT;
     for (uint32_t i = 0; i < count; i++) {
-        if (strcmp(k_items[i].label, "Dev") != 0)
-            continue;
-        m3e_nav_set_item_fg_role(nav, i, M3E_ROLE_WARNING);
-        lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !visible);
-        break;
+        if (strcmp(k_items[i].label, "Dev") == 0) {
+            m3e_nav_set_item_fg_role(nav, i, M3E_ROLE_WARNING);
+            lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !dev_visible);
+        } else if (strcmp(k_items[i].label, "Console") == 0) {
+            lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !console_visible);
+        }
     }
 }
 
 static void paint_nav(lv_obj_t *nav) {
     if (!nav)
         return;
-    apply_dev_visibility(nav);
+    apply_policy_visibility(nav);
     if (s_tiny) {
         ps_ui_pad(nav, 4, 2, 0);
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
@@ -283,7 +287,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         m3e_nav_set_layout(s_nav, M3E_NAV_BAR);
         lv_obj_set_flex_grow(s_nav, 1);
         m3e_nav_set_change_cb(s_nav, nav_changed);
-        apply_dev_visibility(s_nav);
+        apply_policy_visibility(s_nav);
         s_estop = build_estop(bottom_row, false, false);
     }
 }

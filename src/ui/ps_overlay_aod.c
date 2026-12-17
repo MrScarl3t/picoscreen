@@ -55,7 +55,7 @@ static lv_obj_t *make_label(lv_obj_t *parent, m3e_text_role_t role, const lv_fon
                             lv_opa_t opa) {
     lv_obj_t *label = m3e_label_create(parent, "", role, M3E_ROLE_ON_ERROR);
     if (font)
-        lv_obj_set_style_text_font(label, font, 0);
+        ps_ui_text_font(label, font);
     lv_obj_set_style_text_opa(label, opa, 0);
     return label;
 }
@@ -75,8 +75,8 @@ static void update_clock(void) {
 static void apply_shift(void) {
     if (!s_content)
         return;
-    lv_obj_set_style_translate_x(s_content, k_shift[s_shift_index][0], 0);
-    lv_obj_set_style_translate_y(s_content, k_shift[s_shift_index][1], 0);
+    lv_obj_set_style_translate_x(s_content, m3e_scale_px(k_shift[s_shift_index][0]), 0);
+    lv_obj_set_style_translate_y(s_content, m3e_scale_px(k_shift[s_shift_index][1]), 0);
 }
 
 static void format_eta(uint32_t seconds, char *out, size_t cap) {

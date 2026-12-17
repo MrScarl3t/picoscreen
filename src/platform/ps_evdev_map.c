@@ -83,29 +83,21 @@ static bool read_bounds(int fd, int32_t axis, int32_t *minimum, int32_t *maximum
     return true;
 }
 
-ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
-    char discovered[PS_EVDEV_PATH_MAX];
+static ps_err_t open_touch_node(ps_evdev *dev, const char *path, bool *was_open) {
     ps_touch_cal cal;
     bool has_mt = false;
     bool bounds_ok;
     int fd;
-    if (dev == NULL || (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270)) {
-        return PS_ERR_INVALID;
-    }
-    memset(dev, 0, sizeof(*dev));
-    dev->fd = -1;
-    dev->rotation = rotation;
-    if (path == NULL || path[0] == '\0') {
-        path = ps_evdev_discover(discovered, sizeof(discovered));
-        if (path == NULL) {
-            return PS_ERR_IO;
-        }
-    }
+    *was_open = false;
     fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
+        int saved_errno = errno;
+        fprintf(stderr, "picoscreen: touch open %s failed: %s\n", path, strerror(saved_errno));
         return PS_ERR_IO;
     }
+    *was_open = true;
     if (!touch_capable(fd, &has_mt)) {
+        fprintf(stderr, "picoscreen: touch %s is not touch-capable\n", path);
         close(fd);
         return PS_ERR_UNSUPPORTED;
     }
@@ -119,15 +111,50 @@ ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
     }
     if (!bounds_ok) {
         close(fd);
-        memset(dev, 0, sizeof(*dev));
-        dev->fd = -1;
-        dev->rotation = rotation;
         return PS_ERR_IO;
     }
     dev->fd = fd;
     dev->has_mt = has_mt;
+    dev->hw_cal = cal;
+    dev->hw_cal_valid = true;
     dev->cal = cal;
     return PS_OK;
+}
+
+ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation) {
+    char discovered[PS_EVDEV_PATH_MAX];
+    ps_err_t result;
+    bool was_open = false;
+    bool explicit_path;
+    if (dev == NULL || (rotation != 0 && rotation != 90 && rotation != 180 && rotation != 270)) {
+        return PS_ERR_INVALID;
+    }
+    memset(dev, 0, sizeof(*dev));
+    dev->fd = -1;
+    dev->rotation = rotation;
+    explicit_path = path != NULL && path[0] != '\0';
+    if (!explicit_path) {
+        path = ps_evdev_discover(discovered, sizeof(discovered));
+        if (path == NULL) {
+            return PS_ERR_IO;
+        }
+        return open_touch_node(dev, path, &was_open);
+    }
+    result = open_touch_node(dev, path, &was_open);
+    if (result == PS_OK) {
+        return PS_OK;
+    }
+    if (result == PS_ERR_UNSUPPORTED || (result == PS_ERR_IO && !was_open)) {
+        const char *found = ps_evdev_discover(discovered, sizeof(discovered));
+        if (found != NULL && strcmp(discovered, path) != 0) {
+            ps_err_t retry = open_touch_node(dev, discovered, &was_open);
+            if (retry == PS_OK) {
+                return PS_OK;
+            }
+            return retry;
+        }
+    }
+    return result;
 }
 
 static int32_t scale_axis(int32_t raw, int32_t minimum, int32_t maximum, int32_t extent) {
@@ -231,7 +258,7 @@ ps_err_t ps_evdev_set_calibration(ps_evdev *dev, const ps_touch_cal *cal) {
         return PS_ERR_INVALID;
     }
     if (cal == NULL || (cal->min_x == 0 && cal->max_x == 0 && cal->min_y == 0 && cal->max_y == 0)) {
-        memset(&dev->cal, 0, sizeof(dev->cal));
+        dev->cal = dev->hw_cal;
         recompute_current(dev);
         return PS_OK;
     }

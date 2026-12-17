@@ -11,12 +11,67 @@
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
+#include "config/ps_policy.h"
+
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modal_reset.h"
 
 /* Informational subpages that live in ps_system_pages_info.c. */
 void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
+
+/* Caption heading used above grouped settings rows. */
+static inline lv_obj_t *ps_sys_heading(lv_obj_t *parent, const char *text) {
+    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_text_font(label, &lv_font_montserrat_12);
+    return label;
+}
+
+/* Applies OEM lock state to a widget tree and records that a lock was shown. */
+static inline bool ps_sys_policy_gate(lv_obj_t *obj, bool allowed, bool *locked) {
+    if (allowed)
+        return true;
+    if (locked)
+        *locked = true;
+    if (obj) {
+        lv_obj_add_state(obj, LV_STATE_DISABLED);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+            lv_obj_add_state(lv_obj_get_child(obj, (int32_t)i), LV_STATE_DISABLED);
+    }
+    return false;
+}
+
+/* Segment helper: disables when policy denies and binds hold-to-reset when allowed. */
+static inline void ps_sys_policy_segment(lv_obj_t *seg, const char *title, const char *key,
+                                         bool *locked) {
+    if (ps_sys_policy_gate(seg, ps_policy_setting_key_allowed(key), locked))
+        ps_modal_reset_attach_segment(seg, title, key, NULL);
+}
+
+/* Labelled full-width segmented control row on the 4 px grid. */
+static inline lv_obj_t *ps_sys_segment_row(lv_obj_t *body, const char *title,
+                                           const char *const *labels, uint32_t count,
+                                           uint32_t active, lv_event_cb_t cb) {
+    (void)ps_sys_heading(body, title);
+    lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
+    lv_obj_set_width(seg, LV_PCT(100));
+    for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
+        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(9));
+    return seg;
+}
+
+static inline int32_t ps_sys_clamp_index(int32_t value, int32_t low, int32_t high,
+                                         int32_t fallback) {
+    return (value >= low && value <= high) ? value : fallback;
+}
+
+static inline int32_t ps_sys_clamp_range(int32_t value, int32_t low, int32_t high) {
+    return value < low ? low : value > high ? high : value;
+}
+
+/* Display ambient/AOD card builder implemented in ps_system_pages_info.c. */
+void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
 /* Full-width content-height standard card with a content-height body slot. */
 static inline ps_card_parts ps_sys_card(lv_obj_t *parent) {

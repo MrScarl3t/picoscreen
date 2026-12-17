@@ -7,6 +7,7 @@
  */
 #include "ui/screens/ps_console_calibrate_int.h"
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
@@ -29,6 +30,8 @@ static void highlight_breakpoints(int32_t active) {
 
 static void breakpoint_pressed(lv_event_t *e) {
     int32_t value = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (!ps_policy_setting_key_allowed("features.mpc_fan_breakpoints"))
+        return;
     ps_ui_notify_setting(PS_UI_SETTING_MPC_FAN_BREAKPOINTS, value);
     const ps_ui_model *model = ps_ui_model_get();
     highlight_breakpoints(model != NULL ? model->mpc_fan_breakpoints : value);
@@ -37,6 +40,8 @@ static void breakpoint_pressed(lv_event_t *e) {
 static void ambient_pressed(lv_event_t *e) {
     (void)e;
     const ps_ui_model *model = ps_ui_model_get();
+    if (!ps_policy_setting_key_allowed("features.mpc_ambient_sensor"))
+        return;
     bool next = !(model != NULL && model->mpc_ambient_sensor);
     ps_ui_notify_setting(PS_UI_SETTING_MPC_AMBIENT_SENSOR, next ? 1 : 0);
     if (s_ambient_button) {

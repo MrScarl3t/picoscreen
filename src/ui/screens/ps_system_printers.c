@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "config/ps_printers.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
@@ -60,6 +61,8 @@ static lv_obj_t *modal_field(lv_obj_t *body, const char *label, const char *valu
 }
 static void editor_save(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_printers_edit())
+        return;
     const char *name = s_name ? lv_textarea_get_text(s_name) : "";
     const char *host = s_host ? lv_textarea_get_text(s_host) : "";
     const char *port_text = s_port ? lv_textarea_get_text(s_port) : "";
@@ -91,7 +94,7 @@ static void editor_save(lv_event_t *e) {
     ps_sys_refresh_async();
 }
 static void open_editor(int32_t index) {
-    if (s_dialog)
+    if (!ps_policy_allow_printers_edit() || s_dialog)
         return;
     const ps_printer_profile *profile = NULL;
     if (index >= 0) {
@@ -138,6 +141,8 @@ static void edit_pressed(lv_event_t *e) {
 }
 static void delete_confirm(void *user_data) {
     int32_t index = (int32_t)(intptr_t)user_data;
+    if (!ps_policy_allow_printers_edit())
+        return;
     if (ps_printers_count() <= 1) {
         ps_ui_toast_show("Cannot remove the last printer", 2200, true);
         return;
@@ -149,6 +154,8 @@ static void delete_confirm(void *user_data) {
 }
 static void delete_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (!ps_policy_allow_printers_edit())
+        return;
     if (ps_printers_count() <= 1) {
         ps_ui_toast_show("Cannot remove the last printer", 2200, true);
         return;
@@ -162,11 +169,14 @@ static void delete_pressed(lv_event_t *e) {
 }
 static void switch_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    bool ok = ps_ui_request_action(PS_UI_ACTION_PRINTER_SWITCH, index);
+    bool ok =
+        ps_policy_allow_printers_edit() && ps_ui_request_action(PS_UI_ACTION_PRINTER_SWITCH, index);
     ps_ui_toast_show(ok ? "Switching printer..." : "Printer switch unavailable", 2200, !ok);
 }
 static void restart_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_printers_edit())
+        return;
     (void)ps_ui_intent_submit(ps_intent_firmware_restart());
 }
 static const char *link_name(const ps_ui_model *m) {
@@ -191,9 +201,11 @@ static void build_summary(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Name", m->snap.printer.name[0] ? m->snap.printer.name : "Moonraker");
     ps_sys_info(card.body, "Link", link_name(m));
     ps_sys_info(card.body, "Firmware", ps_firmware_name(m->firmware));
-    lv_obj_t *restart =
-        ps_sys_action(card.body, "Restart firmware", restart_pressed, NULL, M3E_BUTTON_OUTLINED);
-    lv_obj_set_ext_click_area(restart, 7);
+    if (ps_policy_allow_printers_edit()) {
+        lv_obj_t *restart = ps_sys_action(card.body, "Restart firmware", restart_pressed, NULL,
+                                          M3E_BUTTON_OUTLINED);
+        lv_obj_set_ext_click_area(restart, 7);
+    }
 }
 static lv_obj_t *row_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
                             m3e_button_variant_t variant) {
@@ -225,6 +237,8 @@ static void build_profile_card(lv_obj_t *parent, size_t index, size_t active) {
     char host[128];
     snprintf(host, sizeof(host), "%s:%d", profile->host, (int)profile->port);
     ps_sys_info(card.body, "Host", host);
+    if (!ps_policy_allow_printers_edit())
+        return;
     lv_obj_t *actions = ps_ui_row(card.body);
     lv_obj_set_width(actions, LV_PCT(100));
     ps_ui_pad(actions, 0, 0, m3e_space(1));
@@ -244,6 +258,11 @@ void ps_system_build_printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!parent || !ctx || !ctx->model)
         return;
     build_summary(parent, ctx);
+    if (!ps_policy_allow_printers_edit()) {
+        ps_card_parts card = ps_sys_card(parent);
+        ps_sys_note(card.body, "Printer editing is disabled by OEM policy.");
+        return;
+    }
     ps_card_parts add_card = ps_sys_card(parent);
     lv_obj_t *add =
         ps_sys_action(add_card.body, "Add Printer", add_pressed, NULL, M3E_BUTTON_FILLED);

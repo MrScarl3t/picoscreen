@@ -91,6 +91,10 @@ if(CMAKE_CROSSCOMPILING)
   set(PS_BUILD_TESTS_DEFAULT OFF)
 endif()
 option(PS_BUILD_TESTS "Build host tests" ${PS_BUILD_TESTS_DEFAULT})
+option(PS_OEM_LOCK_DEV "Compile developer mode out of the build" OFF)
+if(PS_OEM_LOCK_DEV)
+  add_compile_definitions(PS_OEM_LOCK_DEV=1)
+endif()
 if(CMAKE_CROSSCOMPILING)
   set(PS_BUILD_TESTS OFF CACHE BOOL "Tests are host-only" FORCE)
 endif()
@@ -159,15 +163,23 @@ add_library(ps_core STATIC
   src/core/ps_diag.c
   src/config/ps_settings.c
   src/config/ps_settings_parse.c
+  src/config/ps_policy.c
+  src/config/ps_policy_parse.c
   src/config/ps_cfg.c
   src/config/ps_cfg_write.c
+  src/config/ps_device_cfg.c
+  src/config/ps_device_cfg_detect.c
+  src/config/ps_device_cfg_format.c
+  src/config/ps_device_cfg_parse.c
   src/config/ps_printers.c
+  src/config/ps_printers_caps.c
   src/config/ps_printers_parse.c
   src/config/ps_printers_io.c
   src/layout/ps_hw_guard.c
   src/layout/ps_breakpoint.c
   src/layout/ps_layout.c
   src/layout/ps_layout_write.c
+  src/layout/ps_metrics.c
   ${PS_TIER_CORE_SOURCES})
 target_include_directories(ps_core PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 
@@ -263,6 +275,9 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_print.c
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_folders.c
+  src/ui/screens/ps_print_titles.c
+  src/ui/screens/ps_print_layout.c
+  src/ui/screens/ps_print_badge.c
   src/ui/screens/ps_print_usb.c
   src/ui/screens/ps_print_actions.c
   src/ui/screens/ps_print_queue.c
@@ -270,6 +285,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_stats.c
   src/ui/screens/ps_modal_exclude.c
   src/ui/screens/ps_console.c
+  src/ui/screens/ps_console_terminal.c
   src/ui/screens/ps_console_tune.c
   src/ui/screens/ps_console_macros.c
   src/ui/screens/ps_console_calibrate.c
@@ -287,6 +303,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_calibration.c
   src/ui/screens/ps_system.c
   src/ui/screens/ps_system_pages.c
+  src/ui/screens/ps_system_safety.c
   src/ui/screens/ps_system_pages_info.c
   src/ui/screens/ps_system_recovery.c
   src/ui/screens/ps_system_utility.c
@@ -304,12 +321,14 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modals_light_fans.c
   src/ui/screens/ps_wizard.c
   src/ui/screens/ps_wizard_steps.c
+  src/ui/screens/ps_wizard_orientation.c
   src/ui/screens/ps_wizard_extra.c
   src/ui/screens/ps_guide_tour.c
   src/ui/screens/ps_dev.c
   src/ui/screens/ps_dev_cards.c
   src/ui/screens/ps_modal_color.c
   src/ui/screens/ps_system_network.c
+  src/ui/screens/ps_system_network_config.c
   src/ui/screens/ps_system_printers.c
   src/ui/ps_overlays.c
   src/ui/ps_overlay_lock.c
@@ -333,6 +352,8 @@ add_library(ps_app STATIC
   src/app/ps_app_cli.c
   src/app/ps_app_session.c
   src/app/ps_app_sync.c
+  src/app/ps_app_device.c
+  src/app/ps_app_caps.c
   sim/ps_mock.c
   ${PS_TIER_APP_SOURCES})
 target_include_directories(ps_app PUBLIC ${PS_PUBLIC_INCLUDE_DIRS}
@@ -366,7 +387,7 @@ endif()
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
-  foreach(_ps_test core cfg http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
+  foreach(_ps_test core cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)
@@ -389,11 +410,28 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_ui PRIVATE ps_ui ps_net Threads::Threads m)
   add_test(NAME ui COMMAND test_ui)
 
+  add_executable(test_ui_soak
+    tests/test_ui_soak.c
+    sim/ps_mock.c
+    tests/ps_test_util.c)
+  target_include_directories(test_ui_soak PRIVATE tests sim)
+  target_compile_definitions(test_ui_soak PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_ui_soak PRIVATE ps_ui ps_net Threads::Threads m)
+  add_test(NAME ui_soak COMMAND test_ui_soak)
+
   add_executable(test_platform tests/test_platform.c tests/ps_test_util.c)
   target_compile_definitions(test_platform PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_platform PRIVATE ps_app Threads::Threads m)
   add_test(NAME platform COMMAND test_platform)
+
+  add_executable(test_device_cfg tests/test_device_cfg.c tests/ps_test_util.c)
+  target_include_directories(test_device_cfg PRIVATE tests)
+  target_compile_definitions(test_device_cfg PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_device_cfg PRIVATE ps_core Threads::Threads m)
+  add_test(NAME device_cfg COMMAND test_device_cfg)
 
   add_executable(test_m3e
     tests/test_m3e.c

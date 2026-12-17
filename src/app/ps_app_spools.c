@@ -73,10 +73,19 @@ void ps_app_spools_init(ps_app_spools *spools, const ps_app_options *options, bo
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
     if (spools == NULL || options == NULL)
         return;
-    memset(spools, 0, sizeof(*spools));
-    ps_spools_init(&spools->spools);
+    ps_http_async_reset(&spools->job);
+    ps_http_response_reset(&spools->response);
+    spools->url.host[0] = '\0';
+    spools->url.port = 0;
+    spools->url.tls = false;
+    spools->token[0] = '\0';
     ps_spools_init(&spools->status);
-    spools->job.fd = -1;
+    ps_spools_init(&spools->spools);
+    spools->next_ms = 0;
+    spools->stage = 0;
+    spools->busy = false;
+    spools->enabled = false;
+    spools->have_status = false;
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &spools->url) != PS_OK ||
         !ps_url_supported_host(spools->url.host))
         return;

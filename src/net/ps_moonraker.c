@@ -12,12 +12,24 @@
 
 static const char *chamber_object(const ps_capabilities *capabilities) {
     static const char *const NAMES[] = {"chamber", "heater_chamber", "temperature_sensor chamber"};
+    static const char *const PREFIXES[] = {"temperature_sensor ", "heater_generic "};
     size_t name;
+    size_t prefix;
+    size_t object;
     for (name = 0; name < sizeof(NAMES) / sizeof(NAMES[0]); name++) {
-        size_t object;
         for (object = 0; object < capabilities->object_count; object++) {
             if (strcmp(capabilities->objects[object], NAMES[name]) == 0) {
                 return NAMES[name];
+            }
+        }
+    }
+    for (prefix = 0; prefix < sizeof(PREFIXES) / sizeof(PREFIXES[0]); prefix++) {
+        size_t prefix_length = strlen(PREFIXES[prefix]);
+        for (object = 0; object < capabilities->object_count; object++) {
+            const char *candidate = capabilities->objects[object];
+            if (strncmp(candidate, PREFIXES[prefix], prefix_length) == 0 &&
+                strstr(candidate + prefix_length, "chamber") != NULL) {
+                return candidate;
             }
         }
     }

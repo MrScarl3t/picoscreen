@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
@@ -43,6 +44,14 @@ static int32_t model_hours(const ps_ui_model *model, int index) {
     return model->maint_lube_h;
 }
 
+static const char *maint_setting_key(int index) {
+    if (index == 0)
+        return "maintenance.carbon_filter_hours";
+    if (index == 1)
+        return "maintenance.nozzle_inspection_hours";
+    return "maintenance.motion_lubrication_hours";
+}
+
 static void mark_confirm(void *user_data) {
     int index = (int)(intptr_t)user_data;
     if (index < 0 || index > 2)
@@ -53,7 +62,7 @@ static void mark_confirm(void *user_data) {
 
 static void mark_pressed(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e);
-    if (index < 0 || index > 2)
+    if (index < 0 || index > 2 || !ps_policy_setting_key_allowed(maint_setting_key(index)))
         return;
     char message[160];
     snprintf(message, sizeof(message), "%s\n%s", s_maint[index].name, s_maint[index].description);
@@ -83,13 +92,17 @@ void ps_system_build_maintenance_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
         lv_obj_t *bar = m3e_bar_create(card.body);
         lv_bar_set_range(bar, 0, interval);
         lv_bar_set_value(bar, hours > interval ? interval : hours, LV_ANIM_OFF);
-        ps_sys_action(card.body, "Mark serviced", mark_pressed, (void *)(intptr_t)i,
-                      M3E_BUTTON_TONAL);
+        if (ps_policy_setting_key_allowed(maint_setting_key(i))) {
+            ps_sys_action(card.body, "Mark serviced", mark_pressed, (void *)(intptr_t)i,
+                          M3E_BUTTON_TONAL);
+        }
     }
 }
 
 static void export_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_config_ui())
+        return;
     bool ok = ps_sys_request_action(PS_UI_ACTION_EXPORT_SETTINGS, 0);
     ps_ui_toast_show(ok ? "Settings exported" : "Export unavailable", 2400, !ok);
     ps_sys_refresh_async();
@@ -97,6 +110,8 @@ static void export_pressed(lv_event_t *e) {
 
 static void import_confirm(void *user_data) {
     (void)user_data;
+    if (!ps_policy_allow_config_ui())
+        return;
     bool ok = ps_sys_request_action(PS_UI_ACTION_IMPORT_SETTINGS, 0);
     ps_ui_toast_show(ok ? "Settings restored" : "Restore unavailable", 2400, !ok);
     ps_sys_refresh_async();
@@ -104,6 +119,8 @@ static void import_confirm(void *user_data) {
 
 static void import_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_config_ui())
+        return;
     m3e_confirm_dialog(ps_ui_layer(), "Restore preferences?",
                        "Replace UI preferences from picoscreen.cfg.export? A pre-restore "
                        "backup is saved first. Printer firmware and printer.cfg are not modified.",
@@ -112,6 +129,8 @@ static void import_pressed(lv_event_t *e) {
 
 static void reset_confirm(void *user_data) {
     (void)user_data;
+    if (!ps_policy_allow_config_ui())
+        return;
     bool ok = ps_sys_request_action(PS_UI_ACTION_RESET_SETTINGS, 0);
     ps_ui_toast_show(ok ? "Preferences reset" : "Reset unavailable", 2400, !ok);
     ps_sys_refresh_async();
@@ -119,6 +138,8 @@ static void reset_confirm(void *user_data) {
 
 static void reset_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_config_ui())
+        return;
     m3e_confirm_dialog(ps_ui_layer(), "Reset UI preferences?",
                        "Restores default display and simulator settings. Does not change "
                        "printer firmware or clear active faults.",
@@ -129,6 +150,13 @@ void ps_system_build_backup_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
     (void)ctx;
     if (!body)
         return;
+    if (!ps_policy_allow_config_ui()) {
+        ps_card_parts card = ps_sys_card(body);
+        add_heading(card.body, "Settings backup");
+        ps_sys_note(card.body,
+                    "Configuration backup, restore, and reset are disabled by OEM policy.");
+        return;
+    }
     ps_card_parts export_card = ps_sys_card(body);
     add_heading(export_card.body, "Settings backup");
     ps_sys_note(export_card.body,
@@ -203,6 +231,12 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
     ps_sys_action(tips.body, "Open Tips & Tricks Guide", tips_open_pressed, NULL,
                   M3E_BUTTON_FILLED);
     for (size_t i = 0; i < sizeof(s_guide) / sizeof(s_guide[0]); i++) {
+        if (s_guide[i].target == PS_SYS_BACKUP && !ps_policy_allow_config_ui())
+            continue;
+        if (s_guide[i].target == PS_SYS_PRINTERS && !ps_policy_allow_printers_edit())
+            continue;
+        if (s_guide[i].target == PS_SYS_ABOUT && !ps_policy_allow_dev_mode())
+            continue;
         ps_card_parts card = ps_sys_card(body);
         add_heading(card.body, s_guide[i].title);
         ps_sys_note(card.body, s_guide[i].description);

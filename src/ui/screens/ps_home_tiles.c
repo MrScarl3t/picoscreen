@@ -40,7 +40,6 @@ typedef struct {
 
 static const char *const s_captions[PS_TILE_COUNT] = {"LIGHT",    "FANS", "COLORS",  "ALERTS",
                                                       "TOOLHEAD", "BED",  "CHAMBER", "COOLDOWN"};
-
 static const char *const s_glyphs[PS_TILE_COUNT] = {
     LV_SYMBOL_EYE_OPEN, LV_SYMBOL_REFRESH, LV_SYMBOL_LIST,  LV_SYMBOL_BELL,
     LV_SYMBOL_TINT,     LV_SYMBOL_DRIVE,   LV_SYMBOL_POWER, LV_SYMBOL_MINUS,
@@ -106,25 +105,23 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(t.card.card, 1);
     lv_obj_set_height(t.card.card, LV_PCT(100));
     ps_ui_card_fill(&t.card);
-    ps_ui_pad(t.card.card, 2, 1, 0);
+    ps_ui_pad(t.card.card, m3e_scale_px(2), m3e_scale_px(1), 0);
     lv_obj_set_clickable(t.card.card, true);
     lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(t.card.body, 0, 1, 0);
+    ps_ui_pad(t.card.body, 0, m3e_scale_px(1), 0);
 
     if (id == PS_TILE_COLORS) {
         uint32_t rgb =
             m->color_count > 0
                 ? parse_rgb(m->colors[m->active_color < m->color_count ? m->active_color : 0])
                 : 0;
-        (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, 26)
-                   : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, 26));
+        (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, m3e_scale_px(26))
+                   : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, m3e_scale_px(26)));
     } else
-        m3e_icon_badge_glyph(t.card.body, glyph, 26);
+        m3e_icon_badge_glyph(t.card.body, glyph, m3e_scale_px(26));
 
     t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);
-    ps_ui_single_line(t.caption);
-    ps_ui_text_center(t.caption);
     t.value = ps_ui_label(t.card.body, "-", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(t.value, LV_PCT(100));
     ps_ui_text_font(t.value, &lv_font_montserrat_12);
@@ -237,13 +234,16 @@ static void tile_fill(ps_tile t, int id, const ps_ui_ctx *ctx) {
     case PS_TILE_ALERTS:
         if (m->alert_count) {
             snprintf(buf, sizeof(buf), "%d Active", (int)m->alert_count);
+            lv_label_set_text(t.value, buf);
             m3e_style_apply_fg(t.value, M3E_ROLE_ERROR);
             lv_label_set_text(t.sub, m->alerts[0]);
         } else {
+            m3e_style_apply_fg(t.value, M3E_ROLE_ON_SURFACE);
             lv_label_set_text(t.value, "OK");
             lv_label_set_text(t.sub, "No alerts");
         }
         ps_ui_fit(t.value);
+        ps_ui_text_center(t.value);
         break;
     case PS_TILE_MOTORS:
         if (motors_tile(m, id)) {

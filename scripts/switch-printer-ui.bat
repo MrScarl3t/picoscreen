@@ -1,5 +1,5 @@
 @echo off
-rem Purpose: Switch the Centauri Carbon 2 (.145) touch UI from CMD.
+rem Purpose: Switch the Centauri Carbon 2 touch UI from CMD.
 rem Keep the remote commands in sync with scripts/switch-printer-ui.sh.
 rem Usage: switch-printer-ui.bat [pico^|grumpy^|status]
 setlocal
@@ -8,7 +8,10 @@ set "ACTION=%~1"
 if "%ACTION%"=="" set "ACTION=status"
 
 set "PRINTER_HOST=%PS_PRINTER_HOST%"
-if "%PRINTER_HOST%"=="" set "PRINTER_HOST=192.168.178.145"
+if "%PRINTER_HOST%"=="" (
+  echo Set PS_PRINTER_HOST before running this script.
+  exit /b 2
+)
 set "PRINTER_USER=%PS_PRINTER_USER%"
 if "%PRINTER_USER%"=="" set "PRINTER_USER=root"
 

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "core/ps_budget.h"
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
@@ -18,6 +19,7 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_events.h"
+#include "ui/ps_ui_policy.h"
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_print_folders.h"
 #include "ui/screens/ps_system_pages.h"
@@ -89,6 +91,25 @@ static bool s_pending_scroll_valid;
 static bool s_reset_scroll_on_rebuild;
 static bool s_reset_scroll_on_refresh;
 static void show_screen_internal(int32_t index, bool from_back);
+
+static bool effective_dev_mode(bool requested) {
+#if PS_OEM_LOCK_DEV
+    (void)requested;
+    return false;
+#else
+    return requested && ps_policy_allow_dev_mode();
+#endif
+}
+
+static int32_t allowed_screen(int32_t index) {
+#if !PS_OEM_LOCK_DEV
+    if (index == PS_SCREEN_ID_dev && !effective_dev_mode(s_model.dev_mode))
+        index = PS_SCREEN_ID_system;
+#endif
+    if (index == PS_SCREEN_ID_console && !ps_policy_allow_terminal())
+        index = PS_SCREEN_ID_home;
+    return index;
+}
 
 static bool vertical_scrollable(lv_obj_t *obj) {
     if (!obj || !lv_obj_is_scrollable(obj) || lv_obj_get_child_count(obj) == 0)
@@ -272,6 +293,16 @@ static void apply_font_family(const ps_ui_model *m) {
     m3e_tokens_set_font_family(mono ? M3E_FONT_MONO : M3E_FONT_SANS);
 }
 
+static bool apply_scale(const ps_ui_model *m) {
+    lv_display_t *disp = lv_display_get_default();
+    int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 0;
+    int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 0;
+    int32_t diag = m ? m->screen_diagonal_tenths : 0;
+    int32_t old_pct = m3e_tokens_scale_pct();
+    m3e_tokens_set_scale_pct(ps_layout_scale_pct(w, h, diag));
+    return old_pct != m3e_tokens_scale_pct();
+}
+
 static lv_obj_tree_walk_res_t font_remap_cb(lv_obj_t *obj, void *user) {
     (void)user;
     const lv_font_t *cur = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
@@ -403,8 +434,7 @@ static void update_status_banner(void) {
 static void rebuild(void) {
     if (!s_parent)
         return;
-    if (s_model.active_screen == PS_SCREEN_ID_dev && !s_model.dev_mode)
-        s_model.active_screen = PS_SCREEN_ID_system;
+    s_model.active_screen = allowed_screen(s_model.active_screen);
     if (s_reset_scroll_on_rebuild) {
         memset(&s_pending_scroll, 0, sizeof(s_pending_scroll));
         s_pending_scroll_valid = false;
@@ -430,6 +460,240 @@ void ps_ui_set_layout_path(const char *path) {
     snprintf(s_layout_path, sizeof(s_layout_path), "%s", path);
 }
 
+static void reset_snapshot(ps_snapshot *s) {
+    s->printer.host[0] = '\0';
+    s->printer.port = 0;
+    s->printer.name[0] = '\0';
+    s->state = PS_PRINT_UNKNOWN;
+    s->hotend.present = false;
+    s->hotend.current_c = 0.0f;
+    s->hotend.target_c = 0.0f;
+    s->bed.present = false;
+    s->bed.current_c = 0.0f;
+    s->bed.target_c = 0.0f;
+    s->chamber.present = false;
+    s->chamber.current_c = 0.0f;
+    s->chamber.target_c = 0.0f;
+    s->progress = 0.0f;
+    s->speed_factor = 0.0f;
+    s->flow_factor = 0.0f;
+    s->print_duration_s = 0;
+    s->estimated_total_s = 0;
+    s->file_position = 0;
+    s->homed_axes = 0;
+    s->host_temp.present = false;
+    s->host_temp.current_c = 0.0f;
+    s->mcu_temp.present = false;
+    s->mcu_temp.current_c = 0.0f;
+    s->mcu_temp_priority = 0;
+    s->fan.present = false;
+    s->fan.percent = 0.0f;
+    s->light_present = false;
+    s->light_on = false;
+    s->light_percent = 0;
+    s->z_offset_present = false;
+    s->z_offset_mm = 0.0f;
+    s->layers_present = false;
+    s->layer = 0;
+    s->total_layers = 0;
+    s->filament_used_valid = false;
+    s->filament_used_mm = 0.0f;
+    s->excluded_count = 0;
+    s->object_count = 0;
+    s->pressure_advance_valid = false;
+    s->pressure_advance = 0.0f;
+    s->max_accel_valid = false;
+    s->max_accel = 0.0f;
+    s->max_velocity_valid = false;
+    s->max_velocity = 0.0f;
+    s->mesh_valid = false;
+    s->mesh_rows = 0;
+    s->mesh_cols = 0;
+    s->mesh_profile[0] = '\0';
+    s->sequence = 0;
+    s->updated_monotonic_ms = 0;
+    s->filename[0] = '\0';
+    s->message[0] = '\0';
+}
+
+static void reset_calibration(ps_calibration *cal) {
+    cal->seen = false;
+    cal->bed_mesh_present = false;
+    cal->mesh_min_valid = false;
+    cal->mesh_max_valid = false;
+    cal->mesh_count_valid = false;
+    cal->mesh_min_x = 0.0f;
+    cal->mesh_min_y = 0.0f;
+    cal->mesh_max_x = 0.0f;
+    cal->mesh_max_y = 0.0f;
+    cal->probe_count_x = 0;
+    cal->probe_count_y = 0;
+    cal->mesh_algorithm[0] = '\0';
+    cal->input_shaper_present = false;
+    cal->shaper_x_valid = false;
+    cal->shaper_y_valid = false;
+    cal->shaper_type_x[0] = '\0';
+    cal->shaper_type_y[0] = '\0';
+    cal->shaper_freq_x = 0.0f;
+    cal->shaper_freq_y = 0.0f;
+    cal->probe_present = false;
+    cal->probe_z_valid = false;
+    cal->probe_section[0] = '\0';
+    cal->probe_z_offset = 0.0f;
+    cal->extruder_present = false;
+    cal->extruder_control[0] = '\0';
+    cal->extruder_pa_valid = false;
+    cal->extruder_pa = 0.0f;
+    cal->extruder_nozzle_valid = false;
+    cal->extruder_nozzle = 0.0f;
+    cal->extruder_max_temp_valid = false;
+    cal->extruder_max_temp = 0.0f;
+    cal->bed_present = false;
+    cal->bed_control[0] = '\0';
+    cal->bed_pid_valid = false;
+    cal->pid_kp = 0.0f;
+    cal->pid_ki = 0.0f;
+    cal->pid_kd = 0.0f;
+    cal->bed_max_temp_valid = false;
+    cal->bed_max_temp = 0.0f;
+}
+
+static void reset_diag(ps_diag *d) {
+    d->rss_kib = 0;
+    d->hwm_kib = 0;
+    d->pss_kib = 0;
+    d->anon_kib = 0;
+    d->private_dirty_kib = 0;
+    d->flush_count = 0;
+    d->elapsed_ms = 0;
+    d->ws_reconnects = 0;
+    d->ws_rtt_ms = 0;
+    d->ws_messages = 0;
+    d->fps_x10 = 0;
+    d->cpu_pct_x10 = 0;
+    d->uptime_s = 0;
+    d->proc_ok = false;
+}
+
+static void reset_model_metadata(void) {
+    ps_ui_model *m = &s_model;
+    reset_snapshot(&m->snap);
+    m->caps.flags = 0;
+    m->caps.object_count = 0;
+    m->caps.truncated = false;
+    m->firmware = PS_FIRMWARE_UNKNOWN;
+    m->toolheads = 0;
+    reset_calibration(&m->cal);
+
+    m->z_offset = 0.0f;
+    m->z_offset_valid = false;
+    m->layer = 0;
+    m->layers = 0;
+    m->layers_valid = false;
+    m->eta_s = 0;
+    m->pid_temp = 0;
+    m->pid_target = 0;
+    m->mcu_temp_c = 0.0f;
+    m->mcu_temp_valid = false;
+    m->host_temp_c = 0.0f;
+    m->host_temp_valid = false;
+    m->light_on = false;
+    m->light_valid = false;
+    m->fan_count = 0;
+    m->fans_valid = false;
+    m->current_estimated_s = 0;
+    m->current_filament_g = 0.0f;
+    m->current_thumbnail[0] = '\0';
+    m->current_meta_valid = false;
+    m->excluded_count = 0;
+    m->object_count = 0;
+    m->color_count = 0;
+    m->active_color = 0;
+    m->alert_count = 0;
+    m->file_count = 0;
+    m->usb_present = false;
+    m->usb_mount[0] = '\0';
+    m->usb_file_count = 0;
+    m->queue_count = 0;
+    m->history_count = 0;
+    m->modules = 0;
+    m->console_count = 0;
+    m->console_seq = 0;
+    m->gcode[0] = '\0';
+    m->kinematics[0] = '\0';
+    m->theme = M3E_MODE_LIGHT;
+    m->seed = 0;
+    m->rotation = 0;
+    m->screen_diagonal_tenths = 0;
+    m->backlight = 0;
+    m->auto_sleep = 0;
+    m->motion_level = 0;
+    m->font = 0;
+    m->motion_speed = 0;
+    m->sleep_during_print = false;
+    m->ambient_mode = 0;
+    m->ambient_brightness = 0;
+    m->ambient_content = 0;
+    m->ambient_pixel_shift = false;
+    m->estop_mode = 0;
+    m->touch_lock_hold_ms = 0;
+    m->fault_attention = 0;
+    m->log_level = 0;
+    m->language = 0;
+    m->auto_reconnect = false;
+    m->first_run_complete = false;
+    m->dev_mode = false;
+    m->profile = 0;
+    m->show_graph = false;
+    m->overview_mode = 0;
+    m->graph_history_pts = 0;
+    m->thumbnails = false;
+    m->file_layout = 0;
+    m->animations = false;
+    m->poll_rate_hz = 0;
+    m->changed_only = false;
+    m->console_limit = 0;
+    m->debug_overlay = false;
+    m->touch_targets = false;
+    m->network_timeout = 0;
+    m->maint_carbon_h = 0;
+    m->maint_nozzle_h = 0;
+    m->maint_lube_h = 0;
+    m->active_screen = 0;
+    m->active_sheet = 0;
+    m->sheet_offsets_milli[0] = 0;
+    m->sheet_offsets_milli[1] = 0;
+    m->sheet_offsets_milli[2] = 0;
+    m->sheet_offsets_milli[3] = 0;
+    m->mpc_fan_breakpoints = 0;
+    m->mpc_ambient_sensor = false;
+    m->link_state = 0;
+    m->link_stale = false;
+    m->klippy_state[0] = '\0';
+    m->klippy_shutdown = false;
+    m->generation = 0;
+    m->control_enabled = false;
+    m->update_pending = 0;
+    m->host_pressure = 0;
+#if PS_TIER_ID >= 3
+    m->spools.enabled = false;
+    m->spools.available = false;
+    m->spools.truncated = false;
+    m->spools.active_id = 0;
+    m->spools.spool_count = 0;
+    m->spools.lane_count = 0;
+    m->updates.enabled = false;
+    m->updates.available = false;
+    m->updates.truncated = false;
+    m->updates.count = 0;
+    m->power.enabled = false;
+    m->power.available = false;
+    m->power.truncated = false;
+    m->power.count = 0;
+#endif
+    reset_diag(&m->diag);
+}
+
 void ps_ui_init(void) {
     ps_subjects_init();
     m3e_motion_set_speed(100);
@@ -442,7 +706,7 @@ void ps_ui_init(void) {
         else
             m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
     }
-    memset(&s_model, 0, sizeof(s_model));
+    reset_model_metadata();
     memset(s_tabs, 0, sizeof(s_tabs));
     ps_ui_nav_reset();
     reset_scroll_memory();
@@ -459,10 +723,11 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
     if (model)
         s_model = *model;
-    if (s_model.active_screen == PS_SCREEN_ID_dev && !s_model.dev_mode)
-        s_model.active_screen = PS_SCREEN_ID_system;
+    s_model.dev_mode = effective_dev_mode(s_model.dev_mode);
+    s_model.active_screen = allowed_screen(s_model.active_screen);
     ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    (void)apply_scale(&s_model);
     apply_font_family(&s_model);
     s_font_dirty = false;
     apply_motion(&s_model);
@@ -551,20 +816,26 @@ void ps_ui_set_model(const ps_ui_model *model) {
     bool theme_changed = model->theme != s_model.theme;
     bool seed_changed = model->seed != s_model.seed;
     bool font_changed = model->font != s_model.font || s_font_dirty;
-    bool dev_changed = model->dev_mode != s_model.dev_mode || model->dev_mode != s_built_dev_mode;
+    bool effective_dev = effective_dev_mode(model->dev_mode);
+    bool dev_changed = effective_dev != s_model.dev_mode || effective_dev != s_built_dev_mode;
     bool reflow = theme_changed || seed_changed || font_changed || dev_changed ||
                   model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
+                  model->screen_diagonal_tenths != s_model.screen_diagonal_tenths ||
                   files_differ(model);
     s_model = *model;
-    if (active == PS_SCREEN_ID_dev && !s_model.dev_mode)
-        active = PS_SCREEN_ID_system;
+    s_model.dev_mode = effective_dev;
+    active = allowed_screen(active);
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed) {
         m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
         refresh_ui_styles();
+    }
+    if (apply_scale(&s_model)) {
+        refresh_ui_styles();
+        reflow = true;
     }
     if (font_changed) {
         apply_font_family(&s_model);
@@ -594,8 +865,7 @@ void ps_ui_apply(void) {
 static void show_screen_internal(int32_t index, bool from_back) {
     if (!s_parent || index < 0 || index >= ps_ui_screen_count())
         return;
-    if (index == PS_SCREEN_ID_dev && !s_model.dev_mode)
-        index = PS_SCREEN_ID_system;
+    index = allowed_screen(index);
     int32_t previous = s_model.active_screen;
     bool same = index == previous;
     if (!same && !from_back && !s_nav_keep_next)
@@ -686,7 +956,7 @@ void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user) {
 
 size_t ps_ui_cfg_preview(char *out, size_t cap) {
     size_t len;
-    if (out == NULL || cap == 0 || s_cfg_preview_cb == NULL)
+    if (out == NULL || cap == 0 || s_cfg_preview_cb == NULL || !ps_policy_allow_config_ui())
         return 0;
     len = s_cfg_preview_cb(out, cap, s_cfg_preview_user);
     if (len == 0 || len >= cap) {
@@ -710,7 +980,7 @@ bool ps_ui_cfg_get(const char *key, char *out, size_t cap) {
 }
 
 bool ps_ui_cfg_set(const char *key, const char *value) {
-    if (key == NULL || value == NULL || s_cfg_set_cb == NULL)
+    if (key == NULL || value == NULL || s_cfg_set_cb == NULL || !ps_policy_setting_key_allowed(key))
         return false;
     return s_cfg_set_cb(key, value, s_cfg_io_user);
 }
@@ -721,12 +991,23 @@ void ps_ui_set_cfg_reset_provider(ps_ui_cfg_reset_cb cb, void *user) {
 }
 
 bool ps_ui_cfg_reset(const char *key) {
-    if (key == NULL || s_cfg_reset_cb == NULL)
+    if (key == NULL || s_cfg_reset_cb == NULL || !ps_policy_setting_key_allowed(key))
         return false;
     return s_cfg_reset_cb(key, s_cfg_reset_user);
 }
 
 bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
+    if (action == PS_UI_ACTION_EXPORT_SETTINGS || action == PS_UI_ACTION_IMPORT_SETTINGS ||
+        action == PS_UI_ACTION_RESET_SETTINGS) {
+        if (!ps_policy_allow_config_ui())
+            return false;
+    } else if (action == PS_UI_ACTION_OPEN_SETUP_WIZARD) {
+        if (!ps_policy_allow_wizard())
+            return false;
+    } else if (action == PS_UI_ACTION_PRINTER_SWITCH) {
+        if (!ps_policy_allow_printers_edit())
+            return false;
+    }
     if (s_action_observer == NULL)
         return false;
     s_action_observer(action, arg, s_action_user);
@@ -734,6 +1015,23 @@ bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
 }
 
 void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
+    const char *policy_key = ps_ui_setting_policy_key(kind);
+    if (policy_key != NULL && !ps_policy_setting_key_allowed(policy_key))
+        return;
+    if (kind == PS_UI_SETTING_DEV_MODE && !ps_policy_allow_dev_mode())
+        return;
+    if ((kind == PS_UI_SETTING_EXPORT_CONFIG || kind == PS_UI_SETTING_RESTORE_CONFIG ||
+         kind == PS_UI_SETTING_RESET_CONFIG) &&
+        !ps_policy_allow_config_ui())
+        return;
+    if (kind == PS_UI_SETTING_MARK_SERVICED) {
+        int32_t which = value < 0 ? 0 : (value > 2 ? 2 : value);
+        const char *key = which == 0   ? "maintenance.carbon_filter_hours"
+                          : which == 1 ? "maintenance.nozzle_inspection_hours"
+                                       : "maintenance.motion_lubrication_hours";
+        if (!ps_policy_setting_key_allowed(key))
+            return;
+    }
     switch (kind) {
     case PS_UI_SETTING_BACKLIGHT:
         if (value < 0)
@@ -746,6 +1044,13 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
         if (value != 0 && value != 90 && value != 180 && value != 270)
             return;
         s_model.rotation = value;
+        break;
+    case PS_UI_SETTING_SCREEN_DIAGONAL:
+        if (value != 0 && value != 35 && value != 43 && value != 50 && value != 70)
+            return;
+        s_model.screen_diagonal_tenths = value;
+        if (apply_scale(&s_model))
+            refresh_ui_styles();
         break;
     case PS_UI_SETTING_AUTO_SLEEP:
         if (value < 0)
@@ -820,10 +1125,12 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
         value = value ? 1 : 0;
         s_model.first_run_complete = value != 0;
         break;
+#if !PS_OEM_LOCK_DEV
     case PS_UI_SETTING_DEV_MODE:
         value = value ? 1 : 0;
         s_model.dev_mode = value != 0;
         break;
+#endif
     case PS_UI_SETTING_PROFILE:
         if (value < 0)
             value = 0;
@@ -852,6 +1159,13 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
     case PS_UI_SETTING_THUMBNAILS:
         value = value ? 1 : 0;
         s_model.thumbnails = value != 0;
+        break;
+    case PS_UI_SETTING_FILE_LAYOUT:
+        if (value < 0)
+            value = 0;
+        if (value > 3)
+            value = 3;
+        s_model.file_layout = (uint8_t)value;
         break;
     case PS_UI_SETTING_ANIMATIONS:
         value = value ? 1 : 0;
@@ -980,6 +1294,8 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
 }
 
 void ps_ui_theme_toggle(void) {
+    if (!ps_policy_setting_key_allowed("theme.theme_mode"))
+        return;
     s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     refresh_ui_styles();
@@ -991,6 +1307,8 @@ void ps_ui_theme_toggle(void) {
 }
 
 void ps_ui_set_seed(uint32_t seed) {
+    if (!ps_policy_setting_key_allowed("theme.seed_color"))
+        return;
     s_model.seed = seed ? seed : PS_UI_DEFAULT_SEED;
     m3e_tokens_retheme(s_model.seed, s_model.theme);
     refresh_ui_styles();

@@ -13,7 +13,13 @@ void ps_spools_init(ps_spools *spools) {
     if (spools == NULL) {
         return;
     }
-    memset(spools, 0, sizeof(*spools));
+    memset(&spools->spools[0], 0, sizeof(spools->spools[0]));
+    spools->enabled = false;
+    spools->available = false;
+    spools->truncated = false;
+    spools->active_id = 0;
+    spools->spool_count = 0;
+    spools->lane_count = 0;
 }
 
 const ps_spool *ps_spools_at(const ps_spools *spools, uint8_t index) {

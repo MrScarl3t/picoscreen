@@ -10,6 +10,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "core/ps_diag.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
@@ -23,6 +24,7 @@
 #define DEV_TAPS_TO_UNLOCK 5
 #define DEV_TOAST_MS 2200u
 
+#if !PS_OEM_LOCK_DEV
 static int s_taps;
 static uint32_t s_last_tap_ms;
 
@@ -38,6 +40,10 @@ static void unlock_async(void *unused) {
 
 void ps_dev_version_tap(void) {
     const ps_ui_model *model = ps_ui_model_get();
+    if (!ps_policy_allow_dev_mode()) {
+        s_taps = 0;
+        return;
+    }
     if (model && model->dev_mode) {
         s_taps = 0;
         ps_ui_toast_show("Developer Mode is already enabled", DEV_TOAST_MS, false);
@@ -129,6 +135,10 @@ static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     ps_dev_note(card.body,
                 "Eco reduces redraws and disables expensive features. Balanced keeps normal "
                 "controls. Full enables richer graphics. Estimates are illustrative.");
+    if (!ps_policy_setting_key_allowed("ui.profile")) {
+        ps_dev_note(card.body, "Profile selection is locked by OEM policy.");
+        return;
+    }
     int32_t profile = m ? m->profile : 0;
     uint32_t active = (profile >= 0 && profile <= 2) ? (uint32_t)profile : 0u;
     static const char *const labels[] = {"Eco", "Balanced", "Full"};
@@ -181,7 +191,10 @@ static void export_cfg_pressed(lv_event_t *e) {
 }
 
 static void build_cfg_preview(lv_obj_t *root) {
-    ps_card_parts card = ps_dev_card_new(root);
+    ps_card_parts card;
+    if (!ps_policy_allow_config_ui())
+        return;
+    card = ps_dev_card_new(root);
     lv_obj_t *head = ps_ui_row(card.body);
     lv_obj_set_width(head, LV_PCT(100));
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -223,7 +236,15 @@ static void build_cfg_preview(lv_obj_t *root) {
 }
 
 lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    lv_obj_t *root = ps_ui_col(parent);
+    lv_obj_t *root;
+    if (!ps_policy_allow_dev_mode()) {
+        root = ps_ui_col(parent);
+        lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+        ps_ui_caption(root, "Developer Mode is disabled by OEM policy.",
+                      M3E_ROLE_ON_SURFACE_VARIANT);
+        return root;
+    }
+    root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), 0);
     ps_ui_min_height(root, 0);
     lv_obj_set_scrollable(root, true);
@@ -238,3 +259,11 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     build_cfg_preview(root);
     return root;
 }
+#else
+void ps_dev_version_tap(void) {}
+lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    (void)parent;
+    (void)ctx;
+    return NULL;
+}
+#endif

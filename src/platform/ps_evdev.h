@@ -37,6 +37,8 @@ typedef struct ps_evdev {
     int fd;
     int32_t rotation;
     ps_touch_cal cal;
+    ps_touch_cal hw_cal;
+    bool hw_cal_valid;
     int32_t width;
     int32_t height;
     bool has_mt;
@@ -68,7 +70,7 @@ ps_err_t ps_evdev_open(ps_evdev *dev, const char *path, int32_t rotation);
 void ps_evdev_set_screen(ps_evdev *dev, int32_t width, int32_t height);
 /* Updates rotation live; accepts 0/90/180/270 and recomputes current point. */
 bool ps_evdev_set_rotation(ps_evdev *dev, int32_t rotation);
-/* Applies calibration bounds; NULL or zero bounds clear to the disabled sentinel. */
+/* Applies calibration bounds; NULL or zero bounds restore the hardware bounds. */
 ps_err_t ps_evdev_set_calibration(ps_evdev *dev, const ps_touch_cal *cal);
 /* Scales and rotates one raw sample into clamped logical coordinates. */
 void ps_touch_transform(int32_t raw_x, int32_t raw_y, const ps_touch_cal *cal, int32_t rotation,

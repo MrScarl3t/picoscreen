@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "core/ps_time.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -63,6 +64,8 @@ static void firmware_pressed(lv_event_t *e) {
 static void auto_reconnect_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     int32_t value = index ? 1 : 0;
+    if (!ps_policy_setting_key_allowed("connection.auto_reconnect"))
+        return;
     ps_ui_notify_setting(PS_UI_SETTING_AUTO_RECONNECT, value);
     ps_ui_events_record("Auto-reconnect", value ? "Enabled" : "Disabled");
     ps_sys_refresh_async();
@@ -78,6 +81,8 @@ static uint32_t retry_index(int32_t seconds) {
 
 static void retry_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (!ps_policy_setting_key_allowed("connection.network_timeout"))
+        return;
     if (index < 0 || index > 3)
         index = 1;
     int32_t value = s_retry_values[index];
@@ -154,14 +159,20 @@ static void reconnect_card(lv_obj_t *body, const ps_ui_model *model) {
     ps_sys_note(card.body,
                 "Attempts to restore connection after the configured delay. Never resumes a "
                 "failed print.");
-    static const char *const modes[] = {"Off", "On"};
-    lv_obj_t *toggle = ps_ui_segment(card.body, modes, 2, model->auto_reconnect ? 1u : 0u,
-                                     auto_reconnect_selected);
-    lv_obj_set_width(toggle, LV_PCT(100));
-    uint32_t active = retry_index(model->network_timeout);
-    lv_obj_t *delay = ps_ui_segment(card.body, s_retry_labels, 4, active, retry_selected);
-    lv_obj_set_width(delay, LV_PCT(100));
-    ps_sys_note(card.body, "Retry delay between connection attempts (seconds).");
+    if (ps_policy_setting_key_allowed("connection.auto_reconnect")) {
+        static const char *const modes[] = {"Off", "On"};
+        lv_obj_t *toggle = ps_ui_segment(card.body, modes, 2, model->auto_reconnect ? 1u : 0u,
+                                         auto_reconnect_selected);
+        lv_obj_set_width(toggle, LV_PCT(100));
+    }
+    if (ps_policy_setting_key_allowed("connection.network_timeout")) {
+        uint32_t active = retry_index(model->network_timeout);
+        lv_obj_t *delay = ps_ui_segment(card.body, s_retry_labels, 4, active, retry_selected);
+        lv_obj_set_width(delay, LV_PCT(100));
+        ps_sys_note(card.body, "Retry delay between connection attempts (seconds).");
+    } else if (!ps_policy_setting_key_allowed("connection.auto_reconnect")) {
+        ps_sys_note(card.body, "Connection recovery settings are locked by OEM policy.");
+    }
 }
 
 static void events_card(lv_obj_t *body) {

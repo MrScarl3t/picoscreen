@@ -12,16 +12,17 @@
 #include <stdint.h>
 
 #include "ui/ps_ui.h"
+#include "ui/screens/ps_print_layout.h"
 
 /* Resets to root when the retained folder no longer exists in the file list. */
 void ps_print_folders_sync(const ps_ui_model *m);
 const char *ps_print_folder_current(void);
 /* True when the file sits directly in the current folder (not a nested path). */
 bool ps_print_folder_direct(const ps_ui_file *file);
-/* Renders tappable Root / sub / ... crumbs into a horizontally scrollable row. */
+/* Hidden at root; renders one compact scrollable back crumb inside subfolders. */
 void ps_print_folder_breadcrumbs(lv_obj_t *parent);
-/* Renders direct child folder tiles/rows matching query and density; returns count. */
+/* Renders direct child folder tiles/rows matching query and grid; returns count. */
 uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
-                              int density);
+                              const ps_print_grid *grid);
 
 #endif /* PS_PRINT_FOLDERS_H */

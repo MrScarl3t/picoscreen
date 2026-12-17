@@ -12,6 +12,8 @@
 #include <stdint.h>
 
 #include "app/ps_app.h"
+#include "app/ps_app_caps.h"
+#include "app/ps_app_device.h"
 #include "app/ps_app_files.h"
 #include "app/ps_app_usb.h"
 #include "ps_build_config.h"
@@ -21,6 +23,7 @@
 #if PS_TIER_ID >= 3
 #include "app/ps_app_updates.h"
 #endif
+#include "config/ps_device_cfg.h"
 #include "core/ps_diag.h"
 #include "lvgl.h"
 #include "net/ps_http.h"
@@ -50,6 +53,9 @@ typedef struct ps_app_touch_sample {
 
 typedef struct ps_app {
     ps_app_options options;
+    ps_device_cfg device_cfg;
+    char device_cfg_path[PS_DEVICE_CFG_PATH_MAX];
+    bool device_cfg_ready;
     ps_fbdev fb;
     ps_evdev touch;
     bool touch_ready;

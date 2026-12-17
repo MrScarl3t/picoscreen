@@ -1,5 +1,5 @@
 /*
- * Purpose: Reports process RSS, PSS, and CPU totals for headless tier runs.
+ * Purpose: Reports RSS, HWM, PSS, anon, private-dirty, and CPU tier totals.
  * Ownership: Reads /proc/self and getrusage only; owns no persistent state.
  * Threading: Called once from the single-threaded runtime at shutdown.
  * Lifetime: Fixed local buffers; no heap.
@@ -52,15 +52,16 @@ void ps_app_bench_report(int32_t seconds, int32_t width, int32_t height, uint64_
     uint64_t hwm = read_kib("/proc/self/status", "VmHWM:");
     uint64_t pss = read_kib("/proc/self/smaps_rollup", "Pss:");
     uint64_t dirty = read_kib("/proc/self/smaps_rollup", "Private_Dirty:");
+    uint64_t anon = read_kib("/proc/self/smaps_rollup", "Anonymous:");
     if (getrusage(RUSAGE_SELF, &usage) == 0) {
         cpu_ms = (uint64_t)usage.ru_utime.tv_sec * 1000u +
                  (uint64_t)usage.ru_utime.tv_usec / 1000u +
                  (uint64_t)usage.ru_stime.tv_sec * 1000u + (uint64_t)usage.ru_stime.tv_usec / 1000u;
     }
     printf("bench tier=%s size=%dx%d seconds=%d frames=%" PRIu64 " rss_kib=%" PRIu64
-           " hwm_kib=%" PRIu64 " pss_kib=%" PRIu64 " private_dirty_kib=%" PRIu64 " cpu_ms=%" PRIu64
-           " cpu_pct_x10=%" PRIu64 "\n",
+           " hwm_kib=%" PRIu64 " pss_kib=%" PRIu64 " private_dirty_kib=%" PRIu64
+           " anon_kib=%" PRIu64 " cpu_ms=%" PRIu64 " cpu_pct_x10=%" PRIu64 "\n",
            tier != NULL ? tier->name : "unknown", width, height, seconds, flushes, rss, hwm, pss,
-           dirty, cpu_ms, elapsed_ms > 0 ? cpu_ms * 1000u / (uint64_t)elapsed_ms : 0);
+           dirty, anon, cpu_ms, elapsed_ms > 0 ? cpu_ms * 1000u / (uint64_t)elapsed_ms : 0);
     fflush(stdout);
 }

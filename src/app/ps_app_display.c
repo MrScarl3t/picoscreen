@@ -19,7 +19,7 @@ static uint32_t tick_cb(void) {
 
 static void flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
     ps_app *app = lv_display_get_user_data(display);
-    if (app != NULL && app->fb.mem != NULL) {
+    if (app != NULL && (app->fb.mem != NULL || app->fb.pwrite_mode)) {
         ps_fbdev_present(&app->fb, area->x1, area->y1, area->x2, area->y2, (const uint16_t *)pixels,
                          lv_area_get_width(area));
         app->flushes++;
@@ -32,7 +32,7 @@ ps_err_t ps_app_display_init(ps_app *app) {
     if (app == NULL || app->fb.width <= 0 || app->fb.height <= 0) {
         return PS_ERR_INVALID;
     }
-    bytes = (uint32_t)(((size_t)app->fb.width * (size_t)app->fb.height / 4u) * sizeof(uint16_t));
+    bytes = (uint32_t)(((size_t)app->fb.width * (size_t)app->fb.height / 10u) * sizeof(uint16_t));
     bytes &= ~3u;
     if (bytes < 1024u) {
         bytes = 1024u;

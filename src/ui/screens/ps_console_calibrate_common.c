@@ -7,6 +7,7 @@
  */
 #include "ui/screens/ps_console_calibrate_int.h"
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
@@ -23,6 +24,8 @@ static void confirm_submit(void *user_data) {
 
 void ps_calibrate_ask(const char *title, const char *message, const char *action,
                       ps_command_intent intent) {
+    if (!ps_policy_allow_calibration())
+        return;
     s_pending = intent;
     m3e_confirm_dialog(ps_ui_layer(), title, message, action, "Back", confirm_submit, NULL);
 }

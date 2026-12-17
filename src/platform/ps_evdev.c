@@ -108,6 +108,7 @@ static void reset_touch_state(ps_evdev *dev) {
     dev->stable_x = 0;
     dev->stable_y = 0;
     dev->have_stable = false;
+    dev->resync = false;
 }
 
 static void fail_device(ps_evdev *dev) {
@@ -194,10 +195,10 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
             continue;
         }
         if (item->type == EV_ABS) {
-            if (item->code == ABS_X || item->code == ABS_MT_POSITION_X) {
+            if (item->code == ABS_MT_POSITION_X || (!dev->has_mt && item->code == ABS_X)) {
                 dev->raw_x = item->value;
                 dev->have_x = true;
-            } else if (item->code == ABS_Y || item->code == ABS_MT_POSITION_Y) {
+            } else if (item->code == ABS_MT_POSITION_Y || (!dev->has_mt && item->code == ABS_Y)) {
                 dev->raw_y = item->value;
                 dev->have_y = true;
             } else if (item->code == ABS_MT_SLOT) {
@@ -213,6 +214,9 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
             }
         } else if (item->type == EV_KEY && item->code == BTN_TOUCH) {
             dev->btn_down = item->value != 0;
+            if (!dev->btn_down) {
+                memset(dev->slot_down, 0, sizeof(dev->slot_down));
+            }
         } else if (item->type == EV_SYN && item->code == SYN_REPORT) {
             update_state(dev);
             queue_push(dev, dev->pressed, dev->x, dev->y, dev->raw_x, dev->raw_y);

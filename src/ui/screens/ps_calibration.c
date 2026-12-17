@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -153,6 +154,8 @@ static lv_obj_t *create_marker(lv_obj_t *root) {
 }
 
 void ps_calibration_open(void) {
+    if (!ps_policy_allow_calibration())
+        return;
     if (s_root)
         ps_calibration_close();
     reset_session();

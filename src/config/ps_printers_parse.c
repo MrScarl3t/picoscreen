@@ -208,6 +208,7 @@ static bool parse_profile_line(char *value, ps_printer_profile *profile) {
         return false;
     }
     profile->port = (int32_t)port;
+    ps_printer_caps_default(&profile->caps);
     return true;
 }
 
@@ -218,6 +219,7 @@ bool ps_printers_parse_text(char *text) {
     size_t active = 0;
     bool has_version = false;
     bool has_active = false;
+    bool has_caps[PS_PRINTERS_MAX] = {false};
     char *cursor = text;
     memset(profiles, 0, sizeof(profiles));
     while (*cursor != '\0') {
@@ -245,10 +247,14 @@ bool ps_printers_parse_text(char *text) {
         trim_line(value);
         if (strcmp(key, "version") == 0) {
             uint32_t version;
-            if (has_version || !parse_uint(value, 1u, 1u, &version)) {
+            if (has_version || !parse_uint(value, 1u, 2u, &version)) {
                 return false;
             }
             has_version = true;
+        } else if (strcmp(key, "caps") == 0) {
+            if (!ps_printers_caps_parse_line(value, profiles, count, has_caps)) {
+                return false;
+            }
         } else if (strcmp(key, "active") == 0) {
             uint32_t parsed;
             if (has_active || !parse_uint(value, 0u, PS_PRINTERS_MAX - 1u, &parsed)) {

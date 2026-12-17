@@ -81,3 +81,76 @@ lv_obj_t *m3e_card_set_title(lv_obj_t *card, const char *title) {
     }
     return m3e_label_create(header, title, M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
 }
+
+lv_obj_t *m3e_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height) {
+    static const uint8_t bands[7][3] = {
+        {239, 68, 68}, {245, 158, 11}, {234, 179, 8},  {34, 197, 94},
+        {6, 182, 212}, {59, 130, 246}, {139, 92, 246},
+    };
+    lv_obj_t *pill = lv_obj_create(parent);
+    if (!pill)
+        return NULL;
+    lv_obj_set_size(pill, width, height);
+    lv_obj_set_scrollable(pill, false);
+    lv_obj_set_clickable(pill, false);
+    lv_obj_set_style_bg_opa(pill, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(pill, 0, 0);
+    lv_obj_set_style_pad_all(pill, 0, 0);
+    lv_obj_set_style_pad_row(pill, 0, 0);
+    lv_obj_set_style_pad_column(pill, 0, 0);
+    lv_obj_set_style_radius(pill, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_clip_corner(pill, true, 0);
+    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    for (int i = 0; i < 7; i++) {
+        int32_t x0 = (width * i) / 7;
+        int32_t x1 = (width * (i + 1)) / 7;
+        int32_t band_w = x1 - x0;
+        if (band_w < 1)
+            band_w = 1;
+        lv_obj_t *band = lv_obj_create(pill);
+        if (!band)
+            continue;
+        lv_obj_set_scrollable(band, false);
+        lv_obj_set_clickable(band, false);
+        lv_obj_set_size(band, band_w, height);
+        lv_obj_set_style_bg_opa(band, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(band, lv_color_make(bands[i][0], bands[i][1], bands[i][2]), 0);
+        lv_obj_set_style_bg_grad_opa(band, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(band, 0, 0);
+        lv_obj_set_style_outline_width(band, 0, 0);
+        lv_obj_set_style_shadow_width(band, 0, 0);
+        lv_obj_set_style_pad_all(band, 0, 0);
+        lv_obj_set_style_radius(band, 0, 0);
+    }
+    return pill;
+}
+
+void m3e_style_apply_bg(lv_obj_t *obj, m3e_role_t role) {
+    lv_obj_add_style(obj, m3e_bg_style(role), 0);
+}
+
+void m3e_style_apply_fg(lv_obj_t *obj, m3e_role_t role) {
+    lv_obj_add_style(obj, m3e_fg_style(role), 0);
+}
+
+void m3e_style_apply_outline(lv_obj_t *obj, m3e_role_t role) {
+    lv_obj_add_style(obj, m3e_outline_style(role), 0);
+}
+
+void m3e_style_apply_shape(lv_obj_t *obj, m3e_shape_t shape) {
+    lv_obj_add_style(obj, m3e_shape_style(shape), 0);
+}
+
+void m3e_style_apply_text(lv_obj_t *obj, m3e_text_role_t text_role, m3e_role_t color_role) {
+    lv_obj_add_style(obj, m3e_text_style(text_role), 0);
+    lv_obj_add_style(obj, m3e_fg_style(color_role), 0);
+}
+
+lv_obj_t *m3e_label_create(lv_obj_t *parent, const char *text, m3e_text_role_t text_role,
+                           m3e_role_t color_role) {
+    lv_obj_t *label = lv_label_create(parent);
+    m3e_style_apply_text(label, text_role, color_role);
+    lv_label_set_text(label, text ? text : "");
+    return label;
+}

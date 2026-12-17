@@ -1,0 +1,1 @@
+{"result":{"objects":["extruder","heater_bed","fan","print_stats","virtual_sdcard","display_status","gcode_move","toolhead","bed_mesh","temperature_sensor chamber_temp","temperature_fan chamber_fan","fan_generic chamber","temperature_sensor mcu_temp","temperature_sensor nozzle_mcu_temp","mcu","mcu nozzle_mcu","mcu leveling_mcu","webcam webcam"]}}

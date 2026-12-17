@@ -47,6 +47,40 @@ static ps_err_t parse_color(const char *text, uint32_t *out) {
     return PS_OK;
 }
 
+static ps_err_t parse_tenths(const char *text, int32_t *out) {
+    const char *cursor = text;
+    int32_t whole = 0;
+    int32_t fraction = 0;
+    size_t digits = 0;
+    if (*cursor < '0' || *cursor > '9') {
+        return PS_ERR_INVALID;
+    }
+    while (*cursor >= '0' && *cursor <= '9') {
+        if (digits >= 3) {
+            return PS_ERR_INVALID;
+        }
+        whole = whole * 10 + (*cursor - '0');
+        if (whole > 70) {
+            return PS_ERR_INVALID;
+        }
+        digits++;
+        cursor++;
+    }
+    if (*cursor == '.') {
+        cursor++;
+        if (*cursor < '0' || *cursor > '9') {
+            return PS_ERR_INVALID;
+        }
+        fraction = *cursor - '0';
+        cursor++;
+    }
+    if (*cursor != '\0') {
+        return PS_ERR_INVALID;
+    }
+    *out = whole * 10 + fraction;
+    return PS_OK;
+}
+
 ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const char *text, char *why,
                                size_t why_cap) {
     const ps_setting_meta *meta = ps_setting_meta_at(id);
@@ -230,6 +264,18 @@ ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const ch
         }
         if (ps_setting_set_int(settings, id, (int32_t)value) != PS_OK) {
             parse_error(why, why_cap, "integer is not an allowed value");
+            return PS_ERR_INVALID;
+        }
+        return PS_OK;
+    }
+    if (meta->type == PS_SETTING_DECIMAL) {
+        int32_t tenths;
+        if (parse_tenths(buffer, &tenths) != PS_OK) {
+            parse_error(why, why_cap, "expected a decimal such as 4.3");
+            return PS_ERR_INVALID;
+        }
+        if (ps_setting_set_int(settings, id, tenths) != PS_OK) {
+            parse_error(why, why_cap, "expected 0, 3.5, 4.3, 5.0, or 7.0");
             return PS_ERR_INVALID;
         }
         return PS_OK;

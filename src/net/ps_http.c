@@ -21,6 +21,18 @@ void ps_http_timeouts_default(ps_http_timeouts *timeouts) {
     }
 }
 
+void ps_http_response_reset(ps_http_response *response) {
+    if (response == NULL) {
+        return;
+    }
+    response->status = 0;
+    response->has_content_length = false;
+    response->content_length = 0;
+    response->body_length = 0;
+    response->content_type[0] = '\0';
+    response->body[0] = '\0';
+}
+
 bool ps_http_safe_text(const char *text, size_t capacity) {
     size_t length;
     if (text == NULL) {
@@ -177,7 +189,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     if (!ps_url_supported_host(url->host)) {
         return PS_ERR_UNSUPPORTED;
     }
-    memset(response, 0, sizeof(*response));
+    ps_http_response_reset(response);
     ps_tls_conn_init(&tls);
     total_deadline = ps_now_ms() + (int64_t)timeouts->total_ms;
     result = ps_http_connect(url, timeouts, total_deadline, &fd, &tls);

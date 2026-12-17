@@ -76,6 +76,10 @@ fail() {
     exit 1
 }
 
+for required in LICENSE THIRD_PARTY_LICENSES.md; do
+    [[ -f $ROOT/$required ]] || fail "missing required file: $required"
+done
+
 toolchain_for() {
     case $1 in
     armv7 | aarch64 | mipsel) printf '%s\n' "$ROOT/cmake/toolchains/$1-musl.cmake" ;;
@@ -142,17 +146,23 @@ build_bundle() {
     sha=$(sha256_of "$bin")
 
     rm -rf "$stage" "$archive"
-    mkdir -p "$stage/config" "$stage/docs"
+    mkdir -p "$stage/config/devices" "$stage/docs"
     install -m 0755 "$bin" "$stage/picoscreen"
     install -m 0755 "$ROOT/packaging/install.sh" "$stage/install.sh"
     install -m 0755 "$ROOT/packaging/picoscreen.initd" "$stage/picoscreen.initd"
     install -m 0755 "$ROOT/packaging/picoscreen-switch.sh" "$stage/picoscreen-switch.sh"
     install -m 0644 "$ROOT/config/picoscreen.cfg.example" "$stage/config/picoscreen.cfg.example"
     install -m 0644 "$ROOT/config/layout.toml" "$stage/config/layout.toml"
+    for profile in "$ROOT"/config/devices/*.cfg; do
+        [[ -f $profile ]] || fail "missing hardware profile: $profile"
+        install -m 0644 "$profile" "$stage/config/devices/"
+    done
     install -m 0644 "$ROOT/docs/BENCHMARKS.md" "$stage/docs/BENCHMARKS.md"
     if [[ -f $ROOT/docs/DEPLOY.md ]]; then
         install -m 0644 "$ROOT/docs/DEPLOY.md" "$stage/docs/DEPLOY.md"
     fi
+    install -m 0644 "$ROOT/LICENSE" "$stage/LICENSE"
+    install -m 0644 "$ROOT/THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
     cfg_sha=$(sha256_of "$stage/config/picoscreen.cfg.example")
     layout_sha=$(sha256_of "$stage/config/layout.toml")
 

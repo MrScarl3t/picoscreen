@@ -23,7 +23,8 @@ typedef enum ps_setting_type {
     PS_SETTING_BOOL = 0,
     PS_SETTING_INT = 1,
     PS_SETTING_STRING = 2,
-    PS_SETTING_COLOR = 3
+    PS_SETTING_COLOR = 3,
+    PS_SETTING_DECIMAL = 4
 } ps_setting_type;
 
 typedef enum ps_setting_id {

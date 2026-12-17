@@ -1,5 +1,5 @@
 /*
- * Purpose: Samples bounded runtime telemetry (RSS/PSS, WS counters, FPS).
+ * Purpose: Samples bounded runtime telemetry (RSS/PSS/anon/dirty, WS, FPS).
  * Ownership: Caller owns ps_diag; sampling mutates only that value.
  * Threading: Single runtime thread; reads /proc/self files synchronously.
  * Lifetime: No heap retained; output is fixed-size fields.
@@ -23,6 +23,8 @@ typedef struct ps_diag {
     uint64_t rss_kib;
     uint64_t hwm_kib;
     uint64_t pss_kib;
+    uint64_t anon_kib;
+    uint64_t private_dirty_kib;
     uint64_t flush_count;
     uint64_t elapsed_ms;
     uint32_t ws_reconnects;

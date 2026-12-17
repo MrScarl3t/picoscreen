@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -156,6 +157,8 @@ static float toolhead_target(void) {
 static void mpc_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     (void)e;
+    if (!ps_policy_allow_calibration())
+        return;
     if (mpc_available(model))
         (void)ps_ui_intent_submit(ps_intent_mpc_calibrate(PS_HEATER_TOOLHEAD, toolhead_target()));
     else
@@ -237,8 +240,10 @@ lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)step_card(pane, "Z-offset (mm)", ps_subj_zoffset, "%s", 4);
     (void)step_card(pane, "Max accel", ps_subj_accel, "%s", 8);
     (void)step_card(pane, "Max velocity", ps_subj_velocity, "%s", 10);
-    (void)mpc_card(pane, mpc);
-    if (mpc)
-        (void)feedforward_card(pane);
+    if (ps_policy_allow_calibration()) {
+        (void)mpc_card(pane, mpc);
+        if (mpc)
+            (void)feedforward_card(pane);
+    }
     return pane;
 }

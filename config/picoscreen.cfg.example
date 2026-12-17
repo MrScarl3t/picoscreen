@@ -26,6 +26,7 @@ network_timeout: 5
 auto_reconnect: true
 
 [display]
+screen_diagonal_in: 0
 backlight: 100
 auto_sleep: 600
 dim_level: 40

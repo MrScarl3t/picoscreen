@@ -228,16 +228,45 @@ static bool name_contains_ci(const char *text, const char *needle) {
     return false;
 }
 
-static void read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
+static bool read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
     double value = number_at(object, "temperature", NAN);
     if (isfinite(value) && value >= -100.0 && value <= 500.0) {
         sensor->present = true;
         sensor->current_c = (float)value;
+        return true;
     }
+    return false;
 }
 
 static bool is_temperature_host(const char *name) {
     return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
+}
+
+static int mcu_sensor_priority(const char *name) {
+    if (strcmp(name, "mcu") == 0 || strcmp(name, "temperature_sensor mcu_temp") == 0 ||
+        strcmp(name, "temperature_sensor mcu") == 0 ||
+        strcmp(name, "temperature_sensor mainboard") == 0 ||
+        strcmp(name, "temperature_sensor mainboard_temp") == 0) {
+        return 3;
+    }
+    if (name_contains_ci(name, "nozzle") && name_contains_ci(name, "mcu")) {
+        return 1;
+    }
+    if (name_contains_ci(name, "mcu") || name_contains_ci(name, "mainboard") ||
+        name_contains_ci(name, "board")) {
+        return 2;
+    }
+    return 0;
+}
+
+static void apply_mcu_sensor(yyjson_val *object, const char *name, ps_snapshot *snapshot) {
+    int priority = mcu_sensor_priority(name);
+    if (priority <= 0 || priority < (int)snapshot->mcu_temp_priority) {
+        return;
+    }
+    if (read_sensor(object, &snapshot->mcu_temp) && priority > (int)snapshot->mcu_temp_priority) {
+        snapshot->mcu_temp_priority = (uint8_t)priority;
+    }
 }
 
 static void read_sensors(yyjson_val *status, ps_snapshot *snapshot) {
@@ -251,15 +280,14 @@ static void read_sensors(yyjson_val *status, ps_snapshot *snapshot) {
             continue;
         }
         if (is_temperature_host(name)) {
-            read_sensor(object, &snapshot->host_temp);
+            (void)read_sensor(object, &snapshot->host_temp);
         } else if (strcmp(name, "mcu") == 0) {
-            read_sensor(object, &snapshot->mcu_temp);
+            apply_mcu_sensor(object, name, snapshot);
         } else if (strncmp(name, "temperature_sensor ", 19) == 0) {
             if (name_contains_ci(name, "host")) {
-                read_sensor(object, &snapshot->host_temp);
-            } else if (name_contains_ci(name, "mcu") || name_contains_ci(name, "mainboard") ||
-                       name_contains_ci(name, "board")) {
-                read_sensor(object, &snapshot->mcu_temp);
+                (void)read_sensor(object, &snapshot->host_temp);
+            } else {
+                apply_mcu_sensor(object, name, snapshot);
             }
         }
     }
@@ -311,6 +339,31 @@ static void read_heater(yyjson_val *status, const char *key, ps_heater_state *he
     heater->target_c = (float)number_at(object, "target", 0.0);
 }
 
+static const char *dynamic_chamber_key(yyjson_val *status) {
+    static const char *const PREFIXES[] = {"temperature_sensor ", "heater_generic "};
+    size_t prefix;
+    if (!yyjson_is_obj(status)) {
+        return NULL;
+    }
+    for (prefix = 0; prefix < sizeof(PREFIXES) / sizeof(PREFIXES[0]); prefix++) {
+        size_t prefix_length = strlen(PREFIXES[prefix]);
+        yyjson_obj_iter iterator = yyjson_obj_iter_with(status);
+        yyjson_val *key;
+        while ((key = yyjson_obj_iter_next(&iterator)) != NULL) {
+            const char *name = yyjson_get_str(key);
+            yyjson_val *object = yyjson_obj_iter_get_val(key);
+            if (name == NULL || !yyjson_is_obj(object)) {
+                continue;
+            }
+            if (strncmp(name, PREFIXES[prefix], prefix_length) == 0 &&
+                strstr(name + prefix_length, "chamber") != NULL) {
+                return name;
+            }
+        }
+    }
+    return NULL;
+}
+
 ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot) {
     uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
@@ -349,6 +402,12 @@ ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot) {
     }
     if (!snapshot->chamber.present) {
         read_heater(status, "temperature_sensor chamber", &snapshot->chamber);
+    }
+    if (!snapshot->chamber.present) {
+        const char *chamber = dynamic_chamber_key(status);
+        if (chamber != NULL) {
+            read_heater(status, chamber, &snapshot->chamber);
+        }
     }
     read_sensors(status, snapshot);
     read_extras(status, print_stats, gcode_move, snapshot);

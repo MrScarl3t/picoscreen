@@ -209,7 +209,7 @@ process telemetry over a 5 s idle window:
 - **0-FPS sleep:** `ambient_mode: black` blanks the panel via `FBIOBLANK`
   (`blank=4`, backlight 0, timers paused), clears the framebuffer memory, and
   a wake tap is swallowed while the screen unblanks/redraws. Re-verified in
-  M15 fix QA (`/tmp/opencode/deploy-m15-fix/`, entire fb0 memory zero while
+  M15 fix QA (`/tmp/picoscreen-qa/deploy-m15-fix/`, entire fb0 memory zero while
   blanked, normal Home after wake). AOD (`ambient_mode: aod`) keeps an opaque
   black ambient overlay at configured ambient brightness with a 1 s clock
   update and 60 s anti-burn-in shift.
@@ -262,3 +262,109 @@ window with `CLK_TCK=100`; live Moonraker on `:80`, 1 thread each.
   (400.25 s final rerun); ASan/UBSan Debug CTest 20/20 PASS excluding `release_pkg`;
   `test_ui` render PASS; `check-ui-refs.py` RESULT 0 failed; 15 bundles
   packaged twice with byte-identical `SHA256SUMS`.
+
+## Phase 1 / v0.0.1 final RAM, browser and policy pass (.145 armv7, .141 mipsel)
+
+Measured on both physical printers after the final smart file-browser,
+OEM-policy, Console empty-state, and K1 Max ARGB alpha fixes, redeployed from
+the reproducible 15-bundle matrix. Balanced static musl binaries:
+armv7/balanced binary 1,214,648 B, SHA-256
+`3af365839041fdf937c32cdfe106b59c0d785aa30f2b9446eaca84d4eac5ba82`;
+mipsel/balanced binary 1,625,620 B, SHA-256
+`0e5e1bc0116314bd70f71f058c54fe1cd9f238360a1af942570c517d2b48cf0e`.
+Idle CPU is `(utime + stime)` delta over a 10 s window with `CLK_TCK=100`;
+live Moonraker on `:80`/`:7125`, 1 thread each.
+
+| Printer | Resolution / framebuffer | Config | Idle CPU % | Jiffies / window | VmRSS kB | PSS kB | Private_Dirty kB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `.145` Elegoo Centauri Carbon 2 (armv7l) | 532x300 32bpp, `fb0/blank=0` | original config SHA `9b70accd…9289` | 1.50 | 15 / 10.010 s | 1104 | 1092 | 392 |
+| `.141` Creality K1 Max (mips) | 800x480 logical via rotate 90; raw jzfb 480x800 ARGB 32bpp stride 1920 | active QA config SHA `5e9edef2…862ca` | 0.60 | 6 / 10.009 s | 2268 | 2264 | 752 |
+
+- `.145` stays below all limits (`<=2.0%` idle CPU, `<1536 KiB` VmRSS):
+  1.499% CPU, 1104 kB RSS, 392 kB Private_Dirty, 1 thread, PicoScreen left
+  active with its original config and `/etc/rc5.d/S97picoscreen` hook intact.
+- `.141` stays within limits (`<=2.0%` idle CPU, `<=2.3 MiB` VmRSS,
+  `<1.0 MiB` Private_Dirty): 0.599% CPU, 2268 kB (2.215 MiB) RSS, 752 kB
+  Private_Dirty, 1 thread. The `/dev/fb0` mapping reports 0 kB Rss/Pss in
+  smaps; `blank` sysfs reads 0 bytes on this kernel (live captures confirm
+  active/unblanked display). GuppyScreen remained stopped and no permanent
+  boot hook was installed; PicoScreen left active for in-person testing.
+- Physical K1 Max black-panel root cause and built-in fix: `.141` uses an
+  Ingenic jzfb ARGB32 framebuffer (`rgba 8/16,8/8,8/0,8/24`, alpha byte at
+  offset 24). PicoScreen wrote alpha `0x00`, making the layer transparent to
+  the panel while raw RGB captures still showed the UI (`alpha0=384000`,
+  `alphaFF=0`). `ps_fbdev` now parses the transparent descriptor, computes an
+  opaque-alpha mask, clears 32bpp alpha surfaces to opaque black, and ORs
+  opaque alpha bits into every 32bpp present path (rotated and pwrite/mmap);
+  `ps_backlight_open` also best-effort wakes sibling `bl_power=0`. Offline
+  regression `test_fbdev_argb32_alpha` covers opaque ARGB present, clear,
+  mask, and rotated present. Post-fix raw `/dev/fb0` readback on `.141`
+  confirms `alpha0=0`, `alphaFF=384000`, `other=0` after Home, Print, Console,
+  and final Home with clean captures and no stale frames.
+- Final gates: clang-format dry-run clean; Release eco CTest 23/23 PASS
+  (`release_pkg` 518.69 s; total 528.57 s); ASan/UBSan Debug post-fix 22/22
+  suite PASS plus `release_pkg` 1/1 PASS (505.33 s; full 23/23 PASS pre-alpha
+  with leak detection); `test_ui` render PASS; `check-ui-refs.py` RESULT 0
+  failed; all 15 bundles packaged twice with byte-identical `SHA256SUMS` and
+  every archive carrying `LICENSE` + `THIRD_PARTY_LICENSES.md`.
+- `ps_policy` OEM controls verified live: temporary `policy.cfg`
+  (`allow_dev_mode = false`) hid the Dev nav and blocked 5-tap About unlock;
+  config restored exact and policy removed afterward.
+- Console bug-hunt fix verified on `.141` in dark and light: live connection
+  with zero `gcode_store` output now shows `No console output yet.` instead of
+  `Waiting for Moonraker...`; offline regression added to `ui_soak`.
+- Public tree hygiene: tracked files contain no private legal name, AI tool
+  names, private LAN IPs, secrets/tokens/API keys, or private keys; internal
+  agent configs are untracked/ignored. `.181` was never contacted.
+
+## Final `dp` Scaling, Device Profiles, Browser & OEM Pass (.145 armv7, .141 mipsel)
+
+Measured on both physical printers after the final `dp` scaling, persistent
+`device.cfg`, cached capability, File Browser Sort, and installer auto-seed
+changes. Balanced static musl binaries: armv7/balanced binary 1,260,748 B,
+SHA-256 `5ac69b5e3d2de63929ff137b9470f7f8b97d5e4af879f6490a7b82fbfa8b6d24`;
+mipsel/balanced binary 1,695,300 B, SHA-256
+`a3e0179d69ad85c4fc0d3a9112c83465210d1c91b254c5ab43dfb5fcc7a0f33b`.
+Idle CPU is `(utime + stime)` delta over a 10 s window with `CLK_TCK=100`;
+telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
+1 thread each.
+
+| Printer | Resolution / scale | Config / hardware profile | Idle CPU % | Jiffies / window | VmRSS kB | PSS kB | Private_Dirty kB |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `.145` Elegoo Centauri Carbon 2 (armv7l) | 532x300, 3.5", 100% | original config SHA `9b70accd…9289`; `device.cfg` `f086b0fd…179f87` (`centauri-carbon-2`, pwrite) | 0.90 | 9 / 10.010 s | 1636 | 1624 | 460 |
+| `.141` Creality K1 Max (mips) | 480x800 raw / 800x480 logical rotate 90, 4.3", ~125% | original config SHA `9c5cb388…1ca2f` untouched; QA `qa-final.cfg` `654d6a56…7da256a`; `device.cfg` `b18772a1…1bee` (`k1-max`, mmap) | 0.60 | 6 / 10.010 s | 2188 | 2184 | 740 |
+
+- `dp` scaling uses `[display] screen_diagonal_in` auto-detection
+  (`532x300→3.5"`, `800x480→4.3"`, `1024x600→7.0"`) or an explicit value, with
+  a `174.5 PPI` baseline at 532x300/3.5" and clamp `85–130%`; `.141` 800x480 at
+  4.3" (~218 PPI) renders ~125% typography, icons, padding and touch targets.
+- Both printers beat the `<=1.5%` awake idle CPU target and recent RSS history:
+  `.145` 0.899% / 1636 kB (vs 1.499% / 1104 kB in the Phase 1 pass) and `.141`
+  0.599% / 2188 kB (vs 0.599% / 2268 kB). The earlier 1.998% `.141` reading was
+  taken after 52 min idle in the configured AOD overlay rather than awake Home.
+- Persistent hardware profiles: `.145` `device.cfg` (`299 B`, 532x300, rotate 0,
+  3.5", pwrite, event0, backlight) and `.141` `device.cfg` (`257 B`, 480x800
+  native, rotate 90, 4.3", mmap, event0, backlight_pwm0) survived upgrade and
+  reload. A fresh temp-prefix `.141` installer run with no
+  `PICOSCREEN_BOARD_ID`/override seeded `board_id: k1-max` via the new
+  `uname -m` / framebuffer-size fallback chain.
+- File Browser QA on both: single-row header `Files | Queue & History` +
+  single-line `Sort ▾` (no wrap/clipping at 532x300 or 800x480) + `Search`,
+  Auto-Fit grid, smart shortened titles (`base miffy box`), `GCODE` overlays
+  over transparent 3D parts, and no top-level `Root` breadcrumb. Display &
+  Theme shows Screen Size (`Auto | 3.5" | 4.3" | 5.0" | 7.0"`) and File Browser
+  Layout (`Auto | List | 2x2 | 4x2`). Home `ALERTS` tile shows centered stacked
+  `ALERTS / OK / No alerts` and balanced Quick Card buttons at both scales.
+- OEM policy re-check on `.145`: temporary `policy.cfg`
+  (`allow_dev_mode = false`) hid Dev nav and blocked 5-tap About unlock; policy
+  removed and original config SHA restored exact, `rc5` hook intact. `.141`
+  kept no permanent boot hook and GuppyScreen stayed stopped. Both left running
+  active on Home.
+- Final gates: clang-format dry-run clean; Release eco CTest **24/24 PASS**
+  (470.52 s; `release_pkg` 461.10 s); ASan/UBSan Debug CTest **23/23 PASS**
+  excluding `release_pkg` with leak detection on; `test_ui` render PASS;
+  `check-ui-refs.py` RESULT 0 failed. QA captures and logs under
+  `/tmp/picoscreen-qa/final-dp-20261217/` (`145_home_final.png`,
+  `145_print_files.png`, `145_display_theme_a/b.png`, `145_policy_*.png`,
+  `141_home.png`, `141_print_files.png`, `141_display_theme_a/b.png`,
+  `final-status-*.txt`, `*_awake_metrics.txt`). `.181` was never contacted.

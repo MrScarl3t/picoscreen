@@ -163,6 +163,9 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
                 server->has_power = true;
             } else if (strcmp(yyjson_get_str(component), "update_manager") == 0) {
                 server->has_update = true;
+            } else if (strcmp(yyjson_get_str(component), "webcam") == 0 ||
+                       strcmp(yyjson_get_str(component), "camera") == 0) {
+                server->has_camera = true;
             }
         }
     }
@@ -384,5 +387,8 @@ void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server
     }
     if (server->has_update) {
         capabilities->flags |= PS_CAP_UPDATE;
+    }
+    if (server->has_camera) {
+        capabilities->flags |= PS_CAP_CAMERA;
     }
 }

@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -42,7 +43,7 @@ static lv_obj_t *row_info(lv_obj_t *row, const char *name, const char *detail) {
 static void update_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     const ps_ui_model *model = ps_ui_model_get();
-    if (!model || index < 0 || index >= model->updates.count) {
+    if (!model || !ps_policy_allow_updates_ui() || index < 0 || index >= model->updates.count) {
         return;
     }
     const ps_update_component *component = &model->updates.components[index];

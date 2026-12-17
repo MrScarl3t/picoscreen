@@ -18,6 +18,8 @@
 
 #if PS_TIER_ID <= 2
 #define PS_THUMB_TILE 64
+#elif PS_TIER_ID == 3
+#define PS_THUMB_TILE 80
 #else
 #define PS_THUMB_TILE 96
 #endif

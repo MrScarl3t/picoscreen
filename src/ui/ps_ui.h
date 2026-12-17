@@ -108,6 +108,8 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_SHEET_OFFSET_3,
     PS_UI_SETTING_MPC_FAN_BREAKPOINTS,
     PS_UI_SETTING_MPC_AMBIENT_SENSOR,
+    PS_UI_SETTING_FILE_LAYOUT,
+    PS_UI_SETTING_SCREEN_DIAGONAL, /* value: tenths of inch; 0=auto, 35,43,50,70 */
     /* action kinds; value ignored unless noted */
     PS_UI_SETTING_RECONNECT,
     PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */

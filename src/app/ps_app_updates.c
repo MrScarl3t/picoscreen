@@ -57,10 +57,18 @@ void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options,
     if (updates == NULL || options == NULL) {
         return;
     }
-    memset(updates, 0, sizeof(*updates));
+    ps_http_async_reset(&updates->job);
+    ps_http_response_reset(&updates->response);
+    updates->url.host[0] = '\0';
+    updates->url.port = 0;
+    updates->url.tls = false;
+    updates->token[0] = '\0';
     ps_updates_init(&updates->updates);
     ps_power_devices_init(&updates->power);
-    updates->job.fd = -1;
+    updates->next_ms = 0;
+    updates->stage = 0;
+    updates->busy = false;
+    updates->enabled = false;
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &updates->url) != PS_OK ||
         !ps_url_supported_host(updates->url.host)) {
         return;

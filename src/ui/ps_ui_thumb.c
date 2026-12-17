@@ -1,8 +1,8 @@
 /*
  * Purpose: Renders cached RGB565A8 thumbnails as frameless LVGL images with a fallback.
- * Ownership: Pixel copies use libc malloc and are freed with the LVGL image tree.
+ * Ownership: Widgets alias cache slot memory pinned via retain until image deletion.
  * Threading: Single UI thread only.
- * Lifetime: One lazily initialised cache for the process lifetime; image data per widget.
+ * Lifetime: Zero pixel copy; retained cache slot is released in LV_EVENT_DELETE.
  * Related: ui/ps_ui_util.h, core/ps_thumb_cache.c
  */
 #include "ui/ps_ui_util.h"
@@ -23,14 +23,14 @@ ps_thumb_cache *ps_ui_thumb_cache(void) {
 
 typedef struct ps_thumb_image {
     lv_image_dsc_t dsc;
-    uint8_t *pixels;
-    lv_obj_t *obj;
+    ps_thumb_cache *cache;
+    ps_thumb_view view;
 } ps_thumb_image;
 
 static void thumb_image_delete(lv_event_t *e) {
     ps_thumb_image *image = lv_event_get_user_data(e);
     if (image) {
-        free(image->pixels);
+        ps_thumb_cache_release(image->cache, &image->view);
         free(image);
     }
 }
@@ -40,11 +40,8 @@ static lv_obj_t *thumb_fallback(lv_obj_t *parent, int32_t size) {
 }
 
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size) {
-    ps_thumb_view view;
     ps_thumb_cache *cache;
     ps_thumb_image *image;
-    size_t bytes;
-    uint8_t *pixels;
     lv_obj_t *wrap;
     lv_obj_t *obj;
     uint32_t scale_w;
@@ -54,34 +51,33 @@ lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size) {
     }
 
     cache = ps_ui_thumb_cache();
-    if (key == NULL || key[0] == '\0' || !ps_thumb_cache_get(cache, key, &view)) {
+    if (key == NULL || key[0] == '\0') {
         return thumb_fallback(parent, size);
     }
 
-    bytes = view.data_size;
-    /* Keep full per-widget pixel copies off LVGL's small builtin heap. */
+    /* Widget metadata only: pixel data stays aliased in the pinned cache slot. */
     image = malloc(sizeof(*image));
-    pixels = malloc(bytes);
-    if (image == NULL || pixels == NULL) {
-        free(pixels);
-        free(image);
+    if (image == NULL) {
         return thumb_fallback(parent, size);
     }
     memset(image, 0, sizeof(*image));
-    memcpy(pixels, view.data, bytes);
-    image->pixels = pixels;
+    image->cache = cache;
+    if (!ps_thumb_cache_retain(cache, key, &image->view)) {
+        free(image);
+        return thumb_fallback(parent, size);
+    }
     image->dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
     image->dsc.header.cf = LV_COLOR_FORMAT_RGB565A8;
-    image->dsc.header.w = view.width;
-    image->dsc.header.h = view.height;
-    image->dsc.header.stride = (uint32_t)view.width * 2u;
-    image->dsc.data_size = (uint32_t)bytes;
-    image->dsc.data = pixels;
+    image->dsc.header.w = image->view.width;
+    image->dsc.header.h = image->view.height;
+    image->dsc.header.stride = (uint32_t)image->view.width * 2u;
+    image->dsc.data_size = (uint32_t)image->view.data_size;
+    image->dsc.data = image->view.data;
 
     /* Transparent frameless wrapper: the alpha image floats on the card surface. */
     wrap = lv_obj_create(parent);
     if (wrap == NULL) {
-        free(pixels);
+        ps_thumb_cache_release(image->cache, &image->view);
         free(image);
         return thumb_fallback(parent, size);
     }
@@ -93,14 +89,14 @@ lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size) {
     obj = lv_image_create(wrap);
     if (obj == NULL) {
         lv_obj_delete(wrap);
-        free(pixels);
+        ps_thumb_cache_release(image->cache, &image->view);
         free(image);
         return thumb_fallback(parent, size);
     }
     ps_ui_transparent(obj);
     lv_image_set_src(obj, &image->dsc);
-    scale_w = (uint32_t)(((int64_t)size * 256) / view.width);
-    scale_h = (uint32_t)(((int64_t)size * 256) / view.height);
+    scale_w = (uint32_t)(((int64_t)size * 256) / image->view.width);
+    scale_h = (uint32_t)(((int64_t)size * 256) / image->view.height);
     lv_image_set_scale(obj, scale_w < scale_h ? scale_w : scale_h);
     lv_obj_set_size(obj, size, size);
     /* Preserve the gcode aspect ratio: letterbox instead of stretching. */

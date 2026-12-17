@@ -1,29 +1,89 @@
-# Build output
+# Build output and caches
 build/
 dist/
+out/
 cmake-build-*/
 CMakeCache.txt
 CMakeFiles/
+CMakeUserPresets.json
+compile_commands.json
 node_modules/
+*.o
+*.a
+*.so
+*.dylib
+*.exe
+/picoscreen
+/picoscreen-*.tar.gz
 
-# Secrets
+# Packaging and local artifacts
+*.tar.gz
+*.tgz
+*.zip
+*.tmp
+*.temp
+*.log
+.cache/
+.local/
+/releases/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Secrets and credentials (never commit or push these)
 .env
 .env.*
-!.env.example
+*.env
 *.pem
 *.key
+*.p12
+*.pfx
+*.p8
+*.ppk
+*.jks
+*.keystore
+*.kdbx
+*.secret
+*.secrets
+*.token
+*.pass
+*.password
+*.ovpn
+*password*
+*passwd*
+*secret*
+*token*
+*credential*
 *id_rsa*
 *id_ed25519*
+*id_ecdsa*
+*id_dsa*
+.ssh/
+.aws/
+.gnupg/
+.netrc
+.pgpass
+.git-credentials
+secrets/
+secret/
+credentials/
+!.env.example
 
-# OpenCode runtime (plugin installs, local state)
-.opencode/node_modules/
-.opencode/package.json
-.opencode/package-lock.json
-.opencode/bun.lock
-.opencode/state/
-
-# OS and editor
+# OS, editor, and backup files
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+.#*
+\#*#
+*.orig
+*.rej
+*.bak

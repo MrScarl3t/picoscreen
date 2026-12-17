@@ -15,12 +15,15 @@
 
 PREFIX=${PICOSCREEN_PREFIX:-/user-resource/picoscreen}
 DAEMON=$PREFIX/bin/picoscreen
-CONFIG=$PREFIX/etc/picoscreen/picoscreen.cfg
+CONFIG=${PICOSCREEN_CONFIG:-$PREFIX/etc/picoscreen/picoscreen.cfg}
+if [ -z "${PICOSCREEN_CONFIG:-}" ] && [ -f "$PREFIX/var/.picoscreen.cfg" ]; then
+    CONFIG=$PREFIX/var/.picoscreen.cfg
+fi
 LAYOUT=$PREFIX/etc/picoscreen/layout.toml
 PIDFILE=${PICOSCREEN_PIDFILE:-/var/run/picoscreen.pid}
 URL=${PICOSCREEN_URL:-http://127.0.0.1:80}
 FB=${PICOSCREEN_FB:-/dev/fb0}
-TOUCH=${PICOSCREEN_TOUCH:-/dev/input/event0}
+TOUCH=${PICOSCREEN_TOUCH:-}
 GRUMPY_INIT=/etc/init.d/grumpyscreen
 RESTORE_GUI=${PICOSCREEN_RESTORE_GUI:-0}
 
@@ -75,9 +78,15 @@ start() {
         return 1
     }
     stop_grumpy || return 1
-    start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
-        --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
-        --fb "$FB" --touch "$TOUCH"
+    if [ -n "$TOUCH" ]; then
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
+            --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
+            --fb "$FB" --touch "$TOUCH"
+    else
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
+            --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
+            --fb "$FB"
+    fi
 }
 
 stop() {

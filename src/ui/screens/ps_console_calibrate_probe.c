@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_intent.h"
@@ -47,6 +48,8 @@ static void highlight_sheets(int32_t active) {
 static void sheet_pressed(lv_event_t *e) {
     int32_t index = clamp_sheet_index((int32_t)(intptr_t)lv_event_get_user_data(e));
     const ps_ui_model *model = ps_ui_model_get();
+    if (!ps_policy_setting_key_allowed("features.active_sheet"))
+        return;
     float offset_mm = model != NULL ? (float)model->sheet_offsets_milli[index] / 1000.0f : 0.0f;
     ps_ui_notify_setting(PS_UI_SETTING_ACTIVE_SHEET, index);
     (void)ps_ui_intent_submit(ps_intent_zoffset_abs(offset_mm));

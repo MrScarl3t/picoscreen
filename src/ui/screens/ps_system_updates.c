@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -40,6 +41,8 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *label, int32_t widt
 static void refresh_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     (void)e;
+    if (!ps_policy_allow_updates_ui())
+        return;
     ps_updates_request_refresh();
     if (!model || model->link_state != PS_LINK_LIVE) {
         ps_ui_toast_show("Offline - check queued until Moonraker connects", 2400, true);
@@ -102,7 +105,7 @@ static void update_all_confirm(void *user_data) {
     const ps_ui_model *model = ps_ui_model_get();
     ps_command_intent intent;
     (void)user_data;
-    if (!model) {
+    if (!model || !ps_policy_allow_updates_ui()) {
         return;
     }
     intent = ps_intent_update_all();
@@ -117,7 +120,7 @@ static void update_all_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     uint8_t pending;
     (void)e;
-    if (!model) {
+    if (!model || !ps_policy_allow_updates_ui()) {
         return;
     }
     pending = ps_updates_pending(&model->updates);
@@ -208,6 +211,12 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     uint8_t available;
     uint8_t current;
     if (!parent || !ctx || !ctx->model) {
+        return;
+    }
+    if (!ps_policy_allow_updates_ui()) {
+        ps_card_parts card = ps_sys_card(parent);
+        heading(card.body, "Software Updates");
+        ps_sys_note(card.body, "Software updates are disabled by OEM policy.");
         return;
     }
     model = ctx->model;

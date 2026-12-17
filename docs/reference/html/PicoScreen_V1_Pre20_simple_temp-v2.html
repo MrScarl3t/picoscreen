@@ -3875,8 +3875,8 @@ input:where([type='button'], [type='reset'], [type='submit']),
       // Network
       net_iface: 'Wi-Fi',
       net_ip_mode: 'DHCP',
-      net_ip: '192.168.1.142',
-      net_gw: '192.168.1.1',
+      net_ip: '192.0.2.142',
+      net_gw: '192.0.2.1',
       net_dns_mode: 'Auto',
       net_dns1: '1.1.1.1',
       net_dns2: '8.8.8.8',
@@ -3913,16 +3913,16 @@ input:where([type='button'], [type='reset'], [type='submit']),
       wifiScanning: false,
       connectedWifiSsid: 'HomeLab_5G',
       wifiNetworks: [
-        { ssid: 'HomeLab_5G', band: '5 GHz', security: 'WPA3', signal: 94, ip: '192.168.1.142' },
-        { ssid: 'Workshop_IoT_2.4G', band: '2.4 GHz', security: 'WPA2', signal: 78, ip: '192.168.20.44' },
+        { ssid: 'HomeLab_5G', band: '5 GHz', security: 'WPA3', signal: 94, ip: '192.0.2.142' },
+        { ssid: 'Workshop_IoT_2.4G', band: '2.4 GHz', security: 'WPA2', signal: 78, ip: '192.0.2.44' },
         { ssid: 'PrintFarm_VLAN', band: '5 GHz', security: 'WPA2', signal: 62, ip: '10.0.10.18' },
-        { ssid: 'Guest_WiFi', band: '2.4 GHz', security: 'Open', signal: 41, ip: '192.168.50.101' }
+        { ssid: 'Guest_WiFi', band: '2.4 GHz', security: 'Open', signal: 41, ip: '192.0.2.101' }
       ],
 
       // Printer profiles
       printers: [
         { id: 'default', name: 'Voron 2.4 R2 (PicoScreen)', host: '127.0.0.1', port: 7125, status: 'Connected' },
-        { id: 'v0', name: 'Voron V0.2 (Kalico)', host: '192.168.1.154', port: 7125, status: 'Standby' }
+        { id: 'v0', name: 'Voron V0.2 (Kalico)', host: '192.0.2.154', port: 7125, status: 'Standby' }
       ],
       activePrinterId: 'default',
 
@@ -7018,7 +7018,7 @@ input:where([type='button'], [type='reset'], [type='submit']),
                 <button onclick="state.settings.net_dns1='1.1.1.1'; state.settings.net_dns2='1.0.0.1'; openSystemSection('network');" class="m3-btn px-2 py-1 text-[11px]">Cloudflare (1.1.1.1)</button>
                 <button onclick="state.settings.net_dns1='8.8.8.8'; state.settings.net_dns2='8.8.4.4'; openSystemSection('network');" class="m3-btn px-2 py-1 text-[11px]">Google (8.8.8.8)</button>
                 <button onclick="state.settings.net_dns1='9.9.9.9'; state.settings.net_dns2='149.112.112.112'; openSystemSection('network');" class="m3-btn px-2 py-1 text-[11px]">Quad9 (9.9.9.9)</button>
-                <button onclick="state.settings.net_dns1='192.168.1.2'; state.settings.net_dns2='1.1.1.1'; openSystemSection('network');" class="m3-btn px-2 py-1 text-[11px]">Pi-hole + Fallback</button>
+                <button onclick="state.settings.net_dns1='192.0.2.2'; state.settings.net_dns2='1.1.1.1'; openSystemSection('network');" class="m3-btn px-2 py-1 text-[11px]">Pi-hole + Fallback</button>
               </div>
             ` : ''}
             <div class="grid grid-cols-2 gap-2 pt-1">
@@ -7563,7 +7563,7 @@ shortcuts: ${s.macros}`;
                 <button onclick="state.settings.net_dns1='1.1.1.1'; state.settings.net_dns2='1.0.0.1'; renderWizardStep();" class="m3-btn px-2 py-0.5 text-[10px]">Cloudflare 1.1.1.1</button>
                 <button onclick="state.settings.net_dns1='8.8.8.8'; state.settings.net_dns2='8.8.4.4'; renderWizardStep();" class="m3-btn px-2 py-0.5 text-[10px]">Google 8.8.8.8</button>
                 <button onclick="state.settings.net_dns1='9.9.9.9'; state.settings.net_dns2='149.112.112.112'; renderWizardStep();" class="m3-btn px-2 py-0.5 text-[10px]">Quad9 9.9.9.9</button>
-                <button onclick="state.settings.net_dns1='192.168.1.2'; state.settings.net_dns2='1.1.1.1'; renderWizardStep();" class="m3-btn px-2 py-0.5 text-[10px]">Pi-hole + Fallback</button>
+                <button onclick="state.settings.net_dns1='192.0.2.2'; state.settings.net_dns2='1.1.1.1'; renderWizardStep();" class="m3-btn px-2 py-0.5 text-[10px]">Pi-hole + Fallback</button>
               </div>
             ` : ''}
           </div>
@@ -7934,7 +7934,7 @@ shortcuts: ${s.macros}`;
     function renderGuide(body){const items=[['Connect a printer','Use Scan to discover sample Moonraker servers, or enter a host and port manually. Discovery and connection tests are simulated.','printers'],['Configure hardware','Use the external hardware simulator to set toolheads and heaters; configure filament routing only for supported addons.','mmu'],['Choose a performance profile','Start with Eco on low-memory hardware. Enable graphs and 3D only if needed. Unlock Dev by tapping the version five times.','about'],['Set up safety','Choose fault alert behavior, brightness, and touch lock duration. Test alerts before unattended use.','safety'],['Recover from a fault','Inspect the actual machine, resolve the cause, and use Recovery. Acknowledging a warning never resumes a print.','reliability'],['Back up preferences','Export UI settings before changing display or network configuration.','backup']];body.innerHTML=items.map(([t,d,k])=>preCard(t,d,preButton('Open settings',`openSystemSection('${k}')`))).join('');}
 
 
-    const discoverySamples=[{name:'Voron 2.4',host:'192.168.1.120',port:7125,tls:false},{name:'Voron V0.2',host:'192.168.1.154',port:7125,tls:false},{name:'Workshop printer',host:'printer.local',port:7125,tls:false}];
+    const discoverySamples=[{name:'Voron 2.4',host:'192.0.2.120',port:7125,tls:false},{name:'Voron V0.2',host:'192.0.2.154',port:7125,tls:false},{name:'Workshop printer',host:'printer.local',port:7125,tls:false}];
     let discoveryState='idle', discoveryTimer=null, printerDraft=null, printerFormMessage='';
     const profileStore='picoscreen-pre-printer-profiles';
     function validProfile(p){return p&&typeof p.name==='string'&&p.name.trim().length>0&&p.name.length<=60&&typeof p.host==='string'&&p.host.length<=253&&/^(?:[a-zA-Z0-9](?:[a-zA-Z0-9.-]*[a-zA-Z0-9])?|\[[0-9a-fA-F:]+\])$/.test(p.host)&&Number.isInteger(p.port)&&p.port>=1&&p.port<=65535;}

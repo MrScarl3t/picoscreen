@@ -103,8 +103,8 @@ static void set_defaults(ps_app_options *options) {
 
 void ps_app_cli_usage(const char *program) {
     fprintf(stderr,
-            "usage: %s [--config PATH] [--layout PATH] [--url URL] [--fb DEV] [--touch DEV]\n"
-            "          [--rotation 0|90|180|270] [--read-only]\n"
+            "usage: %s [--config PATH] [--layout PATH] [--policy PATH] [--url URL]\n"
+            "          [--fb DEV] [--touch DEV] [--rotation 0|90|180|270] [--read-only]\n"
             "          [--headless-bench SECONDS [--size WxH]]\n",
             program);
 }
@@ -133,6 +133,11 @@ ps_err_t ps_app_cli_parse(int argc, char **argv, ps_app_options *options) {
             index++;
         } else if (strcmp(flag, "--layout") == 0 && value != NULL) {
             if (!copy_text(options->layout_path, sizeof(options->layout_path), value)) {
+                return PS_ERR_INVALID;
+            }
+            index++;
+        } else if (strcmp(flag, "--policy") == 0 && value != NULL) {
+            if (!copy_text(options->policy_path, sizeof(options->policy_path), value)) {
                 return PS_ERR_INVALID;
             }
             index++;

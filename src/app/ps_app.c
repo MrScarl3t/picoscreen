@@ -18,12 +18,14 @@
 #include "app/ps_app_bench.h"
 #include "app/ps_app_sync.h"
 #include "config/ps_cfg.h"
+#include "config/ps_policy.h"
 #include "config/ps_printers.h"
 #include "core/ps_time.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_policy.h"
 #include "ui/screens/ps_wizard.h"
 
 static ps_app s_app;
@@ -145,6 +147,7 @@ static void model_apply_settings(ps_app *app) {
     app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     app->model.seed = ps_setting_get_color(settings, PS_SET_SEED_COLOR);
     app->model.rotation = app->options.rotation;
+    app->model.screen_diagonal_tenths = ps_setting_get_int(settings, PS_SET_SCREEN_DIAGONAL_IN);
     app->model.backlight = ps_setting_get_int(settings, PS_SET_BACKLIGHT);
     app->model.auto_sleep = ps_setting_get_int(settings, PS_SET_AUTO_SLEEP);
     app->model.motion_level = ps_setting_get_int(settings, PS_SET_MOTION_LEVEL);
@@ -162,12 +165,15 @@ static void model_apply_settings(ps_app *app) {
     app->model.language = language_index(ps_setting_get_string(settings, PS_SET_LANGUAGE));
     app->model.auto_reconnect = ps_setting_get_bool(settings, PS_SET_AUTO_RECONNECT);
     app->model.first_run_complete = ps_setting_get_bool(settings, PS_SET_FIRST_RUN_COMPLETE);
-    app->model.dev_mode = ps_setting_get_bool(settings, PS_SET_DEV_MODE);
+    app->model.dev_mode =
+        ps_policy_allow_dev_mode() && ps_setting_get_bool(settings, PS_SET_DEV_MODE);
     app->model.profile = ps_setting_get_int(settings, PS_SET_PROFILE);
     app->model.show_graph = ps_setting_get_bool(settings, PS_SET_SHOW_GRAPH);
     app->model.overview_mode = ps_setting_get_int(settings, PS_SET_OVERVIEW_MODE);
     app->model.graph_history_pts = ps_setting_get_int(settings, PS_SET_GRAPH_HISTORY_PTS);
     app->model.thumbnails = ps_setting_get_bool(settings, PS_SET_THUMBNAILS);
+    app->model.file_layout =
+        (uint8_t)clamp_i32(ps_setting_get_int(settings, PS_SET_FILE_LAYOUT), 0, 3);
     app->model.animations = ps_setting_get_bool(settings, PS_SET_ANIMATIONS);
     app->model.poll_rate_hz = ps_setting_get_int(settings, PS_SET_POLL_RATE_HZ);
     app->model.changed_only = ps_setting_get_bool(settings, PS_SET_CHANGED_ONLY);
@@ -193,8 +199,169 @@ static void model_apply_identity(ps_app *app) {
     app->model.active_screen = 0;
 }
 
+static void model_reset_snapshot(ps_snapshot *snap) {
+    snap->printer.host[0] = '\0';
+    snap->printer.port = 0;
+    snap->printer.name[0] = '\0';
+    snap->state = PS_PRINT_UNKNOWN;
+    snap->hotend.present = false;
+    snap->hotend.current_c = 0.0f;
+    snap->hotend.target_c = 0.0f;
+    snap->bed.present = false;
+    snap->bed.current_c = 0.0f;
+    snap->bed.target_c = 0.0f;
+    snap->chamber.present = false;
+    snap->chamber.current_c = 0.0f;
+    snap->chamber.target_c = 0.0f;
+    snap->progress = 0.0f;
+    snap->speed_factor = 0.0f;
+    snap->flow_factor = 0.0f;
+    snap->print_duration_s = 0;
+    snap->estimated_total_s = 0;
+    snap->file_position = 0;
+    snap->homed_axes = 0;
+    snap->host_temp.present = false;
+    snap->host_temp.current_c = 0.0f;
+    snap->mcu_temp.present = false;
+    snap->mcu_temp.current_c = 0.0f;
+    snap->mcu_temp_priority = 0;
+    snap->fan.present = false;
+    snap->fan.percent = 0.0f;
+    snap->light_present = false;
+    snap->light_on = false;
+    snap->light_percent = 0;
+    snap->z_offset_present = false;
+    snap->z_offset_mm = 0.0f;
+    snap->layers_present = false;
+    snap->layer = 0;
+    snap->total_layers = 0;
+    snap->filament_used_valid = false;
+    snap->filament_used_mm = 0.0f;
+    snap->excluded_count = 0;
+    snap->object_count = 0;
+    snap->pressure_advance_valid = false;
+    snap->pressure_advance = 0.0f;
+    snap->max_accel_valid = false;
+    snap->max_accel = 0.0f;
+    snap->max_velocity_valid = false;
+    snap->max_velocity = 0.0f;
+    snap->mesh_valid = false;
+    snap->mesh_rows = 0;
+    snap->mesh_cols = 0;
+    snap->mesh_profile[0] = '\0';
+    snap->sequence = 0;
+    snap->updated_monotonic_ms = 0;
+    snap->filename[0] = '\0';
+    snap->message[0] = '\0';
+}
+
+static void model_reset_calibration(ps_calibration *cal) {
+    cal->seen = false;
+    cal->bed_mesh_present = false;
+    cal->mesh_min_valid = false;
+    cal->mesh_max_valid = false;
+    cal->mesh_count_valid = false;
+    cal->mesh_min_x = 0.0f;
+    cal->mesh_min_y = 0.0f;
+    cal->mesh_max_x = 0.0f;
+    cal->mesh_max_y = 0.0f;
+    cal->probe_count_x = 0;
+    cal->probe_count_y = 0;
+    cal->mesh_algorithm[0] = '\0';
+    cal->input_shaper_present = false;
+    cal->shaper_x_valid = false;
+    cal->shaper_y_valid = false;
+    cal->shaper_type_x[0] = '\0';
+    cal->shaper_type_y[0] = '\0';
+    cal->shaper_freq_x = 0.0f;
+    cal->shaper_freq_y = 0.0f;
+    cal->probe_present = false;
+    cal->probe_z_valid = false;
+    cal->probe_section[0] = '\0';
+    cal->probe_z_offset = 0.0f;
+    cal->extruder_present = false;
+    cal->extruder_control[0] = '\0';
+    cal->extruder_pa_valid = false;
+    cal->extruder_pa = 0.0f;
+    cal->extruder_nozzle_valid = false;
+    cal->extruder_nozzle = 0.0f;
+    cal->extruder_max_temp_valid = false;
+    cal->extruder_max_temp = 0.0f;
+    cal->bed_present = false;
+    cal->bed_control[0] = '\0';
+    cal->bed_pid_valid = false;
+    cal->pid_kp = 0.0f;
+    cal->pid_ki = 0.0f;
+    cal->pid_kd = 0.0f;
+    cal->bed_max_temp_valid = false;
+    cal->bed_max_temp = 0.0f;
+}
+
+static void model_reset_fields(ps_ui_model *m) {
+    model_reset_snapshot(&m->snap);
+    m->caps.flags = 0;
+    m->caps.object_count = 0;
+    m->caps.truncated = false;
+    m->firmware = PS_FIRMWARE_UNKNOWN;
+    m->toolheads = 0;
+    model_reset_calibration(&m->cal);
+
+    m->z_offset = 0.0f;
+    m->z_offset_valid = false;
+    m->layer = 0;
+    m->layers = 0;
+    m->layers_valid = false;
+    m->eta_s = 0;
+    m->pid_temp = 0;
+    m->pid_target = 0;
+    m->mcu_temp_c = 0.0f;
+    m->mcu_temp_valid = false;
+    m->host_temp_c = 0.0f;
+    m->host_temp_valid = false;
+    m->light_on = false;
+    m->light_valid = false;
+    m->fans[0] = 0;
+    m->fans[1] = 0;
+    m->fans[2] = 0;
+    m->fan_count = 0;
+    m->fans_valid = false;
+    m->current_estimated_s = 0;
+    m->current_filament_g = 0.0f;
+    m->current_thumbnail[0] = '\0';
+    m->current_meta_valid = false;
+    m->excluded_count = 0;
+    m->object_count = 0;
+    m->color_count = 0;
+    m->active_color = 0;
+    m->alert_count = 0;
+    m->file_count = 0;
+    m->usb_present = false;
+    m->usb_mount[0] = '\0';
+    m->usb_file_count = 0;
+    m->queue_count = 0;
+    m->history_count = 0;
+    m->modules = 0;
+    m->console_count = 0;
+    m->console_seq = 0;
+    m->gcode[0] = '\0';
+    m->kinematics[0] = '\0';
+    m->link_stale = false;
+    m->klippy_state[0] = '\0';
+    m->klippy_shutdown = false;
+    m->generation = 0;
+    m->control_enabled = false;
+    m->update_pending = 0;
+    m->host_pressure = 0;
+#if PS_TIER_ID >= 3
+    ps_spools_init(&m->spools);
+    ps_updates_init(&m->updates);
+    ps_power_devices_init(&m->power);
+#endif
+    ps_diag_init(&m->diag);
+}
+
 static void model_defaults(ps_app *app) {
-    memset(&app->model, 0, sizeof(app->model));
+    model_reset_fields(&app->model);
     model_apply_identity(app);
 }
 
@@ -204,6 +371,7 @@ static void apply_settings_effects(ps_app *app) {
         app->options.rotation = rotation;
     }
     model_apply_settings(app);
+    ps_app_device_sync_settings(app);
     (void)ps_backlight_set(&app->backlight, app->model.backlight);
     if (ps_fbdev_set_rotation(&app->fb, app->model.rotation) && app->display != NULL) {
         lv_display_set_resolution(app->display, app->fb.width, app->fb.height);
@@ -224,7 +392,7 @@ static void apply_settings_effects(ps_app *app) {
 
 static void theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     ps_app *app = (ps_app *)user;
-    if (app == NULL) {
+    if (app == NULL || !ps_policy_allow_theme_edit()) {
         return;
     }
     /* Keep the authoritative app model and settings in sync with a live UI
@@ -295,6 +463,15 @@ static bool cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
     case PS_SETTING_INT:
         written = snprintf(out, cap, "%ld", (long)ps_setting_get_int(&app->options.settings, id));
         break;
+    case PS_SETTING_DECIMAL: {
+        int32_t tenths = ps_setting_get_int(&app->options.settings, id);
+        if (tenths == 0) {
+            written = snprintf(out, cap, "0");
+        } else {
+            written = snprintf(out, cap, "%ld.%ld", (long)(tenths / 10), (long)(tenths % 10));
+        }
+        break;
+    }
     case PS_SETTING_COLOR:
         written = snprintf(out, cap, "#%06lX",
                            (unsigned long)ps_setting_get_color(&app->options.settings, id));
@@ -334,7 +511,7 @@ bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
         return false;
     }
     id = ps_setting_find(section, name);
-    if (id >= PS_SET_COUNT) {
+    if (id >= PS_SET_COUNT || !ps_policy_setting_key_allowed(key)) {
         return false;
     }
     why[0] = '\0';
@@ -344,6 +521,12 @@ bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
     mark_config_dirty(app);
     if (id == PS_SET_THEME_MODE || id == PS_SET_SEED_COLOR) {
         model_apply_settings(app);
+        app->ui_refresh_pending = true;
+    }
+    if (id == PS_SET_SCREEN_DIAGONAL_IN) {
+        model_apply_settings(app);
+        ps_app_device_set_diagonal(
+            app, ps_setting_get_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN));
         app->ui_refresh_pending = true;
     }
     if (id == PS_SET_TOUCH_MIN_X || id == PS_SET_TOUCH_MAX_X || id == PS_SET_TOUCH_MIN_Y ||
@@ -368,7 +551,7 @@ static bool cfg_reset_cb(const char *key, void *user) {
         return false;
     }
     id = ps_setting_find(section, name);
-    if (id >= PS_SET_COUNT) {
+    if (id >= PS_SET_COUNT || !ps_policy_setting_key_allowed(key)) {
         return false;
     }
     meta = ps_setting_meta_at(id);
@@ -392,7 +575,8 @@ static bool cfg_reset_cb(const char *key, void *user) {
 
 static bool config_export(ps_app *app) {
     char path[256];
-    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
         return false;
     }
     if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
@@ -406,14 +590,27 @@ static bool config_export(ps_app *app) {
     return ps_cfg_save(path, &app->options.settings) == PS_OK;
 }
 
+static void preserve_locked_settings(ps_settings *target, const ps_settings *before) {
+    for (int32_t id = 0; id < (int32_t)PS_SET_COUNT; id++) {
+        if (ps_policy_setting_locked((ps_setting_id)id)) {
+            target->values[id] = before->values[id];
+        }
+    }
+    if (!ps_policy_allow_dev_mode()) {
+        (void)ps_setting_set_bool(target, PS_SET_DEV_MODE, false);
+    }
+}
+
 static bool config_import(ps_app *app) {
     static char text[PS_CFG_MAX_BYTES];
     char path[256];
     char previous[256];
     size_t length = 0;
     ps_settings imported;
+    ps_settings before;
     ps_cfg_error error;
-    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
         return false;
     }
     if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
@@ -432,6 +629,8 @@ static bool config_import(ps_app *app) {
     if (ps_cfg_save(previous, &app->options.settings) != PS_OK) {
         return false;
     }
+    before = app->options.settings;
+    preserve_locked_settings(&imported, &before);
     app->options.settings = imported;
     apply_settings_effects(app);
     if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
@@ -446,7 +645,9 @@ static bool config_import(ps_app *app) {
 
 static bool config_reset(ps_app *app) {
     char path[256];
-    if (app == NULL || app->bench || app->options.config_path[0] == '\0') {
+    ps_settings before;
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
         return false;
     }
     if (!backup_path(app->options.config_path, ".pre-reset", path, sizeof(path))) {
@@ -455,7 +656,9 @@ static bool config_reset(ps_app *app) {
     if (ps_cfg_save(path, &app->options.settings) != PS_OK) {
         return false;
     }
+    before = app->options.settings;
     ps_settings_defaults(&app->options.settings);
+    preserve_locked_settings(&app->options.settings, &before);
     apply_settings_effects(app);
     if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
         app->config_dirty = false;
@@ -479,8 +682,26 @@ static void update_sheet_offset(ps_app *app, ps_setting_id id, uint8_t index, in
 
 static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) {
     ps_app *app = (ps_app *)user;
-    if (app == NULL) {
+    const char *policy_key = ps_ui_setting_policy_key(kind);
+    if (app == NULL || (policy_key != NULL && !ps_policy_setting_key_allowed(policy_key))) {
         return;
+    }
+    if (kind == PS_UI_SETTING_DEV_MODE && !ps_policy_allow_dev_mode()) {
+        return;
+    }
+    if ((kind == PS_UI_SETTING_EXPORT_CONFIG || kind == PS_UI_SETTING_RESTORE_CONFIG ||
+         kind == PS_UI_SETTING_RESET_CONFIG) &&
+        !ps_policy_allow_config_ui()) {
+        return;
+    }
+    if (kind == PS_UI_SETTING_MARK_SERVICED) {
+        int32_t which = value < 0 ? 0 : (value > 2 ? 2 : value);
+        const char *key = which == 0   ? "maintenance.carbon_filter_hours"
+                          : which == 1 ? "maintenance.nozzle_inspection_hours"
+                                       : "maintenance.motion_lubrication_hours";
+        if (!ps_policy_setting_key_allowed(key)) {
+            return;
+        }
     }
     switch (kind) {
     case PS_UI_SETTING_BACKLIGHT: {
@@ -510,7 +731,23 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
             (void)ps_evdev_set_rotation(&app->touch, rotation);
             ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
         }
+        ps_app_device_set_rotation(app, rotation);
         mark_config_dirty(app);
+        break;
+    }
+    case PS_UI_SETTING_SCREEN_DIAGONAL: {
+        int32_t tenths = value;
+        if (tenths != 0 && tenths != 35 && tenths != 43 && tenths != 50 && tenths != 70) {
+            return;
+        }
+        if (ps_setting_set_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN, tenths) !=
+            PS_OK) {
+            return;
+        }
+        app->model.screen_diagonal_tenths = tenths;
+        ps_app_device_set_diagonal(app, tenths);
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
         break;
     }
     case PS_UI_SETTING_AUTO_SLEEP: {
@@ -666,17 +903,19 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         (void)save_config_now(app);
         break;
     }
+#if !PS_OEM_LOCK_DEV
     case PS_UI_SETTING_DEV_MODE: {
         bool enabled = value != 0;
         if (ps_setting_set_bool(&app->options.settings, PS_SET_DEV_MODE, enabled) != PS_OK) {
             return;
         }
-        app->model.dev_mode = enabled;
+        app->model.dev_mode = enabled && ps_policy_allow_dev_mode();
         mark_config_dirty(app);
         ps_ui_set_model(&app->model);
         app->ui_refresh_pending = true;
         break;
     }
+#endif
     case PS_UI_SETTING_PROFILE: {
         int32_t profile = clamp_i32(value, 0, 3);
         if (ps_setting_set_int(&app->options.settings, PS_SET_PROFILE, profile) != PS_OK) {
@@ -751,6 +990,16 @@ static void setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
             return;
         }
         app->model.thumbnails = enabled;
+        mark_config_dirty(app);
+        app->ui_refresh_pending = true;
+        break;
+    }
+    case PS_UI_SETTING_FILE_LAYOUT: {
+        int32_t layout = clamp_i32(value, 0, 3);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_FILE_LAYOUT, layout) != PS_OK) {
+            return;
+        }
+        app->model.file_layout = (uint8_t)layout;
         mark_config_dirty(app);
         app->ui_refresh_pending = true;
         break;
@@ -965,6 +1214,17 @@ static void action_requested(ps_ui_action action, int32_t arg, void *user) {
     if (app == NULL) {
         return;
     }
+    if ((action == PS_UI_ACTION_EXPORT_SETTINGS || action == PS_UI_ACTION_IMPORT_SETTINGS ||
+         action == PS_UI_ACTION_RESET_SETTINGS) &&
+        !ps_policy_allow_config_ui()) {
+        return;
+    }
+    if (action == PS_UI_ACTION_OPEN_SETUP_WIZARD && !ps_policy_allow_wizard()) {
+        return;
+    }
+    if (action == PS_UI_ACTION_PRINTER_SWITCH && !ps_policy_allow_printers_edit()) {
+        return;
+    }
     switch (action) {
     case PS_UI_ACTION_RECONNECT:
         if (app->session_ready && app->session.started) {
@@ -1034,6 +1294,7 @@ static void action_requested(ps_ui_action action, int32_t arg, void *user) {
         }
         (void)save_config_now(app);
         result = ps_app_session_switch(app, url);
+        ps_app_caps_apply_model(app);
         if (result == PS_OK) {
             ps_ui_events_record("Printer switched", profile->name);
         } else {
@@ -1121,6 +1382,74 @@ static void close_pipe(ps_app *app) {
     s_wake_fd = -1;
 }
 
+static void app_reset_runtime(ps_app *app) {
+    memset(&app->device_cfg, 0, sizeof(app->device_cfg));
+    app->device_cfg_path[0] = '\0';
+    app->device_cfg_ready = false;
+    memset(&app->fb, 0, sizeof(app->fb));
+    app->fb.fd = -1;
+    app->touch.fd = -1;
+    app->touch_ready = false;
+    app->backlight.fd = -1;
+    app->backlight.max_value = 0;
+    app->backlight.percent = 0;
+    app->backlight.applied = 0;
+    app->backlight.path[0] = '\0';
+    app->display = NULL;
+    app->indev = NULL;
+    app->draw_buf = NULL;
+    app->session_ready = false;
+    ps_usb_mount_init(&app->usb_mount);
+    app->next_usb_poll_ms = 0;
+    ps_http_async_reset(&app->files.job);
+    ps_http_async_reset(&app->usb.job);
+#if PS_TIER_ID >= 3
+    ps_http_async_reset(&app->spools.job);
+#endif
+#if PS_TIER_ID >= 3
+    ps_http_async_reset(&app->updates.job);
+#endif
+    app->next_diag_ms = 0;
+    app->sequence = 0;
+    app->link_seen = 0;
+    app->stale_seen = false;
+    app->touch_last = (ps_app_touch_sample){0};
+    app->touch_down = false;
+    app->last_touch_ms = 0;
+    app->display_dark = false;
+    app->display_brightness = 0;
+    app->display_brightness_valid = false;
+    app->console_seeded = false;
+    app->console_retry_ms = 0;
+    ps_http_async_reset(&app->console_job);
+    ps_http_response_reset(&app->console_resp);
+    app->kinematics_seeded = false;
+    app->kinematics_retry_ms = 0;
+    app->kinematics_path = 0;
+    ps_http_async_reset(&app->kinematics_job);
+    ps_http_response_reset(&app->kinematics_resp);
+    app->calibration_seeded = false;
+    app->calibration_retry_ms = 0;
+    app->calibration_path = 0;
+    ps_http_async_reset(&app->calibration_job);
+    ps_http_response_reset(&app->calibration_resp);
+    app->touch_head = 0;
+    app->touch_tail = 0;
+    app->touch_count = 0;
+    app->wake_fds[0] = -1;
+    app->wake_fds[1] = -1;
+    app->wake_ready = false;
+    app->started_ms = 0;
+    app->deadline_ms = 0;
+    app->flushes = 0;
+    app->bench = false;
+    app->config_dirty = false;
+    app->config_save_due_ms = 0;
+    app->ui_refresh_pending = false;
+    app->ui_model_hash = 0;
+    app->ui_model_hash_valid = false;
+}
+
 ps_err_t ps_app_run(const ps_app_options *options) {
     ps_app *app = &s_app;
     ps_err_t result = PS_OK;
@@ -1128,38 +1457,36 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     if (options == NULL) {
         return PS_ERR_INVALID;
     }
-    memset(app, 0, sizeof(*app));
-    app->fb.fd = -1;
-    app->touch.fd = -1;
-    app->backlight.fd = -1;
-    app->wake_fds[0] = -1;
-    app->wake_fds[1] = -1;
-    app->files.job.fd = -1;
-    app->usb.job.fd = -1;
-    ps_usb_mount_init(&app->usb_mount);
-    app->next_usb_poll_ms = 0;
-#if PS_TIER_ID >= 3
-    app->spools.job.fd = -1;
-#endif
-#if PS_TIER_ID >= 3
-    app->updates.job.fd = -1;
-#endif
-    app->console_job.fd = -1;
-    app->kinematics_job.fd = -1;
-    app->calibration_job.fd = -1;
+    {
+        ps_err_t policy_result = options->policy_path[0] != '\0'
+                                     ? ps_policy_load(options->policy_path)
+                                     : ps_policy_load_default(options->config_path);
+        if (policy_result != PS_OK) {
+            fprintf(stderr, "picoscreen: policy unavailable (%s); using unlocked defaults\n",
+                    ps_err_name(policy_result));
+        }
+    }
+    app_reset_runtime(app);
     app->options = *options;
     app->bench = options->bench_seconds > 0;
     s_stop_requested = 0;
     if (!open_pipe(app)) {
         return PS_ERR_IO;
     }
+    if (!app->bench) {
+        if (ps_app_device_prepare(app)) {
+            mark_config_dirty(app);
+        }
+    }
     if (app->bench) {
-        int32_t rotation = options->rotation;
-        int32_t phys_w = (rotation == 90 || rotation == 270) ? options->height : options->width;
-        int32_t phys_h = (rotation == 90 || rotation == 270) ? options->width : options->height;
+        int32_t rotation = app->options.rotation;
+        int32_t phys_w =
+            (rotation == 90 || rotation == 270) ? app->options.height : app->options.width;
+        int32_t phys_h =
+            (rotation == 90 || rotation == 270) ? app->options.width : app->options.height;
         result = ps_fbdev_open_memory_ex(&app->fb, phys_w, phys_h, 16, rotation);
     } else {
-        result = ps_fbdev_open(&app->fb, options->fb_path, options->rotation);
+        result = ps_fbdev_open(&app->fb, app->options.fb_path, app->options.rotation);
     }
     if (result != PS_OK) {
         fprintf(stderr, "picoscreen: framebuffer unavailable: %s\n", ps_err_name(result));
@@ -1167,7 +1494,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         return result;
     }
     if (!app->bench) {
-        result = ps_evdev_open(&app->touch, options->touch_path, options->rotation);
+        result = ps_evdev_open(&app->touch, app->options.touch_path, app->options.rotation);
         if (result == PS_OK) {
             app->touch_ready = true;
             ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
@@ -1176,14 +1503,20 @@ ps_err_t ps_app_run(const ps_app_options *options) {
             fprintf(stderr, "picoscreen: touch unavailable: %s\n", ps_err_name(result));
             result = PS_OK;
         }
-        if (ps_backlight_open(&app->backlight, NULL,
-                              ps_setting_get_int(&options->settings, PS_SET_BACKLIGHT)) != PS_OK) {
-            fprintf(stderr, "picoscreen: backlight unavailable; continuing without dimming\n");
+        {
+            const char *backlight_path =
+                app->device_cfg.backlight_path[0] != '\0' ? app->device_cfg.backlight_path : NULL;
+            if (ps_backlight_open(&app->backlight, backlight_path,
+                                  ps_setting_get_int(&app->options.settings, PS_SET_BACKLIGHT)) !=
+                PS_OK) {
+                fprintf(stderr, "picoscreen: backlight unavailable; continuing without dimming\n");
+            }
         }
+        ps_app_device_sync(app);
     }
     ps_power_init(&app->power,
-                  app->bench ? 0 : ps_setting_get_int(&options->settings, PS_SET_AUTO_SLEEP),
-                  ps_setting_get_int(&options->settings, PS_SET_DIM_LEVEL));
+                  app->bench ? 0 : ps_setting_get_int(&app->options.settings, PS_SET_AUTO_SLEEP),
+                  ps_setting_get_int(&app->options.settings, PS_SET_DIM_LEVEL));
 
     lv_init();
     lv_ready = true;
@@ -1204,6 +1537,9 @@ ps_err_t ps_app_run(const ps_app_options *options) {
                     ps_err_name(printers_result));
         }
     }
+    if (!app->bench) {
+        ps_app_caps_apply_model(app);
+    }
     if (app->bench) {
         ps_mock_fill(&app->model, false, true);
         model_apply_identity(app);
@@ -1214,6 +1550,9 @@ ps_err_t ps_app_run(const ps_app_options *options) {
         }
     } else {
         ps_ui_intent_set_control(false);
+    }
+    if (!app->bench) {
+        ps_app_caps_apply_model(app);
     }
     ps_app_files_init(&app->files, options, !app->bench);
     ps_app_usb_init(&app->usb, options, !app->bench);
@@ -1234,7 +1573,8 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_ui_set_cfg_reset_provider(cfg_reset_cb, app);
     ps_ui_set_cfg_io(cfg_get_cb, cfg_set_cb, app);
     ps_ui_build(lv_screen_active(), &app->model);
-    if (!app->bench && !ps_setting_get_bool(&options->settings, PS_SET_FIRST_RUN_COMPLETE)) {
+    if (!app->bench && ps_policy_allow_wizard() &&
+        !ps_setting_get_bool(&app->options.settings, PS_SET_FIRST_RUN_COMPLETE)) {
         (void)ps_wizard_open();
     }
     lv_refr_now(app->display);

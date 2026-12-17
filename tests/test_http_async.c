@@ -118,6 +118,57 @@ static void test_begin_step_ok(void) {
     ps_mock_stop(&server);
 }
 
+static void test_reset_and_reuse(void) {
+    static const char *RESPONSE_ONE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
+    static const char *RESPONSE_TWO = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
+    ps_http_async job;
+    ps_http_response response;
+    ps_http_timeouts timeouts = {500, 500, 500, 1000};
+    ps_mock_server server;
+    ps_url url;
+    char base[64];
+    memset(&job, 0x5A, sizeof(job));
+    job.request[0] = 'Q';
+    job.raw[0] = 'R';
+    ps_http_async_reset(&job);
+    PS_CHECK(job.fd == -1);
+    PS_CHECK(job.state == PS_HTTP_ASYNC_IDLE);
+    PS_CHECK(job.error == PS_OK);
+    PS_CHECK(job.deadline_ms == 0);
+    PS_CHECK(job.request_length == 0);
+    PS_CHECK(job.request_sent == 0);
+    PS_CHECK(job.raw_length == 0);
+    PS_CHECK(job.header_length == 0);
+    PS_CHECK(!job.header_ready);
+    PS_CHECK(!job.chunked);
+    PS_CHECK(job.tls.fd == -1);
+    PS_CHECK(!job.tls.active);
+    PS_CHECK(job.request[0] == 'Q');
+    PS_CHECK(job.raw[0] == 'R');
+    PS_CHECK(ps_mock_start(&server, RESPONSE_ONE, strlen(RESPONSE_ONE), 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    memset(&response, 0x5A, sizeof(response));
+    strcpy(response.content_type, "stale/type");
+    PS_CHECK(ps_http_async_begin(&job, &url, "/one", NULL, &timeouts) == PS_OK);
+    PS_CHECK(run_job(&job, &response, 1000) == PS_OK);
+    PS_CHECK(response.status == 200);
+    PS_CHECK(response.content_type[0] == '\0');
+    PS_CHECK(response.body_length == 2);
+    PS_CHECK(strcmp(response.body, "{}") == 0);
+    ps_mock_stop(&server);
+    PS_CHECK(ps_mock_start(&server, RESPONSE_TWO, strlen(RESPONSE_TWO), 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/two", NULL, &timeouts) == PS_OK);
+    PS_CHECK(run_job(&job, &response, 1000) == PS_OK);
+    PS_CHECK(response.status == 200);
+    PS_CHECK(response.content_type[0] == '\0');
+    PS_CHECK(response.body_length == 2);
+    PS_CHECK(strcmp(response.body, "ok") == 0);
+    ps_mock_stop(&server);
+}
+
 static void test_chunked_incremental(void) {
     static const char *RESPONSE = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                                   "4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n";
@@ -327,6 +378,7 @@ static void test_header_safety(void) {
 int main(void) {
     test_tls_unavailable();
     test_begin_step_ok();
+    test_reset_and_reuse();
     test_chunked_incremental();
     test_begin_validation();
     test_abort_closes_job();

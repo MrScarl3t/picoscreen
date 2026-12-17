@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Switches the Centauri Carbon 2 (.145) touch UI between PicoScreen and GrumpyScreen.
+    Switches the Centauri Carbon 2 touch UI between PicoScreen and GrumpyScreen.
 
 .DESCRIPTION
     Thin Windows wrapper around the printer init scripts; keep the remote
@@ -26,7 +26,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-if (-not $PrinterHost) { $PrinterHost = '192.168.178.145' }
+if (-not $PrinterHost) { throw 'Set PS_PRINTER_HOST or pass -PrinterHost.' }
 if (-not $PrinterUser) { $PrinterUser = 'root' }
 
 $statusCommand = 'S() { if [ -f "$1" ] && kill -0 "$(cat "$1" 2>/dev/null)" 2>/dev/null; then echo "$2 running (pid $(cat "$1"))"; else echo "$2 stopped"; fi; }; S /var/run/picoscreen.pid picoscreen; S /var/run/gui.pid grumpyscreen; echo "display: backlight=$(cat /sys/class/backlight/backlight/brightness 2>/dev/null) fb0_blank=$(cat /sys/class/graphics/fb0/blank 2>/dev/null)"; command -v config-manager >/dev/null 2>&1 && echo "gui-switcher: ui=$(config-manager ui screen_ui 2>/dev/null) brightness=$(config-manager ui screen_brightness 2>/dev/null)"; exit 0'

@@ -16,8 +16,8 @@
 
 #define PS_PRINTERS_PATH_MAX 256
 #define PS_PRINTERS_TMP_MAX 264
-#define PS_PRINTERS_FILE_MAX 4096
-#define PS_PRINTERS_VERSION 1
+#define PS_PRINTERS_FILE_MAX 8192
+#define PS_PRINTERS_VERSION 2
 
 typedef struct ps_printers_store {
     char path[PS_PRINTERS_PATH_MAX];
@@ -32,6 +32,10 @@ bool ps_printers_valid_name(const char *name);
 bool ps_printers_valid_host(const char *host);
 bool ps_printers_valid_port(int32_t port);
 bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port);
+bool ps_printers_caps_valid(const ps_printer_caps_cache *caps);
+unsigned ps_printers_caps_flags(const ps_printer_caps_cache *caps);
+bool ps_printers_caps_parse_line(char *value, ps_printer_profile *profiles, size_t count,
+                                 bool *has_caps);
 bool ps_printers_format_url(const ps_printer_profile *profile, char *out, size_t cap);
 bool ps_printers_parse_text(char *text);
 bool ps_printers_derive_path(const char *config_path, char *out, size_t cap);

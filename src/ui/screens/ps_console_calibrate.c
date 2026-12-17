@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
@@ -103,6 +104,10 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);
+    if (!ps_policy_allow_calibration()) {
+        ps_ui_caption(root, "Calibration is disabled by OEM policy.", M3E_ROLE_ON_SURFACE_VARIANT);
+        return root;
+    }
     bool kalico = ctx->model != NULL && ctx->model->firmware == PS_FIRMWARE_KALICO;
     const char *pills_kalico[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets",
                                   "PID / MPC & Level"};

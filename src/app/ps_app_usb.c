@@ -95,8 +95,16 @@ void ps_app_usb_init(ps_app_usb *usb, const ps_app_options *options, bool allow)
     if (usb == NULL || options == NULL) {
         return;
     }
-    memset(usb, 0, sizeof(*usb));
-    usb->job.fd = -1;
+    ps_http_async_reset(&usb->job);
+    ps_http_response_reset(&usb->response);
+    usb->url.host[0] = '\0';
+    usb->url.port = 0;
+    usb->url.tls = false;
+    usb->token[0] = '\0';
+    ps_files_init(&usb->list);
+    usb->next_list_ms = 0;
+    usb->have_list = false;
+    usb->enabled = false;
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &usb->url) != PS_OK ||
         !ps_url_supported_host(usb->url.host)) {
         return;

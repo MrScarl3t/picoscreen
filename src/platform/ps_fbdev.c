@@ -21,6 +21,16 @@ static bool rotation_valid(int32_t rotation) {
     return rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270;
 }
 
+uint32_t ps_fbdev_alpha_bits(const ps_fbdev *fb) {
+    uint32_t mask;
+    if (fb == NULL || fb->bpp != 32 || fb->a_len == 0 || fb->a_off >= 32 || fb->a_len > 32 ||
+        (uint32_t)fb->a_off + (uint32_t)fb->a_len > 32) {
+        return 0;
+    }
+    mask = fb->a_len >= 32 ? UINT32_MAX : ((1u << fb->a_len) - 1u);
+    return mask << fb->a_off;
+}
+
 static void set_logical_size(ps_fbdev *fb) {
     if (fb->rotation == 90 || fb->rotation == 270) {
         fb->width = fb->phys_h;
@@ -126,15 +136,7 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
         close(fd);
         return PS_ERR_UNSUPPORTED;
     }
-    mem = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (mem == MAP_FAILED) {
-        close(fd);
-        return PS_ERR_IO;
-    }
     fb->fd = fd;
-    fb->mem = mem;
-    fb->mem_size = length;
-    fb->mem_owned = false;
     fb->phys_w = (int32_t)var.xres;
     fb->phys_h = (int32_t)var.yres;
     fb->stride = (int32_t)fix.line_length;
@@ -146,11 +148,99 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     fb->g_len = (uint8_t)var.green.length;
     fb->b_off = (uint8_t)var.blue.offset;
     fb->b_len = (uint8_t)var.blue.length;
+    if (var.bits_per_pixel == 32 && var.transp.length > 0 && var.transp.offset < 32 &&
+        var.transp.length <= 32 && var.transp.offset + var.transp.length <= 32 &&
+        var.transp.offset + var.transp.length <= var.bits_per_pixel) {
+        fb->a_off = (uint8_t)var.transp.offset;
+        fb->a_len = (uint8_t)var.transp.length;
+    }
     fb->rotation = rotation;
     set_logical_size(fb);
     memcpy(fb->path, path, strlen(path) + 1);
+    fb->smem_len = fix.smem_len;
+    fb->mem_size = length;
+    fb->mem_owned = false;
+    /* Unrotated 32bpp fbdev avoids a resident mapping by writing rows via pwrite.
+     * Rotated/slow jzfb (.141) mappings already report 0 Rss and keep mmap. */
+    if (rotation == 0 && var.bits_per_pixel == 32) {
+        fb->row_buf = malloc((size_t)var.xres * 4u);
+        if (fb->row_buf != NULL) {
+            fb->pwrite_mode = true;
+            (void)ps_fbdev_set_blank(fb, false);
+            return PS_OK;
+        }
+    }
+    mem = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (mem == MAP_FAILED) {
+        free(fb->row_buf);
+        close(fd);
+        memset(fb, 0, sizeof(*fb));
+        fb->fd = -1;
+        return PS_ERR_IO;
+    }
+    fb->mem = mem;
     (void)ps_fbdev_set_blank(fb, false);
     return PS_OK;
+}
+
+bool ps_fbdev_fallback_mmap(ps_fbdev *fb) {
+    size_t length;
+    void *mem;
+    if (fb == NULL || fb->fd < 0) {
+        return false;
+    }
+    if (fb->mem != NULL) {
+        free(fb->row_buf);
+        fb->row_buf = NULL;
+        fb->pwrite_mode = false;
+        return true;
+    }
+    if (fb->mem_owned) {
+        return false;
+    }
+    if (fb->pwrite_mode) {
+        free(fb->row_buf);
+        fb->row_buf = NULL;
+        fb->pwrite_mode = false;
+    }
+    if (fb->stride <= 0 || fb->phys_h <= 0) {
+        return false;
+    }
+    length = (size_t)fb->stride * (size_t)fb->phys_h;
+    if (length == 0 || (fb->smem_len != 0 && fb->smem_len < length)) {
+        return false;
+    }
+    mem = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fb->fd, 0);
+    if (mem == MAP_FAILED) {
+        return false;
+    }
+    fb->mem = mem;
+    fb->mem_size = length;
+    return true;
+}
+
+bool ps_fbdev_pwrite_row(ps_fbdev *fb, int32_t y, int32_t x, const uint8_t *data, size_t bytes) {
+    size_t offset;
+    if (fb == NULL || fb->fd < 0 || data == NULL || y < 0 || x < 0 || bytes == 0) {
+        return false;
+    }
+    offset = (size_t)y * (size_t)fb->stride + (size_t)x * 4u;
+    while (bytes > 0) {
+        ssize_t wrote = pwrite(fb->fd, data, bytes, (off_t)offset);
+        if (wrote < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return false;
+        }
+        if (wrote == 0) {
+            return false;
+        }
+        data += (size_t)wrote;
+        bytes -= (size_t)wrote;
+        offset += (size_t)wrote;
+    }
+    return true;
 }
 
 bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked) {
@@ -244,11 +334,60 @@ ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height) {
     return ps_fbdev_open_memory_ex(fb, width, height, 16, 0);
 }
 
-void ps_fbdev_clear(ps_fbdev *fb) {
-    if (fb == NULL || fb->mem == NULL) {
+static void clear_buf(uint8_t *buf, const ps_fbdev *fb) {
+    size_t total;
+    uint32_t alpha;
+    int32_t x, y;
+    if (buf == NULL || fb->stride <= 0 || fb->phys_w <= 0 || fb->phys_h <= 0) {
         return;
     }
-    memset(fb->mem, 0, (size_t)fb->stride * (size_t)fb->phys_h);
+    total = (size_t)fb->stride * (size_t)fb->phys_h;
+    memset(buf, 0, total);
+    alpha = ps_fbdev_alpha_bits(fb);
+    if (alpha == 0) {
+        return;
+    }
+    for (y = 0; y < fb->phys_h; y++) {
+        uint8_t *row = buf + (size_t)y * (size_t)fb->stride;
+        for (x = 0; x < fb->phys_w; x++) {
+            memcpy(row + (size_t)x * 4u, &alpha, sizeof(alpha));
+        }
+    }
+}
+
+void ps_fbdev_clear(ps_fbdev *fb) {
+    if (fb == NULL) {
+        return;
+    }
+    if (fb->pwrite_mode) {
+        size_t row_bytes;
+        uint32_t alpha;
+        int32_t x, y;
+        if (fb->row_buf == NULL || fb->fd < 0 || fb->phys_w <= 0 || fb->phys_h <= 0) {
+            if (ps_fbdev_fallback_mmap(fb)) {
+                clear_buf(fb->mem, fb);
+            }
+            return;
+        }
+        row_bytes = (size_t)fb->phys_w * 4u;
+        memset(fb->row_buf, 0, row_bytes);
+        alpha = ps_fbdev_alpha_bits(fb);
+        if (alpha != 0) {
+            for (x = 0; x < fb->phys_w; x++) {
+                memcpy(fb->row_buf + (size_t)x * 4u, &alpha, sizeof(alpha));
+            }
+        }
+        for (y = 0; y < fb->phys_h; y++) {
+            if (!ps_fbdev_pwrite_row(fb, y, 0, fb->row_buf, row_bytes)) {
+                if (ps_fbdev_fallback_mmap(fb)) {
+                    clear_buf(fb->mem, fb);
+                }
+                return;
+            }
+        }
+        return;
+    }
+    clear_buf(fb->mem, fb);
 }
 
 void ps_fbdev_close(ps_fbdev *fb) {
@@ -265,6 +404,7 @@ void ps_fbdev_close(ps_fbdev *fb) {
             munmap(fb->mem, fb->mem_size);
         }
     }
+    free(fb->row_buf);
     if (fb->fd >= 0) {
         close(fb->fd);
     }

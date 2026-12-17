@@ -147,10 +147,12 @@ typedef struct ps_ui_model {
     m3e_mode_t theme;
     uint32_t seed;
     int32_t rotation;
+    int32_t screen_diagonal_tenths; /* 0=auto, 35=3.5in, 43, 50, 70 */
     int32_t backlight;
     int32_t auto_sleep;
     int32_t motion_level;
     int32_t font;
+    uint8_t file_layout; /* 0=auto, 1=list, 2=2x2, 3=4x2 */
     int32_t motion_speed;
     bool sleep_during_print;
     int32_t ambient_mode;

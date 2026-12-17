@@ -1,5 +1,5 @@
 /*
- * Purpose: Material 3 Expressive design tokens (HCT-style tonal roles, shapes, spacing).
+ * Purpose: Material 3 Expressive design tokens (HCT tonal roles, shapes, spacing, dp scale).
  * Ownership: created and mutated only by the m3e_tokens module; styles are borrowed.
  * Thread/reentrancy: not thread-safe; call from the single owner UI/event-loop thread.
  * Allocation/lifetime: static style tables; no heap; valid after lv_init().
@@ -53,6 +53,9 @@ typedef enum {
     M3E_ROLE_COUNT
 } m3e_role_t;
 
+/* Alias for high-emphasis surface chips (file-type TXT badges). */
+#define M3E_ROLE_SURFACE_HIGH M3E_ROLE_SURFACE_CONTAINER_HIGH
+
 typedef enum {
     M3E_SHAPE_NONE = 0,
     M3E_SHAPE_XS,
@@ -92,8 +95,15 @@ typedef enum { M3E_FONT_SANS = 0, M3E_FONT_MONO } m3e_font_family_t;
 /* Updates shared text styles in place; call before rebuilding widgets after a family change. */
 void m3e_tokens_set_font_family(m3e_font_family_t family);
 m3e_font_family_t m3e_tokens_font_family(void);
-/* Maps bundled Montserrat pointers to the active family; other pointers pass through. */
+/* Maps bundled Montserrat pointers to active family and dp scale; others pass through. */
 const lv_font_t *m3e_font_resolve(const lv_font_t *font);
+
+/* Display density scale percent (default 100, clamped 85..135). 100% is identity.
+ * Updating rescales shared typography/spacing/radii styles and reports style change. */
+void m3e_tokens_set_scale_pct(int32_t pct);
+int32_t m3e_tokens_scale_pct(void);
+/* Scales an explicit pixel length by the active density percent (rounding nearest). */
+int32_t m3e_scale_px(int32_t px);
 
 /* 0xRRGGBB role colours; contrast ratios use WCAG 2.1 relative luminance. */
 uint32_t m3e_color_hex(m3e_role_t role);

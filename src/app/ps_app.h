@@ -19,6 +19,7 @@
 typedef struct ps_app_options {
     char config_path[192];
     char layout_path[192];
+    char policy_path[192];
     char url[192];
     char fb_path[PS_FBDEV_PATH_MAX];
     char touch_path[PS_EVDEV_PATH_MAX];

@@ -96,6 +96,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         m3e_mode_t theme = model->theme;
         uint32_t seed = model->seed;
         int32_t rotation = model->rotation;
+        int32_t screen_diagonal = model->screen_diagonal_tenths;
         int32_t backlight = model->backlight;
         int32_t auto_sleep = model->auto_sleep;
         int32_t motion_level = model->motion_level;
@@ -119,6 +120,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         int32_t overview_mode = model->overview_mode;
         int32_t graph_history_pts = model->graph_history_pts;
         bool thumbnails = model->thumbnails;
+        uint8_t file_layout = model->file_layout;
         bool animations = model->animations;
         int32_t poll_rate_hz = model->poll_rate_hz;
         bool changed_only = model->changed_only;
@@ -157,6 +159,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->theme = theme;
         model->seed = seed;
         model->rotation = rotation;
+        model->screen_diagonal_tenths = screen_diagonal;
         model->backlight = backlight;
         model->auto_sleep = auto_sleep;
         model->motion_level = motion_level;
@@ -180,6 +183,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->overview_mode = overview_mode;
         model->graph_history_pts = graph_history_pts;
         model->thumbnails = thumbnails;
+        model->file_layout = file_layout;
         model->animations = animations;
         model->poll_rate_hz = poll_rate_hz;
         model->changed_only = changed_only;

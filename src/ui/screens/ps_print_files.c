@@ -1,5 +1,5 @@
 /*
- * Purpose: Renders the Print files body: image media tiles/rows and clean action popup entry.
+ * Purpose: Renders the Print files body: badged media tiles/rows and action popup entry.
  * Ownership: Creates widgets under the caller's parent; the filtered index is module-static.
  * Threading: Single UI thread only.
  * Lifetime: Static bounded file index; widgets are LVGL-owned.
@@ -16,12 +16,21 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_actions.h"
+#include "ui/screens/ps_print_badge.h"
 #include "ui/screens/ps_print_folders.h"
+#include "ui/screens/ps_print_layout.h"
+#include "ui/screens/ps_print_titles.h"
 
 /* U+2022 BULLET: the only separator glyph present in the baked Montserrat fonts. */
 #define META_DOT " \xE2\x80\xA2 "
 
 static ps_file_list s_files;
+
+static const char *raw_name(const ps_file_entry *file) {
+    if (!file)
+        return "";
+    return file->name[0] != '\0' ? file->name : file->path;
+}
 
 static void set_str(char *dst, size_t cap, const char *src) {
     if (dst && cap)
@@ -100,58 +109,31 @@ static void meta_text(const ps_file_entry *file, char *buf, size_t cap, bool wit
     }
 }
 
-/* Fit the image inside the real card body for every display/density. */
-static int32_t grid_image_size(int density, bool compact) {
-    lv_display_t *disp = lv_display_get_default();
-    int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 800;
-    int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 480;
-    bool narrow = w <= 480 && h <= 320;
-    bool bottom = h > w;
-    int32_t side = narrow ? 44 : 74;
-    int32_t edge = narrow ? 6 : 10;
-    int32_t content_w = w - (bottom ? 0 : side) - edge * 2;
-    int32_t content_h = h - (bottom ? 60 : 0) - edge * 2 - (compact ? 88 : 96);
-    int32_t cols = density == PS_PRINT_DENSITY_4X2 ? 4 : 2;
-    int32_t tile_w;
-    int32_t tile_h;
-    int32_t footer;
-    int32_t size;
-    if (content_h < 80)
-        content_h = 80;
-    tile_w = (content_w - m3e_space(1) * (cols - 1)) / cols;
-    tile_h = content_h * 48 / 100;
-    if (density == PS_PRINT_DENSITY_4X2)
-        footer = 11;
-    else
-        footer = compact ? 22 : 26;
-    size = tile_h - m3e_space(1) * 2 - footer - m3e_space(2);
-    if (size > tile_w - m3e_space(1) * 4)
-        size = tile_w - m3e_space(1) * 4;
-    if (size > 160)
-        size = 160;
-    if (size < 32)
-        size = 32;
-    return (size / 4) * 4;
-}
-
-static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, int density) {
-    bool four = density == PS_PRINT_DENSITY_4X2;
+static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid) {
+    bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
+    int32_t pct_w = 48;
+    int32_t pct_h = 48;
+    char title[PS_FILENAME_MAX];
     ps_card_parts card = ps_print_media_card(parent);
-    lv_obj_set_width(card.card, LV_PCT(four ? 23 : 48));
-    lv_obj_set_height(card.card, LV_PCT(48));
+    ps_print_grid_tile_pct(grid, &pct_w, &pct_h);
+    lv_obj_set_width(card.card, LV_PCT(pct_w));
+    lv_obj_set_height(card.card, LV_PCT(pct_h));
+    ps_ui_min_height(card.card, 48);
     ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     ps_ui_card_fill(&card);
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)ps_ui_thumb(card.body, file->thumbnail, grid_image_size(density, compact));
+    (void)ps_print_badged_thumb(card.body, file->thumbnail, raw_name(file),
+                                ps_print_grid_image_size(grid, compact));
 
     ps_ui_pad(card.footer, 0, 0, 0);
     lv_obj_set_flex_align(card.footer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *name = ps_ui_label(card.footer, file->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_print_smart_title(raw_name(file), title, sizeof(title));
+    lv_obj_t *name = ps_ui_label(card.footer, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_text_font(name, (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
     ps_ui_fit(name);
@@ -177,9 +159,11 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     bool compact = m3e_tokens_compact();
     int32_t thumb = compact ? 52 : 64;
     char meta[128];
+    char title[PS_FILENAME_MAX];
     ps_card_parts card = ps_print_media_card(parent);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, thumb + m3e_space(4));
+    ps_ui_min_height(card.card, 48);
     ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
@@ -188,12 +172,13 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(card.body, 0, 0, m3e_space(2));
-    (void)ps_ui_thumb(card.body, file->thumbnail, thumb);
+    (void)ps_print_badged_thumb(card.body, file->thumbnail, raw_name(file), thumb);
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);
     ps_ui_pad(info, 0, m3e_space(1), 0);
-    lv_obj_t *name = ps_ui_label(info, file->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_print_smart_title(raw_name(file), title, sizeof(title));
+    lv_obj_t *name = ps_ui_label(info, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_text_font(name, &lv_font_montserrat_12);
     ps_ui_fit(name);
@@ -209,10 +194,10 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     return card.card;
 }
 
-static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, int density) {
-    if (density == PS_PRINT_DENSITY_LIST)
+static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid) {
+    if (grid && grid->list)
         return list_row(parent, file);
-    return grid_tile(parent, file, density);
+    return grid_tile(parent, file, grid);
 }
 
 static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
@@ -230,8 +215,8 @@ static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
 }
 
 static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
-    int density = ps_print_density();
-    bool list = density == PS_PRINT_DENSITY_LIST;
+    ps_print_grid grid = ps_print_current_grid();
+    bool list = grid.list;
     const char *query = ps_print_query();
     uint8_t folders;
     lv_obj_t *content;
@@ -250,7 +235,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
         return content;
     }
     fill_index(m);
-    folders = ps_print_folder_cards(content, m, query, density);
+    folders = ps_print_folder_cards(content, m, query, &grid);
     if (s_files.visible_count == 0) {
         if (folders > 0)
             return content;
@@ -263,7 +248,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     for (uint16_t i = 0; i < s_files.visible_count; i++) {
         const ps_file_entry *file = ps_files_at(&s_files, i);
         if (file)
-            (void)file_card(content, file, density);
+            (void)file_card(content, file, &grid);
     }
     return content;
 }

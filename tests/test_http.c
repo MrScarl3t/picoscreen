@@ -101,6 +101,44 @@ static void test_chunked_and_fragmentation(void) {
     ps_mock_stop(&server);
 }
 
+static void test_response_reset_and_reuse(void) {
+    const char *body = "new";
+    char raw[256];
+    int length;
+    ps_mock_server server;
+    ps_url url;
+    ps_http_response response;
+    char base[64];
+    memset(&response, 0x5A, sizeof(response));
+    response.status = 418;
+    response.has_content_length = true;
+    response.content_length = 9;
+    response.body_length = 3;
+    strcpy(response.content_type, "text/plain");
+    strcpy(response.body, "old-body");
+    ps_http_response_reset(&response);
+    PS_CHECK(response.status == 0);
+    PS_CHECK(!response.has_content_length);
+    PS_CHECK(response.content_length == 0);
+    PS_CHECK(response.body_length == 0);
+    PS_CHECK(response.content_type[0] == '\0');
+    PS_CHECK(response.body[0] == '\0');
+    length = snprintf(raw, sizeof(raw), "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n%s",
+                      strlen(body), body);
+    PS_CHECK(length > 0 && (size_t)length < sizeof(raw));
+    PS_CHECK(ps_mock_start(&server, raw, (size_t)length, 0, 0) == PS_OK);
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_url_parse(base, &url) == PS_OK);
+    strcpy(response.content_type, "stale/type");
+    strcpy(response.body, "stale-body");
+    PS_CHECK(ps_http_get(&url, "/server/info", NULL, NULL, &response) == PS_OK);
+    PS_CHECK(response.status == 200);
+    PS_CHECK(response.content_type[0] == '\0');
+    PS_CHECK(response.body_length == strlen(body));
+    PS_CHECK(strcmp(response.body, body) == 0);
+    ps_mock_stop(&server);
+}
+
 static void test_unterminated_chunked(void) {
     const char *response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                            "4\r\n{\"ok\r\n";
@@ -202,6 +240,7 @@ int main(void) {
     test_url();
     test_tls_unavailable();
     test_success();
+    test_response_reset_and_reuse();
     test_chunked_and_fragmentation();
     test_unterminated_chunked();
     test_zero_chunk_without_trailer();

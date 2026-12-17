@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -151,6 +152,8 @@ static void macro_deleted(lv_event_t *e) {
 
 static void macro_run(lv_event_t *e) {
     const char *name = (const char *)lv_event_get_user_data(e);
+    if (!ps_policy_allow_terminal())
+        return;
     (void)ps_ui_intent_submit(ps_intent_gcode(name));
     macro_close(e);
 }

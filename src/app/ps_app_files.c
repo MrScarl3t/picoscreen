@@ -417,12 +417,49 @@ static bool finish_thumb(ps_app_files *files, ps_ui_model *model, int64_t now) {
 
 void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
+    uint16_t index;
     if (files == NULL || options == NULL)
         return;
-    memset(files, 0, sizeof(*files));
-    files->job.fd = -1;
-    files->thumbnails = ps_setting_get_bool(&options->settings, PS_SET_THUMBNAILS);
+    ps_http_async_reset(&files->job);
+    ps_http_response_reset(&files->response);
+    files->url.host[0] = '\0';
+    files->url.port = 0;
+    files->url.tls = false;
+    files->token[0] = '\0';
+    ps_files_init(&files->list);
+    ps_history_init(&files->history);
+    ps_job_queue_init(&files->queue);
+    for (index = 0; index < PS_UI_FILES_MAX; index++) {
+        files->thumbs[index][0] = '\0';
+        files->path_hash[index] = 0;
+    }
+    files->meta_done = 0;
+    files->meta_path[0] = '\0';
+    files->meta_thumb[0] = '\0';
+    files->thumb_key[0] = '\0';
+    files->meta_estimated_s = 0;
+    files->meta_filament_g = 0.0f;
+    files->meta_index = 0;
+    files->meta_current = false;
+    files->list_busy = false;
+    files->current_key[0] = '\0';
+    files->current_thumb[0] = '\0';
+    files->current_hash = 0;
+    files->current_estimated_s = 0;
+    files->current_filament_g = 0.0f;
+    files->current_valid = false;
+    files->next_list_ms = 0;
+    files->next_meta_ms = 0;
     files->next_current_ms = 0;
+    files->next_history_ms = 0;
+    files->next_queue_ms = 0;
+    files->thumb_index = 0;
+    files->kind = PS_APP_FILES_IDLE;
+    files->have_list = false;
+    files->have_history = false;
+    files->have_queue = false;
+    files->enabled = false;
+    files->thumbnails = ps_setting_get_bool(&options->settings, PS_SET_THUMBNAILS);
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &files->url) != PS_OK ||
         !ps_url_supported_host(files->url.host))
         return;

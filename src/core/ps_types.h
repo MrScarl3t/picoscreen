@@ -129,6 +129,7 @@ typedef struct ps_server_info {
     bool has_spoolman;
     bool has_power;
     bool has_update;
+    bool has_camera;
 } ps_server_info;
 
 typedef struct ps_snapshot {
@@ -146,6 +147,8 @@ typedef struct ps_snapshot {
     uint8_t homed_axes;
     ps_sensor_state host_temp;
     ps_sensor_state mcu_temp;
+    /* Precedence (0 none, 1 nozzle MCU, 2 other MCU, 3 mainboard MCU) of mcu_temp. */
+    uint8_t mcu_temp_priority;
     ps_fan_state fan;
     bool light_present;
     bool light_on;

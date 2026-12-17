@@ -406,9 +406,75 @@ static void test_tls_websocket_rejected(void) {
              PS_ERR_UNSUPPORTED);
 }
 
+static void test_init_resets_metadata_only(void) {
+    ps_ws ws;
+    ps_session session;
+    memset(&ws, 0xA5, sizeof(ws));
+    ws.rx[0] = 'R';
+    ws.message[0] = 'M';
+    ws.control[0] = 'C';
+    ws.tx[0] = 'T';
+    ws.header[0] = 'H';
+    ws.header_rx[0] = 'X';
+    ws.request[0] = 'Q';
+    ws.key[0] = 'K';
+    ps_ws_init(&ws);
+    PS_CHECK(ws.fd == -1);
+    PS_CHECK(ws.state == PS_WS_CLOSED);
+    PS_CHECK(ws.rx_len == 0 && ws.rx_pos == 0);
+    PS_CHECK(ws.header_have == 0 && ws.header_need == 2 && !ws.header_done);
+    PS_CHECK(ws.payload_len == 0 && ws.payload_have == 0);
+    PS_CHECK(ws.opcode == 0 && !ws.fin && !ws.fragmented && ws.fragment_opcode == 0);
+    PS_CHECK(ws.message_len == 0 && ws.control_len == 0);
+    PS_CHECK(ws.tx_len == 0 && ws.tx_pos == 0);
+    PS_CHECK(ws.header_rx_len == 0 && ws.request_len == 0 && ws.request_sent == 0);
+    PS_CHECK(ws.timeouts.connect_ms == 0 && ws.timeouts.write_ms == 0 && ws.timeouts.read_ms == 0 &&
+             ws.timeouts.total_ms == 0);
+    PS_CHECK(ws.handshake_deadline_ms == 0 && ws.stage_deadline_ms == 0);
+    PS_CHECK(!ws.read_stage);
+    PS_CHECK(ws.frames_in == 0 && ws.frames_out == 0 && ws.bytes_in == 0 && ws.bytes_out == 0);
+    PS_CHECK(ws.rx[0] == 'R' && ws.message[0] == 'M' && ws.control[0] == 'C');
+    PS_CHECK(ws.tx[0] == 'T' && ws.header[0] == 'H' && ws.header_rx[0] == 'X');
+    PS_CHECK(ws.request[0] == 'Q' && ws.key[0] == 'K');
+
+    memset(&session, 0xA5, sizeof(session));
+    session.ws.rx[0] = 'R';
+    session.arena[0] = 'A';
+    session.tx[0] = 'T';
+    session.console[0][0] = 'C';
+    session.cmd_queue[0].intent.kind = PS_INTENT_HOME;
+    ps_session_init(&session);
+    PS_CHECK(session.url.host[0] == '\0' && session.url.port == 0 && !session.url.tls);
+    PS_CHECK(session.token[0] == '\0');
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(session.status.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(!session.status.connected && !session.status.stale && !session.status.klippy_ready);
+    PS_CHECK(session.status.command_result == PS_OK);
+    PS_CHECK(session.status.error[0] == '\0');
+    PS_CHECK(session.backoff_ms == PS_SESSION_BACKOFF_MIN_MS);
+    PS_CHECK(session.auto_reconnect);
+    PS_CHECK(session.ping_interval_ms == PS_SESSION_PING_MS);
+    PS_CHECK(session.pong_timeout_ms == PS_SESSION_PONG_MS);
+    PS_CHECK(session.stale_ms == PS_SNAPSHOT_FRESH_MS);
+    PS_CHECK(session.snapshot.speed_factor == 1.0f);
+    PS_CHECK(session.snapshot.flow_factor == 1.0f);
+    PS_CHECK(session.capabilities.flags == 0 && session.capabilities.object_count == 0);
+    PS_CHECK(session.server.firmware == PS_FIRMWARE_UNKNOWN);
+    PS_CHECK(session.server.app == PS_APP_KIND_UNKNOWN);
+    PS_CHECK(session.console_head == 0 && session.console_count == 0 && session.console_seq == 0);
+    PS_CHECK(session.kinematics[0] == '\0');
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(session.gate.session_gen == 0 && session.gate.accepted_gen == 0);
+    PS_CHECK(session.ws.fd == -1 && session.ws.state == PS_WS_CLOSED);
+    PS_CHECK(session.ws.rx[0] == 'R' && session.arena[0] == 'A');
+    PS_CHECK(session.tx[0] == 'T' && session.console[0][0] == 'C');
+    PS_CHECK(session.cmd_queue[0].intent.kind == PS_INTENT_HOME);
+}
+
 int main(void) {
     load_fixtures();
     test_tls_websocket_rejected();
+    test_init_resets_metadata_only();
     test_accept_key();
     test_secure_handshake_keys();
     test_send_timeout_errors();

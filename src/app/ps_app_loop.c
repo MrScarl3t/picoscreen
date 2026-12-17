@@ -232,6 +232,7 @@ static void sync_ui(ps_app *app) {
         (void)ps_app_files_reapply(&app->files, &app->model);
         (void)ps_app_usb_reapply(&app->usb, &app->model);
     }
+    ps_app_caps_persist(app, live);
     if (app->session_ready) {
         uint32_t dirty = ps_session_take_dirty(&app->session);
         if (dirty != 0)
@@ -287,8 +288,11 @@ static void sync_ui(ps_app *app) {
         if (memcmp(&previous, &app->model.diag, sizeof(previous)) != 0) {
             const ps_ui_model *ui_model = ps_ui_model_get();
             ui_changed = true;
-            if (ui_model != NULL && (ui_model->active_screen == PS_SCREEN_ID_system ||
-                                     ui_model->active_screen == PS_SCREEN_ID_dev)) {
+            if (ui_model != NULL && (ui_model->active_screen == PS_SCREEN_ID_system
+#if !PS_OEM_LOCK_DEV
+                                     || ui_model->active_screen == PS_SCREEN_ID_dev
+#endif
+                                     )) {
                 refresh_screen = true;
             }
         }

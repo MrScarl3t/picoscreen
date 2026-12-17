@@ -115,6 +115,41 @@ static void test_fbdev_argb32(void) {
     ps_fbdev_close(&fb);
 }
 
+static void test_fbdev_argb32_alpha(void) {
+    ps_fbdev fb;
+    const uint16_t colors[3] = {0xF800u, 0x07E0u, 0x001Fu};
+    const uint16_t rotated_color = 0xF800u;
+    uint32_t *words;
+    PS_CHECK(ps_fbdev_open_memory_ex(&fb, 3, 1, 32, 0) == PS_OK);
+    fb.a_off = 24;
+    fb.a_len = 8;
+    PS_CHECK(ps_fbdev_alpha_bits(&fb) == 0xFF000000u);
+    ps_fbdev_present(&fb, 0, 0, 2, 0, colors, 3);
+    words = (uint32_t *)fb.mem;
+    PS_CHECK(words[0] == 0xFFFF0000u);
+    PS_CHECK(words[1] == 0xFF00FF00u);
+    PS_CHECK(words[2] == 0xFF0000FFu);
+    ps_fbdev_clear(&fb);
+    PS_CHECK(words[0] == 0xFF000000u);
+    PS_CHECK(words[1] == 0xFF000000u);
+    PS_CHECK(words[2] == 0xFF000000u);
+    ps_fbdev_close(&fb);
+
+    PS_CHECK(ps_fbdev_open_memory_ex(&fb, 2, 3, 32, 90) == PS_OK);
+    fb.a_off = 24;
+    fb.a_len = 8;
+    PS_CHECK(fb.width == 3 && fb.height == 2);
+    ps_fbdev_present(&fb, 0, 0, 0, 0, &rotated_color, 1);
+    words = (uint32_t *)fb.mem;
+    /* rot90 maps logical (0,0) to physical (height-1, 0) = (1, 0). */
+    PS_CHECK(words[1] == 0xFFFF0000u);
+    ps_fbdev_clear(&fb);
+    PS_CHECK(words[0] == 0xFF000000u && words[1] == 0xFF000000u);
+    PS_CHECK(words[2] == 0xFF000000u && words[3] == 0xFF000000u);
+    PS_CHECK(words[4] == 0xFF000000u && words[5] == 0xFF000000u);
+    ps_fbdev_close(&fb);
+}
+
 static void test_fbdev_memory_overflow(void) {
     ps_fbdev fb;
     memset(&fb, 0, sizeof(fb));
@@ -183,6 +218,7 @@ static void test_evdev_set_rotation_live(void) {
 
 static void test_evdev_calibration_bounds(void) {
     ps_evdev dev;
+    ps_touch_cal hw = {0, 4095, 0, 4095};
     ps_touch_cal cal = {100, 900, 100, 900};
     ps_touch_cal invalid = {500, 500, 0, 100};
     ps_touch_cal zero = {0, 0, 0, 0};
@@ -190,26 +226,29 @@ static void test_evdev_calibration_bounds(void) {
     dev.fd = -1;
     dev.width = 320;
     dev.height = 240;
-    dev.cal.min_x = 0;
-    dev.cal.max_x = 4095;
-    dev.cal.min_y = 0;
-    dev.cal.max_y = 4095;
-    dev.raw_x = 4095;
-    dev.raw_y = 4095;
+    dev.hw_cal = hw;
+    dev.hw_cal_valid = true;
+    dev.cal = hw;
+    dev.raw_x = 500;
+    dev.raw_y = 500;
     dev.have_x = true;
     dev.have_y = true;
     PS_CHECK(ps_evdev_set_calibration(&dev, &cal) == PS_OK);
     PS_CHECK(dev.cal.min_x == 100 && dev.cal.max_x == 900);
     PS_CHECK(dev.cal.min_y == 100 && dev.cal.max_y == 900);
-    PS_CHECK(dev.x == 319 && dev.y == 239);
+    PS_CHECK(dev.x == 159 && dev.y == 119);
     PS_CHECK(ps_evdev_set_calibration(&dev, &invalid) == PS_ERR_INVALID);
     PS_CHECK(dev.cal.min_x == 100 && dev.cal.max_x == 900);
     PS_CHECK(ps_evdev_set_calibration(&dev, NULL) == PS_OK);
-    PS_CHECK(dev.cal.min_x == 0 && dev.cal.max_x == 0);
-    PS_CHECK(dev.cal.min_y == 0 && dev.cal.max_y == 0);
+    PS_CHECK(dev.cal.min_x == 0 && dev.cal.max_x == 4095);
+    PS_CHECK(dev.cal.min_y == 0 && dev.cal.max_y == 4095);
+    PS_CHECK(dev.x == 38 && dev.y == 29);
     PS_CHECK(ps_evdev_set_calibration(&dev, &cal) == PS_OK);
+    PS_CHECK(dev.x == 159 && dev.y == 119);
     PS_CHECK(ps_evdev_set_calibration(&dev, &zero) == PS_OK);
-    PS_CHECK(dev.cal.min_x == 0 && dev.cal.max_x == 0);
+    PS_CHECK(dev.cal.min_x == 0 && dev.cal.max_x == 4095);
+    PS_CHECK(dev.cal.min_y == 0 && dev.cal.max_y == 4095);
+    PS_CHECK(dev.x == 38 && dev.y == 29);
     PS_CHECK(ps_evdev_set_calibration(NULL, &cal) == PS_ERR_INVALID);
     ps_evdev_close(&dev);
 }
@@ -243,6 +282,110 @@ static void test_evdev_calibration_sample(void) {
     PS_CHECK(ps_evdev_read(&dev, &event) == 1);
     PS_CHECK(!event.pressed && event.raw_x == 900 && event.raw_y == 900);
     PS_CHECK(event.x == 319 && event.y == 239);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+    ps_evdev_close(&dev);
+    close(fds[1]);
+}
+
+static void test_evdev_mt_positions_preferred(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[16];
+    size_t count = 0;
+    int32_t want_x;
+    int32_t want_y;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.has_mt = true;
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+    dev.hw_cal = dev.cal;
+    dev.hw_cal_valid = true;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 100);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 100);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_X, 3000);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_Y, 2000);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_X, 50);
+    set_input_event(&batch[count++], EV_ABS, ABS_Y, 50);
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+
+    ps_touch_transform(3000, 2000, &dev.cal, 0, 800, 480, &want_x, &want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.raw_x == 3000 && event.raw_y == 2000);
+    PS_CHECK(event.x == want_x && event.y == want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed && event.raw_x == 3000 && event.raw_y == 2000);
+    PS_CHECK(event.x == want_x && event.y == want_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+    ps_evdev_close(&dev);
+    close(fds[1]);
+}
+
+static void test_evdev_btn_touch_release_clears_slots(void) {
+    int fds[2];
+    ps_evdev dev;
+    ps_touch_event event;
+    struct input_event batch[32];
+    size_t count = 0;
+    int32_t first_x;
+    int32_t first_y;
+    int32_t second_x;
+    int32_t second_y;
+    memset(&dev, 0, sizeof(dev));
+    PS_CHECK(pipe(fds) == 0);
+    PS_CHECK(fcntl(fds[0], F_SETFL, O_NONBLOCK) == 0);
+    dev.fd = fds[0];
+    dev.has_mt = true;
+    dev.width = 800;
+    dev.height = 480;
+    dev.cal.min_x = 0;
+    dev.cal.max_x = 4095;
+    dev.cal.min_y = 0;
+    dev.cal.max_y = 4095;
+    dev.hw_cal = dev.cal;
+    dev.hw_cal_valid = true;
+
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_SLOT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_TRACKING_ID, 7);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_X, 1000);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_Y, 1000);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 0);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+
+    ps_touch_transform(1000, 1000, &dev.cal, 0, 800, 480, &first_x, &first_y);
+    ps_touch_transform(2000, 1500, &dev.cal, 0, 800, 480, &second_x, &second_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == first_x && event.y == first_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed && !dev.pressed && !dev.btn_down && !dev.slot_down[0]);
+    PS_CHECK(event.x == first_x && event.y == first_y);
+    PS_CHECK(ps_evdev_read(&dev, &event) == 0);
+
+    count = 0;
+    set_input_event(&batch[count++], EV_KEY, BTN_TOUCH, 1);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_SLOT, 0);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_TRACKING_ID, 8);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_X, 2000);
+    set_input_event(&batch[count++], EV_ABS, ABS_MT_POSITION_Y, 1500);
+    set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
+    PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(event.pressed && event.x == second_x && event.y == second_y);
     PS_CHECK(ps_evdev_read(&dev, &event) == 0);
     ps_evdev_close(&dev);
     close(fds[1]);
@@ -329,15 +472,15 @@ static void test_evdev_eof_and_open_failure(void) {
 
 static void test_app_touch_calibration_apply(void) {
     ps_app app;
+    ps_touch_cal hw = {0, 4095, 0, 4095};
     init_test_app(&app);
     ps_settings_defaults(&app.options.settings);
     app.touch_ready = true;
     app.touch.width = 800;
     app.touch.height = 480;
-    app.touch.cal.min_x = 0;
-    app.touch.cal.max_x = 4095;
-    app.touch.cal.min_y = 0;
-    app.touch.cal.max_y = 4095;
+    app.touch.cal = hw;
+    app.touch.hw_cal = hw;
+    app.touch.hw_cal_valid = true;
     ps_app_touch_apply_calibration(&app, false);
     PS_CHECK(app.touch.cal.max_x == 4095 && app.touch.cal.max_y == 4095);
     PS_CHECK(ps_setting_set_int(&app.options.settings, PS_SET_TOUCH_MIN_X, 100) == PS_OK);
@@ -350,14 +493,15 @@ static void test_app_touch_calibration_apply(void) {
     PS_CHECK(ps_app_cfg_set(&app, "touch.max_x", "1000"));
     PS_CHECK(app.touch.cal.min_x == 100 && app.touch.cal.max_x == 1000);
     PS_CHECK(ps_app_cfg_set(&app, "touch.min_x", "1200"));
-    PS_CHECK(app.touch.cal.min_x == 0 && app.touch.cal.max_x == 0);
+    PS_CHECK(app.touch.cal.min_x == 0 && app.touch.cal.max_x == 4095);
     PS_CHECK(ps_app_cfg_set(&app, "touch.min_x", "100"));
     PS_CHECK(app.touch.cal.min_x == 100 && app.touch.cal.max_x == 1000);
     PS_CHECK(!ps_app_cfg_set(&app, "touch.bogus", "1"));
     PS_CHECK(!ps_app_cfg_set(&app, "touch.max_x", "9999999"));
     PS_CHECK(ps_setting_set_int(&app.options.settings, PS_SET_TOUCH_MIN_Y, 900) == PS_OK);
     ps_app_touch_apply_calibration(&app, true);
-    PS_CHECK(app.touch.cal.min_x == 0 && app.touch.cal.max_x == 0);
+    PS_CHECK(app.touch.cal.min_x == 0 && app.touch.cal.max_x == 4095);
+    PS_CHECK(app.touch.cal.min_y == 0 && app.touch.cal.max_y == 4095);
 }
 
 static void test_fbdev_rotation(void) {
@@ -1396,11 +1540,14 @@ int main(void) {
     test_touch_rotations();
     test_fbdev_rgb565();
     test_fbdev_argb32();
+    test_fbdev_argb32_alpha();
     test_fbdev_memory_overflow();
     test_fbdev_set_rotation_live();
     test_evdev_set_rotation_live();
     test_evdev_calibration_bounds();
     test_evdev_calibration_sample();
+    test_evdev_mt_positions_preferred();
+    test_evdev_btn_touch_release_clears_slots();
     test_evdev_multi_sample();
     test_evdev_syn_dropped();
     test_evdev_eof_and_open_failure();

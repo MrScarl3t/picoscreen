@@ -76,6 +76,10 @@ for isa in $ISAS; do
             fail "$name archive lacks config example"
         grep -qx "$name/config/layout.toml" "$TMP/list" ||
             fail "$name archive lacks layout.toml"
+        grep -qx "$name/config/devices/centauri-carbon-2.cfg" "$TMP/list" ||
+            fail "$name archive lacks centauri-carbon-2 profile"
+        grep -qx "$name/config/devices/k1-max.cfg" "$TMP/list" ||
+            fail "$name archive lacks k1-max profile"
         grep -qx "$name/docs/BENCHMARKS.md" "$TMP/list" ||
             fail "$name archive lacks BENCHMARKS.md"
         grep -qx "$name/docs/DEPLOY.md" "$TMP/list" ||
@@ -86,6 +90,10 @@ for isa in $ISAS; do
             fail "$name archive lacks picoscreen-switch.sh"
         grep -qx "$name/BUILD-INFO" "$TMP/list" ||
             fail "$name archive lacks BUILD-INFO"
+        grep -qx "$name/LICENSE" "$TMP/list" ||
+            fail "$name archive lacks LICENSE"
+        grep -qx "$name/THIRD_PARTY_LICENSES.md" "$TMP/list" ||
+            fail "$name archive lacks THIRD_PARTY_LICENSES.md"
     done
 done
 pass "archive contents complete"
@@ -138,9 +146,12 @@ pass "re-packaging is byte-identical"
 
 BUNDLE=$TMP/extract/picoscreen-$VERSION-armv7-ultra-eco
 sh -n "$BUNDLE/install.sh" || fail "install.sh has a syntax error"
+sh -n "$BUNDLE/picoscreen.initd" || fail "picoscreen.initd has a syntax error"
 if command -v busybox >/dev/null 2>&1; then
     busybox sh -n "$BUNDLE/install.sh" || fail "install.sh is not BusyBox-compatible"
+    busybox sh -n "$BUNDLE/picoscreen.initd" || fail "picoscreen.initd is not BusyBox-compatible"
 fi
+mode_of() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
 
 PREFIX=$TMP/prefix
 if sh "$BUNDLE/install.sh" --prefix "$PREFIX" --upgrade >/dev/null 2>&1; then
@@ -152,6 +163,7 @@ pass "installer requires --yes"
 mkdir -p "$PREFIX/bin" "$PREFIX/etc/picoscreen"
 printf 'old-binary\n' >"$PREFIX/bin/picoscreen"
 printf '[theme]\ntheme_mode: 2\n' >"$PREFIX/etc/picoscreen/picoscreen.cfg"
+printf 'board_id: custom-board\n' >"$PREFIX/etc/picoscreen/device.cfg"
 sh "$BUNDLE/install.sh" --prefix "$PREFIX" --upgrade --yes >/dev/null ||
     fail "upgrade install failed"
 [[ -f $PREFIX/bin/picoscreen.bak ]] || fail "upgrade did not create .bak"
@@ -169,6 +181,8 @@ sidecar=$(cat "$PREFIX/bin/picoscreen.bak.sha256")
 done_sha=$(sha256sum "$PREFIX/bin/picoscreen.bak" | cut -d' ' -f1)
 [[ $sidecar == "$done_sha" ]] || fail "backup checksum sidecar is wrong"
 [[ -f $PREFIX/etc/picoscreen/layout.toml ]] || fail "upgrade did not install layout"
+grep -qx 'board_id: custom-board' "$PREFIX/etc/picoscreen/device.cfg" ||
+    fail "upgrade overwrote existing device.cfg"
 pass "upgrade backs up binary/config and preserves config"
 
 if sh "$BUNDLE/install.sh" --prefix "$PREFIX" --rollback >/dev/null 2>&1; then
@@ -202,12 +216,44 @@ cmp -s "$BUNDLE/picoscreen" "$SPACE_PREFIX/bin/picoscreen" ||
     fail "fresh install binary mismatch"
 [[ -f $SPACE_PREFIX/etc/picoscreen/picoscreen.cfg ]] ||
     fail "fresh install did not write config"
+[[ -f $SPACE_PREFIX/etc/picoscreen/device.cfg ]] ||
+    fail "fresh install did not seed device.cfg"
+grep -q 'board_id: ' "$SPACE_PREFIX/etc/picoscreen/device.cfg" ||
+    fail "fresh install device.cfg lacks board_id"
 [[ ! -e $SPACE_PREFIX/bin/picoscreen.bak ]] ||
     fail "fresh install created a .bak"
+[[ ! -e $SPACE_PREFIX/etc/picoscreen/policy.cfg ]] ||
+    fail "default fresh install created a policy file"
+[[ ! -e $SPACE_PREFIX/bin/picoscreen-launch ]] ||
+    fail "default fresh install created a launcher"
 if sh "$BUNDLE/install.sh" --prefix "$SPACE_PREFIX" --yes >/dev/null 2>&1; then
     fail "plain install overwrote an existing install"
 fi
 pass "fresh install handles spaces and writes config"
+
+# Hardware profile fallbacks: env, framebuffer virtual_size, then uname machine.
+DET_PREFIX=$TMP/detect-env
+PICOSCREEN_BOARD_ID=k1-max sh "$BUNDLE/install.sh" --prefix "$DET_PREFIX" --yes >/dev/null ||
+    fail "install with PICOSCREEN_BOARD_ID=k1-max failed"
+grep -qx 'board_id: k1-max' "$DET_PREFIX/etc/picoscreen/device.cfg" ||
+    fail "PICOSCREEN_BOARD_ID=k1-max did not seed k1-max profile"
+FB_SIZE=$TMP/fb-virtual-size
+printf ' 800,480 \n' >"$FB_SIZE"
+FB_PREFIX=$TMP/detect-fb
+PICOSCREEN_FB_VIRTUAL_SIZE_FILE=$FB_SIZE sh "$BUNDLE/install.sh" --prefix "$FB_PREFIX" --yes >/dev/null ||
+    fail "install with fb virtual_size fallback failed"
+grep -qx 'board_id: k1-max' "$FB_PREFIX/etc/picoscreen/device.cfg" ||
+    fail "fb virtual_size 800,480 did not seed k1-max profile"
+mkdir -p "$TMP/fakebin"
+printf '#!/bin/sh\nprintf "mipsel\\n"\n' >"$TMP/fakebin/uname"
+chmod +x "$TMP/fakebin/uname"
+ARCH_PREFIX=$TMP/detect-arch
+PATH=$TMP/fakebin:$PATH PICOSCREEN_BOARD_ID= PICOSCREEN_FB_VIRTUAL_SIZE_FILE=$TMP/no-such-fb \
+    sh "$BUNDLE/install.sh" --prefix "$ARCH_PREFIX" --yes >/dev/null ||
+    fail "install with uname fallback failed"
+grep -qx 'board_id: k1-max' "$ARCH_PREFIX/etc/picoscreen/device.cfg" ||
+    fail "mipsel uname did not seed k1-max profile"
+pass "installer detects board profile from env, fb size, and uname"
 
 BAD=$TMP/badbundle
 cp -a "$BUNDLE" "$BAD"
@@ -246,5 +292,109 @@ sh "$BUNDLE/install.sh" --prefix "$VERIFY_PREFIX" --rollback --yes >/dev/null ||
 grep -qx 'old-binary' "$VERIFY_PREFIX/bin/picoscreen" ||
     fail "rollback after checksum failure did not restore the binary"
 pass "rollback verifies the backup checksum before restoring"
+
+OEM_DEV_PREFIX=$TMP/oem-dev
+sh "$BUNDLE/install.sh" --prefix "$OEM_DEV_PREFIX" --oem-disable-dev --yes >/dev/null ||
+    fail "OEM disable-dev install failed"
+[[ -f $OEM_DEV_PREFIX/etc/picoscreen/policy.cfg ]] ||
+    fail "--oem-disable-dev did not create policy.cfg"
+[[ $(mode_of "$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg") == 644 ]] ||
+    fail "policy.cfg is not mode 0644"
+grep -Eq '^allow_dev_mode[[:space:]]*[=:][[:space:]]*false$' \
+    "$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg" ||
+    fail "policy.cfg lacks allow_dev_mode false"
+[[ -f $OEM_DEV_PREFIX/etc/picoscreen/picoscreen.cfg ]] ||
+    fail "--oem-disable-dev changed default config placement"
+# Idempotent upgrade preserves unrelated policy keys while locking dev mode.
+printf '[policy]\nallow_wizard = false\n' >"$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg"
+sh "$BUNDLE/install.sh" --prefix "$OEM_DEV_PREFIX" --upgrade --oem-disable-dev --yes >/dev/null ||
+    fail "OEM disable-dev upgrade failed"
+grep -Eq '^allow_dev_mode[[:space:]]*[=:][[:space:]]*false$' \
+    "$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg" ||
+    fail "updated policy.cfg lacks allow_dev_mode false"
+grep -Eq '^allow_wizard[[:space:]]*[=:][[:space:]]*false$' \
+    "$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg" ||
+    fail "policy update clobbered existing allow_wizard key"
+[[ $(grep -c '^allow_dev_mode' "$OEM_DEV_PREFIX/etc/picoscreen/policy.cfg") -eq 1 ]] ||
+    fail "policy update duplicated allow_dev_mode"
+pass "OEM disable-dev writes mode-0644 policy and merges keys"
+
+OEM_HIDE_PREFIX=$TMP/oem-hide
+sh "$BUNDLE/install.sh" --prefix "$OEM_HIDE_PREFIX" --oem-hide-cfg --yes >/dev/null ||
+    fail "OEM hide-cfg install failed"
+[[ -f $OEM_HIDE_PREFIX/etc/picoscreen/policy.cfg ]] ||
+    fail "--oem-hide-cfg did not create policy.cfg"
+[[ $(mode_of "$OEM_HIDE_PREFIX/etc/picoscreen/policy.cfg") == 644 ]] ||
+    fail "hidden-config policy.cfg is not mode 0644"
+grep -Eq '^allow_config_ui[[:space:]]*[=:][[:space:]]*false$' \
+    "$OEM_HIDE_PREFIX/etc/picoscreen/policy.cfg" ||
+    fail "policy.cfg lacks allow_config_ui false"
+[[ -f $OEM_HIDE_PREFIX/var/.picoscreen.cfg ]] ||
+    fail "--oem-hide-cfg did not create hidden config"
+[[ $(mode_of "$OEM_HIDE_PREFIX/var/.picoscreen.cfg") == 600 ]] ||
+    fail "hidden config is not mode 0600"
+[[ ! -e $OEM_HIDE_PREFIX/etc/picoscreen/picoscreen.cfg ]] ||
+    fail "--oem-hide-cfg left a visible default config"
+[[ -x $OEM_HIDE_PREFIX/bin/picoscreen-launch ]] ||
+    fail "--oem-hide-cfg did not install executable launcher"
+grep -q -- '--config' "$OEM_HIDE_PREFIX/bin/picoscreen-launch" ||
+    fail "launcher lacks --config"
+grep -q 'var/.picoscreen.cfg' "$OEM_HIDE_PREFIX/bin/picoscreen-launch" ||
+    fail "launcher lacks hidden config path"
+sh -n "$OEM_HIDE_PREFIX/bin/picoscreen-launch" ||
+    fail "generated launcher has a syntax error"
+grep -q 'var/.picoscreen.cfg' "$BUNDLE/picoscreen.initd" ||
+    fail "picoscreen.initd lacks hidden config wiring"
+grep -Fq -- '--config "$CONFIG"' "$BUNDLE/picoscreen.initd" ||
+    fail "picoscreen.initd lacks --config argument"
+pass "OEM hide-cfg hides config, writes policy, and wires launcher/initd"
+
+OEM_MIG_PREFIX=$TMP/oem-migrate
+mkdir -p "$OEM_MIG_PREFIX/bin" "$OEM_MIG_PREFIX/etc/picoscreen"
+printf 'old-binary\n' >"$OEM_MIG_PREFIX/bin/picoscreen"
+printf '[theme]\ntheme_mode: 1\n' >"$OEM_MIG_PREFIX/etc/picoscreen/picoscreen.cfg"
+sh "$BUNDLE/install.sh" --prefix "$OEM_MIG_PREFIX" --upgrade --oem-hide-cfg --yes >/dev/null ||
+    fail "OEM hide-cfg upgrade migration failed"
+[[ -f $OEM_MIG_PREFIX/var/.picoscreen.cfg ]] ||
+    fail "hide-cfg upgrade did not migrate config"
+[[ $(mode_of "$OEM_MIG_PREFIX/var/.picoscreen.cfg") == 600 ]] ||
+    fail "migrated hidden config is not mode 0600"
+grep -qx 'theme_mode: 1' "$OEM_MIG_PREFIX/var/.picoscreen.cfg" ||
+    fail "migrated hidden config lost existing settings"
+[[ ! -e $OEM_MIG_PREFIX/etc/picoscreen/picoscreen.cfg ]] ||
+    fail "hide-cfg migration left the visible config behind"
+[[ -f $OEM_MIG_PREFIX/var/.picoscreen.cfg.bak ]] ||
+    fail "hide-cfg upgrade did not back up hidden config"
+pass "OEM hide-cfg upgrade migrates existing user config"
+
+CUSTOM_POLICY=$TMP/custom-policy.cfg
+printf '[policy]\nallow_terminal = false\nlock_settings = backlight\n' >"$CUSTOM_POLICY"
+OEM_POLICY_PREFIX=$TMP/oem-policy
+sh "$BUNDLE/install.sh" --prefix "$OEM_POLICY_PREFIX" --oem-policy "$CUSTOM_POLICY" --yes >/dev/null ||
+    fail "OEM custom policy install failed"
+cmp -s "$CUSTOM_POLICY" "$OEM_POLICY_PREFIX/etc/picoscreen/policy.cfg" ||
+    fail "--oem-policy did not copy the supplied policy verbatim"
+[[ $(mode_of "$OEM_POLICY_PREFIX/etc/picoscreen/policy.cfg") == 644 ]] ||
+    fail "custom policy.cfg is not mode 0644"
+OEM_BAD_POLICY_PREFIX=$TMP/oem-policy-missing
+if sh "$BUNDLE/install.sh" --prefix "$OEM_BAD_POLICY_PREFIX" \
+    --oem-policy "$TMP/does-not-exist.cfg" --yes >/dev/null 2>&1; then
+    fail "--oem-policy accepted a missing file"
+fi
+[[ ! -e $OEM_BAD_POLICY_PREFIX/bin/picoscreen ]] ||
+    fail "--oem-policy missing-file failure wrote a binary"
+[[ ! -e $OEM_BAD_POLICY_PREFIX/etc/picoscreen/policy.cfg ]] ||
+    fail "--oem-policy missing-file failure wrote a policy"
+UNREADABLE_POLICY=$TMP/unreadable-policy.cfg
+printf '[policy]\n' >"$UNREADABLE_POLICY"
+chmod 000 "$UNREADABLE_POLICY"
+if [ ! -r "$UNREADABLE_POLICY" ]; then
+    if sh "$BUNDLE/install.sh" --prefix "$TMP/oem-policy-unreadable" \
+        --oem-policy "$UNREADABLE_POLICY" --yes >/dev/null 2>&1; then
+        fail "--oem-policy accepted an unreadable file"
+    fi
+fi
+chmod 644 "$UNREADABLE_POLICY"
+pass "OEM custom policy install copies file and rejects missing/unreadable input"
 
 echo "test_release_pkg: all checks passed"

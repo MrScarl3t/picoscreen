@@ -1,5 +1,5 @@
 #!/bin/sh
-# Purpose: Switch the Centauri Carbon 2 (.145) touch UI between PicoScreen and GrumpyScreen.
+# Purpose: Switch the Centauri Carbon 2 touch UI between PicoScreen and GrumpyScreen.
 # Ownership: Runs local `ssh` only; the printer copy is streamed over stdin, nothing is written.
 # Threading: Single-shot CLI; no background processes.
 # Lifetime: Reads its own file for the remote run; uses pidfiles and init scripts on the printer.
@@ -15,7 +15,7 @@
 #   PS_SWITCH_REMOTE=1 sh -s -- <action>
 set -u
 
-HOST=${PS_PRINTER_HOST:-192.168.178.145}
+HOST=${PS_PRINTER_HOST:-}
 PRINTER_USER=${PS_PRINTER_USER:-root}
 PREFIX=${PICOSCREEN_PREFIX:-/user-resource/picoscreen}
 ACTION=status
@@ -37,7 +37,7 @@ usage: switch-printer-ui.sh [pico|grumpy|status] [--host HOST] [--user USER] [--
   grumpy  stop PicoScreen, restore grumpyscreen in gui-switcher, start GrumpyScreen
   status  show both UIs, the gui-switcher selection, backlight and blank state
 
-Runs over SSH to 192.168.178.145 by default; --local runs on the printer itself.
+Set PS_PRINTER_HOST or pass --host HOST for SSH; --local runs on the printer itself.
 EOF
 }
 
@@ -65,6 +65,12 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+
+if [ "$LOCAL" -eq 0 ] && [ -z "$HOST" ]; then
+    echo "switch-printer-ui: set PS_PRINTER_HOST or pass --host HOST" >&2
+    usage >&2
+    exit 2
+fi
 
 pid_running() {
     [ -f "$1" ] || return 1

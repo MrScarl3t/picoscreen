@@ -17,6 +17,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_print_actions.h"
+#include "ui/screens/ps_print_layout.h"
 #include "ui/screens/ps_print_screens.h"
 
 #define FOLDER_MAX PS_UI_FILES_MAX
@@ -175,7 +176,7 @@ static void add_crumb(lv_obj_t *bar, const char *text, int depth) {
     lv_obj_set_height(btn, 26);
     lv_obj_set_width(btn, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(btn, 0);
-    lv_obj_set_ext_click_area(btn, 10);
+    lv_obj_set_ext_click_area(btn, 11);
     if (label) {
         ps_ui_text_font(label, &lv_font_montserrat_10);
         lv_obj_set_width(label, LV_SIZE_CONTENT);
@@ -187,36 +188,26 @@ static void add_crumb(lv_obj_t *bar, const char *text, int depth) {
 }
 
 void ps_print_folder_breadcrumbs(lv_obj_t *parent) {
-    lv_obj_t *bar = ps_ui_row(parent);
-    char segment[PS_UI_PATH_MAX];
-    const char *cursor = s_current;
-    int depth = 0;
+    lv_obj_t *bar;
+    char label[PS_UI_PATH_MAX + 8];
+    int depth = 1;
+    const char *cursor;
+    if (!parent || s_current[0] == '\0')
+        return;
+    for (cursor = s_current; *cursor != '\0'; cursor++) {
+        if (*cursor == '/')
+            depth++;
+    }
+    bar = ps_ui_row(parent);
     lv_obj_set_width(bar, LV_PCT(100));
-    lv_obj_set_height(bar, 28);
+    lv_obj_set_height(bar, 26);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(bar, 0, 0, m3e_space(1));
     lv_obj_set_scrollable(bar, true);
     lv_obj_set_scroll_dir(bar, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(bar, LV_SCROLLBAR_MODE_OFF);
-    add_crumb(bar, LV_SYMBOL_DIRECTORY " Root", 0);
-    while (*cursor != '\0') {
-        const char *slash = strchr(cursor, '/');
-        size_t len = slash ? (size_t)(slash - cursor) : strlen(cursor);
-        lv_obj_t *sep;
-        if (len >= sizeof(segment))
-            len = sizeof(segment) - 1;
-        memcpy(segment, cursor, len);
-        segment[len] = '\0';
-        depth++;
-        sep = ps_ui_label(bar, "/", M3E_TEXT_LABEL, M3E_ROLE_OUTLINE);
-        ps_ui_text_font(sep, &lv_font_montserrat_10);
-        ps_ui_single_line(sep);
-        lv_obj_set_height(sep, lv_font_get_line_height(&lv_font_montserrat_10));
-        add_crumb(bar, segment, depth);
-        if (!slash)
-            break;
-        cursor = slash + 1;
-    }
+    snprintf(label, sizeof(label), LV_SYMBOL_LEFT " %s", s_current);
+    add_crumb(bar, label, depth - 1);
 }
 
 static void folder_pressed(lv_event_t *e) {
@@ -235,17 +226,21 @@ static void folder_pressed(lv_event_t *e) {
     ps_ui_refresh_screen();
 }
 
-static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, int density) {
-    bool list = density == PS_PRINT_DENSITY_LIST;
-    bool four = density == PS_PRINT_DENSITY_4X2;
+static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_grid *grid) {
+    bool list = grid && grid->list;
+    bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
+    int32_t pct_w = 48;
+    int32_t pct_h = 48;
     char counts[48];
     ps_card_parts card = ps_print_media_card(parent);
     lv_obj_t *info;
     lv_obj_t *name;
     lv_obj_t *meta;
-    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(four ? 23 : 48));
-    lv_obj_set_height(card.card, list ? (compact ? 56 : 64) : LV_PCT(48));
+    ps_print_grid_tile_pct(grid, &pct_w, &pct_h);
+    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(pct_w));
+    lv_obj_set_height(card.card, list ? (compact ? 56 : 64) : LV_PCT(pct_h));
+    ps_ui_min_height(card.card, 48);
     ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
@@ -284,7 +279,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, int density) {
 }
 
 uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
-                              int density) {
+                              const ps_print_grid *grid) {
     uint8_t rendered = 0;
     if (!parent || !m)
         return 0;
@@ -292,7 +287,7 @@ uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char
     for (uint8_t i = 0; i < s_folder_count; i++) {
         if (query && query[0] != '\0' && !contains_ci(s_folders[i].name, query))
             continue;
-        (void)folder_card(parent, i, density);
+        (void)folder_card(parent, i, grid);
         rendered++;
     }
     return rendered;

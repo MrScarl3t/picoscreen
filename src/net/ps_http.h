@@ -40,6 +40,8 @@ typedef struct ps_http_response {
 } ps_http_response;
 
 void ps_http_timeouts_default(ps_http_timeouts *timeouts);
+/* Clears response metadata without touching the full body buffer. */
+void ps_http_response_reset(ps_http_response *response);
 /* Validates a bearer token: NULL/empty allowed; rejects CR/LF and overflow. */
 bool ps_http_token_valid(const char *token, size_t capacity);
 ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,

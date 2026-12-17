@@ -11,11 +11,13 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 
+#if !PS_OEM_LOCK_DEV
 typedef enum {
     F_SHOW_GRAPH = 0,
     F_HISTORY,
@@ -211,9 +213,48 @@ static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_m
     lv_obj_set_width(seg, LV_PCT(100));
 }
 
+static const char *field_policy_key(dev_field field) {
+    switch (field) {
+    case F_SHOW_GRAPH:
+        return "home.show_graph";
+    case F_HISTORY:
+        return "home.graph_history_pts";
+    case F_OVERVIEW:
+        return "home.overview_mode";
+    case F_THUMBNAILS:
+        return "features.thumbnails";
+    case F_ANIMATIONS:
+        return "ui.animations";
+    case F_MOTION:
+        return "theme.motion_level";
+    case F_POLL:
+        return "features.poll_rate_hz";
+    case F_CHANGED_ONLY:
+        return "performance.changed_only";
+    case F_CONSOLE:
+        return "performance.console_limit";
+    case F_DEBUG:
+        return "performance.debug_overlay";
+    case F_TOUCH:
+        return "performance.touch_targets";
+    default:
+        return NULL;
+    }
+}
+
 void ps_dev_build_cards(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!parent || !ctx || !ctx->model)
         return;
-    for (size_t i = 0; i < sizeof(k_cards) / sizeof(k_cards[0]); i++)
+    for (size_t i = 0; i < sizeof(k_cards) / sizeof(k_cards[0]); i++) {
+        const char *key = field_policy_key(k_cards[i].field);
+        if (key != NULL && !ps_policy_setting_key_allowed(key))
+            continue;
         build_card(parent, &k_cards[i], ctx->model);
+    }
 }
+#else
+void ps_dev_build_cards(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    (void)parent;
+    (void)ctx;
+}
+#endif

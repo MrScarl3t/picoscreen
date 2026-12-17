@@ -11,13 +11,21 @@
 
 void ps_updates_init(ps_update_status *updates) {
     if (updates != NULL) {
-        memset(updates, 0, sizeof(*updates));
+        memset(&updates->components[0], 0, sizeof(updates->components[0]));
+        updates->enabled = false;
+        updates->available = false;
+        updates->truncated = false;
+        updates->count = 0;
     }
 }
 
 void ps_power_devices_init(ps_power_devices *power) {
     if (power != NULL) {
-        memset(power, 0, sizeof(*power));
+        memset(&power->devices[0], 0, sizeof(power->devices[0]));
+        power->enabled = false;
+        power->available = false;
+        power->truncated = false;
+        power->count = 0;
     }
 }
 

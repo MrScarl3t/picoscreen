@@ -15,7 +15,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HTML = os.path.join(ROOT, "docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html")
-RENDER = os.environ.get("PS_UI_RENDER_DIR", "/tmp/opencode/uiref")
+RENDER = os.environ.get("PS_UI_RENDER_DIR", "/tmp/picoscreen-uiref")
 
 DARK = {
     "surface": (0x0F, 0x12, 0x18),

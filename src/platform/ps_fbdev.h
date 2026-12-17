@@ -1,8 +1,8 @@
 /*
- * Purpose: Owns Linux framebuffer discovery, mmap, rotation, and RGB565 output.
- * Ownership: The caller owns ps_fbdev storage; the module owns fd, mapping, and buffer.
+ * Purpose: Owns Linux framebuffer discovery, pwrite/mmap output, rotation, and RGB565 blits.
+ * Ownership: Caller owns ps_fbdev; module owns fd, optional mapping, row buffer, memory surface.
  * Threading: Single-owner; not synchronized. Present must run on the render thread.
- * Lifetime: ps_fbdev_open maps until ps_fbdev_close; dummy buffers are heap owned.
+ * Lifetime: pwrite mode lazily falls back to mmap; all resources release in ps_fbdev_close.
  * Related: platform/ps_evdev.h, app/ps_app.c, core/ps_err.h.
  */
 #ifndef PS_FBDEV_H
@@ -34,9 +34,16 @@ typedef struct ps_fbdev {
     uint8_t g_len;
     uint8_t b_off;
     uint8_t b_len;
+    uint8_t a_off;
+    uint8_t a_len;
     int32_t rotation;
     int32_t width;
     int32_t height;
+    /* Unrotated real 32bpp fbdev uses pwrite rows instead of a resident mapping.
+     * Rotated jzfb panels (.141, rotation 90) have Rss 0 mappings and keep mmap. */
+    bool pwrite_mode;
+    uint8_t *row_buf;
+    size_t smem_len;
 } ps_fbdev;
 
 /* Finds the lowest usable /dev/fbN; returns path or NULL. */
@@ -47,6 +54,8 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation);
 bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked);
 /* Updates logical rotation live; accepts 0/90/180/270, swapping width/height. */
 bool ps_fbdev_set_rotation(ps_fbdev *fb, int32_t rotation);
+/* Returns the 32bpp alpha field bitmask, or 0 when no valid alpha field exists. */
+uint32_t ps_fbdev_alpha_bits(const ps_fbdev *fb);
 /* Allocates an in-memory RGB565 surface that follows the same flush path. */
 ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height);
 /* Test/simulator variant with explicit depth (16bpp RGB565 / 32bpp XRGB8888) and rotation. */
@@ -58,5 +67,9 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
 void ps_fbdev_clear(ps_fbdev *fb);
 /* Unmaps and closes; safe on a zeroed struct. */
 void ps_fbdev_close(ps_fbdev *fb);
+/* Internal: lazily mmap the framebuffer and drop pwrite state; true if mapped. */
+bool ps_fbdev_fallback_mmap(ps_fbdev *fb);
+/* Internal: pwrite one 32bpp row segment at (y * stride + x * 4). */
+bool ps_fbdev_pwrite_row(ps_fbdev *fb, int32_t y, int32_t x, const uint8_t *data, size_t bytes);
 
 #endif /* PS_FBDEV_H */

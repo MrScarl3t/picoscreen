@@ -129,6 +129,39 @@ static void test_reorder_persist(void) {
     PS_CHECK(strcmp(escaped.tiles[0].guard_text, tricky) == 0);
 }
 
+static void test_physical_metrics(void) {
+    float ppi = 0.0f;
+    int32_t scale = 0;
+    int32_t scaled;
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 532, 300) == 35);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 300, 532) == 35);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 800, 480) == 43);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 480, 800) == 43);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 1024, 600) == 70);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 1280, 720) == 70);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(50, 532, 300) == 50);
+    PS_CHECK(ps_layout_screen_diagonal_tenths(0, 0, 0) == 35);
+
+    PS_CHECK(ps_layout_scale_pct(532, 300, 35) == 100);
+    scaled = ps_layout_scale_pct(800, 480, 43);
+    PS_CHECK(scaled >= 120 && scaled <= 125);
+    PS_CHECK(ps_layout_scale_pct(800, 480, 0) == scaled);
+    PS_CHECK(ps_layout_scale_pct(1024, 600, 70) >= 95 && ps_layout_scale_pct(1024, 600, 70) <= 100);
+    PS_CHECK(ps_layout_scale_pct(200, 150, 70) == 85);
+    PS_CHECK(ps_layout_scale_pct(3840, 2160, 35) == 130);
+    PS_CHECK(ps_layout_scale_pct(0, 0, 35) == 100);
+
+    ps_layout_physical_metrics(532, 300, 35, &ppi, &scale);
+    PS_CHECK(ppi > 174.0f && ppi < 175.0f);
+    PS_CHECK(scale == 100);
+    ps_layout_physical_metrics(800, 480, 43, &ppi, &scale);
+    PS_CHECK(ppi > 216.0f && ppi < 218.0f);
+    PS_CHECK(scale >= 120 && scale <= 125);
+    ps_layout_physical_metrics(0, 0, 35, &ppi, &scale);
+    PS_CHECK(ppi == 0.0f && scale == 100);
+    ps_layout_physical_metrics(532, 300, 35, NULL, NULL);
+}
+
 static void test_breakpoints(void) {
     PS_CHECK(ps_breakpoint_resolve(532, 300) == PS_BP_COMPACT);
     PS_CHECK(ps_breakpoint_resolve(480, 320) == PS_BP_COMPACT);
@@ -151,6 +184,7 @@ int main(void) {
     test_defaults();
     test_parse_and_isolation();
     test_reorder_persist();
+    test_physical_metrics();
     test_breakpoints();
     return ps_test_report("layout");
 }

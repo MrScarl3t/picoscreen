@@ -1,0 +1,152 @@
+PicoScreen Source-Available License — All Rights Reserved
+
+Copyright (c) 2026 MrScarl3t. All rights reserved.
+
+Source-available; not OSI-approved open source.
+
+This license governs the PicoScreen source code, documentation, build scripts,
+release archives, and compiled binaries (the "Software"). By downloading,
+viewing, building, or using the Software, you agree to the terms below. If you do
+not agree, do not use the Software.
+
+1. Definitions
+
+   "Author" means MrScarl3t, the copyright owner and licensor
+   of the Software.
+
+   "Official Release" means an unmodified binary or archive distributed by the
+   Author through the official PicoScreen GitHub Releases page or another
+   distribution channel explicitly approved by the Author in writing.
+
+   "You" means any individual or legal entity exercising rights under this
+   license, including any entity that controls, is controlled by, or is under
+   common control with that individual or entity.
+
+   "Modified Version" means any source code, binary, or archive that changes,
+   patches, combines, or is derived from the Software, including third-party
+   builds compiled from the Software or any fork of the Software.
+
+   "Commercial Use" means use for revenue, business advantage, paid deployment,
+   resale, paid support, or inclusion in a product or service offered for a fee
+   or used by a business in its commercial operations.
+
+   "Commercial License" means a separate paid written license issued by the
+   Author, MrScarl3t, that grants commercial, OEM, or other
+   rights beyond those in this license.
+
+2. Permitted Uses
+
+   Subject to your compliance with this license, the Author grants You a
+   limited, non-exclusive, non-transferable, revocable license to:
+
+   a. View and read the source code.
+
+   b. Fork the repository on GitHub and make local modifications solely to
+      test and develop contributions and Pull Requests back to the official
+      PicoScreen repository.
+
+   c. Build the Software locally for personal testing and for developing Pull
+      Requests. Local builds are for development and contribution purposes only
+      and may not be published, hosted, or redistributed.
+
+   d. Install Official Release binaries, unmodified, for personal or end-user
+      use on printers and devices that You own or control.
+
+   e. Bundle and redistribute Official Release binaries, unmodified, as part of
+      a non-commercial Custom ROM or community firmware package, provided that
+      You: (i) give clear factual attribution to PicoScreen and the Author;
+      (ii) include this license and THIRD_PARTY_LICENSES.md with the package;
+      (iii) keep the Official Release binary and its SHA256SUMS intact and
+      unmodified; and (iv) do not charge for PicoScreen itself or present the
+      bundle as an Author-endorsed product.
+
+   f. Submit contributions and Pull Requests to the Author under the terms of
+      CONTRIBUTING.md.
+
+3. Restrictions
+
+   Unless You have a separate written Commercial License or prior written
+   permission from the Author, You may not:
+
+   a. Publish, host, mirror, distribute, sell, or otherwise make available any
+      unofficial, modified, patched, or third-party-compiled binary of the
+      Software.
+
+   b. Publish, distribute, or operate any competing fork, derivative UI, or
+      modified version of the Software, whether in source or binary form.
+      Forking on GitHub is permitted only for contribution and Pull Request
+      development as described in Section 2.
+
+   c. Use the Software, in whole or in part, for Commercial Use, including
+      resale, paid services, internal business deployment, or integration into
+      a commercial product.
+
+   d. Pre-install, bundle, or ship the Software with commercial hardware,
+      appliances, printers, or OEM firmware images. OEMs, hardware
+      manufacturers, and commercial distributors must obtain a paid written
+      Commercial License from MrScarl3t before pre-installing
+      or commercially distributing the Software. End users and non-commercial
+      Custom ROMs may use Official Releases unmodified free of charge under the
+      terms of this license, and contributors may fork and submit Pull Requests
+      under CONTRIBUTING.md.
+
+   e. Remove, alter, or obscure any copyright notice, this license, third-party
+      notices, or SHA256SUMS file included with the Software.
+
+   f. Claim authorship of the Software, misrepresent the origin of the
+      Software, or imply endorsement or affiliation by the Author without
+      permission.
+
+   g. Use the PicoScreen name, logo, or Author marks except for factual
+      attribution as required or permitted by this license.
+
+4. Contributions
+
+   Contributions submitted to the Author are governed by the Contributor
+   License Grant in CONTRIBUTING.md. Opening or submitting a Pull Request is
+   acceptance of that grant.
+
+5. Termination
+
+   This license and all rights granted under it terminate automatically if You
+   breach any term. Upon termination, You must immediately stop using the
+   Software and delete all copies of the Software and any Modified Versions in
+   Your possession or control, except that You may retain one copy solely for
+   archival purposes. Sections 3, 4, 5, 6, 7, and 8 survive termination.
+
+6. No Trademark License
+
+   This license does not grant any right to use the PicoScreen name, logos, or
+   trade names, except that factual attribution required by Section 2(e) is
+   permitted. The Author retains all trademark and goodwill rights.
+
+7. No Warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. YOU USE THE
+   SOFTWARE AT YOUR OWN RISK, INCLUDING RISK OF PRINTER OR HARDWARE DAMAGE.
+
+8. Limitation of Liability
+
+   TO THE MAXIMUM EXTENT PERMITTED BY LAW, IN NO EVENT SHALL THE AUTHOR BE
+   LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR PUNITIVE
+   DAMAGES, OR ANY LOSS OF PROFITS, DATA, EQUIPMENT, OR GOODWILL, ARISING OUT
+   OF OR RELATED TO THE SOFTWARE OR THIS LICENSE, EVEN IF THE AUTHOR WAS ADVISED
+   OF THE POSSIBILITY OF SUCH DAMAGES. THE AUTHOR'S TOTAL AGGREGATE LIABILITY
+   SHALL NOT EXCEED THE AMOUNT PAID BY YOU FOR THE SOFTWARE.
+
+9. Requesting Permission and Commercial Licensing
+
+   Requests for redistribution permission, Commercial Licensing, OEM
+   pre-installation, or any use not permitted by this license may be made by
+   opening an issue on the PicoScreen GitHub repository or by contacting the
+   repository owner through their GitHub profile (MrScarl3t). No permission is
+   granted unless confirmed in writing by the Author.
+
+10. Entire Agreement
+
+   This license, together with CONTRIBUTING.md and THIRD_PARTY_LICENSES.md, is
+   the complete agreement regarding the Software unless a separate written
+   Commercial License states otherwise. If any provision is held unenforceable,
+   the remaining provisions remain in full force.

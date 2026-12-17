@@ -101,7 +101,11 @@ void ps_files_init(ps_file_list *list) {
     if (list == NULL) {
         return;
     }
-    memset(list, 0, sizeof(*list));
+    memset(&list->entries[0], 0, sizeof(list->entries[0]));
+    list->count = 0;
+    list->visible_count = 0;
+    list->dirty = false;
+    list->truncated = false;
 }
 
 void ps_files_clear(ps_file_list *list) {
@@ -172,22 +176,26 @@ const ps_file_entry *ps_files_at(const ps_file_list *list, uint16_t position) {
     return &list->entries[list->visible[position]];
 }
 
+static void job_queue_reset(ps_job_queue *queue) {
+    memset(&queue->entries[0], 0, sizeof(queue->entries[0]));
+    queue->count = 0;
+    queue->dirty = false;
+    queue->available = false;
+    queue->truncated = false;
+}
+
 void ps_job_queue_init(ps_job_queue *queue) {
     if (queue == NULL) {
         return;
     }
-    memset(queue, 0, sizeof(*queue));
+    job_queue_reset(queue);
 }
 
 void ps_job_queue_clear(ps_job_queue *queue) {
     if (queue == NULL) {
         return;
     }
-    memset(queue->entries, 0, sizeof(queue->entries));
-    queue->count = 0;
-    queue->dirty = false;
-    queue->available = false;
-    queue->truncated = false;
+    job_queue_reset(queue);
 }
 
 ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
@@ -204,22 +212,26 @@ ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
     return PS_OK;
 }
 
+static void history_reset(ps_history *history) {
+    memset(&history->entries[0], 0, sizeof(history->entries[0]));
+    history->count = 0;
+    history->dirty = false;
+    history->available = false;
+    history->truncated = false;
+}
+
 void ps_history_init(ps_history *history) {
     if (history == NULL) {
         return;
     }
-    memset(history, 0, sizeof(*history));
+    history_reset(history);
 }
 
 void ps_history_clear(ps_history *history) {
     if (history == NULL) {
         return;
     }
-    memset(history->entries, 0, sizeof(history->entries));
-    history->count = 0;
-    history->dirty = false;
-    history->available = false;
-    history->truncated = false;
+    history_reset(history);
 }
 
 ps_err_t ps_history_add(ps_history *history, const ps_history_entry *entry) {

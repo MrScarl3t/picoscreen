@@ -36,12 +36,12 @@ static void test_tier_shape(void) {
 #elif PS_TIER_ID == 2
     PS_CHECK(PS_THUMB_SLOTS == 12);
     PS_CHECK(PS_THUMB_TILE == 64);
-    PS_CHECK(PS_THUMB_BUDGET_BYTES == 256u * 1024u);
+    PS_CHECK(PS_THUMB_BUDGET_BYTES == 200u * 1024u);
     PS_CHECK(tier->motion == PS_MOTION_ESSENTIAL);
 #elif PS_TIER_ID == 3
-    PS_CHECK(PS_THUMB_SLOTS == 13);
-    PS_CHECK(PS_THUMB_TILE == 96);
-    PS_CHECK(PS_THUMB_BUDGET_BYTES == 512u * 1024u);
+    PS_CHECK(PS_THUMB_SLOTS == 12);
+    PS_CHECK(PS_THUMB_TILE == 80);
+    PS_CHECK(PS_THUMB_BUDGET_BYTES == 240u * 1024u);
     PS_CHECK(tier->motion == PS_MOTION_EXPRESSIVE);
 #elif PS_TIER_ID == 4
     PS_CHECK(PS_THUMB_SLOTS == 31);
@@ -183,6 +183,9 @@ static void test_diag_sample(void) {
     PS_CHECK(diag.cpu_pct_x10 <= 10000u);
     PS_CHECK(diag.uptime_s == 10);
     (void)ps_diag_read_proc(&diag);
+    if (diag.proc_ok) {
+        PS_CHECK(diag.anon_kib > 0 || diag.private_dirty_kib > 0);
+    }
 }
 
 static void test_server_capabilities(void) {

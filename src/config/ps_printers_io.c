@@ -108,6 +108,11 @@ ps_err_t ps_printers_save(void) {
         const ps_printer_profile *profile = &store->profiles[index];
         result = append(buffer, sizeof(buffer), &used, "printer: %s|%s|%ld\n", profile->name,
                         profile->host, (long)profile->port);
+        if (result == PS_OK) {
+            result =
+                append(buffer, sizeof(buffer), &used, "caps: %s|%s|%u\n", profile->caps.firmware,
+                       profile->caps.kinematics, ps_printers_caps_flags(&profile->caps));
+        }
     }
     if (result != PS_OK) {
         return result;

@@ -34,6 +34,42 @@ static void check_mode(m3e_mode_t mode) {
     PS_CHECK(first == m3e_color_hex(M3E_ROLE_PRIMARY));
 }
 
+static void check_scale(void) {
+    PS_CHECK(m3e_tokens_scale_pct() == 100);
+    PS_CHECK(m3e_scale_px(10) == 10);
+    PS_CHECK(m3e_scale_px(-10) == -10);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
+    PS_CHECK(m3e_font_resolve(&lv_font_unscii_16) == &lv_font_unscii_16);
+
+    m3e_tokens_set_scale_pct(120);
+    PS_CHECK(m3e_tokens_scale_pct() == 120);
+    PS_CHECK(m3e_scale_px(10) == 12);
+    PS_CHECK(m3e_scale_px(-10) == -12);
+    PS_CHECK(m3e_space(1) == 5);
+    PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 14);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_14);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_28);
+
+    m3e_tokens_set_scale_pct(10);
+    PS_CHECK(m3e_tokens_scale_pct() == 85);
+    PS_CHECK(m3e_scale_px(10) == 9);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_10);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_24);
+
+    m3e_tokens_set_scale_pct(999);
+    PS_CHECK(m3e_tokens_scale_pct() == 135);
+    PS_CHECK(m3e_scale_px(INT32_MAX) == INT32_MAX);
+    PS_CHECK(m3e_scale_px(INT32_MIN) == INT32_MIN);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_28);
+
+    m3e_tokens_set_scale_pct(100);
+    PS_CHECK(m3e_tokens_scale_pct() == 100);
+    PS_CHECK(m3e_scale_px(10) == 10);
+    PS_CHECK(m3e_space(4) == 16);
+    PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 12);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
+}
+
 static void check_nav_click(void) {
     static uint8_t draw[320 * 10 * 2];
     m3e_nav_item_t items[3] = {
@@ -220,6 +256,7 @@ int main(void) {
     lv_init();
     check_mode(M3E_MODE_DARK);
     check_mode(M3E_MODE_LIGHT);
+    check_scale();
 
     PS_CHECK(m3e_space(0) == 0);
     PS_CHECK(m3e_space(4) == 16);

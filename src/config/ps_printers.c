@@ -41,6 +41,7 @@ static void seed_store(const char *current_url, const char *default_name) {
         (void)ps_printers_copy_text(profile->host, sizeof(profile->host), "127.0.0.1");
         profile->port = 7125;
     }
+    ps_printer_caps_default(&profile->caps);
 }
 
 ps_err_t ps_printers_init(const char *config_path, const char *current_url,
@@ -90,6 +91,7 @@ ps_err_t ps_printers_add(const char *name, const char *host, int32_t port) {
     (void)ps_printers_copy_text(slot->name, sizeof(slot->name), name);
     (void)ps_printers_copy_text(slot->host, sizeof(slot->host), host);
     slot->port = port;
+    ps_printer_caps_default(&slot->caps);
     s_store.count++;
     result = ps_printers_save();
     if (result != PS_OK) {
@@ -117,6 +119,11 @@ ps_err_t ps_printers_update(size_t index, const char *name, const char *host, in
     (void)ps_printers_copy_text(s_store.profiles[index].host, sizeof(s_store.profiles[index].host),
                                 host);
     s_store.profiles[index].port = port;
+    if (strcmp(previous.host, host) == 0 && previous.port == port) {
+        s_store.profiles[index].caps = previous.caps;
+    } else {
+        ps_printer_caps_default(&s_store.profiles[index].caps);
+    }
     result = ps_printers_save();
     if (result != PS_OK) {
         s_store.profiles[index] = previous;
@@ -188,4 +195,28 @@ ps_err_t ps_printers_activate(size_t index, char *url_out, size_t url_cap) {
     }
     memcpy(url_out, url, length + 1u);
     return PS_OK;
+}
+
+ps_err_t ps_printers_set_caps(size_t index, const ps_printer_caps_cache *caps) {
+    ps_printer_caps_cache previous;
+    ps_err_t result;
+    if (index >= s_store.count || !ps_printers_caps_valid(caps)) {
+        return PS_ERR_INVALID;
+    }
+    previous = s_store.profiles[index].caps;
+    s_store.profiles[index].caps = *caps;
+    result = ps_printers_save();
+    if (result != PS_OK) {
+        s_store.profiles[index].caps = previous;
+        return result;
+    }
+    return PS_OK;
+}
+
+bool ps_printers_caps(size_t index, ps_printer_caps_cache *out) {
+    if (index >= s_store.count || out == NULL) {
+        return false;
+    }
+    *out = s_store.profiles[index].caps;
+    return true;
 }

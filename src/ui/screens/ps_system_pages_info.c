@@ -1,5 +1,5 @@
 /*
- * Purpose: Informational System subpages: About/version details and tier fallback.
+ * Purpose: Informational System subpages plus the Display ambient/AOD settings card.
  * Ownership: Appends content to the caller's subpage container; owns no retained widgets.
  * Threading: Single UI thread only; version tap toggles developer mode.
  * Lifetime: All widgets are LVGL-owned by the subpage container.
@@ -9,26 +9,39 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
+#if !PS_OEM_LOCK_DEV
 #include "ui/screens/ps_dev.h"
+#endif
 #include "ui/screens/ps_system_pages_int.h"
 
 static void backup_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_config_ui())
+        return;
     ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_BACKUP);
 }
 
+#if !PS_OEM_LOCK_DEV
 static void version_pressed(lv_event_t *e) {
     (void)e;
     ps_dev_version_tap();
 }
+#endif
 
 #if PS_TIER_ID < 3
 void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_sys_card(parent);
     (void)ctx;
+    if (!ps_policy_allow_updates_ui()) {
+        ps_sys_info(card.body, "Status", "Disabled by policy");
+        ps_sys_note(card.body, "Software updates are disabled by OEM policy.");
+        return;
+    }
     ps_sys_info(card.body, "Status", "Up to date");
     ps_sys_note(card.body, "The Moonraker update manager is not part of this build.");
 }
@@ -43,14 +56,129 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_dense(version);
     lv_obj_set_height(version, 40);
     lv_obj_set_ext_click_area(version, 4);
-    lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
+#if !PS_OEM_LOCK_DEV
+    if (ps_policy_allow_dev_mode())
+        lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
+#endif
     ps_sys_info(card.body, "Build tier", PS_TIER_NAME);
     ps_sys_info(card.body, "Firmware", ps_firmware_name(ctx->model->firmware));
     snprintf(text, sizeof(text), "%s:%u", ctx->model->snap.printer.host,
              (unsigned)ctx->model->snap.printer.port);
     ps_sys_info(card.body, "Moonraker", text);
     ps_sys_info(card.body, "UI", "LVGL 9.6 / m3e");
-    ps_sys_note(card.body, "Backup picoscreen.cfg and the binary before upgrading.");
-    ps_sys_note(card.body, "Maintenance notes live in docs/ARCHITECTURE.md.");
-    ps_sys_action(card.body, "Backup & Restore", backup_pressed, NULL, M3E_BUTTON_TONAL);
+    if (ps_policy_allow_config_ui()) {
+        ps_sys_note(card.body, "Backup picoscreen.cfg and the binary before upgrading.");
+        ps_sys_note(card.body, "Maintenance notes live in docs/ARCHITECTURE.md.");
+        ps_sys_action(card.body, "Backup & Restore", backup_pressed, NULL, M3E_BUTTON_TONAL);
+    }
+}
+
+static bool s_ambient_locked;
+
+static void ambient_mode_selected(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.ambient_mode"))
+        return;
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 2)
+        index = 1;
+    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_MODE, index);
+    ps_sys_refresh_async();
+}
+
+static void sleep_timeout_selected(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.auto_sleep"))
+        return;
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_ui_notify_setting(PS_UI_SETTING_AUTO_SLEEP, ps_sys_sleep_seconds(index));
+    ps_sys_refresh_async();
+}
+
+static void sleep_print_selected(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.sleep_during_print"))
+        return;
+    int32_t value = (int32_t)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    ps_ui_notify_setting(PS_UI_SETTING_SLEEP_DURING_PRINT, value);
+    ps_sys_refresh_async();
+}
+
+static void ambient_brightness_changed(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.ambient_brightness"))
+        return;
+    lv_obj_t *label = lv_event_get_user_data(e);
+    char text[40];
+    int32_t value = m3e_slider_get_value(lv_event_get_target(e));
+    snprintf(text, sizeof(text), "Ambient brightness %d%%", (int)value);
+    if (label)
+        lv_label_set_text(label, text);
+    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_BRIGHTNESS, value);
+}
+
+static void ambient_content_selected(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.ambient_content"))
+        return;
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 1)
+        index = 0;
+    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_CONTENT, index);
+    ps_sys_refresh_async();
+}
+
+static void pixel_shift_selected(lv_event_t *e) {
+    if (!ps_policy_setting_key_allowed("display.ambient_pixel_shift"))
+        return;
+    int32_t value = (int32_t)(intptr_t)lv_event_get_user_data(e) ? 1 : 0;
+    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_PIXEL_SHIFT, value);
+    ps_sys_refresh_async();
+}
+
+void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *m = ctx->model;
+    ps_card_parts card = ps_sys_card(parent);
+    s_ambient_locked = false;
+    int32_t ambient_mode = ps_sys_clamp_index(m->ambient_mode, 0, 2, 1);
+    static const char *const modes[] = {"Always awake", "Black screen", "Always-on info"};
+    lv_obj_t *ambient_seg = ps_sys_segment_row(card.body, "Always-on / sleep mode", modes, 3,
+                                               (uint32_t)ambient_mode, ambient_mode_selected);
+    ps_sys_policy_segment(ambient_seg, "Always-on / sleep mode", "display.ambient_mode",
+                          &s_ambient_locked);
+    ps_sys_note(card.body,
+                "Black screen turns the panel off; Always-on info dims to ambient brightness.");
+
+    static const char *const delays[] = {"Never", "5m", "10m", "30m"};
+    lv_obj_t *timeout_seg =
+        ps_sys_segment_row(card.body, "Inactive display timeout", delays, 4,
+                           (uint32_t)ps_sys_sleep_index(m->auto_sleep), sleep_timeout_selected);
+    ps_sys_policy_segment(timeout_seg, "Inactive display timeout", "display.auto_sleep",
+                          &s_ambient_locked);
+
+    static const char *const off_on[] = {"Off", "On"};
+    lv_obj_t *sleep_seg = ps_sys_segment_row(card.body, "Sleep during print", off_on, 2,
+                                             m->sleep_during_print ? 1u : 0u, sleep_print_selected);
+    ps_sys_policy_segment(sleep_seg, "Sleep during print", "display.sleep_during_print",
+                          &s_ambient_locked);
+
+    int32_t brightness = ps_sys_clamp_range(m->ambient_brightness, 10, 100);
+    char text[40];
+    snprintf(text, sizeof(text), "Ambient brightness %d%%", (int)brightness);
+    lv_obj_t *brightness_label = ps_sys_heading(card.body, text);
+    lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, brightness);
+    lv_obj_add_event_cb(slider, ambient_brightness_changed, LV_EVENT_VALUE_CHANGED,
+                        brightness_label);
+    (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.ambient_brightness"),
+                             &s_ambient_locked);
+
+    static const char *const density[] = {"Full info", "Minimal"};
+    lv_obj_t *density_seg = ps_sys_segment_row(
+        card.body, "Information density", density, 2,
+        (uint32_t)ps_sys_clamp_index(m->ambient_content, 0, 1, 0), ambient_content_selected);
+    ps_sys_policy_segment(density_seg, "Information density", "display.ambient_content",
+                          &s_ambient_locked);
+    lv_obj_t *shift_seg =
+        ps_sys_segment_row(card.body, "Ambient pixel shift", off_on, 2,
+                           m->ambient_pixel_shift ? 1u : 0u, pixel_shift_selected);
+    ps_sys_policy_segment(shift_seg, "Ambient pixel shift", "display.ambient_pixel_shift",
+                          &s_ambient_locked);
+    ps_sys_note(card.body, "Changes apply live and save to picoscreen.cfg.");
+    if (s_ambient_locked)
+        ps_sys_note(parent, "Locked controls are managed by OEM policy.");
 }

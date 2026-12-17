@@ -92,7 +92,7 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
             job->header_length = header_end(job->raw, job->raw_length);
             if (job->header_length == 0)
                 continue;
-            memset(response, 0, sizeof(*response));
+            ps_http_response_reset(response);
             parsed = ps_http_parse_headers(job->raw, job->header_length, response, &job->chunked);
             if (parsed != PS_OK)
                 return finish(job, parsed);
@@ -104,6 +104,21 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
         if (parsed != PS_ERR_INCOMPLETE)
             return finish(job, parsed);
     }
+}
+void ps_http_async_reset(ps_http_async *job) {
+    if (job == NULL)
+        return;
+    job->fd = -1;
+    job->state = PS_HTTP_ASYNC_IDLE;
+    ps_tls_conn_init(&job->tls);
+    job->error = PS_OK;
+    job->deadline_ms = 0;
+    job->request_length = 0;
+    job->request_sent = 0;
+    job->raw_length = 0;
+    job->header_length = 0;
+    job->header_ready = false;
+    job->chunked = false;
 }
 static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_timeouts *timeouts,
                           const char *request, size_t request_length) {
@@ -118,9 +133,7 @@ static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_t
         return PS_ERR_TOO_LARGE;
     if (url->tls && !ps_tls_available())
         return PS_ERR_UNSUPPORTED;
-    memset(job, 0, sizeof(*job));
-    job->fd = -1;
-    ps_tls_conn_init(&job->tls);
+    ps_http_async_reset(job);
     memcpy(job->request, request, request_length);
     job->request_length = request_length;
     result = ps_http_open_socket(url, &fd);
@@ -130,8 +143,7 @@ static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_t
         result = ps_tls_start(&job->tls, fd, url->host);
         if (result != PS_OK) {
             close(fd);
-            memset(&job->tls, 0, sizeof(job->tls));
-            job->tls.fd = -1;
+            ps_tls_conn_init(&job->tls);
             return result;
         }
     }
@@ -284,7 +296,5 @@ void ps_http_async_abort(ps_http_async *job) {
         ps_tls_close(&job->tls);
     if (job->fd >= 0)
         close(job->fd);
-    job->fd = -1;
-    job->state = PS_HTTP_ASYNC_IDLE;
-    job->error = PS_OK;
+    ps_http_async_reset(job);
 }

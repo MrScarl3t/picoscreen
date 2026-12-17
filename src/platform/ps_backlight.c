@@ -128,6 +128,7 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
     char discovered[PS_BACKLIGHT_PATH_MAX];
     char brightness[PS_BACKLIGHT_PATH_MAX];
     char maximum[PS_BACKLIGHT_PATH_MAX];
+    char bl_power[PS_BACKLIGHT_PATH_MAX];
     size_t base_len;
     int fd;
     if (bl == NULL) {
@@ -163,6 +164,18 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
     bl->max_value = read_max(maximum);
     if (bl->max_value <= 0) {
         return PS_ERR_UNSUPPORTED;
+    }
+    if (base_len + strlen("/bl_power") < sizeof(bl_power)) {
+        int power_fd;
+        ssize_t wrote;
+        memcpy(bl_power, brightness, base_len);
+        strcpy(bl_power + base_len, "/bl_power");
+        power_fd = open(bl_power, O_WRONLY | O_CLOEXEC);
+        if (power_fd >= 0) {
+            wrote = write(power_fd, "0", 1);
+            (void)wrote;
+            close(power_fd);
+        }
     }
     fd = open(brightness, O_WRONLY | O_CLOEXEC);
     if (fd < 0) {

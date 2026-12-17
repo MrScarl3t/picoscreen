@@ -41,6 +41,8 @@ typedef struct ps_http_async {
     bool chunked;
 } ps_http_async;
 
+/* Clears job metadata and buffers lengths without wiping request/raw. */
+void ps_http_async_reset(ps_http_async *job);
 /* Starts a GET; returns immediately with a non-blocking fd in progress. */
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
                              const char *token, const ps_http_timeouts *timeouts);

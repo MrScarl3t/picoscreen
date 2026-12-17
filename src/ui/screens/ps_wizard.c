@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -249,6 +250,8 @@ bool ps_wizard_active(void) {
 }
 
 bool ps_wizard_open(void) {
+    if (!ps_policy_allow_wizard())
+        return false;
     if (s_root)
         return true;
     s_root = lv_obj_create(ps_ui_layer());
@@ -284,6 +287,8 @@ int32_t ps_wizard_step(void) {
 }
 
 void ps_wizard_show_step(int32_t step) {
+    if (!ps_policy_allow_wizard())
+        return;
     if (step < 1)
         step = 1;
     else if (step > 5)

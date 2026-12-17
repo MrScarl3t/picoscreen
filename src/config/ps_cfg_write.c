@@ -43,6 +43,14 @@ static ps_err_t append_setting(char *buffer, size_t capacity, size_t *used,
     if (meta->type == PS_SETTING_INT) {
         return append(buffer, capacity, used, "%s: %ld\n", meta->key, (long)value->value.integer);
     }
+    if (meta->type == PS_SETTING_DECIMAL) {
+        int32_t tenths = value->value.integer;
+        if (tenths == 0) {
+            return append(buffer, capacity, used, "%s: 0\n", meta->key);
+        }
+        return append(buffer, capacity, used, "%s: %ld.%ld\n", meta->key, (long)(tenths / 10),
+                      (long)(tenths % 10));
+    }
     if (meta->type == PS_SETTING_COLOR) {
         return append(buffer, capacity, used, "%s: #%06lX\n", meta->key,
                       (unsigned long)value->value.color);

@@ -10,15 +10,18 @@
 
 #include "core/ps_files.h"
 #include "ui/ps_ui.h"
+#include "ui/screens/ps_print_layout.h"
 
 enum { PS_PRINT_TAB_FILES = 0, PS_PRINT_TAB_QUEUE = 1, PS_PRINT_TAB_USB = 2 };
-enum { PS_PRINT_DENSITY_LIST = 0, PS_PRINT_DENSITY_2X2 = 1, PS_PRINT_DENSITY_4X2 = 2 };
 
-/* Idle header: tabs, sort, density, search, and queue actions. */
+/* Single-row idle header: tabs, sort, search, and queue actions. */
 lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx);
 int ps_print_tab(void);
 void ps_print_show_tab(int32_t tab);
-int ps_print_density(void);
+/* Persisted layout setting clamped to 0..3 (auto/list/2x2/4x2). */
+int ps_print_layout_mode(void);
+/* Resolved grid for the current model and default display dimensions. */
+ps_print_grid ps_print_current_grid(void);
 ps_file_sort ps_print_sort(void);
 const char *ps_print_query(void);
 void ps_print_set_query(const char *query);

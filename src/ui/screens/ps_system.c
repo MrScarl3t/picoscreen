@@ -11,6 +11,8 @@
 #include "m3e/m3e_icon_badge.h"
 #include "m3e/m3e_tokens.h"
 
+#include "config/ps_policy.h"
+
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
@@ -47,6 +49,16 @@ void ps_system_section_set(ps_system_section section) {
 static void open_section(lv_event_t *e) {
     ps_system_section_set((ps_system_section)(intptr_t)lv_event_get_user_data(e));
     ps_ui_refresh_screen();
+}
+
+static bool entry_allowed(ps_system_section section) {
+    if (section == PS_SYS_PRINTERS)
+        return ps_policy_allow_printers_edit();
+    if (section == PS_SYS_NETWORK)
+        return ps_policy_allow_network_edit();
+    if (section == PS_SYS_UPDATES)
+        return ps_policy_allow_updates_ui();
+    return true;
 }
 
 static ps_system_section parent_section(ps_system_section section) {
@@ -216,7 +228,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
         snprintf(updates, sizeof(updates), "%u available", (unsigned)m->update_pending);
     else
         snprintf(updates, sizeof(updates), "Up to date");
-    const char *about = "Info • Backup";
+    const char *about = ps_policy_allow_config_ui() ? "Info • Backup" : "Info";
 
     const char *subs[8] = {host,    "Wi-Fi / LAN",
                            display, m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",
@@ -236,8 +248,14 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(grid, 1);
     ps_ui_pad(grid, 0, m3e_space(1), 0);
 
+    int visible_indices[8];
+    int visible_count = 0;
+    for (int i = 0; i < 8; i++) {
+        if (entry_allowed(s_entries[i].section))
+            visible_indices[visible_count++] = i;
+    }
     lv_obj_t *rows[4];
-    int row_count = 8 / per_row;
+    int row_count = visible_count > 0 ? (visible_count + per_row - 1) / per_row : 1;
     for (int r = 0; r < row_count; r++) {
         rows[r] = ps_ui_row(grid);
         lv_obj_set_width(rows[r], LV_PCT(100));
@@ -247,8 +265,10 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
                               LV_FLEX_ALIGN_CENTER);
         ps_ui_pad(rows[r], 0, 0, m3e_space(1));
     }
-    for (int i = 0; i < 8; i++)
-        add_tile(rows[i / per_row], &s_entries[i], subs[i], dots[i], badge);
+    for (int v = 0; v < visible_count; v++) {
+        int i = visible_indices[v];
+        add_tile(rows[v / per_row], &s_entries[i], subs[i], dots[i], badge);
+    }
 }
 
 lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {

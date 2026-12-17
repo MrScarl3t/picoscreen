@@ -1,8 +1,8 @@
 /*
- * Purpose: Blits LVGL RGB565 regions into the mapped framebuffer with rotation.
- * Ownership: Writes only the caller's mapping; no allocation or fds.
+ * Purpose: Blits LVGL RGB565 regions into the framebuffer by mmap or pwrite rows.
+ * Ownership: Writes caller's fbdev mapping/fd plus its reusable row buffer only.
  * Threading: Render thread only; called from the LVGL flush callback.
- * Lifetime: No state beyond the ps_fbdev mapping lifetime.
+ * Lifetime: No allocation; pwrite mode may lazily mmap via ps_fbdev_fallback_mmap.
  * Related: platform/ps_fbdev.h, platform/ps_fbdev.c.
  */
 #include "platform/ps_fbdev.h"
@@ -39,7 +39,7 @@ static uint32_t compose_rgb(const ps_fbdev *fb, uint16_t color) {
     uint32_t r8 = s_r5[r5];
     uint32_t g8 = s_g6[g6];
     uint32_t b8 = s_r5[b5];
-    return (expand_channel(r8, fb->r_len) << fb->r_off) |
+    return ps_fbdev_alpha_bits(fb) | (expand_channel(r8, fb->r_len) << fb->r_off) |
            (expand_channel(g8, fb->g_len) << fb->g_off) |
            (expand_channel(b8, fb->b_len) << fb->b_off);
 }
@@ -80,11 +80,38 @@ static void map_point(const ps_fbdev *fb, int32_t lx, int32_t ly, int32_t *px, i
     }
 }
 
+static bool present_rot0_32_pwrite(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+                                   const uint16_t *pixels, int32_t pixel_stride, int32_t origin_x,
+                                   int32_t origin_y) {
+    int32_t x, y;
+    if (fb->row_buf == NULL) {
+        return false;
+    }
+    for (y = y1; y <= y2; y++) {
+        const uint16_t *source =
+            pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
+        for (x = x1; x <= x2; x++) {
+            uint32_t value = compose_rgb(fb, source[x - x1]);
+            memcpy(fb->row_buf + (size_t)(x - x1) * 4u, &value, sizeof(value));
+        }
+        if (!ps_fbdev_pwrite_row(fb, y, x1, fb->row_buf, (size_t)(x2 - x1 + 1) * 4u)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
                       const uint16_t *pixels, int32_t pixel_stride) {
     int32_t origin_x, origin_y, x, y;
-    if (fb == NULL || fb->mem == NULL || pixels == NULL || pixel_stride <= 0) {
+    if (fb == NULL || (fb->mem == NULL && !fb->pwrite_mode) || pixels == NULL ||
+        pixel_stride <= 0) {
         return;
+    }
+    if (fb->pwrite_mode && (fb->rotation != 0 || fb->bpp != 32)) {
+        if (!ps_fbdev_fallback_mmap(fb)) {
+            return;
+        }
     }
     origin_x = x1;
     origin_y = y1;
@@ -116,13 +143,24 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
     }
     if (fb->rotation == 0 && fb->bpp == 32) {
         /* Unrotated 32 bpp panel: no per-pixel mapping or bounds checks needed. */
-        for (y = y1; y <= y2; y++) {
-            const uint16_t *source =
-                pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
-            uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
-            for (x = x1; x <= x2; x++) {
-                uint32_t value = compose_rgb(fb, source[x - x1]);
-                memcpy(row + (size_t)x * 4u, &value, sizeof(value));
+        if (fb->pwrite_mode) {
+            if (present_rot0_32_pwrite(fb, x1, y1, x2, y2, pixels, pixel_stride, origin_x,
+                                       origin_y)) {
+                return;
+            }
+            if (!ps_fbdev_fallback_mmap(fb)) {
+                return;
+            }
+        }
+        if (fb->mem != NULL) {
+            for (y = y1; y <= y2; y++) {
+                const uint16_t *source = pixels + (size_t)(y - origin_y) * (size_t)pixel_stride +
+                                         (size_t)(x1 - origin_x);
+                uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
+                for (x = x1; x <= x2; x++) {
+                    uint32_t value = compose_rgb(fb, source[x - x1]);
+                    memcpy(row + (size_t)x * 4u, &value, sizeof(value));
+                }
             }
         }
         return;

@@ -36,6 +36,10 @@ static bool valid_rotation(int32_t value) {
     return value == 0 || value == 90 || value == 180 || value == 270;
 }
 
+static bool valid_diagonal_tenths(int32_t value) {
+    return value == 0 || value == 35 || value == 43 || value == 50 || value == 70;
+}
+
 const ps_setting_meta *ps_setting_meta_at(ps_setting_id id) {
     if (id < 0 || id >= PS_SET_COUNT) {
         return NULL;
@@ -94,7 +98,8 @@ bool ps_setting_get_bool(const ps_settings *settings, ps_setting_id id) {
 int32_t ps_setting_get_int(const ps_settings *settings, ps_setting_id id) {
     if (settings == NULL || id < 0 || id >= PS_SET_COUNT ||
         (settings->values[id].type != PS_SETTING_INT &&
-         settings->values[id].type != PS_SETTING_BOOL)) {
+         settings->values[id].type != PS_SETTING_BOOL &&
+         settings->values[id].type != PS_SETTING_DECIMAL)) {
         return 0;
     }
     if (settings->values[id].type == PS_SETTING_BOOL) {
@@ -130,11 +135,16 @@ ps_err_t ps_setting_set_bool(ps_settings *settings, ps_setting_id id, bool value
 
 ps_err_t ps_setting_set_int(ps_settings *settings, ps_setting_id id, int32_t value) {
     const ps_setting_meta *meta = ps_setting_meta_at(id);
-    if (settings == NULL || meta == NULL || settings->values[id].type != PS_SETTING_INT ||
+    if (settings == NULL || meta == NULL ||
+        (settings->values[id].type != PS_SETTING_INT &&
+         settings->values[id].type != PS_SETTING_DECIMAL) ||
         value < meta->minimum || value > meta->maximum) {
         return PS_ERR_INVALID;
     }
     if (id == PS_SET_DISPLAY_ROTATE && !valid_rotation(value)) {
+        return PS_ERR_INVALID;
+    }
+    if (id == PS_SET_SCREEN_DIAGONAL_IN && !valid_diagonal_tenths(value)) {
         return PS_ERR_INVALID;
     }
     settings->values[id].value.integer = value;
@@ -227,9 +237,13 @@ ps_err_t ps_settings_validate(const ps_settings *settings, char *why, size_t why
             set_error(why, why_cap, "setting type mismatch");
             return PS_ERR_INVALID;
         }
-        if (meta->type == PS_SETTING_INT &&
+        if ((meta->type == PS_SETTING_INT || meta->type == PS_SETTING_DECIMAL) &&
             (value->value.integer < meta->minimum || value->value.integer > meta->maximum)) {
             set_error(why, why_cap, "setting integer out of range");
+            return PS_ERR_INVALID;
+        }
+        if (meta->type == PS_SETTING_DECIMAL && !valid_diagonal_tenths(value->value.integer)) {
+            set_error(why, why_cap, "screen diagonal must be 0, 3.5, 4.3, 5.0, or 7.0");
             return PS_ERR_INVALID;
         }
         if (meta->type == PS_SETTING_COLOR && value->value.color > 0xFFFFFFu) {

@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 #include "m3e/m3e_viz.h"
@@ -93,6 +94,8 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_
 
 static void probe_pressed(lv_event_t *e) {
     (void)e;
+    if (!ps_policy_allow_calibration())
+        return;
     (void)ps_ui_intent_submit(ps_intent_make(PS_INTENT_BED_MESH_CALIBRATE));
 }
 

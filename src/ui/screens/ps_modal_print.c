@@ -19,6 +19,7 @@
 #include "ui/screens/ps_modal_file.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_actions.h"
+#include "ui/screens/ps_print_titles.h"
 
 typedef struct {
     lv_obj_t *dialog;
@@ -28,6 +29,7 @@ typedef struct {
     bool mesh;
     bool level;
     bool purge;
+    bool unsupported;
 } print_state;
 
 int32_t ps_modal_file_preview_size(void) {
@@ -91,6 +93,8 @@ static void free_print_state(lv_event_t *e) {
 
 static void queue_pressed(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
+    if (!st || st->unsupported)
+        return;
     if (ps_ui_intent_submit(ps_intent_queue_add(st->target)) == PS_OK)
         m3e_modal_close(st->dialog);
 }
@@ -110,6 +114,8 @@ static void print_toggle(lv_event_t *e) {
 
 static void print_start(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
+    if (!st || st->unsupported)
+        return;
     if (ps_ui_intent_submit(ps_intent_print_start_ex(st->target, st->mesh, st->level, st->purge)) ==
         PS_OK)
         m3e_modal_close(st->dialog);
@@ -161,9 +167,15 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
              file && file->path[0] != '\0'   ? file->path
              : file && file->name[0] != '\0' ? file->name
                                              : filename);
+    st->unsupported = ps_print_file_type_of(st->display) == PS_PRINT_FILE_UNKNOWN;
     lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st);
 
     (void)ps_modal_file_head_create(body, file, st->display, ps_modal_file_preview_size());
+    if (st->unsupported) {
+        lv_obj_t *unsupported = ps_ui_caption(body, "Unsupported file type", M3E_ROLE_ERROR);
+        lv_obj_set_width(unsupported, LV_PCT(100));
+        ps_ui_fit(unsupported);
+    }
     bool printing = model && ps_print_state_is_active(model->snap.state);
     st->mesh = model && (model->caps.flags & PS_CAP_BED_MESH);
     st->level = model && (model->caps.flags & PS_CAP_GCODE_MOVE);
@@ -210,7 +222,7 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     lv_obj_t *start = ps_modal_footer_button(dialog, "Print", M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(start, print_start, LV_EVENT_CLICKED, st);
     lv_obj_set_flex_grow(start, 1);
-    if (printing) {
+    if (printing || st->unsupported) {
         for (int i = 0; i < 3; i++)
             if (toggles[i])
                 lv_obj_add_state(toggles[i], LV_STATE_DISABLED);
