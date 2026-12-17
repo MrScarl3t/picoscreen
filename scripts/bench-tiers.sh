@@ -41,8 +41,17 @@ for tier in "${TIERS[@]}"; do
     dirty=()
     cpu=()
     frames=()
+    budget=
     for _ in $(seq 1 "$RUNS"); do
         line=$("$dir/picoscreen" --headless-bench "$RUN_SECONDS" --size "$SIZE" | grep '^bench ')
+        sample_budget=$(field "$line" budget_kib)
+        if [[ ! "$sample_budget" =~ ^(0|[1-9][0-9]{0,9})$ ||
+              "$sample_budget" -gt 4294967295 ||
+              ( -n "$budget" && "$sample_budget" != "$budget" ) ]]; then
+            echo "$tier: invalid or inconsistent budget_kib '$sample_budget'" >&2
+            exit 1
+        fi
+        budget=$sample_budget
         for metric in rss_kib hwm_kib pss_kib private_dirty_kib cpu_pct_x10 frames; do
             sample=$(field "$line" "$metric")
             case "$metric:$sample" in
@@ -64,12 +73,6 @@ for tier in "${TIERS[@]}"; do
             esac
         done
     done
-    case "$tier" in
-    ultra-eco) budget=3584 ;;
-    eco) budget=5120 ;;
-    balanced) budget=10239 ;;
-    *) budget=0 ;;
-    esac
     rss_med=$(median "${rss[@]}")
     result=pass
     if [[ "$budget" -gt 0 && "$rss_med" -gt "$budget" ]]; then

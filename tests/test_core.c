@@ -64,6 +64,7 @@ static void test_tiers(void) {
     const ps_tier_budget *tier = ps_tier_current();
     const ps_tier_budget *ultra = ps_tier_lookup(PS_TIER_ULTRA_ECO);
     const ps_tier_budget *eco = ps_tier_lookup(PS_TIER_ECO);
+    const ps_tier_budget *balanced = ps_tier_lookup_name("balanced");
     const ps_tier_budget *pro = ps_tier_lookup(PS_TIER_PRO);
     PS_CHECK(tier != NULL);
     PS_CHECK(tier->tier == (ps_tier_t)PS_TIER_ID);
@@ -71,7 +72,7 @@ static void test_tiers(void) {
     PS_CHECK(ultra != NULL && ultra->motion == PS_MOTION_OFF);
     PS_CHECK(eco != NULL && eco->motion == PS_MOTION_ESSENTIAL);
     PS_CHECK(pro != NULL && pro->tls_allowed);
-    PS_CHECK(ps_tier_lookup_name("balanced") != NULL);
+    PS_CHECK(balanced != NULL && balanced->target_rss_kib == 10239u);
     PS_CHECK(ps_tier_lookup_name("missing") == NULL);
     PS_CHECK(strcmp(ps_motion_policy_name(PS_MOTION_EXPRESSIVE), "expressive") == 0);
     PS_CHECK(ps_tier_has_tls() == (PS_TIER_ALLOWS_TLS != 0));

@@ -36,7 +36,7 @@ typedef struct ps_tier_budget {
     const char *name;
     ps_motion_policy motion;
     bool tls_allowed;
-    uint32_t target_rss_kib;
+    uint32_t target_rss_kib; /* Inclusive benchmark median RSS ceiling. 0 disables the gate. */
     uint32_t measured_rss_kib;
 } ps_tier_budget;
 

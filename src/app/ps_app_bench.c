@@ -60,10 +60,10 @@ void ps_app_bench_report(int32_t seconds, int32_t width, int32_t height, uint64_
     printf("bench tier=%s size=%dx%d seconds=%d frames=%" PRIu64 " rss_kib=%s"
            " hwm_kib=%s"
            " pss_kib=%s"
-           " private_dirty_kib=%s"
-           " anon_kib=%s"
+           " private_dirty_kib=%s budget_kib=%" PRIu32 " anon_kib=%s"
            " cpu_ms=%" PRIu64 " cpu_pct_x10=%" PRIu64 "\n",
            tier != NULL ? tier->name : "unknown", width, height, seconds, flushes, rss, hwm, pss,
-           dirty, anon, cpu_ms, elapsed_ms > 0 ? cpu_ms * 1000u / (uint64_t)elapsed_ms : 0);
+           dirty, tier != NULL ? tier->target_rss_kib : 0u, anon, cpu_ms,
+           elapsed_ms > 0 ? cpu_ms * 1000u / (uint64_t)elapsed_ms : 0);
     fflush(stdout);
 }

@@ -52,17 +52,12 @@ math(EXPR _ps_tier_id "${_ps_tier_index} + 1")
 
 if(_ps_tier_id LESS_EQUAL 2)
   set(_ps_opt_flag "-Oz")
-  set(_ps_target_rss_kib 3584)
-  if(_ps_tier_id EQUAL 2)
-    set(_ps_target_rss_kib 5120)
-  endif()
   set(_ps_motion "off")
   if(_ps_tier_id EQUAL 2)
     set(_ps_motion "essential")
   endif()
 else()
   set(_ps_opt_flag "-Os")
-  set(_ps_target_rss_kib 0)
   set(_ps_motion "expressive")
 endif()
 
@@ -495,6 +490,8 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_tiers PRIVATE ps_net Threads::Threads m)
   add_test(NAME tiers COMMAND test_tiers)
+  add_test(NAME bench_tiers
+    COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_bench_tiers.sh")
   add_test(NAME tier_strip
     COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check-tier-strip.sh"
             "${CMAKE_BINARY_DIR}" "${_ps_tier_id}")

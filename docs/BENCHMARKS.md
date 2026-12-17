@@ -41,6 +41,11 @@ Current build with the 3×2 file grid and full physical `dp` scaling:
 
 ## Host RSS and CPU (800x480, 5 s)
 
+Each binary reports its tier's RSS budget from the tier table. The benchmark
+checks the median of the end-of-run RSS samples. Balanced requires RSS below
+10 MiB. A median of 10239 KiB passes and 10240 KiB fails. This target applies
+only to the benchmark. The app imposes no process-wide runtime RSS cap.
+
 | Tier | RSS KiB | HWM KiB | PSS KiB | Private dirty KiB | CPU % | Frames | Budget KiB | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
 | ultra-eco | 2060 | 2060 | 2056 | 2056 | 0.0 | 10 | 3584 | pass |
