@@ -1566,6 +1566,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     app->next_diag_ms = 0;
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
+    ps_ui_set_panel_diagonal(app->fb.reported_diagonal_tenths);
     ps_ui_set_theme_observer(theme_changed, app);
     ps_ui_set_setting_observer(setting_changed, app);
     ps_ui_set_action_observer(action_requested, app);

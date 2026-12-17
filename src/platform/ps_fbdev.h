@@ -23,6 +23,7 @@ typedef struct ps_fbdev {
     bool mem_owned;
     bool blanked;
     char path[PS_FBDEV_PATH_MAX];
+    int32_t reported_diagonal_tenths; /* 0 when physical dimensions are unavailable */
     int32_t phys_w;
     int32_t phys_h;
     int32_t stride;

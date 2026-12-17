@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -137,6 +138,13 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
         return PS_ERR_UNSUPPORTED;
     }
     fb->fd = fd;
+    /* Some drivers return zero, UINT32_MAX or pixel counts for millimetres. */
+    if (var.width >= 10 && var.height >= 10 && var.width <= 1000 && var.height <= 1000 &&
+        !(var.width == var.xres && var.height == var.yres)) {
+        fb->reported_diagonal_tenths =
+            (int32_t)(sqrt((double)var.width * var.width + (double)var.height * var.height) / 2.54 +
+                      0.5);
+    }
     fb->phys_w = (int32_t)var.xres;
     fb->phys_h = (int32_t)var.yres;
     fb->stride = (int32_t)fix.line_length;

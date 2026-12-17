@@ -34,10 +34,10 @@ typedef struct {
 
 int32_t ps_modal_file_preview_size(void) {
     if (m3e_tokens_compact())
-        return 88;
+        return m3e_scale_px(88);
     lv_display_t *disp = lv_display_get_default();
     int32_t height = disp ? lv_display_get_vertical_resolution(disp) : 0;
-    return height >= 600 ? 120 : 104;
+    return m3e_scale_px(m3e_panel_dp(height) >= 600 ? 120 : 104);
 }
 
 static lv_obj_t *preview_create(lv_obj_t *parent, const ps_ui_file *file, int32_t size) {

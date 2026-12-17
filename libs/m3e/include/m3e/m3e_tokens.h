@@ -104,6 +104,8 @@ void m3e_tokens_set_scale_pct(int32_t pct);
 int32_t m3e_tokens_scale_pct(void);
 /* Scales an explicit pixel length by the active density percent (rounding nearest). */
 int32_t m3e_scale_px(int32_t px);
+/* Converts a measured panel extent to reference units for layout decisions. */
+int32_t m3e_panel_dp(int32_t pixels);
 
 /* 0xRRGGBB role colours; contrast ratios use WCAG 2.1 relative luminance. */
 uint32_t m3e_color_hex(m3e_role_t role);

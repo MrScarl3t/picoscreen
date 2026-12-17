@@ -42,7 +42,7 @@ static void test_defaults_and_parse(void) {
                        "native_width: 800\n"
                        "native_height=480\n"
                        "display_rotate: 0\n"
-                       "screen_diagonal_in: 4.3\n"
+                       "screen_diagonal_in: 5.8\n"
                        "present_mode: mmap\n"
                        "evdev_path: /dev/input/event2\n"
                        "backlight_path: /sys/class/backlight/pwm/brightness\n"
@@ -63,7 +63,7 @@ static void test_defaults_and_parse(void) {
     PS_CHECK(strcmp(cfg.fb_path, "/dev/fb1") == 0);
     PS_CHECK(cfg.native_width == 800 && cfg.native_height == 480);
     PS_CHECK(cfg.display_rotate == 0);
-    PS_CHECK(cfg.screen_diagonal_tenths == 43);
+    PS_CHECK(cfg.screen_diagonal_tenths == 58);
     PS_CHECK(strcmp(cfg.present_mode, "mmap") == 0);
     PS_CHECK(strcmp(cfg.evdev_path, "/dev/input/event2") == 0);
     PS_CHECK(strcmp(cfg.backlight_path, "/sys/class/backlight/pwm/brightness") == 0);
@@ -71,7 +71,7 @@ static void test_defaults_and_parse(void) {
 
     PS_CHECK(ps_device_cfg_format(&cfg, output, sizeof(output), &length) == PS_OK);
     PS_CHECK(length == strlen(output));
-    PS_CHECK(strstr(output, "screen_diagonal_in: 4.3\n") != NULL);
+    PS_CHECK(strstr(output, "screen_diagonal_in: 5.8\n") != NULL);
     PS_CHECK(strstr(output, "present_mode: mmap\n") != NULL);
     PS_CHECK(ps_device_cfg_parse(&reparsed, output) == PS_OK);
     PS_CHECK(same_cfg(&cfg, &reparsed));
@@ -88,7 +88,7 @@ static void test_defaults_and_parse(void) {
 
 static void test_invalid(void) {
     const char *bad[] = {
-        "unknown_key: 1\n",       "display_rotate: 45\n", "screen_diagonal_tenths: 36\n",
+        "unknown_key: 1\n",       "display_rotate: 45\n", "screen_diagonal_tenths: 558\n",
         "present_mode: vblank\n", "native_width: -1\n",   "fb_path without separator\n",
     };
     ps_device_cfg cfg;

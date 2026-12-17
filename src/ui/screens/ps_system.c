@@ -196,7 +196,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     int32_t width = lv_display_get_horizontal_resolution(NULL);
     int32_t height = lv_display_get_vertical_resolution(NULL);
     int per_row = height > width ? 2 : 4;
-    int32_t badge = width <= 560 ? 30 : 34;
+    int32_t badge = m3e_scale_px(m3e_panel_dp(width) <= 560 ? 30 : 34);
 
     char host[96];
     if (m->snap.printer.host[0])

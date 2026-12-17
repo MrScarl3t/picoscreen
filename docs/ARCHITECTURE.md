@@ -311,4 +311,4 @@ only for native targets.
 
 ## Display metrics
 
-The app derives density from logical display resolution and physical diagonal. M3E applies that density to type and control metrics. On wider landscape Home layouts the quick-action and library columns take 25% and 33% of their respective rows.
+Auto uses physical dimensions from fbdev when available and falls back to the resolution estimate. An explicit screen size takes precedence. Layout breakpoints use the available width and height in density-independent units after rotation. The app derives density from logical display resolution and physical diagonal. M3E applies that density to type and control metrics. On wider landscape Home layouts the quick-action and library columns take 25% and 33% of their respective rows.

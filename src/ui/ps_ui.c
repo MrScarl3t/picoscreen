@@ -52,6 +52,7 @@ static void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 static bool s_usb_prev;
 static bool s_font_dirty;
+static int32_t s_panel_diagonal;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
 #define PS_SCROLL_MAX 8
@@ -293,11 +294,17 @@ static void apply_font_family(const ps_ui_model *m) {
     m3e_tokens_set_font_family(mono ? M3E_FONT_MONO : M3E_FONT_SANS);
 }
 
+void ps_ui_set_panel_diagonal(int32_t tenths) {
+    s_panel_diagonal = tenths;
+}
+
 static bool apply_scale(const ps_ui_model *m) {
     lv_display_t *disp = lv_display_get_default();
     int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 0;
     int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 0;
     int32_t diag = m ? m->screen_diagonal_tenths : 0;
+    if (diag <= 0)
+        diag = s_panel_diagonal;
     int32_t old_pct = m3e_tokens_scale_pct();
     m3e_tokens_set_scale_pct(ps_layout_scale_pct(w, h, diag));
     return old_pct != m3e_tokens_scale_pct();
@@ -350,8 +357,8 @@ static ps_breakpoint resolve_breakpoint(void) {
     lv_display_t *disp = lv_display_get_default();
     if (!disp)
         return s_ctx.bp;
-    return ps_breakpoint_resolve(lv_display_get_horizontal_resolution(disp),
-                                 lv_display_get_vertical_resolution(disp));
+    return ps_breakpoint_resolve(m3e_panel_dp(lv_display_get_horizontal_resolution(disp)),
+                                 m3e_panel_dp(lv_display_get_vertical_resolution(disp)));
 }
 
 /* Provided by the Home graph screen when present; weak no-op keeps linking. */
@@ -444,6 +451,7 @@ static void rebuild(void) {
         s_pending_scroll_valid = true;
     }
     lv_obj_clean(s_parent);
+    s_ctx.bp = resolve_breakpoint();
     ps_shell_build(s_parent, &s_model, s_ctx.bp, ps_ui_show_screen);
     s_built_dev_mode = s_model.dev_mode;
     ps_ui_show_screen(s_model.active_screen);
@@ -695,6 +703,7 @@ static void reset_model_metadata(void) {
 }
 
 void ps_ui_init(void) {
+    s_panel_diagonal = 0;
     ps_subjects_init();
     m3e_motion_set_speed(100);
     const ps_tier_budget *tier = ps_tier_current();
@@ -748,7 +757,6 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_usb_prev = s_model.usb_present;
     refresh_ui_styles();
     ps_ui_apply();
-    s_ctx.bp = resolve_breakpoint();
     ps_ui_nav_reset();
     reset_scroll_memory();
     reset_retap_memory();
@@ -922,7 +930,6 @@ void ps_ui_show_screen(int32_t index) {
 }
 
 void ps_ui_rebuild(void) {
-    s_ctx.bp = resolve_breakpoint();
     rebuild();
 }
 

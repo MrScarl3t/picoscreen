@@ -80,7 +80,7 @@ ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t view
     int32_t rows = (grid && grid->rows > 0) ? grid->rows : 2;
     if (grid && grid->list) {
         ps_print_geometry geo;
-        int32_t thumb = compact ? 52 : 64;
+        int32_t thumb = m3e_scale_px(compact ? 52 : 64);
         geo.gap = m3e_space(1);
         geo.pad = m3e_space(1);
         geo.tile_w = viewport_w > 0 ? viewport_w : 300;
@@ -99,14 +99,15 @@ ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t view
         lv_display_t *disp = lv_display_get_default();
         int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 800;
         int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 480;
-        bool narrow = w <= 480 && h <= 320;
+        bool narrow = m3e_panel_dp(w) <= 480 && m3e_panel_dp(h) <= 320;
         bool bottom = h > w;
-        int32_t side = narrow ? 44 : 74;
-        int32_t edge = narrow ? 6 : 10;
+        int32_t side = m3e_scale_px(narrow ? 44 : 74);
+        int32_t edge = m3e_scale_px(narrow ? 6 : 10);
         if (viewport_w <= 0)
             viewport_w = w - (bottom ? 0 : side) - edge * 2;
         if (viewport_h <= 0)
-            viewport_h = h - (bottom ? 60 : 0) - edge * 2 - (compact ? 88 : 96);
+            viewport_h =
+                h - (bottom ? m3e_scale_px(60) : 0) - edge * 2 - m3e_scale_px(compact ? 88 : 96);
     }
     return grid_geometry(viewport_w, viewport_h, cols, rows, compact);
 }

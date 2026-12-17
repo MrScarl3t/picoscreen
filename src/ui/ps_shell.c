@@ -192,8 +192,8 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     s_on_nav = on_nav;
     s_usb_slot = NULL;
     lv_display_t *disp = lv_display_get_default();
-    int32_t disp_w = lv_display_get_horizontal_resolution(disp);
-    int32_t disp_h = lv_display_get_vertical_resolution(disp);
+    int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
+    int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     bool bottom = disp_h > disp_w;
     bool narrow = disp_w <= 480 && disp_h <= 320;
     s_labels = !narrow;

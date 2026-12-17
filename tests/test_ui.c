@@ -4669,6 +4669,15 @@ static void check_screen_size_controls_800x480(void) {
     fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     model.screen_diagonal_tenths = 0;
+    /* Two panels can share a framebuffer resolution but differ in physical size. */
+    ps_ui_set_panel_diagonal(58);
+    ps_ui_build(lv_screen_active(), &model);
+    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 58));
+    model.screen_diagonal_tenths = 43;
+    ps_ui_set_model(&model);
+    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
+    ps_ui_set_panel_diagonal(0);
+    model.screen_diagonal_tenths = 0;
     ps_system_section_set(PS_SYS_DISPLAY);
     ps_policy_reset();
     lv_obj_clean(lv_layer_top());

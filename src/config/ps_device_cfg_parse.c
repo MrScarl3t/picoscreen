@@ -41,8 +41,11 @@ static bool valid_rotate(int32_t value) {
     return value == 0 || value == 90 || value == 180 || value == 270;
 }
 
+/* A 1000 mm by 1000 mm framebuffer panel rounds to 557 tenths of an inch. */
+#define PS_MAX_PANEL_TENTHS 557
+
 static bool valid_diagonal(int32_t value) {
-    return value == 0 || value == 35 || value == 43 || value == 50 || value == 70;
+    return value >= 0 && value <= PS_MAX_PANEL_TENTHS;
 }
 
 static bool parse_i32(const char *text, int32_t *out) {
@@ -66,7 +69,7 @@ static bool parse_diagonal_in(const char *text, int32_t *out) {
         return false;
     }
     inches = strtod(text, &end);
-    if (end == text || *end != '\0' || inches < 0.0 || inches > 7.0) {
+    if (end == text || *end != '\0' || !(inches >= 0.0 && inches <= PS_MAX_PANEL_TENTHS / 10.0)) {
         return false;
     }
     *out = (int32_t)(inches * 10.0 + 0.5);

@@ -28,6 +28,8 @@ typedef struct ps_ui_ctx {
 } ps_ui_ctx;
 
 void ps_ui_init(void);
+/* Supply the physical panel diagonal after init and before building the UI. */
+void ps_ui_set_panel_diagonal(int32_t tenths);
 /* Selects the layout file used by ps_ui_init; call before init. */
 void ps_ui_set_layout_path(const char *path);
 void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model);

@@ -120,6 +120,11 @@ void ps_app_device_save(ps_app *app) {
     (void)ps_device_cfg_save(app->device_cfg_path, &app->device_cfg);
 }
 
+static int32_t resolved_diagonal(const ps_app *app, int32_t setting) {
+    return ps_layout_screen_diagonal_tenths(
+        setting > 0 ? setting : app->fb.reported_diagonal_tenths, app->fb.width, app->fb.height);
+}
+
 void ps_app_device_sync(ps_app *app) {
     ps_device_cfg next;
     bool changed;
@@ -141,10 +146,8 @@ void ps_app_device_sync(ps_app *app) {
     if (app->backlight.path[0] != '\0') {
         copy_text(next.backlight_path, sizeof(next.backlight_path), app->backlight.path);
     }
-    if (next.screen_diagonal_tenths == 0) {
-        next.screen_diagonal_tenths =
-            ps_layout_screen_diagonal_tenths(0, app->fb.width, app->fb.height);
-    }
+    next.screen_diagonal_tenths = resolved_diagonal(
+        app, ps_setting_get_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN));
     next.valid = true;
     changed = formatted_differs(&app->device_cfg, &next);
     app->device_cfg = next;
@@ -169,8 +172,7 @@ void ps_app_device_set_diagonal(ps_app *app, int32_t tenths) {
     if (app == NULL) {
         return;
     }
-    resolved =
-        tenths != 0 ? tenths : ps_layout_screen_diagonal_tenths(0, app->fb.width, app->fb.height);
+    resolved = resolved_diagonal(app, tenths);
     if (app->device_cfg.screen_diagonal_tenths == resolved) {
         return;
     }
@@ -190,9 +192,7 @@ void ps_app_device_sync_settings(ps_app *app) {
     }
     rotation = app->options.rotation;
     diagonal_setting = ps_setting_get_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN);
-    diagonal = diagonal_setting != 0
-                   ? diagonal_setting
-                   : ps_layout_screen_diagonal_tenths(0, app->fb.width, app->fb.height);
+    diagonal = resolved_diagonal(app, diagonal_setting);
     if (app->device_cfg.display_rotate != rotation) {
         app->device_cfg.display_rotate = rotation;
         changed = true;

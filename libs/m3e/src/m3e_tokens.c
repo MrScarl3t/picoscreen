@@ -38,6 +38,11 @@ int32_t m3e_scale_px(int32_t px) {
     return (int32_t)v;
 }
 
+int32_t m3e_panel_dp(int32_t pixels) {
+    /* Display dimensions are nonnegative LVGL coordinates. */
+    return pixels > 0 ? (int32_t)(((int64_t)pixels * 100 + s_scale_pct / 2) / s_scale_pct) : 0;
+}
+
 void m3e_tokens_set_scale_pct(int32_t pct) {
     pct = pct < 85 ? 85 : pct > 135 ? 135 : pct;
     if (pct == s_scale_pct)
@@ -250,7 +255,7 @@ bool m3e_tokens_compact(void) {
     if (s_compact >= 0)
         return s_compact == 1;
     lv_display_t *disp = lv_display_get_default();
-    return disp && lv_display_get_vertical_resolution(disp) < 400;
+    return disp && m3e_panel_dp(lv_display_get_vertical_resolution(disp)) < 400;
 }
 
 void m3e_tokens_set_compact(bool compact) {

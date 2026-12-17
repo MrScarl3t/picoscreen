@@ -241,7 +241,8 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
     ps_ui_pad(body, 0, 1, 1);
-    bool small = m3e_tokens_compact() || lv_display_get_vertical_resolution(NULL) <= 360;
+    bool small =
+        m3e_tokens_compact() || m3e_panel_dp(lv_display_get_vertical_resolution(NULL)) <= 360;
     build_tabs(body);
     build_preview(body, small);
     build_controls(body);

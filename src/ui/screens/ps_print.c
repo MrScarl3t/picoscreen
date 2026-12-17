@@ -60,7 +60,7 @@ ps_print_grid ps_print_current_grid(void) {
     lv_display_t *disp = lv_display_get_default();
     int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 800;
     int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 480;
-    return ps_print_grid_resolve(w, h, (uint8_t)ps_print_layout_mode());
+    return ps_print_grid_resolve(m3e_panel_dp(w), m3e_panel_dp(h), (uint8_t)ps_print_layout_mode());
 }
 
 ps_file_sort ps_print_sort(void) {

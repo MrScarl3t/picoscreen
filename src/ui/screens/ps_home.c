@@ -59,8 +59,8 @@ static lv_obj_t *quick_button(lv_obj_t *parent, const char *symbol, const char *
 static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_display_t *disp = lv_display_get_default();
-    int32_t disp_w = lv_display_get_horizontal_resolution(disp);
-    int32_t disp_h = lv_display_get_vertical_resolution(disp);
+    int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
+    int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     bool side = !expanded && disp_w >= disp_h;
     bool camera = (ctx->model->caps.flags & PS_CAP_CAMERA) &&
                   ps_ui_module_enabled(ctx->model, PS_MODULE_CAMERA);
@@ -132,8 +132,8 @@ static void graph_or_overview(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
 lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_display_t *disp = lv_display_get_default();
-    int32_t disp_w = lv_display_get_horizontal_resolution(disp);
-    int32_t disp_h = lv_display_get_vertical_resolution(disp);
+    int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
+    int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     bool portrait = disp_h > disp_w;
     bool square =
         disp_w >= 600 && disp_h >= 600 && disp_w * 10 <= disp_h * 13 && disp_h * 10 <= disp_w * 13;
