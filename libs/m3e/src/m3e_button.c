@@ -112,14 +112,14 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
 
     lv_obj_t *btn = lv_button_create(parent);
     lv_obj_set_scrollable(btn, false);
-    lv_obj_set_style_min_height(btn, min_h, 0);
+    lv_obj_set_style_min_height(btn, m3e_scale_px(min_h), 0);
     lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_min_width(btn, compact ? 40 : 64, 0);
-    lv_obj_set_style_pad_hor(btn, compact ? 8 : 16, 0);
-    lv_obj_set_style_pad_ver(btn, compact ? 4 : 8, 0);
+    lv_obj_set_style_min_width(btn, m3e_scale_px(compact ? 40 : 64), 0);
+    lv_obj_set_style_pad_hor(btn, m3e_scale_px(compact ? 8 : 16), 0);
+    lv_obj_set_style_pad_ver(btn, m3e_scale_px(compact ? 4 : 8), 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, compact ? 8 : 6); /* >= 48 px compact touch target */
+    lv_obj_set_ext_click_area(btn, m3e_scale_px(compact ? 8 : 6)); /* >= 48 px compact touch target */
     apply_variant(btn, &st);
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);

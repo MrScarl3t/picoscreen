@@ -201,3 +201,7 @@ Related: module or catalog entry.
   `PS_UI_RENDER_DIR=<dir> python3 scripts/check-ui-refs.py` before claiming
   visual parity; the checker enforces palette, bounds, modal, and source rules.
 - File <= 300 lines where practical; warnings clean.
+
+## Sizing widgets
+
+Pass reference-size Montserrat faces to the font resolver once. Use scaled pixel metrics for fixed control dimensions and percentages for a share of the available content width.

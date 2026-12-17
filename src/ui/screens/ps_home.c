@@ -138,8 +138,8 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     bool square =
         disp_w >= 600 && disp_h >= 600 && disp_w * 10 <= disp_h * 13 && disp_h * 10 <= disp_w * 13;
     bool compact = !portrait && !square && disp_h <= 360;
-    int32_t side = m3e_scale_px(compact ? 112 : 210);
-    int32_t library = m3e_scale_px(compact ? 148 : 210);
+    int32_t side = compact ? m3e_scale_px(112) : LV_PCT(25);
+    int32_t library = compact ? m3e_scale_px(148) : LV_PCT(33);
     int32_t mode = ctx->model->overview_mode;
     bool no_panel = !ctx->model->show_graph && (mode <= 0 || mode > 3);
 

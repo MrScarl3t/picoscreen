@@ -63,20 +63,25 @@ static void check_scale(void) {
     PS_CHECK(m3e_scale_px(-10) == -12);
     PS_CHECK(m3e_space(1) == 5);
     PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 14);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_14);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_16);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_14) == &lv_font_montserrat_18);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_16) == &lv_font_montserrat_22);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_12);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_14);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_14) == &lv_font_montserrat_16);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_16) == &lv_font_montserrat_20);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_20) == &lv_font_montserrat_24);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_24) == &lv_font_montserrat_30);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_24) == &lv_font_montserrat_28);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
-    PS_CHECK(style_font_is(M3E_TEXT_MICRO, &lv_font_montserrat_14));
-    PS_CHECK(style_font_is(M3E_TEXT_CAPTION, &lv_font_montserrat_16));
+    PS_CHECK(style_font_is(M3E_TEXT_MICRO, &lv_font_montserrat_12));
+    PS_CHECK(style_font_is(M3E_TEXT_CAPTION, &lv_font_montserrat_14));
     PS_CHECK(style_font_is(M3E_TEXT_LABEL, &lv_font_montserrat_16));
-    PS_CHECK(style_font_is(M3E_TEXT_BODY, &lv_font_montserrat_18));
-    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_22));
+    PS_CHECK(style_font_is(M3E_TEXT_BODY, &lv_font_montserrat_20));
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_24));
     PS_CHECK(style_font_is(M3E_TEXT_HEADLINE, &lv_font_montserrat_34));
+
+    m3e_tokens_set_scale_pct(124);
+    PS_CHECK(style_font_is(M3E_TEXT_LABEL, m3e_font_resolve(&lv_font_montserrat_14)));
+    PS_CHECK(style_font_is(M3E_TEXT_BODY, m3e_font_resolve(&lv_font_montserrat_16)));
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, m3e_font_resolve(&lv_font_montserrat_20)));
 
     m3e_tokens_set_scale_pct(10);
     PS_CHECK(m3e_tokens_scale_pct() == 85);
@@ -88,9 +93,9 @@ static void check_scale(void) {
     PS_CHECK(m3e_tokens_scale_pct() == 135);
     PS_CHECK(m3e_scale_px(INT32_MAX) == INT32_MAX);
     PS_CHECK(m3e_scale_px(INT32_MIN) == INT32_MIN);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_36);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
-    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_22));
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_28));
 
     m3e_tokens_set_scale_pct(100);
     PS_CHECK(m3e_tokens_scale_pct() == 100);

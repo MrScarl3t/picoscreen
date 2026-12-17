@@ -105,3 +105,7 @@ cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
 
 Visual acceptance for M2b compares LVGL RGB565 renders against the HTML
 reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.
+
+## Display scaling
+
+Text roles and explicit Montserrat sizes resolve to the nearest bundled face at the panel scale. Shared button minimum sizes, padding and touch extensions use the same scale.

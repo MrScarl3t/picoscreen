@@ -140,10 +140,10 @@ void ps_ui_text_center(lv_obj_t *obj) {
 void ps_ui_dense(lv_obj_t *obj) {
     if (!obj)
         return;
-    lv_obj_set_style_min_height(obj, 34, 0);
+    lv_obj_set_style_min_height(obj, m3e_scale_px(34), 0);
     lv_obj_set_style_min_width(obj, 0, 0);
-    lv_obj_set_style_pad_ver(obj, 4, 0);
-    lv_obj_set_style_pad_hor(obj, 8, 0);
+    lv_obj_set_style_pad_ver(obj, m3e_scale_px(4), 0);
+    lv_obj_set_style_pad_hor(obj, m3e_scale_px(8), 0);
     lv_obj_set_style_text_font(obj, m3e_font_resolve(&lv_font_montserrat_14), 0);
     for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
         lv_obj_t *child = lv_obj_get_child(obj, (int32_t)i);

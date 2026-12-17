@@ -308,3 +308,7 @@ only for native targets.
 - `docs/M3E_CATALOG.md`: m3e module and API catalog.
 - `docs/WIDGET_GUIDE.md`: adding screens/widgets/settings.
 - `docs/reference/html/`: visual authority only, never runtime code.
+
+## Display metrics
+
+The app derives density from logical display resolution and physical diagonal. M3E applies that density to type and control metrics. On wider landscape Home layouts the quick-action and library columns take 25% and 33% of their respective rows.
