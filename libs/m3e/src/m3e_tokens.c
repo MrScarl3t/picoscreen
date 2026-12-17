@@ -44,7 +44,7 @@ int32_t m3e_panel_dp(int32_t pixels) {
 }
 
 void m3e_tokens_set_scale_pct(int32_t pct) {
-    pct = pct < 85 ? 85 : pct > 135 ? 135 : pct;
+    pct = pct < 78 ? 78 : pct > 135 ? 135 : pct;
     if (pct == s_scale_pct)
         return;
     s_scale_pct = pct;

@@ -32,6 +32,7 @@
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_dryer.h"
 #include "ui/screens/ps_modal_exclude.h"
+#include "ui/screens/ps_modal_file.h"
 #include "ui/screens/ps_modal_mmu_path.h"
 #include "ui/screens/ps_modal_stats.h"
 #include "ui/screens/ps_modal_temp_internal.h"
@@ -4425,7 +4426,7 @@ static void check_m21_file_action_popups(int32_t w, int32_t h) {
     PS_CHECK(find_label_text(layer, "Copy to Internal", false) != NULL);
     PS_CHECK(find_label_text(layer, "Cancel", false) != NULL);
     PS_CHECK(find_label_text(layer, "Eject USB", false) == NULL);
-    PS_CHECK(find_square_obj(layer, 80) != NULL);
+    PS_CHECK(find_square_obj(layer, ps_modal_file_preview_size()) != NULL);
     lv_refr_now(lv_display_get_default());
     dump_ppm("m21-usb-popup", w, h);
     PS_CHECK(distinct_colors(w, h) >= 3);

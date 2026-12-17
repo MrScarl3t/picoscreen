@@ -142,21 +142,24 @@ static void test_physical_metrics(void) {
     PS_CHECK(ps_layout_screen_diagonal_tenths(50, 532, 300) == 50);
     PS_CHECK(ps_layout_screen_diagonal_tenths(0, 0, 0) == 35);
 
-    PS_CHECK(ps_layout_scale_pct(532, 300, 35) == 100);
+    PS_CHECK(ps_layout_scale_pct(532, 300, 35) == 78);
+    PS_CHECK(ps_layout_scale_pct(532, 300, 63) == 78);
+    PS_CHECK(ps_layout_scale_pct(300, 532, 63) == 78);
     scaled = ps_layout_scale_pct(800, 480, 43);
-    PS_CHECK(scaled >= 120 && scaled <= 125);
+    PS_CHECK(scaled == 124);
     PS_CHECK(ps_layout_scale_pct(800, 480, 0) == scaled);
+    PS_CHECK(ps_layout_scale_pct(480, 800, 43) == scaled);
     PS_CHECK(ps_layout_scale_pct(1024, 600, 70) >= 95 && ps_layout_scale_pct(1024, 600, 70) <= 100);
-    PS_CHECK(ps_layout_scale_pct(200, 150, 70) == 85);
+    PS_CHECK(ps_layout_scale_pct(200, 150, 70) == 78);
     PS_CHECK(ps_layout_scale_pct(3840, 2160, 35) == 130);
     PS_CHECK(ps_layout_scale_pct(0, 0, 35) == 100);
 
     ps_layout_physical_metrics(532, 300, 35, &ppi, &scale);
     PS_CHECK(ppi > 174.0f && ppi < 175.0f);
-    PS_CHECK(scale == 100);
+    PS_CHECK(scale == 78);
     ps_layout_physical_metrics(800, 480, 43, &ppi, &scale);
     PS_CHECK(ppi > 216.0f && ppi < 218.0f);
-    PS_CHECK(scale >= 120 && scale <= 125);
+    PS_CHECK(scale == 124);
     ps_layout_physical_metrics(0, 0, 35, &ppi, &scale);
     PS_CHECK(ppi == 0.0f && scale == 100);
     ps_layout_physical_metrics(532, 300, 35, NULL, NULL);

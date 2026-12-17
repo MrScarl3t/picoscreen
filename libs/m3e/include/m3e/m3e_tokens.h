@@ -98,7 +98,7 @@ m3e_font_family_t m3e_tokens_font_family(void);
 /* Maps bundled Montserrat pointers to active family and dp scale; others pass through. */
 const lv_font_t *m3e_font_resolve(const lv_font_t *font);
 
-/* Display density scale percent (default 100, clamped 85..135). 100% is identity.
+/* Display density scale percent (default 100, clamped 78..135). 100% is identity.
  * Updating rescales shared typography/spacing/radii styles and reports style change. */
 void m3e_tokens_set_scale_pct(int32_t pct);
 int32_t m3e_tokens_scale_pct(void);

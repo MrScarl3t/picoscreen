@@ -204,4 +204,4 @@ Related: module or catalog entry.
 
 ## Sizing widgets
 
-Pass reference-size Montserrat faces to the font resolver once. Use scaled pixel metrics for fixed control dimensions and percentages for a share of the available content width. Compare layout thresholds in reference units and keep measured viewport geometry in pixels.
+Pass reference-size Montserrat faces to the font resolver once. Use scaled pixel metrics for fixed control dimensions and percentages for a share of the available content width. Compare layout thresholds in reference units and keep measured viewport geometry in pixels. Keep font and control sizing on the shared token scale so the viewport cap applies consistently.

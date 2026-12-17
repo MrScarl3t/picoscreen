@@ -85,10 +85,10 @@ static void check_scale(void) {
     PS_CHECK(style_font_is(M3E_TEXT_TITLE, m3e_font_resolve(&lv_font_montserrat_20)));
 
     m3e_tokens_set_scale_pct(10);
-    PS_CHECK(m3e_tokens_scale_pct() == 85);
-    PS_CHECK(m3e_scale_px(10) == 9);
+    PS_CHECK(m3e_tokens_scale_pct() == 78);
+    PS_CHECK(m3e_scale_px(10) == 8);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_10);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_24);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_22);
 
     m3e_tokens_set_scale_pct(999);
     PS_CHECK(m3e_tokens_scale_pct() == 135);

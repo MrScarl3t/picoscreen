@@ -45,12 +45,13 @@ static void position_grid(const graph_state_t *st) {
     if (!st)
         return;
     int32_t ch = lv_obj_get_content_height(st->chart);
+    int32_t x = m3e_scale_px(2) - lv_obj_get_style_pad_left(st->chart, LV_PART_MAIN);
     for (int i = 0; i < M3E_GRAPH_GRIDLINES; i++) {
         if (!st->grid[i])
             continue;
         int32_t y = (int32_t)((int64_t)ch * i / (M3E_GRAPH_GRIDLINES - 1)) - 6;
         /* Degree labels sit inside the left gutter reserved by pad_left. */
-        lv_obj_align(st->grid[i], LV_ALIGN_TOP_LEFT, 2, y);
+        lv_obj_align(st->grid[i], LV_ALIGN_TOP_LEFT, x, y);
     }
 }
 

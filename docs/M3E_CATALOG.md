@@ -108,4 +108,4 @@ reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.
 
 ## Display scaling
 
-Text roles and explicit Montserrat sizes resolve to the nearest bundled face at the panel scale. Shared button minimum sizes, padding and touch extensions use the same scale. Use `m3e_panel_dp()` to convert a measured display extent into reference units.
+Text roles and explicit Montserrat sizes resolve to the nearest bundled face at the panel scale. Shared button minimum sizes, padding and touch extensions use the same scale. The PicoScreen viewport cap can reduce token scale to 78% on short panels. Use `m3e_panel_dp()` to convert a measured display extent into reference units.

@@ -10,7 +10,10 @@
 #include <math.h>
 
 #define PS_REFERENCE_TENTHS 35
-#define PS_REFERENCE_PPI_FACTOR 174.5017
+#define PS_MIN_SCALE_PCT 78
+#define PS_MAX_SCALE_PCT 130
+#define PS_REFERENCE_SHORT_EDGE_PX 480
+#define PS_REFERENCE_SHORT_EDGE_SCALE_PCT 124
 
 static double reference_ppi(void) {
     return sqrt(532.0 * 532.0 + 300.0 * 300.0) * 10.0 / (double)PS_REFERENCE_TENTHS;
@@ -61,6 +64,8 @@ void ps_layout_physical_metrics(int32_t width_px, int32_t height_px, int32_t dia
     double ppi;
     double percent;
     int32_t rounded;
+    int32_t short_edge;
+    int64_t fit_pct;
     if (ppi_out == NULL && scale_pct_out == NULL) {
         return;
     }
@@ -79,13 +84,16 @@ void ps_layout_physical_metrics(int32_t width_px, int32_t height_px, int32_t dia
     pixels = sqrt((double)width_px * (double)width_px + (double)height_px * (double)height_px);
     ppi = pixels * 10.0 / (double)diagonal_tenths;
     percent = ppi / reference_ppi() * 100.0;
-    rounded = (int32_t)(percent + 0.5);
-    if (rounded < 85) {
-        rounded = 85;
-    }
-    if (rounded > 130) {
-        rounded = 130;
-    }
+    /* Preserve physical density where the viewport has room for the controls. */
+    short_edge = width_px < height_px ? width_px : height_px;
+    fit_pct =
+        ((int64_t)short_edge * PS_REFERENCE_SHORT_EDGE_SCALE_PCT + PS_REFERENCE_SHORT_EDGE_PX / 2) /
+        PS_REFERENCE_SHORT_EDGE_PX;
+    rounded = (int32_t)fmin(percent + 0.5, PS_MAX_SCALE_PCT);
+    if (rounded > fit_pct)
+        rounded = (int32_t)fit_pct;
+    if (rounded < PS_MIN_SCALE_PCT)
+        rounded = PS_MIN_SCALE_PCT;
     if (ppi_out != NULL) {
         *ppi_out = (float)ppi;
     }

@@ -218,11 +218,12 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     float temp = m->mcu_temp_valid ? m->mcu_temp_c : m->host_temp_c;
     bool temp_valid = m->mcu_temp_valid || m->host_temp_valid;
     char health[40];
+    const char *maintenance = m3e_tokens_compact() ? "" : " • Maintenance";
     if (temp_valid)
-        snprintf(health, sizeof(health), "%s %.0f°C • Maintenance",
-                 health_good(m) ? "Good" : "Check", (double)temp);
+        snprintf(health, sizeof(health), "%s %.0f°C%s", health_good(m) ? "Good" : "Check",
+                 (double)temp, maintenance);
     else
-        snprintf(health, sizeof(health), "%s • Maintenance", health_good(m) ? "Good" : "No data");
+        snprintf(health, sizeof(health), "%s%s", health_good(m) ? "Good" : "No data", maintenance);
     char updates[32];
     if (m->update_pending > 0)
         snprintf(updates, sizeof(updates), "%u available", (unsigned)m->update_pending);
