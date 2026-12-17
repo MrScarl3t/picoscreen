@@ -14,16 +14,23 @@ see [Licensing and Contact](#licensing-and-contact).
 - **Single static musl ELF.** Production binaries have zero `DT_NEEDED` entries
   and no dynamic interpreter. No Python, Node, browser, X11, Wayland, or shared
   library dependency is required on the device.
-- **Small footprint.** Cross-built v0.0.1 bundles range from about 0.78 MB
-  (`aarch64`, `ultra-eco`) to 1.13 MB (`mipsel`, `full`). On-device idle RAM on
-  the Elegoo Centauri Carbon 2 (`armv7`, `balanced`, v0.0.1) measured 1660 kB
-  VmRSS with one thread and 0.999% idle CPU.
+- **Small footprint.** Production binaries have **0 runtime dependencies**
+  (static `musl`, zero `DT_NEEDED` entries). Cross-built v0.0.1 bundles span
+  `armv7`, `aarch64`, and `mipsel` across all five tiers; measured `balanced`
+  binaries are about 1.26 MB (`armv7`) and 1.70 MB (`mipsel`). On-device idle
+  telemetry measured **1040 kB VmRSS (~1.02 MiB) / 1020 kB PSS / 0.70% idle
+  CPU** on the Elegoo Centauri Carbon 2 (`armv7`, 532×300, 3.5", 100% `dp`)
+  and **2256 kB VmRSS (~2.20 MiB) / 2252 kB PSS / 0.60% idle CPU / 736 kB
+  Private_Dirty** on the Creality K1 Max (`mipsel`, 800×480 rotated, 4.3",
+  124% `dp`), one thread each with 0 runtime dependencies.
 - **Runtime discovery.** Display size/format, touch device, backlight, and
   Klipper/Kalico/Moonraker capabilities are discovered at runtime rather than
   compiled per printer model.
 - **No OS integration beyond process supervision.** PicoScreen runs as one
   foreground process with a `poll()` loop. Use the provided BusyBox init script
-  or wrap the executable in your platform's service manager.
+  or wrap the executable in your platform's service manager. On-device safety
+  controls (hold-to-unlock overlay, E-STOP rail, and fault-attention states)
+  are described in [SAFETY.md](SAFETY.md).
 
 ## Runtime Policy (`policy.cfg`)
 

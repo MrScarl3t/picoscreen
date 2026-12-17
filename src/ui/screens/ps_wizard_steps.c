@@ -123,6 +123,13 @@ static void build_welcome(lv_obj_t *body) {
         lv_obj_set_width(seg, LV_SIZE_CONTENT);
         touch_chips(seg);
     }
+    lv_obj_t *note =
+        ps_ui_caption(wrap, "Software UI - E-STOP does not replace a physical power switch.",
+                      M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(note, LV_PCT(90));
+    lv_label_set_long_mode(note, LV_LABEL_LONG_CLIP);
+    ps_ui_text_center(note);
+    ps_ui_text_font(note, &lv_font_montserrat_10);
 }
 
 static const char *link_name(const ps_ui_model *model) {

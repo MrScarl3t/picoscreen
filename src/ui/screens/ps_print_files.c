@@ -109,25 +109,22 @@ static void meta_text(const ps_file_entry *file, char *buf, size_t cap, bool wit
     }
 }
 
-static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid) {
+static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid,
+                           const ps_print_geometry *geom) {
     bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
-    int32_t pct_w = 48;
-    int32_t pct_h = 48;
     char title[PS_FILENAME_MAX];
     ps_card_parts card = ps_print_media_card(parent);
-    ps_print_grid_tile_pct(grid, &pct_w, &pct_h);
-    lv_obj_set_width(card.card, LV_PCT(pct_w));
-    lv_obj_set_height(card.card, LV_PCT(pct_h));
+    lv_obj_set_size(card.card, geom->tile_w, geom->tile_h);
     ps_ui_min_height(card.card, 48);
-    ps_ui_pad(card.card, m3e_space(1), 0, 0);
+    ps_ui_pad(card.card, geom->pad, 0, 0);
     lv_obj_set_hidden(card.header, true);
     ps_ui_card_fill(&card);
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)ps_print_badged_thumb(card.body, file->thumbnail, raw_name(file),
-                                ps_print_grid_image_size(grid, compact));
+    (void)ps_print_badged_thumb_box(card.body, file->thumbnail, raw_name(file), geom->thumb_w,
+                                    geom->thumb_h, geom->thumb_size);
 
     ps_ui_pad(card.footer, 0, 0, 0);
     lv_obj_set_flex_align(card.footer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -194,10 +191,11 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     return card.card;
 }
 
-static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid) {
+static lv_obj_t *file_card(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid,
+                           const ps_print_geometry *geom) {
     if (grid && grid->list)
         return list_row(parent, file);
-    return grid_tile(parent, file, grid);
+    return grid_tile(parent, file, grid, geom);
 }
 
 static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
@@ -216,26 +214,32 @@ static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
 
 static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     ps_print_grid grid = ps_print_current_grid();
+    ps_print_geometry geom;
     bool list = grid.list;
     const char *query = ps_print_query();
     uint8_t folders;
     lv_obj_t *content;
+    int32_t gap = m3e_space(1);
     ps_print_folders_sync(m);
     content = lv_obj_create(parent);
     lv_obj_set_width(content, LV_PCT(100));
     lv_obj_set_flex_grow(content, 1);
     lv_obj_set_flex_flow(content, list ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(content, list ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_SPACE_BETWEEN,
-                          LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_flex_align(content, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
     ps_ui_transparent(content);
-    ps_ui_pad(content, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(content, 0, gap, gap);
     if (m->file_count == 0) {
         empty_state(content, m);
         return content;
     }
     fill_index(m);
-    folders = ps_print_folder_cards(content, m, query, &grid);
+    if (!list)
+        lv_obj_update_layout(content);
+    geom =
+        ps_print_grid_geometry(&grid, list ? 0 : lv_obj_get_content_width(content),
+                               list ? 0 : lv_obj_get_content_height(content), m3e_tokens_compact());
+    folders = ps_print_folder_cards(content, m, query, &grid, &geom);
     if (s_files.visible_count == 0) {
         if (folders > 0)
             return content;
@@ -248,7 +252,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     for (uint16_t i = 0; i < s_files.visible_count; i++) {
         const ps_file_entry *file = ps_files_at(&s_files, i);
         if (file)
-            (void)file_card(content, file, &grid);
+            (void)file_card(content, file, &grid, &geom);
     }
     return content;
 }

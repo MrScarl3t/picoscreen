@@ -20,5 +20,8 @@ lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename);
 /* Square thumbnail with a compact file-type badge overlaid on the top-right corner. */
 lv_obj_t *ps_print_badged_thumb(lv_obj_t *parent, const char *thumb_key, const char *filename,
                                 int32_t size);
+/* Rectangular holder with a centered <= thumb_size preview and the same floating badge. */
+lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, const char *filename,
+                                    int32_t width, int32_t height, int32_t thumb_size);
 
 #endif /* PS_PRINT_BADGE_H */

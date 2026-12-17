@@ -1,0 +1,101 @@
+name: Bug report
+description: Report a reproducible PicoScreen problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a PicoScreen problem. Please redact API tokens,
+        passwords, private hostnames, and private IP addresses from logs and
+        screenshots before submitting.
+  - type: input
+    id: version
+    attributes:
+      label: PicoScreen version
+      description: Release version or commit SHA.
+      placeholder: "0.0.1 or commit SHA"
+    validations:
+      required: true
+  - type: input
+    id: printer
+    attributes:
+      label: Printer model
+      placeholder: "e.g. Centauri Carbon 2, K1 Max, custom build"
+    validations:
+      required: true
+  - type: dropdown
+    id: isa
+    attributes:
+      label: Architecture / ISA
+      options:
+        - armv7
+        - aarch64
+        - mipsel
+        - x86_64 (host/simulator)
+        - Other / unknown
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Build tier
+      options:
+        - ultra-eco
+        - eco
+        - balanced
+        - pro
+        - full
+        - Not sure
+    validations:
+      required: true
+  - type: input
+    id: resolution
+    attributes:
+      label: Display resolution and scale
+      description: Framebuffer/virtual resolution and dp scale if known.
+      placeholder: "e.g. 532x300, 3.5 inch; or 800x480 rotated, 124% dp"
+    validations:
+      required: true
+  - type: input
+    id: firmware
+    attributes:
+      label: Firmware and Moonraker version
+      description: Klipper/Kalico version or commit and Moonraker version.
+      placeholder: "e.g. Klipper v0.12, Moonraker v0.9"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the observed behavior and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Sanitized logs, console output, or screenshots. Remove secrets and private addresses.
+      render: text
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues for a duplicate report.
+          required: true
+        - label: I removed tokens, passwords, private hostnames, and private IP addresses from all attached data.
+          required: true
+        - label: This is not a security vulnerability; security reports go through GitHub Security Advisories.
+          required: true

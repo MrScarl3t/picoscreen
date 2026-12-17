@@ -1448,6 +1448,86 @@ static void check_status_banner(void) {
     PS_CHECK(!ps_overlays_fault_active());
 }
 
+typedef struct estop_intent_capture {
+    int calls;
+    ps_intent_kind kind;
+} estop_intent_capture;
+
+static ps_err_t sink_capture_estop(const ps_command_intent *intent, void *user_data) {
+    estop_intent_capture *capture = user_data;
+    if (!capture)
+        return PS_OK;
+    capture->calls++;
+    capture->kind = intent ? intent->kind : PS_INTENT_NONE;
+    return PS_OK;
+}
+
+static void check_estop_offline_modal(void) {
+    ps_ui_model model;
+    estop_intent_capture capture = {0};
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    model.estop_mode = PS_ESTOP_HARD;
+    model.link_state = PS_LINK_DISCONNECTED;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    lv_obj_update_layout(ps_shell_content());
+
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_estop, &capture);
+    click_label_button(lv_screen_active(), "E-STOP");
+    lv_obj_update_layout(layer);
+    PS_CHECK(find_label_text(layer, "E-STOP Not Sent", false) != NULL);
+    lv_obj_t *body = find_label_text(layer, "Printer offline", true);
+    PS_CHECK(body != NULL);
+    if (body) {
+        const char *text = lv_label_get_text(body);
+        PS_CHECK(strstr(text, "E-STOP not sent") != NULL);
+        PS_CHECK(strstr(text, "physical power switch") != NULL);
+    }
+    PS_CHECK(capture.calls == 0);
+    PS_CHECK(!ps_overlays_fault_active());
+
+    lv_obj_t *close = find_label_text(layer, "Close", false);
+    PS_CHECK(close != NULL);
+    if (close)
+        lv_obj_send_event(lv_obj_get_parent(close), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_set_model(&model);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_wizard_estop_caption(void) {
+    static const char caption[] = "Software UI - E-STOP does not replace a physical power switch.";
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    if (ps_wizard_active())
+        ps_wizard_close();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    PS_CHECK(ps_wizard_open());
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_update_layout(layer);
+    lv_obj_t *note = find_label_text(layer, caption, false);
+    PS_CHECK(note != NULL);
+    if (note) {
+        PS_CHECK(strcmp(lv_label_get_text(note), caption) == 0);
+        PS_CHECK(lv_label_get_long_mode(note) == LV_LABEL_LONG_CLIP);
+    }
+    ps_wizard_close();
+    PS_CHECK(!ps_wizard_active());
+    lv_obj_clean(lv_layer_top());
+}
+
 static void check_overlay_cleanup(void) {
     ps_ui_model model;
     fill_live(&model, false, true);
@@ -3784,9 +3864,11 @@ static void check_m21_print_gating_density(int32_t w, int32_t h) {
     int32_t card_w = 0;
     int32_t container_w = 1;
     int rows;
+    int pct_auto = 0;
     int pct_2x2 = 0;
     int pct_4x2 = 0;
     ps_print_grid grid;
+    ps_print_geometry geo;
     static const char *const names5[] = {"print 1", "print 2", "print 3", "print 4", "print 5"};
 
     fill_live(&model, false, true);
@@ -3806,11 +3888,11 @@ static void check_m21_print_gating_density(int32_t w, int32_t h) {
     PS_CHECK(find_label_text(content, "print 1", false) != NULL);
 
     grid = ps_print_current_grid();
-    PS_CHECK(!grid.list && grid.cols == 2 && grid.rows == 2);
+    PS_CHECK(!grid.list && grid.cols == 3 && grid.rows == 2);
     rows = file_card_rows(content, names5, 5, &card_w, &container_w);
-    PS_CHECK(rows == 3);
-    pct_2x2 = card_w * 100 / container_w;
-    PS_CHECK(pct_2x2 >= 38 && pct_2x2 <= 53);
+    PS_CHECK(rows == 2);
+    pct_auto = card_w * 100 / container_w;
+    PS_CHECK(pct_auto >= 26 && pct_auto <= 38);
 
     /* Active search shows the query in the pill plus a quick-clear button. */
     ps_print_set_query("box");
@@ -3895,11 +3977,20 @@ static void check_m21_print_gating_density(int32_t w, int32_t h) {
 
     /* Auto-fit grid picks columns/rows from the display dimensions. */
     grid = ps_print_grid_resolve(800, 480, PS_PRINT_LAYOUT_AUTO);
-    PS_CHECK(!grid.list && grid.cols >= 3 && grid.rows == 2);
+    PS_CHECK(!grid.list && grid.cols == 3 && grid.rows == 2);
     grid = ps_print_grid_resolve(480, 800, PS_PRINT_LAYOUT_AUTO);
     PS_CHECK(!grid.list && grid.cols == 2 && grid.rows == 3);
     grid = ps_print_grid_resolve(532, 300, PS_PRINT_LAYOUT_AUTO);
-    PS_CHECK(!grid.list && grid.cols == 2 && grid.rows == 2);
+    PS_CHECK(!grid.list && grid.cols == 3 && grid.rows == 2);
+
+    grid = ps_print_grid_resolve(532, 300, PS_PRINT_LAYOUT_AUTO);
+    geo = ps_print_grid_geometry(&grid, 438, 212, true);
+    PS_CHECK(geo.tile_w == (438 - geo.gap * 2) / 3);
+    PS_CHECK(geo.tile_h == (212 - geo.gap) / 2);
+    PS_CHECK(geo.tile_w * 3 + geo.gap * 2 <= 438);
+    PS_CHECK(geo.tile_h * 2 + geo.gap <= 212);
+    PS_CHECK(geo.thumb_size * 100 >= geo.tile_h * 50);
+    PS_CHECK(geo.thumb_size * 100 <= geo.tile_h * 65);
 
     /* Restore default auto layout and clean Print state for following checks. */
     ps_print_set_query("");
@@ -3907,7 +3998,7 @@ static void check_m21_print_gating_density(int32_t w, int32_t h) {
     model.file_layout = PS_PRINT_LAYOUT_AUTO;
     ps_print_folders_sync(&model);
     content = build_print_files_view(&model, w, h, NULL);
-    PS_CHECK(ps_print_current_grid().cols == 2);
+    PS_CHECK(ps_print_current_grid().cols == 3);
     (void)content;
     lv_obj_clean(lv_layer_top());
 }
@@ -4735,6 +4826,8 @@ int main(void) {
     PS_CHECK(display_create(800, 480));
     m3e_tokens_set_scale_pct(100);
     ps_policy_reset();
+    check_estop_offline_modal();
+    check_wizard_estop_caption();
     check_home_alerts_tile_800x480();
     check_screen_size_controls_800x480();
     check_wizard_screen_size_800x480();

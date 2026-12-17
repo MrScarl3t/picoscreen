@@ -56,9 +56,9 @@ chmod 755 /etc/init.d/picoscreen
 ```
 
 The script uses BusyBox `start-stop-daemon`, writes `/var/run/picoscreen.pid`,
-and stops `grumpyscreen` before starting so PicoScreen owns `/dev/fb0` and
-`event0`. `PICOSCREEN_RESTORE_GUI=1 /etc/init.d/picoscreen stop` starts
-`grumpyscreen` again for a clean rollback. The GUI process is identified by
+and stops the stock printer UI before starting so PicoScreen owns `/dev/fb0` and
+`event0`. `PICOSCREEN_RESTORE_GUI=1 /etc/init.d/picoscreen stop` starts the
+stock printer UI again for a clean rollback. The GUI process is identified by
 `/var/run/gui.pid`, the same pidfile `gui-switcher` uses.
 
 ### Reboot persistence hook (verified on `.145`)
@@ -73,7 +73,7 @@ ln -s ../init.d/picoscreen /etc/rc5.d/S97picoscreen
 ```
 
 This does not change `config-manager ui screen_ui`; the vendor UI still starts
-first and PicoScreen's `stop_grumpy` handoff cleans it up. It requires the init
+first and PicoScreen's stock-UI handoff cleans it up. It requires the init
 script to be installed at `/etc/init.d/picoscreen`. Verify with
 `ls -l /etc/rc5.d/S9*` and `/etc/init.d/picoscreen status` after a power cycle.
 Note: the symlink was installed on `.145` and service health verified, but an
@@ -92,7 +92,7 @@ picoscreen-switch.sh status
 
 `enable` records the previous value in `/etc/picoscreen/previous-ui`, sets
 `screen_ui` to `picoscreen`, and restarts the service. `disable` restores the
-previous value (default `grumpyscreen`) before stopping PicoScreen, so a reboot
+previous value (default vendor touch UI) before stopping PicoScreen, so a reboot
 or rollback lands back on the vendor UI. Setting `screen_ui` is a persistent
 mutation; do it only with deploy authorization.
 
@@ -108,4 +108,4 @@ mutation; do it only with deploy authorization.
 6. Record `VmRSS`, `Pss`, and CPU from `/proc/<pid>/status` and
    `/proc/<pid>/smaps_rollup`.
 7. Rollback test: `install.sh --rollback --yes`, stop PicoScreen with
-   `PICOSCREEN_RESTORE_GUI=1`, confirm `grumpyscreen` returns, then reinstall.
+   `PICOSCREEN_RESTORE_GUI=1`, confirm the stock printer UI returns, then reinstall.

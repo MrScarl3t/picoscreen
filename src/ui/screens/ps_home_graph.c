@@ -139,14 +139,14 @@ static void pill_clicked(lv_event_t *e) {
 
 /* SURFACE_LOW capsule, 1 px OUTLINE_VARIANT, coloured dot + live temp text. */
 static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
-    lv_obj_t *box = ps_ui_flat_box(row, 16, M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *box = ps_ui_flat_box(row, m3e_scale_px(16), M3E_ROLE_SURFACE_LOW, true);
     lv_obj_t *label;
     lv_obj_t *dot;
     lv_obj_set_width(box, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(box, 0);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, 0, 0, 3);
-    dot = ps_ui_color_swatch(box, m3e_series_rgb(spec->id), 6);
+    ps_ui_pad(box, 0, 0, m3e_scale_px(3));
+    dot = ps_ui_color_swatch(box, m3e_series_rgb(spec->id), m3e_scale_px(6));
     lv_obj_set_clickable(dot, false);
     lv_obj_set_event_bubble(dot, true);
     label = ps_ui_label(box, spec->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
@@ -255,7 +255,7 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 3, 2, 0);
+    ps_ui_pad(card.card, m3e_scale_px(3), m3e_scale_px(2), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
     st = lv_malloc(sizeof(*st));
@@ -269,8 +269,8 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     legend = ps_ui_row(card.body);
     lv_obj_set_width(legend, LV_PCT(100));
-    lv_obj_set_height(legend, 16);
-    ps_ui_pad(legend, 0, 0, 2);
+    lv_obj_set_height(legend, m3e_scale_px(16));
+    ps_ui_pad(legend, 0, 0, m3e_scale_px(2));
 
     chart = m3e_temp_graph_create(card.body, 20, 230);
     lv_obj_set_width(chart, LV_PCT(100));

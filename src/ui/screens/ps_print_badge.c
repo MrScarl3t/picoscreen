@@ -55,23 +55,35 @@ lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename) {
     return badge;
 }
 
-lv_obj_t *ps_print_badged_thumb(lv_obj_t *parent, const char *thumb_key, const char *filename,
-                                int32_t size) {
+lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, const char *filename,
+                                    int32_t width, int32_t height, int32_t thumb_size) {
     lv_obj_t *holder;
+    lv_obj_t *thumb;
     lv_obj_t *badge;
-    if (!parent || size <= 0)
+    if (!parent || width <= 0 || height <= 0 || thumb_size <= 0)
         return NULL;
+    if (thumb_size > width)
+        thumb_size = width;
+    if (thumb_size > height)
+        thumb_size = height;
     holder = lv_obj_create(parent);
     if (!holder)
         return NULL;
-    lv_obj_set_size(holder, size, size);
+    lv_obj_set_size(holder, width, height);
     lv_obj_set_scrollable(holder, false);
     ps_ui_transparent(holder);
-    (void)ps_ui_thumb(holder, thumb_key, size);
+    thumb = ps_ui_thumb(holder, thumb_key, thumb_size);
+    if (thumb)
+        lv_obj_align(thumb, LV_ALIGN_CENTER, 0, 0);
     badge = ps_print_type_badge(holder, filename);
     if (badge) {
         lv_obj_set_floating(badge, true);
         lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, 0, 0);
     }
     return holder;
+}
+
+lv_obj_t *ps_print_badged_thumb(lv_obj_t *parent, const char *thumb_key, const char *filename,
+                                int32_t size) {
+    return ps_print_badged_thumb_box(parent, thumb_key, filename, size, size, size);
 }

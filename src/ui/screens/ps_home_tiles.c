@@ -284,14 +284,14 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(grid, 1);
     lv_obj_set_width(grid, 0);
     lv_obj_set_height(grid, LV_PCT(100));
-    ps_ui_pad(grid, 0, 4, 0);
+    ps_ui_pad(grid, 0, m3e_scale_px(4), 0);
 
     uint8_t index = 0;
     for (uint8_t r = 0; r < rows; r++) {
         lv_obj_t *line = ps_ui_row(grid);
         lv_obj_set_width(line, LV_PCT(100));
         lv_obj_set_flex_grow(line, 1);
-        ps_ui_pad(line, 0, 0, 4);
+        ps_ui_pad(line, 0, 0, m3e_scale_px(4));
         for (uint8_t c = 0; c < cols && index < PS_TILE_COUNT; c++, index++) {
             ps_tile t = tile_create(line, (int)index, ctx);
             tile_fill(t, (int)index, ctx);

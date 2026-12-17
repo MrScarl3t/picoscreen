@@ -40,6 +40,47 @@ verify_binary() {
     esac
 }
 
+validate_sbom() {
+    local sbom=$1 expected_version=$2
+    python3 - "$sbom" "$expected_version" <<'PY'
+import json
+import sys
+
+path, version = sys.argv[1], sys.argv[2]
+with open(path, encoding="utf-8") as handle:
+    doc = json.load(handle)
+
+assert doc.get("bomFormat") == "CycloneDX"
+assert doc.get("specVersion") == "1.5"
+assert doc.get("version") == 1
+assert "serialNumber" not in doc
+raw = json.dumps(doc)
+assert "timestamp" not in raw
+metadata = doc.get("metadata", {})
+assert "timestamp" not in metadata
+application = metadata.get("component", {})
+assert application.get("type") == "application"
+assert application.get("name") == "PicoScreen"
+assert application.get("version") == version
+assert any(
+    "Source-Available" in item.get("license", {}).get("name", "")
+    for item in application.get("licenses", [])
+)
+components = {item.get("name"): item for item in doc.get("components", [])}
+expected = {"LVGL": "9.6.0", "yyjson": "0.12.0", "musl": None}
+for name, wanted_version in expected.items():
+    assert name in components, f"missing SBOM component {name}"
+    component = components[name]
+    assert component.get("type") == "library"
+    if wanted_version is not None:
+        assert component.get("version") == wanted_version
+    assert any(
+        item.get("license", {}).get("id") == "MIT"
+        for item in component.get("licenses", [])
+    ), f"{name} missing MIT license"
+PY
+}
+
 VERSION=$(sed -n 's/^project([^ ]* VERSION \([0-9][0-9.]*\).*/\1/p' "$ROOT/CMakeLists.txt" |
     head -n 1)
 [[ -n $VERSION ]] || fail "cannot read project version"
@@ -84,6 +125,10 @@ for isa in $ISAS; do
             fail "$name archive lacks BENCHMARKS.md"
         grep -qx "$name/docs/DEPLOY.md" "$TMP/list" ||
             fail "$name archive lacks DEPLOY.md"
+        grep -qx "$name/docs/SAFETY.md" "$TMP/list" ||
+            fail "$name archive lacks docs/SAFETY.md"
+        grep -qx "$name/sbom.cdx.json" "$TMP/list" ||
+            fail "$name archive lacks sbom.cdx.json"
         grep -qx "$name/picoscreen.initd" "$TMP/list" ||
             fail "$name archive lacks picoscreen.initd"
         grep -qx "$name/picoscreen-switch.sh" "$TMP/list" ||
@@ -106,6 +151,7 @@ for isa in $ISAS; do
     for tier in $TIERS; do
         bundle=$TMP/extract/picoscreen-$VERSION-$isa-$tier
         verify_binary "$bundle/picoscreen" "$isa"
+        validate_sbom "$bundle/sbom.cdx.json" "$VERSION"
         expected=$(sed -n 's/^binary_sha256=//p' "$bundle/BUILD-INFO")
         actual=$(sha256sum "$bundle/picoscreen" | cut -d' ' -f1)
         [[ $expected == "$actual" ]] || fail "$isa/$tier BUILD-INFO checksum mismatch"
@@ -145,6 +191,12 @@ second=$(cd "$TMP/releases2" && sha256sum picoscreen-*.tar.gz | sha256sum | cut 
 pass "re-packaging is byte-identical"
 
 BUNDLE=$TMP/extract/picoscreen-$VERSION-armv7-ultra-eco
+python3 "$ROOT/scripts/generate-sbom.py" --version "$VERSION" --output "$TMP/sbom-a.json"
+python3 "$ROOT/scripts/generate-sbom.py" --version "$VERSION" --output "$TMP/sbom-b.json"
+cmp -s "$TMP/sbom-a.json" "$TMP/sbom-b.json" || fail "SBOM generation is not deterministic"
+cmp -s "$TMP/sbom-a.json" "$BUNDLE/sbom.cdx.json" ||
+    fail "bundle sbom.cdx.json differs from generator output"
+pass "SBOM is valid, timestamp-free, deterministic, and bundled"
 sh -n "$BUNDLE/install.sh" || fail "install.sh has a syntax error"
 sh -n "$BUNDLE/picoscreen.initd" || fail "picoscreen.initd has a syntax error"
 if command -v busybox >/dev/null 2>&1; then

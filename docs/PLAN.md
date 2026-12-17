@@ -51,7 +51,7 @@ dependencies are conditioned on the tier at configure/compile time.
 | --- | --- | --- | --- | --- |
 | `ultra-eco` | Smallest local-only panel | `off` | No | RSS <= 3.5 MiB |
 | `eco` | Option 2: first build target; essential local panel | `essential` | No | RSS <= 5.0 MiB |
-| `balanced` | Default full local experience | `expressive` | No | Strictly below HelixScreen (~15 MiB) and GrumpyScreen (~15-20 MiB) RSS/CPU |
+| `balanced` | Default full local experience | `expressive` | No | Strictly below existing alternatives (~15-20 MiB) RSS/CPU |
 | `pro` | Balanced plus remote/TLS and advanced modules | `expressive` | Optional mbedTLS | Measured budget set at M6 |
 | `full` | All modules, developer tools, Git updater | `expressive` | Optional mbedTLS | Measured budget set at M6 |
 
@@ -323,8 +323,8 @@ Acceptance roofs (device measurements, not host estimates):
 
 - `ultra-eco`: RSS <= 3.5 MiB in both scenarios.
 - `eco`: RSS <= 5.0 MiB in both scenarios.
-- `balanced`: RSS and CPU strictly below **both** HelixScreen and GrumpyScreen
-  measured on the same device, OS, display, scenario, and sampling window.
+- `balanced`: RSS and CPU strictly below **existing alternatives** measured on
+  the same device, OS, display, scenario, and sampling window.
 - If a competitor or device cannot be measured, the corresponding acceptance
   remains unverified; no estimated comparison may be presented as a pass.
 
@@ -345,7 +345,8 @@ Acceptance roofs (device measurements, not host estimates):
 - Qualify framebuffer formats, touch/calibration/rotation, backlight, thermal
   behavior, startup, and long-run stability on each claimed display class.
 - Repeat the M6 resource protocol on physical devices, including the
-  HelixScreen/GrumpyScreen comparison for `balanced`; record raw evidence.
+  comparison against existing alternatives for `balanced`; record raw
+  evidence.
 - Deploy only through `/deploy-printer`, step by step, with backup, checksum,
   health check, and tested rollback. M1-M7 host evidence never substitutes for
   this qualification.
@@ -371,8 +372,8 @@ Acceptance roofs (device measurements, not host estimates):
   default, `--local` on the printer) and the Windows wrappers
   `scripts/switch-printer-ui.ps1` / `.bat`.
 - Firmware finding: this image's `config-manager` accepts `screen_ui` only from
-  `grumpyscreen|guppyscreen|atomscreen|none`, so `gui-switcher` cannot select
-  `picoscreen`. `packaging/picoscreen-switch.sh enable` still starts the
+  a fixed vendor allowlist of stock touchscreen UIs, so `gui-switcher` cannot
+  select `picoscreen`. `packaging/picoscreen-switch.sh enable` still starts the
   service but leaves `screen_ui` at its previous value. PicoScreen is therefore
   started by `/etc/init.d/picoscreen`; boot persistence needs the vendor
   allowlist extended or a separate boot hook. Both switch paths report this

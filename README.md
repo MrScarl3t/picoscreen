@@ -4,7 +4,7 @@
 [![LVGL 9.6](https://img.shields.io/badge/LVGL-9.6-00A0B0?style=for-the-badge)](https://lvgl.io/)
 [![Static musl](https://img.shields.io/badge/static-musl-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
 [![RAM](https://img.shields.io/badge/RAM-~1.0--2.2%20MiB-1565C0?style=for-the-badge)](docs/BENCHMARKS.md)
-[![Idle CPU](https://img.shields.io/badge/idle%20CPU-%3C1.5%25-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
+[![Idle CPU](https://img.shields.io/badge/idle%20CPU-%3C1%25-2E7D32?style=for-the-badge)](docs/BENCHMARKS.md)
 [![Dependencies](https://img.shields.io/badge/dependencies-0-6A1B9A?style=for-the-badge)](#what-is-picoscreen)
 [![License](https://img.shields.io/badge/license-Source--Available%20(All%20Rights%20Reserved)-B71C1C?style=for-the-badge)](LICENSE)
 
@@ -19,12 +19,13 @@ non-blocking POSIX HTTP/WebSocket in one `poll()` loop, and ships as a stripped
 static `musl` ELF with zero runtime library dependencies.
 
 - **Material 3 Expressive UI.** HCT dynamic-seed palettes, light/dark themes,
-  expressive spring motion, consistent 48 px touch targets, and a responsive
-  layout for small kiosk panels.
-- **Transparent 3D slicer previews.** True transparent RGB565A8 thumbnails and
-  maximized Home library previews, plus bed mesh, temperature graphs, console,
-  tune/calibration, Spools/Spoolman, and capability-gated camera, dryer, USB,
-  chamber, and MMU/AFC surfaces.
+  expressive spring motion, consistent 48 px touch targets, full physical `dp`
+  scaling, and a responsive layout for small kiosk panels.
+- **Smart file browser and transparent 3D previews.** Auto-Fit layouts
+  including a 3×2 file grid, search and sort, true transparent RGB565A8
+  thumbnails, and maximized Home library previews, plus bed mesh, temperature
+  graphs, console, tune/calibration, Spools/Spoolman, and capability-gated
+  camera, dryer, USB, chamber, and MMU/AFC surfaces.
 - **Adaptive 60 to 2 to 0 FPS engine.** Up to 60 FPS during touch/animation,
   about 2 FPS when idle awake with changed-only updates, and 0 FPS with paused
   timers when the display is blanked.
@@ -35,43 +36,42 @@ static `musl` ELF with zero runtime library dependencies.
 
 ### Verified Hardware and Metrics
 
-Latest recorded on-device qualification is from the v0.0.1 release
-(`docs/STATUS.md`, `docs/BENCHMARKS.md`). For newer release status (including
-any v0.0.2 build), check the repository's GitHub Releases page and
-`docs/STATUS.md`; unverified numbers are not claimed here.
+Latest on-device measurements for the current build (`docs/STATUS.md`,
+`docs/BENCHMARKS.md`):
 
-| Device | Architecture | Display | Tier | Idle CPU | VmRSS | Threads |
-| --- | --- | --- | --- | ---: | ---: | ---: |
-| Elegoo Centauri Carbon 2 | `armv7l` (`arm-linux-musleabihf`) | 532x300 32bpp | `balanced` | 0.800% (8 ticks / 10.0 s) | 1024-1176 kB soak (868-924 settled) | 1 |
-| Creality K1 Max | `mips` (`mipsel-linux-musleabi`) | 480x800 raw, 800x480 logical (`display_rotate: 90`) | `balanced` | 1.199% (12 ticks / 10.0 s) | 2188 kB (~2.1 MiB) | 1 |
-| Host benchmark (WSL2 x86_64 static musl) | `x86_64-linux-musl` | 800x480 mock | `ultra-eco` to `full` | 0.0-0.1% | 2060-2248 KiB | 1 |
+| Device | Architecture | Display / scale | Tier | Idle CPU | VmRSS | PSS | Private_Dirty | Threads |
+| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Elegoo Centauri Carbon 2 | `armv7l` (`arm-linux-musleabihf`) | 532×300, 3.5", 100% `dp` | `balanced` | 0.70% | 1040 kB (~1.02 MiB) | 1020 kB | — | 1 |
+| Creality K1 Max | `mips` (`mipsel-linux-musleabi`) | 800×480 rotated, 4.3", 124% `dp` | `balanced` | 0.60% | 2256 kB (~2.20 MiB) | 2252 kB | 736 kB | 1 |
+| Host benchmark (WSL2 x86_64 static musl) | `x86_64-linux-musl` | 800×480 mock | `ultra-eco` to `full` | 0.0–0.1% | 2060–2248 KiB | 2056–2244 KiB | 2056–2244 KiB | 1 |
 
-On the Centauri Carbon 2, the v0.0.1 `armv7/balanced` binary is 1,261,788 bytes
-stripped (SHA-256 `e4c00ba9…5256ccd`) and measured 1024-1176 kB VmRSS in a 60 s
-soak (868-924 kB settled, ~1.0 MiB) versus a 6800 kB GrumpyScreen baseline
-re-measured on the same panel. On the K1 Max, the v0.0.1 `mipsel/balanced`
-binary is 1,696,996 bytes stripped (SHA-256 `daa8f535…200c6790`) and measured
-2188 kB VmRSS (~2.1 MiB) with thumbnails enabled; `/dev/fb0` mapping reports
-0 kB Rss/Pss in smaps on that kernel, and the ARGB32 framebuffer alpha is
-forced opaque.
-Physical-screen `dp` scaling renders the 532x300 3.5" panel at 100% and the
-800x480 4.3" logical panel at ~125%. Full measurements, cross-build sizes, and
+All static `musl` targets have **0 runtime dependencies** (`readelf -d` shows
+no `DT_NEEDED` entries). Full physical `dp` scaling renders the 532×300 3.5"
+panel at 100% and the 800×480 4.3" logical panel at 124%, scaling typography,
+spacing, icons, touch targets, and the file grid together.
+
+Verified test matrix: full unit tests (CTest), ASan/UBSan leak-free soak, UI
+layout reference suite across the supported breakpoints (`test_ui` renders and
+`check-ui-refs.py`), and byte-reproducible static `musl` bundles (15 ISA × tier
+archives with identical `SHA256SUMS` on repeat builds). Full measurements and
 reproducibility hashes are in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ## Choose Your Path
 
-PicoScreen uses a three-tier distribution model:
+PicoScreen uses a three-tier distribution model for OEMs, self-installers, and
+custom ROM builders, plus a contributor track:
 
-1. **Self-Installers & Non-Commercial Custom ROMs:** Free to use and bundle
+1. **OEMs and Commercial Hardware Vendors:** A **paid written commercial
+   license** from `MrScarl3t` is required before pre-installing or commercially
+   distributing PicoScreen.
+2. **Self-Installers:** Free to use official unmodified release binaries for
+   personal and end-user use.
+3. **Custom ROMs and Community Firmware:** Non-commercial packages may bundle
    **official unmodified** release binaries with attribution (`MrScarl3t`),
    included `LICENSE`/`THIRD_PARTY_LICENSES.md`, and intact `SHA256SUMS`.
-2. **Contributors:** Forks and Pull Requests are welcome under the
+4. **Contributors:** Forks and Pull Requests are welcome under the
    [CONTRIBUTING.md](CONTRIBUTING.md) CLA, which grants `MrScarl3t` full
    commercial relicensing ownership of accepted contributions.
-3. **OEMs & Commercial Hardware Vendors:** A **paid written commercial
-   license** from `MrScarl3t` is required via
-   [github.com/MrScarl3t/picoscreen](https://github.com/MrScarl3t/picoscreen)
-   before pre-installing or commercially distributing PicoScreen.
 
 ### OEMs and Commercial Hardware Vendors
 
@@ -134,7 +134,7 @@ Requests, not for redistribution.
    [`docs/DEPLOY.md`](docs/DEPLOY.md) for the verified BusyBox init and boot-hook
    procedure.
 
-### Non-Commercial Custom ROMs and Community Firmware
+### Custom ROMs and Community Firmware
 
 Non-commercial Custom ROM and community firmware packages may **freely bundle
 official unmodified release binaries** with clear attribution (`MrScarl3t`),
@@ -171,7 +171,7 @@ LTO, stripping, and zero `DT_NEEDED` entries.
 | --- | --- | --- | --- | ---: | --- |
 | `ultra-eco` | Smallest local-only panel | off | No | 2060 KiB | RSS <= 3.5 MiB |
 | `eco` | Default first build; essential local panel | essential | No | 2092 KiB | RSS <= 5.0 MiB |
-| `balanced` | Default full local experience | expressive | No | 2144 KiB | Strictly below ~15 MiB HelixScreen/GrumpyScreen RSS |
+| `balanced` | Default full local experience | expressive | No | 2144 KiB | Strictly below ~15 MiB other touchscreen UIs |
 | `pro` | Balanced plus remote/TLS and advanced modules | expressive | Optional mbedTLS | 2236 KiB | Balanced modules plus optional TLS/advanced features |
 | `full` | All modules, developer tools, 2 MiB thumbnail cache | expressive | Optional mbedTLS | 2248 KiB | Largest BSS for thumbnail/spool/history caches |
 
@@ -228,3 +228,5 @@ Third-party MIT notices for LVGL, musl, and yyjson are in
 [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md). For commercial or
 redistribution permission, contact the repository owner via their GitHub
 profile (`MrScarl3t`) or open a repository issue.
+
+[License](LICENSE) • [Security](.github/SECURITY.md) • [Safety](docs/SAFETY.md) • [Privacy](docs/PRIVACY.md) • [Changelog](CHANGELOG.md)

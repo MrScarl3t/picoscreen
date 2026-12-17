@@ -145,7 +145,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(root, 0, 5, 0);
+    ps_ui_pad(root, 0, m3e_scale_px(5), 0);
 
     if (square) {
         lv_obj_t *mid;
@@ -159,7 +159,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             lv_obj_t *quick;
             lv_obj_t *graph;
             lv_obj_set_size(top, LV_PCT(100), LV_PCT(33));
-            ps_ui_pad(top, 0, 0, 6);
+            ps_ui_pad(top, 0, 0, m3e_scale_px(6));
             quick = ps_ui_col(top);
             lv_obj_set_size(quick, m3e_scale_px(195), LV_PCT(100));
             quick_card(quick, ctx, false);
@@ -174,7 +174,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_grow(mid, 1);
         ps_home_tiles(mid, ctx);
         strip = ps_ui_col(root);
-        lv_obj_set_size(strip, LV_PCT(100), 110);
+        lv_obj_set_size(strip, LV_PCT(100), m3e_scale_px(110));
         ps_home_library_strip(strip, ctx);
         return root;
     }
@@ -207,7 +207,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *library_card;
     lv_obj_set_width(top, LV_PCT(100));
     lv_obj_set_height(top, no_panel ? m3e_scale_px(72) : (compact ? m3e_scale_px(94) : LV_PCT(36)));
-    ps_ui_pad(top, 0, 0, 5);
+    ps_ui_pad(top, 0, 0, m3e_scale_px(5));
 
     quick = ps_ui_col(top);
     if (no_panel) {
@@ -227,7 +227,7 @@ lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     bottom = ps_ui_row(root);
     lv_obj_set_width(bottom, LV_PCT(100));
     lv_obj_set_flex_grow(bottom, 1);
-    ps_ui_pad(bottom, 0, 0, 5);
+    ps_ui_pad(bottom, 0, 0, m3e_scale_px(5));
 
     library_card = ps_ui_col(bottom);
     lv_obj_set_size(library_card, library, LV_PCT(100));

@@ -67,7 +67,7 @@ static lv_obj_t *metric_tile(lv_obj_t *parent) {
     lv_obj_set_flex_grow(tile, 1);
     lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(tile, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(tile, 1, 0, 0);
+    ps_ui_pad(tile, m3e_scale_px(1), 0, 0);
     m3e_style_apply_bg(tile, M3E_ROLE_SURFACE_LOW);
     m3e_style_apply_shape(tile, M3E_SHAPE_SM);
     return tile;
@@ -143,7 +143,7 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     ps_ui_pad(head, 0, 0, m3e_space(1));
     lv_obj_set_flex_grow(left, 1);
     lv_obj_set_width(left, 0);
-    dot = ps_ui_dot(left, state_role(m->snap.state), compact ? 6 : 8);
+    dot = ps_ui_dot(left, state_role(m->snap.state), m3e_scale_px(compact ? 6 : 8));
     (void)dot;
     state = ps_ui_label(left, state_text(m->snap.state), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(state, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
@@ -212,7 +212,7 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
 
     lv_obj_set_width(head, LV_PCT(100));
     ps_ui_pad(head, 0, 0, m3e_space(1));
-    dot = ps_ui_dot(head, M3E_ROLE_PRIMARY, compact ? 6 : 8);
+    dot = ps_ui_dot(head, M3E_ROLE_PRIMARY, m3e_scale_px(compact ? 6 : 8));
     (void)dot;
     title = ps_ui_label(head, "Host status", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
@@ -228,8 +228,8 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
 
     health = m3e_button_create(body, "Host health", M3E_BUTTON_OUTLINED);
     lv_obj_set_width(health, LV_PCT(100));
-    lv_obj_set_height(health, compact ? 24 : 32);
-    lv_obj_set_ext_click_area(health, compact ? 10 : 6);
+    lv_obj_set_height(health, m3e_scale_px(compact ? 24 : 32));
+    lv_obj_set_ext_click_area(health, m3e_scale_px(compact ? 10 : 6));
     label = lv_obj_get_child(health, 0);
     if (label) {
         ps_ui_text_font(label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
@@ -245,9 +245,9 @@ lv_obj_t *ps_home_overview_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 3, 2, 0);
+    ps_ui_pad(card.card, m3e_scale_px(3), m3e_scale_px(2), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(card.body, 0, compact ? 2 : m3e_space(1), 0);
+    ps_ui_pad(card.body, 0, compact ? m3e_scale_px(2) : m3e_space(1), 0);
     if (mode == 2)
         actions_card(card.body, compact);
     else if (mode == 3)

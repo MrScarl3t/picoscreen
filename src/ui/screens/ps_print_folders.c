@@ -226,22 +226,24 @@ static void folder_pressed(lv_event_t *e) {
     ps_ui_refresh_screen();
 }
 
-static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_grid *grid) {
+static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_grid *grid,
+                             const ps_print_geometry *geom) {
     bool list = grid && grid->list;
     bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
-    int32_t pct_w = 48;
-    int32_t pct_h = 48;
     char counts[48];
     ps_card_parts card = ps_print_media_card(parent);
     lv_obj_t *info;
     lv_obj_t *name;
     lv_obj_t *meta;
-    ps_print_grid_tile_pct(grid, &pct_w, &pct_h);
-    lv_obj_set_width(card.card, list ? LV_PCT(100) : LV_PCT(pct_w));
-    lv_obj_set_height(card.card, list ? (compact ? 56 : 64) : LV_PCT(pct_h));
+    if (list) {
+        lv_obj_set_width(card.card, LV_PCT(100));
+        lv_obj_set_height(card.card, compact ? 56 : 64);
+    } else {
+        lv_obj_set_size(card.card, geom->tile_w, geom->tile_h);
+    }
     ps_ui_min_height(card.card, 48);
-    ps_ui_pad(card.card, m3e_space(1), 0, 0);
+    ps_ui_pad(card.card, (geom && !list) ? geom->pad : m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);
@@ -279,7 +281,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
 }
 
 uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
-                              const ps_print_grid *grid) {
+                              const ps_print_grid *grid, const ps_print_geometry *geom) {
     uint8_t rendered = 0;
     if (!parent || !m)
         return 0;
@@ -287,7 +289,7 @@ uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char
     for (uint8_t i = 0; i < s_folder_count; i++) {
         if (query && query[0] != '\0' && !contains_ci(s_folders[i].name, query))
             continue;
-        (void)folder_card(parent, i, grid);
+        (void)folder_card(parent, i, grid, geom);
         rendered++;
     }
     return rendered;

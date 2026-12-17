@@ -21,8 +21,8 @@ const char *ps_print_folder_current(void);
 bool ps_print_folder_direct(const ps_ui_file *file);
 /* Hidden at root; renders one compact scrollable back crumb inside subfolders. */
 void ps_print_folder_breadcrumbs(lv_obj_t *parent);
-/* Renders direct child folder tiles/rows matching query and grid; returns count. */
+/* Renders direct child folder tiles/rows matching query, grid, and tile geometry; returns count. */
 uint8_t ps_print_folder_cards(lv_obj_t *parent, const ps_ui_model *m, const char *query,
-                              const ps_print_grid *grid);
+                              const ps_print_grid *grid, const ps_print_geometry *geom);
 
 #endif /* PS_PRINT_FOLDERS_H */

@@ -20,6 +20,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_system_pages.h"
 
 static lv_obj_t *s_content;
@@ -73,11 +74,11 @@ static void paint_nav(lv_obj_t *nav) {
         return;
     apply_policy_visibility(nav);
     if (s_tiny) {
-        ps_ui_pad(nav, 4, 2, 0);
+        ps_ui_pad(nav, m3e_scale_px(4), m3e_scale_px(2), 0);
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
             lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
             lv_obj_set_width(btn, LV_PCT(100));
-            lv_obj_set_height(btn, 40);
+            lv_obj_set_height(btn, m3e_scale_px(40));
             lv_obj_set_style_min_height(btn, 0, 0);
             lv_obj_set_style_pad_hor(btn, 0, 0);
         }
@@ -90,11 +91,11 @@ static void paint_nav(lv_obj_t *nav) {
             continue;
         if (lv_obj_get_child_count(btn) == 2) {
             lv_obj_t *icon = lv_obj_get_child(btn, 0);
-            lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, 8);
+            lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, m3e_scale_px(8));
             /* Floating keeps the dot out of the button's flex column so it can
              * sit on the icon's top-right corner instead of pushing the label. */
             lv_obj_set_floating(dot, true);
-            lv_obj_align_to(dot, icon, LV_ALIGN_TOP_RIGHT, 3, -3);
+            lv_obj_align_to(dot, icon, LV_ALIGN_TOP_RIGHT, m3e_scale_px(3), -m3e_scale_px(3));
         }
         break;
     }
@@ -121,7 +122,11 @@ static void nav_changed(lv_event_t *e) {
 static void estop_pressed(lv_event_t *e) {
     (void)e;
     const ps_ui_model *model = ps_ui_model_get();
-    int32_t configured = model ? model->estop_mode : (int32_t)PS_ESTOP_PROMPT;
+    if (model == NULL || model->link_state != PS_LINK_LIVE) {
+        ps_modal_estop_offline(ps_ui_layer());
+        return;
+    }
+    int32_t configured = model->estop_mode;
     ps_estop_mode mode = PS_ESTOP_PROMPT;
     if (configured == (int32_t)PS_ESTOP_SAFE)
         mode = PS_ESTOP_SAFE;
@@ -144,13 +149,13 @@ static void banner_pressed(lv_event_t *e) {
  * the classic E-STOP octagon without pulling in a bitmap font. */
 static lv_obj_t *estop_glyph(lv_obj_t *parent) {
     lv_obj_t *oct = lv_obj_create(parent);
-    lv_obj_set_size(oct, 16, 16);
+    lv_obj_set_size(oct, m3e_scale_px(16), m3e_scale_px(16));
     lv_obj_set_scrollable(oct, false);
     lv_obj_set_style_bg_opa(oct, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(oct, 2, 0);
+    lv_obj_set_style_border_width(oct, m3e_scale_px(2), 0);
     lv_obj_set_style_border_opa(oct, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(oct, m3e_color(M3E_ROLE_ON_ERROR), 0);
-    lv_obj_set_style_radius(oct, 5, 0);
+    lv_obj_set_style_radius(oct, m3e_scale_px(5), 0);
     lv_obj_set_style_pad_all(oct, 0, 0);
     return oct;
 }
@@ -163,11 +168,11 @@ static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
     if (full_width)
         lv_obj_set_width(btn, LV_PCT(100));
     else
-        lv_obj_set_size(btn, 96, 44);
-    lv_obj_set_height(btn, narrow ? 36 : 44);
+        lv_obj_set_size(btn, m3e_scale_px(96), m3e_scale_px(44));
+    lv_obj_set_height(btn, narrow ? m3e_scale_px(36) : m3e_scale_px(44));
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(btn, 0, 1, 0);
+    ps_ui_pad(btn, 0, m3e_scale_px(1), 0);
     lv_obj_set_style_min_width(btn, 0, 0);
     lv_obj_set_style_min_height(btn, 0, 0);
     estop_glyph(btn);
@@ -175,9 +180,9 @@ static lv_obj_t *build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
         lv_obj_t *label = m3e_label_create(btn, "E-STOP", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
         ps_ui_text_font(label, &lv_font_montserrat_10);
     }
-    lv_obj_set_style_radius(btn, 12, 0);
+    lv_obj_set_style_radius(btn, m3e_scale_px(12), 0);
     lv_obj_add_event_cb(btn, estop_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_set_ext_click_area(btn, 4);
+    lv_obj_set_ext_click_area(btn, m3e_scale_px(4));
     return btn;
 }
 
@@ -206,10 +211,10 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     lv_obj_set_style_radius(root, 0, 0);
     ps_ui_pad(root, 0, 0, 0);
 
-    int32_t edge = narrow ? 6 : 10;
+    int32_t edge = narrow ? m3e_scale_px(6) : m3e_scale_px(10);
     if (!bottom) {
         lv_obj_t *side = ps_ui_col(root);
-        lv_obj_set_size(side, narrow ? 44 : 74, LV_PCT(100));
+        lv_obj_set_size(side, narrow ? m3e_scale_px(44) : m3e_scale_px(74), LV_PCT(100));
         lv_obj_set_flex_grow(side, 0);
         lv_obj_set_flex_align(side, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -222,7 +227,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         m3e_style_apply_outline(side, M3E_ROLE_OUTLINE_VARIANT);
         lv_obj_set_style_border_side(side, LV_BORDER_SIDE_RIGHT, 0);
         lv_obj_set_style_radius(side, 0, 0);
-        ps_ui_pad(side, 3, 2, 0);
+        ps_ui_pad(side, m3e_scale_px(3), m3e_scale_px(2), 0);
 
         s_nav = m3e_nav_create(side, k_items, PS_SCREEN_COUNT);
         m3e_nav_set_adaptive(s_nav, false);
@@ -230,7 +235,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         m3e_nav_set_compact(s_nav, s_labels);
         lv_obj_set_width(s_nav, LV_PCT(100));
         lv_obj_set_flex_grow(s_nav, 1);
-        ps_ui_pad(s_nav, 0, 2, 0);
+        ps_ui_pad(s_nav, 0, m3e_scale_px(2), 0);
         m3e_nav_set_change_cb(s_nav, nav_changed);
         paint_nav(s_nav);
         s_estop = build_estop(side, true, s_tiny);
@@ -254,7 +259,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     s_status_banner = ps_ui_label(s_content, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
     lv_obj_set_hidden(s_status_banner, true);
     lv_obj_set_width(s_status_banner, LV_PCT(100));
-    lv_obj_set_style_min_height(s_status_banner, narrow ? 32 : 36, 0);
+    lv_obj_set_style_min_height(s_status_banner, narrow ? m3e_scale_px(32) : m3e_scale_px(36), 0);
     lv_obj_set_style_bg_opa(s_status_banner, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s_status_banner, m3e_color(M3E_ROLE_ERROR), 0);
     lv_obj_set_style_pad_all(s_status_banner, m3e_space(1), 0);
@@ -262,13 +267,13 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     ps_ui_text_font(s_status_banner, narrow ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
     lv_label_set_long_mode(s_status_banner, LV_LABEL_LONG_DOT);
     lv_obj_set_clickable(s_status_banner, true);
-    lv_obj_set_ext_click_area(s_status_banner, 8);
+    lv_obj_set_ext_click_area(s_status_banner, m3e_scale_px(8));
     lv_obj_add_event_cb(s_status_banner, banner_pressed, LV_EVENT_CLICKED, NULL);
 
     s_banner = ps_ui_label(s_content, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR_CONTAINER);
     lv_obj_set_hidden(s_banner, true);
     lv_obj_set_width(s_banner, LV_PCT(100));
-    lv_obj_set_style_min_height(s_banner, 48, 0);
+    lv_obj_set_style_min_height(s_banner, m3e_scale_px(48), 0);
     lv_obj_set_style_bg_opa(s_banner, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(s_banner, m3e_color(M3E_ROLE_ERROR_CONTAINER), 0);
     lv_obj_set_style_pad_all(s_banner, m3e_space(2), 0);
@@ -279,7 +284,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     if (bottom) {
         lv_obj_t *bottom_row = ps_ui_row(root);
         lv_obj_set_width(bottom_row, LV_PCT(100));
-        lv_obj_set_height(bottom_row, 60);
+        lv_obj_set_height(bottom_row, m3e_scale_px(60));
         lv_obj_set_flex_align(bottom_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
         s_nav = m3e_nav_create(bottom_row, k_items, PS_SCREEN_COUNT);

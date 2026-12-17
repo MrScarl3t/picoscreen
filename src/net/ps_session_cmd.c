@@ -165,6 +165,7 @@ void ps_session_cmd_step(ps_session *session, int64_t now) {
         return;
     }
     if (session->state != PS_SESSION_LIVE || !ps_ws_is_open(&session->ws)) {
+        clear_queue(session);
         return;
     }
     entry = session->cmd_queue[0];

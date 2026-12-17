@@ -1,5 +1,6 @@
 /*
- * Purpose: Declares the modal set: temperature, preheat, light, fans, alerts, file actions.
+ * Purpose: Declares the modal set: temperature, preheat, light, fans, alerts, offline E-STOP,
+ * file actions.
  * Ownership: Modals create their own LVGL subtree under the given layer.
  * Threading: Single UI thread; all callbacks fire in the LVGL loop.
  * Lifetime: Modal objects self-delete on close; action state is freed with the dialog.
@@ -35,6 +36,8 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_fans(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx);
+/* High-contrast notice when E-STOP is pressed while Moonraker is offline. */
+void ps_modal_estop_offline(lv_obj_t *parent);
 /* Unified internal file action popup for the given name/path. */
 void ps_modal_print(lv_obj_t *parent, const char *filename);
 /* Tailored USB file action popup: Print, Copy to Internal, Cancel. */

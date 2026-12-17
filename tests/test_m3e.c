@@ -48,7 +48,7 @@ static void check_scale(void) {
     PS_CHECK(m3e_space(1) == 5);
     PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 14);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_14);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_28);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
 
     m3e_tokens_set_scale_pct(10);
     PS_CHECK(m3e_tokens_scale_pct() == 85);
@@ -60,7 +60,7 @@ static void check_scale(void) {
     PS_CHECK(m3e_tokens_scale_pct() == 135);
     PS_CHECK(m3e_scale_px(INT32_MAX) == INT32_MAX);
     PS_CHECK(m3e_scale_px(INT32_MIN) == INT32_MIN);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_28);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_36);
 
     m3e_tokens_set_scale_pct(100);
     PS_CHECK(m3e_tokens_scale_pct() == 100);

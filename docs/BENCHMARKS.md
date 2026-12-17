@@ -1,8 +1,28 @@
 # PicoScreen Benchmarks
 
-Status: M7 host evidence plus M8b on-device qualification of the armv7
-`balanced` bundle. Reproduce with `scripts/package-releases.sh` and
+Status: M7 host evidence plus on-device qualification of the armv7 and mipsel
+`balanced` bundles. Reproduce with `scripts/package-releases.sh` and
 `scripts/bench-tiers.sh`.
+
+## Latest verified build (2026-12-17)
+
+Current build with the 3×2 file grid and full physical `dp` scaling:
+
+| Printer | Architecture | Display / scale | VmRSS | PSS | Idle CPU | Private_Dirty | Threads | Runtime deps |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `.145` Elegoo Centauri Carbon 2 | `armv7l` (`arm-linux-musleabihf`) | 532×300, 3.5", 100% `dp` | 1040 kB (~1.02 MiB) | 1020 kB | 0.70% | - | 1 | 0 |
+| `.141` Creality K1 Max | `mips` (`mipsel-linux-musleabi`) | 800×480 rotated, 4.3", 124% `dp` | 2256 kB (~2.20 MiB) | 2252 kB | 0.60% | 736 kB | 1 | 0 |
+
+- **Full `dp` scaling:** physical-screen scaling drives typography, spacing,
+  icons, touch targets, and the Auto-Fit 3×2 file grid; the 532×300 3.5"
+  panel renders at 100% and the 800×480 4.3" panel at 124%.
+- **Verified test matrix:** full unit tests (Release CTest including
+  `release_pkg`), ASan/UBSan leak-free soak, UI layout reference suite
+  (`test_ui` renders and `check-ui-refs.py`), and byte-reproducible static
+  `musl` bundles (15 ISA × tier archives with identical `SHA256SUMS` across
+  repeat builds and 0 runtime dependencies).
+- Runtime dependencies are 0 on every static `musl` target (`readelf -d`
+  reports no `DT_NEEDED`).
 
 ## Method
 
@@ -31,7 +51,7 @@ Status: M7 host evidence plus M8b on-device qualification of the armv7
 
 All five tiers pass: `ultra-eco` uses about 57% of 3.5 MiB, `eco` about 41% of
 5 MiB, and `balanced` about 2.1 MiB, far below the 10 MiB roof and the roughly
-15 MiB footprint of HelixScreen and GrumpyScreen. Tier differences at idle are
+15 MiB footprint of other touchscreen UIs. Tier differences at idle are
 mostly compile-time cache budget: `pro` adds the update/power models and `full`
 adds the 2 MiB thumbnail cache and diagnostics struct. The dominant fixed costs
 remain the LVGL heap, UI model, and 10% draw buffer (76.8 KiB at 800x480).
@@ -118,11 +138,11 @@ Measured on the printer itself, not the WSL host:
 | Process | VmRSS | PSS | Private dirty | Threads | Jiffies | CPU % |
 | --- | ---: | ---: | ---: | ---: | --- | ---: |
 | picoscreen | 2496 kB | 2488 kB | 1684 kB | 1 | 53 / 120 s | 0.44 |
-| grumpyscreen | 6800 kB | 5676 kB | 2324 kB | 2 | 100 / 60 s | 1.67 |
+| stock printer UI | 6800 kB | 5676 kB | 2324 kB | 2 | 100 / 60 s | 1.67 |
 
 CPU % is `(utime + stime)` delta over `CLK_TCK` (USER_HZ 100) times the window;
 RSS/HWM come from `/proc/<pid>/status`, PSS and Private_Dirty from
-`/proc/<pid>/smaps_rollup`. The earlier M8 GrumpyScreen baseline was 3852 kB
+`/proc/<pid>/smaps_rollup`. The earlier M8 stock-printer-UI baseline was 3852 kB
 RSS / 2697 kB PSS / 0 % CPU; a fresh 60 s sample of the same binary in the
 current configuration gives the 6800 kB / 5676 kB / 1.67 % row above. Both are
 recorded because they were taken in different windows; `balanced` is below
@@ -130,11 +150,11 @@ either baseline for RAM, and its CPU is lower than the re-measured vendor UI.
 
 ### Display sleep and backlight fix
 
-Symptom: after switching from GrumpyScreen the panel showed only faint text at
+Symptom: after switching from the stock printer UI the panel showed only faint text at
 the top edge, although a raw `/dev/fb0` dump converted to PNG was a complete,
 correct UI.
 
-Cause: GrumpyScreen sleeps with `ioctl(FBIOBLANK)` (`display_sleep_sec: 600`)
+Cause: the stock printer UI sleeps with `ioctl(FBIOBLANK)` (`display_sleep_sec: 600`)
 and left `blank=4` behind. PicoScreen mmapped `/dev/fb0` and drew, but never
 unblanked the CRTC, so the panel stayed powered down while the framebuffer
 content was perfect. The idle dim also used a hardcoded 20 %, which is the
@@ -209,7 +229,7 @@ process telemetry over a 5 s idle window:
 - **0-FPS sleep:** `ambient_mode: black` blanks the panel via `FBIOBLANK`
   (`blank=4`, backlight 0, timers paused), clears the framebuffer memory, and
   a wake tap is swallowed while the screen unblanks/redraws. Re-verified in
-  M15 fix QA (`/tmp/picoscreen-qa/deploy-m15-fix/`, entire fb0 memory zero while
+  M15 fix QA (`qa/deploy-m15-fix/`, entire fb0 memory zero while
   blanked, normal Home after wake). AOD (`ambient_mode: aod`) keeps an opaque
   black ambient overlay at configured ambient brightness with a 1 s clock
   update and 60 s anti-burn-in shift.
@@ -251,7 +271,7 @@ window with `CLK_TCK=100`; live Moonraker on `:80`, 1 thread each.
   `.145`), so RSS is 2620 kB even with thumbnails disabled; enabling the
   96x96 RGB565A8 thumbnail cache adds ~0.86 MiB and yields 3480 kB. Its idle
   CPU remains below 2% in both configurations; no permanent boot hook was
-  installed and GuppyScreen was restored after QA.
+  installed and the stock printer UI was restored after QA.
 - Thumbnail OOM fix: per-widget RGB565A8 copies moved from LVGL's 256 KiB
   built-in heap to libc `malloc`/`free`; 12 cached thumbnails now use 82,160 B
   of LVGL heap (max 136,632 B) versus the prior 246,168 B crash threshold.
@@ -287,8 +307,8 @@ live Moonraker on `:80`/`:7125`, 1 thread each.
   `<1.0 MiB` Private_Dirty): 0.599% CPU, 2268 kB (2.215 MiB) RSS, 752 kB
   Private_Dirty, 1 thread. The `/dev/fb0` mapping reports 0 kB Rss/Pss in
   smaps; `blank` sysfs reads 0 bytes on this kernel (live captures confirm
-  active/unblanked display). GuppyScreen remained stopped and no permanent
-  boot hook was installed; PicoScreen left active for in-person testing.
+  active/unblanked display). The stock printer UI remained stopped and no
+  permanent boot hook was installed; PicoScreen left active for in-person testing.
 - Physical K1 Max black-panel root cause and built-in fix: `.141` uses an
   Ingenic jzfb ARGB32 framebuffer (`rgba 8/16,8/8,8/0,8/24`, alpha byte at
   offset 24). PicoScreen wrote alpha `0x00`, making the layer transparent to
@@ -346,7 +366,7 @@ telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
   Private_Dirty 736 kB (<1024); settled idle CPU 1.199% (60 s avg 1.449%;
   initial post-restart transient 2.198%); 1 thread, 9 FDs, backlight 300/300,
   no AOD during soak; original config unchanged, no permanent boot hook,
-  GuppyScreen stopped. Live Kalico telemetry: `chamber_temp=21.98°C`,
+  stock printer UI stopped. Live Kalico telemetry: `chamber_temp=21.98°C`,
   `mcu_temp=30.52°C`, `nozzle_mcu_temp=42.14°C`, `chamber_fan` target 35°C
   power 0; Home shows Chm 22°, MCU 30°, Toolhead 29°, Bed 24°, Chamber 22°,
   Host `--`.
@@ -364,11 +384,11 @@ telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
   action buttons clipped/wrapped at ~125% scaling (`Update All`/`Update`,
   fixed via measured scaled widths/heights in `ps_system_updates.c` and
   `ps_system_updates_rows.c` + 125% geometry regression in `tests/test_ui.c`),
-  and fluidd falsely showed available when installed `v1.38.1` vs remote
-  `1.38.1` (fixed by optional leading `v`/`V` normalization in
+  and a web-interface component falsely showed available when installed
+  `v1.38.1` vs remote `1.38.1` (fixed by optional leading `v`/`V` normalization in
   `ps_updates_net.c` + `test_version_prefix_normalization`). Cycle 2 verified
   both fixes live on `.141` (all components “Up to date”, single-line buttons,
-  fluidd `v1.38.1` up to date) and recaptured/inspected the full screen set on
+  web interface `v1.38.1` up to date) and recaptured/inspected the full screen set on
   both printers with 0 new real visual/functional defects; bug-hunt stopped
   after 2 cycles. The strict reviewer gate then caught one remaining contract
   defect (unknown file-type badge `?` instead of required `N/A`); fixed in
@@ -392,16 +412,16 @@ telemetry taken while awake on Home (not AOD), live Moonraker on `:80`/`:7125`,
 - OEM policy re-check on `.145`: temporary `policy.cfg`
   (`allow_dev_mode = false`) hid Dev nav and blocked 5-tap About unlock; policy
   removed and original config SHA restored exact, `rc5` hook intact. `.141`
-  kept no permanent boot hook and GuppyScreen stayed stopped. Both left running
+  kept no permanent boot hook and the stock printer UI stayed stopped. Both left running
   active awake Home; print state standby; `.181` never contacted.
 - Final-tree gates (2026-12-17): clang-format dry-run clean; Release eco CTest
   **24/24 PASS** including `release_pkg` (final-tree gate; script hardening
   revalidated); ASan/UBSan Debug CTest **23/23 PASS** excluding `release_pkg`
   with leak detection on; `test_ui` render PASS; `check-ui-refs.py` RESULT 0
-  failed. QA captures and logs under `/tmp/picoscreen-qa/dp-q3-20261217/`
+  failed. QA captures and logs under `qa/dp-q3-20261217/`
   (`REPORT.md`, `145_*.png`, `141_*.png`, `deploy-*.log`, `final-*.txt`,
   `telemetry-*.txt`); policy proof remains under
-  `/tmp/picoscreen-qa/dp-q1-20261217/`. `.181` was never contacted.
+  `qa/dp-q1-20261217/`. `.181` was never contacted.
 - Badge coverage evidence: `ps_print_titles.c`/`ps_print_badge.c` map unknown
   extensions to `N/A` alongside `GCODE`, `3MF` and `TXT`; `tests/test_ui.c`
   asserts label text, error color class and fit. Live QA libraries had only

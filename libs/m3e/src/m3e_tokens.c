@@ -18,7 +18,8 @@ typedef struct m3e_font_entry {
 static const m3e_font_entry_t s_fonts[] = {
     {10, &lv_font_montserrat_10}, {12, &lv_font_montserrat_12}, {14, &lv_font_montserrat_14},
     {16, &lv_font_montserrat_16}, {20, &lv_font_montserrat_20}, {24, &lv_font_montserrat_24},
-    {28, &lv_font_montserrat_28},
+    {28, &lv_font_montserrat_28}, {30, &lv_font_montserrat_30}, {34, &lv_font_montserrat_34},
+    {36, &lv_font_montserrat_36},
 };
 #define M3E_FONT_ENTRIES ((int32_t)(sizeof(s_fonts) / sizeof(s_fonts[0])))
 static const int32_t s_default_px[M3E_TEXT_COUNT] = {14, 16, 20, 28, 10, 12};

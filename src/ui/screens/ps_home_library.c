@@ -115,7 +115,7 @@ static lv_obj_t *preview_add(lv_obj_t *parent, const ps_ui_model *m, int32_t siz
 static int32_t preview_size(const ps_ui_ctx *ctx) {
     bool compact =
         ps_breakpoint_compact(ctx->bp) || lv_display_get_vertical_resolution(NULL) <= 360;
-    return compact ? 80 : 140;
+    return m3e_scale_px(compact ? 80 : 140);
 }
 
 static void files_pressed(lv_event_t *e) {
@@ -140,10 +140,10 @@ static void print_pressed(lv_event_t *e) {
 static lv_obj_t *action_button(lv_obj_t *parent, const char *text, m3e_button_variant_t variant,
                                lv_event_cb_t cb) {
     lv_obj_t *btn = m3e_button_create(parent, text, variant);
-    lv_obj_set_height(btn, 24);
+    lv_obj_set_height(btn, m3e_scale_px(24));
     lv_obj_set_width(btn, 0);
     lv_obj_set_flex_grow(btn, 1);
-    ps_ui_pad(btn, 1, 0, 2);
+    ps_ui_pad(btn, m3e_scale_px(1), 0, m3e_scale_px(2));
     ps_ui_text_font(btn, &lv_font_montserrat_10);
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
     ps_ui_button_fit(btn);
@@ -158,7 +158,7 @@ static void action_row(lv_obj_t *footer, const ps_ui_model *m) {
     lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(footer, 0, 0, 4);
+    ps_ui_pad(footer, 0, 0, m3e_scale_px(4));
     if (ps_ui_queue_available(m) && m->queue_count > 0)
         snprintf(left, sizeof(left), "Queue (%u)", (unsigned)m->queue_count);
     else
@@ -172,7 +172,7 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 3, 1, 0);
+    ps_ui_pad(card.card, m3e_scale_px(3), m3e_scale_px(1), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     (void)preview_add(card.body, ctx->model, preview_size(ctx), true);
@@ -185,12 +185,12 @@ lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 4, 1, 0);
+    ps_ui_pad(card.card, m3e_scale_px(4), m3e_scale_px(1), 0);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, 0, 4);
-    (void)preview_add(card.body, ctx->model, 44, false);
+    ps_ui_pad(card.body, 0, 0, m3e_scale_px(4));
+    (void)preview_add(card.body, ctx->model, m3e_scale_px(44), false);
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);

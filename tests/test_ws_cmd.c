@@ -14,6 +14,88 @@
 #include "net/ps_session_internal.h"
 #include "ps_ws_test_support.h"
 
+static void run_session_for(ps_session *session, int64_t duration_ms) {
+    int64_t start = ps_now_ms();
+    while (ps_now_ms() - start < duration_ms) {
+        ps_session_step(session, ps_now_ms());
+        sleep_us(2000);
+    }
+}
+
+/* Offline sessions must reject every mutating class without queueing or sending. */
+static void submit_offline_mutations(ps_session *session) {
+    ps_command_intent intents[4];
+    uint32_t rejected = session->status.rejected_commands;
+    uint32_t accepted = session->status.accepted_commands;
+    uint64_t generation = ps_session_generation_get(session);
+    size_t index;
+    intents[0] = ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f);
+    intents[1] = ps_intent_jog('X', 10.0f, 3000);
+    intents[2] = ps_intent_home(PS_HOME_ALL);
+    intents[3] = ps_intent_print_start("benchy.gcode");
+    intents[3].confirmed = true;
+    for (index = 0; index < sizeof(intents) / sizeof(intents[0]); index++) {
+        intents[index].snapshot_gen = generation;
+        PS_CHECK(ps_session_submit_intent(session, &intents[index], ps_now_ms()) == PS_ERR_IO);
+        PS_CHECK(session->status.rejected_commands == rejected + (uint32_t)index + 1u);
+        PS_CHECK(session->status.accepted_commands == accepted);
+        PS_CHECK(session->status.command_result == PS_ERR_IO);
+        PS_CHECK(session->cmd_queue_count == 0);
+    }
+}
+
+static void test_command_offline_before_live(void) {
+    ps_ws_mock mock;
+    ps_ws_mock_config config = base_config();
+    ps_session session;
+    config.accept_commands = true;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    ps_session_set_control(&session, true);
+    PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(!session.status.connected);
+    submit_offline_mutations(&session);
+    PS_CHECK(wait_live(&session, 3000));
+    run_session_for(&session, 200);
+    PS_CHECK(atomic_load(&mock.commands) == 0);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(session.status.accepted_commands == 0);
+    PS_CHECK(session.status.rejected_commands == 4);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+}
+
+static void test_command_offline_after_disconnect(void) {
+    ps_ws_mock mock;
+    ps_ws_mock_config config = base_config();
+    ps_session session;
+    int64_t start;
+    config.accept_commands = true;
+    config.disconnect_after_subscribe = true;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    ps_session_set_control(&session, true);
+    PS_CHECK(wait_live(&session, 3000));
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 2000 && session.state == PS_SESSION_LIVE &&
+           session.status.connected) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(session.state != PS_SESSION_LIVE);
+    PS_CHECK(!session.status.connected);
+    submit_offline_mutations(&session);
+    PS_CHECK(wait_live(&session, 4000));
+    PS_CHECK(atomic_load(&mock.connections) >= 2);
+    run_session_for(&session, 200);
+    PS_CHECK(atomic_load(&mock.commands) == 0);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(session.status.accepted_commands == 0);
+    PS_CHECK(session.status.rejected_commands == 4);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+}
+
 static void test_command_ack(void) {
     ps_ws_mock mock;
     ps_ws_mock_config config = base_config();
@@ -113,6 +195,55 @@ static void test_command_uncertain_no_retry(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void test_command_queue_dropped_on_disconnect(void) {
+    ps_ws_mock mock;
+    ps_ws_mock_config config = base_config();
+    ps_session session;
+    ps_command_intent first;
+    ps_command_intent queued;
+    int64_t start;
+    uint64_t generation;
+    config.accept_commands = true;
+    config.disconnect_on_command = true;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    PS_CHECK(wait_live(&session, 3000));
+    ps_session_set_control(&session, true);
+    generation = ps_session_generation_get(&session);
+    first = ps_intent_heater(PS_HEATER_BED, 60.0f);
+    first.snapshot_gen = generation;
+    queued = ps_intent_heater(PS_HEATER_TOOLHEAD, 210.0f);
+    queued.snapshot_gen = generation;
+    PS_CHECK(ps_session_submit_intent(&session, &first, ps_now_ms()) == PS_OK);
+    PS_CHECK(session.cmd_state == PS_CMD_INFLIGHT);
+    PS_CHECK(ps_session_submit_intent(&session, &queued, ps_now_ms()) == PS_OK);
+    PS_CHECK(session.cmd_queue_count == 1);
+    PS_CHECK(session.status.accepted_commands == 2);
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 3000 && session.status.command_state != PS_CMD_UNCERTAIN) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(session.status.command_state == PS_CMD_UNCERTAIN);
+    PS_CHECK(session.cmd_queue_count == 0);
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 4000 && session.state != PS_SESSION_LIVE) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(session.state == PS_SESSION_LIVE);
+    PS_CHECK(atomic_load(&mock.connections) >= 2);
+    run_session_for(&session, 300);
+    PS_CHECK(atomic_load(&mock.commands) == 1);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(ps_session_generation_get(&session) > generation);
+    PS_CHECK(ps_session_submit_intent(&session, &queued, ps_now_ms()) == PS_ERR_STALE);
+    run_session_for(&session, 100);
+    PS_CHECK(atomic_load(&mock.commands) == 1);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+}
+
 static void check_command_result(char *json_text, uint32_t id, ps_err_t expected) {
     ps_session session;
     ps_json_doc document;
@@ -150,9 +281,12 @@ static void test_command_result_variants(void) {
 
 int main(void) {
     load_fixtures();
+    test_command_offline_before_live();
+    test_command_offline_after_disconnect();
     test_command_ack();
     test_command_read_only();
     test_command_uncertain_no_retry();
+    test_command_queue_dropped_on_disconnect();
     test_command_result_variants();
     return ps_test_report("ws_cmd");
 }

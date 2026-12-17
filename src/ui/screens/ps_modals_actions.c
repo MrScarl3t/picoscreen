@@ -1,5 +1,6 @@
 /*
- * Purpose: Shared action-modal chrome (footer buttons, labelled sliders) and alerts dialog.
+ * Purpose: Shared action-modal chrome (footer buttons, labelled sliders), alerts dialog, and
+ * offline E-STOP notice.
  * Ownership: Creates one modal subtree under the given layer parent; helpers style rows.
  * Threading: Single UI thread; callbacks fire in the LVGL loop.
  * Lifetime: Modal objects self-delete on close; no heap state survives the dialog.
@@ -211,6 +212,59 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_ext_click_area(history, 8);
         lv_obj_add_event_cb(history, alerts_history, LV_EVENT_CLICKED, NULL);
     }
+    if (close) {
+        lv_obj_set_ext_click_area(close, 8);
+        lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
+    }
+    ps_modal_finish(dialog);
+}
+
+void ps_modal_estop_offline(lv_obj_t *parent) {
+    if (!parent)
+        parent = ps_ui_layer();
+    if (!parent)
+        return;
+    lv_obj_t *dialog = ps_modal_open(parent, "E-STOP Not Sent");
+    if (!dialog)
+        return;
+    lv_obj_t *body = m3e_modal_body(dialog);
+    if (!body) {
+        m3e_modal_close(dialog);
+        return;
+    }
+    lv_obj_set_width(body, LV_PCT(100));
+    ps_ui_pad(body, 0, m3e_space(1), 0);
+
+    lv_obj_t *notice = lv_obj_create(body);
+    if (notice) {
+        lv_obj_set_width(notice, LV_PCT(100));
+        lv_obj_set_height(notice, LV_SIZE_CONTENT);
+        lv_obj_set_scrollable(notice, false);
+        lv_obj_set_flex_flow(notice, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(notice, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
+                              LV_FLEX_ALIGN_START);
+        m3e_style_apply_fill(notice, M3E_ROLE_ERROR_CONTAINER);
+        m3e_style_apply_outline(notice, M3E_ROLE_ERROR);
+        m3e_style_apply_shape(notice, M3E_SHAPE_MD);
+        ps_ui_pad(notice, m3e_space(2), m3e_space(1), 0);
+
+        lv_obj_t *badge = ps_ui_chip(notice, "OFFLINE", M3E_ROLE_ERROR, M3E_ROLE_ON_ERROR);
+        if (badge) {
+            ps_ui_text_font(badge, &lv_font_montserrat_10);
+            lv_obj_set_clickable(badge, false);
+        }
+        lv_obj_t *headline = m3e_label_create(notice, "E-STOP Not Sent", M3E_TEXT_LABEL,
+                                              M3E_ROLE_ON_ERROR_CONTAINER);
+        lv_obj_set_width(headline, LV_PCT(100));
+        lv_label_set_long_mode(headline, LV_LABEL_LONG_CLIP);
+        lv_obj_t *message = m3e_label_create(
+            notice, "Printer offline - E-STOP not sent. Use physical power switch.", M3E_TEXT_BODY,
+            M3E_ROLE_ON_ERROR_CONTAINER);
+        lv_obj_set_width(message, LV_PCT(100));
+        lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
+    }
+
+    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_FILLED);
     if (close) {
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);

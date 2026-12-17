@@ -109,9 +109,11 @@ fail() {
     exit 1
 }
 
-for required in LICENSE THIRD_PARTY_LICENSES.md; do
+for required in LICENSE THIRD_PARTY_LICENSES.md docs/SAFETY.md scripts/generate-sbom.py; do
     [[ -f $ROOT/$required ]] || fail "missing required file: $required"
 done
+command -v python3 >/dev/null 2>&1 ||
+    fail "python3 is required to generate sbom.cdx.json"
 
 toolchain_for() {
     case $1 in
@@ -200,9 +202,13 @@ build_bundle() {
         install -m 0644 "$profile" "$stage/config/devices/"
     done
     install -m 0644 "$ROOT/docs/BENCHMARKS.md" "$stage/docs/BENCHMARKS.md"
+    install -m 0644 "$ROOT/docs/SAFETY.md" "$stage/docs/SAFETY.md"
     if [[ -f $ROOT/docs/DEPLOY.md ]]; then
         install -m 0644 "$ROOT/docs/DEPLOY.md" "$stage/docs/DEPLOY.md"
     fi
+    python3 "$ROOT/scripts/generate-sbom.py" --version "$VERSION" \
+        --output "$stage/sbom.cdx.json"
+    chmod 0644 "$stage/sbom.cdx.json"
     install -m 0644 "$ROOT/LICENSE" "$stage/LICENSE"
     install -m 0644 "$ROOT/THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
     cfg_sha=$(sha256_of "$stage/config/picoscreen.cfg.example")

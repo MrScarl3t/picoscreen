@@ -1,5 +1,5 @@
 /*
- * Purpose: Renders compact Fluidd-style update rows for available and current components.
+ * Purpose: Renders compact update rows for available and current components.
  * Ownership: Appends widgets to the caller's list body; owns no state or heap.
  * Threading: Single UI thread only; Update taps submit typed intents inline.
  * Lifetime: Widgets are LVGL-owned; callbacks re-read the current UI model by index.
