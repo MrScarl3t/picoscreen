@@ -87,3 +87,12 @@ Thumbs.db
 *.orig
 *.rej
 *.bak
+
+# Local printer configuration, profiles, and configuration copies
+picoscreen.cfg
+picoscreen.cfg.export
+picoscreen.cfg.pre-reset
+picoscreen.cfg.pre-restore
+printers.cfg
+device.cfg
+/layout.toml

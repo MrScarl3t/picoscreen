@@ -135,6 +135,31 @@ filesystem, or network knowledge.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 
+## UI model fingerprint cost
+
+The app hashes the whole UI model when sync detects a change or requests a
+refresh. Snapshot sequence and timestamp are excluded so repeated status values
+can skip a UI apply. A forced refresh still applies the model.
+
+Measured at 800x480 with a Balanced Release build on a Ryzen 9 8945HS under
+WSL2. Each row represents three eight-second runs of the actual poll loop with
+local-only instrumentation. Each fingerprint scanned 44,480 bytes. CPU time is
+the median thread CPU time spent hashing, after subtracting the measured timer
+overhead per call.
+
+| Offline workload | Hash calls | Bytes scanned | Duplicate skips | UI applies | Forced refreshes | Hash CPU ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Idle mock model | 3 | 133440 | 0 | 3 | 0 | 0.35 |
+| 4 Hz status with repeated and changing temperatures | 36 | 1601280 | 29 | 7 | 0 | 2.39 |
+| 30 Hz status with one reconnect | 214 | 9518720 | 190 | 24 | 0 | 12.37 |
+| 4 Hz status, file updates, and scrolling | 42 | 1868160 | 29 | 13 | 8 | 2.67 |
+
+The file workload enabled the normal file fetcher against a loopback mock and
+performed 35 scroll movements per run. The 4 Hz status and stress workloads
+spent about 0.03% and 0.15% of one host core on hashing. Measurements support
+keeping the current whole-model fingerprint on the host. Printer CPU cost
+remains unmeasured.
+
 ## M14.5 touch, theme, network, and printers
 
 - Touch/loop performance: LVGL indev runs in event mode with `scroll_limit` 24
