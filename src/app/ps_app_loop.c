@@ -48,12 +48,12 @@ void ps_app_seed_console(ps_app *app, bool live, int64_t now) {
         return;
     }
     if (ps_http_async_active(&app->console_job)) {
-        if (!ps_http_async_step(&app->console_job, &app->console_resp)) {
+        if (!ps_http_async_step(&app->console_job, &app->startup_resp)) {
             return;
         }
-        if (ps_http_async_error(&app->console_job) == PS_OK && app->console_resp.body_length > 0) {
-            ps_session_seed_gcode_store(&app->session, app->console_resp.body,
-                                        app->console_resp.body_length);
+        if (ps_http_async_error(&app->console_job) == PS_OK && app->startup_resp.body_length > 0) {
+            ps_session_seed_gcode_store(&app->session, app->startup_resp.body,
+                                        app->startup_resp.body_length);
             app->console_seeded = true;
         } else {
             app->console_retry_ms = now + PS_CONSOLE_STORE_RETRY_MS;
@@ -93,13 +93,13 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
         return;
     }
     if (ps_http_async_active(&app->kinematics_job)) {
-        if (!ps_http_async_step(&app->kinematics_job, &app->kinematics_resp)) {
+        if (!ps_http_async_step(&app->kinematics_job, &app->startup_resp)) {
             return;
         }
         if (ps_http_async_error(&app->kinematics_job) == PS_OK &&
-            app->kinematics_resp.body_length > 0) {
-            ps_session_set_kinematics(&app->session, app->kinematics_resp.body,
-                                      app->kinematics_resp.body_length);
+            app->startup_resp.body_length > 0) {
+            ps_session_set_kinematics(&app->session, app->startup_resp.body,
+                                      app->startup_resp.body_length);
         }
         ps_http_async_abort(&app->kinematics_job);
         if (app->session.kinematics[0] != '\0') {
@@ -151,13 +151,13 @@ bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now) {
         return false;
     }
     if (ps_http_async_active(&app->calibration_job)) {
-        if (!ps_http_async_step(&app->calibration_job, &app->calibration_resp)) {
+        if (!ps_http_async_step(&app->calibration_job, &app->startup_resp)) {
             return false;
         }
         if (ps_http_async_error(&app->calibration_job) == PS_OK &&
-            app->calibration_resp.body_length > 0) {
-            ps_session_apply_calibration_cfg(&app->session, app->calibration_resp.body,
-                                             app->calibration_resp.body_length);
+            app->startup_resp.body_length > 0) {
+            ps_session_apply_calibration_cfg(&app->session, app->startup_resp.body,
+                                             app->startup_resp.body_length);
             updated = true;
         }
         ps_http_async_abort(&app->calibration_job);

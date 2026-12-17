@@ -128,12 +128,45 @@ filesystem, or network knowledge.
   `--url`, `--fb`, `--touch`, `--rotation`, `--read-only`, and
   `--headless-bench <s> [--size WxH]`. Bench mode runs the same loop against an
   in-memory framebuffer and offline mock data.
-- The poll loop also drives one non-blocking `ps_http_async` request at a time:
-  the gcode file list is refreshed while the session is LIVE, then thumbnails
+- The file fetcher uses one non-blocking `ps_http_async` request at a time.
+  The gcode file list is refreshed while the session is LIVE, then thumbnails
   are fetched into the bounded `ps_thumb_cache` keyed by relative path. Fetches
   run only while the WebSocket session is live and are disabled in bench mode.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
+
+## Startup HTTP buffers
+
+Console history, kinematics, and calibration can all fetch concurrently. Each
+job retains its socket, receive buffer, and parsed headers between poll turns.
+The app shares one decoded response buffer because the poll owner finishes
+and consumes each response before advancing another job. This avoids
+serializing overlapping requests, including after reconnect.
+
+On ARMv7, all five tiers previously reserved three 74,380-byte job/response
+pairs. Each pair held a 41,528-byte job and a 32,852-byte response. Reuse
+reduces `sizeof(ps_app)` by 65,136 to 65,296 bytes across the five tiers.
+The instrumented x86-64 Balanced build's BSS fell
+from 1,609,472 to 1,544,352 bytes.
+
+Offline WSL2 tests used split headers and bodies, a chunked console response,
+and a disconnect while all three requests were pending. All three jobs
+overlapped and the next connection produced its own console, kinematics,
+and calibration data. The table gives median milliseconds from LIVE to all
+three results over six runs per build and case. This includes three
+alternating baseline and reuse trials.
+
+| Loopback case | Before ms | Reuse ms | Resident pages before / reuse |
+| --- | ---: | ---: | ---: |
+| Small responses, cold connect | 266.5 | 268 | 28 / 20 KiB |
+| Small responses, reconnect | 263.5 | 269 | 28 / 20 KiB |
+| About 24 KiB per response, cold connect | 277.5 | 276 | 172 / 116 KiB |
+| About 24 KiB per response, reconnect | 264.5 | 265 | 172 / 116 KiB |
+
+Timing shifts were smaller than host run-to-run variation. Resident pages
+were measured with `mincore` over the startup buffer region, including
+boundary pages. The figures describe that region. Printer RSS and startup
+latency remain unmeasured.
 
 ## UI model fingerprint cost
 

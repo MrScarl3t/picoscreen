@@ -1422,17 +1422,15 @@ static void app_reset_runtime(ps_app *app) {
     app->console_seeded = false;
     app->console_retry_ms = 0;
     ps_http_async_reset(&app->console_job);
-    ps_http_response_reset(&app->console_resp);
     app->kinematics_seeded = false;
     app->kinematics_retry_ms = 0;
     app->kinematics_path = 0;
     ps_http_async_reset(&app->kinematics_job);
-    ps_http_response_reset(&app->kinematics_resp);
     app->calibration_seeded = false;
     app->calibration_retry_ms = 0;
     app->calibration_path = 0;
     ps_http_async_reset(&app->calibration_job);
-    ps_http_response_reset(&app->calibration_resp);
+    ps_http_response_reset(&app->startup_resp);
     app->touch_head = 0;
     app->touch_tail = 0;
     app->touch_count = 0;

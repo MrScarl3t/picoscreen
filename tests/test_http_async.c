@@ -178,6 +178,39 @@ static void test_chunked_incremental(void) {
     PS_CHECK(strcmp(response.body, "Wikipedia") == 0);
 }
 
+static void test_shared_response(void) {
+    static const char headers[] = "HTTP/1.1 206 Partial Content\r\nContent-Type: text/plain\r\n"
+                                  "Content-Length: 4\r\n\r\nab";
+    static const char second[] = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                                 "Content-Length: 2\r\n\r\n{}";
+    ps_http_async first;
+    ps_http_response response;
+    int pair[2];
+
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair) != 0) {
+        PS_CHECK(false);
+        return;
+    }
+    ps_http_async_reset(&first);
+    first.fd = pair[0];
+    first.state = PS_HTTP_ASYNC_RECEIVING;
+    first.deadline_ms = ps_now_ms() + 2000;
+    PS_CHECK(write(pair[1], headers, sizeof(headers) - 1) == (ssize_t)(sizeof(headers) - 1));
+    PS_CHECK(!ps_http_async_step(&first, &response));
+    PS_CHECK(first.header_ready);
+
+    PS_CHECK(execute_http(second, sizeof(second) - 1, 0, 0, NULL, &response) == PS_OK);
+    PS_CHECK(response.status == 200 && strcmp(response.body, "{}") == 0);
+    PS_CHECK(write(pair[1], "cd", 2) == 2);
+    PS_CHECK(ps_http_async_step(&first, &response));
+    PS_CHECK(ps_http_async_error(&first) == PS_OK);
+    PS_CHECK(response.status == 206 && response.has_content_length && response.content_length == 4);
+    PS_CHECK(strcmp(response.content_type, "text/plain") == 0);
+    PS_CHECK(response.body_length == 4 && strcmp(response.body, "abcd") == 0);
+    ps_http_async_abort(&first);
+    close(pair[1]);
+}
+
 static void test_begin_validation(void) {
     ps_url url;
     ps_http_async job;
@@ -368,6 +401,7 @@ static void test_header_safety(void) {
     used += 300;
     used += snprintf(long_line + used, sizeof(long_line) - (size_t)used,
                      "\r\nContent-Length: 0\r\n\r\n");
+    PS_CHECK(execute_http("HTTP/1.1 200", 12, 0, 0, NULL, &response) == PS_ERR_PROTOCOL);
     PS_CHECK(execute_http(BAD_STATUS, strlen(BAD_STATUS), 0, 0, NULL, &response) ==
              PS_ERR_PROTOCOL);
     PS_CHECK(execute_http(BAD_LENGTH, strlen(BAD_LENGTH), 0, 0, NULL, &response) ==
@@ -380,6 +414,7 @@ int main(void) {
     test_begin_step_ok();
     test_reset_and_reuse();
     test_chunked_incremental();
+    test_shared_response();
     test_begin_validation();
     test_abort_closes_job();
     test_deadline_timeout();

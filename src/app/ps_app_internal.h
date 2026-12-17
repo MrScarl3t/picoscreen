@@ -92,17 +92,15 @@ typedef struct ps_app {
     bool console_seeded;
     int64_t console_retry_ms;
     ps_http_async console_job;
-    ps_http_response console_resp;
     bool kinematics_seeded;
     int64_t kinematics_retry_ms;
     uint8_t kinematics_path;
     ps_http_async kinematics_job;
-    ps_http_response kinematics_resp;
     bool calibration_seeded;
     int64_t calibration_retry_ms;
     uint8_t calibration_path;
     ps_http_async calibration_job;
-    ps_http_response calibration_resp;
+    ps_http_response startup_resp;
     uint8_t touch_head;
     uint8_t touch_tail;
     uint8_t touch_count;

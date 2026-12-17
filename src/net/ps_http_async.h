@@ -39,6 +39,8 @@ typedef struct ps_http_async {
     size_t header_length;
     bool header_ready;
     bool chunked;
+    /* Parsed response metadata stays with the job between receive steps. */
+    unsigned char response_header[offsetof(ps_http_response, body)];
 } ps_http_async;
 
 /* Clears job metadata and buffers lengths without wiping request/raw. */
@@ -55,7 +57,8 @@ short ps_http_async_events(const ps_http_async *job);
 /* Absolute deadline enforced by step(). */
 int64_t ps_http_async_deadline(const ps_http_async *job);
 bool ps_http_async_active(const ps_http_async *job);
-/* Advances after poll readiness; true once finished (check ps_http_async_error). */
+/* Advances after poll readiness; true once finished (check ps_http_async_error).
+ * Serial calls can share a response buffer. Consume each result before the next call. */
 bool ps_http_async_step(ps_http_async *job, ps_http_response *response);
 ps_err_t ps_http_async_error(const ps_http_async *job);
 /* Closes the descriptor and returns the state to IDLE. */

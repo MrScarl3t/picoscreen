@@ -71,6 +71,8 @@ static bool finish(ps_http_async *job, ps_err_t error) {
     return true;
 }
 static bool receive_ready(ps_http_async *job, ps_http_response *response) {
+    if (job->header_ready)
+        memcpy(response, job->response_header, sizeof(job->response_header));
     for (;;) {
         ssize_t received;
         ps_err_t parsed;
@@ -81,7 +83,8 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
                                    : recv(job->fd, job->raw + job->raw_length,
                                           sizeof(job->raw) - job->raw_length, 0);
         if (received == 0)
-            return finish(job, finish_body(job, response, true));
+            return finish(job,
+                          job->header_ready ? finish_body(job, response, true) : PS_ERR_PROTOCOL);
         if (received < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
                 return false;
@@ -96,6 +99,7 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
             parsed = ps_http_parse_headers(job->raw, job->header_length, response, &job->chunked);
             if (parsed != PS_OK)
                 return finish(job, parsed);
+            memcpy(job->response_header, response, sizeof(job->response_header));
             job->header_ready = true;
             if (response->status == 401 || response->status == 403)
                 return finish(job, PS_ERR_AUTH);
