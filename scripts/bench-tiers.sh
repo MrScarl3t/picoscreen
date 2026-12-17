@@ -11,6 +11,13 @@ TIERS=(ultra-eco eco balanced pro full)
 TOOLCHAIN="$ROOT/cmake/toolchains/x86_64-musl.cmake"
 
 median() {
+    local sample
+    for sample in "$@"; do
+        if [[ "$sample" == NA ]]; then
+            echo NA
+            return
+        fi
+    done
     printf '%s\n' "$@" | sort -n | sed -n "$((( $# + 1 ) / 2))p"
 }
 
@@ -18,6 +25,7 @@ field() {
     printf '%s\n' "$1" | tr ' ' '\n' | sed -n "s/^$2=//p"
 }
 
+[[ "$RUNS" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid run count: $RUNS" >&2; exit 1; }
 status=0
 printf 'tier rss_kib hwm_kib pss_kib private_dirty_kib cpu_pct_x10 frames budget_kib result\n'
 for tier in "${TIERS[@]}"; do
@@ -35,12 +43,26 @@ for tier in "${TIERS[@]}"; do
     frames=()
     for _ in $(seq 1 "$RUNS"); do
         line=$("$dir/picoscreen" --headless-bench "$RUN_SECONDS" --size "$SIZE" | grep '^bench ')
-        rss+=("$(field "$line" rss_kib)")
-        hwm+=("$(field "$line" hwm_kib)")
-        pss+=("$(field "$line" pss_kib)")
-        dirty+=("$(field "$line" private_dirty_kib)")
-        cpu+=("$(field "$line" cpu_pct_x10)")
-        frames+=("$(field "$line" frames)")
+        for metric in rss_kib hwm_kib pss_kib private_dirty_kib cpu_pct_x10 frames; do
+            sample=$(field "$line" "$metric")
+            case "$metric:$sample" in
+                hwm_kib:NA|pss_kib:NA|private_dirty_kib:NA) ;;
+                *)
+                    if [[ ! "$sample" =~ ^(0|[1-9][0-9]{0,17})$ ||
+                          ( "$metric" == rss_kib && "$sample" == 0 ) ]]; then
+                        echo "$tier: invalid $metric sample '$sample'" >&2
+                        exit 1
+                    fi ;;
+            esac
+            case "$metric" in
+                rss_kib) rss+=("$sample") ;;
+                hwm_kib) hwm+=("$sample") ;;
+                pss_kib) pss+=("$sample") ;;
+                private_dirty_kib) dirty+=("$sample") ;;
+                cpu_pct_x10) cpu+=("$sample") ;;
+                frames) frames+=("$sample") ;;
+            esac
+        done
     done
     case "$tier" in
     ultra-eco) budget=3584 ;;

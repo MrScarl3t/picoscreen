@@ -15,32 +15,26 @@
 
 #include "core/ps_budget.h"
 
-static uint64_t read_kib(const char *path, const char *key) {
-    char text[4096];
-    const char *line;
-    size_t got;
+/* Keep unavailable procfs metrics distinct from measured zero in the bench record. */
+static void read_kib(const char *path, const char *key, char value[32]) {
+    char line[256];
     FILE *file = fopen(path, "r");
+    size_t key_length = strlen(key);
+    strcpy(value, "NA");
     if (file == NULL) {
-        return 0;
+        return;
     }
-    got = fread(text, 1, sizeof(text) - 1, file);
-    fclose(file);
-    text[got] = '\0';
-    line = text;
-    while (line != NULL && *line != '\0') {
-        size_t key_length = strlen(key);
+    while (fgets(line, sizeof(line), file) != NULL) {
         if (strncmp(line, key, key_length) == 0) {
-            const char *value = strchr(line, ':');
-            if (value != NULL) {
-                return strtoull(value + 1, NULL, 10);
+            char digits[21], unit[3], extra;
+            if (sscanf(line + key_length, " %20[0-9] %2s %c", digits, unit, &extra) == 2 &&
+                strcmp(unit, "kB") == 0) {
+                strcpy(value, digits);
             }
-        }
-        line = strchr(line, '\n');
-        if (line != NULL) {
-            line++;
+            break;
         }
     }
-    return 0;
+    fclose(file);
 }
 
 void ps_app_bench_report(int32_t seconds, int32_t width, int32_t height, uint64_t flushes,
@@ -48,19 +42,27 @@ void ps_app_bench_report(int32_t seconds, int32_t width, int32_t height, uint64_
     const ps_tier_budget *tier = ps_tier_current();
     struct rusage usage;
     uint64_t cpu_ms = 0;
-    uint64_t rss = read_kib("/proc/self/status", "VmRSS:");
-    uint64_t hwm = read_kib("/proc/self/status", "VmHWM:");
-    uint64_t pss = read_kib("/proc/self/smaps_rollup", "Pss:");
-    uint64_t dirty = read_kib("/proc/self/smaps_rollup", "Private_Dirty:");
-    uint64_t anon = read_kib("/proc/self/smaps_rollup", "Anonymous:");
+    char rss[32];
+    read_kib("/proc/self/status", "VmRSS:", rss);
+    char hwm[32];
+    read_kib("/proc/self/status", "VmHWM:", hwm);
+    char pss[32];
+    read_kib("/proc/self/smaps_rollup", "Pss:", pss);
+    char dirty[32];
+    read_kib("/proc/self/smaps_rollup", "Private_Dirty:", dirty);
+    char anon[32];
+    read_kib("/proc/self/smaps_rollup", "Anonymous:", anon);
     if (getrusage(RUSAGE_SELF, &usage) == 0) {
         cpu_ms = (uint64_t)usage.ru_utime.tv_sec * 1000u +
                  (uint64_t)usage.ru_utime.tv_usec / 1000u +
                  (uint64_t)usage.ru_stime.tv_sec * 1000u + (uint64_t)usage.ru_stime.tv_usec / 1000u;
     }
-    printf("bench tier=%s size=%dx%d seconds=%d frames=%" PRIu64 " rss_kib=%" PRIu64
-           " hwm_kib=%" PRIu64 " pss_kib=%" PRIu64 " private_dirty_kib=%" PRIu64
-           " anon_kib=%" PRIu64 " cpu_ms=%" PRIu64 " cpu_pct_x10=%" PRIu64 "\n",
+    printf("bench tier=%s size=%dx%d seconds=%d frames=%" PRIu64 " rss_kib=%s"
+           " hwm_kib=%s"
+           " pss_kib=%s"
+           " private_dirty_kib=%s"
+           " anon_kib=%s"
+           " cpu_ms=%" PRIu64 " cpu_pct_x10=%" PRIu64 "\n",
            tier != NULL ? tier->name : "unknown", width, height, seconds, flushes, rss, hwm, pss,
            dirty, anon, cpu_ms, elapsed_ms > 0 ? cpu_ms * 1000u / (uint64_t)elapsed_ms : 0);
     fflush(stdout);
