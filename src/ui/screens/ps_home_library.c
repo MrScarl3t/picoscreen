@@ -12,12 +12,14 @@
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
+#include "m3e/m3e_overlay.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_print_titles.h"
 #include "ui/screens_ids.h"
 
 static const ps_ui_file *job_file(const ps_ui_model *m) {
@@ -47,6 +49,18 @@ static bool reprint_available(const ps_ui_model *m) {
     return ps_ui_history_available(m) && m->history_count > 0 && m->history[0].name[0] != '\0';
 }
 
+static const lv_font_t *pick_font(const lv_font_t *compact, const lv_font_t *regular) {
+    return m3e_tokens_compact() ? compact : regular;
+}
+
+static bool smart_name(const ps_ui_model *m, char *out, size_t cap) {
+    ps_print_smart_title(job_name(m), out, cap);
+    if (out[0] != '\0')
+        return true;
+    snprintf(out, cap, "No file selected");
+    return false;
+}
+
 /* One muted line: job time/weight/material or the queue-up-next hint. */
 static void meta_text(char *out, size_t cap, const ps_ui_model *m) {
     const ps_ui_file *file = job_file(m);
@@ -72,50 +86,51 @@ static void meta_text(char *out, size_t cap, const ps_ui_model *m) {
         snprintf(out, cap, "%uh %02um " LV_SYMBOL_BULLET " %s", minutes / 60u, minutes % 60u, mat);
 }
 
-static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
-    const char *name = job_name(m);
-    char meta[80];
-    lv_obj_t *label = ps_ui_label(parent, name[0] ? name : "No file selected", M3E_TEXT_LABEL,
-                                  name[0] ? M3E_ROLE_ON_SURFACE : M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *sub;
+static lv_obj_t *line_label(lv_obj_t *parent, const char *text, m3e_role_t role,
+                            const lv_font_t *font) {
+    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_LABEL, role);
     lv_obj_set_width(label, LV_PCT(100));
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, font);
     ps_ui_fit(label);
     ps_ui_text_center(label);
-    meta_text(meta, sizeof(meta), m);
-    sub = ps_ui_label(parent, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(sub, LV_PCT(100));
-    ps_ui_text_font(sub, &lv_font_montserrat_10);
-    ps_ui_fit(sub);
-    ps_ui_text_center(sub);
+    return label;
 }
 
-/* Transparent frameless preview: real thumbnail, or an isometric cube fallback.
- * Grown containers fill the upper card area and center the largest square. */
-static lv_obj_t *preview_add(lv_obj_t *parent, const ps_ui_model *m, int32_t size, bool grow) {
-    const char *key = thumb_key(m);
-    lv_obj_t *box = ps_ui_col(parent);
-    if (grow) {
-        lv_obj_set_width(box, LV_PCT(100));
-        lv_obj_set_height(box, 0);
-        lv_obj_set_flex_grow(box, 1);
-    } else {
-        lv_obj_set_size(box, size, size);
+static void passthrough(lv_obj_t *parent) {
+    uint32_t count = lv_obj_get_child_count(parent);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_obj_t *child = lv_obj_get_child(parent, (int32_t)i);
+        lv_obj_set_clickable(child, false);
+        lv_obj_set_event_bubble(child, true);
+        passthrough(child);
     }
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_transparent(box);
-    if (key[0] != '\0')
-        (void)ps_ui_thumb(box, key, size);
-    else
-        (void)ps_ui_cube(box, size);
-    return box;
 }
 
-/* 532x300/480x320 cards leave ~82 px above text; larger cards leave ~144 px. */
-static int32_t preview_size(const ps_ui_ctx *ctx) {
-    bool compact =
-        ps_breakpoint_compact(ctx->bp) || lv_display_get_vertical_resolution(NULL) <= 360;
-    return m3e_scale_px(compact ? 80 : 140);
+static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
+    char title[64];
+    char meta[80];
+    bool has_name = smart_name(m, title, sizeof(title));
+    (void)line_label(parent, title, has_name ? M3E_ROLE_ON_SURFACE : M3E_ROLE_ON_SURFACE_VARIANT,
+                     pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
+    meta_text(meta, sizeof(meta), m);
+    (void)line_label(parent, meta, M3E_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+}
+
+static void caption_pill(lv_obj_t *parent, const ps_ui_model *m) {
+    char title[64];
+    char meta[80];
+    lv_obj_t *pill = m3e_overlay_pill_create(parent);
+    if (!pill)
+        return;
+    smart_name(m, title, sizeof(title));
+    meta_text(meta, sizeof(meta), m);
+    lv_obj_set_floating(pill, true);
+    lv_obj_set_width(pill, LV_PCT(92));
+    lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -m3e_scale_px(1));
+    (void)line_label(pill, title, M3E_ROLE_ON_SURFACE,
+                     pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
+    (void)line_label(pill, meta, M3E_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+    passthrough(pill);
 }
 
 static void files_pressed(lv_event_t *e) {
@@ -144,8 +159,9 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *text, m3e_button_va
     lv_obj_set_width(btn, 0);
     lv_obj_set_flex_grow(btn, 1);
     ps_ui_pad(btn, m3e_scale_px(1), 0, m3e_scale_px(2));
-    ps_ui_text_font(btn, &lv_font_montserrat_10);
-    ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(btn, pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
+    ps_ui_text_font(lv_obj_get_child(btn, 0),
+                    pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
     ps_ui_button_fit(btn);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     return btn;
@@ -173,10 +189,11 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
     ps_ui_pad(card.card, m3e_scale_px(3), m3e_scale_px(1), 0);
+    ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)preview_add(card.body, ctx->model, preview_size(ctx), true);
-    name_meta(card.body, ctx->model);
+    (void)ps_ui_thumb_box(card.body, thumb_key(ctx->model), 0, 0);
+    caption_pill(card.body, ctx->model);
     action_row(card.footer, ctx->model);
     return card.card;
 }
@@ -190,7 +207,7 @@ lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(card.body, 0, 0, m3e_scale_px(4));
-    (void)preview_add(card.body, ctx->model, m3e_scale_px(44), false);
+    (void)ps_ui_thumb_box(card.body, thumb_key(ctx->model), m3e_scale_px(44), m3e_scale_px(44));
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);

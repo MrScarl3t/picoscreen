@@ -3989,8 +3989,10 @@ static void check_m21_print_gating_density(int32_t w, int32_t h) {
     PS_CHECK(geo.tile_h == (212 - geo.gap) / 2);
     PS_CHECK(geo.tile_w * 3 + geo.gap * 2 <= 438);
     PS_CHECK(geo.tile_h * 2 + geo.gap <= 212);
-    PS_CHECK(geo.thumb_size * 100 >= geo.tile_h * 50);
-    PS_CHECK(geo.thumb_size * 100 <= geo.tile_h * 65);
+    PS_CHECK(geo.thumb_w * 100 >= geo.tile_w * 92);
+    PS_CHECK(geo.thumb_w * 100 <= geo.tile_w * 96);
+    PS_CHECK(geo.thumb_h * 100 >= geo.tile_h * 92);
+    PS_CHECK(geo.thumb_h * 100 <= geo.tile_h * 96);
 
     /* Restore default auto layout and clean Print state for following checks. */
     ps_print_set_query("");
@@ -4626,6 +4628,37 @@ static void check_home_alerts_tile_800x480(void) {
     lv_obj_clean(lv_layer_top());
 }
 
+static void check_m22_home_typography(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *content;
+    lv_obj_t *title;
+    lv_obj_t *cooldown;
+    lv_point_t text_size = {0};
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    model.show_graph = true;
+    snprintf(model.snap.filename, sizeof(model.snap.filename),
+             "base+miffy+box_PLA_0.16mm_2h35m.gcode");
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    title = find_label_text(content, "base miffy box", false);
+    PS_CHECK(title != NULL);
+    PS_CHECK(find_label_text(content, "base+miffy+box_PLA_0.16mm_2h35m.gcode", false) == NULL);
+    cooldown = find_label_text(content, "COOLDOWN", false);
+    PS_CHECK(cooldown != NULL);
+    if (cooldown) {
+        const lv_font_t *font = lv_obj_get_style_text_font(cooldown, LV_PART_MAIN);
+        lv_text_get_size(&text_size, "COOLDOWN", font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+        PS_CHECK(lv_obj_get_content_width(cooldown) >= text_size.x);
+    }
+    (void)w;
+    (void)h;
+    lv_obj_clean(lv_layer_top());
+}
+
 static void check_screen_size_controls_800x480(void) {
     static const char *const labels[] = {"Screen Size", "Auto", "3.5\"", "4.3\"", "5.0\"", "7.0\""};
     static const char *const policy_text = "[policy]\nlock_settings = display.screen_diagonal_in\n";
@@ -4744,6 +4777,7 @@ int main(void) {
             fprintf(stderr, "MEM start %u/%u max=%u frag=%u\n",
                     (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.total_size,
                     (unsigned)mon.max_used, (unsigned)mon.frag_pct);
+            check_m22_home_typography(sizes[i].w, sizes[i].h);
             check_wizard_render(sizes[i].w, sizes[i].h);
             check_print_header_sort_layout(sizes[i].w, sizes[i].h);
             lv_mem_monitor(&mon);

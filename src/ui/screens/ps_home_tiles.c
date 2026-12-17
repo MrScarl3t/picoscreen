@@ -97,6 +97,8 @@ static lv_obj_t *muted_label(lv_obj_t *parent, const char *text, const lv_font_t
 static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     ps_tile t = {0};
     const ps_ui_model *m = ctx->model;
+    bool compact = m3e_tokens_compact();
+    int32_t badge = compact ? m3e_scale_px(24) : m3e_scale_px(28);
     bool motors = motors_tile(m, id);
     const char *caption = motors ? "MOTORS" : s_captions[id];
     const char *glyph = motors ? LV_SYMBOL_POWER : s_glyphs[id];
@@ -105,30 +107,27 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(t.card.card, 1);
     lv_obj_set_height(t.card.card, LV_PCT(100));
     ps_ui_card_fill(&t.card);
-    ps_ui_pad(t.card.card, m3e_scale_px(2), m3e_scale_px(1), 0);
+    ps_ui_pad(t.card.card, compact ? 0 : m3e_scale_px(2), m3e_scale_px(2), 0);
     lv_obj_set_clickable(t.card.card, true);
     lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(t.card.body, 0, m3e_scale_px(1), 0);
-
+    ps_ui_pad(t.card.body, 0, m3e_scale_px(2), 0);
     if (id == PS_TILE_COLORS) {
         uint32_t rgb =
             m->color_count > 0
                 ? parse_rgb(m->colors[m->active_color < m->color_count ? m->active_color : 0])
                 : 0;
-        (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, m3e_scale_px(26))
-                   : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, m3e_scale_px(26)));
+        (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, badge)
+                   : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, badge));
     } else
-        m3e_icon_badge_glyph(t.card.body, glyph, m3e_scale_px(26));
-
+        m3e_icon_badge_glyph(t.card.body, glyph, badge);
     t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);
     t.value = ps_ui_label(t.card.body, "-", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(t.value, LV_PCT(100));
-    ps_ui_text_font(t.value, &lv_font_montserrat_12);
+    ps_ui_text_font(t.value, compact ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
     ps_ui_single_line(t.value);
     ps_ui_text_center(t.value);
     t.sub = muted_label(t.card.body, "", &lv_font_montserrat_10);
-
     bind_clickable_tree(t.card.card);
     return t;
 }
@@ -291,7 +290,7 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *line = ps_ui_row(grid);
         lv_obj_set_width(line, LV_PCT(100));
         lv_obj_set_flex_grow(line, 1);
-        ps_ui_pad(line, 0, 0, m3e_scale_px(4));
+        ps_ui_pad(line, 0, 0, m3e_tokens_compact() ? m3e_scale_px(2) : m3e_scale_px(3));
         for (uint8_t c = 0; c < cols && index < PS_TILE_COUNT; c++, index++) {
             ps_tile t = tile_create(line, (int)index, ctx);
             tile_fill(t, (int)index, ctx);

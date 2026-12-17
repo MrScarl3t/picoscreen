@@ -45,26 +45,13 @@ ps_print_grid ps_print_grid_resolve(int32_t width, int32_t height, uint8_t file_
     }
 }
 
-static int32_t line_height_for(bool compact, bool four, bool meta) {
-    const lv_font_t *font;
-    if (meta)
-        font = &lv_font_montserrat_10;
-    else
-        font = (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12;
-    font = m3e_font_resolve(font);
-    return font ? lv_font_get_line_height(font) : (compact ? 11 : 15);
-}
-
 static ps_print_geometry grid_geometry(int32_t viewport_w, int32_t viewport_h, int32_t cols,
                                        int32_t rows, bool compact) {
     ps_print_geometry geo;
     int32_t gap = m3e_space(1);
-    int32_t pad = m3e_space(1);
-    bool four = cols >= 4;
+    int32_t pad = compact ? m3e_scale_px(2) : m3e_space(1);
     int32_t inner_w;
-    int32_t avail_h;
-    int32_t target;
-    int32_t min_thumb;
+    int32_t inner_h;
     geo.gap = gap;
     geo.pad = pad;
     geo.tile_w = (viewport_w - gap * (cols - 1)) / cols;
@@ -73,31 +60,17 @@ static ps_print_geometry grid_geometry(int32_t viewport_w, int32_t viewport_h, i
         geo.tile_w = 1;
     if (geo.tile_h < 1)
         geo.tile_h = 1;
-    geo.footer_h =
-        line_height_for(compact, four, false) + (four ? 0 : line_height_for(compact, four, true));
+    geo.footer_h = 0;
+    /* Full-bleed media tile: card padding plus the 1 px hairline border on both sides. */
     inner_w = geo.tile_w - pad * 2 - 2;
     if (inner_w < 1)
         inner_w = 1;
-    avail_h = geo.tile_h - pad * 2 - 2 - geo.footer_h;
-    if (avail_h < 1)
-        avail_h = 1;
-    target = (geo.tile_h * 58 + 50) / 100;
-    if (target > avail_h)
-        target = avail_h;
-    if (target > inner_w)
-        target = inner_w;
-    min_thumb = m3e_space(6);
-    if (min_thumb > inner_w)
-        min_thumb = inner_w;
-    if (min_thumb > avail_h)
-        min_thumb = avail_h;
-    if (target < min_thumb)
-        target = min_thumb;
-    if (target < 1)
-        target = 1;
-    geo.thumb_size = target;
+    inner_h = geo.tile_h - pad * 2 - 2;
+    if (inner_h < 1)
+        inner_h = 1;
     geo.thumb_w = inner_w;
-    geo.thumb_h = target;
+    geo.thumb_h = inner_h;
+    geo.thumb_size = inner_w < inner_h ? inner_w : inner_h;
     return geo;
 }
 

@@ -12,7 +12,7 @@
 static const lv_font_t *glyph_font(int32_t size) {
     if (size >= 34)
         return &lv_font_montserrat_16;
-    if (size >= 26)
+    if (size >= 24)
         return &lv_font_montserrat_14;
     return &lv_font_montserrat_12;
 }

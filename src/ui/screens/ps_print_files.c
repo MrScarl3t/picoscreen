@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "m3e/m3e_overlay.h"
 #include "m3e/m3e_tokens.h"
 
 #include "core/ps_files.h"
@@ -114,11 +115,13 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
     char title[PS_FILENAME_MAX];
+    lv_obj_t *scrim;
     ps_card_parts card = ps_print_media_card(parent);
     lv_obj_set_size(card.card, geom->tile_w, geom->tile_h);
     ps_ui_min_height(card.card, 48);
     ps_ui_pad(card.card, geom->pad, 0, 0);
     lv_obj_set_hidden(card.header, true);
+    lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -126,25 +129,30 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     (void)ps_print_badged_thumb_box(card.body, file->thumbnail, raw_name(file), geom->thumb_w,
                                     geom->thumb_h, geom->thumb_size);
 
-    ps_ui_pad(card.footer, 0, 0, 0);
-    lv_obj_set_flex_align(card.footer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_print_smart_title(raw_name(file), title, sizeof(title));
-    lv_obj_t *name = ps_ui_label(card.footer, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(name, LV_PCT(100));
-    ps_ui_text_font(name, (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
-    ps_ui_fit(name);
-    ps_ui_text_center(name);
-    if (!four) {
-        char meta[96];
-        meta_text(file, meta, sizeof(meta), false);
-        if (meta[0] != '\0') {
-            lv_obj_t *line =
-                ps_ui_label(card.footer, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-            lv_obj_set_width(line, LV_PCT(100));
-            ps_ui_text_font(line, &lv_font_montserrat_10);
-            ps_ui_fit(line);
-            ps_ui_text_center(line);
+    scrim = m3e_overlay_scrim_create(card.body);
+    if (scrim) {
+        lv_obj_set_size(scrim, geom->thumb_w, LV_SIZE_CONTENT);
+        lv_obj_set_floating(scrim, true);
+        lv_obj_align(scrim, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_clickable(scrim, false);
+        lv_obj_set_event_bubble(scrim, true);
+        ps_print_smart_title(raw_name(file), title, sizeof(title));
+        lv_obj_t *name = ps_ui_label(scrim, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+        lv_obj_set_width(name, LV_PCT(100));
+        ps_ui_text_font(name, (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_fit(name);
+        ps_ui_text_center(name);
+        if (!four) {
+            char meta[96];
+            meta_text(file, meta, sizeof(meta), false);
+            if (meta[0] != '\0') {
+                lv_obj_t *line =
+                    ps_ui_label(scrim, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+                lv_obj_set_width(line, LV_PCT(100));
+                ps_ui_text_font(line, &lv_font_montserrat_10);
+                ps_ui_fit(line);
+                ps_ui_text_center(line);
+            }
         }
     }
     lv_obj_add_event_cb(card.card, tile_pressed, LV_EVENT_CLICKED, (void *)file);

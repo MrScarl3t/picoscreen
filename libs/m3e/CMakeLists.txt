@@ -29,7 +29,9 @@ endif()
 add_library(m3e STATIC
   src/m3e_color.c
   src/m3e_palette.c
+  src/m3e_type_scale.c
   src/m3e_tokens.c
+  src/m3e_overlay.c
   src/m3e_motion.c
   src/m3e_button.c
   src/m3e_card.c

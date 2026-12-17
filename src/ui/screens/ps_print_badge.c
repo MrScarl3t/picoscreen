@@ -60,25 +60,25 @@ lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, con
     lv_obj_t *holder;
     lv_obj_t *thumb;
     lv_obj_t *badge;
-    if (!parent || width <= 0 || height <= 0 || thumb_size <= 0)
+    int32_t inset = m3e_scale_px(2);
+    (void)thumb_size;
+    if (!parent || width <= 0 || height <= 0)
         return NULL;
-    if (thumb_size > width)
-        thumb_size = width;
-    if (thumb_size > height)
-        thumb_size = height;
     holder = lv_obj_create(parent);
     if (!holder)
         return NULL;
     lv_obj_set_size(holder, width, height);
     lv_obj_set_scrollable(holder, false);
+    lv_obj_set_clickable(holder, false);
+    lv_obj_set_event_bubble(holder, true);
     ps_ui_transparent(holder);
-    thumb = ps_ui_thumb(holder, thumb_key, thumb_size);
+    thumb = ps_ui_thumb_box(holder, thumb_key, width, height);
     if (thumb)
         lv_obj_align(thumb, LV_ALIGN_CENTER, 0, 0);
     badge = ps_print_type_badge(holder, filename);
     if (badge) {
         lv_obj_set_floating(badge, true);
-        lv_obj_align(badge, LV_ALIGN_TOP_RIGHT, 0, 0);
+        lv_obj_align(badge, LV_ALIGN_TOP_LEFT, inset, inset);
     }
     return holder;
 }

@@ -9,20 +9,8 @@
 
 #include "m3e_color.h"
 #include "m3e_palette.h"
+#include "m3e_type_scale.h"
 
-typedef struct m3e_font_entry {
-    int32_t px;
-    const lv_font_t *font;
-} m3e_font_entry_t;
-
-static const m3e_font_entry_t s_fonts[] = {
-    {10, &lv_font_montserrat_10}, {12, &lv_font_montserrat_12}, {14, &lv_font_montserrat_14},
-    {16, &lv_font_montserrat_16}, {20, &lv_font_montserrat_20}, {24, &lv_font_montserrat_24},
-    {28, &lv_font_montserrat_28}, {30, &lv_font_montserrat_30}, {34, &lv_font_montserrat_34},
-    {36, &lv_font_montserrat_36},
-};
-#define M3E_FONT_ENTRIES ((int32_t)(sizeof(s_fonts) / sizeof(s_fonts[0])))
-static const int32_t s_default_px[M3E_TEXT_COUNT] = {14, 16, 20, 28, 10, 12};
 static const int32_t s_shape_px[M3E_SHAPE_COUNT] = {0, 4, 8, 12, 16, 20, 28, LV_RADIUS_CIRCLE};
 
 static uint32_t s_colors[M3E_ROLE_COUNT];
@@ -65,31 +53,6 @@ int32_t m3e_tokens_scale_pct(void) {
     return s_scale_pct;
 }
 
-static int32_t font_base_px(const lv_font_t *font) {
-    for (int32_t i = 0; font && i < M3E_FONT_ENTRIES; i++)
-        if (s_fonts[i].font == font)
-            return s_fonts[i].px;
-    return 0;
-}
-
-static const lv_font_t *font_nearest(int32_t px) {
-    if (M3E_FONT_ENTRIES <= 0)
-        return NULL;
-    int32_t best = 0;
-    int32_t best_dist = px - s_fonts[0].px;
-    if (best_dist < 0)
-        best_dist = -best_dist;
-    for (int32_t i = 1; i < M3E_FONT_ENTRIES; i++) {
-        int32_t dist = px - s_fonts[i].px;
-        if (dist < 0)
-            dist = -dist;
-        int32_t better = dist < best_dist;
-        best = better ? i : best;
-        best_dist = better ? dist : best_dist;
-    }
-    return s_fonts[best].font;
-}
-
 static void build_palette(void) {
     m3e__palette_build(s_seed, s_mode == M3E_MODE_DARK, s_colors);
 }
@@ -111,13 +74,21 @@ static const lv_font_t *mono_font(void) {
 }
 #endif
 
-const lv_font_t *m3e_font_resolve(const lv_font_t *font) {
-    int32_t base = font_base_px(font);
+static const lv_font_t *family_font(const lv_font_t *font) {
+    if (!font || m3e__font_base_px(font) <= 0)
+        return font;
 #if LV_FONT_UNSCII_16
-    if (s_font_family == M3E_FONT_MONO && base > 0)
+    if (s_font_family == M3E_FONT_MONO)
         return mono_font();
 #endif
-    return base > 0 ? font_nearest(m3e_scale_px(base)) : font;
+    return font;
+}
+
+const lv_font_t *m3e_font_resolve(const lv_font_t *font) {
+    int32_t base = m3e__font_base_px(font);
+    if (base <= 0)
+        return font;
+    return family_font(m3e__font_for_scaled_base(base, s_scale_pct));
 }
 
 static void apply_metrics(void) {
@@ -129,8 +100,8 @@ static void apply_metrics(void) {
         lv_style_set_radius(&s_outline[i], radius);
     }
     for (int32_t i = 0; i < M3E_TEXT_COUNT; i++) {
-        const lv_font_t *base = font_nearest(s_default_px[i]);
-        lv_style_set_text_font(&s_text[i], m3e_font_resolve(base));
+        const lv_font_t *font = m3e__font_for_text_role((m3e_text_role_t)i, s_scale_pct);
+        lv_style_set_text_font(&s_text[i], family_font(font));
     }
     for (int32_t i = 0; i < M3E_SHAPE_COUNT; i++)
         lv_style_set_radius(&s_shape[i], s_shape_px[i] == LV_RADIUS_CIRCLE

@@ -15,6 +15,7 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_nav.h"
+#include "m3e/m3e_overlay.h"
 #include "m3e/m3e_tokens.h"
 #include "m3e/m3e_viz.h"
 #include "ps_test_util.h"
@@ -34,12 +35,27 @@ static void check_mode(m3e_mode_t mode) {
     PS_CHECK(first == m3e_color_hex(M3E_ROLE_PRIMARY));
 }
 
+static bool style_font_is(m3e_text_role_t role, const lv_font_t *expected) {
+    lv_style_value_t v;
+    if (lv_style_get_prop(m3e_text_style(role), LV_STYLE_TEXT_FONT, &v) != LV_STYLE_RES_FOUND)
+        return false;
+    return v.ptr == expected;
+}
+
 static void check_scale(void) {
     PS_CHECK(m3e_tokens_scale_pct() == 100);
     PS_CHECK(m3e_scale_px(10) == 10);
     PS_CHECK(m3e_scale_px(-10) == -10);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_18) == &lv_font_montserrat_18);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_22) == &lv_font_montserrat_22);
     PS_CHECK(m3e_font_resolve(&lv_font_unscii_16) == &lv_font_unscii_16);
+    PS_CHECK(style_font_is(M3E_TEXT_LABEL, &lv_font_montserrat_14));
+    PS_CHECK(style_font_is(M3E_TEXT_BODY, &lv_font_montserrat_16));
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_20));
+    PS_CHECK(style_font_is(M3E_TEXT_HEADLINE, &lv_font_montserrat_28));
+    PS_CHECK(style_font_is(M3E_TEXT_MICRO, &lv_font_montserrat_10));
+    PS_CHECK(style_font_is(M3E_TEXT_CAPTION, &lv_font_montserrat_12));
 
     m3e_tokens_set_scale_pct(120);
     PS_CHECK(m3e_tokens_scale_pct() == 120);
@@ -47,8 +63,20 @@ static void check_scale(void) {
     PS_CHECK(m3e_scale_px(-10) == -12);
     PS_CHECK(m3e_space(1) == 5);
     PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 14);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_14);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_14);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_16);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_14) == &lv_font_montserrat_18);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_16) == &lv_font_montserrat_22);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_20) == &lv_font_montserrat_24);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_24) == &lv_font_montserrat_30);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
+    PS_CHECK(style_font_is(M3E_TEXT_MICRO, &lv_font_montserrat_14));
+    PS_CHECK(style_font_is(M3E_TEXT_CAPTION, &lv_font_montserrat_16));
+    PS_CHECK(style_font_is(M3E_TEXT_LABEL, &lv_font_montserrat_16));
+    PS_CHECK(style_font_is(M3E_TEXT_BODY, &lv_font_montserrat_18));
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_22));
+    PS_CHECK(style_font_is(M3E_TEXT_HEADLINE, &lv_font_montserrat_34));
 
     m3e_tokens_set_scale_pct(10);
     PS_CHECK(m3e_tokens_scale_pct() == 85);
@@ -60,7 +88,9 @@ static void check_scale(void) {
     PS_CHECK(m3e_tokens_scale_pct() == 135);
     PS_CHECK(m3e_scale_px(INT32_MAX) == INT32_MAX);
     PS_CHECK(m3e_scale_px(INT32_MIN) == INT32_MIN);
-    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_36);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
+    PS_CHECK(style_font_is(M3E_TEXT_TITLE, &lv_font_montserrat_22));
 
     m3e_tokens_set_scale_pct(100);
     PS_CHECK(m3e_tokens_scale_pct() == 100);
@@ -68,6 +98,8 @@ static void check_scale(void) {
     PS_CHECK(m3e_space(4) == 16);
     PS_CHECK(m3e_shape_radius(M3E_SHAPE_MD) == 12);
     PS_CHECK(m3e_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
+    PS_CHECK(m3e_font_resolve(&lv_font_montserrat_22) == &lv_font_montserrat_22);
+    PS_CHECK(style_font_is(M3E_TEXT_LABEL, &lv_font_montserrat_14));
 }
 
 static void check_nav_click(void) {
@@ -90,6 +122,32 @@ static void check_nav_click(void) {
     PS_CHECK(button != NULL);
     lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
     PS_CHECK(m3e_nav_selected(nav) == 2);
+    lv_obj_delete(screen);
+    lv_display_delete(display);
+}
+
+static void check_overlay(void) {
+    static uint8_t draw[320 * 10 * 2];
+    lv_display_t *display = lv_display_create(480, 320);
+    PS_CHECK(display != NULL);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_obj_t *screen = lv_obj_create(NULL);
+    PS_CHECK(screen != NULL);
+    PS_CHECK(m3e_overlay_create(NULL, M3E_ROLE_SURFACE_CONTAINER, M3E_SHAPE_MD, LV_OPA_80) == NULL);
+    lv_obj_t *pill = m3e_overlay_pill_create(screen);
+    lv_obj_t *scrim = m3e_overlay_scrim_create(screen);
+    lv_obj_t *custom =
+        m3e_overlay_create(screen, M3E_ROLE_SURFACE_CONTAINER, M3E_SHAPE_LG, LV_OPA_70);
+    PS_CHECK(pill != NULL && scrim != NULL && custom != NULL);
+    PS_CHECK(lv_obj_get_parent(pill) == screen);
+    PS_CHECK(!lv_obj_is_clickable(pill));
+    PS_CHECK(lv_obj_get_style_radius(pill, LV_PART_MAIN) == LV_RADIUS_CIRCLE);
+    PS_CHECK(lv_obj_get_style_radius(scrim, LV_PART_MAIN) == m3e_shape_radius(M3E_SHAPE_MD));
+    PS_CHECK(lv_obj_get_style_radius(custom, LV_PART_MAIN) == m3e_shape_radius(M3E_SHAPE_LG));
+    PS_CHECK(lv_obj_get_style_bg_opa(pill, LV_PART_MAIN) == LV_OPA_80);
+    PS_CHECK(lv_obj_get_style_bg_opa(scrim, LV_PART_MAIN) == LV_OPA_80);
+    PS_CHECK(lv_obj_get_style_bg_opa(custom, LV_PART_MAIN) == LV_OPA_70);
     lv_obj_delete(screen);
     lv_display_delete(display);
 }
@@ -292,6 +350,7 @@ int main(void) {
     m3e_motion_set_speed(100);
     PS_CHECK(m3e_motion_duration(M3E_SPRING_SPATIAL, 200) == 220);
     check_nav_click();
+    check_overlay();
     check_graph_dial();
     check_toast();
     check_hold();
