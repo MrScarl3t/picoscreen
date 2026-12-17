@@ -53,6 +53,23 @@ void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap) {
     lv_obj_set_style_pad_column(obj, col_gap, 0);
 }
 
+void ps_ui_scrollbar_gutter(lv_obj_t *obj) {
+    int32_t gutter;
+    if (!obj)
+        return;
+    gutter = lv_obj_get_style_width(obj, LV_PART_SCROLLBAR);
+    if (lv_obj_get_style_base_dir(obj, LV_PART_SCROLLBAR) == LV_BASE_DIR_RTL)
+        gutter += lv_obj_get_style_pad_left(obj, LV_PART_SCROLLBAR);
+    else
+        gutter += lv_obj_get_style_pad_right(obj, LV_PART_SCROLLBAR);
+    if (gutter > 0) {
+        if (lv_obj_get_style_base_dir(obj, LV_PART_SCROLLBAR) == LV_BASE_DIR_RTL)
+            lv_obj_set_style_pad_left(obj, gutter, LV_PART_MAIN);
+        else
+            lv_obj_set_style_pad_right(obj, gutter, LV_PART_MAIN);
+    }
+}
+
 void ps_ui_min_height(lv_obj_t *obj, int32_t height) {
     if (!obj)
         return;

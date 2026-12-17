@@ -34,6 +34,9 @@ lv_obj_t *ps_ui_col(lv_obj_t *parent);
 void ps_ui_transparent(lv_obj_t *obj);
 void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap);
 
+/* Reserves the active vertical scrollbar's track before child geometry is measured. */
+void ps_ui_scrollbar_gutter(lv_obj_t *obj);
+
 /* Sets a minimum height without fixing the object's final size. */
 void ps_ui_min_height(lv_obj_t *obj, int32_t height);
 

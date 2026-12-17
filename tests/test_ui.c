@@ -3847,13 +3847,27 @@ static lv_obj_t *build_print_files_view(const ps_ui_model *model, int32_t w, int
 static void check_print_header_sort_layout(int32_t w, int32_t h) {
     ps_ui_model model;
     fill_live(&model, false, true);
-    mock_flat_files(&model, 2);
+    mock_flat_files(&model, 9);
     model.active_screen = PS_SCREEN_ID_print;
     ps_print_set_query("");
     ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
     ps_print_folders_sync(&model);
-    lv_obj_t *content = build_print_files_view(&model, w, h, NULL);
+    lv_obj_t *content = build_print_files_view(&model, w, h, "print-files-scrollbar");
     check_print_header_row(content);
+    lv_obj_t *card = find_named_file_card(content, "print 1", model.file_count);
+    PS_CHECK(card != NULL);
+    if (card) {
+        lv_obj_t *grid = lv_obj_get_parent(card);
+        lv_area_t horizontal;
+        lv_area_t vertical;
+        lv_obj_get_scrollbar_area(grid, &horizontal, &vertical);
+        PS_CHECK(vertical.x1 <= vertical.x2);
+        for (uint32_t i = 0; i < lv_obj_get_child_count(grid); i++) {
+            lv_area_t tile;
+            lv_obj_get_coords(lv_obj_get_child(grid, i), &tile);
+            PS_CHECK(tile.x2 < vertical.x1);
+        }
+    }
 }
 
 static void check_m21_print_gating_density(int32_t w, int32_t h) {

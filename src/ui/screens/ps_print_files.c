@@ -237,6 +237,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_set_scroll_dir(content, LV_DIR_VER);
     ps_ui_transparent(content);
     ps_ui_pad(content, 0, gap, gap);
+    ps_ui_scrollbar_gutter(content);
     if (m->file_count == 0) {
         empty_state(content, m);
         return content;
