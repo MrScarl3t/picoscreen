@@ -52,7 +52,10 @@ static uint32_t cached_flags(const ps_printer_caps_cache *caps) {
         return 0;
     }
     if (caps->job_queue) {
-        flags |= PS_CAP_JOB_QUEUE | PS_CAP_HISTORY;
+        flags |= PS_CAP_JOB_QUEUE;
+    }
+    if (caps->history) {
+        flags |= PS_CAP_HISTORY;
     }
     if (caps->spoolman) {
         flags |= PS_CAP_SPOOLMAN;
@@ -82,10 +85,10 @@ static void active_caps(ps_printer_caps_cache *out) {
 static bool caps_equal(const ps_printer_caps_cache *left, const ps_printer_caps_cache *right) {
     return strcmp(left->firmware, right->firmware) == 0 &&
            strcmp(left->kinematics, right->kinematics) == 0 &&
-           left->job_queue == right->job_queue && left->spoolman == right->spoolman &&
-           left->update_manager == right->update_manager && left->chamber == right->chamber &&
-           left->webcam == right->webcam && left->extruder_mpc == right->extruder_mpc &&
-           left->bed_mpc == right->bed_mpc;
+           left->job_queue == right->job_queue && left->history == right->history &&
+           left->spoolman == right->spoolman && left->update_manager == right->update_manager &&
+           left->chamber == right->chamber && left->webcam == right->webcam &&
+           left->extruder_mpc == right->extruder_mpc && left->bed_mpc == right->bed_mpc;
 }
 
 void ps_app_caps_apply_model(struct ps_app *app) {
@@ -114,7 +117,7 @@ void ps_app_caps_seed_session(struct ps_app *app) {
     active_caps(&caps);
     app->session.capabilities.flags = cached_flags(&caps);
     app->session.server.has_job_queue = caps.job_queue;
-    app->session.server.has_history = caps.job_queue;
+    app->session.server.has_history = caps.history;
     app->session.server.has_spoolman = caps.spoolman;
     app->session.server.has_update = caps.update_manager;
     app->session.server.has_camera = caps.webcam;
@@ -148,7 +151,8 @@ void ps_app_caps_persist(struct ps_app *app, bool live) {
         (void)snprintf(next.kinematics, sizeof(next.kinematics), "%s", app->session.kinematics);
     }
     flags = app->session.capabilities.flags;
-    next.job_queue = app->session.server.has_job_queue || (flags & PS_CAP_JOB_QUEUE) != 0;
+    next.job_queue = app->session.server.has_job_queue;
+    next.history = app->session.server.has_history;
     next.spoolman = app->session.server.has_spoolman || (flags & PS_CAP_SPOOLMAN) != 0;
     next.update_manager = app->session.server.has_update || (flags & PS_CAP_UPDATE) != 0;
     next.chamber = (flags & PS_CAP_CHAMBER) != 0;

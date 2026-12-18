@@ -24,6 +24,7 @@ typedef struct ps_printer_caps_cache {
     char firmware[PS_PRINTER_FIRMWARE_MAX];
     char kinematics[PS_PRINTER_KINEMATICS_MAX];
     bool job_queue;
+    bool history;
     bool spoolman;
     bool update_manager;
     bool chamber;

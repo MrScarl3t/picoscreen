@@ -117,6 +117,11 @@ static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32
     ps_ui_transparent(obj);
     lv_obj_set_clickable(obj, false);
     lv_obj_set_event_bubble(obj, true);
+    if (lv_obj_add_event_cb(obj, thumb_image_delete, LV_EVENT_DELETE, image) == NULL) {
+        lv_obj_delete(wrap);
+        thumb_image_dispose(image);
+        return NULL;
+    }
     lv_image_set_src(obj, &image->dsc);
     lv_obj_set_size(obj, LV_PCT(100), LV_PCT(100));
     /* Preserve the gcode aspect ratio: letterbox instead of stretching. */
@@ -124,7 +129,6 @@ static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32
     init_w = width > 0 ? width : lv_obj_get_content_width(wrap);
     init_h = height > 0 ? height : lv_obj_get_content_height(wrap);
     thumb_image_apply_scale(obj, image, init_w, init_h);
-    lv_obj_add_event_cb(obj, thumb_image_delete, LV_EVENT_DELETE, image);
     lv_obj_add_event_cb(obj, thumb_image_size, LV_EVENT_SIZE_CHANGED, image);
     return wrap;
 }

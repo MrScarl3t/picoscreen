@@ -32,6 +32,7 @@ typedef struct {
     lv_timer_t *hold;
     int active;
     int step;
+    int hold_delta;
     int target[3];
 } temp_state;
 

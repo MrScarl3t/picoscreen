@@ -103,8 +103,12 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     st->target[1] = (int)ctx->model->snap.bed.target_c;
     st->target[2] = (int)ctx->model->snap.chamber.target_c;
     st->target[st->active] = initial;
+    if (!lv_obj_add_event_cb(dialog, ps_temp_free, LV_EVENT_DELETE, st)) {
+        lv_free(st);
+        m3e_modal_close(dialog);
+        return;
+    }
     lv_obj_set_user_data(dialog, st);
-    lv_obj_add_event_cb(dialog, ps_temp_free, LV_EVENT_DELETE, st);
     ps_temp_open_dialog = dialog;
     st->tick = lv_timer_create(ps_temp_chip_tick, 500, st);
     m3e_modal_set_title(dialog, ps_temp_heater_name(st->active));

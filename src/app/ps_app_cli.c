@@ -30,23 +30,22 @@ static bool rotation_valid(int32_t rotation) {
     return rotation == 0 || rotation == 90 || rotation == 180 || rotation == 270;
 }
 
-static void load_config(const char *path, ps_settings *settings) {
+void ps_app_cli_read_config(FILE *file, const char *path, ps_settings *settings) {
     ps_settings parsed;
     ps_cfg_error error;
     char *text;
     size_t got;
     ps_err_t result;
-    FILE *file = fopen(path, "rb");
-    if (file == NULL) {
-        return;
-    }
     text = malloc(PS_CFG_MAX_BYTES + 1);
     if (text == NULL) {
-        fclose(file);
         return;
     }
     got = fread(text, 1, PS_CFG_MAX_BYTES + 1, file);
-    fclose(file);
+    if (ferror(file)) {
+        fprintf(stderr, "picoscreen: could not read %s; retaining settings\n", path);
+        free(text);
+        return;
+    }
     if (got > PS_CFG_MAX_BYTES) {
         fprintf(stderr, "picoscreen: %s exceeds %d bytes; using defaults\n", path,
                 PS_CFG_MAX_BYTES);
@@ -63,6 +62,14 @@ static void load_config(const char *path, ps_settings *settings) {
         return;
     }
     *settings = parsed;
+}
+
+static void load_config(const char *path, ps_settings *settings) {
+    FILE *file = fopen(path, "rb");
+    if (file != NULL) {
+        ps_app_cli_read_config(file, path, settings);
+        fclose(file);
+    }
 }
 
 static bool parse_rotation(const char *text, int32_t *rotation) {

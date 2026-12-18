@@ -139,8 +139,13 @@ verification notes](ARCHITECTURE.md#testing).
   in-memory framebuffer and offline mock data.
 - The file fetcher uses one non-blocking `ps_http_async` request at a time.
   The gcode file list is refreshed while the session is LIVE, then thumbnails
-  are fetched into the bounded `ps_thumb_cache` keyed by relative path. Fetches
-  run only while the WebSocket session is live and are disabled in bench mode.
+  are fetched into the bounded `ps_thumb_cache` under unique download keys.
+  File details are retained across refreshes only while path, size, and
+  modification time match. Fetches run only while the WebSocket session is
+  live and are disabled in bench mode. Switching printers aborts and resets
+  background clients before they use the selected printer's URL. The switch
+  clears temperature history and preserves the local USB mount. Pinned
+  thumbnail pixels remain valid until their widgets are deleted.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 

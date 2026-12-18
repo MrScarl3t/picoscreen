@@ -14,6 +14,8 @@
 #include "core/ps_err.h"
 
 void ps_app_cli_usage(const char *program);
+/* Reads a caller-owned config stream. Replaces settings only on success. */
+void ps_app_cli_read_config(FILE *file, const char *path, ps_settings *settings);
 /* Returns PS_OK, PS_ERR_INVALID for bad flags; --help sets options->help. */
 ps_err_t ps_app_cli_parse(int argc, char **argv, ps_app_options *options);
 

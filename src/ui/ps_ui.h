@@ -170,6 +170,8 @@ const ps_ui_ctx *ps_ui_ctx_get(void);
  * Returns the number written (at most max and PS_UI_TEMP_HISTORY_MAX).
  * The ring survives screen rebuilds and is fed from each ps_ui_apply(). */
 size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max);
+/* Drop previous printer samples and recreate plotted series on the next model. */
+void ps_ui_temp_history_reset(void);
 
 /* Screen factories; one per screens.def entry. */
 lv_obj_t *ps_screen_home(lv_obj_t *parent, const ps_ui_ctx *ctx);

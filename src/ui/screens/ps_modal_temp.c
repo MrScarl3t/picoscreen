@@ -125,7 +125,7 @@ static void release_hold(temp_state *st) {
 static void hold_tick(lv_timer_t *timer) {
     temp_state *st = lv_timer_get_user_data(timer);
     if (st)
-        set_target(st, st->target[st->active] + st->step);
+        set_target(st, st->target[st->active] + st->hold_delta);
 }
 
 void ps_temp_step_hold(lv_event_t *e) {
@@ -133,8 +133,9 @@ void ps_temp_step_hold(lv_event_t *e) {
     if (!st)
         return;
     int delta = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
-    set_target(st, st->target[st->active] + delta);
     release_hold(st);
+    st->hold_delta = delta * st->step;
+    set_target(st, st->target[st->active] + st->hold_delta);
     st->hold = lv_timer_create(hold_tick, 85, st);
 }
 

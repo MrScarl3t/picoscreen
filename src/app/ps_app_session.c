@@ -7,12 +7,14 @@
  */
 #include "app/ps_app_internal.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 #include "core/ps_time.h"
 #include "net/ps_http.h"
+#include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 
 bool ps_app_loopback_url(const char *url) {
@@ -56,9 +58,20 @@ ps_err_t ps_app_session_open(ps_app *app) {
 
 ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_err_t result;
-    if (app == NULL || url == NULL || url[0] == '\0') {
+    char selected_url[sizeof(app->options.url)];
+    char usb_mount[sizeof(app->model.usb_mount)];
+    bool usb_present;
+    bool valid_url;
+    if (app == NULL) {
         return PS_ERR_INVALID;
     }
+    valid_url = url != NULL && url[0] != '\0' && strlen(url) < sizeof(selected_url);
+    /* Copy before resetting state: url may point into app. */
+    selected_url[0] = '\0';
+    if (valid_url)
+        memcpy(selected_url, url, strlen(url) + 1);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
         app->session_ready = false;
@@ -66,6 +79,27 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_http_async_abort(&app->console_job);
     ps_http_async_abort(&app->kinematics_job);
     ps_http_async_abort(&app->calibration_job);
+    ps_app_files_close(&app->files);
+    ps_app_usb_close(&app->usb);
+#if PS_TIER_ID >= 3
+    ps_app_spools_close(&app->spools);
+    ps_app_updates_close(&app->updates);
+#endif
+    /* USB mount state is local and is refreshed only when the mount changes. */
+    usb_present = app->model.usb_present;
+    memcpy(usb_mount, app->model.usb_mount, sizeof(usb_mount));
+    /* Discard printer data while preserving the user's display settings. */
+    memset(&app->model, 0, offsetof(ps_ui_model, gcode));
+    app->model.usb_present = usb_present;
+    memcpy(app->model.usb_mount, usb_mount, sizeof(usb_mount));
+    app->model.klippy_state[0] = '\0';
+    app->model.klippy_shutdown = false;
+    app->model.update_pending = 0;
+#if PS_TIER_ID >= 3
+    ps_spools_init(&app->model.spools);
+    ps_updates_init(&app->model.updates);
+    ps_power_devices_init(&app->model.power);
+#endif
     app->console_seeded = false;
     app->console_retry_ms = 0;
     app->kinematics_seeded = false;
@@ -80,7 +114,15 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     app->stale_seen = false;
     app->model.link_state = PS_LINK_DISCONNECTED;
     app->model.link_stale = false;
-    result = session_start(app, url);
+    ps_ui_temp_history_reset();
+    memcpy(app->options.url, selected_url, strlen(selected_url) + 1);
+    result = valid_url ? session_start(app, selected_url) : PS_ERR_INVALID;
+    ps_app_files_init(&app->files, &app->options, result == PS_OK && !app->bench);
+    ps_app_usb_init(&app->usb, &app->options, result == PS_OK && !app->bench);
+#if PS_TIER_ID >= 3
+    ps_app_spools_init(&app->spools, &app->options, result == PS_OK && !app->bench);
+    ps_app_updates_init(&app->updates, &app->options, result == PS_OK && !app->bench);
+#endif
     if (result != PS_OK) {
         ps_ui_intent_set_sink(NULL, NULL);
         ps_ui_intent_set_control(false);

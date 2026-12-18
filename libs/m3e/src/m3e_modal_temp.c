@@ -22,6 +22,7 @@ typedef struct {
     float saved;
     char buf[8];
     int step;
+    int hold_delta;
     lv_obj_t *display;
     lv_obj_t *state;
     lv_obj_t *apply;
@@ -70,7 +71,7 @@ static void release_hold(temp_state_t *st) {
 static void hold_tick(lv_timer_t *timer) {
     temp_state_t *st = lv_timer_get_user_data(timer);
     if (st)
-        set_value(st, (int)st->value + st->step);
+        set_value(st, (int)st->value + st->hold_delta);
 }
 
 static void stepper_pressed(lv_event_t *e) {
@@ -78,8 +79,9 @@ static void stepper_pressed(lv_event_t *e) {
     int delta = (int)(intptr_t)lv_obj_get_user_data(lv_event_get_target(e));
     if (!st)
         return;
-    set_value(st, (int)st->value + delta * st->step);
     release_hold(st);
+    st->hold_delta = delta * st->step;
+    set_value(st, (int)st->value + st->hold_delta);
     st->hold = lv_timer_create(hold_tick, 85, st);
 }
 
@@ -263,7 +265,7 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
         lv_obj_set_user_data(pill, (void *)(intptr_t)STEPS[i]);
         lv_obj_set_ext_click_area(pill, 8);
         lv_obj_add_event_cb(pill, step_cb, LV_EVENT_CLICKED, st);
-        char text[4];
+        char text[8];
         snprintf(text, sizeof(text), "%d°", STEPS[i]);
         lv_obj_t *label = m3e_label_create(pill, text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
         lv_obj_center(label);

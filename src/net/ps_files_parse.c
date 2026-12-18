@@ -169,7 +169,6 @@ ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
     if (list == NULL) {
         return PS_ERR_INVALID;
     }
-    ps_files_clear(list);
     error = ps_json_parse(json, length, arena, sizeof(arena), &document);
     if (error != PS_OK) {
         return error;
@@ -179,6 +178,7 @@ ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
         ps_json_release(&document);
         return PS_ERR_PROTOCOL;
     }
+    ps_files_clear(list);
     for (index = 0; index < yyjson_arr_size(result); index++) {
         yyjson_val *item = yyjson_arr_get(result, index);
         ps_file_entry entry;

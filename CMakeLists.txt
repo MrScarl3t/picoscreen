@@ -403,6 +403,7 @@ if(PS_BUILD_TESTS)
   target_compile_definitions(test_ui PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_ui PRIVATE ps_ui ps_net Threads::Threads m)
+  target_link_options(test_ui PRIVATE "LINKER:--wrap=lv_obj_add_event_cb")
   add_test(NAME ui COMMAND test_ui)
 
   add_executable(test_ui_soak
@@ -420,6 +421,18 @@ if(PS_BUILD_TESTS)
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_platform PRIVATE ps_app Threads::Threads m)
   add_test(NAME platform COMMAND test_platform)
+
+  add_executable(test_app_config tests/test_app_config.c tests/ps_test_util.c)
+  target_compile_definitions(test_app_config PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_app_config PRIVATE ps_app Threads::Threads m)
+  add_test(NAME app_config COMMAND test_app_config)
+
+  add_executable(test_app_switch tests/test_app_switch.c tests/ps_test_util.c)
+  target_compile_definitions(test_app_switch PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_app_switch PRIVATE ps_app Threads::Threads m)
+  add_test(NAME app_switch COMMAND test_app_switch)
 
   add_executable(test_device_cfg tests/test_device_cfg.c tests/ps_test_util.c)
   target_include_directories(test_device_cfg PRIVATE tests)

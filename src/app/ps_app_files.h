@@ -36,23 +36,17 @@ typedef struct ps_app_files {
     ps_history history;
     ps_job_queue queue;
 
-    /* Per-visible-row thumbnail path and metadata memo, indexed like model->files. */
-    char thumbs[PS_UI_FILES_MAX][PS_FILE_THUMB_MAX];
-    uint32_t path_hash[PS_UI_FILES_MAX];
+    /* Metadata completion memo, indexed like model->files. */
     uint16_t meta_done;
 
     char meta_path[PS_FILE_PATH_MAX];
-    char meta_thumb[PS_FILE_THUMB_MAX];
     char thumb_key[PS_FILE_THUMB_MAX];
-    uint32_t meta_estimated_s;
-    float meta_filament_g;
     uint16_t meta_index;
     bool meta_current;
-    bool list_busy;
 
     char current_key[PS_FILENAME_MAX];
     char current_thumb[PS_FILE_THUMB_MAX];
-    uint32_t current_hash;
+    char current_relative[PS_FILE_THUMB_MAX];
     uint32_t current_estimated_s;
     float current_filament_g;
     bool current_valid;
@@ -62,7 +56,6 @@ typedef struct ps_app_files {
     int64_t next_current_ms;
     int64_t next_history_ms;
     int64_t next_queue_ms;
-    uint16_t thumb_index;
     uint8_t kind;
     bool have_list;
     bool have_history;

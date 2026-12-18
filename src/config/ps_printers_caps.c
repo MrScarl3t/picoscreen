@@ -52,6 +52,7 @@ unsigned ps_printers_caps_flags(const ps_printer_caps_cache *caps) {
     flags |= caps->webcam ? 16u : 0u;
     flags |= caps->extruder_mpc ? 32u : 0u;
     flags |= caps->bed_mpc ? 64u : 0u;
+    flags |= caps->history ? 128u : 0u;
     return flags;
 }
 
@@ -67,7 +68,7 @@ static bool parse_flags(const char *text, unsigned *out) {
             return false;
         }
         value = value * 10u + (unsigned)(*cursor - '0');
-        if (value > 127u) {
+        if (value > 255u) {
             return false;
         }
         digits++;
@@ -110,6 +111,7 @@ bool ps_printers_caps_parse_line(char *value, ps_printer_profile *profiles, size
     caps.webcam = (flags & 16u) != 0;
     caps.extruder_mpc = (flags & 32u) != 0;
     caps.bed_mpc = (flags & 64u) != 0;
+    caps.history = (flags & 128u) != 0;
     profiles[count - 1u].caps = caps;
     has_caps[count - 1u] = true;
     return true;

@@ -7,6 +7,7 @@
  */
 #include "app/ps_app_files.h"
 
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,25 +28,12 @@
 #define PS_FILES_QUEUE_RETRY_MS 3000
 #define PS_FILES_MM_TO_G 0.003f
 
-static uint32_t path_hash(const char *text) {
-    uint32_t hash = 2166136261u;
-    while (text != NULL && *text != '\0') {
-        hash ^= (uint8_t)*text++;
-        hash *= 16777619u;
-    }
-    return hash;
-}
+/* Cache keys stay unique across file versions and printer client resets. */
+static uint64_t thumb_serial;
 
 static uint16_t visible_count(const ps_app_files *files) {
     uint16_t count = files->list.visible_count;
     return count > PS_UI_FILES_MAX ? PS_UI_FILES_MAX : count;
-}
-
-static const char *row_thumb(const ps_app_files *files, uint16_t index,
-                             const ps_file_entry *entry) {
-    if (index < PS_UI_FILES_MAX && files->thumbs[index][0] != '\0')
-        return files->thumbs[index];
-    return entry->thumbnail;
 }
 
 static void copy_files(ps_app_files *files, ps_ui_model *model) {
@@ -60,7 +48,7 @@ static void copy_files(ps_app_files *files, ps_ui_model *model) {
         snprintf(target->name, sizeof(target->name), "%s", entry->name);
         snprintf(target->path, sizeof(target->path), "%s", entry->path);
         snprintf(target->thumbnail, sizeof(target->thumbnail), "%s",
-                 row_thumb(files, index, entry));
+                 model->thumbnails ? entry->thumbnail : "");
         snprintf(target->filament_type, sizeof(target->filament_type), "%s", entry->filament_type);
         target->size = entry->size;
         target->modified = entry->modified;
@@ -70,14 +58,22 @@ static void copy_files(ps_app_files *files, ps_ui_model *model) {
     model->file_count = (uint8_t)count;
 }
 
-static void copy_current(const ps_app_files *files, ps_ui_model *model) {
-    if (!files->current_valid)
-        return;
-    model->current_estimated_s = files->current_estimated_s;
-    model->current_filament_g = files->current_filament_g;
-    model->current_meta_valid = true;
-    snprintf(model->current_thumbnail, sizeof(model->current_thumbnail), "%s",
-             files->current_thumb);
+static const char *current_name(const ps_ui_model *model) {
+    return model->snap.state == PS_PRINT_STANDBY ? "" : model->snap.filename;
+}
+
+static bool copy_current(const ps_app_files *files, ps_ui_model *model) {
+    bool valid = files->current_valid && strcmp(files->current_key, current_name(model)) == 0;
+    uint32_t estimated = valid ? files->current_estimated_s : 0;
+    float grams = valid ? files->current_filament_g : 0.0f;
+    const char *thumb = valid && model->thumbnails ? files->current_thumb : "";
+    bool changed = model->current_meta_valid != valid || model->current_estimated_s != estimated ||
+                   model->current_filament_g != grams || strcmp(model->current_thumbnail, thumb);
+    model->current_estimated_s = estimated;
+    model->current_filament_g = grams;
+    model->current_meta_valid = valid;
+    snprintf(model->current_thumbnail, sizeof(model->current_thumbnail), "%s", thumb);
+    return changed;
 }
 
 static uint16_t visible_history_count(const ps_app_files *files) {
@@ -174,7 +170,7 @@ static bool same_files(const ps_app_files *files, const ps_ui_model *model) {
         const ps_ui_file *file = &model->files[index];
         if (entry == NULL || strcmp(entry->name, file->name) != 0 ||
             strcmp(entry->path, file->path) != 0 ||
-            strcmp(row_thumb(files, index, entry), file->thumbnail) != 0 ||
+            strcmp(model->thumbnails ? entry->thumbnail : "", file->thumbnail) != 0 ||
             strcmp(entry->filament_type, file->filament_type) != 0 || entry->size != file->size ||
             entry->modified != file->modified || entry->estimated_s / 60u != file->minutes ||
             entry->filament_g != file->grams) {
@@ -242,7 +238,6 @@ static bool start_meta(ps_app_files *files, const char *path, uint16_t index, bo
 static bool start_thumb(ps_app_files *files, const char *relative, bool is_current, int64_t now) {
     char request[PS_HTTP_MAX_PATH];
     ps_http_timeouts timeouts;
-    snprintf(files->thumb_key, sizeof(files->thumb_key), "%s", relative);
     if (ps_files_thumbnail_path(relative, request, sizeof(request)) != PS_OK) {
         files->next_meta_ms = now + PS_FILES_RETRY_MS;
         return false;
@@ -253,33 +248,39 @@ static bool start_thumb(ps_app_files *files, const char *relative, bool is_curre
         return false;
     }
     files->meta_current = is_current;
+    snprintf(files->thumb_key, sizeof(files->thumb_key), "file-thumb-%" PRIu64, ++thumb_serial);
     files->kind = PS_APP_FILES_THUMB;
     return true;
 }
 
-static bool path_matches(const char *path, const char *name, const char *want) {
-    return want[0] != '\0' && (strcmp(path, want) == 0 || strcmp(name, want) == 0 ||
-                               strcmp(path[0] == '/' ? path + 1 : path, want) == 0);
-}
-
-static bool start_current(ps_app_files *files, const ps_ui_model *model, int64_t now) {
-    const char *name = model->snap.filename;
-    if (name[0] == '\0')
+static bool start_current(ps_app_files *files, int64_t now) {
+    const char *name = files->current_key;
+    if (name[0] == '\0' || now < files->next_current_ms)
         return false;
-    if (files->current_valid && files->current_hash == path_hash(name))
+    if (files->current_valid) {
+        if (!files->thumbnails || files->current_relative[0] == '\0' ||
+            files->current_thumb[0] != '\0')
+            return false;
+        files->meta_index = UINT16_MAX;
+        snprintf(files->meta_path, sizeof(files->meta_path), "%s", name);
+        if (start_thumb(files, files->current_relative, true, now))
+            return true;
+        files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
         return false;
-    if (now < files->next_current_ms)
-        return false;
-    uint16_t index = 0xFFFFu;
+    }
+    uint16_t index = UINT16_MAX;
     uint16_t count = visible_count(files);
     for (uint16_t i = 0; i < count; i++) {
         const ps_file_entry *entry = ps_files_at(&files->list, i);
-        if (entry != NULL && path_matches(entry->path, entry->name, name)) {
+        if (entry != NULL && strcmp(entry->path, name) == 0) {
             index = i;
             break;
         }
     }
-    return start_meta(files, name, index, true, now);
+    if (start_meta(files, name, index, true, now))
+        return true;
+    files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
+    return false;
 }
 
 static bool start_next_meta(ps_app_files *files, int64_t now) {
@@ -300,67 +301,82 @@ static bool start_next_meta(ps_app_files *files, int64_t now) {
     return false;
 }
 
-static void list_done(ps_app_files *files, ps_ui_model *model, int64_t now) {
-    if (ps_parse_file_list(files->response.body, files->response.body_length, &files->list) ==
+static void list_done(ps_app_files *files, int64_t now) {
+    ps_file_entry old[PS_UI_FILES_MAX];
+    uint16_t old_count = visible_count(files);
+    uint16_t old_done = files->meta_done;
+    for (uint16_t i = 0; i < old_count; i++)
+        old[i] = *ps_files_at(&files->list, i);
+    if (ps_parse_file_list(files->response.body, files->response.body_length, &files->list) !=
         PS_OK) {
-        uint16_t count;
-        ps_files_apply(&files->list, "", PS_FILE_SORT_NEWEST);
-        count = visible_count(files);
-        for (uint16_t i = 0; i < count; i++) {
-            const ps_file_entry *entry = ps_files_at(&files->list, i);
-            uint32_t hash = entry != NULL ? path_hash(entry->path) : 0;
-            if (hash != files->path_hash[i]) {
-                files->path_hash[i] = hash;
-                files->meta_done &= (uint16_t)~(1u << i);
-                files->thumbs[i][0] = '\0';
-            }
-        }
-        files->have_list = true;
-        (void)model;
+        files->next_list_ms = now + PS_FILES_RETRY_MS;
+        return;
     }
+    ps_files_apply(&files->list, "", PS_FILE_SORT_NEWEST);
+    files->meta_done = 0;
+    for (uint16_t i = 0; i < visible_count(files); i++) {
+        ps_file_entry *row = &files->list.entries[files->list.visible[i]];
+        for (uint16_t j = 0; j < old_count; j++) {
+            const ps_file_entry *previous = &old[j];
+            if (row->size != previous->size || row->modified != previous->modified ||
+                strcmp(row->path, previous->path) != 0)
+                continue;
+            row->estimated_s = previous->estimated_s;
+            row->filament_mm = previous->filament_mm;
+            row->filament_g = previous->filament_g;
+            memcpy(row->filament_type, previous->filament_type, sizeof(row->filament_type));
+            memcpy(row->thumbnail, previous->thumbnail, sizeof(row->thumbnail));
+            if ((old_done & (1u << j)) != 0)
+                files->meta_done |= (uint16_t)(1u << i);
+            break;
+        }
+    }
+    files->have_list = true;
     files->next_list_ms = now + PS_FILES_REFRESH_MS;
 }
 
-static bool finish_meta(ps_app_files *files, ps_ui_model *model, int64_t now) {
+static ps_file_entry *meta_row(ps_app_files *files) {
+    if (files->meta_index >= visible_count(files))
+        return NULL;
+    ps_file_entry *row = &files->list.entries[files->list.visible[files->meta_index]];
+    return strcmp(row->path, files->meta_path) == 0 ? row : NULL;
+}
+
+static void mark_meta_done(ps_app_files *files) {
+    if (meta_row(files) != NULL)
+        files->meta_done |= (uint16_t)(1u << files->meta_index);
+}
+
+static bool finish_meta(ps_app_files *files, int64_t now) {
     ps_file_entry meta;
+    ps_file_entry *row = meta_row(files);
     memset(&meta, 0, sizeof(meta));
     if (ps_parse_file_metadata(files->response.body, files->response.body_length, &meta) != PS_OK) {
         if (files->meta_current)
             files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
-        else if (files->meta_index < PS_UI_FILES_MAX)
-            files->meta_done |= (uint16_t)(1u << files->meta_index);
+        else
+            mark_meta_done(files);
         files->next_meta_ms = now + PS_FILES_RETRY_MS;
         return false;
     }
-    files->meta_estimated_s = meta.estimated_s;
-    files->meta_filament_g = meta.filament_g;
-    snprintf(files->thumb_key, sizeof(files->thumb_key), "%s", meta.thumbnail);
-    if (files->meta_index < files->list.visible_count && files->meta_index < PS_UI_FILES_MAX) {
-        ps_file_entry *row = &files->list.entries[files->list.visible[files->meta_index]];
+    if (row != NULL) {
         row->estimated_s = meta.estimated_s;
+        row->filament_mm = meta.filament_mm;
         row->filament_g = meta.filament_g;
-        if (meta.filament_type[0] != '\0')
-            snprintf(row->filament_type, sizeof(row->filament_type), "%s", meta.filament_type);
+        memcpy(row->filament_type, meta.filament_type, sizeof(row->filament_type));
     }
     if (files->meta_current) {
         files->current_valid = true;
-        files->current_hash = path_hash(model->snap.filename);
         files->current_estimated_s = meta.estimated_s;
         files->current_filament_g = meta.filament_g;
-        snprintf(files->current_thumb, sizeof(files->current_thumb), "%s", meta.thumbnail);
+        memcpy(files->current_relative, meta.thumbnail, sizeof(files->current_relative));
     }
-    if (files->meta_index < PS_UI_FILES_MAX)
-        files->thumbs[files->meta_index][0] = '\0';
     if (meta.thumbnail[0] == '\0') {
-        if (files->meta_index < PS_UI_FILES_MAX)
-            files->meta_done |= (uint16_t)(1u << files->meta_index);
-        files->next_meta_ms = now + PS_FILES_META_GAP_MS;
+        mark_meta_done(files);
+    } else if (files->thumbnails && start_thumb(files, meta.thumbnail, files->meta_current, now)) {
         return true;
     }
-    if (!start_thumb(files, meta.thumbnail, files->meta_current, now)) {
-        files->next_meta_ms = now + PS_FILES_META_GAP_MS;
-        return true;
-    }
+    files->next_meta_ms = now + PS_FILES_META_GAP_MS;
     return true;
 }
 
@@ -392,32 +408,33 @@ static bool finish_queue(ps_app_files *files, ps_ui_model *model, int64_t now) {
     return changed;
 }
 
-static bool finish_thumb(ps_app_files *files, ps_ui_model *model, int64_t now) {
-    bool changed = false;
-    (void)model;
+static void thumb_failed(ps_app_files *files, int64_t now) {
+    mark_meta_done(files);
+    if (files->meta_current)
+        files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
+    files->next_meta_ms = now + PS_FILES_RETRY_MS;
+}
+
+static bool finish_thumb(ps_app_files *files, int64_t now) {
     if (ps_thumb_cache_put_png(ps_ui_thumb_cache(), files->thumb_key,
                                (const uint8_t *)files->response.body,
-                               files->response.body_length) == PS_OK) {
-        changed = true;
-        if (files->meta_index < PS_UI_FILES_MAX) {
-            snprintf(files->thumbs[files->meta_index], sizeof(files->thumbs[files->meta_index]),
-                     "%s", files->thumb_key);
-            files->meta_done |= (uint16_t)(1u << files->meta_index);
-        }
-        if (files->meta_current)
-            snprintf(files->current_thumb, sizeof(files->current_thumb), "%s", files->thumb_key);
-        files->next_meta_ms = now;
-    } else {
-        if (files->meta_index < PS_UI_FILES_MAX)
-            files->meta_done |= (uint16_t)(1u << files->meta_index);
-        files->next_meta_ms = now + PS_FILES_RETRY_MS;
+                               files->response.body_length) != PS_OK) {
+        thumb_failed(files, now);
+        return false;
     }
-    return changed;
+    ps_file_entry *row = meta_row(files);
+    if (row != NULL)
+        memcpy(row->thumbnail, files->thumb_key, sizeof(row->thumbnail));
+    mark_meta_done(files);
+    if (files->meta_current) {
+        memcpy(files->current_thumb, files->thumb_key, sizeof(files->current_thumb));
+    }
+    files->next_meta_ms = now;
+    return true;
 }
 
 void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    uint16_t index;
     if (files == NULL || options == NULL)
         return;
     ps_http_async_reset(&files->job);
@@ -429,22 +446,14 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
     ps_files_init(&files->list);
     ps_history_init(&files->history);
     ps_job_queue_init(&files->queue);
-    for (index = 0; index < PS_UI_FILES_MAX; index++) {
-        files->thumbs[index][0] = '\0';
-        files->path_hash[index] = 0;
-    }
     files->meta_done = 0;
     files->meta_path[0] = '\0';
-    files->meta_thumb[0] = '\0';
     files->thumb_key[0] = '\0';
-    files->meta_estimated_s = 0;
-    files->meta_filament_g = 0.0f;
     files->meta_index = 0;
     files->meta_current = false;
-    files->list_busy = false;
     files->current_key[0] = '\0';
     files->current_thumb[0] = '\0';
-    files->current_hash = 0;
+    files->current_relative[0] = '\0';
     files->current_estimated_s = 0;
     files->current_filament_g = 0.0f;
     files->current_valid = false;
@@ -453,7 +462,6 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
     files->next_current_ms = 0;
     files->next_history_ms = 0;
     files->next_queue_ms = 0;
-    files->thumb_index = 0;
     files->kind = PS_APP_FILES_IDLE;
     files->have_list = false;
     files->have_history = false;
@@ -481,13 +489,9 @@ int64_t ps_app_files_deadline(const ps_app_files *files) {
 }
 
 bool ps_app_files_reapply(ps_app_files *files, ps_ui_model *model) {
-    bool changed = false;
+    bool changed = copy_current(files, model);
     if (files->have_list) {
         copy_files(files, model);
-        changed = true;
-    }
-    if (files->current_valid) {
-        copy_current(files, model);
         changed = true;
     }
     if (files->have_history) {
@@ -512,83 +516,132 @@ void ps_app_files_note_dirty(ps_app_files *files, uint32_t dirty) {
         files->next_queue_ms = 0;
 }
 
+static void cancel_request(ps_app_files *files) {
+    ps_http_async_abort(&files->job);
+    files->kind = PS_APP_FILES_IDLE;
+}
+
+static void sync_current(ps_app_files *files, const char *name) {
+    if (strcmp(files->current_key, name) == 0)
+        return;
+    if (files->meta_current &&
+        (files->kind == PS_APP_FILES_META || files->kind == PS_APP_FILES_THUMB) &&
+        strcmp(files->meta_path, name) != 0)
+        cancel_request(files);
+    snprintf(files->current_key, sizeof(files->current_key), "%s", name);
+    files->current_valid = false;
+    files->current_relative[0] = '\0';
+    files->current_thumb[0] = '\0';
+    files->current_estimated_s = 0;
+    files->current_filament_g = 0.0f;
+    files->next_current_ms = 0;
+}
+
+static bool sync_thumbnails(ps_app_files *files, ps_ui_model *model) {
+    if (files->thumbnails == model->thumbnails)
+        return false;
+    files->thumbnails = model->thumbnails;
+    if (!files->thumbnails && files->kind == PS_APP_FILES_THUMB)
+        cancel_request(files);
+    if (files->thumbnails) {
+        ps_thumb_view view;
+        ps_thumb_cache *cache = ps_ui_thumb_cache();
+        for (uint16_t i = 0; i < visible_count(files); i++) {
+            ps_file_entry *row = &files->list.entries[files->list.visible[i]];
+            if (!ps_thumb_cache_get(cache, row->thumbnail, &view)) {
+                row->thumbnail[0] = '\0';
+                files->meta_done &= (uint16_t)~(1u << i);
+            }
+        }
+        if (!ps_thumb_cache_get(cache, files->current_thumb, &view))
+            files->current_thumb[0] = '\0';
+        files->next_meta_ms = 0;
+        if (files->current_valid)
+            files->next_current_ms = 0;
+    }
+    if (same_files(files, model))
+        return false;
+    copy_files(files, model);
+    return true;
+}
+
 bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64_t now) {
-    bool changed = false;
     if (!files->enabled)
         return false;
+    sync_current(files, current_name(model));
+    bool changed = sync_thumbnails(files, model);
+    changed = copy_current(files, model) || changed;
     if (ps_http_async_active(&files->job)) {
         uint8_t completed = files->kind;
         if (!ps_http_async_step(&files->job, &files->response))
-            return false;
+            return changed;
         if (ps_http_async_error(&files->job) == PS_OK) {
             if (files->kind == PS_APP_FILES_LIST) {
-                list_done(files, model, now);
-                changed = !same_files(files, model);
-                if (changed)
+                list_done(files, now);
+                if (!same_files(files, model)) {
                     copy_files(files, model);
+                    changed = true;
+                }
             } else if (files->kind == PS_APP_FILES_META) {
-                changed = finish_meta(files, model, now);
-                if (changed) {
+                if (finish_meta(files, now)) {
                     copy_files(files, model);
                     copy_current(files, model);
+                    changed = true;
                 }
             } else if (files->kind == PS_APP_FILES_THUMB) {
-                changed = finish_thumb(files, model, now);
-                if (changed) {
+                if (finish_thumb(files, now)) {
                     copy_files(files, model);
                     copy_current(files, model);
+                    changed = true;
                 }
             } else if (files->kind == PS_APP_FILES_HISTORY) {
-                changed = finish_history(files, now) && !same_history(files, model);
-                if (changed)
+                if (finish_history(files, now) && !same_history(files, model)) {
                     copy_history(files, model);
+                    changed = true;
+                }
             } else if (files->kind == PS_APP_FILES_QUEUE) {
-                changed = finish_queue(files, model, now);
+                changed = finish_queue(files, model, now) || changed;
             }
         } else if (files->kind == PS_APP_FILES_LIST) {
             files->next_list_ms = now + PS_FILES_RETRY_MS;
         } else if (files->kind == PS_APP_FILES_META) {
             if (files->meta_current)
                 files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
-            else if (files->meta_index < PS_UI_FILES_MAX)
-                files->meta_done |= (uint16_t)(1u << files->meta_index);
+            else
+                mark_meta_done(files);
             files->next_meta_ms = now + PS_FILES_RETRY_MS;
         } else if (files->kind == PS_APP_FILES_HISTORY) {
             files->next_history_ms = now + PS_FILES_HISTORY_RETRY_MS;
         } else if (files->kind == PS_APP_FILES_QUEUE) {
             files->next_queue_ms = now + PS_FILES_QUEUE_RETRY_MS;
         } else {
-            if (files->meta_index < PS_UI_FILES_MAX)
-                files->meta_done |= (uint16_t)(1u << files->meta_index);
-            files->next_meta_ms = now + PS_FILES_RETRY_MS;
+            thumb_failed(files, now);
         }
-        if (files->kind == completed) {
-            ps_http_async_abort(&files->job);
-            files->kind = PS_APP_FILES_IDLE;
-        }
+        if (files->kind == completed)
+            cancel_request(files);
         return changed;
     }
     if (!live)
-        return false;
-    if (!files->have_list || now >= files->next_list_ms) {
+        return changed;
+    if (now >= files->next_list_ms) {
         start_list(files, now);
-        return false;
+        return changed;
     }
     {
         bool history_allowed = model->caps.flags == 0 || (model->caps.flags & PS_CAP_HISTORY) != 0;
         if (history_allowed && now >= files->next_history_ms && start_history(files, now))
-            return false;
+            return changed;
     }
-    if (start_current(files, model, now))
-        return false;
+    if (start_current(files, now))
+        return changed;
     if (queue_allowed(model)) {
         if (now >= files->next_queue_ms && start_queue(files, now))
-            return false;
+            return changed;
     } else if (drop_queue(files, model)) {
         return true;
     }
     start_next_meta(files, now);
-    return false;
+    return changed;
 }
 
 void ps_app_files_close(ps_app_files *files) {

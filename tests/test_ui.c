@@ -28,6 +28,7 @@
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_guide_tour.h"
+#include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_modal_camera.h"
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_dryer.h"
@@ -56,6 +57,37 @@ typedef struct size_case {
 } size_case;
 
 static uint16_t *s_fb;
+
+typedef enum {
+    FAIL_DELETE_NONE,
+    FAIL_DELETE_TEMP,
+    FAIL_DELETE_GRAPH,
+    FAIL_DELETE_THUMB,
+} delete_failure_site;
+
+static delete_failure_site s_fail_delete;
+static lv_obj_t *s_fault_parent;
+static unsigned s_delete_failures;
+
+lv_event_dsc_t *__real_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb,
+                                           lv_event_code_t filter, void *user_data);
+
+lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb,
+                                           lv_event_code_t filter, void *user_data) {
+    if (filter == LV_EVENT_DELETE && user_data) {
+        bool match =
+            (s_fail_delete == FAIL_DELETE_TEMP && event_cb == ps_temp_free) ||
+            (s_fail_delete == FAIL_DELETE_GRAPH && lv_obj_get_parent(obj) == s_fault_parent) ||
+            (s_fail_delete == FAIL_DELETE_THUMB && lv_obj_check_type(obj, &lv_image_class));
+        if (match) {
+            s_fail_delete = FAIL_DELETE_NONE;
+            s_delete_failures++;
+            return NULL;
+        }
+    }
+    return __real_lv_obj_add_event_cb(obj, event_cb, filter, user_data);
+}
+
 /* Optional PPM dump for side-by-side visual review: PS_UI_RENDER_DIR=<dir>. */
 static const char *s_render_dir;
 
@@ -562,6 +594,85 @@ static void check_temp_apply_toast(void) {
     PS_CHECK(deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
 
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+}
+
+static void check_temp_stepper(void) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = 0;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    gcode_capture commands = {0};
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_gcode, &commands);
+
+    const int steps[] = {1, 5, 10};
+    const char *signs[] = {"-", "+"};
+    const int max = (int)PS_INTENT_MAX_TOOLHEAD_C;
+    const int initial[] = {100, 1, max - 1};
+    for (size_t i = 0; i < sizeof(initial) / sizeof(initial[0]); i++) {
+        ps_modal_temp(layer, ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, initial[i]);
+        lv_obj_t *dialog = ps_temp_open_dialog;
+        PS_CHECK(dialog != NULL);
+        if (!dialog)
+            break;
+        temp_state *st = lv_obj_get_user_data(dialog);
+        lv_obj_t *minus = find_label_text(dialog, signs[0], false);
+        lv_obj_t *plus = find_label_text(dialog, signs[1], false);
+        lv_obj_t *cancel = find_label_text(dialog, "Cancel", false);
+        PS_CHECK(st && minus && plus && cancel);
+        if (!st || !minus || !plus || !cancel)
+            break;
+        lv_obj_t *buttons[] = {lv_obj_get_parent(minus), lv_obj_get_parent(plus)};
+
+        if (i == 0) {
+            int target = initial[i];
+            for (size_t j = 0; j < sizeof(steps) / sizeof(steps[0]); j++) {
+                lv_obj_send_event(st->step_pills[j], LV_EVENT_CLICKED, NULL);
+                for (int k = 0; k < 2; k++) {
+                    int delta = k == 0 ? -steps[j] : steps[j];
+                    lv_obj_send_event(buttons[k], LV_EVENT_PRESSED, NULL);
+                    target += delta;
+                    PS_CHECK(st->target[st->active] == target);
+                    lv_obj_send_event(buttons[k], LV_EVENT_RELEASED, NULL);
+                    advance_ms(90);
+                    PS_CHECK(st->target[st->active] == target);
+
+                    lv_obj_send_event(buttons[k], LV_EVENT_PRESSED, NULL);
+                    target += delta;
+                    PS_CHECK(st->target[st->active] == target);
+                    advance_ms(90);
+                    target += delta;
+                    PS_CHECK(st->target[st->active] == target);
+                    advance_ms(90);
+                    target += delta;
+                    PS_CHECK(st->target[st->active] == target);
+                    lv_obj_send_event(buttons[k], LV_EVENT_PRESS_LOST, NULL);
+                    advance_ms(90);
+                    PS_CHECK(st->target[st->active] == target);
+                }
+            }
+        } else {
+            int bound = i == 1 ? 0 : max;
+            lv_obj_send_event(buttons[i - 1], LV_EVENT_PRESSED, NULL);
+            PS_CHECK(st->target[st->active] == bound);
+            advance_ms(90);
+            PS_CHECK(st->target[st->active] == bound);
+        }
+
+        lv_obj_send_event(lv_obj_get_parent(cancel), LV_EVENT_CLICKED, NULL);
+        PS_CHECK(ps_temp_open_dialog == NULL);
+        advance_ms(500);
+        PS_CHECK(commands.calls == 0);
+    }
+
+    lv_obj_clean(layer);
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
 }
@@ -4771,6 +4882,97 @@ static void check_wizard_screen_size_800x480(void) {
     m3e_tokens_set_scale_pct(100);
 }
 
+static void check_printer_history_reset(void) {
+    ps_ui_model model = *ps_ui_model_get();
+    ps_temp_sample_t samples[2];
+    model.snap.hotend.current_c = 210;
+    ps_ui_set_model(&model);
+    PS_CHECK(ps_ui_temp_history(samples, 2) > 0);
+    ps_ui_temp_history_reset();
+    PS_CHECK(ps_ui_temp_history(samples, 2) == 0);
+    model.snap.hotend.current_c = 35;
+    ps_ui_set_model(&model);
+    PS_CHECK(ps_ui_temp_history(samples, 2) == 1);
+    PS_CHECK(samples[0].hotend_c == 35);
+}
+
+static unsigned timer_count(void) {
+    unsigned count = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer))
+        count++;
+    return count;
+}
+
+static void check_delete_registration_failure(void) {
+    ps_ui_model model;
+    lv_obj_clean(ps_ui_layer());
+    fill_live(&model, false, true);
+    ps_ui_ctx ctx = {.model = &model};
+    const delete_failure_site sites[] = {
+        FAIL_DELETE_TEMP,
+        FAIL_DELETE_GRAPH,
+#if PS_THUMB_SLOTS > 0
+        FAIL_DELETE_THUMB,
+#endif
+    };
+#if PS_THUMB_SLOTS > 0
+    const char *thumb_key = "fault-test.png";
+    ps_thumb_cache *cache = ps_ui_thumb_cache();
+    ps_thumb_cache_clear(cache);
+    PS_CHECK(ps_thumb_cache_put_png(cache, thumb_key, THUMB_PNG, sizeof(THUMB_PNG)) == PS_OK);
+#endif
+    advance_ms(1100);
+    for (size_t i = 0; i < sizeof(sites) / sizeof(sites[0]); i++) {
+        lv_mem_monitor_t before = {0};
+        lv_mem_monitor(&before);
+        size_t settled_free = 0;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            unsigned timers_before = timer_count();
+            unsigned failures_before = s_delete_failures;
+            lv_obj_t *parent = lv_obj_create(lv_screen_active());
+            lv_obj_set_size(parent, 320, 240);
+            s_fault_parent = parent;
+            s_fail_delete = sites[i];
+
+            if (sites[i] == FAIL_DELETE_TEMP) {
+                ps_modal_temp(parent, &ctx, "Toolhead", PS_HEATER_TOOLHEAD, 100);
+                PS_CHECK(ps_temp_open_dialog == NULL);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_GRAPH) {
+                lv_obj_t *card = ps_home_graph_card(parent, &ctx);
+                PS_CHECK(card != NULL && lv_obj_get_user_data(card) == NULL);
+#if PS_THUMB_SLOTS > 0
+            } else {
+                lv_obj_t *fallback = ps_ui_thumb_box(parent, thumb_key, 64, 64);
+                PS_CHECK(fallback != NULL && count_image_objects(parent) == 0);
+                for (size_t j = 0; j < PS_THUMB_SLOTS; j++)
+                    PS_CHECK(cache->slots[j].pins == 0);
+#endif
+            }
+
+            PS_CHECK(s_delete_failures == failures_before + 1);
+            s_fail_delete = FAIL_DELETE_NONE;
+            s_fault_parent = NULL;
+            PS_CHECK(timer_count() == timers_before);
+            lv_obj_delete(parent);
+            ps_home_graph_set_paused(true);
+            ps_home_graph_set_paused(false);
+            advance_ms(1100);
+            PS_CHECK(timer_count() == timers_before);
+            lv_mem_monitor_t after;
+            lv_mem_monitor(&after);
+            PS_CHECK(after.used_cnt == before.used_cnt);
+            /* Block sizes can shift on first use even with no extra live blocks. */
+            if (attempt == 0)
+                settled_free = after.free_size;
+            PS_CHECK(after.free_size == settled_free);
+        }
+    }
+#if PS_THUMB_SLOTS > 0
+    ps_thumb_cache_clear(cache);
+#endif
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -4871,6 +5073,9 @@ int main(void) {
     }
     check_command_feedback_toast();
     check_temp_apply_toast();
+    check_temp_stepper();
+    check_printer_history_reset();
+    check_delete_registration_failure();
     check_setting_observer();
     check_extended_settings();
     check_font_switch();

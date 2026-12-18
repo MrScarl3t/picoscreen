@@ -36,6 +36,7 @@ static char s_layout_path[160] = PS_LAYOUT_DEFAULT_PATH;
 static ps_temp_sample_t s_history[PS_UI_TEMP_HISTORY_MAX];
 static size_t s_history_head;
 static size_t s_history_count;
+static bool s_history_reset_pending;
 static ps_ui_theme_observer s_theme_observer;
 static void *s_theme_user;
 static ps_ui_setting_observer s_setting_observer;
@@ -404,6 +405,12 @@ static void history_push(const ps_ui_model *model) {
     if (s_history_count < PS_UI_TEMP_HISTORY_MAX) {
         s_history_count++;
     }
+}
+
+void ps_ui_temp_history_reset(void) {
+    s_history_head = 0;
+    s_history_count = 0;
+    s_history_reset_pending = true;
 }
 
 size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max) {
@@ -831,7 +838,8 @@ void ps_ui_set_model(const ps_ui_model *model) {
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
                   model->screen_diagonal_tenths != s_model.screen_diagonal_tenths ||
-                  files_differ(model);
+                  s_history_reset_pending || files_differ(model);
+    s_history_reset_pending = false;
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = allowed_screen(active);

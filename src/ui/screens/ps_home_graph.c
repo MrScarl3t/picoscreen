@@ -263,9 +263,12 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         return card.card;
     memset(st, 0, sizeof(*st));
     st->paused = s_paused;
+    if (lv_obj_add_event_cb(card.card, graph_delete, LV_EVENT_DELETE, st) == NULL) {
+        lv_free(st);
+        return card.card;
+    }
     s_active = st;
     lv_obj_set_user_data(card.card, st);
-    lv_obj_add_event_cb(card.card, graph_delete, LV_EVENT_DELETE, st);
 
     legend = ps_ui_row(card.body);
     lv_obj_set_width(legend, LV_PCT(100));
