@@ -368,6 +368,11 @@ only for native targets.
 
 ## Testing
 
+- The offline UI suite renders `queue-history` and `move-home` at six sizes.
+  It scrolls each status card into view and checks the motion controls before
+  scrolling. At 532×300 it also sends a 90 ms pointer press to Print from Home.
+  This exercises LVGL after wake filtering, without a printer or evdev device.
+
 - Offline fixtures and POSIX loopback servers only; no live printer in tests.
 - `libs/m3e` will have its own SDL2 gallery and headless RGB565 snapshots.
 - CTest gates: core validation/freshness, cfg round-trip and legacy aliases,

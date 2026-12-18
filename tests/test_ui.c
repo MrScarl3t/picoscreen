@@ -4973,6 +4973,107 @@ static void check_delete_registration_failure(void) {
 #endif
 }
 
+static void read_nav_tap(lv_indev_t *indev, lv_indev_data_t *data) {
+    *data = *(const lv_indev_data_t *)lv_indev_get_user_data(indev);
+}
+
+/* Exercise the 90 ms QA press through LVGL with the display already awake.
+ * The Spools tab shifts the Print target between build tiers. */
+static void check_print_tap(void) {
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.dev_mode = true;
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_refr_now(NULL);
+    lv_obj_t *label = find_label_text(lv_screen_active(), "Print", false);
+    PS_CHECK(label != NULL);
+    if (!label)
+        return;
+    lv_area_t target;
+    lv_obj_get_coords(lv_obj_get_parent(label), &target);
+    lv_indev_data_t tap = {.state = LV_INDEV_STATE_PRESSED};
+    tap.point.x = (target.x1 + target.x2) / 2;
+    tap.point.y = (target.y1 + target.y2) / 2;
+    lv_indev_t *pointer = lv_indev_create();
+    lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
+    lv_indev_set_user_data(pointer, &tap);
+    lv_indev_set_read_cb(pointer, read_nav_tap);
+    lv_indev_read(pointer);
+    advance_ms(90);
+    tap.state = LV_INDEV_STATE_RELEASED;
+    lv_indev_read(pointer);
+    lv_indev_delete(pointer);
+    advance_ms(20);
+    PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_print);
+}
+
+static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
+    lv_area_t bounds;
+    lv_obj_get_coords(obj, &bounds);
+    for (lv_obj_t *p = lv_obj_get_parent(obj); p; p = lv_obj_get_parent(p)) {
+        lv_area_t outer;
+        lv_obj_get_coords(p, &outer);
+        PS_CHECK(bounds.x1 >= outer.x1 && bounds.x2 <= outer.x2);
+        PS_CHECK(bounds.y1 >= outer.y1 && bounds.y2 <= outer.y2);
+        if (p == through)
+            break;
+    }
+}
+
+static void check_history_and_motion(int32_t w, int32_t h) {
+    static const char *const statuses[] = {"cancelled", "completed", "failed", "error",
+                                           "interrupted"};
+    ps_ui_model model;
+    fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_print;
+    model.history_count = sizeof(statuses) / sizeof(statuses[0]);
+    for (uint8_t i = 0; i < model.history_count; ++i) {
+        ps_ui_history_item *item = &model.history[i];
+        snprintf(item->status, sizeof(item->status), "%s", statuses[i]);
+        snprintf(item->name, sizeof(item->name), "long-print-name-0.12mm-%u.gcode", (unsigned)i);
+    }
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    ps_print_show_tab(PS_PRINT_TAB_QUEUE);
+    lv_refr_now(NULL);
+    dump_ppm("queue-history", w, h);
+    lv_obj_t *position = find_label_text(ps_shell_content(), "1", false);
+    PS_CHECK(position != NULL);
+    if (position)
+        check_unclipped(position, NULL);
+    for (uint8_t i = 0; i < model.history_count; ++i) {
+        lv_obj_t *chip = find_label_text(ps_shell_content(), statuses[i], false);
+        PS_CHECK(chip != NULL);
+        if (!chip)
+            continue;
+        lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(chip));
+        check_unclipped(chip, card);
+        PS_CHECK(lv_obj_get_height(card) <= lv_obj_get_height(lv_obj_get_parent(card)));
+        lv_obj_scroll_to_view(card, LV_ANIM_OFF);
+        lv_obj_update_layout(chip);
+        check_unclipped(card, NULL);
+    }
+    ps_print_show_tab(PS_PRINT_TAB_FILES);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    ps_modal_motion(ps_ui_layer(), ps_ui_ctx_get());
+    lv_refr_now(NULL);
+    dump_ppm("move-home", w, h);
+    static const char *const controls[] = {"1 mm", "Home X", "Extrude 10", "Retract 10",
+                                           "Motors off"};
+    for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
+        lv_obj_t *label = find_label_text(ps_ui_layer(), controls[i], false);
+        PS_CHECK(label != NULL);
+        if (label)
+            check_unclipped(lv_obj_get_parent(label), NULL);
+    }
+    lv_obj_clean(ps_ui_layer());
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -4987,6 +5088,7 @@ int main(void) {
     }
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         PS_CHECK(display_create(sizes[i].w, sizes[i].h));
+        check_history_and_motion(sizes[i].w, sizes[i].h);
         render_view(0, false, false, M3E_MODE_DARK, "home");
         render_view(0, false, true, M3E_MODE_DARK, "temp-modal");
         render_view(0, false, false, M3E_MODE_LIGHT, "home-light");
@@ -5030,6 +5132,7 @@ int main(void) {
             }
         }
         if (sizes[i].w == 532 && sizes[i].h == 300) {
+            check_print_tap();
             check_theme_toggle_light();
             check_color_modal();
             check_rainbow_visible();

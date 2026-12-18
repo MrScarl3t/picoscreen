@@ -19,7 +19,6 @@
 #define GRAPH_MAX_SERIES 5
 #define GRAPH_POINTS 30
 
-typedef struct graph_state graph_state;
 typedef struct series_spec series_spec;
 
 typedef struct graph_pill {
@@ -33,21 +32,19 @@ typedef struct graph_pill {
     bool have_value;
 } graph_pill;
 
-struct graph_state {
+typedef struct graph_state {
     lv_obj_t *chart;
     graph_pill pills[GRAPH_MAX_SERIES];
     int count;
     int64_t last_ms;
     lv_timer_t *timer;
     bool paused;
-};
+} graph_state;
 
 /* Active Home graph so ps_ui_apply() can push new history samples immediately. */
 static graph_state *s_active;
 /* Display-dark pause state; new graph cards inherit it. */
 static bool s_paused;
-
-void ps_home_graph_tick(void);
 
 struct series_spec {
     m3e_series_t id;

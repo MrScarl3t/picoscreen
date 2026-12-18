@@ -112,9 +112,14 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     for (int axis = 0; axis < 3; axis++)
         axis_row(body, axis);
 
-    lv_obj_t *extrude = ps_ui_row(body);
-    lv_obj_set_width(extrude, LV_PCT(100));
-    ps_ui_pad(extrude, 0, 0, m3e_space(1));
+    /* Share the footer on short displays so the final action row stays visible. */
+    lv_obj_update_layout(parent);
+    bool short_screen = lv_obj_get_height(parent) <= 320;
+    lv_obj_t *extrude = short_screen ? m3e_modal_footer(dialog) : ps_ui_row(body);
+    if (!short_screen) {
+        lv_obj_set_width(extrude, LV_PCT(100));
+        ps_ui_pad(extrude, 0, 0, m3e_space(1));
+    }
     ps_modal_action_button(extrude, "Extrude 10", motion_extrude, 10, M3E_BUTTON_OUTLINED);
     ps_modal_action_button(extrude, "Retract 10", motion_extrude, (uintptr_t)-10,
                            M3E_BUTTON_OUTLINED);

@@ -22,6 +22,7 @@ static lv_obj_t *scroll_list(lv_obj_t *parent) {
     lv_obj_set_scroll_dir(list, LV_DIR_VER);
     ps_ui_transparent(list);
     ps_ui_pad(list, 0, m3e_space(2), 0);
+    ps_ui_scrollbar_gutter(list);
     return list;
 }
 
@@ -45,7 +46,7 @@ lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         const ps_ui_queue_item *item = &m->queue[i];
         ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
         lv_obj_set_width(card.card, LV_PCT(100));
-        lv_obj_set_height(card.card, 64);
+        ps_ui_pad(card.card, m3e_space(2), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -99,7 +100,7 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         const ps_ui_history_item *item = &m->history[i];
         ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
         lv_obj_set_width(card.card, LV_PCT(100));
-        lv_obj_set_height(card.card, 64);
+        ps_ui_pad(card.card, m3e_space(2), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);

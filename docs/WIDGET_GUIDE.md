@@ -30,6 +30,10 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 
 ## Tonal badges and segments
 
+- Let two-line queue and history cards size to their contents. Use
+  `ps_ui_pad` to remove gaps around unused slots and `ps_ui_scrollbar_gutter`
+  on the list to keep the scrollbar clear of status chips.
+
 - Cards and tiles lead with `m3e_icon_badge_*` (26-32 px tonal squircle); the
   badge is never clickable and bubbles events so the whole card stays the hit
   target. Bind clicks with `bind_clickable_tree()` in tiles.
