@@ -444,38 +444,21 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_http_async PRIVATE ps_net Threads::Threads m)
   add_test(NAME http_async COMMAND test_http_async)
 
-  set(_ps_spools_net_test_extra)
-  if(_ps_tier_id LESS 3)
-    list(APPEND _ps_spools_net_test_extra
-      src/net/ps_spools_net.c
-      src/net/ps_spools_parse.c
-      src/core/ps_spools.c)
-  endif()
-  add_executable(test_spools_net
-    tests/test_spools_net.c
-    tests/ps_test_util.c
-    ${_ps_spools_net_test_extra})
-  target_include_directories(test_spools_net PRIVATE tests)
-  target_compile_definitions(test_spools_net PRIVATE
-    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
-  target_link_libraries(test_spools_net PRIVATE ps_net ps_core Threads::Threads m)
-  add_test(NAME spools_net COMMAND test_spools_net)
-
-  set(_ps_updates_net_test_extra)
-  if(_ps_tier_id LESS 3)
-    list(APPEND _ps_updates_net_test_extra
-      src/net/ps_updates_net.c
-      src/core/ps_updates.c)
-  endif()
-  add_executable(test_updates_net
-    tests/test_updates_net.c
-    tests/ps_test_util.c
-    ${_ps_updates_net_test_extra})
-  target_include_directories(test_updates_net PRIVATE tests)
-  target_compile_definitions(test_updates_net PRIVATE
-    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
-  target_link_libraries(test_updates_net PRIVATE ps_net ps_core Threads::Threads m)
-  add_test(NAME updates_net COMMAND test_updates_net)
+  # Low tiers test these features from their own sources to keep shipping targets stripped.
+  set(_ps_spools_net_test_extra src/net/ps_spools_net.c src/net/ps_spools_parse.c
+                              src/core/ps_spools.c)
+  set(_ps_updates_net_test_extra src/net/ps_updates_net.c src/core/ps_updates.c)
+  foreach(_ps_test spools_net updates_net)
+    add_executable(test_${_ps_test} tests/test_${_ps_test}.c tests/ps_test_util.c)
+    if(_ps_tier_id LESS 3)
+      target_sources(test_${_ps_test} PRIVATE ${_ps_${_ps_test}_test_extra})
+    endif()
+    target_include_directories(test_${_ps_test} PRIVATE tests)
+    target_compile_definitions(test_${_ps_test} PRIVATE
+      PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+    target_link_libraries(test_${_ps_test} PRIVATE ps_net ps_core Threads::Threads m)
+    add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
+  endforeach()
 
   add_executable(test_net_wifi tests/test_net_wifi.c tests/ps_test_util.c)
   target_include_directories(test_net_wifi PRIVATE tests src/platform)

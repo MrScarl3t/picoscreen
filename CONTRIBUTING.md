@@ -54,6 +54,10 @@ All tests are offline-first. Use fixtures, mocks, or POSIX loopback servers;
 never contact a real printer from a test or CI job, and never hardcode a private
 printer address in source or tests.
 
+The [Offline host tests workflow](.github/workflows/host-tests.yml) builds
+the Eco tier on pushes to `main` and pull requests. It runs CTest with
+`--exclude-regex '^release_pkg$'`. Release checks exercise packaging separately.
+
 Host build, test, and syntax checks (run in WSL/Linux from the repository root):
 
 ```sh

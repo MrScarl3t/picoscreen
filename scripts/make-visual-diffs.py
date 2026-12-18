@@ -4,6 +4,7 @@
 Pure stdlib: decodes 8-bit RGB/RGBA PNGs (filters 0-4), composites a 5x7 label
 header, and writes uncompressed-filter PNGs. No PIL/ImageMagick required.
 """
+import argparse
 import os
 import struct
 import sys
@@ -12,7 +13,7 @@ import zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REF_DIR = os.path.join(ROOT, "docs", "reference", "screenshots")
 LVGL_DIR = os.path.join(ROOT, "docs", "reference", "visual-diff", "m2b", "lvgl")
-OUT_DIR = os.path.join(ROOT, "docs", "reference", "visual-diff", "m2b")
+DEFAULT_OUT_DIR = os.path.join(ROOT, ".local", "visual-diff", "m2b")
 
 FONT = {
     " ": ["00000"] * 7,
@@ -146,8 +147,16 @@ def build(name, ref_path, lvgl_path, out_path):
     return width, height
 
 
-def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--output-dir",
+        default=DEFAULT_OUT_DIR,
+        help="directory for generated sheets (default: %(default)s)",
+    )
+    args = parser.parse_args(argv)
+    out_dir = os.path.abspath(args.output_dir)
+    os.makedirs(out_dir, exist_ok=True)
     made = 0
     for name in sorted(os.listdir(REF_DIR)):
         if not name.endswith(".png"):
@@ -157,14 +166,14 @@ def main():
         if not os.path.exists(lvgl_path):
             print("missing LVGL snapshot:", name)
             continue
-        out_path = os.path.join(OUT_DIR, name.replace(".png", "-diff.png"))
+        out_path = os.path.join(out_dir, name.replace(".png", "-diff.png"))
         try:
             w, h = build(name, ref_path, lvgl_path, out_path)
             made += 1
             print(f"{os.path.basename(out_path)} {w}x{h}")
         except ValueError as exc:
             print("skip:", exc)
-    print(f"wrote {made} comparison sheets to {OUT_DIR}")
+    print(f"wrote {made} comparison sheets to {out_dir}")
     return 0 if made else 1
 
 
