@@ -205,20 +205,27 @@ static void test_profiles_and_detect(void) {
     PS_CHECK(cfg.display_rotate == 90 && cfg.screen_diagonal_tenths == 43);
     PS_CHECK(strcmp(cfg.backlight_path, "/sys/class/backlight/backlight_pwm0/brightness") == 0);
 
-    setenv("PICOSCREEN_BOARD_ID", "k1-max", 1);
-    PS_CHECK(ps_device_cfg_detect(&cfg) == PS_OK);
-    PS_CHECK(strcmp(cfg.board_id, "k1-max") == 0);
-    PS_CHECK(cfg.native_width == 480 && cfg.native_height == 800);
-    PS_CHECK(cfg.display_rotate == 90 && cfg.screen_diagonal_tenths == 43);
-    setenv("PICOSCREEN_BOARD_ID", "centauri-carbon-2", 1);
-    PS_CHECK(ps_device_cfg_detect(&cfg) == PS_OK);
-    PS_CHECK(strcmp(cfg.board_id, "centauri-carbon-2") == 0);
-    PS_CHECK(cfg.native_width == 532 && cfg.native_height == 300);
-    PS_CHECK(cfg.screen_diagonal_tenths == 35);
+    /* A detected framebuffer takes precedence over board defaults, even in CI. */
     setenv("PICOSCREEN_BOARD_ID", "custom-board", 1);
     PS_CHECK(ps_device_cfg_detect(&cfg) == PS_OK);
     PS_CHECK(strcmp(cfg.board_id, "custom-board") == 0);
     PS_CHECK(cfg.valid);
+    int32_t detected_width = cfg.native_width;
+    int32_t detected_height = cfg.native_height;
+    bool have_fb_size = detected_width > 0 && detected_height > 0;
+
+    setenv("PICOSCREEN_BOARD_ID", "k1-max", 1);
+    PS_CHECK(ps_device_cfg_detect(&cfg) == PS_OK);
+    PS_CHECK(strcmp(cfg.board_id, "k1-max") == 0);
+    PS_CHECK(cfg.native_width == (have_fb_size ? detected_width : 480));
+    PS_CHECK(cfg.native_height == (have_fb_size ? detected_height : 800));
+    PS_CHECK(cfg.display_rotate == 90 && cfg.screen_diagonal_tenths == 43);
+    setenv("PICOSCREEN_BOARD_ID", "centauri-carbon-2", 1);
+    PS_CHECK(ps_device_cfg_detect(&cfg) == PS_OK);
+    PS_CHECK(strcmp(cfg.board_id, "centauri-carbon-2") == 0);
+    PS_CHECK(cfg.native_width == (have_fb_size ? detected_width : 532));
+    PS_CHECK(cfg.native_height == (have_fb_size ? detected_height : 300));
+    PS_CHECK(cfg.screen_diagonal_tenths == 35);
     PS_CHECK(ps_device_cfg_detect(NULL) == PS_ERR_INVALID);
     unsetenv("PICOSCREEN_BOARD_ID");
 
