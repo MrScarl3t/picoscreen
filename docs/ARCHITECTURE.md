@@ -7,15 +7,24 @@ at every milestone.
 ## Module graph
 
 ```
-app  -> ui       -> m3e
-app  -> ui       -> core
-app  -> net      -> core
-app  -> platform -> core
-src/probe -> net
+picoscreen.cfg/layout.toml -> app -> session -> Moonraker socket
+                                  |             |
+                                  v             v
+                                model ------> ui/screens -> m3e -> platform
+                                                            |
+                                                            v
+                                                     SDL2 simulator
+src/probe -------------------------------> net
 ```
 
 `libs/m3e` is standalone and depends only on LVGL 9.6. It has no printer,
 filesystem, or network knowledge.
+
+The configuration and layout files feed the single-owner app loop. The session
+turns the Moonraker socket into an immutable model, and screens render that
+model through shared `m3e` primitives; the SDL2 simulator uses the same UI
+path. See the [milestone history](STATUS.md) and the existing [offline
+verification notes](ARCHITECTURE.md#testing).
 
 ## M1 implemented surface
 
@@ -167,6 +176,22 @@ Timing shifts were smaller than host run-to-run variation. Resident pages
 were measured with `mincore` over the startup buffer region, including
 boundary pages. The figures describe that region. Printer RSS and startup
 latency remain unmeasured.
+
+### Overlapping startup config reads
+
+Kinematics and calibration share a GET when both are ready to start the same
+config path in the same poll turn. Each parser consumes the decoded response
+before another job can overwrite it. Both readers advance independently on
+error. The app drops shared ownership on disconnect or printer switch.
+
+In offline Balanced loopback runs at 800x480, overlapping `machine.cfg`
+requests fell from two to one on cold connect and after an interrupted
+reconnect. Successful config body bytes fell from 49,122 to 24,561 on cold
+connect and from 49,120 to 24,560 after reconnect. The missing-file fixture
+also saved one request (six to five). It retained the independent
+`printer.cfg` reads because calibration reaches that file after two other
+fallback paths. Both configurations produced the expected kinematics and
+calibration, including distinct results from the new connection.
 
 ## UI model fingerprint cost
 

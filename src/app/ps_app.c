@@ -1429,6 +1429,7 @@ static void app_reset_runtime(ps_app *app) {
     app->calibration_seeded = false;
     app->calibration_retry_ms = 0;
     app->calibration_path = 0;
+    app->calibration_shares_job = false;
     ps_http_async_reset(&app->calibration_job);
     ps_http_response_reset(&app->startup_resp);
     app->touch_head = 0;

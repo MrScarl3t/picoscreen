@@ -680,6 +680,7 @@ static void init_test_app(ps_app *app) {
     ps_usb_mount_init(&app->usb_mount);
     app->console_job.fd = -1;
     app->kinematics_job.fd = -1;
+    app->calibration_job.fd = -1;
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
 }
@@ -1090,6 +1091,41 @@ static void test_console_seed_async(void) {
     PS_CHECK(strcmp(app.session.console[0], "// Klipper state: Ready") == 0);
     PS_CHECK(strcmp(app.session.console[1], "// Last print complete") == 0);
     PS_CHECK(strcmp(app.session.console[2], "ok") == 0);
+    ps_mock_stop(&server);
+}
+
+static void test_config_seed_shared(void) {
+    static const char cfg[] = "[printer]\nkinematics: corexy\n[input_shaper]\n"
+                              "shaper_type_x: mzv\nshaper_freq_x: 41\n";
+    char response[256];
+    char base[64];
+    ps_mock_server server;
+    ps_app app;
+    int64_t deadline = ps_now_ms() + 2000;
+    int length = snprintf(response, sizeof(response),
+                          "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n%s", sizeof(cfg) - 1, cfg);
+    init_test_app(&app);
+    ps_session_init(&app.session);
+    if (ps_mock_start(&server, response, (size_t)length, 0, 0) != PS_OK) {
+        PS_CHECK(false);
+        return;
+    }
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
+    PS_CHECK(!ps_app_seed_config(&app, true, ps_now_ms()));
+    PS_CHECK(ps_http_async_active(&app.kinematics_job));
+    PS_CHECK(!ps_http_async_active(&app.calibration_job));
+    bool updated = false;
+    while (ps_http_async_active(&app.kinematics_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app.kinematics_job.fd, ps_http_async_events(&app.kinematics_job), 0};
+        (void)poll(&probe, 1, 10);
+        updated = ps_app_seed_config(&app, true, ps_now_ms());
+    }
+    const ps_calibration *cal = ps_session_calibration_get(&app.session);
+    PS_CHECK(updated && cal != NULL && cal->shaper_x_valid && cal->shaper_freq_x == 41.0f);
+    PS_CHECK(app.kinematics_seeded && strcmp(app.session.kinematics, "CoreXY") == 0);
+    PS_CHECK(app.calibration_path == 1 && !app.calibration_shares_job);
+    (void)ps_app_seed_config(&app, false, ps_now_ms());
     ps_mock_stop(&server);
 }
 
@@ -1563,6 +1599,7 @@ int main(void) {
     test_adaptive_tick_and_dark();
     test_display_ambient_modes();
     test_console_seed_async();
+    test_config_seed_shared();
     test_kinematics_seed_fallback();
     test_kinematics_seed_retry();
     test_model_sync_preserves_settings();

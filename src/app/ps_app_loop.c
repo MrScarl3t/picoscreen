@@ -84,34 +84,33 @@ static void kinematics_advance(ps_app *app, int64_t now) {
     }
 }
 
-void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
+bool ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
     ps_http_timeouts timeouts;
     if (!live) {
         app->kinematics_seeded = false;
         app->kinematics_path = 0;
         ps_http_async_abort(&app->kinematics_job);
-        return;
+        return false;
     }
     if (ps_http_async_active(&app->kinematics_job)) {
         if (!ps_http_async_step(&app->kinematics_job, &app->startup_resp)) {
-            return;
+            return false;
         }
         if (ps_http_async_error(&app->kinematics_job) == PS_OK &&
             app->startup_resp.body_length > 0) {
             ps_session_set_kinematics(&app->session, app->startup_resp.body,
                                       app->startup_resp.body_length);
         }
-        ps_http_async_abort(&app->kinematics_job);
         if (app->session.kinematics[0] != '\0') {
             app->kinematics_seeded = true;
         } else {
             kinematics_advance(app, now);
         }
-        return;
+        return true;
     }
     if (app->kinematics_seeded || app->session.kinematics[0] != '\0' ||
         now < app->kinematics_retry_ms) {
-        return;
+        return false;
     }
     if (app->kinematics_path >= PS_KINEMATICS_PATH_COUNT) {
         app->kinematics_path = 0;
@@ -123,6 +122,7 @@ void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
                             &timeouts) != PS_OK) {
         kinematics_advance(app, now);
     }
+    return false;
 }
 
 static void calibration_advance(ps_app *app, int64_t now) {
@@ -141,9 +141,18 @@ static void calibration_advance(ps_app *app, int64_t now) {
     }
 }
 
+static bool calibration_finish(ps_app *app, const ps_http_async *job, int64_t now) {
+    bool updated = ps_http_async_error(job) == PS_OK && app->startup_resp.body_length > 0;
+    if (updated) {
+        ps_session_apply_calibration_cfg(&app->session, app->startup_resp.body,
+                                         app->startup_resp.body_length);
+    }
+    calibration_advance(app, now);
+    return updated;
+}
+
 bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now) {
     ps_http_timeouts timeouts;
-    bool updated = false;
     if (!live) {
         app->calibration_seeded = false;
         app->calibration_path = 0;
@@ -154,15 +163,7 @@ bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now) {
         if (!ps_http_async_step(&app->calibration_job, &app->startup_resp)) {
             return false;
         }
-        if (ps_http_async_error(&app->calibration_job) == PS_OK &&
-            app->startup_resp.body_length > 0) {
-            ps_session_apply_calibration_cfg(&app->session, app->startup_resp.body,
-                                             app->startup_resp.body_length);
-            updated = true;
-        }
-        ps_http_async_abort(&app->calibration_job);
-        calibration_advance(app, now);
-        return updated;
+        return calibration_finish(app, &app->calibration_job, now);
     }
     if (app->calibration_seeded || now < app->calibration_retry_ms) {
         return false;
@@ -181,6 +182,35 @@ bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now) {
         calibration_advance(app, now);
     }
     return false;
+}
+
+bool ps_app_seed_config(ps_app *app, bool live, int64_t now) {
+    if (!live)
+        app->calibration_shares_job = false;
+
+    /* Only join a request at launch, when both readers need this exact path. */
+    if (live && !app->calibration_shares_job && !app->calibration_seeded &&
+        now >= app->calibration_retry_ms && !ps_http_async_active(&app->calibration_job) &&
+        !ps_http_async_active(&app->kinematics_job) && !app->kinematics_seeded &&
+        app->session.kinematics[0] == '\0' && now >= app->kinematics_retry_ms &&
+        app->kinematics_path < PS_KINEMATICS_PATH_COUNT &&
+        app->calibration_path < PS_CAL_CFG_PATH_COUNT &&
+        strcmp(k_kinematics_paths[app->kinematics_path],
+               k_calibration_paths[app->calibration_path]) == 0) {
+        app->calibration_shares_job = true;
+        if (app->calibration_path == 0)
+            ps_session_calibration_reset_cfg(&app->session);
+    }
+
+    bool finished = ps_app_seed_kinematics(app, live, now);
+    if (app->calibration_shares_job) {
+        if (ps_http_async_active(&app->kinematics_job))
+            return false;
+        app->calibration_shares_job = false;
+        if (finished)
+            return calibration_finish(app, &app->kinematics_job, now);
+    }
+    return ps_app_seed_calibration(app, live, now);
 }
 
 static uint64_t model_fingerprint(ps_ui_model *model) {
@@ -217,8 +247,7 @@ static void sync_ui(ps_app *app) {
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
     ps_app_seed_console(app, live, now);
-    ps_app_seed_kinematics(app, live, now);
-    if (ps_app_seed_calibration(app, live, now)) {
+    if (ps_app_seed_config(app, live, now)) {
         const ps_calibration *live_cal = ps_session_calibration_get(&app->session);
         if (live_cal != NULL && live_cal->seen) {
             app->model.cal = *live_cal;

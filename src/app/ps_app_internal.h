@@ -99,6 +99,7 @@ typedef struct ps_app {
     bool calibration_seeded;
     int64_t calibration_retry_ms;
     uint8_t calibration_path;
+    bool calibration_shares_job;
     ps_http_async calibration_job;
     ps_http_response startup_resp;
     uint8_t touch_head;
@@ -136,9 +137,11 @@ bool ps_app_loop_timers_enabled(bool dark);
 int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t now);
 /* Async seeding state machines; exposed for offline loopback-mock tests. */
 void ps_app_seed_console(ps_app *app, bool live, int64_t now);
-void ps_app_seed_kinematics(ps_app *app, bool live, int64_t now);
+bool ps_app_seed_kinematics(ps_app *app, bool live, int64_t now);
 /* Fetches bounded raw printer.cfg includes; true when calibration fields were updated. */
 bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now);
+/* Advances both config readers, sharing exact-path requests they start together. */
+bool ps_app_seed_config(ps_app *app, bool live, int64_t now);
 /* Runs the poll loop until a deadline, signal, or fatal poll error. */
 ps_err_t ps_app_loop(ps_app *app);
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */
