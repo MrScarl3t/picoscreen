@@ -199,7 +199,7 @@ bool build_png(uint8_t *out, size_t cap, size_t *out_len, uint16_t width, uint16
     zdata[zlen++] = 0x01;
     while (remaining > 0) {
         size_t block = remaining > 65535u ? 65535u : remaining;
-        uint16_t nlen = (uint16_t)~(uint16_t)block;
+        uint16_t nlen = (uint16_t)(~((uint16_t)block));
         zdata[zlen++] = remaining <= 65535u ? 0x01 : 0x00;
         zdata[zlen++] = (uint8_t)block;
         zdata[zlen++] = (uint8_t)(block >> 8);

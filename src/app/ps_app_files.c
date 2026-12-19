@@ -114,7 +114,7 @@ static bool sync_thumbnails(ps_app_files *files, ps_ui_model *model) {
             ps_file_entry *row = &files->list.entries[files->list.visible[i]];
             if (!ps_thumb_cache_get(cache, row->thumbnail, &view)) {
                 row->thumbnail[0] = '\0';
-                files->meta_done &= (uint16_t)~(1u << i);
+                files->meta_done &= (uint16_t)(~(1u << i));
             }
         }
         if (!ps_thumb_cache_get(cache, files->current_thumb, &view))
