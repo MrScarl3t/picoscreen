@@ -11,9 +11,15 @@
 #include <stdint.h>
 
 #include "lvgl.h"
+#include "m3e/m3e_button.h"
 
 #include "ui/ps_ui_types.h"
 
+uint8_t ps_system_updates_count(const ps_ui_model *model);
+lv_obj_t *ps_system_updates_row(lv_obj_t *parent, const char *name, const char *detail);
+lv_obj_t *ps_system_updates_action(lv_obj_t *row, const char *label, int32_t min_width,
+                                   m3e_button_variant_t variant, lv_event_cb_t cb, void *data);
+void ps_system_updates_status(lv_obj_t *row, const char *label, bool current);
 void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
                                      const ps_update_component *component);
 void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component *component);

@@ -1,11 +1,13 @@
 #include "lvgl.h"
 #include "m3e/m3e_tokens.h"
+#include "net/ps_updates_net.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/screens/ps_system_pages.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #if PS_TIER_ID >= 3
 static void seed_update_component(ps_update_component *component, const char *name,
@@ -72,6 +74,43 @@ static int check_update_button_labels(lv_obj_t *obj, const char *text) {
     return count;
 }
 
+static void capture_check(ps_ui_action action, int32_t arg, void *user) {
+    (void)arg;
+    if (action == PS_UI_ACTION_UPDATE_CHECK)
+        ++*(int *)user;
+}
+
+static void check_channel(lv_obj_t *content, const char *selected) {
+    static const char *const labels[] = {"Stable", "Beta", "Nightly"};
+    for (size_t i = 0; i < 3; i++) {
+        lv_obj_t *label = test_ui_find_label_text(content, labels[i], false);
+        PS_CHECK(label != NULL);
+        if (!label)
+            continue;
+        lv_obj_t *choice = lv_obj_get_parent(label);
+        bool active = strcmp(labels[i], selected) == 0;
+        PS_CHECK(lv_obj_has_state(choice, LV_STATE_CHECKED) == active);
+        PS_CHECK(lv_obj_get_style_bg_opa(choice, LV_PART_MAIN) ==
+                 (active ? LV_OPA_COVER : LV_OPA_TRANSP));
+    }
+}
+
+static void check_network(int32_t w, int32_t h) {
+    PS_CHECK(setenv("PS_NET_IFACE", "ps-test-missing", 1) == 0);
+    ps_system_section_set(PS_SYS_NETWORK);
+    ps_ui_refresh_screen();
+    lv_obj_t *content = ps_shell_content();
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_count_label_text(content, "Network status", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "Wi-Fi unavailable", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "Scan Wi-Fi", false) == 0);
+    PS_CHECK(test_ui_count_label_text(content, "-", false) == 0);
+    PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
+    lv_refr_now(lv_display_get_default());
+    test_ui_dump_ppm("system-network", w, h);
+    PS_CHECK(unsetenv("PS_NET_IFACE") == 0);
+}
+
 void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_model model;
     lv_obj_t *content;
@@ -93,18 +132,46 @@ void check_m21_system_updates(int32_t w, int32_t h) {
                           PS_UPDATE_UP_TO_DATE);
     seed_update_component(&model.updates.components[4], "klipperscreen", "v0.1.0", "v0.1.0",
                           PS_UPDATE_UP_TO_DATE);
+    model.self_update_status = PS_OK;
+    strcpy(model.self_update_installed_version, "0.0.1");
+    strcpy(model.self_update_available_version, "0.0.2");
+    model.self_install_can_request = true;
     model.active_screen = PS_SCREEN_ID_system;
-    ps_system_section_set(PS_SYS_UPDATES);
+    ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);
+    m3e_tokens_set_scale_pct(w == 800 ? 124 : 100);
+    ps_ui_refresh_screen();
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    lv_obj_t *subtitle = test_ui_find_label_text(content, "3 available", false);
+    PS_CHECK(subtitle != NULL);
+    if (subtitle)
+        PS_CHECK(lv_obj_get_style_text_align(subtitle, LV_PART_MAIN) == LV_TEXT_ALIGN_CENTER);
+    lv_refr_now(lv_display_get_default());
+    test_ui_dump_ppm("system-hub-polish", w, h);
+    check_network(w, h);
+    ps_system_section_set(PS_SYS_UPDATES);
+    ps_ui_refresh_screen();
     lv_obj_update_layout(ps_shell_content());
     content = ps_shell_content();
 
     PS_CHECK(test_ui_find_label_text(content, "Components", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Channel", false) != NULL);
-    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
-    PS_CHECK(test_ui_count_label_text(content, "Update", false) == 2);
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
+    PS_CHECK(test_ui_find_label_text(content, "3 updates available", false) != NULL);
+    lv_obj_t *name = test_ui_find_label_text(content, "picoscreen", false);
+    lv_obj_t *version = test_ui_find_label_text(content, "v0.0.1 -> 0.0.2", false);
+    PS_CHECK(name && version);
+    if (name && version) {
+        lv_obj_t *info = lv_obj_get_parent(name);
+        lv_obj_t *row = lv_obj_get_parent(info);
+        PS_CHECK(lv_obj_get_parent(version) == info);
+        PS_CHECK(lv_obj_get_child_count(row) == 2);
+        PS_CHECK(check_update_button_labels(row, "Update") == 1);
+    }
+    PS_CHECK(test_ui_count_label_text(content, "Update", false) == 3);
     PS_CHECK(test_ui_count_label_text(content, "Up to date", false) == 3);
     PS_CHECK(test_ui_find_label_text(content, "klipper", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "v0.12.0 -> v0.13.0", false) != NULL);
@@ -115,47 +182,45 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     test_ui_dump_ppm("m21-updates", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
-    /* Regression: .141 800x480 at ~125% dp scale keeps update buttons single-line. */
-    m3e_tokens_set_scale_pct(125);
-    ps_ui_refresh_screen();
-    lv_obj_update_layout(ps_shell_content());
-    content = ps_shell_content();
-    PS_CHECK(check_update_button_labels(content, "Update") == 2);
+    PS_CHECK(check_update_button_labels(content, "Update") == 3);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
-    PS_CHECK(check_update_button_labels(content, "Install Update") == 1);
-    PS_CHECK(check_update_button_labels(content, "stable") == 1);
-    PS_CHECK(check_update_button_labels(content, "beta") == 1);
-    PS_CHECK(check_update_button_labels(content, "nightly") == 1);
-    m3e_tokens_set_scale_pct(100);
+    PS_CHECK(!test_ui_find_label_text(content, "Check", false));
+    check_channel(content, "Stable");
+    int checks = 0;
+    (void)ps_updates_take_refresh_request();
+    ps_ui_set_action_observer(capture_check, &checks);
+    test_ui_click_label_button(content, "Refresh");
+    PS_CHECK(checks == 1 && ps_updates_take_refresh_request());
+    ps_ui_set_action_observer(NULL, NULL);
 
-    /* Stable uses the Moonraker-managed component instead of a second self-update row. */
-    seed_update_component(&model.updates.components[4], "picoscreen", "v1", "v2",
-                          PS_UPDATE_AVAILABLE);
+    /* A stable managed component replaces the self-update offer and its count. */
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",
+                          PS_UPDATE_UP_TO_DATE);
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);
-    lv_obj_update_layout(ps_shell_content());
     content = ps_shell_content();
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
-    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 0);
-    test_ui_click_label_button(content, "beta");
+    PS_CHECK(test_ui_find_label_text(content, "v0.0.1 (stable)", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "2 updates available", false) != NULL);
+    test_ui_click_label_button(content, "Beta");
     PS_CHECK(strcmp(channel, "1") == 0);
+    lv_timer_handler();
     content = ps_shell_content();
-    lv_obj_update_layout(content);
-    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 0);
-    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
-    PS_CHECK(test_ui_find_label_text(content, "Check", false) != NULL);
-    test_ui_click_label_button(content, "nightly");
-    PS_CHECK(strcmp(channel, "2") == 0);
-    content = ps_shell_content();
-    lv_obj_update_layout(content);
-    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 0);
-    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
-    test_ui_click_label_button(content, "stable");
-    PS_CHECK(strcmp(channel, "0") == 0);
-    content = ps_shell_content();
-    lv_obj_update_layout(content);
+    check_channel(content, "Beta");
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
-    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 0);
+    PS_CHECK(test_ui_find_label_text(content, "3 updates available", false) != NULL);
+    test_ui_click_label_button(content, "Nightly");
+    PS_CHECK(strcmp(channel, "2") == 0);
+    lv_timer_handler();
+    content = ps_shell_content();
+    check_channel(content, "Nightly");
+    m3e_tokens_set_scale_pct(124);
+    ps_ui_refresh_screen();
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    PS_CHECK(check_update_button_labels(content, "Update") == 3);
+    check_channel(content, "Nightly");
+    m3e_tokens_set_scale_pct(100);
     ps_ui_set_cfg_io(NULL, NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());

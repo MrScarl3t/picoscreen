@@ -114,59 +114,77 @@ static void connect_pressed(lv_event_t *e) {
     lv_obj_add_event_cb(connect, connect_confirm, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
 }
+static lv_obj_t *network_row(lv_obj_t *parent) {
+    lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row, 0, 0, m3e_space(2));
+    return row;
+}
+
+static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
+                           m3e_button_variant_t variant) {
+    lv_obj_t *action = m3e_button_create(row, label, variant);
+    ps_ui_dense(action);
+    lv_obj_set_size(action, LV_SIZE_CONTENT, m3e_scale_px(34));
+    lv_obj_set_ext_click_area(action, m3e_scale_px(7));
+    lv_obj_add_event_cb(action, cb, LV_EVENT_CLICKED, data);
+}
+
 static void build_status(lv_obj_t *parent) {
     ps_wifi_status_read(&s_live);
     ps_card_parts card = ps_sys_card(parent);
-    const char *link = s_live.status == PS_WIFI_UNAVAILABLE
-                           ? "Unavailable"
-                           : (s_live.connected ? "Connected" : "Disconnected");
-    ps_sys_info(card.body, "Interface", s_live.iface[0] ? s_live.iface : "wlan0");
-    ps_sys_info(card.body, "Wi-Fi", link);
-    ps_sys_info(card.body, "SSID", s_live.ssid[0] ? s_live.ssid : "-");
-    ps_sys_info(card.body, "IP address", s_live.ip[0] ? s_live.ip : "-");
-    ps_sys_info(card.body, "Gateway", s_live.gateway[0] ? s_live.gateway : "-");
-    if (s_live.notice[0])
-        ps_sys_note(card.body, s_live.notice);
-    lv_obj_t *ref = ps_sys_action(card.body, "Refresh", refresh_pressed, NULL, M3E_BUTTON_TEXT);
-    lv_obj_set_ext_click_area(ref, 7);
-    if (!ps_policy_allow_network_edit()) {
+    bool available = s_live.status != PS_WIFI_UNAVAILABLE;
+    lv_obj_t *head = network_row(card.body);
+    lv_obj_t *title = ps_sys_heading(head, "Network status");
+    lv_obj_set_flex_grow(title, 1);
+    const char *link = !available ? "Wi-Fi unavailable"
+                                  : (s_live.connected ? "Wi-Fi connected" : "Wi-Fi disconnected");
+    ps_ui_chip(head, link, s_live.connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
+               s_live.connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
+    network_action(head, "Refresh", refresh_pressed, NULL, M3E_BUTTON_TONAL);
+    if ((available || s_live.ip[0]) && s_live.iface[0])
+        ps_sys_info(card.body, "Interface", s_live.iface);
+    if (s_live.ssid[0])
+        ps_sys_info(card.body, "SSID", s_live.ssid);
+    if (s_live.ip[0])
+        ps_sys_info(card.body, "IP address", s_live.ip);
+    if (s_live.gateway[0])
+        ps_sys_info(card.body, "Gateway", s_live.gateway);
+    if (!available)
+        ps_sys_note(card.body, "Wi-Fi controls require a wireless interface and Wi-Fi backend.");
+    if (!ps_policy_allow_network_edit())
         ps_sys_note(card.body, "Network editing is disabled by OEM policy.");
+    if (!available || !ps_policy_allow_network_edit())
         return;
-    }
-    lv_obj_t *scan = ps_sys_action(card.body, "Scan Wi-Fi", scan_pressed, NULL, M3E_BUTTON_TONAL);
-    lv_obj_set_ext_click_area(scan, 7);
-    if (s_live.connected) {
-        lv_obj_t *disc =
-            ps_sys_action(card.body, "Disconnect", disconnect_pressed, NULL, M3E_BUTTON_OUTLINED);
-        lv_obj_set_ext_click_area(disc, 7);
-    }
+    lv_obj_t *actions = network_row(card.body);
+    network_action(actions, "Scan Wi-Fi", scan_pressed, NULL, M3E_BUTTON_TONAL);
+    if (s_live.connected)
+        network_action(actions, "Disconnect", disconnect_pressed, NULL, M3E_BUTTON_OUTLINED);
 }
+
 static void build_access_points(lv_obj_t *parent) {
-    if (!s_scanned || !ps_policy_allow_network_edit())
+    if (!s_scanned || s_live.status == PS_WIFI_UNAVAILABLE || !ps_policy_allow_network_edit())
         return;
+    ps_card_parts card = ps_sys_card(parent);
+    ps_sys_heading(card.body, "Nearby Wi-Fi networks");
     if (s_ap_count <= 0) {
-        ps_card_parts empty = ps_sys_card(parent);
-        ps_sys_note(empty.body,
-                    s_ap_count < 0 ? "Wi-Fi scan unavailable." : "No Wi-Fi networks found.");
+        ps_sys_note(card.body, s_ap_count < 0 ? "Wi-Fi scan failed." : "No Wi-Fi networks found.");
         return;
     }
     for (int i = 0; i < s_ap_count && i < NET_AP_MAX; i++) {
-        ps_card_parts card = ps_sys_card(parent);
-        lv_obj_t *head = ps_ui_row(card.body);
-        lv_obj_set_width(head, LV_PCT(100));
-        ps_ui_pad(head, 0, 0, m3e_space(1));
-        lv_obj_t *name = ps_ui_label(head, s_aps[i].ssid, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-        lv_obj_set_flex_grow(name, 1);
-        if (s_aps[i].connected)
-            (void)ps_ui_chip(head, "Connected", M3E_ROLE_PRIMARY_CONTAINER,
-                             M3E_ROLE_ON_PRIMARY_CONTAINER);
+        lv_obj_t *row = network_row(card.body);
+        lv_obj_t *info = ps_ui_col(row);
+        lv_obj_set_flex_grow(info, 2);
+        ps_ui_pad(info, 0, 0, 0);
+        lv_obj_t *name = ps_ui_label(info, s_aps[i].ssid, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+        ps_ui_fit(name);
         char text[80];
-        snprintf(text, sizeof(text), "%u%% signal  %s", (unsigned)s_aps[i].signal_pct,
-                 s_aps[i].security[0] ? s_aps[i].security : "Open");
-        ps_sys_note(card.body, text);
-        lv_obj_t *btn = ps_sys_action(card.body, s_aps[i].connected ? "Reconnect" : "Connect",
-                                      connect_pressed, (void *)(intptr_t)i, M3E_BUTTON_FILLED);
-        lv_obj_set_ext_click_area(btn, 7);
+        snprintf(text, sizeof(text), "%s%u%% signal • %s", s_aps[i].connected ? "Connected • " : "",
+                 (unsigned)s_aps[i].signal_pct, s_aps[i].security[0] ? s_aps[i].security : "Open");
+        ps_ui_fit(ps_ui_caption(info, text, M3E_ROLE_ON_SURFACE_VARIANT));
+        network_action(row, s_aps[i].connected ? "Reconnect" : "Connect", connect_pressed,
+                       (void *)(intptr_t)i, M3E_BUTTON_FILLED);
     }
 }
 void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {

@@ -1,5 +1,5 @@
 /*
- * Purpose: Builds the PicoScreen self-update status card.
+ * Purpose: Builds the PicoScreen self-update row and channel selector.
  * Ownership: Appends LVGL widgets; owns no persistent state or heap.
  * Threading: Single UI thread; callbacks use the UI facade only.
  * Lifetime: Created widgets belong to the supplied LVGL parent.
@@ -12,6 +12,8 @@
 
 #include "ui/ps_ui_types.h"
 
-void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model, bool managed);
+int ps_system_updates_managed(const ps_update_status *updates);
+void ps_system_updates_build_channel(lv_obj_t *parent);
+void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model);
 
 #endif

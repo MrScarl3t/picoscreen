@@ -94,6 +94,13 @@ if(CMAKE_CROSSCOMPILING)
   set(PS_BUILD_TESTS OFF CACHE BOOL "Tests are host-only" FORCE)
 endif()
 
+execute_process(COMMAND git rev-parse --verify HEAD
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  RESULT_VARIABLE _ps_git_result OUTPUT_VARIABLE PS_BUILD_COMMIT
+  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT _ps_git_result STREQUAL "0")
+  set(PS_BUILD_COMMIT "")
+endif()
 configure_file(cmake/ps_build_config.h.in "${CMAKE_BINARY_DIR}/generated/ps_build_config.h" @ONLY)
 
 add_compile_definitions(_POSIX_C_SOURCE=200809L)
@@ -438,7 +445,7 @@ if(PS_BUILD_TESTS)
     src/app/ps_app_self_update_identity.c
     src/app/ps_app_self_update_install.c
     src/net/ps_self_update.c)
-  target_include_directories(test_update_manifest PRIVATE src)
+  target_include_directories(test_update_manifest PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
   target_link_libraries(test_update_manifest PRIVATE ps_yyjson)
   target_compile_options(test_update_manifest PRIVATE -UNDEBUG)
   target_link_options(test_update_manifest PRIVATE "LINKER:--wrap=execve")

@@ -1,3 +1,4 @@
+#include "ps_build_config.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -186,6 +187,14 @@ int main(int argc, char **argv) {
     REQUIRE(!ps_app_update_identity_parse(build_info, sizeof(build_info) - 1, "armv7", "balanced",
                                           &identity));
     REQUIRE(argc == 2 || argc == 3);
+    if (argc == 2) {
+        REQUIRE(ps_app_update_identity_read(PS_BUILD_ISA, PS_BUILD_TIER, &identity));
+        REQUIRE(!strcmp(identity.version, PS_VERSION));
+        REQUIRE(!strcmp(identity.commit, PS_BUILD_COMMIT));
+        REQUIRE(!strcmp(identity.isa, PS_BUILD_ISA));
+        REQUIRE(!strcmp(identity.tier, PS_BUILD_TIER));
+        REQUIRE(identity.binary_sha256[0] == '\0');
+    }
     FILE *fixture = fopen(argv[1], "rb");
     REQUIRE(fixture);
     size_t size = fread(json, 1, sizeof(json) - 1, fixture);
@@ -196,7 +205,9 @@ int main(int argc, char **argv) {
     response_size = size;
     REQUIRE(run_check(&release, 0, false) == PS_OK);
     REQUIRE(strcmp(release.version, "0.0.2") == 0);
-    REQUIRE(strcmp(release.installed_version, argc == 3 ? argv[2] : "") == 0);
+    REQUIRE(strcmp(release.installed_version, argc == 3 ? argv[2] : PS_VERSION) == 0);
+    if (argc == 2)
+        REQUIRE(strcmp(release.installed_commit, PS_BUILD_COMMIT) == 0);
     response_size = sizeof(response);
     REQUIRE(run_check(&release, 0, false) == PS_ERR_TOO_LARGE);
     hold_downloader = true;

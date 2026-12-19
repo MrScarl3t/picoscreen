@@ -28,43 +28,17 @@ static void heading(lv_obj_t *body, const char *text) {
     ps_ui_text_font(label, &lv_font_montserrat_12);
 }
 
-static int32_t dense_button_width(lv_obj_t *button, const char *label, int32_t min_width) {
-    int32_t width = m3e_scale_px(min_width);
-    lv_obj_t *text = lv_obj_get_child(button, 0);
-    if (text && label) {
-        const lv_font_t *font = lv_obj_get_style_text_font(text, LV_PART_MAIN);
-        lv_point_t size = {0, 0};
-        if (font) {
-            lv_text_get_size(&size, label, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            int32_t needed = size.x + 2 * 8 + 2; /* ps_ui_dense pad + rounding slack */
-            if (needed > width)
-                width = needed;
-        }
-    }
-    return width;
-}
-
-static lv_obj_t *action_button(lv_obj_t *parent, const char *label, int32_t min_width,
-                               lv_event_cb_t cb, void *data, m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(parent, label, variant);
-    ps_ui_dense(button);
-    ps_ui_button_fit(button);
-    lv_obj_set_size(button, dense_button_width(button, label, min_width), m3e_scale_px(34));
-    lv_obj_set_ext_click_area(button, 8);
-    if (cb) {
-        lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
-    }
-    return button;
-}
-
 static void refresh_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     (void)e;
     if (!ps_policy_allow_updates_ui())
         return;
     ps_updates_request_refresh();
+    bool checking = ps_ui_request_action(PS_UI_ACTION_UPDATE_CHECK, 0);
     if (!model || model->link_state != PS_LINK_LIVE) {
-        ps_ui_toast_show("Offline - check queued until Moonraker connects", 2400, true);
+        ps_ui_toast_show(checking ? "Checking PicoScreen. Moonraker refresh queued."
+                                  : "Offline - Moonraker refresh queued",
+                         2400, false);
         return;
     }
     if (model->control_enabled && ps_ui_intent_control() &&
@@ -79,7 +53,7 @@ static void refresh_pressed(lv_event_t *e) {
 static const char *state_summary(const ps_ui_model *model, const ps_update_status *updates,
                                  uint8_t pending, char *text, size_t cap) {
     bool live = model->link_state == PS_LINK_LIVE;
-    if (!updates->enabled || !updates->available) {
+    if (!pending && (!updates->enabled || !updates->available)) {
         if (!live) {
             snprintf(text, cap, "Offline");
         } else if ((model->caps.flags & PS_CAP_UPDATE) == 0) {
@@ -117,7 +91,8 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
                       M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(status, &lv_font_montserrat_10);
     ps_ui_fit(status);
-    (void)action_button(row, "Refresh", 80, refresh_pressed, NULL, M3E_BUTTON_TONAL);
+    ps_system_updates_action(row, "Refresh", 80, M3E_BUTTON_TONAL, refresh_pressed, NULL);
+    ps_system_updates_build_channel(parent);
 }
 
 static void build_state_note(lv_obj_t *parent, const ps_ui_model *model,
@@ -160,29 +135,20 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     model = ctx->model;
     updates = &model->updates;
-    available = ps_updates_pending(updates);
+    available = ps_system_updates_count(model);
     build_toolbar(parent, model, updates, available);
     ps_card_parts card = ps_sys_card(parent);
     heading(card.body, "Components");
-    char channel[16] = "0";
-    (void)ps_ui_cfg_get("updates.channel", channel, sizeof(channel));
-    int managed = -1;
-    if (channel[0] == '0' && updates->enabled && updates->available) {
-        for (uint8_t i = 0; i < updates->count; i++) {
-            if (strcmp(updates->components[i].name, "picoscreen") == 0) {
-                managed = i;
-                break;
-            }
-        }
-    }
+    int managed = ps_system_updates_managed(updates);
     if (managed >= 0) {
         const ps_update_component *component = &updates->components[managed];
         if (component->state == PS_UPDATE_UP_TO_DATE)
             ps_system_updates_row_uptodate(card.body, component);
         else
             ps_system_updates_row_available(card.body, (uint8_t)managed, component);
+    } else {
+        ps_system_updates_build_pico(card.body, model);
     }
-    ps_system_updates_build_pico(card.body, model, managed >= 0);
     for (uint8_t i = 0; i < updates->count; i++) {
         const ps_update_component *component = &updates->components[i];
         if (strcmp(component->name, "picoscreen") == 0)

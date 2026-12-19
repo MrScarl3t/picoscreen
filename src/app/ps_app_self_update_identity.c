@@ -7,6 +7,7 @@
 #include <unistd.h>
 
 #include "net/ps_self_update.h"
+#include "ps_build_config.h"
 
 #define INFO_MAX 2048u
 
@@ -52,13 +53,13 @@ bool ps_app_update_identity_parse(const char *info, size_t length, const char *i
         !hex_string(parsed.commit, 40) || !hex_string(parsed.binary_sha256, 64)) {
         return false;
     }
+    parsed.isa = ps_app_update_manifest_isa(info_isa);
     parsed.tier = ps_app_update_manifest_tier(info_tier);
     *out = parsed;
     return true;
 }
 
-bool ps_app_update_identity_read(const char *isa, const char *build_tier,
-                                 ps_app_update_identity *out) {
+static bool read_build_info(const char *isa, const char *build_tier, ps_app_update_identity *out) {
     char path[1024], info[INFO_MAX + 1];
     static const char name[] = "BUILD-INFO";
     ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
@@ -95,6 +96,19 @@ bool ps_app_update_identity_read(const char *isa, const char *build_tier,
     }
     close(fd);
     return false;
+}
+
+bool ps_app_update_identity_read(const char *isa, const char *build_tier,
+                                 ps_app_update_identity *out) {
+    if (!out)
+        return false;
+    if (read_build_info(isa, build_tier, out))
+        return true;
+    *out = (ps_app_update_identity){.version = PS_VERSION,
+                                    .commit = PS_BUILD_COMMIT,
+                                    .isa = PS_BUILD_ISA,
+                                    .tier = PS_BUILD_TIER};
+    return true;
 }
 
 bool ps_app_update_identity_matches(const ps_app_update_identity *identity, const char *hash_output,

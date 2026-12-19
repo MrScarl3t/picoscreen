@@ -17,6 +17,9 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_system_pages.h"
+#if PS_TIER_ID >= 3
+#include "ui/screens/ps_system_updates.h"
+#endif
 
 typedef struct hub_entry {
     const char *glyph;
@@ -160,33 +163,28 @@ static bool health_good(const ps_ui_model *m) {
     return m->link_state == PS_LINK_LIVE && valid && m->host_pressure <= 80 && temp < 75.0f;
 }
 
-static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e_role_t dot,
+static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e_role_t tone,
                      int32_t badge) {
     ps_card_parts card = ps_ui_card(row, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, 0);
     lv_obj_set_height(card.card, LV_PCT(100));
     lv_obj_set_flex_grow(card.card, 1);
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 2, 1, 0);
+    ps_ui_pad(card.card, m3e_scale_px(2), m3e_scale_px(1), 0);
+    ps_ui_pad(card.body, 0, m3e_scale_px(3), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     m3e_icon_badge_glyph(card.body, entry->glyph, badge);
 
     lv_obj_t *title = ps_ui_label(card.body, entry->title, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_10);
+    ps_ui_text_font(title, &lv_font_montserrat_12);
     ps_ui_fit(title);
     ps_ui_text_center(title);
 
-    lv_obj_t *line = ps_ui_row(card.body);
-    lv_obj_set_width(line, LV_PCT(100));
-    ps_ui_pad(line, 0, 0, 3);
-    if (dot < M3E_ROLE_COUNT)
-        (void)ps_ui_dot(line, dot, 6);
-    lv_obj_t *sub_label = ps_ui_label(line, sub, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_flex_grow(sub_label, 1);
-    ps_ui_text_font(sub_label, &lv_font_montserrat_10);
+    lv_obj_t *sub_label = ps_ui_label(card.body, sub, M3E_TEXT_MICRO,
+                                      tone < M3E_ROLE_COUNT ? tone : M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(sub_label);
-
+    ps_ui_text_center(sub_label);
     lv_obj_add_event_cb(card.card, open_section, LV_EVENT_CLICKED,
                         (void *)(intptr_t)entry->section);
 }
@@ -196,7 +194,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     int32_t width = lv_display_get_horizontal_resolution(NULL);
     int32_t height = lv_display_get_vertical_resolution(NULL);
     int per_row = height > width ? 2 : 4;
-    int32_t badge = m3e_scale_px(m3e_panel_dp(width) <= 560 ? 30 : 34);
+    int32_t badge = m3e_scale_px(32);
 
     char host[96];
     if (m->snap.printer.host[0])
@@ -225,8 +223,12 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     else
         snprintf(health, sizeof(health), "%s%s", health_good(m) ? "Good" : "No data", maintenance);
     char updates[32];
-    if (m->update_pending > 0)
-        snprintf(updates, sizeof(updates), "%u available", (unsigned)m->update_pending);
+    uint8_t pending = 0;
+#if PS_TIER_ID >= 3
+    pending = ps_system_updates_count(m);
+#endif
+    if (pending > 0)
+        snprintf(updates, sizeof(updates), "%u available", (unsigned)pending);
     else
         snprintf(updates, sizeof(updates), "Up to date");
     const char *about = ps_policy_allow_config_ui() ? "Info • Backup" : "Info";
@@ -235,14 +237,14 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
                            display, m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",
                            lanes,   health,
                            updates, about};
-    m3e_role_t dots[8] = {M3E_ROLE_COUNT,
-                          M3E_ROLE_COUNT,
-                          M3E_ROLE_COUNT,
-                          M3E_ROLE_COUNT,
-                          M3E_ROLE_COUNT,
-                          health_good(m) ? M3E_ROLE_SUCCESS : M3E_ROLE_COUNT,
-                          m->update_pending > 0 ? M3E_ROLE_WARNING : M3E_ROLE_COUNT,
-                          M3E_ROLE_COUNT};
+    m3e_role_t tones[8] = {M3E_ROLE_COUNT,
+                           M3E_ROLE_COUNT,
+                           M3E_ROLE_COUNT,
+                           M3E_ROLE_COUNT,
+                           M3E_ROLE_COUNT,
+                           health_good(m) ? M3E_ROLE_SUCCESS : M3E_ROLE_COUNT,
+                           pending > 0 ? M3E_ROLE_WARNING : M3E_ROLE_COUNT,
+                           M3E_ROLE_COUNT};
 
     lv_obj_t *grid = ps_ui_col(root);
     lv_obj_set_width(grid, LV_PCT(100));
@@ -268,7 +270,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     }
     for (int v = 0; v < visible_count; v++) {
         int i = visible_indices[v];
-        add_tile(rows[v / per_row], &s_entries[i], subs[i], dots[i], badge);
+        add_tile(rows[v / per_row], &s_entries[i], subs[i], tones[i], badge);
     }
 }
 

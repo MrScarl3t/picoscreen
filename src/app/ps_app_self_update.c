@@ -140,7 +140,8 @@ ps_err_t ps_app_self_update_begin(ps_app_self_update_check **check, ps_update_ch
     job->isa = isa;
     job->tier = tier;
     memcpy(job->url, url, strlen(url) + 1);
-    job->hashing = ps_app_update_identity_read(isa, tier, &job->identity);
+    (void)ps_app_update_identity_read(isa, tier, &job->identity);
+    job->hashing = job->identity.binary_sha256[0] != '\0';
     snprintf(job->executable, sizeof(job->executable), "/proc/%ld/exe", (long)getpid());
     ps_err_t error = start_child(job, now);
     if (error != PS_OK) {
@@ -226,7 +227,7 @@ done:
         snprintf(release->isa, sizeof(release->isa), "%s", job->isa);
         snprintf(release->tier, sizeof(release->tier), "%s", job->tier);
     }
-    if (job->verified) {
+    if (job->verified || !job->identity.binary_sha256[0]) {
         memcpy(release->installed_version, job->identity.version,
                sizeof(release->installed_version));
         memcpy(release->installed_commit, job->identity.commit, sizeof(release->installed_commit));

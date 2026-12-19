@@ -21,6 +21,7 @@ typedef struct ps_app_update_identity {
     char version[21];
     char commit[41];
     char binary_sha256[65];
+    const char *isa;
     const char *tier;
 } ps_app_update_identity;
 
