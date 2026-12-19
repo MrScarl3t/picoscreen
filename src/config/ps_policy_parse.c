@@ -14,9 +14,9 @@
 #include <unistd.h>
 
 static const char *const k_keys[PS_POLICY_FLAG_COUNT] = {
-    "allow_dev_mode",     "allow_config_ui",     "allow_theme_edit",
-    "allow_network_edit", "allow_printers_edit", "allow_updates_ui",
-    "allow_wizard",       "allow_terminal",      "allow_calibration",
+    "allow_dev_mode",      "allow_config_ui",           "allow_theme_edit", "allow_network_edit",
+    "allow_printers_edit", "allow_updates_ui",          "allow_wizard",     "allow_terminal",
+    "allow_calibration",   "allow_update_channel_edit",
 };
 
 static char *trim(char *text) {

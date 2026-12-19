@@ -92,7 +92,6 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
     ps_ui_text_font(status, &lv_font_montserrat_10);
     ps_ui_fit(status);
     ps_system_updates_action(row, "Refresh", 80, M3E_BUTTON_TONAL, refresh_pressed, NULL);
-    ps_system_updates_build_channel(parent);
 }
 
 static void build_state_note(lv_obj_t *parent, const ps_ui_model *model,

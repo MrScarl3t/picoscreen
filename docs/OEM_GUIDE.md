@@ -59,6 +59,7 @@ INI `[policy]` section with `key = value` entries.
 | `allow_network_edit` | `true` | WiFi/DHCP/static IP/gateway/DNS editing is allowed. | `false` blocks network editing in the UI. |
 | `allow_printers_edit` | `true` | Printer profiles can be added, edited, deleted, or switched. | `false` blocks printer profile editing. |
 | `allow_updates_ui` | `true` | Updates UI/actions are available. | `false` hides or disables the Updates UI. |
+| `allow_update_channel_edit` | `true` | The update channel can be changed in Dev. Stable is the default. | `false` preserves the configured channel through UI edits, config import, and factory reset. |
 | `allow_wizard` | `true` | First-boot setup wizard and manual relaunch are allowed. | `false` disables the setup wizard. |
 | `allow_terminal` | `true` | Console/terminal access is allowed. | `false` blocks terminal access. |
 | `allow_calibration` | `true` | Calibration actions (touch and printer calibration UIs) are allowed. | `false` blocks calibration actions. |
@@ -70,6 +71,12 @@ Use the exact key spelling (`moonraker_url`, `seed_color`, `display_rotate`,
 surfaces; `lock_settings` locks individual settings even when the surrounding
 surface is otherwise available. All keys default to unlocked when
 `policy.cfg` or `[policy]` is absent.
+
+To lock the channel while keeping update checks and installs available, set
+`allow_update_channel_edit = false` and leave `allow_updates_ui = true`.
+Set `[updates] channel = 0` in the shipped user configuration to select Stable
+(`1` selects Beta and `2` selects Nightly). The existing
+`lock_settings = update_channel` policy entry also locks channel edits.
 
 ### Example `policy.cfg`
 

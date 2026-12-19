@@ -17,7 +17,7 @@
 
 #include "app/ps_app_caps.h"
 #include "app/ps_app_cli.h"
-#include "app/ps_app_internal.h"
+#include "app/ps_app_runtime_internal.h"
 #include "config/ps_cfg.h"
 #include "config/ps_policy.h"
 #include "config/ps_printers.h"
@@ -264,9 +264,29 @@ static void test_display_ready_full_refresh(void) {
     free(app);
 }
 
+static void test_update_channel_policy(void) {
+    const char policy[] = "[policy]\nallow_update_channel_edit = false\n";
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (!app)
+        return;
+    ps_settings_defaults(&app->options.settings);
+    PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_UPDATE_CHANNEL) == 0);
+    PS_CHECK(ps_app_cfg_set(app, "updates.channel", "1"));
+    PS_CHECK(ps_policy_parse(policy, sizeof(policy) - 1) == PS_OK);
+    PS_CHECK(ps_policy_allow_updates_ui());
+    PS_CHECK(ps_policy_setting_locked(PS_SET_UPDATE_CHANNEL));
+    PS_CHECK(!ps_app_cfg_set(app, "updates.channel", "2"));
+    PS_CHECK(!ps_app_cfg_reset_cb("updates.channel", app));
+    PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_UPDATE_CHANNEL) == 1);
+    ps_policy_reset();
+    free(app);
+}
+
 int main(void) {
     test_caps();
     test_config_read();
+    test_update_channel_policy();
     test_display_ready_full_refresh();
 #if PS_TIER_ID >= 3
     test_install_policy_path();

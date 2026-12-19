@@ -23,7 +23,8 @@ static ps_policy_state s_state = {.flags = {[PS_POLICY_ALLOW_DEV_MODE] = true,
                                             [PS_POLICY_ALLOW_UPDATES_UI] = true,
                                             [PS_POLICY_ALLOW_WIZARD] = true,
                                             [PS_POLICY_ALLOW_TERMINAL] = true,
-                                            [PS_POLICY_ALLOW_CALIBRATION] = true}};
+                                            [PS_POLICY_ALLOW_CALIBRATION] = true,
+                                            [PS_POLICY_ALLOW_UPDATE_CHANNEL_EDIT] = true}};
 static char s_path[PS_POLICY_PATH_MAX];
 static char s_missing_default_path[PS_POLICY_PATH_MAX];
 static ps_policy_status s_status = PS_POLICY_STATUS_DEFAULT;
@@ -217,7 +218,8 @@ PS_POLICY_GETTER(allow_calibration, PS_POLICY_ALLOW_CALIBRATION)
 bool ps_policy_setting_locked(ps_setting_id id) {
     if (id < 0 || id >= PS_SET_COUNT)
         return false;
-    return s_state.locked[id];
+    return s_state.locked[id] ||
+           (id == PS_SET_UPDATE_CHANNEL && !ps_policy_allow(PS_POLICY_ALLOW_UPDATE_CHANNEL_EDIT));
 }
 
 bool ps_policy_setting_key_locked(const char *key) {
@@ -229,7 +231,7 @@ bool ps_policy_setting_key_locked(const char *key) {
         return false;
     if (id == PS_SET_DEV_MODE && PS_OEM_LOCK_DEV)
         return true;
-    return s_state.locked[id];
+    return ps_policy_setting_locked(id);
 }
 
 static bool calibration_feature_key(const ps_setting_meta *meta) {

@@ -29,23 +29,25 @@ static uint32_t selected_channel(void) {
 static void channel_pressed(lv_event_t *event) {
     static const char *const values[] = {"0", "1", "2"};
     uint32_t index = (uint32_t)(uintptr_t)lv_event_get_user_data(event);
-    if (!ps_policy_allow_updates_ui())
+    if (index >= sizeof(values) / sizeof(values[0]) || !ps_policy_allow_updates_ui() ||
+        !ps_policy_setting_key_allowed("updates.channel"))
         return;
-    if (ps_ui_cfg_set("updates.channel", values[index])) {
-        ps_sys_refresh_async();
-    } else {
+    if (!ps_ui_cfg_set("updates.channel", values[index]))
         ps_ui_toast_show("Channel change unavailable", 1800, true);
-        ps_sys_refresh_async();
-    }
+    ps_sys_refresh_async();
 }
 
-void ps_system_updates_build_channel(lv_obj_t *parent) {
-    lv_obj_t *strip = ps_ui_row(parent);
-    lv_obj_set_width(strip, LV_PCT(100));
-    ps_ui_pad(strip, 0, 0, m3e_space(2));
-    ps_ui_label(strip, "Channel", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *segment =
-        ps_ui_segment_compact(strip, channels, 3, selected_channel(), channel_pressed);
+void ps_updates_build_channel_control(lv_obj_t *parent) {
+    uint32_t selected = selected_channel();
+    if (!ps_policy_setting_key_allowed("updates.channel")) {
+        char status[48];
+        snprintf(status, sizeof(status), "%s (OEM locked)", channels[selected]);
+        ps_sys_note(parent, status);
+        return;
+    }
+    lv_obj_t *segment = ps_ui_segment_compact(parent, channels, 3, selected, channel_pressed);
+    if (!segment)
+        return;
     for (uint32_t i = 0; i < lv_obj_get_child_count(segment); i++) {
         lv_obj_t *choice = lv_obj_get_child(segment, (int32_t)i);
         lv_obj_set_height(choice, m3e_scale_px(28));

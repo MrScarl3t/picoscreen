@@ -19,6 +19,9 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_dev_int.h"
+#if PS_TIER_ID >= 3
+#include "ui/screens/ps_system_updates_pico.h"
+#endif
 
 #define DEV_TAP_WINDOW_MS 2000u
 #define DEV_TAPS_TO_UNLOCK 5
@@ -252,6 +255,13 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
     ps_ui_pad(root, 0, m3e_space(1), 0);
     build_header(root);
+#if PS_TIER_ID >= 3
+    if (ps_policy_allow_updates_ui()) {
+        ps_card_parts card = ps_dev_card_new(root);
+        ps_dev_heading(card.body, "Update channel");
+        ps_updates_build_channel_control(card.body);
+    }
+#endif
     const ps_ui_model *model = ctx ? ctx->model : ps_ui_model_get();
     build_profile(root, model);
     build_budget(root, model);

@@ -13,7 +13,7 @@
 #include "ui/ps_ui_types.h"
 
 int ps_system_updates_managed(const ps_update_status *updates);
-void ps_system_updates_build_channel(lv_obj_t *parent);
+void ps_updates_build_channel_control(lv_obj_t *parent);
 void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model);
 
 #endif

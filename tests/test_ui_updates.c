@@ -1,3 +1,4 @@
+#include "config/ps_policy.h"
 #include "lvgl.h"
 #include "m3e/m3e_tokens.h"
 #include "net/ps_updates_net.h"
@@ -80,6 +81,7 @@ static void capture_check(ps_ui_action action, int32_t arg, void *user) {
         ++*(int *)user;
 }
 
+#if !PS_OEM_LOCK_DEV
 static void check_channel(lv_obj_t *content, const char *selected) {
     static const char *const labels[] = {"Stable", "Beta", "Nightly"};
     for (size_t i = 0; i < 3; i++) {
@@ -94,6 +96,36 @@ static void check_channel(lv_obj_t *content, const char *selected) {
                  (active ? LV_OPA_COVER : LV_OPA_TRANSP));
     }
 }
+
+static void check_dev_channel(char *channel) {
+    ps_ui_show_screen(PS_SCREEN_ID_dev);
+    lv_obj_t *content = ps_shell_content();
+    PS_CHECK(test_ui_find_label_text(content, "Update channel", false) != NULL);
+    check_channel(content, "Stable");
+    test_ui_click_label_button(content, "Beta");
+    PS_CHECK(strcmp(channel, "1") == 0);
+    lv_timer_handler();
+    content = ps_shell_content();
+    check_channel(content, "Beta");
+    test_ui_click_label_button(content, "Nightly");
+    PS_CHECK(strcmp(channel, "2") == 0);
+    lv_timer_handler();
+    content = ps_shell_content();
+    check_channel(content, "Nightly");
+    const char policy[] = "[policy]\nallow_update_channel_edit = false\n";
+    PS_CHECK(ps_policy_parse(policy, sizeof(policy) - 1) == PS_OK);
+    ps_ui_refresh_screen();
+    content = ps_shell_content();
+    PS_CHECK(test_ui_find_label_text(content, "Nightly (OEM locked)", false) != NULL);
+    PS_CHECK(!test_ui_find_label_text(content, "Stable", false));
+    PS_CHECK(!ps_ui_cfg_set("updates.channel", "0"));
+    PS_CHECK(strcmp(channel, "2") == 0);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Refresh", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "3 updates available", false) != NULL);
+    ps_policy_reset();
+}
+#endif
 
 static void check_network(int32_t w, int32_t h) {
     PS_CHECK(setenv("PS_NET_IFACE", "ps-test-missing", 1) == 0);
@@ -136,6 +168,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     strcpy(model.self_update_installed_version, "0.0.1");
     strcpy(model.self_update_available_version, "0.0.2");
     model.self_install_can_request = true;
+    model.dev_mode = true;
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
@@ -158,7 +191,8 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     content = ps_shell_content();
 
     PS_CHECK(test_ui_find_label_text(content, "Components", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "Channel", false) != NULL);
+    PS_CHECK(!test_ui_find_label_text(content, "Channel", false));
+    PS_CHECK(!test_ui_find_label_text(content, "Stable", false));
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
     PS_CHECK(test_ui_find_label_text(content, "3 updates available", false) != NULL);
     lv_obj_t *name = test_ui_find_label_text(content, "picoscreen", false);
@@ -185,7 +219,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(check_update_button_labels(content, "Update") == 3);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
     PS_CHECK(!test_ui_find_label_text(content, "Check", false));
-    check_channel(content, "Stable");
     int checks = 0;
     (void)ps_updates_take_refresh_request();
     ps_ui_set_action_observer(capture_check, &checks);
@@ -202,24 +235,18 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
     PS_CHECK(test_ui_find_label_text(content, "v0.0.1 (stable)", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "2 updates available", false) != NULL);
-    test_ui_click_label_button(content, "Beta");
-    PS_CHECK(strcmp(channel, "1") == 0);
-    lv_timer_handler();
-    content = ps_shell_content();
-    check_channel(content, "Beta");
-    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
-    PS_CHECK(test_ui_find_label_text(content, "3 updates available", false) != NULL);
-    test_ui_click_label_button(content, "Nightly");
-    PS_CHECK(strcmp(channel, "2") == 0);
-    lv_timer_handler();
-    content = ps_shell_content();
-    check_channel(content, "Nightly");
+#if !PS_OEM_LOCK_DEV
+    check_dev_channel(channel);
+#endif
     m3e_tokens_set_scale_pct(124);
     ps_ui_refresh_screen();
     content = ps_shell_content();
     lv_obj_update_layout(content);
+#if !PS_OEM_LOCK_DEV
     PS_CHECK(check_update_button_labels(content, "Update") == 3);
-    check_channel(content, "Nightly");
+#else
+    PS_CHECK(check_update_button_labels(content, "Update") == 2);
+#endif
     m3e_tokens_set_scale_pct(100);
     ps_ui_set_cfg_io(NULL, NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
