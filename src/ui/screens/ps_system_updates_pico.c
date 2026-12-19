@@ -41,6 +41,12 @@ static lv_obj_t *button(lv_obj_t *parent, const char *label, int32_t width, lv_e
 
 static const char *error_text(ps_err_t error) {
     switch (error) {
+    case PS_ERR_INVALID:
+        return "Invalid update channel or manifest URL";
+    case PS_ERR_IO:
+        return "Could not run the update downloader";
+    case PS_ERR_NOMEM:
+        return "Insufficient memory for the update check";
     case PS_ERR_TIMEOUT:
         return "The update server timed out. Check the network and try again.";
     case PS_ERR_HTTP:
@@ -168,14 +174,16 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model, bo
     else if (model->self_install_phase == PS_UI_INSTALL_FAILED)
         snprintf(detail, sizeof(detail), "Update failed: %s. Rollback remains available.",
                  error_text(model->self_install_error));
-    else if (model->self_update_status == PS_OK && model->self_update_available_version[0])
-        snprintf(detail, sizeof(detail),
-                 "Installed %s (%s) -> available %s (%s). Installation checks printer state "
-                 "and verifies the update before restart.",
-                 model->self_update_installed_version, model->self_update_installed_commit,
-                 model->self_update_available_version, model->self_update_available_commit);
-    else if (model->self_update_status != PS_ERR_STALE &&
-             model->self_update_status != PS_ERR_INCOMPLETE)
+    else if (model->self_update_status == PS_OK && model->self_update_available_version[0]) {
+        const char *installed = model->self_update_installed_version;
+        if (installed[0])
+            snprintf(detail, sizeof(detail), "Installed %s | Available %s", installed,
+                     model->self_update_available_version);
+        else
+            snprintf(detail, sizeof(detail), "Available %s | Installed version unknown",
+                     model->self_update_available_version);
+    } else if (model->self_update_status != PS_OK && model->self_update_status != PS_ERR_STALE &&
+               model->self_update_status != PS_ERR_INCOMPLETE)
         snprintf(detail, sizeof(detail), "Update check: %s. Check again before installing.",
                  error_text(model->self_update_status));
     else

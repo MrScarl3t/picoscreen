@@ -76,10 +76,19 @@ static void test_job_descriptors(void) {
     PS_CHECK(app->files.url.port == 12345 && app->usb.url.port == 12345);
     PS_CHECK(app->model.file_count == 0 && !app->model.current_meta_valid);
     PS_CHECK(app->model.thumbnails);
+#if PS_TIER_ID >= 3
+    app->model.self_update_status = PS_OK;
+    snprintf(app->model.self_update_available_version,
+             sizeof(app->model.self_update_available_version), "0.0.2");
+    app->model.self_install_can_request = true;
+#endif
     PS_CHECK(ps_app_session_switch(app, "http://127.0.0.1:23456") == PS_OK);
     PS_CHECK(app->files.url.port == 23456 && app->usb.url.port == 23456);
 #if PS_TIER_ID >= 3
     PS_CHECK(app->spools.url.port == 23456 && app->updates.url.port == 23456);
+    PS_CHECK(app->model.self_update_status == ps_app_updates_check_status(&app->updates, NULL));
+    PS_CHECK(app->model.self_update_available_version[0] == '\0');
+    PS_CHECK(!app->model.self_install_can_request);
 #endif
     PS_CHECK(ps_app_session_switch(app, "invalid") != PS_OK);
     PS_CHECK(!app->session_ready && !app->files.enabled && !app->usb.enabled);

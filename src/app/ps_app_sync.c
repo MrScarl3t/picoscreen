@@ -148,13 +148,17 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         ps_diag diag = model->diag;
         snprintf(klippy_state, sizeof(klippy_state), "%s", model->klippy_state);
         {
-            /* USB presence/mount and cached list are owned by app/ps_app_usb. */
+            /* USB and self-update state are owned by their app controllers. */
             size_t usb_start = offsetof(ps_ui_model, usb_present);
             size_t usb_end = offsetof(ps_ui_model, queue);
+            size_t clear_end = sizeof(*model);
+#if PS_TIER_ID >= 3
+            clear_end = offsetof(ps_ui_model, self_update_status);
+            size_t update_end = offsetof(ps_ui_model, diag);
+            memset((unsigned char *)model + update_end, 0, sizeof(*model) - update_end);
+#endif
             memset(model, 0, usb_start);
-            if (usb_end < sizeof(*model)) {
-                memset((unsigned char *)model + usb_end, 0, sizeof(*model) - usb_end);
-            }
+            memset((unsigned char *)model + usb_end, 0, clear_end - usb_end);
         }
         model->theme = theme;
         model->seed = seed;

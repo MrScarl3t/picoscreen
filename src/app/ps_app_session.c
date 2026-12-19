@@ -122,6 +122,8 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
 #if PS_TIER_ID >= 3
     ps_app_spools_init(&app->spools, &app->options, result == PS_OK && !app->bench);
     ps_app_updates_init(&app->updates, &app->options, result == PS_OK && !app->bench);
+    ps_app_updates_copy_check_model(&app->updates, &app->model);
+    ps_app_install_copy_model(app);
 #endif
     if (result != PS_OK) {
         ps_ui_intent_set_sink(NULL, NULL);

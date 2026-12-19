@@ -88,7 +88,20 @@ void test_model_sync_preserves_settings(void) {
     snprintf(model.usb_mount, sizeof(model.usb_mount), "/media/usb");
     model.usb_file_count = 1;
     snprintf(model.usb_files[0].name, sizeof(model.usb_files[0].name), "usb.gcode");
+#if PS_TIER_ID >= 3
+    model.self_update_status = PS_OK;
+    snprintf(model.self_update_available_version, sizeof(model.self_update_available_version),
+             "0.0.2");
+    model.self_install_can_request = true;
+    model.self_install_offer_id = 4;
+#endif
     PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+#if PS_TIER_ID >= 3
+    PS_CHECK(model.self_update_status == PS_OK);
+    PS_CHECK(strcmp(model.self_update_available_version, "0.0.2") == 0);
+    PS_CHECK(model.self_install_can_request);
+    PS_CHECK(model.self_install_offer_id == 4);
+#endif
     PS_CHECK(model.snap.hotend.current_c == 201.0f);
     PS_CHECK(model.font == 3);
     PS_CHECK(model.motion_speed == 150);
