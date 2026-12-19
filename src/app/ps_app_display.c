@@ -7,7 +7,13 @@
  */
 #include "app/ps_app_internal.h"
 
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "core/ps_time.h"
 #include "ui/ps_overlays.h"
@@ -17,14 +23,88 @@ static uint32_t tick_cb(void) {
     return (uint32_t)ps_now_ms();
 }
 
+/* Only a newly started real framebuffer service can acknowledge this transaction. */
+static bool mark_display_ready(void) {
+    static const char suffix[] = "/picoscreen";
+    static const char lock[] = "/.picoscreen-install.lock";
+    char path[512], tmp[48];
+    ssize_t n = readlink("/proc/self/exe", path, sizeof(path) - 1);
+    if (n <= (ssize_t)(sizeof(suffix) - 1) || (size_t)n == sizeof(path) - 1) {
+        return true;
+    }
+    path[n] = '\0';
+    char *tail = path + n - (sizeof(suffix) - 1);
+    if (strcmp(tail, suffix) || (size_t)(tail - path) + sizeof(lock) > sizeof(path)) {
+        return true;
+    }
+    memcpy(tail, lock, sizeof(lock));
+    int dir = open(path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+    if (dir < 0) {
+        return errno == ENOENT;
+    }
+    struct stat state;
+    if (fstatat(dir, "restart-state.json", &state, AT_SYMLINK_NOFOLLOW) != 0) {
+        bool absent = errno == ENOENT;
+        close(dir);
+        return absent;
+    }
+    if (!S_ISREG(state.st_mode)) {
+        close(dir);
+        return false;
+    }
+    snprintf(tmp, sizeof(tmp), "display-ready.%ld", (long)getpid());
+    bool recorded = false;
+    int fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
+    if (fd >= 0) {
+        int written = dprintf(fd, "%ld\n", (long)getpid());
+        int closed = close(fd);
+        if (written > 0 && closed == 0) {
+            recorded = renameat(dir, tmp, dir, "display-ready") == 0;
+        }
+        (void)unlinkat(dir, tmp, 0);
+    }
+    close(dir);
+    return recorded;
+}
+
 static void flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
     ps_app *app = lv_display_get_user_data(display);
-    if (app != NULL && (app->fb.mem != NULL || app->fb.pwrite_mode)) {
-        ps_fbdev_present(&app->fb, area->x1, area->y1, area->x2, area->y2, (const uint16_t *)pixels,
-                         lv_area_get_width(area));
-        app->flushes++;
+    if (app != NULL) {
+        bool backing = app->fb.mem != NULL || app->fb.pwrite_mode;
+        if (!ps_fbdev_present(&app->fb, area->x1, area->y1, area->x2, area->y2,
+                              (const uint16_t *)pixels, lv_area_get_width(area))) {
+            app->display_frame_failed = true;
+        }
+        if (backing) {
+            app->flushes++;
+        }
+        /* LVGL splits full-width invalidations into successive horizontal bands.
+         * A partial dirty refresh must never attest to pixels it did not write. */
+        if (!app->display_ready && area->x1 <= 0 && area->x2 >= app->fb.width - 1 &&
+            area->y1 <= app->display_ready_rows && area->y2 >= app->display_ready_rows) {
+            app->display_ready_rows = area->y2 + 1;
+        }
+        if (lv_display_flush_is_last(display)) {
+            if (!app->display_ready && !app->fb.mem_owned && app->fb.fd >= 0) {
+                if (!app->display_frame_failed && app->display_ready_rows >= app->fb.height) {
+                    app->display_ready = mark_display_ready();
+                }
+                app->display_frame_retry = !app->display_ready;
+            }
+            app->display_frame_failed = false;
+            app->display_ready_rows = 0;
+        }
     }
     lv_display_flush_ready(display);
+}
+
+static void display_refresh_ready(lv_event_t *event) {
+    ps_app *app = lv_event_get_user_data(event);
+    if (app->display_frame_retry) {
+        app->display_frame_retry = false;
+        /* LVGL has cleared the preceding invalid areas by REFR_READY. */
+        lv_obj_invalidate(lv_display_get_screen_active(app->display));
+    }
 }
 
 ps_err_t ps_app_display_init(ps_app *app) {
@@ -53,6 +133,7 @@ ps_err_t ps_app_display_init(ps_app *app) {
     lv_display_set_buffers(app->display, app->draw_buf, NULL, bytes,
                            LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(app->display, flush_cb);
+    lv_display_add_event_cb(app->display, display_refresh_ready, LV_EVENT_REFR_READY, app);
     return PS_OK;
 }
 

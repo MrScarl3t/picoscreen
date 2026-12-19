@@ -1,0 +1,53 @@
+name: Offline CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: Host ${{ matrix.build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [release, sanitizer]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install host tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format
+      - name: Check formatting
+        run: |
+          find src tests -type f \( -name '*.c' -o -name '*.h' \) -print0 |
+            xargs -0 -r clang-format --dry-run --Werror
+      - name: Configure
+        shell: bash
+        run: |
+          if [[ '${{ matrix.build }}' == sanitizer ]]; then
+            cmake -S . -B build -G Ninja -DPS_TIER=balanced -DPS_BUILD_TESTS=ON \
+              -DCMAKE_BUILD_TYPE=Debug \
+              -DCMAKE_C_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' \
+              -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
+          else
+            cmake -S . -B build -G Ninja -DPS_TIER=balanced -DPS_BUILD_TESTS=ON \
+              -DCMAKE_BUILD_TYPE=Release
+          fi
+      - name: Build all targets
+        run: cmake --build build --parallel 2
+      - name: Test and check UI references
+        shell: bash
+        env:
+          ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
+          UBSAN_OPTIONS: halt_on_error=1
+        run: |
+          export PS_UI_RENDER_DIR="$RUNNER_TEMP/picoscreen-ui-${{ matrix.build }}"
+          mkdir -p "$PS_UI_RENDER_DIR"
+          ctest --test-dir build --output-on-failure --no-tests=error
+          python3 scripts/check-ui-refs.py

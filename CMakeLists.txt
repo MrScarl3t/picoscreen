@@ -117,7 +117,7 @@ endif()
 
 set(PS_TIER_CORE_SOURCES)
 set(PS_TIER_NET_SOURCES)
-set(PS_TIER_UI_SOURCES)
+set(PS_TIER_UI_SOURCES src/ui/ps_subjects_text.c)
 set(PS_TIER_APP_SOURCES)
 if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_CORE_SOURCES src/core/ps_spools.c)
@@ -136,11 +136,19 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_dryer.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_remaining.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_system_updates.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_system_updates_pico.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_system_updates_rows.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_spools.c)
   list(APPEND PS_TIER_CORE_SOURCES src/core/ps_updates.c)
   list(APPEND PS_TIER_NET_SOURCES src/net/ps_updates_net.c)
+  list(APPEND PS_TIER_NET_SOURCES src/net/ps_self_update.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_updates.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_updates_check.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_manifest.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_identity.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_install.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_flow.c)
 endif()
 
 add_library(ps_core STATIC
@@ -149,9 +157,13 @@ add_library(ps_core STATIC
   src/core/ps_snapshot.c
   src/core/ps_budget.c
   src/core/ps_intent.c
+  src/core/ps_intent_info.c
   src/core/ps_intent_validate.c
+  src/core/ps_intent_validate_caps.c
+  src/core/ps_intent_validate_bounds.c
   src/core/ps_files.c
   src/core/ps_inflate.c
+  src/core/ps_inflate_huffman.c
   src/core/ps_png_decode.c
   src/core/ps_png_pixels.c
   src/core/ps_thumb_cache.c
@@ -186,29 +198,41 @@ add_library(ps_net STATIC
   src/net/ps_url.c
   src/net/ps_http.c
   src/net/ps_http_async.c
+  src/net/ps_http_async_request.c
   src/net/ps_http_connect.c
   src/net/ps_http_parse.c
   src/net/ps_json.c
   src/net/ps_ws.c
+  src/net/ps_ws_random.c
   src/net/ps_ws_connect.c
   src/net/ps_ws_send.c
   src/net/ps_ws_handshake.c
   src/net/ps_ws_accept.c
   src/net/ps_tls.c
+  src/net/ps_tls_io.c
   src/net/ps_session.c
+  src/net/ps_session_model.c
   src/net/ps_session_parse.c
   src/net/ps_session_merge.c
+  src/net/ps_session_merge_motion.c
+  src/net/ps_session_merge_print.c
+  src/net/ps_session_merge_thermal.c
+  src/net/ps_session_calibration.c
   src/net/ps_session_calcfg.c
   src/net/ps_session_calcfg_apply.c
   src/net/ps_session_cmd.c
   src/net/ps_session_request.c
   src/net/ps_session_state.c
   src/net/ps_cmd.c
+  src/net/ps_cmd_gcode.c
   src/net/ps_moonraker.c
   src/net/ps_moonraker_parse.c
+  src/net/ps_moonraker_capabilities.c
   src/net/ps_moonraker_query.c
+  src/net/ps_moonraker_query_telemetry.c
   src/net/ps_files_net.c
   src/net/ps_files_parse.c
+  src/net/ps_files_parse_jobs.c
   ${PS_TIER_NET_SOURCES})
 target_include_directories(ps_net PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_net PUBLIC ps_core ps_yyjson m)
@@ -219,10 +243,12 @@ endif()
 
 add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
+  src/platform/ps_fbdev_surface.c
   src/platform/ps_fbdev_present.c
   src/platform/ps_evdev.c
   src/platform/ps_evdev_map.c
   src/platform/ps_backlight.c
+  src/platform/ps_backlight_discover.c
   src/platform/ps_net_wifi.c
   src/platform/ps_net_wifi_cmd.c
   src/platform/ps_net_wifi_parse.c
@@ -254,10 +280,19 @@ add_subdirectory(libs/m3e)
 
 add_library(ps_ui STATIC
   src/ui/ps_ui.c
+  src/ui/ps_ui_compare.c
+  src/ui/ps_ui_history.c
+  src/ui/ps_ui_model_defaults.c
+  src/ui/ps_ui_observers.c
+  src/ui/ps_ui_config.c
+  src/ui/ps_ui_model_reset.c
   src/ui/ps_ui_events.c
   src/ui/ps_ui_intent.c
   src/ui/ps_shell.c
+  src/ui/ps_shell_estop.c
+  src/ui/ps_shell_count.c
   src/ui/ps_subjects.c
+  src/ui/ps_subjects_detail.c
   src/ui/ps_ui_util.c
   src/ui/ps_ui_segments.c
   src/ui/ps_ui_cube.c
@@ -338,11 +373,23 @@ target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC
   src/app/ps_app.c
+  src/app/ps_app_model.c
+  src/app/ps_app_config.c
+  src/app/ps_app_config_backup.c
+  src/app/ps_app_settings.c
+  src/app/ps_app_settings_display.c
+  src/app/ps_app_settings_profile.c
+  src/app/ps_app_actions.c
+  src/app/ps_app_runtime.c
   src/app/ps_app_display.c
   src/app/ps_app_touch.c
   src/app/ps_app_files.c
+  src/app/ps_app_files_model.c
+  src/app/ps_app_files_request.c
   src/app/ps_app_usb.c
   src/app/ps_app_loop.c
+  src/app/ps_app_loop_seed.c
+  src/app/ps_app_loop_ui.c
   src/app/ps_app_bench.c
   src/app/ps_app_cli.c
   src/app/ps_app_session.c
@@ -382,6 +429,54 @@ endif()
 if(PS_BUILD_TESTS)
   enable_testing()
   find_package(Threads REQUIRED)
+  add_executable(test_self_update tests/test_self_update.c src/net/ps_self_update.c)
+  target_include_directories(test_self_update PRIVATE src)
+  target_compile_options(test_self_update PRIVATE -UNDEBUG)
+  add_test(NAME self_update COMMAND test_self_update)
+  add_executable(test_update_manifest tests/test_update_manifest.c
+    src/app/ps_app_self_update.c src/app/ps_app_self_update_manifest.c
+    src/app/ps_app_self_update_identity.c
+    src/app/ps_app_self_update_install.c
+    src/net/ps_self_update.c)
+  target_include_directories(test_update_manifest PRIVATE src)
+  target_link_libraries(test_update_manifest PRIVATE ps_yyjson)
+  target_compile_options(test_update_manifest PRIVATE -UNDEBUG)
+  target_link_options(test_update_manifest PRIVATE "LINKER:--wrap=execve")
+  add_test(NAME update_manifest COMMAND test_update_manifest
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/update_channel.json")
+  add_executable(test_update_flow tests/test_update_flow.c
+    src/app/ps_app_self_update_flow.c src/app/ps_app_self_update_install.c
+    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+  target_include_directories(test_update_flow PRIVATE src "${CMAKE_BINARY_DIR}/generated")
+  target_link_libraries(test_update_flow PRIVATE ps_yyjson)
+  target_compile_options(test_update_flow PRIVATE -UNDEBUG -fno-lto)
+  target_link_options(test_update_flow PRIVATE
+    "LINKER:--wrap=ps_app_update_launch,--wrap=waitpid")
+  add_test(NAME update_flow COMMAND test_update_flow)
+  add_test(NAME install_identity
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_install_identity.sh")
+  add_test(NAME get_picoscreen
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_get_picoscreen.sh")
+  add_test(NAME self_update_helper
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_self_update_helper.sh")
+  add_test(NAME moonraker_registration
+    COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_moonraker_registration.sh")
+  add_test(NAME moonraker_zip
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_moonraker_zip.py")
+  add_executable(test_generated_manifest tests/test_generated_manifest.c
+    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+  target_include_directories(test_generated_manifest PRIVATE src)
+  target_link_libraries(test_generated_manifest PRIVATE ps_yyjson)
+  add_test(NAME release_manifest
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_release_manifest.py"
+            "$<TARGET_FILE:test_generated_manifest>")
+  set_tests_properties(release_manifest PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+  add_test(NAME stage_release_pages
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stage_release_pages.py")
+  add_test(NAME release_workflows
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_release_workflows.py")
+  add_test(NAME publish_release
+    COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_publish_release.sh")
   foreach(_ps_test core cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
@@ -392,11 +487,39 @@ if(PS_BUILD_TESTS)
     target_link_libraries(test_${_ps_test} PRIVATE ps_net Threads::Threads m)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
-  target_sources(test_ws PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
+  target_sources(test_ws PRIVATE tests/test_ws_protocol.c tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
+  target_sources(test_files PRIVATE tests/test_files_network.c)
+  target_sources(test_cfg PRIVATE tests/test_cfg_settings.c tests/test_cfg_display.c tests/test_cfg_printers.c)
+  target_sources(test_intent PRIVATE tests/test_intent_extended.c tests/test_intent_phase2.c)
+  target_sources(test_moonraker PRIVATE tests/test_moonraker_telemetry.c tests/test_moonraker_calibration.c tests/test_moonraker_k1.c)
+  target_sources(test_thumb_cache PRIVATE tests/test_thumb_cache_fixtures.c tests/test_thumb_cache_decode.c tests/test_thumb_cache_lru.c)
   target_sources(test_ws_cmd PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
 
   add_executable(test_ui
     tests/test_ui.c
+    tests/test_ui_updates.c
+    tests/test_ui_calibrate_cfg.c
+    tests/test_ui_calibration.c
+    tests/test_ui_settings.c
+    tests/test_ui_autocomplete.c
+    tests/test_ui_overlays.c
+    tests/test_ui_status.c
+    tests/test_ui_modals.c
+    tests/test_ui_tune_mesh.c
+    tests/test_ui_guide.c
+    tests/test_ui_screen_size.c
+    tests/test_ui_home.c
+    tests/test_ui_camera.c
+    tests/test_ui_spools_pick.c
+    tests/test_ui_spools_remaining.c
+    tests/test_ui_home_files.c
+    tests/test_ui_navigation.c
+    tests/test_ui_chamber.c
+    tests/test_ui_macros.c
+    tests/test_ui_dryer.c
+    tests/test_ui_config.c
+    tests/test_ui_usb.c
+    tests/test_ui_spools_toolbar.c
     sim/ps_mock.c
     tests/ps_test_util.c)
   target_include_directories(test_ui PRIVATE tests sim)
@@ -417,6 +540,10 @@ if(PS_BUILD_TESTS)
   add_test(NAME ui_soak COMMAND test_ui_soak)
 
   add_executable(test_platform tests/test_platform.c tests/ps_test_util.c)
+  target_sources(test_platform PRIVATE tests/test_platform_fb_evdev.c tests/test_platform_evdev_events.c
+    tests/test_platform_power.c tests/test_platform_async_display.c tests/test_platform_input.c
+    tests/test_platform_app_seed.c tests/test_platform_model_usb.c tests/test_platform_usb_files.c
+    tests/test_platform_file_fetch.c tests/test_platform_bench.c)
   target_compile_definitions(test_platform PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_platform PRIVATE ps_app Threads::Threads m)
@@ -428,7 +555,7 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_app_config PRIVATE ps_app Threads::Threads m)
   add_test(NAME app_config COMMAND test_app_config)
 
-  add_executable(test_app_switch tests/test_app_switch.c tests/ps_test_util.c)
+  add_executable(test_app_switch tests/test_app_switch.c tests/test_app_switch_loopback.c tests/ps_test_util.c)
   target_compile_definitions(test_app_switch PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_app_switch PRIVATE ps_app Threads::Threads m)
@@ -443,6 +570,7 @@ if(PS_BUILD_TESTS)
 
   add_executable(test_m3e
     tests/test_m3e.c
+    tests/test_m3e_interactions.c
     tests/ps_test_util.c)
   target_include_directories(test_m3e PRIVATE tests)
   target_compile_definitions(test_m3e PRIVATE
@@ -450,7 +578,7 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
 
-  add_executable(test_http_async tests/test_http_async.c tests/ps_test_util.c)
+  add_executable(test_http_async tests/test_http_async.c tests/test_http_async_protocol.c tests/ps_test_util.c)
   target_include_directories(test_http_async PRIVATE tests)
   target_compile_definitions(test_http_async PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")

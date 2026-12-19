@@ -1,0 +1,159 @@
+/*
+ * Purpose: Exports, restores and resets configuration while preserving OEM restrictions.
+ * Ownership: Mutates only caller-owned app state and models.
+ * Threading: Single runtime poll-loop and UI owner.
+ * Lifetime: App owns the state and callbacks do not retain borrowed pointers.
+ * Related: app/ps_app.c, app/ps_app_runtime_internal.h.
+ */
+#include "app/ps_app_runtime_internal.h"
+
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "config/ps_cfg.h"
+#include "config/ps_policy.h"
+static bool backup_path(const char *config_path, const char *suffix, char *out, size_t cap) {
+    int written;
+    if (config_path == NULL || config_path[0] == '\0') {
+        return false;
+    }
+    written = snprintf(out, cap, "%s%s", config_path, suffix);
+    return written >= 0 && (size_t)written < cap && (size_t)written < 192u;
+}
+
+static int read_text_file(const char *path, char *buffer, size_t capacity, size_t *length) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    size_t used = 0;
+    char extra;
+    ssize_t got;
+    if (fd < 0) {
+        return -1;
+    }
+    while (used < capacity) {
+        got = read(fd, buffer + used, capacity - used);
+        if (got < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            (void)close(fd);
+            return -1;
+        }
+        if (got == 0) {
+            (void)close(fd);
+            *length = used;
+            return 0;
+        }
+        used += (size_t)got;
+    }
+    while ((got = read(fd, &extra, 1)) < 0 && errno == EINTR) {
+    }
+    (void)close(fd);
+    if (got > 0) {
+        return -2;
+    }
+    if (got < 0) {
+        return -1;
+    }
+    *length = used;
+    return 0;
+}
+
+bool ps_app_config_export(ps_app *app) {
+    char path[256];
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
+        return false;
+    }
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    app->config_dirty = false;
+    app->config_save_due_ms = 0;
+    return ps_cfg_save(path, &app->options.settings) == PS_OK;
+}
+
+static void preserve_locked_settings(ps_settings *target, const ps_settings *before) {
+    for (int32_t id = 0; id < (int32_t)PS_SET_COUNT; id++) {
+        if (ps_policy_setting_locked((ps_setting_id)id)) {
+            target->values[id] = before->values[id];
+        }
+    }
+    if (!ps_policy_allow_dev_mode()) {
+        (void)ps_setting_set_bool(target, PS_SET_DEV_MODE, false);
+    }
+}
+
+bool ps_app_config_import(ps_app *app) {
+    static char text[PS_CFG_MAX_BYTES];
+    char path[256];
+    char previous[256];
+    size_t length = 0;
+    ps_settings imported;
+    ps_settings before;
+    ps_cfg_error error;
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
+        return false;
+    }
+    if (read_text_file(path, text, sizeof(text), &length) != 0 || length == 0 ||
+        length > PS_CFG_MAX_BYTES) {
+        return false;
+    }
+    if (ps_cfg_parse(text, length, &imported, &error) != PS_OK) {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".pre-restore", previous, sizeof(previous))) {
+        return false;
+    }
+    if (ps_cfg_save(previous, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    before = app->options.settings;
+    preserve_locked_settings(&imported, &before);
+    app->options.settings = imported;
+    ps_app_apply_settings_effects(app);
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+        app->config_save_due_ms = 0;
+    } else {
+        ps_app_mark_config_dirty(app);
+    }
+    ps_ui_set_model(&app->model);
+    return true;
+}
+
+bool ps_app_config_reset(ps_app *app) {
+    char path[256];
+    ps_settings before;
+    if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
+        app->options.config_path[0] == '\0') {
+        return false;
+    }
+    if (!backup_path(app->options.config_path, ".pre-reset", path, sizeof(path))) {
+        return false;
+    }
+    if (ps_cfg_save(path, &app->options.settings) != PS_OK) {
+        return false;
+    }
+    before = app->options.settings;
+    ps_settings_defaults(&app->options.settings);
+    preserve_locked_settings(&app->options.settings, &before);
+    ps_app_apply_settings_effects(app);
+    if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
+        app->config_dirty = false;
+        app->config_save_due_ms = 0;
+    } else {
+        ps_app_mark_config_dirty(app);
+    }
+    ps_ui_set_model(&app->model);
+    return true;
+}

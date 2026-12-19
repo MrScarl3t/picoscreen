@@ -1,0 +1,7 @@
+/* Internal app-switch test entry points. */
+#ifndef TEST_APP_SWITCH_INTERNAL_H
+#define TEST_APP_SWITCH_INTERNAL_H
+#include "app/ps_app_internal.h"
+void init_app(ps_app *app);
+void test_loopback_switch(void);
+#endif

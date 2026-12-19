@@ -1,0 +1,135 @@
+/*
+ * Purpose: Headless smoke test rendering every view at all five breakpoints.
+ * Ownership: Test owns the display and framebuffer; no files are written.
+ * Threading: Single-threaded; LVGL initialised once.
+ * Lifetime: Malloc per size, freed after each size.
+ * Related: ui/ps_ui.h, sim/ps_mock.c, layout/ps_breakpoint.h
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lvgl.h"
+
+#include "config/ps_policy.h"
+#include "m3e/m3e_inputs.h"
+#include "m3e/m3e_tokens.h"
+
+#include "ps_mock.h"
+#include "ps_test_util.h"
+#include "test_ui_internal.h"
+#include "ui/ps_overlays.h"
+#include "ui/ps_shell.h"
+#include "ui/ps_subjects.h"
+#include "ui/ps_ui.h"
+#include "ui/ps_ui_events.h"
+#include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
+#include "ui/ps_usb_banner.h"
+#include "ui/screens/ps_calibration.h"
+#include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_guide_tour.h"
+#include "ui/screens/ps_home_graph.h"
+#include "ui/screens/ps_modal_camera.h"
+#include "ui/screens/ps_modal_color.h"
+#include "ui/screens/ps_modal_dryer.h"
+#include "ui/screens/ps_modal_exclude.h"
+#include "ui/screens/ps_modal_file.h"
+#include "ui/screens/ps_modal_mmu_path.h"
+#include "ui/screens/ps_modal_stats.h"
+#include "ui/screens/ps_modal_temp_internal.h"
+#include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_print_badge.h"
+#include "ui/screens/ps_print_folders.h"
+#include "ui/screens/ps_print_layout.h"
+#include "ui/screens/ps_print_screens.h"
+#include "ui/screens/ps_print_titles.h"
+#include "ui/screens/ps_spools_editor.h"
+#include "ui/screens/ps_spools_host.h"
+#include "ui/screens/ps_spools_pick.h"
+#include "ui/screens/ps_spools_remaining.h"
+#include "ui/screens/ps_system_pages.h"
+#include "ui/screens/ps_wizard.h"
+#include "ui/screens/ps_wizard_int.h"
+
+static void fill_calibration(ps_ui_model *model) {
+    ps_calibration *cal = &model->cal;
+    memset(cal, 0, sizeof(*cal));
+    cal->seen = true;
+    cal->bed_mesh_present = true;
+    cal->mesh_min_valid = true;
+    cal->mesh_max_valid = true;
+    cal->mesh_count_valid = true;
+    cal->mesh_min_x = 10.0f;
+    cal->mesh_min_y = 10.0f;
+    cal->mesh_max_x = 246.0f;
+    cal->mesh_max_y = 246.0f;
+    cal->probe_count_x = 7;
+    cal->probe_count_y = 7;
+    snprintf(cal->mesh_algorithm, sizeof(cal->mesh_algorithm), "%s", "bicubic");
+    cal->input_shaper_present = true;
+    cal->shaper_x_valid = true;
+    cal->shaper_y_valid = true;
+    snprintf(cal->shaper_type_x, sizeof(cal->shaper_type_x), "%s", "mzv");
+    snprintf(cal->shaper_type_y, sizeof(cal->shaper_type_y), "%s", "mzv");
+    cal->shaper_freq_x = 54.6f;
+    cal->shaper_freq_y = 47.0f;
+    cal->probe_present = true;
+    cal->probe_z_valid = true;
+    snprintf(cal->probe_section, sizeof(cal->probe_section), "%s", "load_cell_probe");
+    cal->probe_z_offset = 0.0f;
+    cal->extruder_present = true;
+    snprintf(cal->extruder_control, sizeof(cal->extruder_control), "%s", "mpc");
+    cal->bed_present = true;
+    snprintf(cal->bed_control, sizeof(cal->bed_control), "%s", "pid");
+    cal->bed_pid_valid = true;
+    cal->pid_kp = 18.742f;
+    cal->pid_ki = 0.289f;
+    cal->pid_kd = 304.317f;
+}
+
+void check_m21_calibrate_cfg(int32_t w, int32_t h) {
+    ps_ui_model model;
+    ps_ui_model empty;
+    lv_obj_t *content;
+    test_ui_fill_live(&model, false, true);
+    fill_calibration(&model);
+    model.active_screen = PS_SCREEN_ID_console;
+    ps_console_show_tab(2);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    test_ui_click_label_button(content, "Bed Mesh");
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_find_label_text(content, "Mesh 10.0,10.0 to 246.0,246.0 mm", true) != NULL);
+    test_ui_click_label_button(content, "Input Shaper");
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_find_label_text(content, "mzv @ 54.6 Hz", true) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "mzv @ 47.0 Hz", true) != NULL);
+    test_ui_click_label_button(content, "Probe & Sheets");
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_find_label_text(content, "Z-offset +0.000 mm", true) != NULL);
+    test_ui_click_label_button(content, "PID / MPC & Level");
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_find_label_text(content, "printer.cfg control: mpc", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "printer.cfg: pid", true) != NULL);
+    lv_refr_now(lv_display_get_default());
+    test_ui_dump_ppm("m21-calibrate", w, h);
+    PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
+
+    empty = model;
+    memset(&empty.cal, 0, sizeof(empty.cal));
+    test_ui_click_label_button(content, "Input Shaper");
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &empty);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    test_ui_click_label_button(content, "Input Shaper");
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_find_label_text(content, "Not calibrated in printer.cfg", true) != NULL);
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+}

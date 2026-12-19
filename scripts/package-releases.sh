@@ -21,12 +21,12 @@ fi
 BUILD_ROOT=${PS_PKG_BUILD_ROOT:-$HOME/.cache/picoscreen-build}
 RELEASE_ROOT=${PS_RELEASE_ROOT:-$HOME/.cache/picoscreen-releases/$VERSION}
 TIERS=${PS_PKG_TIERS:-"ultra-eco eco balanced pro full"}
-ISAS=${PS_PKG_ISAS:-"armv7 aarch64 mipsel"}
+ISAS=${PS_PKG_ISAS:-"armv7 aarch64 mipsel x86_64"}
 JOBS=${PS_PKG_JOBS:-}
 if [[ -n ${PS_PKG_COMMIT:-} ]]; then
     COMMIT=$PS_PKG_COMMIT
 else
-    COMMIT=$(git -C "$ROOT" rev-parse --short=12 HEAD) || {
+    COMMIT=$(git -C "$ROOT" rev-parse HEAD) || {
         echo "package-releases: no git commit; set PS_PKG_COMMIT" >&2
         exit 1
     }
@@ -117,7 +117,7 @@ command -v python3 >/dev/null 2>&1 ||
 
 toolchain_for() {
     case $1 in
-    armv7 | aarch64 | mipsel) printf '%s\n' "$ROOT/cmake/toolchains/$1-musl.cmake" ;;
+    armv7 | aarch64 | mipsel | x86_64) printf '%s\n' "$ROOT/cmake/toolchains/$1-musl.cmake" ;;
     *) fail "unsupported ISA: $1" ;;
     esac
 }
@@ -126,6 +126,7 @@ target_for() {
     case $1 in
     armv7) printf 'arm-linux-musleabihf\n' ;;
     aarch64) printf 'aarch64-linux-musl\n' ;;
+    x86_64) printf 'x86_64-linux-musl\n' ;;
     mipsel) printf 'mipsel-linux-musleabi\n' ;;
     esac
 }
@@ -152,17 +153,20 @@ verify_binary() {
     case $isa in
     armv7) [[ $machine == ARM* ]] || fail "armv7 binary reports machine '$machine'" ;;
     aarch64) [[ $machine == AArch64* ]] || fail "aarch64 binary reports machine '$machine'" ;;
+    x86_64) [[ $machine == *X86-64* ]] || fail "x86_64 binary reports machine '$machine'" ;;
     mipsel) [[ $machine == MIPS* ]] || fail "mipsel binary reports machine '$machine'" ;;
     esac
 }
 
 build_one() {
-    local isa=$1 tier=$2 build_dir bin toolchain
+    local isa=$1 tier=$2 build_tier=$2 build_dir bin toolchain log
+    [[ $build_tier == full-custom ]] && build_tier=full
     toolchain=$(toolchain_for "$isa")
     case $tier in
     '' | . | .. | *[!A-Za-z0-9._-]*) fail "invalid tier: $tier" ;;
     esac
     build_dir=$BUILD_ROOT/pkg-$isa-$tier
+    log=$BUILD_ROOT/package-$isa-$tier.log
     case $build_dir in
     "$BUILD_ROOT"/pkg-*) ;;
     *) fail "unsafe build directory: $build_dir" ;;
@@ -170,29 +174,42 @@ build_one() {
     rm -rf -- "$build_dir"
     mkdir -p -- "$build_dir"
     bin=$build_dir/picoscreen
-    cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$tier" \
+    : >"$log"
+    if ! cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$build_tier" \
         -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_TOOLCHAIN_FILE="$toolchain" >/dev/null
+        -DCMAKE_TOOLCHAIN_FILE="$toolchain" >>"$log" 2>&1 \
+        ; then
+        fail "cmake configure failed for $isa/$tier; see $log"
+    fi
     if [[ -n $JOBS ]]; then
-        cmake --build "$build_dir" --target picoscreen --parallel "$JOBS" >/dev/null
+        if ! cmake --build "$build_dir" --target picoscreen --parallel "$JOBS" >>"$log" 2>&1; then
+            fail "cmake build failed for $isa/$tier; see $log"
+        fi
     else
-        cmake --build "$build_dir" --target picoscreen --parallel >/dev/null
+        if ! cmake --build "$build_dir" --target picoscreen --parallel >>"$log" 2>&1; then
+            fail "cmake build failed for $isa/$tier; see $log"
+        fi
     fi
     verify_binary "$bin" "$isa"
     printf '%s\n' "$bin"
 }
 
 build_bundle() {
-    local isa=$1 tier=$2 bin=$3 name stage archive sha
+    local isa=$1 tier=$2 bin=$3 name stage archive zip_archive sha
     name=picoscreen-$VERSION-$isa-$tier
     stage=$RELEASE_ROOT/$name
     archive=$RELEASE_ROOT/$name.tar.gz
+    zip_archive=$RELEASE_ROOT/picoscreen-$isa-$tier.zip
     sha=$(sha256_of "$bin")
 
-    rm -rf "$stage" "$archive"
-    mkdir -p "$stage/config/devices" "$stage/docs"
+    rm -rf "$stage" "$archive" "$zip_archive"
+    mkdir -p "$stage/config/devices" "$stage/docs" "$stage/bin"
     install -m 0755 "$bin" "$stage/picoscreen"
+    install -m 0755 "$bin" "$stage/bin/picoscreen"
     install -m 0755 "$ROOT/packaging/install.sh" "$stage/install.sh"
+    install -m 0755 "$ROOT/packaging/get-picoscreen.sh" "$stage/get-picoscreen.sh"
+    install -m 0755 "$ROOT/packaging/picoscreen-self-update.sh" "$stage/picoscreen-self-update.sh"
+    install -m 0755 "$ROOT/packaging/picoscreen-moonraker-register.py" "$stage/picoscreen-moonraker-register.py"
     install -m 0755 "$ROOT/packaging/picoscreen.initd" "$stage/picoscreen.initd"
     install -m 0755 "$ROOT/packaging/picoscreen-switch.sh" "$stage/picoscreen-switch.sh"
     install -m 0644 "$ROOT/config/picoscreen.cfg.example" "$stage/config/picoscreen.cfg.example"
@@ -211,6 +228,19 @@ build_bundle() {
     chmod 0644 "$stage/sbom.cdx.json"
     install -m 0644 "$ROOT/LICENSE" "$stage/LICENSE"
     install -m 0644 "$ROOT/THIRD_PARTY_LICENSES.md" "$stage/THIRD_PARTY_LICENSES.md"
+    if [[ $tier == full-custom ]]; then
+        cat >"$stage/config/policy.cfg" <<'EOF'
+[policy]
+# Copy to picoscreen policy storage and customize for an OEM build.
+allow_updates_ui = true
+EOF
+        cat >"$stage/config/device.cfg" <<'EOF'
+# OEM device identity overrides. Keep keys documented by the target image.
+[device]
+board_id = generic
+EOF
+        chmod 0644 "$stage/config/policy.cfg" "$stage/config/device.cfg"
+    fi
     cfg_sha=$(sha256_of "$stage/config/picoscreen.cfg.example")
     layout_sha=$(sha256_of "$stage/config/layout.toml")
 
@@ -227,10 +257,23 @@ config_sha256=$cfg_sha
 layout_sha256=$layout_sha
 EOF
     chmod 0644 "$stage/BUILD-INFO"
+    install -m 0644 "$stage/BUILD-INFO" "$stage/bin/BUILD-INFO"
+    cat >"$stage/release_info.json" <<EOF
+{
+  "project_name": "picoscreen",
+  "project_owner": "MrScarl3t",
+  "version": "v$VERSION",
+  "asset_name": "picoscreen-$isa-$tier.zip"
+}
+EOF
+    chmod 0644 "$stage/release_info.json"
+    find "$stage" -exec touch -d "@$EPOCH" {} +
 
     tar --sort=name --mtime="@$EPOCH" --owner=0 --group=0 --numeric-owner \
         --format=gnu -C "$RELEASE_ROOT" -cf - "$name" | gzip -n -9 >"$archive.tmp"
     mv -f "$archive.tmp" "$archive"
+    (cd "$stage" && zip -X -q -r "$zip_archive.tmp" .)
+    mv -f "$zip_archive.tmp" "$zip_archive"
     printf '%s\n' "$archive"
 }
 
@@ -238,6 +281,7 @@ mkdir -p -- "$RELEASE_ROOT" "$BUILD_ROOT"
 total=$((${#isa_list[@]} * ${#tier_list[@]}))
 index=0
 archives=()
+zip_archives=()
 printf 'isa tier stripped_bytes sha256\n'
 for isa in "${isa_list[@]}"; do
     for tier in "${tier_list[@]}"; do
@@ -246,6 +290,7 @@ for isa in "${isa_list[@]}"; do
         bin=$(build_one "$isa" "$tier")
         archive=$(build_bundle "$isa" "$tier" "$bin")
         archives+=("$archive")
+        zip_archives+=("$RELEASE_ROOT/picoscreen-$isa-$tier.zip")
         printf '%s %s %s %s\n' "$isa" "$tier" "$(stat -c '%s' "$bin")" \
             "$(sha256_of "$bin")"
     done
@@ -253,7 +298,7 @@ done
 
 (
     cd "$RELEASE_ROOT"
-    sha256sum "${archives[@]##*/}" | sort -k2
+    sha256sum "${archives[@]##*/}" "${zip_archives[@]##*/}" | sort -k2
 ) >"$RELEASE_ROOT/SHA256SUMS.tmp"
 mv -f "$RELEASE_ROOT/SHA256SUMS.tmp" "$RELEASE_ROOT/SHA256SUMS"
 

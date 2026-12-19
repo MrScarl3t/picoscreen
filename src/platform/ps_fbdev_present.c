@@ -101,16 +101,16 @@ static bool present_rot0_32_pwrite(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t
     return true;
 }
 
-void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
                       const uint16_t *pixels, int32_t pixel_stride) {
     int32_t origin_x, origin_y, x, y;
     if (fb == NULL || (fb->mem == NULL && !fb->pwrite_mode) || pixels == NULL ||
         pixel_stride <= 0) {
-        return;
+        return false;
     }
     if (fb->pwrite_mode && (fb->rotation != 0 || fb->bpp != 32)) {
         if (!ps_fbdev_fallback_mmap(fb)) {
-            return;
+            return false;
         }
     }
     origin_x = x1;
@@ -128,7 +128,7 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
         y2 = fb->height - 1;
     }
     if (x1 > x2 || y1 > y2) {
-        return;
+        return false;
     }
     if (!s_lut_ready)
         build_lut();
@@ -139,17 +139,17 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
             memcpy(fb->mem + (size_t)y * (size_t)fb->stride + (size_t)x1 * 2u, source,
                    (size_t)(x2 - x1 + 1) * sizeof(uint16_t));
         }
-        return;
+        return true;
     }
     if (fb->rotation == 0 && fb->bpp == 32) {
         /* Unrotated 32 bpp panel: no per-pixel mapping or bounds checks needed. */
         if (fb->pwrite_mode) {
             if (present_rot0_32_pwrite(fb, x1, y1, x2, y2, pixels, pixel_stride, origin_x,
                                        origin_y)) {
-                return;
+                return true;
             }
             if (!ps_fbdev_fallback_mmap(fb)) {
-                return;
+                return false;
             }
         }
         if (fb->mem != NULL) {
@@ -163,7 +163,7 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
                 }
             }
         }
-        return;
+        return fb->mem != NULL;
     }
     for (y = y1; y <= y2; y++) {
         const uint16_t *source =
@@ -177,4 +177,5 @@ void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
             put_pixel(fb, px, py, source[x - x1]);
         }
     }
+    return true;
 }

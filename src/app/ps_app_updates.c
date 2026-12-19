@@ -69,6 +69,13 @@ void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options,
     updates->stage = 0;
     updates->busy = false;
     updates->enabled = false;
+    updates->check_enabled = allow;
+    updates->check_requested = false;
+    updates->check = NULL;
+    updates->check_status = PS_ERR_STALE;
+    updates->check_generation = 0;
+    updates->checked_ms = 0;
+    memset(&updates->check_release, 0, sizeof(updates->check_release));
     if (!allow || options->url[0] == '\0' || ps_url_parse(options->url, &updates->url) != PS_OK ||
         !ps_url_supported_host(updates->url.host)) {
         return;
@@ -180,5 +187,6 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
 void ps_app_updates_close(ps_app_updates *updates) {
     if (updates != NULL) {
         ps_http_async_abort(&updates->job);
+        ps_app_self_update_cancel(&updates->check);
     }
 }

@@ -10,6 +10,8 @@
 
 **A tiny, static, Material 3 Expressive touchscreen UI for Klipper, Kalico, and Moonraker printers.**
 
+[Installation and upgrade guide](docs/INSTALL.md) · [Measured benchmarks](docs/BENCHMARKS.md)
+
 ## What is PicoScreen?
 
 PicoScreen is a native kiosk-style control panel for 3D printer host displays.

@@ -123,6 +123,7 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
 #endif
 #if PS_TIER_ID >= 3
     fold_deadline(&deadline, ps_app_updates_deadline(&app->updates));
+    fold_deadline(&deadline, ps_app_update_flow_deadline(app->update_install, now));
 #endif
     if (dark) {
         timeout = -1;

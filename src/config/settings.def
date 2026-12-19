@@ -45,6 +45,8 @@
     X(AUTO_RECONNECT, "auto_reconnect", PS_SETTING_BOOL, "true", 0, 0, "connection", "")          \
     X(NETWORK_TIMEOUT, "network_timeout", PS_SETTING_INT, "5", 1, 120, "connection",              \
       "retry_delay_s")                                                                            \
+    X(UPDATE_CHANNEL, "update_channel", PS_SETTING_INT, "0", 0, 2, "updates", "channel")       \
+    X(UPDATE_MANIFEST_URL, "update_manifest_url", PS_SETTING_STRING, "", 0, 0, "updates", "")  \
     X(MOONRAKER_URL, "moonraker_url", PS_SETTING_STRING, "http://127.0.0.1:7125", 0, 0,           \
       "connection", "")                                                                           \
     X(FBDEV, "fbdev", PS_SETTING_STRING, "", 0, 0, "display", "")                                 \

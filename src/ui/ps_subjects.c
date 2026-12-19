@@ -6,6 +6,8 @@
  * Related: ui/ps_subjects.h, ui/ps_ui.c
  */
 #include "ui/ps_subjects.h"
+#include "ui/ps_subjects_detail.h"
+#include "ui/ps_subjects_text.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -75,12 +77,6 @@ static char s_console_buf[PS_UI_CONSOLE_WIDTH];
 static char s_console_prev[PS_UI_CONSOLE_WIDTH];
 static int32_t s_zoff_value;
 static bool s_zoff_valid;
-static bool s_mesh_prev_valid;
-static uint8_t s_mesh_prev_rows;
-static uint8_t s_mesh_prev_cols;
-static char s_mesh_prev_profile[64];
-static float s_mesh_prev[9][9];
-static int32_t s_mesh_seq;
 
 static int32_t round_c(float v) {
     return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
@@ -220,96 +216,6 @@ static void set_status(ps_print_state state) {
     pub_str(ps_subj_status, text ? text : "Unknown");
 }
 
-static const char *link_text(const ps_ui_model *m) {
-    if (m->link_stale) {
-        return "Stale";
-    }
-    switch (m->link_state) {
-    case PS_LINK_LIVE:
-        return "Live";
-    case PS_LINK_CONNECTING:
-        return "Connecting";
-    case PS_LINK_STALE:
-        return "Stale";
-    default:
-        return "Offline";
-    }
-}
-
-static const char *alert_text(const ps_ui_model *m) {
-    if (m->alert_count > 0 && m->alerts[0][0] != '\0') {
-        return m->alerts[0];
-    }
-    return m->snap.message;
-}
-
-static const char *console_text(const ps_ui_model *m) {
-    if (m->console_count == 0 || m->console_count > PS_UI_CONSOLE_LINES) {
-        return "";
-    }
-    return m->console[m->console_count - 1];
-}
-
-static void publish_tune(const ps_ui_model *m) {
-    char buf[16];
-    const char *profile;
-    if (m->snap.pressure_advance_valid) {
-        snprintf(buf, sizeof(buf), "%.2f", m->snap.pressure_advance);
-        pub_str(ps_subj_pa, buf);
-    } else {
-        pub_str(ps_subj_pa, "--");
-    }
-    if (m->snap.max_accel_valid) {
-        snprintf(buf, sizeof(buf), "%.0f", m->snap.max_accel);
-        pub_str(ps_subj_accel, buf);
-    } else {
-        pub_str(ps_subj_accel, "--");
-    }
-    if (m->snap.max_velocity_valid) {
-        snprintf(buf, sizeof(buf), "%.1f", m->snap.max_velocity);
-        pub_str(ps_subj_velocity, buf);
-    } else {
-        pub_str(ps_subj_velocity, "--");
-    }
-    profile = (m->snap.mesh_valid && m->snap.mesh_profile[0]) ? m->snap.mesh_profile : "None";
-    pub_str(ps_subj_mesh_profile, profile);
-}
-
-static bool mesh_changed(const ps_ui_model *m, uint8_t rows, uint8_t cols) {
-    bool changed = false;
-    if (m->snap.mesh_valid != s_mesh_prev_valid || rows != s_mesh_prev_rows ||
-        cols != s_mesh_prev_cols || strcmp(m->snap.mesh_profile, s_mesh_prev_profile) != 0) {
-        changed = true;
-    } else {
-        for (uint8_t r = 0; r < rows && !changed; r++)
-            for (uint8_t c = 0; c < cols; c++)
-                if (m->snap.mesh[r][c] != s_mesh_prev[r][c]) {
-                    changed = true;
-                    break;
-                }
-    }
-    if (!changed)
-        return false;
-    s_mesh_prev_valid = m->snap.mesh_valid;
-    s_mesh_prev_rows = rows;
-    s_mesh_prev_cols = cols;
-    snprintf(s_mesh_prev_profile, sizeof(s_mesh_prev_profile), "%s", m->snap.mesh_profile);
-    memset(s_mesh_prev, 0, sizeof(s_mesh_prev));
-    for (uint8_t r = 0; r < rows; r++)
-        for (uint8_t c = 0; c < cols; c++)
-            s_mesh_prev[r][c] = m->snap.mesh[r][c];
-    return true;
-}
-
-static void publish_mesh(const ps_ui_model *m) {
-    uint8_t rows = m->snap.mesh_rows > 9 ? 9 : m->snap.mesh_rows;
-    uint8_t cols = m->snap.mesh_cols > 9 ? 9 : m->snap.mesh_cols;
-    if (mesh_changed(m, rows, cols)) {
-        s_mesh_seq++;
-        pub_int(ps_subj_mesh_seq, s_mesh_seq);
-    }
-}
-
 void ps_subjects_update(const ps_ui_model *m) {
     int32_t progress;
     int32_t pending = 0;
@@ -352,7 +258,7 @@ void ps_subjects_update(const ps_ui_model *m) {
     pub_int(ps_subj_theme, (int32_t)m->theme);
     pub_int(ps_subj_link, m->link_state);
     pub_int(ps_subj_stale, m->link_stale ? 1 : 0);
-    pub_str(ps_subj_link_text, link_text(m));
+    pub_str(ps_subj_link_text, ps_subjects_link_text(m));
 #if PS_TIER_ID >= 3
     pending = (int32_t)ps_updates_pending(&m->updates);
 #else
@@ -364,8 +270,8 @@ void ps_subjects_update(const ps_ui_model *m) {
         pressure = m->host_pressure;
     }
     pub_int(ps_subj_host_pressure, pressure);
-    pub_str(ps_subj_alert_text, alert_text(m));
-    pub_str(ps_subj_console, console_text(m));
+    pub_str(ps_subj_alert_text, ps_subjects_alert_text(m));
+    pub_str(ps_subj_console, ps_subjects_console_text(m));
 
     z = m->z_offset;
     z100 = (int32_t)(z * 100.0f + (z >= 0 ? 0.5f : -0.5f));
@@ -376,8 +282,8 @@ void ps_subjects_update(const ps_ui_model *m) {
         s_zoff_valid = true;
         pub_str(ps_subj_zoffset, zoff);
     }
-    publish_tune(m);
-    publish_mesh(m);
+    ps_subjects_publish_tune(m);
+    ps_subjects_publish_mesh(m);
     set_status(m->snap.state);
     pub_str(ps_subj_filename, m->snap.filename[0] ? m->snap.filename : "No file selected");
 }

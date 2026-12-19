@@ -1,0 +1,65 @@
+name: Recover published Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published release version to restore
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: picoscreen-release
+  cancel-in-progress: false
+
+jobs:
+  recover:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release and recover its Pages snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$REF" == refs/heads/main ]] || { echo 'Recovery must use main' >&2; exit 1; }
+          python3 -c 'import os,re; v=os.environ["VERSION"]; assert re.fullmatch(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)",v) and all(int(x)<=999999 for x in v.split("."))'
+          gh api "repos/$REPOSITORY/git/ref/tags/v$VERSION" > tag.json
+          TAG_SHA=$(jq -er 'select(.object.type == "commit") | .object.sha' tag.json)
+          [[ "$TAG_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$TAG_SHA" "$SHA"
+          export TAG_SHA
+          gh api "repos/$REPOSITORY/releases/tags/v$VERSION" > release.json
+          jq -e --arg tag "v$VERSION" '.tag_name == $tag and .draft == false and ([.assets[] | select(.name == "picoscreen-pages-state.tar.gz" and .state == "uploaded" and (.digest | type == "string" and startswith("sha256:")))] | length == 1)' release.json > /dev/null
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > releases.json
+          jq -e --argjson id "$(jq '.id' release.json)" '[.[][] | select(.draft == false) | select(any(.assets[]; .name == "picoscreen-pages-state.tar.gz"))] | sort_by(.published_at, .id) | last | .id == $id' releases.json > /dev/null
+          asset_url=$(jq -r '.assets[] | select(.name == "picoscreen-pages-state.tar.gz") | .url' release.json)
+          expected=$(jq -r '.assets[] | select(.name == "picoscreen-pages-state.tar.gz") | .digest | ltrimstr("sha256:")' release.json)
+          gh api -H 'Accept: application/octet-stream' "$asset_url" > state.tar.gz
+          printf '%s  state.tar.gz\n' "$expected" | sha256sum --check --status
+          mkdir pages
+          python3 -c 'import pathlib,tarfile; t=tarfile.open("state.tar.gz"); m=t.getmembers(); channels=("stable","beta","nightly"); allowed={"index.html","get-picoscreen.sh"}|{f"channels/{c}{suffix}" for c in channels for suffix in (".json","-SHA256SUMS")}; assert len(m)<20 and sum(x.size for x in m)<10000000; names=[str(pathlib.PurePosixPath(x.name)) for x in m]; assert len(names)==len(set(names)); assert all((x.isdir() and n in (".","channels")) or (x.isfile() and n in allowed) for x,n in zip(m,names)); t.extractall("pages",filter="data")'
+          python3 -c 'import json,os,pathlib; p=pathlib.Path("pages"); channels=p/"channels"; assert (p/"index.html").is_file() and (p/"get-picoscreen.sh").is_file() and channels.is_dir(); names=("stable","beta","nightly"); docs=[]; [(lambda m,s,c: (docs.append((c,json.loads(m.read_text()))) if m.is_file() and s.is_file() else None) if m.exists()==s.exists() else (_ for _ in ()).throw(ValueError("incomplete channel")))(channels/(c+".json"),channels/(c+"-SHA256SUMS"),c) for c in names]; assert docs and all(d.get("channel")==c for c,d in docs); assert any(d.get("version")==os.environ["VERSION"] and d.get("commit")==os.environ["TAG_SHA"] for c,d in docs)'
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: pages
+      - id: deploy
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

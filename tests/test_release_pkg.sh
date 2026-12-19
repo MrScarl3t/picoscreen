@@ -36,6 +36,7 @@ verify_binary() {
     case $isa in
     armv7) [[ $machine == ARM* ]] || fail "armv7 machine is '$machine'" ;;
     aarch64) [[ $machine == AArch64* ]] || fail "aarch64 machine is '$machine'" ;;
+    x86_64) [[ $machine == *X86-64* ]] || fail "x86_64 machine is '$machine'" ;;
     mipsel) [[ $machine == MIPS* ]] || fail "mipsel machine is '$machine'" ;;
     esac
 }
@@ -85,8 +86,8 @@ VERSION=$(sed -n 's/^project([^ ]* VERSION \([0-9][0-9.]*\).*/\1/p' "$ROOT/CMake
     head -n 1)
 [[ -n $VERSION ]] || fail "cannot read project version"
 
-TIERS=${PS_PKG_TEST_TIERS:-ultra-eco}
-ISAS="armv7 aarch64 mipsel"
+TIERS=${PS_PKG_TIERS:-${PS_PKG_TEST_TIERS:-ultra-eco}}
+ISAS=${PS_PKG_ISAS:-${PS_PKG_TEST_ISAS:-"armv7 aarch64 mipsel x86_64"}}
 RELEASES=$TMP/releases
 export PS_PKG_TIERS=$TIERS
 export PS_PKG_ISAS=$ISAS
@@ -107,12 +108,20 @@ for isa in $ISAS; do
     for tier in $TIERS; do
         name=picoscreen-$VERSION-$isa-$tier
         archive=$RELEASES/$name.tar.gz
+        zip_archive=$RELEASES/picoscreen-$isa-$tier.zip
         [[ -f $archive ]] || fail "missing archive $archive"
+        [[ -f $zip_archive ]] || fail "missing archive $zip_archive"
         tar -tzf "$archive" >"$TMP/list"
         grep -qx "$name/picoscreen" "$TMP/list" ||
             fail "$name archive lacks picoscreen"
         grep -qx "$name/install.sh" "$TMP/list" ||
             fail "$name archive lacks install.sh"
+        grep -qx "$name/get-picoscreen.sh" "$TMP/list" ||
+            fail "$name archive lacks get-picoscreen.sh"
+        grep -qx "$name/picoscreen-self-update.sh" "$TMP/list" ||
+            fail "$name archive lacks picoscreen-self-update.sh"
+        grep -qx "$name/picoscreen-moonraker-register.py" "$TMP/list" ||
+            fail "$name archive lacks picoscreen-moonraker-register.py"
         grep -qx "$name/config/picoscreen.cfg.example" "$TMP/list" ||
             fail "$name archive lacks config example"
         grep -qx "$name/config/layout.toml" "$TMP/list" ||
@@ -135,10 +144,28 @@ for isa in $ISAS; do
             fail "$name archive lacks picoscreen-switch.sh"
         grep -qx "$name/BUILD-INFO" "$TMP/list" ||
             fail "$name archive lacks BUILD-INFO"
+        grep -qx "$name/release_info.json" "$TMP/list" ||
+            fail "$name archive lacks release_info.json"
         grep -qx "$name/LICENSE" "$TMP/list" ||
             fail "$name archive lacks LICENSE"
         grep -qx "$name/THIRD_PARTY_LICENSES.md" "$TMP/list" ||
             fail "$name archive lacks THIRD_PARTY_LICENSES.md"
+        unzip -Z1 "$zip_archive" >"$TMP/zip-list"
+        grep -qx "picoscreen" "$TMP/zip-list" ||
+            fail "$name ZIP lacks picoscreen"
+        grep -qx "bin/picoscreen" "$TMP/zip-list" ||
+            fail "$name ZIP lacks bin/picoscreen"
+        grep -qx "release_info.json" "$TMP/zip-list" ||
+            fail "$name ZIP lacks release_info.json"
+        unzip -p "$zip_archive" "release_info.json" >"$TMP/release-info.json"
+        python3 - "$TMP/release-info.json" "v$VERSION" "picoscreen-$isa-$tier.zip" <<'PY'
+import json, sys
+doc=json.load(open(sys.argv[1], encoding='utf-8'))
+assert doc['project_name'] == 'picoscreen'
+assert doc['project_owner'] == 'MrScarl3t'
+assert doc['version'] == sys.argv[2]
+assert doc['asset_name'] == sys.argv[3]
+PY
     done
 done
 pass "archive contents complete"
@@ -165,6 +192,16 @@ for isa in $ISAS; do
             fail "$isa/$tier BUILD-INFO layout checksum mismatch"
         grep -qx "commit=testcommit" "$bundle/BUILD-INFO" ||
             fail "$isa/$tier BUILD-INFO lacks commit"
+        if [[ $tier == full-custom ]]; then
+            grep -qx 'tier=full-custom' "$bundle/BUILD-INFO" ||
+                fail "$isa/$tier BUILD-INFO lost full-custom identity"
+            [[ -f $bundle/config/policy.cfg && -f $bundle/config/device.cfg ]] ||
+                fail "$isa/$tier custom templates missing"
+            grep -q '^\[policy\]$' "$bundle/config/policy.cfg" ||
+                fail "$isa/$tier policy template is not INI"
+            grep -q '^\[device\]$' "$bundle/config/device.cfg" ||
+                fail "$isa/$tier device template is not INI"
+        fi
         grep -qx "linkage=static-musl" "$bundle/BUILD-INFO" ||
             fail "$isa/$tier BUILD-INFO lacks linkage"
     done
@@ -183,14 +220,18 @@ if (cd "$TMP/tampered" && sha256sum -c SHA256SUMS >/dev/null 2>&1); then
 fi
 pass "tampered archive is rejected"
 
-first=$(cd "$RELEASES" && sha256sum picoscreen-*.tar.gz | sha256sum | cut -d' ' -f1)
+first=$(cd "$RELEASES" && sha256sum picoscreen-*.tar.gz picoscreen-*.zip | sha256sum | cut -d' ' -f1)
 PS_RELEASE_ROOT=$TMP/releases2 bash "$PKG" >"$TMP/package2.log" 2>"$TMP/package2.err" ||
     fail "second packaging run failed"
-second=$(cd "$TMP/releases2" && sha256sum picoscreen-*.tar.gz | sha256sum | cut -d' ' -f1)
+second=$(cd "$TMP/releases2" && sha256sum picoscreen-*.tar.gz picoscreen-*.zip | sha256sum | cut -d' ' -f1)
 [[ $first == "$second" ]] || fail "archives are not reproducible across runs"
 pass "re-packaging is byte-identical"
 
-BUNDLE=$TMP/extract/picoscreen-$VERSION-armv7-ultra-eco
+set -- $ISAS
+first_isa=$1
+set -- $TIERS
+first_tier=$1
+BUNDLE=$TMP/extract/picoscreen-$VERSION-$first_isa-$first_tier
 python3 "$ROOT/scripts/generate-sbom.py" --version "$VERSION" --output "$TMP/sbom-a.json"
 python3 "$ROOT/scripts/generate-sbom.py" --version "$VERSION" --output "$TMP/sbom-b.json"
 cmp -s "$TMP/sbom-a.json" "$TMP/sbom-b.json" || fail "SBOM generation is not deterministic"
@@ -198,6 +239,8 @@ cmp -s "$TMP/sbom-a.json" "$BUNDLE/sbom.cdx.json" ||
     fail "bundle sbom.cdx.json differs from generator output"
 pass "SBOM is valid, timestamp-free, deterministic, and bundled"
 sh -n "$BUNDLE/install.sh" || fail "install.sh has a syntax error"
+sh -n "$BUNDLE/get-picoscreen.sh" || fail "get-picoscreen.sh has a syntax error"
+sh -n "$BUNDLE/picoscreen-self-update.sh" || fail "picoscreen-self-update.sh has a syntax error"
 sh -n "$BUNDLE/picoscreen.initd" || fail "picoscreen.initd has a syntax error"
 if command -v busybox >/dev/null 2>&1; then
     busybox sh -n "$BUNDLE/install.sh" || fail "install.sh is not BusyBox-compatible"

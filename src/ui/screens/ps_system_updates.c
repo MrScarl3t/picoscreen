@@ -8,8 +8,10 @@
 #include "ui/screens/ps_system_pages.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "config/ps_policy.h"
+#include "core/ps_err.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -19,6 +21,7 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_system_updates.h"
+#include "ui/screens/ps_system_updates_pico.h"
 
 static void heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
@@ -117,85 +120,6 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
     (void)action_button(row, "Refresh", 80, refresh_pressed, NULL, M3E_BUTTON_TONAL);
 }
 
-static void update_all_confirm(void *user_data) {
-    const ps_ui_model *model = ps_ui_model_get();
-    ps_command_intent intent;
-    (void)user_data;
-    if (!model || !ps_policy_allow_updates_ui()) {
-        return;
-    }
-    intent = ps_intent_update_all();
-    intent.confirmed = true;
-    if (ps_ui_intent_submit(intent) == PS_OK) {
-        ps_ui_toast_show("Update all requested", 2400, false);
-    }
-}
-
-static void update_all_pressed(lv_event_t *e) {
-    char message[128];
-    const ps_ui_model *model = ps_ui_model_get();
-    uint8_t pending;
-    (void)e;
-    if (!model || !ps_policy_allow_updates_ui()) {
-        return;
-    }
-    pending = ps_updates_pending(&model->updates);
-    snprintf(message, sizeof(message),
-             "Sends update commands for %u available %s. Active prints block updates.",
-             (unsigned)pending, pending == 1 ? "component" : "components");
-    m3e_confirm_dialog(ps_ui_layer(), "Update all components?", message, "Update all", "Cancel",
-                       update_all_confirm, NULL);
-}
-
-static uint8_t count_state(const ps_update_status *updates, bool up_to_date) {
-    uint8_t count = 0;
-    for (uint8_t i = 0; i < updates->count; i++) {
-        bool current = updates->components[i].state == PS_UPDATE_UP_TO_DATE;
-        if (current == up_to_date) {
-            count++;
-        }
-    }
-    return count;
-}
-
-static void build_available(lv_obj_t *parent, const ps_update_status *updates, uint8_t available) {
-    ps_card_parts card = ps_sys_card(parent);
-    lv_obj_t *head = ps_ui_row(card.body);
-    lv_obj_set_width(head, LV_PCT(100));
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(head, 0, 0, m3e_space(1));
-    heading(head, "Updates Available");
-    if (available > 0) {
-        (void)action_button(head, "Update All", 96, update_all_pressed, NULL, M3E_BUTTON_FILLED);
-    }
-    if (available == 0) {
-        ps_sys_note(card.body, "All managed components are up to date.");
-        return;
-    }
-    for (uint8_t i = 0; i < updates->count; i++) {
-        const ps_update_component *component = &updates->components[i];
-        if (component->state != PS_UPDATE_UP_TO_DATE) {
-            ps_system_updates_row_available(card.body, i, component);
-        }
-    }
-}
-
-static void build_uptodate(lv_obj_t *parent, const ps_update_status *updates, uint8_t current) {
-    ps_card_parts card = ps_sys_card(parent);
-    heading(card.body, "Up to Date");
-    if (current == 0) {
-        ps_sys_note(card.body, "No components reported up to date.");
-        return;
-    }
-    for (uint8_t i = 0; i < updates->count; i++) {
-        const ps_update_component *component = &updates->components[i];
-        if (component->state == PS_UPDATE_UP_TO_DATE) {
-            ps_system_updates_row_uptodate(card.body, component);
-        }
-    }
-}
-
 static void build_state_note(lv_obj_t *parent, const ps_ui_model *model,
                              const ps_update_status *updates) {
     ps_card_parts card = ps_sys_card(parent);
@@ -225,7 +149,6 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model;
     const ps_update_status *updates;
     uint8_t available;
-    uint8_t current;
     if (!parent || !ctx || !ctx->model) {
         return;
     }
@@ -237,19 +160,39 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     model = ctx->model;
     updates = &model->updates;
-    available = count_state(updates, false);
-    current = count_state(updates, true);
+    available = ps_updates_pending(updates);
     build_toolbar(parent, model, updates, available);
-    if (!updates->enabled || !updates->available || updates->count == 0) {
+    ps_card_parts card = ps_sys_card(parent);
+    heading(card.body, "Components");
+    char channel[16] = "0";
+    (void)ps_ui_cfg_get("updates.channel", channel, sizeof(channel));
+    int managed = -1;
+    if (channel[0] == '0' && updates->enabled && updates->available) {
+        for (uint8_t i = 0; i < updates->count; i++) {
+            if (strcmp(updates->components[i].name, "picoscreen") == 0) {
+                managed = i;
+                break;
+            }
+        }
+    }
+    if (managed >= 0) {
+        const ps_update_component *component = &updates->components[managed];
+        if (component->state == PS_UPDATE_UP_TO_DATE)
+            ps_system_updates_row_uptodate(card.body, component);
+        else
+            ps_system_updates_row_available(card.body, (uint8_t)managed, component);
+    }
+    ps_system_updates_build_pico(card.body, model, managed >= 0);
+    for (uint8_t i = 0; i < updates->count; i++) {
+        const ps_update_component *component = &updates->components[i];
+        if (strcmp(component->name, "picoscreen") == 0)
+            continue;
+        if (component->state == PS_UPDATE_UP_TO_DATE)
+            ps_system_updates_row_uptodate(card.body, component);
+        else
+            ps_system_updates_row_available(card.body, i, component);
+    }
+    if (!updates->enabled || !updates->available || updates->count == 0 ||
+        model->link_state != PS_LINK_LIVE)
         build_state_note(parent, model, updates);
-        return;
-    }
-    if (model->link_state != PS_LINK_LIVE) {
-        build_state_note(parent, model, updates);
-    }
-    if (updates->truncated && model->link_state == PS_LINK_LIVE) {
-        ps_sys_note(parent, "Component list truncated by the bounded update model.");
-    }
-    build_available(parent, updates, available);
-    build_uptodate(parent, updates, current);
 }

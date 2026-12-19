@@ -21,6 +21,7 @@
 #include "app/ps_app_spools.h"
 #endif
 #if PS_TIER_ID >= 3
+#include "app/ps_app_self_update_flow.h"
 #include "app/ps_app_updates.h"
 #endif
 #include "config/ps_device_cfg.h"
@@ -75,6 +76,7 @@ typedef struct ps_app {
 #endif
 #if PS_TIER_ID >= 3
     ps_app_updates updates;
+    ps_app_update_flow *update_install;
 #endif
     ps_diag diag;
     int64_t next_diag_ms;
@@ -87,6 +89,10 @@ typedef struct ps_app {
     bool touch_down;
     int64_t last_touch_ms;
     bool display_dark;
+    bool display_ready;
+    bool display_frame_failed;
+    bool display_frame_retry;
+    int32_t display_ready_rows;
     int32_t display_brightness;
     bool display_brightness_valid;
     bool console_seeded;
@@ -144,6 +150,13 @@ bool ps_app_seed_calibration(ps_app *app, bool live, int64_t now);
 bool ps_app_seed_config(ps_app *app, bool live, int64_t now);
 /* Runs the poll loop until a deadline, signal, or fatal poll error. */
 ps_err_t ps_app_loop(ps_app *app);
+#if PS_TIER_ID >= 3
+/* Internal install entry points. The active UI does not invoke them. */
+bool ps_app_install_ui_enabled(void);
+ps_err_t ps_app_install_prepare(ps_app *app, int64_t now);
+ps_err_t ps_app_install_confirm(ps_app *app, int32_t offer_id, int64_t now, bool allow_unknown);
+void ps_app_install_copy_model(ps_app *app);
+#endif
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */
 bool ps_app_stop_requested(void);
 /* Disables touch after an fd error. */

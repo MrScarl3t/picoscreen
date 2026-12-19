@@ -62,8 +62,8 @@ ps_err_t ps_fbdev_open_memory(ps_fbdev *fb, int32_t width, int32_t height);
 /* Test/simulator variant with explicit depth (16bpp RGB565 / 32bpp XRGB8888) and rotation. */
 ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, uint8_t bpp,
                                  int32_t rotation);
-/* Presents an RGB565 logical rect, converting and rotating into the panel. */
-void ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
+/* Presents an RGB565 logical rect; returns true when the write succeeds. */
+bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
                       const uint16_t *pixels, int32_t pixel_stride);
 void ps_fbdev_clear(ps_fbdev *fb);
 /* Unmaps and closes; safe on a zeroed struct. */

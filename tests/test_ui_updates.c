@@ -1,0 +1,163 @@
+#include "lvgl.h"
+#include "m3e/m3e_tokens.h"
+#include "ps_test_util.h"
+#include "test_ui_internal.h"
+#include "ui/ps_shell.h"
+#include "ui/ps_ui.h"
+#include "ui/screens/ps_system_pages.h"
+#include <stdio.h>
+#include <string.h>
+#if PS_TIER_ID >= 3
+static void seed_update_component(ps_update_component *component, const char *name,
+                                  const char *current, const char *remote, ps_update_state state) {
+    memset(component, 0, sizeof(*component));
+    snprintf(component->name, sizeof(component->name), "%s", name);
+    snprintf(component->current, sizeof(component->current), "%s", current);
+    snprintf(component->remote, sizeof(component->remote), "%s", remote);
+    component->state = state;
+    component->commits_behind = state == PS_UPDATE_AVAILABLE ? 4u : 0u;
+}
+
+static bool update_cfg_get(const char *key, char *out, size_t cap, void *user) {
+    if (strcmp(key, "updates.channel") != 0)
+        return false;
+    snprintf(out, cap, "%s", (const char *)user);
+    return true;
+}
+
+static bool update_cfg_set(const char *key, const char *value, void *user) {
+    if (strcmp(key, "updates.channel") != 0)
+        return false;
+    snprintf((char *)user, 16, "%s", value);
+    return true;
+}
+
+static int check_update_button_labels(lv_obj_t *obj, const char *text) {
+    int count = 0;
+    if (!obj)
+        return 0;
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char *label_text = lv_label_get_text(obj);
+        if (label_text && strcmp(label_text, text) == 0) {
+            lv_obj_t *button = lv_obj_get_parent(obj);
+            const lv_font_t *font = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
+            lv_point_t size = {0, 0};
+            lv_area_t la;
+            lv_area_t ba;
+            PS_CHECK(button != NULL);
+            PS_CHECK(font != NULL);
+            if (button && font) {
+                lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+                lv_obj_get_coords(obj, &la);
+                lv_obj_get_coords(button, &ba);
+                int32_t lw = la.x2 - la.x1 + 1;
+                int32_t lh = la.y2 - la.y1 + 1;
+                int32_t bw = ba.x2 - ba.x1 + 1;
+                int32_t bh = ba.y2 - ba.y1 + 1;
+                int32_t line_h = lv_font_get_line_height(font);
+                PS_CHECK(size.x > 0 && size.y > 0);
+                PS_CHECK(lw >= size.x);
+                PS_CHECK(bw >= size.x);
+                PS_CHECK(lh <= line_h + 2);
+                PS_CHECK(lh <= size.y + 2);
+                PS_CHECK(bh >= line_h);
+                PS_CHECK(la.x1 >= ba.x1 && la.x2 <= ba.x2);
+                PS_CHECK(la.y1 >= ba.y1 && la.y2 <= ba.y2);
+            }
+            count++;
+        }
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
+        count += check_update_button_labels(lv_obj_get_child(obj, (int32_t)i), text);
+    return count;
+}
+
+void check_m21_system_updates(int32_t w, int32_t h) {
+    ps_ui_model model;
+    lv_obj_t *content;
+    char channel[16] = "0";
+    ps_ui_set_cfg_io(update_cfg_get, update_cfg_set, channel);
+
+    test_ui_fill_live(&model, false, true);
+    memset(&model.updates, 0, sizeof(model.updates));
+    model.updates.enabled = true;
+    model.updates.available = true;
+    model.updates.count = 5;
+    seed_update_component(&model.updates.components[0], "klipper", "v0.12.0", "v0.13.0",
+                          PS_UPDATE_AVAILABLE);
+    seed_update_component(&model.updates.components[1], "moonraker", "v0.9.1", "v0.9.2",
+                          PS_UPDATE_AVAILABLE);
+    seed_update_component(&model.updates.components[2], "system", "2026.11.2", "2026.11.2",
+                          PS_UPDATE_UP_TO_DATE);
+    seed_update_component(&model.updates.components[3], "fluidd", "v1.30.0", "v1.30.0",
+                          PS_UPDATE_UP_TO_DATE);
+    seed_update_component(&model.updates.components[4], "klipperscreen", "v0.1.0", "v0.1.0",
+                          PS_UPDATE_UP_TO_DATE);
+    model.active_screen = PS_SCREEN_ID_system;
+    ps_system_section_set(PS_SYS_UPDATES);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+
+    PS_CHECK(test_ui_find_label_text(content, "Components", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Channel", false) != NULL);
+    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "Update", false) == 2);
+    PS_CHECK(test_ui_count_label_text(content, "Up to date", false) == 3);
+    PS_CHECK(test_ui_find_label_text(content, "klipper", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "v0.12.0 -> v0.13.0", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "moonraker", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "system", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "klipperscreen", false) != NULL);
+    lv_refr_now(lv_display_get_default());
+    test_ui_dump_ppm("m21-updates", w, h);
+    PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
+
+    /* Regression: .141 800x480 at ~125% dp scale keeps update buttons single-line. */
+    m3e_tokens_set_scale_pct(125);
+    ps_ui_refresh_screen();
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    PS_CHECK(check_update_button_labels(content, "Update") == 2);
+    PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
+    PS_CHECK(check_update_button_labels(content, "Install Update") == 1);
+    PS_CHECK(check_update_button_labels(content, "stable") == 1);
+    PS_CHECK(check_update_button_labels(content, "beta") == 1);
+    PS_CHECK(check_update_button_labels(content, "nightly") == 1);
+    m3e_tokens_set_scale_pct(100);
+
+    /* Stable uses the Moonraker-managed component instead of a second self-update row. */
+    seed_update_component(&model.updates.components[4], "picoscreen", "v1", "v2",
+                          PS_UPDATE_AVAILABLE);
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 0);
+    test_ui_click_label_button(content, "beta");
+    PS_CHECK(strcmp(channel, "1") == 0);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 0);
+    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
+    PS_CHECK(test_ui_find_label_text(content, "Check", false) != NULL);
+    test_ui_click_label_button(content, "nightly");
+    PS_CHECK(strcmp(channel, "2") == 0);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 0);
+    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 1);
+    test_ui_click_label_button(content, "stable");
+    PS_CHECK(strcmp(channel, "0") == 0);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "PicoScreen", false) == 0);
+    ps_ui_set_cfg_io(NULL, NULL, NULL);
+    ps_system_section_set(PS_SYS_COUNT);
+    lv_obj_clean(lv_layer_top());
+}
+#endif

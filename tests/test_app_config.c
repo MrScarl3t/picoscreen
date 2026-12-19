@@ -19,6 +19,7 @@
 #include "app/ps_app_cli.h"
 #include "app/ps_app_internal.h"
 #include "config/ps_cfg.h"
+#include "config/ps_policy.h"
 #include "config/ps_printers.h"
 #include "net/ps_moonraker.h"
 #include "ps_test_util.h"
@@ -178,8 +179,97 @@ static void test_config_read(void) {
     rmdir(directory);
 }
 
+#if PS_TIER_ID >= 3
+static void test_install_policy_path(void) {
+    char path[] = "/tmp/pico-update-policy-XXXXXX";
+    static const char allow[] = "[policy]\nallow_updates_ui = true\n";
+    int fd = mkstemp(path);
+    ps_app_updates *updates = calloc(1, sizeof(*updates));
+    ps_app_options options = {.url = "http://127.0.0.1:7125"};
+    ps_app_update_offer offer;
+    PS_CHECK(fd >= 0);
+    PS_CHECK(updates != NULL);
+    if (fd < 0 || !updates) {
+        if (fd >= 0) {
+            close(fd);
+            unlink(path);
+        }
+        free(updates);
+        return;
+    }
+    PS_CHECK(write(fd, allow, sizeof(allow) - 1) == (ssize_t)(sizeof(allow) - 1));
+    PS_CHECK(close(fd) == 0);
+    ps_settings_defaults(&options.settings);
+    updates->check_enabled = true;
+    updates->check_status = PS_OK;
+    ps_policy_reset();
+    PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_ERR_READ_ONLY);
+    PS_CHECK(setenv("PICOSCREEN_POLICY", path, 1) == 0);
+    PS_CHECK(ps_policy_load_default(NULL) == PS_OK);
+    PS_CHECK(options.policy_path[0] == '\0');
+    PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_OK);
+    PS_CHECK(strcmp(offer.policy_path, path) == 0);
+    PS_CHECK(!offer.policy_optional);
+    PS_CHECK(unlink(path) == 0);
+    PS_CHECK(ps_policy_load_default(NULL) == PS_OK);
+    PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_ERR_READ_ONLY);
+    PS_CHECK(unsetenv("PICOSCREEN_POLICY") == 0);
+    PS_CHECK(setenv("PICOSCREEN_PREFIX", path, 1) == 0);
+    PS_CHECK(ps_policy_load_default(NULL) == PS_OK);
+    if (ps_policy_status_get() == PS_POLICY_STATUS_MISSING) {
+        char candidate[PS_POLICY_PATH_MAX];
+        snprintf(candidate, sizeof(candidate), "%s/etc/picoscreen/policy.cfg", path);
+        PS_CHECK(ps_policy_path()[0] == '\0');
+        PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_OK);
+        PS_CHECK(strcmp(offer.policy_path, candidate) == 0);
+        PS_CHECK(offer.policy_optional);
+    }
+    PS_CHECK(unsetenv("PICOSCREEN_PREFIX") == 0);
+    ps_policy_reset();
+    free(updates);
+}
+#endif
+
+static void test_display_ready_full_refresh(void) {
+    static uint16_t pixels[64 * 64];
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (app == NULL) {
+        return;
+    }
+    lv_init();
+    app->fb.width = app->fb.phys_w = 64;
+    app->fb.height = app->fb.phys_h = 64;
+    app->fb.stride = 64 * 2;
+    app->fb.bpp = 16;
+    app->fb.fd = 0; /* Fixture's real-device branch, no fd operations. */
+    PS_CHECK(ps_app_display_init(app) == PS_OK);
+    if (app->display != NULL) {
+        lv_obj_t *screen = lv_display_get_screen_active(app->display);
+        lv_obj_set_style_bg_color(screen, lv_color_hex(0xFFFFFF), 0);
+        lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+        lv_refr_now(app->display); /* All initial writes fail: no backing. */
+        PS_CHECK(!app->display_ready);
+        app->fb.mem = (uint8_t *)pixels;
+        lv_obj_t *small = lv_obj_create(screen);
+        lv_obj_set_size(small, 4, 4);
+        lv_obj_align(small, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_invalidate(small);
+        lv_refr_now(app->display); /* Retry must cover even the far corner. */
+        PS_CHECK(app->display_ready);
+        PS_CHECK(pixels[64 * 64 - 1] == UINT16_MAX);
+    }
+    lv_deinit();
+    ps_app_display_free(app);
+    free(app);
+}
+
 int main(void) {
     test_caps();
     test_config_read();
+    test_display_ready_full_refresh();
+#if PS_TIER_ID >= 3
+    test_install_policy_path();
+#endif
     return ps_test_report("app_config");
 }

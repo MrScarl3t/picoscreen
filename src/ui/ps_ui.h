@@ -153,7 +153,12 @@ typedef enum ps_ui_action {
     PS_UI_ACTION_OPEN_SETUP_WIZARD,
     PS_UI_ACTION_SAVE_CONFIG,
     PS_UI_ACTION_PRINTER_SWITCH, /* arg: printer profile index */
-    PS_UI_ACTION_EJECT_USB
+    PS_UI_ACTION_EJECT_USB,
+    PS_UI_ACTION_UPDATE_CHECK,
+    PS_UI_ACTION_INSTALL_PREPARE,
+    PS_UI_ACTION_INSTALL_CONFIRM,         /* arg: self_install_offer_id */
+    PS_UI_ACTION_INSTALL_CONFIRM_UNKNOWN, /* arg: same ID, with explicit unknown identity consent */
+    PS_UI_ACTION_INSTALL_CANCEL           /* arg: self_install_offer_id */
 } ps_ui_action;
 typedef void (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
 void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);

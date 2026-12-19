@@ -18,7 +18,10 @@
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
+#include "ui/ps_ui_config_internal.h"
 #include "ui/ps_ui_events.h"
+#include "ui/ps_ui_model_defaults.h"
+#include "ui/ps_ui_model_reset.h"
 #include "ui/ps_ui_policy.h"
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_print_folders.h"
@@ -27,29 +30,25 @@
 #include "ui/screens/ps_spools_filter.h"
 #endif
 
-static ps_ui_model s_model;
+ps_ui_model s_model;
 static ps_layout s_layout;
 static ps_ui_ctx s_ctx;
 static lv_obj_t *s_parent;
 static lv_obj_t *s_layer;
 static char s_layout_path[160] = PS_LAYOUT_DEFAULT_PATH;
-static ps_temp_sample_t s_history[PS_UI_TEMP_HISTORY_MAX];
-static size_t s_history_head;
-static size_t s_history_count;
-static bool s_history_reset_pending;
-static ps_ui_theme_observer s_theme_observer;
-static void *s_theme_user;
-static ps_ui_setting_observer s_setting_observer;
-static void *s_setting_user;
-static ps_ui_action_observer s_action_observer;
-static void *s_action_user;
-static ps_ui_cfg_preview_cb s_cfg_preview_cb;
-static void *s_cfg_preview_user;
-static ps_ui_cfg_get_cb s_cfg_get_cb;
-static ps_ui_cfg_set_cb s_cfg_set_cb;
-static void *s_cfg_io_user;
-static ps_ui_cfg_reset_cb s_cfg_reset_cb;
-static void *s_cfg_reset_user;
+ps_ui_theme_observer s_theme_observer;
+void *s_theme_user;
+ps_ui_setting_observer s_setting_observer;
+void *s_setting_user;
+ps_ui_action_observer s_action_observer;
+void *s_action_user;
+ps_ui_cfg_preview_cb s_cfg_preview_cb;
+void *s_cfg_preview_user;
+ps_ui_cfg_get_cb s_cfg_get_cb;
+ps_ui_cfg_set_cb s_cfg_set_cb;
+void *s_cfg_io_user;
+ps_ui_cfg_reset_cb s_cfg_reset_cb;
+void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 static bool s_usb_prev;
 static bool s_font_dirty;
@@ -379,54 +378,8 @@ void ps_ui_set_display_dark(bool dark) {
     ps_home_graph_set_paused(dark);
 }
 
-static void history_push(const ps_ui_model *model) {
-    ps_temp_sample_t sample;
-    size_t last;
-    if (model == NULL) {
-        return;
-    }
-    sample.at_ms = model->snap.updated_monotonic_ms;
-    sample.hotend_c = model->snap.hotend.current_c;
-    sample.bed_c = model->snap.bed.current_c;
-    sample.chamber_c = model->snap.chamber.current_c;
-    sample.mcu_c = model->mcu_temp_valid ? model->mcu_temp_c : -1.0f;
-    sample.host_c = model->host_temp_valid ? model->host_temp_c : -1.0f;
-    if (s_history_count > 0) {
-        last = (s_history_head + PS_UI_TEMP_HISTORY_MAX - 1) % PS_UI_TEMP_HISTORY_MAX;
-        if (s_history[last].at_ms == sample.at_ms && s_history[last].hotend_c == sample.hotend_c &&
-            s_history[last].bed_c == sample.bed_c &&
-            s_history[last].chamber_c == sample.chamber_c &&
-            s_history[last].mcu_c == sample.mcu_c && s_history[last].host_c == sample.host_c) {
-            return;
-        }
-    }
-    s_history[s_history_head] = sample;
-    s_history_head = (s_history_head + 1) % PS_UI_TEMP_HISTORY_MAX;
-    if (s_history_count < PS_UI_TEMP_HISTORY_MAX) {
-        s_history_count++;
-    }
-}
-
-void ps_ui_temp_history_reset(void) {
-    s_history_head = 0;
-    s_history_count = 0;
-    s_history_reset_pending = true;
-}
-
-size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max) {
-    size_t count;
-    size_t index;
-    if (out == NULL || max == 0) {
-        return 0;
-    }
-    count = s_history_count < max ? s_history_count : max;
-    for (index = 0; index < count; index++) {
-        size_t slot = (s_history_head + PS_UI_TEMP_HISTORY_MAX - s_history_count + index) %
-                      PS_UI_TEMP_HISTORY_MAX;
-        out[index] = s_history[slot];
-    }
-    return count;
-}
+#include "ui/ps_ui_compare.h"
+#include "ui/ps_ui_history.h"
 
 static lv_obj_t *(*const k_factories[])(lv_obj_t *, const ps_ui_ctx *) = {
 #define X(id, icon, title, symbol, guard, tier) ps_screen_##id,
@@ -475,240 +428,7 @@ void ps_ui_set_layout_path(const char *path) {
     snprintf(s_layout_path, sizeof(s_layout_path), "%s", path);
 }
 
-static void reset_snapshot(ps_snapshot *s) {
-    s->printer.host[0] = '\0';
-    s->printer.port = 0;
-    s->printer.name[0] = '\0';
-    s->state = PS_PRINT_UNKNOWN;
-    s->hotend.present = false;
-    s->hotend.current_c = 0.0f;
-    s->hotend.target_c = 0.0f;
-    s->bed.present = false;
-    s->bed.current_c = 0.0f;
-    s->bed.target_c = 0.0f;
-    s->chamber.present = false;
-    s->chamber.current_c = 0.0f;
-    s->chamber.target_c = 0.0f;
-    s->progress = 0.0f;
-    s->speed_factor = 0.0f;
-    s->flow_factor = 0.0f;
-    s->print_duration_s = 0;
-    s->estimated_total_s = 0;
-    s->file_position = 0;
-    s->homed_axes = 0;
-    s->host_temp.present = false;
-    s->host_temp.current_c = 0.0f;
-    s->mcu_temp.present = false;
-    s->mcu_temp.current_c = 0.0f;
-    s->mcu_temp_priority = 0;
-    s->fan.present = false;
-    s->fan.percent = 0.0f;
-    s->light_present = false;
-    s->light_on = false;
-    s->light_percent = 0;
-    s->z_offset_present = false;
-    s->z_offset_mm = 0.0f;
-    s->layers_present = false;
-    s->layer = 0;
-    s->total_layers = 0;
-    s->filament_used_valid = false;
-    s->filament_used_mm = 0.0f;
-    s->excluded_count = 0;
-    s->object_count = 0;
-    s->pressure_advance_valid = false;
-    s->pressure_advance = 0.0f;
-    s->max_accel_valid = false;
-    s->max_accel = 0.0f;
-    s->max_velocity_valid = false;
-    s->max_velocity = 0.0f;
-    s->mesh_valid = false;
-    s->mesh_rows = 0;
-    s->mesh_cols = 0;
-    s->mesh_profile[0] = '\0';
-    s->sequence = 0;
-    s->updated_monotonic_ms = 0;
-    s->filename[0] = '\0';
-    s->message[0] = '\0';
-}
-
-static void reset_calibration(ps_calibration *cal) {
-    cal->seen = false;
-    cal->bed_mesh_present = false;
-    cal->mesh_min_valid = false;
-    cal->mesh_max_valid = false;
-    cal->mesh_count_valid = false;
-    cal->mesh_min_x = 0.0f;
-    cal->mesh_min_y = 0.0f;
-    cal->mesh_max_x = 0.0f;
-    cal->mesh_max_y = 0.0f;
-    cal->probe_count_x = 0;
-    cal->probe_count_y = 0;
-    cal->mesh_algorithm[0] = '\0';
-    cal->input_shaper_present = false;
-    cal->shaper_x_valid = false;
-    cal->shaper_y_valid = false;
-    cal->shaper_type_x[0] = '\0';
-    cal->shaper_type_y[0] = '\0';
-    cal->shaper_freq_x = 0.0f;
-    cal->shaper_freq_y = 0.0f;
-    cal->probe_present = false;
-    cal->probe_z_valid = false;
-    cal->probe_section[0] = '\0';
-    cal->probe_z_offset = 0.0f;
-    cal->extruder_present = false;
-    cal->extruder_control[0] = '\0';
-    cal->extruder_pa_valid = false;
-    cal->extruder_pa = 0.0f;
-    cal->extruder_nozzle_valid = false;
-    cal->extruder_nozzle = 0.0f;
-    cal->extruder_max_temp_valid = false;
-    cal->extruder_max_temp = 0.0f;
-    cal->bed_present = false;
-    cal->bed_control[0] = '\0';
-    cal->bed_pid_valid = false;
-    cal->pid_kp = 0.0f;
-    cal->pid_ki = 0.0f;
-    cal->pid_kd = 0.0f;
-    cal->bed_max_temp_valid = false;
-    cal->bed_max_temp = 0.0f;
-}
-
-static void reset_diag(ps_diag *d) {
-    d->rss_kib = 0;
-    d->hwm_kib = 0;
-    d->pss_kib = 0;
-    d->anon_kib = 0;
-    d->private_dirty_kib = 0;
-    d->flush_count = 0;
-    d->elapsed_ms = 0;
-    d->ws_reconnects = 0;
-    d->ws_rtt_ms = 0;
-    d->ws_messages = 0;
-    d->fps_x10 = 0;
-    d->cpu_pct_x10 = 0;
-    d->uptime_s = 0;
-    d->proc_ok = false;
-}
-
-static void reset_model_metadata(void) {
-    ps_ui_model *m = &s_model;
-    reset_snapshot(&m->snap);
-    m->caps.flags = 0;
-    m->caps.object_count = 0;
-    m->caps.truncated = false;
-    m->firmware = PS_FIRMWARE_UNKNOWN;
-    m->toolheads = 0;
-    reset_calibration(&m->cal);
-
-    m->z_offset = 0.0f;
-    m->z_offset_valid = false;
-    m->layer = 0;
-    m->layers = 0;
-    m->layers_valid = false;
-    m->eta_s = 0;
-    m->pid_temp = 0;
-    m->pid_target = 0;
-    m->mcu_temp_c = 0.0f;
-    m->mcu_temp_valid = false;
-    m->host_temp_c = 0.0f;
-    m->host_temp_valid = false;
-    m->light_on = false;
-    m->light_valid = false;
-    m->fan_count = 0;
-    m->fans_valid = false;
-    m->current_estimated_s = 0;
-    m->current_filament_g = 0.0f;
-    m->current_thumbnail[0] = '\0';
-    m->current_meta_valid = false;
-    m->excluded_count = 0;
-    m->object_count = 0;
-    m->color_count = 0;
-    m->active_color = 0;
-    m->alert_count = 0;
-    m->file_count = 0;
-    m->usb_present = false;
-    m->usb_mount[0] = '\0';
-    m->usb_file_count = 0;
-    m->queue_count = 0;
-    m->history_count = 0;
-    m->modules = 0;
-    m->console_count = 0;
-    m->console_seq = 0;
-    m->gcode[0] = '\0';
-    m->kinematics[0] = '\0';
-    m->theme = M3E_MODE_LIGHT;
-    m->seed = 0;
-    m->rotation = 0;
-    m->screen_diagonal_tenths = 0;
-    m->backlight = 0;
-    m->auto_sleep = 0;
-    m->motion_level = 0;
-    m->font = 0;
-    m->motion_speed = 0;
-    m->sleep_during_print = false;
-    m->ambient_mode = 0;
-    m->ambient_brightness = 0;
-    m->ambient_content = 0;
-    m->ambient_pixel_shift = false;
-    m->estop_mode = 0;
-    m->touch_lock_hold_ms = 0;
-    m->fault_attention = 0;
-    m->log_level = 0;
-    m->language = 0;
-    m->auto_reconnect = false;
-    m->first_run_complete = false;
-    m->dev_mode = false;
-    m->profile = 0;
-    m->show_graph = false;
-    m->overview_mode = 0;
-    m->graph_history_pts = 0;
-    m->thumbnails = false;
-    m->file_layout = 0;
-    m->animations = false;
-    m->poll_rate_hz = 0;
-    m->changed_only = false;
-    m->console_limit = 0;
-    m->debug_overlay = false;
-    m->touch_targets = false;
-    m->network_timeout = 0;
-    m->maint_carbon_h = 0;
-    m->maint_nozzle_h = 0;
-    m->maint_lube_h = 0;
-    m->active_screen = 0;
-    m->active_sheet = 0;
-    m->sheet_offsets_milli[0] = 0;
-    m->sheet_offsets_milli[1] = 0;
-    m->sheet_offsets_milli[2] = 0;
-    m->sheet_offsets_milli[3] = 0;
-    m->mpc_fan_breakpoints = 0;
-    m->mpc_ambient_sensor = false;
-    m->link_state = 0;
-    m->link_stale = false;
-    m->klippy_state[0] = '\0';
-    m->klippy_shutdown = false;
-    m->generation = 0;
-    m->control_enabled = false;
-    m->update_pending = 0;
-    m->host_pressure = 0;
-#if PS_TIER_ID >= 3
-    m->spools.enabled = false;
-    m->spools.available = false;
-    m->spools.truncated = false;
-    m->spools.active_id = 0;
-    m->spools.spool_count = 0;
-    m->spools.lane_count = 0;
-    m->updates.enabled = false;
-    m->updates.available = false;
-    m->updates.truncated = false;
-    m->updates.count = 0;
-    m->power.enabled = false;
-    m->power.available = false;
-    m->power.truncated = false;
-    m->power.count = 0;
-#endif
-    reset_diag(&m->diag);
-}
-
+/* Model reset helpers live in ps_ui_model_defaults.c. */
 void ps_ui_init(void) {
     s_panel_diagonal = 0;
     ps_subjects_init();
@@ -722,7 +442,7 @@ void ps_ui_init(void) {
         else
             m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
     }
-    reset_model_metadata();
+    ps_ui_model_defaults_reset(&s_model);
     memset(s_tabs, 0, sizeof(s_tabs));
     ps_ui_nav_reset();
     reset_scroll_memory();
@@ -772,58 +492,6 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     ps_overlays_update(&s_model);
 }
 
-static bool usb_differ(const ps_ui_model *model) {
-    uint16_t index;
-    if (model->usb_present != s_model.usb_present ||
-        model->usb_file_count != s_model.usb_file_count ||
-        strcmp(model->usb_mount, s_model.usb_mount) != 0) {
-        return true;
-    }
-    for (index = 0; index < model->usb_file_count && index < PS_UI_USB_FILES_MAX; index++) {
-        const ps_ui_file *a = &model->usb_files[index];
-        const ps_ui_file *b = &s_model.usb_files[index];
-        if (a->size != b->size || a->modified != b->modified || a->minutes != b->minutes ||
-            a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
-            strcmp(a->path, b->path) != 0 || strcmp(a->filament_type, b->filament_type) != 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool files_differ(const ps_ui_model *model) {
-    uint16_t index;
-    if (usb_differ(model) || model->file_count != s_model.file_count ||
-        model->queue_count != s_model.queue_count ||
-        model->history_count != s_model.history_count) {
-        return true;
-    }
-    for (index = 0; index < model->file_count; index++) {
-        const ps_ui_file *a = &model->files[index];
-        const ps_ui_file *b = &s_model.files[index];
-        if (a->size != b->size || a->modified != b->modified || a->minutes != b->minutes ||
-            a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
-            strcmp(a->path, b->path) != 0 || strcmp(a->thumbnail, b->thumbnail) != 0) {
-            return true;
-        }
-    }
-    for (index = 0; index < model->queue_count; index++) {
-        if (model->queue[index].minutes != s_model.queue[index].minutes ||
-            strcmp(model->queue[index].name, s_model.queue[index].name) != 0) {
-            return true;
-        }
-    }
-    for (index = 0; index < model->history_count; index++) {
-        const ps_ui_history_item *a = &model->history[index];
-        const ps_ui_history_item *b = &s_model.history[index];
-        if (a->minutes != b->minutes || a->grams != b->grams || strcmp(a->name, b->name) != 0 ||
-            strcmp(a->status, b->status) != 0) {
-            return true;
-        }
-    }
-    return false;
-}
-
 void ps_ui_set_model(const ps_ui_model *model) {
     if (!model)
         return;
@@ -833,13 +501,12 @@ void ps_ui_set_model(const ps_ui_model *model) {
     bool font_changed = model->font != s_model.font || s_font_dirty;
     bool effective_dev = effective_dev_mode(model->dev_mode);
     bool dev_changed = effective_dev != s_model.dev_mode || effective_dev != s_built_dev_mode;
-    bool reflow = theme_changed || seed_changed || font_changed || dev_changed ||
-                  model->snap.state != s_model.snap.state ||
+    bool reflow = ps_ui_history_take_reset_pending() || theme_changed || seed_changed ||
+                  font_changed || dev_changed || model->snap.state != s_model.snap.state ||
                   model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
                   model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
                   model->screen_diagonal_tenths != s_model.screen_diagonal_tenths ||
-                  s_history_reset_pending || files_differ(model);
-    s_history_reset_pending = false;
+                  ps_ui_files_differ(model);
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = allowed_screen(active);
@@ -867,7 +534,7 @@ void ps_ui_apply(void) {
     s_ctx.guard.caps = s_model.caps.flags;
     s_ctx.guard.toolheads = s_model.toolheads ? s_model.toolheads : 1;
     s_ctx.guard.firmware = s_model.firmware;
-    history_push(&s_model);
+    ps_ui_history_push(&s_model);
     ps_subjects_update(&s_model);
     update_status_banner();
     if (s_usb_prev != s_model.usb_present) {
@@ -947,68 +614,6 @@ void ps_ui_refresh_screen(void) {
      * instead of a full tree teardown. */
     s_ctx.bp = resolve_breakpoint();
     show_screen_internal(s_model.active_screen, true);
-}
-
-void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user) {
-    s_theme_observer = observer;
-    s_theme_user = user;
-}
-
-void ps_ui_set_setting_observer(ps_ui_setting_observer observer, void *user) {
-    s_setting_observer = observer;
-    s_setting_user = user;
-}
-
-void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user) {
-    s_action_observer = observer;
-    s_action_user = user;
-}
-
-void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user) {
-    s_cfg_preview_cb = cb;
-    s_cfg_preview_user = user;
-}
-
-size_t ps_ui_cfg_preview(char *out, size_t cap) {
-    size_t len;
-    if (out == NULL || cap == 0 || s_cfg_preview_cb == NULL || !ps_policy_allow_config_ui())
-        return 0;
-    len = s_cfg_preview_cb(out, cap, s_cfg_preview_user);
-    if (len == 0 || len >= cap) {
-        out[0] = '\0';
-        return 0;
-    }
-    out[len] = '\0';
-    return len;
-}
-
-void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user) {
-    s_cfg_get_cb = get;
-    s_cfg_set_cb = set;
-    s_cfg_io_user = user;
-}
-
-bool ps_ui_cfg_get(const char *key, char *out, size_t cap) {
-    if (key == NULL || out == NULL || cap == 0 || s_cfg_get_cb == NULL)
-        return false;
-    return s_cfg_get_cb(key, out, cap, s_cfg_io_user);
-}
-
-bool ps_ui_cfg_set(const char *key, const char *value) {
-    if (key == NULL || value == NULL || s_cfg_set_cb == NULL || !ps_policy_setting_key_allowed(key))
-        return false;
-    return s_cfg_set_cb(key, value, s_cfg_io_user);
-}
-
-void ps_ui_set_cfg_reset_provider(ps_ui_cfg_reset_cb cb, void *user) {
-    s_cfg_reset_cb = cb;
-    s_cfg_reset_user = user;
-}
-
-bool ps_ui_cfg_reset(const char *key) {
-    if (key == NULL || s_cfg_reset_cb == NULL || !ps_policy_setting_key_allowed(key))
-        return false;
-    return s_cfg_reset_cb(key, s_cfg_reset_user);
 }
 
 bool ps_ui_request_action(ps_ui_action action, int32_t arg) {

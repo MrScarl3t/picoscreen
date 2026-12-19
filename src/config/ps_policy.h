@@ -52,6 +52,8 @@ ps_err_t ps_policy_load_default(const char *config_path_hint);
 /* Parses in-memory policy text; malformed input resets to safe unlocked defaults. */
 ps_err_t ps_policy_parse(const char *text, size_t length);
 const char *ps_policy_path(void);
+/* Intended default candidate when the default lookup found no policy files. */
+const char *ps_policy_missing_default_path(void);
 ps_policy_status ps_policy_status_get(void);
 bool ps_policy_allow(ps_policy_flag flag);
 bool ps_policy_allow_dev_mode(void);

@@ -15,6 +15,13 @@ NAME=picoscreen
 PREFIX=
 MODE=install
 ASSUME_YES=0
+MOONRAKER_UPDATER=0
+MOONRAKER_CONFIG=
+MOONRAKER_CHANNEL=stable
+MOONRAKER_RESTART=manual
+LOCK_DIR=
+EXPECT_BINARY=
+EXPECT_INFO=
 TMP_BIN=
 TMP_CFG=
 TMP_LAYOUT=
@@ -22,9 +29,15 @@ TMP_SUM=
 TMP_POLICY=
 TMP_LAUNCH=
 TMP_DEVICE=
+TMP_INFO=
+TMP_GET=
+TMP_HELPER=
+TMP_RELEASE_INFO=
+GUARD=
 OEM_DISABLE_DEV=0
 OEM_HIDE_CFG=0
 OEM_POLICY_SRC=
+MOONRAKER_PORT=${PICOSCREEN_MOONRAKER_PORT:-}
 
 die() {
     printf 'install.sh: %s\n' "$*" >&2
@@ -48,12 +61,19 @@ Usage: install.sh [--prefix DIR] [--upgrade | --rollback] [OEM FLAGS] --yes
                       at DIR/var/.picoscreen.cfg (0600), and install a hidden-config
                       launcher.
   --oem-policy FILE   Install FILE as DIR/etc/picoscreen/policy.cfg (0644).
+  --with-moonraker-updater --moonraker-config FILE
+                      Register GitHub ZIP updates for a dedicated --prefix.
+  --moonraker-channel stable|beta
+  --moonraker-restart manual|systemd (default: manual)
   --yes               Required before any file is written.
   -h, --help          Show this help.
 
 Layout written below DIR:
   bin/picoscreen              installed binary
   bin/picoscreen.bak          previous binary for rollback
+  bin/BUILD-INFO              verified build identity
+  bin/get-picoscreen.sh      channel installer, when present in the bundle
+  bin/picoscreen-self-update.sh  service update helper, when bundled
   bin/picoscreen-launch       hidden-config launcher (--oem-hide-cfg only)
   etc/picoscreen/picoscreen.cfg
   etc/picoscreen/layout.toml
@@ -70,8 +90,17 @@ cleanup() {
     [ -z "$TMP_POLICY" ] || rm -f "$TMP_POLICY"
     [ -z "$TMP_LAUNCH" ] || rm -f "$TMP_LAUNCH"
     [ -z "$TMP_DEVICE" ] || rm -f "$TMP_DEVICE"
+    [ -z "$TMP_INFO" ] || rm -f "$TMP_INFO"
+    [ -z "$TMP_GET" ] || rm -f "$TMP_GET"
+    [ -z "$TMP_HELPER" ] || rm -f "$TMP_HELPER"
+    [ -z "$TMP_RELEASE_INFO" ] || rm -f "$TMP_RELEASE_INFO"
+    if [ -n "$LOCK_DIR" ]; then
+        [ -z "$GUARD" ] || rm -f "$LOCK_DIR/restart-state.json" "$LOCK_DIR/display-ready"
+        rmdir "$LOCK_DIR"
+    fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 
 BUNDLE_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) ||
     die "cannot locate bundle directory"
@@ -95,6 +124,26 @@ while [ $# -gt 0 ]; do
         MODE=rollback
         shift
         ;;
+    --expect-installed)
+        [ $# -ge 3 ] || die "--expect-installed requires binary and identity checksums"
+        EXPECT_BINARY=$2
+        EXPECT_INFO=$3
+        shift 3
+        ;;
+    --guarded-update)
+        [ "$#" -ge 11 ] || die "invalid guarded update arguments"
+        GUARD=$2
+        GUARD_POLICY=$3
+        GUARD_PORT=$4
+        GUARD_TIME=$5
+        GUARD_CHANNEL=$6
+        GUARD_ISA=$7
+        GUARD_TIER=$8
+        GUARD_VERSION=$9
+        GUARD_COMMIT=${10}
+        GUARD_DIGEST=${11}
+        shift 11
+        ;;
     --oem-disable-dev)
         OEM_DISABLE_DEV=1
         shift
@@ -116,6 +165,25 @@ while [ $# -gt 0 ]; do
         ASSUME_YES=1
         shift
         ;;
+    --with-moonraker-updater)
+        MOONRAKER_UPDATER=1
+        shift
+        ;;
+    --moonraker-config)
+        [ "$#" -ge 2 ] || die "--moonraker-config requires a path"
+        MOONRAKER_CONFIG=$2
+        shift 2
+        ;;
+    --moonraker-channel)
+        [ "$#" -ge 2 ] || die "--moonraker-channel requires stable or beta"
+        MOONRAKER_CHANNEL=$2
+        shift 2
+        ;;
+    --moonraker-restart)
+        [ "$#" -ge 2 ] || die "--moonraker-restart requires manual or systemd"
+        MOONRAKER_RESTART=$2
+        shift 2
+        ;;
     -h | --help)
         usage
         exit 0
@@ -125,6 +193,43 @@ while [ $# -gt 0 ]; do
         ;;
     esac
 done
+
+register_moonraker() {
+    python3 -I "$BUNDLE_DIR/picoscreen-moonraker-register.py" "$@" \
+        --release-info "$BUNDLE_DIR/release_info.json" --build-info "$BUNDLE_DIR/BUILD-INFO" \
+        "$MOONRAKER_CONFIG" "$PREFIX" "$MOONRAKER_CHANNEL" "$MOONRAKER_RESTART"
+}
+publish_moonraker_registration() {
+    fresh_release_info=0
+    if [ -e "$PREFIX/release_info.json" ]; then
+        cmp -s "$BUNDLE_DIR/release_info.json" "$PREFIX/release_info.json" ||
+            die "existing Moonraker release metadata differs; update through Moonraker"
+    else
+        mv -f "$TMP_RELEASE_INFO" "$PREFIX/release_info.json" ||
+            die "failed to install release metadata"
+        TMP_RELEASE_INFO=
+        fresh_release_info=1
+    fi
+    if ! register_moonraker; then
+        if [ "$fresh_release_info" -eq 1 ]; then
+            rm -f "$PREFIX/release_info.json" || die "failed to clear incomplete Moonraker metadata"
+        fi
+        die "Moonraker ZIP registration failed; PicoScreen remains available"
+    fi
+    say "Moonraker ZIP updater registered; reload Moonraker when safe"
+}
+stage_moonraker_release_info() {
+    TMP_RELEASE_INFO=$(mktemp "$PREFIX/.release_info.json.new.XXXXXX") ||
+        die "cannot stage Moonraker release metadata"
+    cp "$BUNDLE_DIR/release_info.json" "$TMP_RELEASE_INFO" || die "failed to stage release metadata"
+    chmod 644 "$TMP_RELEASE_INFO" || die "failed to set release metadata mode"
+}
+if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
+    [ -n "$PREFIX" ] && [ -n "$MOONRAKER_CONFIG" ] && [ "$MODE" != rollback ] &&
+        [ -z "$GUARD" ] || die "Moonraker ZIP setup requires explicit --prefix and --moonraker-config"
+elif [ -n "$MOONRAKER_CONFIG" ] || [ "$MOONRAKER_CHANNEL" != stable ] || [ "$MOONRAKER_RESTART" != manual ]; then
+    die "Moonraker configuration options require --with-moonraker-updater"
+fi
 
 if [ -z "$PREFIX" ]; then
     [ -n "${HOME:-}" ] || die "--prefix is required when HOME is unset"
@@ -138,16 +243,28 @@ while [ "$PREFIX" != / ] && [ "${PREFIX%/}" != "$PREFIX" ]; do
     PREFIX=${PREFIX%/}
 done
 [ "$PREFIX" != / ] || PREFIX=
+if [ "$MOONRAKER_UPDATER" -ne 1 ] && [ -f "$PREFIX/release_info.json" ]; then
+    die "this prefix is Moonraker-managed; use Moonraker or register explicitly again"
+fi
 
 if [ -n "$OEM_POLICY_SRC" ]; then
     [ -f "$OEM_POLICY_SRC" ] || die "--oem-policy file not found: $OEM_POLICY_SRC"
     [ -r "$OEM_POLICY_SRC" ] || die "--oem-policy file is not readable: $OEM_POLICY_SRC"
+fi
+if [ -n "$MOONRAKER_PORT" ]; then
+    case $MOONRAKER_PORT in
+        *[!0-9]* | ??????*) die "invalid Moonraker port" ;;
+    esac
+    [ "$MOONRAKER_PORT" -ge 1 ] && [ "$MOONRAKER_PORT" -le 65535 ] ||
+        die "invalid Moonraker port"
 fi
 
 BIN_DIR=$PREFIX/bin
 DEST=$BIN_DIR/$NAME
 BAK=$DEST.bak
 BAK_SUM=$BAK.sha256
+INFO=$BIN_DIR/BUILD-INFO
+INFO_BAK=$INFO.bak
 ETC_DIR=$PREFIX/etc/picoscreen
 POLICY=$ETC_DIR/policy.cfg
 CFG_DEFAULT=$ETC_DIR/picoscreen.cfg
@@ -201,6 +318,29 @@ sha256_of() {
 require_writable_dir() {
     [ -d "$1" ] || die "missing directory: $1"
     [ -w "$1" ] || die "directory is not writable: $1"
+}
+
+acquire_install_lock() {
+    mkdir -p "$BIN_DIR" || die "failed to create binary directory"
+    _lock=$BIN_DIR/.picoscreen-install.lock
+    mkdir "$_lock" 2>/dev/null || die "cannot lock installation (another install or rollback may be running)"
+    LOCK_DIR=$_lock
+}
+
+verify_installed_snapshot() {
+    if [ "$2" = absent ]; then
+        [ ! -e "$1" ] && [ ! -L "$1" ] ||
+            die "installed build changed; run the channel installer again"
+    else
+        case $2 in
+            '' | *[!0-9a-f]*) die "invalid expected installed checksum" ;;
+        esac
+        [ "${#2}" -eq 64 ] || die "invalid expected installed checksum"
+        [ -f "$1" ] && [ ! -L "$1" ] ||
+            die "installed build changed; run the channel installer again"
+        _current=$(sha256_of "$1") || die "cannot hash installed build"
+        [ "$_current" = "$2" ] || die "installed build changed; run the channel installer again"
+    fi
 }
 
 # Rewrites one key under the [policy] section without clobbering other keys.
@@ -259,6 +399,10 @@ policy_rewrite() {
 # framebuffer virtual size, or uname machine, then falls back to the Centauri
 # Carbon 2 profile or first bundled profile.
 seed_device_cfg() {
+    if [ "${PICOSCREEN_BOARD_ID:-}" = generic ]; then
+        say "generic target; leaving hardware detection to PicoScreen"
+        return 0
+    fi
     _devices=$BUNDLE_DIR/config/devices
     _profile=
     _want=
@@ -345,6 +489,7 @@ seed_device_cfg() {
 }
 
 if [ "$MODE" = rollback ]; then
+    [ "$ASSUME_YES" -ne 1 ] || acquire_install_lock
     require_writable_dir "$BIN_DIR"
     [ -f "$BAK" ] || die "no rollback backup at $BAK"
     if [ -f "$CFG_BAK" ]; then
@@ -406,14 +551,58 @@ if [ "$ASSUME_YES" -ne 1 ]; then
     die "refusing to write without --yes"
 fi
 
-if [ "$MODE" = rollback ]; then
-    if [ -f "$CFG_BAK" ]; then
+restore_backup() {
+    if [ "$MODE" = rollback ] && [ -f "$CFG_BAK" ]; then
         mv -f "$CFG_BAK" "$CFG" || die "failed to restore $CFG_BAK"
         say "restored $CFG"
     fi
+    rm -f "$INFO" || die "failed to clear previous build identity"
     mv -f "$BAK" "$DEST" || die "failed to restore $BAK"
+    if [ -f "$INFO_BAK" ]; then
+        info_sha=$(sed -n 's/^binary_sha256=//p' "$INFO_BAK" | head -n 1)
+        restored_sha=$(sha256_of "$DEST") || die "cannot hash restored binary"
+        if [ -n "$info_sha" ] && [ "$info_sha" = "$restored_sha" ]; then
+            mv -f "$INFO_BAK" "$INFO" || die "failed to restore build identity"
+        else
+            rm -f "$INFO_BAK" || die "failed to clear invalid build identity"
+            say "restored binary has unknown build identity"
+        fi
+    fi
     rm -f "$BAK_SUM"
     say "restored $DEST"
+}
+
+if [ "$MODE" = rollback ]; then
+    restore_backup
+    exit 0
+fi
+
+guard_update() {
+    sh "$GUARD" "$1" "$PREFIX" "$GUARD_POLICY" "$GUARD_PORT" "$GUARD_TIME" \
+        "$GUARD_CHANNEL" "$GUARD_ISA" "$GUARD_TIER" "$GUARD_VERSION" "$GUARD_COMMIT" \
+        "$GUARD_DIGEST" "$EXPECT_BINARY" "$bin_expected"
+}
+
+if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
+    register_moonraker --check || die "Moonraker ZIP registration preflight failed"
+fi
+acquire_install_lock
+if [ -n "$EXPECT_BINARY" ] || [ -n "$EXPECT_INFO" ]; then
+    verify_installed_snapshot "$DEST" "$EXPECT_BINARY"
+    verify_installed_snapshot "$INFO" "$EXPECT_INFO"
+fi
+if [ "$MOONRAKER_UPDATER" -eq 1 ] && [ -f "$DEST" ]; then
+    [ "$OEM_DISABLE_DEV" -eq 0 ] && [ "$OEM_HIDE_CFG" -eq 0 ] && [ -z "$OEM_POLICY_SRC" ] ||
+        die "existing-build registration cannot change OEM settings"
+    installed_sha=$(sha256_of "$DEST") || die "failed to hash installed executable"
+    [ "$bin_expected" = "$installed_sha" ] && cmp -s "$INFO" "$BUNDLE_DIR/BUILD-INFO" ||
+        die "use a dedicated empty prefix or update the registered build through Moonraker"
+    stage_moonraker_release_info
+    if [ -f "$PREFIX/release_info.json" ]; then
+        rm -f "$TMP_RELEASE_INFO" || die "failed to remove redundant staged metadata"
+        TMP_RELEASE_INFO=
+    fi
+    publish_moonraker_registration
     exit 0
 fi
 
@@ -430,6 +619,14 @@ if [ "$MODE" = install ] && [ -e "$DEST" ]; then
     die "existing install at $DEST; use --upgrade"
 fi
 
+if [ -n "$GUARD" ]; then
+    [ "$MODE" = upgrade ] && [ "$EXPECT_BINARY" != absent ] && [ -n "$EXPECT_BINARY" ] &&
+        [ "$OEM_DISABLE_DEV" -eq 0 ] && [ "$OEM_HIDE_CFG" -eq 0 ] && [ -z "$OEM_POLICY_SRC" ] &&
+        [ "$GUARD" = "$BIN_DIR/picoscreen-self-update.sh" ] && [ -f "$GUARD" ] &&
+        [ ! -L "$GUARD" ] || die "invalid guarded update configuration"
+    guard_update --guard-service || die "service or print safety check refused the update"
+fi
+
 if [ "$OEM_HIDE_CFG" -eq 1 ] && [ ! -e "$CFG_HIDDEN" ] && [ -f "$CFG_DEFAULT" ]; then
     TMP_CFG=$(mktemp "$HIDDEN_DIR/.picoscreen.cfg.new.XXXXXX") ||
         die "cannot create hidden config temp file"
@@ -443,6 +640,11 @@ if [ "$OEM_HIDE_CFG" -eq 1 ] && [ ! -e "$CFG_HIDDEN" ] && [ -f "$CFG_DEFAULT" ];
 fi
 
 if [ "$MODE" = upgrade ] && [ -f "$DEST" ]; then
+    if [ -f "$INFO" ]; then
+        TMP_INFO=$(mktemp "$BIN_DIR/BUILD-INFO.bak.XXXXXX") ||
+            die "cannot create build identity backup temp file"
+        cp -p "$INFO" "$TMP_INFO" || die "failed to stage build identity backup"
+    fi
     TMP_BIN=$(mktemp "$BIN_DIR/picoscreen.bak.XXXXXX") ||
         die "cannot create backup temp file"
     cp -p "$DEST" "$TMP_BIN" || die "failed to copy current binary for backup"
@@ -455,6 +657,11 @@ if [ "$MODE" = upgrade ] && [ -f "$DEST" ]; then
     TMP_BIN=
     mv -f "$TMP_SUM" "$BAK_SUM" || die "failed to move checksum into place"
     TMP_SUM=
+    rm -f "$INFO_BAK" || die "failed to clear previous build identity backup"
+    if [ -n "$TMP_INFO" ]; then
+        mv -f "$TMP_INFO" "$INFO_BAK" || die "failed to back up build identity"
+        TMP_INFO=
+    fi
     say "backed up $DEST -> $BAK"
 fi
 
@@ -475,10 +682,52 @@ chmod 755 "$TMP_BIN" || die "failed to set binary mode"
 staged=$(sha256_of "$TMP_BIN") || die "cannot hash staged binary"
 [ "$staged" = "$bin_expected" ] ||
     die "staged binary checksum mismatch (expected $bin_expected, got $staged)"
+TMP_INFO=$(mktemp "$BIN_DIR/BUILD-INFO.new.XXXXXX") || die "cannot stage build identity"
+cp "$BUNDLE_DIR/BUILD-INFO" "$TMP_INFO" || die "failed to stage build identity"
+chmod 644 "$TMP_INFO" || die "failed to set build identity mode"
+if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
+    stage_moonraker_release_info
+fi
+if [ -z "$GUARD" ] && [ -f "$BUNDLE_DIR/get-picoscreen.sh" ] &&
+    [ -f "$BUNDLE_DIR/picoscreen-self-update.sh" ]; then
+    TMP_GET=$(mktemp "$BIN_DIR/get-picoscreen.sh.new.XXXXXX") || die "cannot stage channel installer"
+    TMP_HELPER=$(mktemp "$BIN_DIR/picoscreen-self-update.sh.new.XXXXXX") || die "cannot stage update helper"
+    cp "$BUNDLE_DIR/get-picoscreen.sh" "$TMP_GET" || die "failed to stage channel installer"
+    cp "$BUNDLE_DIR/picoscreen-self-update.sh" "$TMP_HELPER" || die "failed to stage update helper"
+    chmod 755 "$TMP_GET" "$TMP_HELPER" || die "failed to set updater mode"
+fi
 sync || die "sync failed"
+if [ -n "$GUARD" ]; then
+    guard_update --guard-service || die "service or print state changed before activation"
+fi
+rm -f "$INFO" || die "failed to clear previous build identity"
 mv -f "$TMP_BIN" "$DEST" || die "failed to move staged binary into place"
 TMP_BIN=
+if ! mv -f "$TMP_INFO" "$INFO"; then
+    [ -z "$GUARD" ] || restore_backup
+    die "failed to install build identity"
+fi
+TMP_INFO=
 say "installed $DEST"
+
+if [ -n "$GUARD" ]; then
+    if guard_update --restart-updated; then
+        exit 0
+    fi
+    backup_sha=$(sha256_of "$BAK") || die "cannot hash rollback backup"
+    [ "$backup_sha" = "$EXPECT_BINARY" ] || die "rollback backup changed"
+    restore_backup
+    guard_update --restart-restored ||
+        die "previous build restored on disk; PicoScreen service recovery requires attention"
+    die "update failed; restored previous build and service"
+fi
+
+if [ -n "$TMP_GET" ]; then
+    mv -f "$TMP_GET" "$BIN_DIR/get-picoscreen.sh" || die "failed to install channel installer"
+    TMP_GET=
+    mv -f "$TMP_HELPER" "$BIN_DIR/picoscreen-self-update.sh" || die "failed to install update helper"
+    TMP_HELPER=
+fi
 
 if [ ! -e "$CFG" ]; then
     if [ "$OEM_HIDE_CFG" -eq 1 ]; then
@@ -488,8 +737,22 @@ if [ ! -e "$CFG" ]; then
         TMP_CFG=$(mktemp "$ETC_DIR/picoscreen.cfg.new.XXXXXX") ||
             die "cannot create config temp file"
     fi
-    cp "$BUNDLE_DIR/config/picoscreen.cfg.example" "$TMP_CFG" ||
-        die "failed to stage config"
+    if [ -n "$MOONRAKER_PORT" ]; then
+        awk -v port="$MOONRAKER_PORT" '
+            /^[[:space:]]*\[/ { connection = ($0 == "[connection]") }
+            connection && /^[[:space:]]*moonraker_url[[:space:]]*[:=]/ {
+                print "moonraker_url: http://127.0.0.1:" port
+                changed++
+                next
+            }
+            { print }
+            END { if (changed != 1) exit 1 }
+        ' "$BUNDLE_DIR/config/picoscreen.cfg.example" >"$TMP_CFG" ||
+            die "failed to seed Moonraker URL"
+    else
+        cp "$BUNDLE_DIR/config/picoscreen.cfg.example" "$TMP_CFG" ||
+            die "failed to stage config"
+    fi
     if [ "$OEM_HIDE_CFG" -eq 1 ]; then
         chmod 600 "$TMP_CFG"
     else
@@ -560,6 +823,10 @@ EOF
     mv -f "$TMP_LAUNCH" "$LAUNCHER" || die "failed to move launcher into place"
     TMP_LAUNCH=
     say "installed $LAUNCHER"
+fi
+
+if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
+    publish_moonraker_registration
 fi
 
 exit 0

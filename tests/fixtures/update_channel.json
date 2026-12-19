@@ -1,0 +1,22 @@
+{
+  "channel": "stable",
+  "version": "0.0.2",
+  "tag": "v0.0.2",
+  "commit": "0123456789abcdef0123456789abcdef01234567",
+  "published_utc": "2026-01-01T00:00:00Z",
+  "release_notes_url": "https://example.com/releases/v0.0.2",
+  "installer_url": "https://example.com/releases/v0.0.2/get-picoscreen.sh",
+  "sha256sums_url": "https://example.com/releases/v0.0.2/stable-SHA256SUMS",
+  "artifacts": {
+    "armv7": {
+      "balanced": {
+        "tar_url": "https://example.com/releases/v0.0.2/picoscreen-0.0.2-armv7-balanced.tar.gz",
+        "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "size_bytes": 1234,
+        "zip_url": "https://example.com/releases/v0.0.2/picoscreen-armv7-balanced.zip",
+        "zip_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "zip_size_bytes": 2345
+      }
+    }
+  }
+}

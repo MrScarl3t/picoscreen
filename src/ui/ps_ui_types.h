@@ -11,6 +11,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "core/ps_err.h"
 #include "core/ps_types.h"
 #include "m3e/m3e_tokens.h"
 #include "ps_build_config.h"
@@ -36,6 +37,17 @@
 #define PS_UI_PATH_MAX 192
 #define PS_UI_THUMB_MAX 160
 #define PS_UI_FILAMENT_TYPE_MAX 24
+
+typedef enum ps_ui_install_phase {
+    PS_UI_INSTALL_IDLE = 0,
+    PS_UI_INSTALL_PREPARING,
+    PS_UI_INSTALL_CONFIRM_READY,
+    PS_UI_INSTALL_CONFIRMING,
+    PS_UI_INSTALL_LAUNCHING,
+    PS_UI_INSTALL_ACCEPTED,
+    PS_UI_INSTALL_FAILED,
+    PS_UI_INSTALL_UNKNOWN,
+} ps_ui_install_phase;
 #define PS_UI_HISTORY_STATUS_MAX 24
 #define PS_UI_TEMP_HISTORY_MAX 128
 #define PS_UI_EXCLUDED_MAX 16
@@ -202,6 +214,16 @@ typedef struct ps_ui_model {
 #if PS_TIER_ID >= 3
     ps_update_status updates;
     ps_power_devices power;
+    ps_err_t self_update_status;
+    char self_update_installed_version[21];
+    char self_update_installed_commit[41];
+    char self_update_available_version[21];
+    char self_update_available_commit[41];
+    bool self_install_can_request;
+    bool self_install_allow_unknown;
+    int32_t self_install_offer_id;
+    ps_err_t self_install_error;
+    ps_ui_install_phase self_install_phase;
 #endif
     ps_diag diag;
 } ps_ui_model;

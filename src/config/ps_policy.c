@@ -7,6 +7,7 @@
  */
 #include "config/ps_policy.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,7 @@ static ps_policy_state s_state = {.flags = {[PS_POLICY_ALLOW_DEV_MODE] = true,
                                             [PS_POLICY_ALLOW_TERMINAL] = true,
                                             [PS_POLICY_ALLOW_CALIBRATION] = true}};
 static char s_path[PS_POLICY_PATH_MAX];
+static char s_missing_default_path[PS_POLICY_PATH_MAX];
 static ps_policy_status s_status = PS_POLICY_STATUS_DEFAULT;
 
 void ps_policy_state_defaults(ps_policy_state *state) {
@@ -35,6 +37,7 @@ void ps_policy_state_defaults(ps_policy_state *state) {
 static void reset_common(void) {
     ps_policy_state_defaults(&s_state);
     s_path[0] = '\0';
+    s_missing_default_path[0] = '\0';
     s_status = PS_POLICY_STATUS_DEFAULT;
 }
 
@@ -93,6 +96,7 @@ ps_err_t ps_policy_parse(const char *text, size_t length) {
     }
     s_state = parsed;
     s_path[0] = '\0';
+    s_missing_default_path[0] = '\0';
     s_status = PS_POLICY_STATUS_LOADED;
     return PS_OK;
 }
@@ -131,28 +135,41 @@ static void prefix_from_hint(const char *hint, char *prefix, size_t cap) {
 }
 
 ps_err_t ps_policy_load_default(const char *config_path_hint) {
+    static const char global[] = "/etc/picoscreen/policy.cfg";
     const char *env = getenv("PICOSCREEN_POLICY");
     char prefix[PS_POLICY_PATH_MAX];
-    char candidate[PS_POLICY_PATH_MAX];
+    char candidate[PS_POLICY_PATH_MAX] = "";
+    bool missing_confirmed = true;
     int written;
     if (env != NULL && env[0] != '\0')
         return load_text_file(env);
     env = getenv("PICOSCREEN_PREFIX");
     if (env != NULL && env[0] != '\0') {
-        if (!copy_path(prefix, sizeof(prefix), env))
+        if (!copy_path(prefix, sizeof(prefix), env)) {
             prefix[0] = '\0';
+            missing_confirmed = false;
+        }
     } else {
         prefix_from_hint(config_path_hint, prefix, sizeof(prefix));
     }
     if (prefix[0] != '\0') {
         written = snprintf(candidate, sizeof(candidate), "%s/etc/picoscreen/policy.cfg", prefix);
-        if (written > 0 && (size_t)written < sizeof(candidate) && access(candidate, F_OK) == 0)
-            return load_text_file(candidate);
+        if (written <= 0 || (size_t)written >= sizeof(candidate)) {
+            missing_confirmed = false;
+        } else {
+            if (access(candidate, F_OK) == 0)
+                return load_text_file(candidate);
+            missing_confirmed = errno == ENOENT;
+        }
     }
-    if (access("/etc/picoscreen/policy.cfg", F_OK) == 0)
-        return load_text_file("/etc/picoscreen/policy.cfg");
+    if (access(global, F_OK) == 0)
+        return load_text_file(global);
+    missing_confirmed = missing_confirmed && errno == ENOENT;
     reset_common();
     s_status = PS_POLICY_STATUS_MISSING;
+    if (missing_confirmed)
+        (void)copy_path(s_missing_default_path, sizeof(s_missing_default_path),
+                        candidate[0] ? candidate : global);
     return PS_OK;
 }
 
@@ -164,6 +181,10 @@ ps_err_t ps_policy_load(const char *path) {
 
 const char *ps_policy_path(void) {
     return s_path;
+}
+
+const char *ps_policy_missing_default_path(void) {
+    return s_missing_default_path;
 }
 
 ps_policy_status ps_policy_status_get(void) {
