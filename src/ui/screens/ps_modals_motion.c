@@ -134,8 +134,7 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         axis_row(body, axis);
 
     /* Share the footer on short displays so the final action row stays visible. */
-    lv_obj_update_layout(parent);
-    int32_t height = lv_obj_get_height(parent);
+    int32_t height = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
     bool short_screen = height <= 320 || m3e_panel_dp(height) <= 320;
     lv_obj_t *extrude = short_screen ? m3e_modal_footer(dialog) : ps_ui_row(body);
     if (!short_screen) {

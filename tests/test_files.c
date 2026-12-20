@@ -74,6 +74,24 @@ static void test_list_parse_sort(void) {
     PS_CHECK(ps_files_at(&list, 0) == NULL);
 }
 
+static void test_filtered_sort_preserves_ties(void) {
+    ps_file_list list;
+    const ps_file_entry entries[] = {
+        {.path = "Job_B.gcode", .size = 10, .modified = 1},
+        {.path = "skip.gcode", .size = 20, .modified = 2},
+        {.path = "Job_A.gcode", .size = 10, .modified = 3},
+        {.path = "Job_B.gcode", .size = 10, .modified = 4},
+    };
+    ps_files_init(&list);
+    for (size_t i = 0; i < sizeof(entries) / sizeof(entries[0]); i++)
+        PS_CHECK(ps_files_add(&list, &entries[i]) == PS_OK);
+    ps_files_apply(&list, "job", PS_FILE_SORT_SIZE);
+    PS_CHECK(list.visible_count == 3);
+    PS_CHECK(ps_files_at(&list, 0) == &list.entries[2]);
+    PS_CHECK(ps_files_at(&list, 1) == &list.entries[0]);
+    PS_CHECK(ps_files_at(&list, 2) == &list.entries[3]);
+}
+
 static void test_metadata(void) {
     char json[PS_HTTP_MAX_BODY];
     size_t length = 0;
@@ -271,6 +289,7 @@ int main(void) {
     test_path_safety();
     test_encode();
     test_list_parse_sort();
+    test_filtered_sort_preserves_ties();
     test_metadata();
     test_queue_history();
     test_missing_capability();

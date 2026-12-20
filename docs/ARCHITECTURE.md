@@ -118,7 +118,9 @@ verification notes](ARCHITECTURE.md#testing).
   unknown widget ids fail closed.
 - LVGL uses a 256 KiB builtin heap (`third_party/lvgl/lv_conf.h`), sized for the
   eco Home grid plus modal overlays; the simulator renders into one RGB565 full
-  framebuffer allocated outside the LVGL heap.
+  framebuffer allocated outside the LVGL heap. String and formatting functions
+  use libc. Fully blanked displays pause UI timers. Visible ambient and fault
+  overlays keep their timers. Process diagnostics run only on Dev or Host Health.
 - `sim/` provides the SDL2 interactive preview and the headless
   `--snapshot <view> <WxH> <dark|light> <out.png>` RGB565 CLI; both use the same
   UI and deterministic mock model. Interactive mode accepts
@@ -160,17 +162,28 @@ verification notes](ARCHITECTURE.md#testing).
   live and are disabled in bench mode. Switching printers aborts and resets
   background clients before they use the selected printer's URL. The switch
   clears temperature history and preserves the local USB mount. Pinned
-  thumbnail pixels remain valid until their widgets are deleted.
+  thumbnail pixels remain valid until their widgets are deleted. The single UI
+  owner lazily allocates one process-lifetime PNG workspace. Pinned writes
+  return `PS_ERR_BUSY` before decoding. Linux mount notifications trigger USB
+  rescans, with timed polling when the watch is unavailable.
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 
 ## Startup HTTP buffers
 
-Console history, kinematics, and calibration can all fetch concurrently. Each
-job retains its socket, receive buffer, and parsed headers between poll turns.
-The app shares one decoded response buffer because the poll owner finishes
-and consumes each response before advancing another job. This avoids
-serializing overlapping requests, including after reconnect.
+Console history, kinematics and calibration run in sequence on one startup
+job. Its owner selects the parser. Other fetchers retain independent sockets,
+raw bytes and framing progress. Startup, files, USB, spools and updates borrow
+one decoded response on the poll thread. Each consumer finishes parsing and
+copies its results before the next job advances. HTTP parsers use a bounded
+temporary JSON arena. USB sorting uses a temporary list and retains only the
+visible rows. These choices reduce permanent storage at the cost of serial
+startup latency and transient allocations.
+
+### Historical measurements before startup serialization
+
+The following measurements cover the earlier response-only change, when
+the three startup jobs still ran concurrently.
 
 On ARMv7, all five tiers previously reserved three 74,380-byte job/response
 pairs. Each pair held a 41,528-byte job and a 32,852-byte response. Reuse

@@ -23,6 +23,7 @@
 #include "ui/ps_ui_model_defaults.h"
 #include "ui/ps_ui_model_reset.h"
 #include "ui/ps_ui_policy.h"
+#include "ui/ps_ui_util.h"
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_print_folders.h"
 #include "ui/screens/ps_system_pages.h"
@@ -51,7 +52,6 @@ ps_ui_cfg_reset_cb s_cfg_reset_cb;
 void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 static bool s_usb_prev;
-static bool s_font_dirty;
 static int32_t s_panel_diagonal;
 
 #define PS_UI_DEFAULT_SEED 0x3B82F6u
@@ -231,13 +231,6 @@ void ps_ui_nav_push(int32_t from_screen, int32_t from_subtab) {
     s_nav_keep_next = true;
 }
 
-void ps_ui_nav_push_current(void) {
-    const ps_ui_model *m = ps_ui_model_get();
-    int32_t screen = m ? m->active_screen : -1;
-    if (screen >= 0 && screen < PS_SCREEN_ID_COUNT)
-        ps_ui_nav_push(screen, ps_ui_screen_subtab(screen));
-}
-
 int32_t ps_ui_nav_depth(void) {
     return s_nav_depth;
 }
@@ -333,22 +326,6 @@ static bool apply_scale(const ps_ui_model *m) {
     return old_pct != m3e_tokens_scale_pct();
 }
 
-static lv_obj_tree_walk_res_t font_remap_cb(lv_obj_t *obj, void *user) {
-    (void)user;
-    const lv_font_t *cur = lv_obj_get_style_text_font(obj, LV_PART_MAIN);
-    const lv_font_t *mapped = m3e_font_resolve(cur);
-    if (mapped != cur)
-        lv_obj_set_style_text_font(obj, mapped, 0);
-    return LV_OBJ_TREE_WALK_NEXT;
-}
-
-/* Safety net for any widget that bypassed ps_ui_text_font/m3e constructors. */
-static void apply_font_tree(void) {
-    if (!s_parent || m3e_tokens_font_family() == M3E_FONT_SANS)
-        return;
-    lv_obj_tree_walk(s_parent, font_remap_cb, NULL);
-}
-
 static void apply_motion(const ps_ui_model *m) {
     int32_t level = m ? m->motion_level : 0;
     const ps_tier_budget *tier = ps_tier_current();
@@ -399,6 +376,8 @@ void ps_ui_set_display_dark(bool dark) {
         return;
     s_display_dark = dark;
     ps_home_graph_set_paused(dark);
+    ps_overlays_set_display_dark(dark);
+    ps_ui_timers_set_dark(dark);
 }
 
 #include "ui/ps_ui_compare.h"
@@ -442,7 +421,6 @@ static void rebuild(void) {
     update_status_banner();
     ps_usb_banner_attach();
     ps_overlays_update(&s_model);
-    apply_font_tree();
 }
 
 void ps_ui_set_layout_path(const char *path) {
@@ -455,6 +433,7 @@ void ps_ui_set_layout_path(const char *path) {
 /* Model reset helpers live in ps_ui_model_defaults.c. */
 void ps_ui_init(void) {
     ps_system_network_reset();
+    ps_ui_set_display_dark(false);
     s_panel_diagonal = 0;
     ps_subjects_init();
     m3e_motion_set_speed(100);
@@ -473,12 +452,13 @@ void ps_ui_init(void) {
     reset_scroll_memory();
     reset_retap_memory();
     s_usb_prev = false;
-    s_font_dirty = false;
     m3e_tokens_set_font_family(M3E_FONT_SANS);
     ps_layout_load(&s_layout, s_layout_path);
     s_ctx.layout = &s_layout;
     s_ctx.model = &s_model;
 }
+
+static void apply_model(bool shell_reflow, bool page_reflow);
 
 void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
@@ -491,7 +471,6 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     (void)apply_scale(&s_model);
     apply_font_family(&s_model);
-    s_font_dirty = false;
     apply_motion(&s_model);
     lv_obj_t *screen = lv_screen_active();
     if (parent) {
@@ -509,13 +488,11 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     ps_usb_banner_reset();
     s_usb_prev = s_model.usb_present;
     refresh_ui_styles();
-    ps_ui_apply();
     ps_ui_nav_reset();
     reset_scroll_memory();
     reset_retap_memory();
     s_reset_scroll_on_rebuild = true;
-    rebuild();
-    ps_overlays_update(&s_model);
+    apply_model(true, false);
 }
 
 void ps_ui_set_model(const ps_ui_model *model) {
@@ -524,19 +501,21 @@ void ps_ui_set_model(const ps_ui_model *model) {
     int32_t active = s_model.active_screen;
     bool theme_changed = model->theme != s_model.theme;
     bool seed_changed = model->seed != s_model.seed;
-    bool font_changed = model->font != s_model.font || s_font_dirty;
+    bool font_changed = model->font != s_model.font;
     bool effective_dev = effective_dev_mode(model->dev_mode);
     bool dev_changed = effective_dev != s_model.dev_mode || effective_dev != s_built_dev_mode;
-    bool reflow = ps_ui_history_take_reset_pending() || theme_changed || seed_changed ||
-                  font_changed || dev_changed || model->snap.state != s_model.snap.state ||
-                  model->caps.flags != s_model.caps.flags || model->firmware != s_model.firmware ||
-                  model->toolheads != s_model.toolheads || model->modules != s_model.modules ||
-                  model->screen_diagonal_tenths != s_model.screen_diagonal_tenths ||
-                  ps_ui_files_differ(model);
+    bool shell_reflow = theme_changed || seed_changed || font_changed || dev_changed;
+    bool page_reflow = ps_ui_history_take_reset_pending() ||
+                       model->caps.flags != s_model.caps.flags ||
+                       model->firmware != s_model.firmware ||
+                       model->toolheads != s_model.toolheads || model->modules != s_model.modules;
+    if (active == PS_SCREEN_ID_home || active == PS_SCREEN_ID_print)
+        page_reflow =
+            page_reflow || model->snap.state != s_model.snap.state || ps_ui_files_differ(model);
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = allowed_screen(active);
-    reflow = reflow || active != s_rendered_screen;
+    page_reflow = page_reflow || active != s_rendered_screen;
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed) {
@@ -545,32 +524,38 @@ void ps_ui_set_model(const ps_ui_model *model) {
     }
     if (apply_scale(&s_model)) {
         refresh_ui_styles();
-        reflow = true;
+        shell_reflow = true;
     }
-    if (font_changed) {
+    if (font_changed)
         apply_font_family(&s_model);
-        s_font_dirty = false;
-    }
     apply_motion(&s_model);
-    ps_ui_apply();
-    if (reflow)
-        rebuild();
+    apply_model(shell_reflow, page_reflow);
 }
 
-void ps_ui_apply(void) {
+static void apply_model(bool shell_reflow, bool page_reflow) {
     s_ctx.guard.caps = s_model.caps.flags;
     s_ctx.guard.toolheads = s_model.toolheads ? s_model.toolheads : 1;
     s_ctx.guard.firmware = s_model.firmware;
     ps_ui_history_push(&s_model);
     ps_subjects_update(&s_model);
-    update_status_banner();
+    if (shell_reflow)
+        rebuild();
+    else {
+        update_status_banner();
+        ps_overlays_update(&s_model);
+    }
     ps_shell_sync_model(&s_model);
     if (s_usb_prev != s_model.usb_present) {
         s_usb_prev = s_model.usb_present;
         ps_usb_banner_update(s_model.usb_present);
     }
-    ps_overlays_update(&s_model);
+    if (!shell_reflow && page_reflow)
+        ps_ui_refresh_screen();
     ps_home_graph_tick();
+}
+
+void ps_ui_apply(void) {
+    apply_model(false, false);
 }
 
 static void show_screen_internal(int32_t index, bool from_back) {
@@ -626,7 +611,6 @@ static void show_screen_internal(int32_t index, bool from_back) {
         int32_t scroll_index = 0;
         restore_scrolls(content, &saved, &scroll_index);
     }
-    apply_font_tree();
 }
 
 void ps_ui_show_screen(int32_t index) {
@@ -661,6 +645,11 @@ bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
         return false;
     s_action_observer(action, arg, s_action_user);
     return true;
+}
+
+static void rebuild_async(void *unused) {
+    (void)unused;
+    rebuild();
 }
 
 void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
@@ -698,8 +687,10 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
         if (value != 0 && value != 35 && value != 43 && value != 50 && value != 70)
             return;
         s_model.screen_diagonal_tenths = value;
-        if (apply_scale(&s_model))
+        if (apply_scale(&s_model)) {
             refresh_ui_styles();
+            lv_async_call(rebuild_async, NULL);
+        }
         break;
     case PS_UI_SETTING_AUTO_SLEEP:
         if (value < 0)
@@ -723,7 +714,8 @@ void ps_ui_notify_setting(ps_ui_setting_kind kind, int32_t value) {
             value = 4;
         if (s_model.font != value) {
             s_model.font = value;
-            s_font_dirty = true;
+            apply_font_family(&s_model);
+            lv_async_call(rebuild_async, NULL);
         }
         break;
     case PS_UI_SETTING_MOTION_SPEED:
@@ -972,10 +964,6 @@ int32_t ps_ui_screen_count(void) {
 
 const ps_ui_model *ps_ui_model_get(void) {
     return &s_model;
-}
-
-ps_breakpoint ps_ui_breakpoint(void) {
-    return s_ctx.bp;
 }
 
 lv_obj_t *ps_ui_layer(void) {

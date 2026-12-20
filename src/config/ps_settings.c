@@ -116,12 +116,21 @@ uint32_t ps_setting_get_color(const ps_settings *settings, ps_setting_id id) {
     return settings->values[id].value.color;
 }
 
+/* Only string access needs the compact index. No pointers survive a settings copy. */
+static size_t string_index(ps_setting_id id) {
+    size_t slot = 0;
+    for (ps_setting_id i = 0; i < id; i++)
+        if (SETTINGS[i].type == PS_SETTING_STRING)
+            slot++;
+    return slot;
+}
+
 const char *ps_setting_get_string(const ps_settings *settings, ps_setting_id id) {
     if (settings == NULL || id < 0 || id >= PS_SET_COUNT ||
-        settings->values[id].type != PS_SETTING_STRING) {
+        SETTINGS[id].type != PS_SETTING_STRING || settings->values[id].type != PS_SETTING_STRING) {
         return "";
     }
-    return settings->values[id].value.string;
+    return settings->strings[string_index(id)];
 }
 
 ps_err_t ps_setting_set_bool(ps_settings *settings, ps_setting_id id, bool value) {
@@ -163,7 +172,8 @@ ps_err_t ps_setting_set_color(ps_settings *settings, ps_setting_id id, uint32_t 
 ps_err_t ps_setting_set_string(ps_settings *settings, ps_setting_id id, const char *value) {
     size_t length;
     if (settings == NULL || id < 0 || id >= PS_SET_COUNT ||
-        settings->values[id].type != PS_SETTING_STRING || value == NULL) {
+        SETTINGS[id].type != PS_SETTING_STRING || settings->values[id].type != PS_SETTING_STRING ||
+        value == NULL) {
         return PS_ERR_INVALID;
     }
     length = strlen(value);
@@ -180,7 +190,7 @@ ps_err_t ps_setting_set_string(ps_settings *settings, ps_setting_id id, const ch
             }
         }
     }
-    if (!copy_text(settings->values[id].value.string, PS_SETTING_STRING_MAX, value)) {
+    if (!copy_text(settings->strings[string_index(id)], PS_SETTING_STRING_MAX, value)) {
         return PS_ERR_TOO_LARGE;
     }
     return PS_OK;
@@ -250,7 +260,7 @@ ps_err_t ps_settings_validate(const ps_settings *settings, char *why, size_t why
             return PS_ERR_INVALID;
         }
         if (meta->type == PS_SETTING_STRING) {
-            const char *text = value->value.string;
+            const char *text = settings->strings[string_index(meta->id)];
             if (memchr(text, '\0', PS_SETTING_STRING_MAX) == NULL) {
                 set_error(why, why_cap, "setting string is not terminated");
                 return PS_ERR_INVALID;

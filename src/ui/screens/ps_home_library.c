@@ -159,7 +159,6 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *text, m3e_button_va
     lv_obj_set_width(btn, 0);
     lv_obj_set_flex_grow(btn, 1);
     ps_ui_pad(btn, m3e_scale_px(1), 0, m3e_scale_px(2));
-    ps_ui_text_font(btn, pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
     ps_ui_text_font(lv_obj_get_child(btn, 0),
                     pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
     ps_ui_button_fit(btn);

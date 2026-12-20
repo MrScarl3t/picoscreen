@@ -163,12 +163,15 @@ ps_err_t ps_device_cfg_detect(ps_device_cfg *cfg) {
     }
     ps_device_cfg_defaults(cfg);
     if (read_text("/sys/class/graphics/fb0/virtual_size", text, sizeof(text))) {
-        int width = 0;
-        int height = 0;
-        if (sscanf(text, "%d,%d", &width, &height) == 2 && width > 0 && height > 0 &&
-            width <= 16384 && height <= 16384) {
-            cfg->native_width = width;
-            cfg->native_height = height;
+        char *end;
+        long width = strtol(text, &end, 10);
+        if (isdigit((unsigned char)text[0]) && *end == ',' && isdigit((unsigned char)end[1]) &&
+            width > 0 && width <= 16384) {
+            long height = strtol(end + 1, &end, 10);
+            if (*end == '\0' && height > 0 && height <= 16384) {
+                cfg->native_width = (int32_t)width;
+                cfg->native_height = (int32_t)height;
+            }
         }
     }
     board_env = getenv("PICOSCREEN_BOARD_ID");

@@ -21,6 +21,7 @@ typedef struct {
     bool compact;
     bool labels_visible;
     m3e_role_t fg_override[M3E_NAV_MAX_ITEMS];
+    m3e_role_t fg_applied[M3E_NAV_MAX_ITEMS];
 } nav_state_t;
 
 static m3e_role_t item_fg_role(const nav_state_t *st, size_t index, bool selected) {
@@ -29,19 +30,22 @@ static m3e_role_t item_fg_role(const nav_state_t *st, size_t index, bool selecte
     return selected ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT;
 }
 
-static void apply_item_fg(const nav_state_t *st, size_t index, lv_obj_t *btn, bool selected) {
+static void apply_item_fg(nav_state_t *st, size_t index, lv_obj_t *btn, bool selected) {
     m3e_role_t role = item_fg_role(st, index, selected);
+    m3e_role_t old = st->fg_applied[index];
+    if (role == old)
+        return;
     for (uint32_t c = 0; c < lv_obj_get_child_count(btn); c++) {
         lv_obj_t *child = lv_obj_get_child(btn, (int32_t)c);
         if (!child)
             continue;
-        for (int r = 0; r < (int)M3E_ROLE_COUNT; r++)
-            lv_obj_remove_style(child, m3e_fg_style((m3e_role_t)r), 0);
+        lv_obj_remove_style(child, m3e_fg_style(old), 0);
         lv_obj_add_style(child, m3e_fg_style(role), 0);
     }
+    st->fg_applied[index] = role;
 }
 
-static void apply_item_fonts(const nav_state_t *st, size_t index, lv_obj_t *btn) {
+static void apply_item_fonts(nav_state_t *st, size_t index, lv_obj_t *btn) {
     lv_obj_t *sym = lv_obj_get_child(btn, 0);
     lv_obj_t *txt = lv_obj_get_child(btn, 1);
     bool labels = !st->icon_only && (!st->compact || st->labels_visible);
@@ -195,6 +199,7 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
                          M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_add_event_cb(btn, select_event, LV_EVENT_CLICKED, NULL);
         st->buttons[i] = btn;
+        st->fg_applied[i] = M3E_ROLE_ON_SURFACE_VARIANT;
     }
     m3e_nav_set_selected(nav, 0);
     apply_layout(nav);

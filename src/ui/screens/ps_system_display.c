@@ -67,7 +67,6 @@ static void screen_size_selected(lv_event_t *e) {
     if (index < 0 || index > 4)
         index = 0;
     ps_ui_notify_setting(PS_UI_SETTING_SCREEN_DIAGONAL, values[index]);
-    lv_async_call(refresh_async, NULL);
 }
 
 static void calibrate_pressed(lv_event_t *e) {
@@ -86,7 +85,8 @@ static void backlight_changed(lv_event_t *e) {
     snprintf(text, sizeof(text), "Backlight (%d%%)", (int)value);
     if (label)
         lv_label_set_text(label, text);
-    ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, value);
+    if (!lv_slider_is_dragged(lv_event_get_target(e)) && value != ps_ui_model_get()->backlight)
+        ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, value);
 }
 
 static void motion_selected(lv_event_t *e) {
@@ -101,7 +101,6 @@ static void font_selected(lv_event_t *e) {
         return;
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     ps_ui_notify_setting(PS_UI_SETTING_FONT, index);
-    ps_sys_refresh_async();
 }
 
 static void file_layout_selected(lv_event_t *e) {
@@ -170,6 +169,8 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *backlight_label = ps_sys_heading(card.body, text);
     lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
+    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_RELEASED, backlight_label);
+    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_PRESS_LOST, backlight_label);
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.backlight"),
                              &s_policy_locked);
 

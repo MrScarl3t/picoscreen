@@ -41,9 +41,5 @@ ps_print_grid ps_print_grid_resolve(int32_t width, int32_t height, uint8_t file_
 /* Exact pixel tile and thumbnail geometry for a content viewport of viewport_w x viewport_h. */
 ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t viewport_w,
                                          int32_t viewport_h, bool compact);
-/* Legacy fractional card size percentages; pixel layout uses ps_print_grid_geometry. */
-void ps_print_grid_tile_pct(const ps_print_grid *grid, int32_t *width_pct, int32_t *height_pct);
-/* Thumbnail edge that fits the active grid cell without clipping titles. */
-int32_t ps_print_grid_image_size(const ps_print_grid *grid, bool compact);
 
 #endif /* PS_PRINT_LAYOUT_H */

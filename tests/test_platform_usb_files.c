@@ -36,6 +36,8 @@
 
 #include "test_platform_internal.h"
 
+static ps_http_response shared_response;
+
 void test_usb_mount_poll(void) {
     ps_usb_mount usb;
     const char *prior = getenv("PICOSCREEN_USB_MOUNT");
@@ -98,7 +100,7 @@ void test_usb_list_async(void) {
     memset(&model, 0, sizeof(model));
     model.usb_present = true;
     snprintf(model.usb_mount, sizeof(model.usb_mount), "/media/usb");
-    ps_app_usb_init(&usb, &options, true);
+    ps_app_usb_init(&usb, &options, true, &shared_response);
     PS_CHECK(usb.enabled);
     deadline = ps_now_ms() + 2000;
     while (!usb.have_list && ps_now_ms() < deadline) {
@@ -121,6 +123,7 @@ void test_usb_list_async(void) {
     model.usb_file_count = 0;
     PS_CHECK(ps_app_usb_reapply(&usb, &model));
     PS_CHECK(model.usb_file_count == 4);
+    PS_CHECK(!ps_app_usb_reapply(&usb, &model));
     model.usb_present = false;
     PS_CHECK(ps_app_usb_step(&usb, &model, true, ps_now_ms()));
     PS_CHECK(model.usb_file_count == 0);
@@ -137,7 +140,7 @@ void test_usb_list_async(void) {
         snprintf(options.url, sizeof(options.url), "%s", base);
         memset(&model, 0, sizeof(model));
         model.usb_present = true;
-        ps_app_usb_init(&usb, &options, true);
+        ps_app_usb_init(&usb, &options, true, &shared_response);
         start = ps_now_ms();
         deadline = start + 2000;
         while (ps_now_ms() < deadline) {
@@ -196,7 +199,7 @@ void test_files_history_async(void) {
     ps_settings_defaults(&options.settings);
     snprintf(options.url, sizeof(options.url), "%s", base);
     memset(&model, 0, sizeof(model));
-    ps_app_files_init(&files, &options, true);
+    ps_app_files_init(&files, &options, true, &shared_response);
     files.have_list = true;
     files.next_list_ms = INT64_MAX;
     files.thumbnails = false;

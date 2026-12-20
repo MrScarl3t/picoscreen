@@ -2256,10 +2256,36 @@ static void check_history_and_motion(int32_t w, int32_t h) {
     lv_obj_clean(ps_ui_layer());
 }
 
+static void check_shared_styles_reinit(void) {
+    for (unsigned cycle = 0; cycle < 2; cycle++) {
+        lv_init();
+        lv_display_t *display = lv_display_create(64, 64);
+        PS_CHECK(display != NULL);
+        if (display) {
+            lv_obj_t *box = lv_obj_create(lv_display_get_screen_active(display));
+            lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
+            lv_obj_set_style_pad_all(box, 12, 0);
+            ps_ui_transparent(box);
+            PS_CHECK(lv_obj_get_style_bg_opa(box, LV_PART_MAIN) == LV_OPA_TRANSP);
+            PS_CHECK(lv_obj_get_style_pad_left(box, LV_PART_MAIN) == 0);
+
+            lv_obj_t *label = lv_label_create(box);
+            lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+            ps_ui_single_line(label);
+            PS_CHECK(lv_obj_get_style_text_align(label, LV_PART_MAIN) == LV_TEXT_ALIGN_LEFT);
+            ps_ui_fit(label);
+            PS_CHECK(lv_label_get_long_mode(label) == LV_LABEL_LONG_DOT);
+            lv_display_delete(display);
+        }
+        lv_deinit();
+    }
+}
+
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
     };
+    check_shared_styles_reinit();
     lv_init();
     s_render_dir = getenv("PS_UI_RENDER_DIR");
     ps_ui_init();

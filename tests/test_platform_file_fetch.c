@@ -36,6 +36,8 @@
 
 #include "test_platform_internal.h"
 
+static ps_http_response shared_response;
+
 static int file_server_start(ps_app_files *files, ps_ui_model *model) {
     ps_app_options options = {0};
     struct sockaddr_in address = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
@@ -56,7 +58,7 @@ static int file_server_start(ps_app_files *files, ps_ui_model *model) {
     snprintf(options.url, sizeof(options.url), "http://127.0.0.1:%u",
              (unsigned)ntohs(address.sin_port));
     ps_settings_defaults(&options.settings);
-    ps_app_files_init(files, &options, true);
+    ps_app_files_init(files, &options, true, &shared_response);
     return listener;
 }
 

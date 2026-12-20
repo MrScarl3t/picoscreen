@@ -46,7 +46,7 @@ static void screen_size_selected(lv_event_t *e) {
     if (index < 0 || index > 4)
         index = 0;
     ps_ui_notify_setting(PS_UI_SETTING_SCREEN_DIAGONAL, s_diagonals[index]);
-    lv_async_call(apply_async, NULL);
+    lv_async_call(ps_wizard_rebuild, NULL);
 }
 
 static void phone_glyph(lv_obj_t *parent, bool active, m3e_role_t fg) {

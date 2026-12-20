@@ -1,6 +1,7 @@
 #include "net/ps_json.h"
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct ps_json_arena {
@@ -67,8 +68,8 @@ static void *arena_realloc(void *context, void *pointer, size_t old_size, size_t
     return pointer;
 }
 
-ps_err_t ps_json_parse(char *text, size_t length, void *arena_memory, size_t arena_capacity,
-                       ps_json_doc *document) {
+static ps_err_t parse(char *text, size_t length, void *arena_memory, size_t arena_capacity,
+                      ps_json_doc *document, bool inplace) {
     yyjson_alc allocator;
     yyjson_read_err error;
     ps_json_arena arena;
@@ -96,11 +97,12 @@ ps_err_t ps_json_parse(char *text, size_t length, void *arena_memory, size_t are
     allocator.free = arena_free;
     allocator.ctx = &arena;
     padded = length + YYJSON_PADDING_SIZE;
-    copy = (char *)arena_malloc(&arena, padded);
+    copy = inplace ? text : (char *)arena_malloc(&arena, padded);
     if (copy == NULL) {
         return PS_ERR_NOMEM;
     }
-    memcpy(copy, text, length);
+    if (!inplace)
+        memcpy(copy, text, length);
     memset(copy + length, 0, YYJSON_PADDING_SIZE);
     document->doc = yyjson_read_opts(copy, length, YYJSON_READ_INSITU, &allocator, &error);
     if (document->doc == NULL) {
@@ -114,11 +116,35 @@ ps_err_t ps_json_parse(char *text, size_t length, void *arena_memory, size_t are
     return PS_OK;
 }
 
+ps_err_t ps_json_parse(char *text, size_t length, void *arena, size_t capacity,
+                       ps_json_doc *document) {
+    return parse(text, length, arena, capacity, document, false);
+}
+
+ps_err_t ps_json_parse_inplace(char *text, size_t length, void *arena, size_t capacity,
+                               ps_json_doc *document) {
+    return parse(text, length, arena, capacity, document, true);
+}
+
+ps_err_t ps_json_parse_temporary(char *text, size_t length, ps_json_doc *document) {
+    void *arena = malloc(PS_JSON_ARENA_BYTES);
+    if (!arena)
+        return PS_ERR_NOMEM;
+    ps_err_t result = ps_json_parse(text, length, arena, PS_JSON_ARENA_BYTES, document);
+    if (result != PS_OK)
+        free(arena);
+    else
+        document->owned_arena = arena;
+    return result;
+}
+
 void ps_json_release(ps_json_doc *document) {
     if (document != NULL) {
         if (document->doc != NULL) {
             yyjson_doc_free(document->doc);
         }
+        free(document->owned_arena);
+        document->owned_arena = NULL;
         document->doc = NULL;
         document->root = NULL;
     }

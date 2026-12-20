@@ -50,7 +50,7 @@ static void job_completed(lv_timer_t *timer) {
     ps_wifi_job_result result;
     if (!ps_wifi_job_poll(&result))
         return;
-    lv_timer_delete(timer);
+    ps_ui_timer_delete(timer);
     s_job_timer = NULL;
     if (result.kind == PS_WIFI_JOB_SCAN) {
         s_scanned = true;
@@ -74,11 +74,11 @@ static void job_completed(lv_timer_t *timer) {
 static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passphrase) {
     if (s_job_timer)
         return false;
-    lv_timer_t *timer = lv_timer_create(job_completed, 100, NULL);
+    lv_timer_t *timer = ps_ui_timer_create(job_completed, 100, NULL);
     if (!timer)
         return false;
     if (!ps_wifi_job_start(kind, ssid, passphrase)) {
-        lv_timer_delete(timer);
+        ps_ui_timer_delete(timer);
         return false;
     }
     s_job_timer = timer;
@@ -87,7 +87,7 @@ static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passp
 
 void ps_system_network_reset(void) {
     if (s_job_timer) {
-        lv_timer_delete(s_job_timer);
+        ps_ui_timer_delete(s_job_timer);
         s_job_timer = NULL;
     }
     ps_wifi_job_close();

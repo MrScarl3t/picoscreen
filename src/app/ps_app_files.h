@@ -1,6 +1,6 @@
 /*
  * Purpose: Drives file-list, metadata, thumbnail, history, and queue fetches.
- * Ownership: Owns one async HTTP job, its response, and parsed bounded results.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; all calls happen on the runtime thread.
  * Lifetime: Fixed-size fields; close() aborts any in-flight socket.
  * Related: net/ps_http_async.h, net/ps_files_net.h, ui/ps_ui_util.c.
@@ -29,7 +29,7 @@ typedef enum ps_app_files_kind {
 
 typedef struct ps_app_files {
     ps_http_async job;
-    ps_http_response response;
+    ps_http_response *response;
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
     ps_file_list list;
@@ -65,7 +65,8 @@ typedef struct ps_app_files {
 } ps_app_files;
 
 /* Parses the Moonraker URL; `allow` false disables all fetching (bench). */
-void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow);
+void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow,
+                       ps_http_response *response);
 /* Non-blocking fd to poll, or -1 when idle. */
 int ps_app_files_fd(const ps_app_files *files);
 short ps_app_files_events(const ps_app_files *files);

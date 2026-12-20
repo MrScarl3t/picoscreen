@@ -81,6 +81,7 @@ typedef struct ps_app {
     ps_diag diag;
     int64_t next_diag_ms;
     ps_ui_model model;
+    bool caps_live;
     uint64_t sequence;
     int32_t link_seen;
     bool stale_seen;
@@ -100,16 +101,17 @@ typedef struct ps_app {
     bool display_brightness_valid;
     bool console_seeded;
     int64_t console_retry_ms;
-    ps_http_async console_job;
+    /* One active seed request. Only its initiating reader may step it. */
+    enum { PS_SEED_CONSOLE, PS_SEED_KINEMATICS, PS_SEED_CALIBRATION } seed_owner;
+    ps_http_async seed_job;
     bool kinematics_seeded;
     int64_t kinematics_retry_ms;
     uint8_t kinematics_path;
-    ps_http_async kinematics_job;
     bool calibration_seeded;
     int64_t calibration_retry_ms;
     uint8_t calibration_path;
     bool calibration_shares_job;
-    ps_http_async calibration_job;
+    /* Borrowed by each synchronous completion handler until it returns. */
     ps_http_response startup_resp;
     uint8_t touch_head;
     uint8_t touch_tail;
@@ -133,13 +135,11 @@ ps_err_t ps_app_display_init(ps_app *app);
 void ps_app_indev_init(ps_app *app);
 /* Applies blanking, AOD overlay, fault attention, and backlight for current power. */
 void ps_app_display_power(ps_app *app);
-/* Pauses the UI graph while asleep; returns true only when timers must stop. */
+/* Pauses UI timers while fully blanked; returns true only when timers must stop. */
 bool ps_app_display_dark(ps_app *app);
 /* Pure activity predicate shared with offline tick tests. */
 bool ps_app_display_active_state(bool touch_down, uint32_t touch_count, int64_t last_touch_ms,
                                  bool animation_running, int64_t now);
-/* True while touch, animation, or recent touch requires the fast tick. */
-bool ps_app_display_active(const ps_app *app, int64_t now);
 /* False while timers/rendering are disabled; AOD and fault keep timers active. */
 bool ps_app_loop_timers_enabled(bool dark);
 /* Computes the poll timeout, including active/idle caps and job deadlines. */

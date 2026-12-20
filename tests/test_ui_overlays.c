@@ -52,6 +52,30 @@
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
 
+static void count_dark_tick(lv_timer_t *timer) {
+    unsigned *count = lv_timer_get_user_data(timer);
+    (*count)++;
+}
+
+static void check_dark_timers(void) {
+    unsigned count = 0;
+    lv_timer_t *existing = ps_ui_timer_create(count_dark_tick, 20, &count);
+    PS_CHECK(existing != NULL);
+    ps_ui_set_display_dark(true);
+    lv_timer_t *created_dark = ps_ui_timer_create(count_dark_tick, 20, &count);
+    PS_CHECK(created_dark != NULL);
+    test_ui_advance_ms(80);
+    PS_CHECK(count == 0);
+    ps_ui_timer_delete(existing);
+    ps_ui_set_display_dark(false);
+    test_ui_advance_ms(80);
+    PS_CHECK(count > 0);
+    ps_ui_timer_delete(created_dark);
+    unsigned stopped = count;
+    test_ui_advance_ms(80);
+    PS_CHECK(count == stopped);
+}
+
 void check_lock_overlay(int32_t w, int32_t h) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
@@ -78,6 +102,14 @@ void check_lock_overlay(int32_t w, int32_t h) {
         return;
     }
     lv_obj_t *button = lv_obj_get_parent(lock_label);
+    check_dark_timers();
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
+    test_ui_advance_ms(500);
+    ps_ui_set_display_dark(true);
+    test_ui_advance_ms(2500);
+    ps_ui_set_display_dark(false);
+    test_ui_advance_ms(100);
+    PS_CHECK(ps_overlays_locked());
     lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
     test_ui_advance_ms(900);
     lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);

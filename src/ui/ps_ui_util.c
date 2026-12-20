@@ -11,11 +11,56 @@
 
 #include "m3e/m3e_tokens.h"
 
-typedef struct ps_bool_text {
-    lv_obj_t *label;
-    const char *on_text;
-    const char *off_text;
-} ps_bool_text;
+/* Only app-owned timers belong here. LVGL display/input timers stay live for wake. */
+#define PS_UI_TIMER_MAX 32
+static lv_timer_t *s_timers[PS_UI_TIMER_MAX];
+static bool s_timers_dark;
+
+lv_timer_t *ps_ui_timer_create(lv_timer_cb_t cb, uint32_t period, void *user_data) {
+    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
+        if (s_timers[i])
+            continue;
+        lv_timer_t *timer = lv_timer_create(cb, period, user_data);
+        if (timer && s_timers_dark)
+            lv_timer_pause(timer);
+        s_timers[i] = timer;
+        return timer;
+    }
+    return NULL;
+}
+
+void ps_ui_timer_delete(lv_timer_t *timer) {
+    if (!timer)
+        return;
+    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
+        if (s_timers[i] == timer) {
+            s_timers[i] = NULL;
+            lv_timer_delete(timer);
+            return;
+        }
+    }
+}
+
+void ps_ui_timers_set_dark(bool dark) {
+    s_timers_dark = dark;
+    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
+        lv_timer_t *timer = s_timers[i];
+        if (!timer)
+            continue;
+        if (dark)
+            lv_timer_pause(timer);
+        else {
+            lv_timer_reset(timer);
+            lv_timer_resume(timer);
+        }
+    }
+}
+
+void ps_ui_label_set_if_changed(lv_obj_t *label, const char *text) {
+    const char *before = label ? lv_label_get_text(label) : NULL;
+    if (label && (!before || strcmp(before, text) != 0))
+        lv_label_set_text(label, text);
+}
 
 lv_obj_t *ps_ui_row(lv_obj_t *parent) {
     lv_obj_t *row = lv_obj_create(parent);
@@ -37,12 +82,27 @@ lv_obj_t *ps_ui_col(lv_obj_t *parent) {
     return col;
 }
 
+static const lv_style_const_prop_t s_transparent_props[] = {
+    LV_STYLE_CONST_BG_OPA(LV_OPA_TRANSP),
+    LV_STYLE_CONST_BORDER_WIDTH(0),
+    LV_STYLE_CONST_PAD_LEFT(0),
+    LV_STYLE_CONST_PAD_RIGHT(0),
+    LV_STYLE_CONST_PAD_TOP(0),
+    LV_STYLE_CONST_PAD_BOTTOM(0),
+    LV_STYLE_CONST_PROPS_END,
+};
+static LV_STYLE_CONST_INIT(s_transparent_style, s_transparent_props);
+
 void ps_ui_transparent(lv_obj_t *obj) {
     if (!obj)
         return;
-    lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(obj, 0, 0);
-    lv_obj_set_style_pad_all(obj, 0, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_BG_OPA, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_BORDER_WIDTH, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_PAD_LEFT, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_PAD_RIGHT, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_PAD_TOP, 0);
+    lv_obj_remove_local_style_prop(obj, LV_STYLE_PAD_BOTTOM, 0);
+    lv_obj_add_style(obj, &s_transparent_style, 0);
 }
 
 void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap) {
@@ -121,34 +181,6 @@ lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_rol
     return m3e_label_create(parent, text, M3E_TEXT_LABEL, color_role);
 }
 
-static void bool_text_cb(lv_observer_t *observer, lv_subject_t *subject) {
-    ps_bool_text *ctx = lv_observer_get_user_data(observer);
-    if (!ctx || !ctx->label)
-        return;
-    lv_label_set_text(ctx->label, lv_subject_get_int(subject) ? ctx->on_text : ctx->off_text);
-}
-
-static void bool_text_delete(lv_event_t *e) {
-    ps_bool_text *ctx = lv_event_get_user_data(e);
-    if (ctx)
-        lv_free(ctx);
-}
-
-void ps_ui_bind_bool_text(lv_obj_t *label, lv_subject_t *subject, const char *on_text,
-                          const char *off_text) {
-    if (!label || !subject)
-        return;
-    ps_bool_text *ctx = lv_malloc(sizeof(*ctx));
-    if (!ctx)
-        return;
-    ctx->label = label;
-    ctx->on_text = on_text;
-    ctx->off_text = off_text;
-    lv_subject_add_observer_obj(subject, bool_text_cb, label, ctx);
-    lv_obj_add_event_cb(label, bool_text_delete, LV_EVENT_DELETE, ctx);
-    lv_label_set_text(label, lv_subject_get_int(subject) ? on_text : off_text);
-}
-
 void ps_ui_text_center(lv_obj_t *obj) {
     if (obj)
         lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
@@ -198,17 +230,18 @@ lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size) {
     return dot;
 }
 
+void ps_ui_color_swatch_set(lv_obj_t *swatch, uint32_t rgb) {
+    if (!swatch)
+        return;
+    lv_obj_set_style_bg_color(swatch, rgb ? lv_color_hex(rgb) : m3e_color(M3E_ROLE_OUTLINE), 0);
+    lv_obj_set_style_border_width(swatch, rgb ? 1 : 0, 0);
+}
+
 lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size) {
-    lv_obj_t *swatch;
-    if (rgb == 0) {
-        return ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
-    }
-    swatch = ps_ui_dot(parent, M3E_ROLE_OUTLINE_VARIANT, size);
-    lv_obj_set_style_bg_color(
-        swatch, lv_color_make((uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb), 0);
-    lv_obj_set_style_border_width(swatch, 1, 0);
+    lv_obj_t *swatch = ps_ui_dot(parent, M3E_ROLE_OUTLINE, size);
     lv_obj_set_style_border_color(swatch, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
     lv_obj_set_style_border_opa(swatch, LV_OPA_COVER, 0);
+    ps_ui_color_swatch_set(swatch, rgb);
     return swatch;
 }
 
@@ -216,6 +249,7 @@ void ps_ui_input_style(lv_obj_t *textarea) {
     if (!textarea)
         return;
     lv_obj_set_height(textarea, m3e_scale_px(48));
+    ps_ui_text_font(textarea, LV_FONT_DEFAULT);
     lv_obj_set_style_bg_color(textarea, m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH), 0);
     lv_obj_set_style_bg_opa(textarea, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(textarea, m3e_color(M3E_ROLE_ON_SURFACE), 0);
@@ -235,11 +269,22 @@ void ps_ui_compact_button(lv_obj_t *button, int32_t size) {
     lv_obj_set_size(button, size, size);
 }
 
+static const lv_style_const_prop_t s_single_line_props[] = {
+    LV_STYLE_CONST_TEXT_ALIGN(LV_TEXT_ALIGN_LEFT),
+    LV_STYLE_CONST_PROPS_END,
+};
+static LV_STYLE_CONST_INIT(s_single_line_style, s_single_line_props);
+
+static void single_line_style(lv_obj_t *label) {
+    lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_ALIGN, 0);
+    lv_obj_add_style(label, &s_single_line_style, 0);
+}
+
 void ps_ui_single_line(lv_obj_t *label) {
     if (!label)
         return;
     lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+    single_line_style(label);
 }
 
 void ps_ui_fit(lv_obj_t *label) {
@@ -248,7 +293,7 @@ void ps_ui_fit(lv_obj_t *label) {
         return;
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
-    lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, 0);
+    single_line_style(label);
     /* A single line height keeps DOT ellipsis from wrapping into clipped lines. */
     font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     if (font)

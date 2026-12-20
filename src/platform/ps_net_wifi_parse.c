@@ -8,6 +8,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static bool next_token(const char **cursor, char *out, size_t cap) {
+    const char *p = *cursor;
+    size_t n = 0;
+    while (*p == ' ' || *p == '\t')
+        p++;
+    while (p[n] && p[n] != ' ' && p[n] != '\t' && n + 1 < cap)
+        n++;
+    if (n == 0 || (p[n] && p[n] != ' ' && p[n] != '\t'))
+        return false;
+    memcpy(out, p, n);
+    out[n] = '\0';
+    *cursor = p + n;
+    return true;
+}
+
 void ps_wifi_parse_status_text(const char *text, ps_wifi_state *st, bool *got_state) {
     const char *p = text;
     while (p && *p) {
@@ -62,7 +78,8 @@ void ps_wifi_parse_gateway(const char *text, const char *iface, char *out, size_
             char line[256];
             char gw[48] = {0};
             ps_wifi_copy_line(line, sizeof(line), p, len);
-            if (sscanf(line, "default via %47s", gw) == 1 && gw[0]) {
+            const char *cursor = line + 12;
+            if (next_token(&cursor, gw, sizeof(gw)) && gw[0]) {
                 char dev_match[64];
                 snprintf(dev_match, sizeof(dev_match), " dev %s", iface);
                 const char *match = strstr(line, dev_match);
@@ -110,7 +127,9 @@ void ps_wifi_parse_proc_gateway(const char *text, const char *iface, char *out, 
         char line[160];
         ps_wifi_copy_line(line, sizeof(line), p, len);
         char name[24], dest[16], gw[16], flags[16];
-        if (sscanf(line, "%23s %15s %15s %15s", name, dest, gw, flags) == 4 &&
+        const char *cursor = line;
+        if (next_token(&cursor, name, sizeof(name)) && next_token(&cursor, dest, sizeof(dest)) &&
+            next_token(&cursor, gw, sizeof(gw)) && next_token(&cursor, flags, sizeof(flags)) &&
             strcmp(dest, "00000000") == 0 && strcmp(gw, "00000000") != 0) {
             char *end = NULL;
             unsigned long fv = strtoul(flags, &end, 16);

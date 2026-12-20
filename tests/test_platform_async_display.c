@@ -108,9 +108,7 @@ void init_test_app(ps_app *app) {
     app->files.job.fd = -1;
     app->usb.job.fd = -1;
     ps_usb_mount_init(&app->usb_mount);
-    app->console_job.fd = -1;
-    app->kinematics_job.fd = -1;
-    app->calibration_job.fd = -1;
+    app->seed_job.fd = -1;
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
 }
@@ -195,6 +193,7 @@ void test_display_ambient_modes(void) {
     PS_CHECK(!ps_app_display_dark(&app));
     ps_app_display_power(&app);
     PS_CHECK(ps_overlays_ambient_aod());
+    PS_CHECK(!app.display_dark);
     PS_CHECK(app.display_brightness == 25);
 
     app.model.ambient_brightness = 1;

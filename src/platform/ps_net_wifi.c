@@ -30,7 +30,15 @@ void ps_wifi_read_proc_gateway(const char *iface, char *out, size_t cap) {
         char gateway[48];
         char name[24];
         ps_wifi_parse_proc_gateway(line, iface, gateway, sizeof(gateway));
-        if (gateway[0] && sscanf(line, "%23s", name) == 1) {
+        const char *end = line;
+        while (*end && *end != ' ' && *end != '\t' && *end != '\n')
+            end++;
+        size_t name_len = (size_t)(end - line);
+        if (name_len >= sizeof(name))
+            continue;
+        memcpy(name, line, name_len);
+        name[name_len] = '\0';
+        if (gateway[0] && name_len > 0) {
             if (strcmp(name, iface) == 0 || !iface[0]) {
                 ps_wifi_copy_str(out, cap, gateway);
                 break;

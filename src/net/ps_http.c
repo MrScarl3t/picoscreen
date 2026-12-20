@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <poll.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -142,13 +143,8 @@ static size_t find_header_end(const char *raw, size_t length) {
     return 0;
 }
 
-static ps_err_t copy_body(const char *body, size_t available, const ps_http_response *response,
-                          bool chunked, ps_http_response *output) {
+static ps_err_t copy_body(const char *body, size_t available, ps_http_response *response) {
     size_t length = available;
-    if (chunked) {
-        ps_err_t decoded = ps_http_decode_chunked(body, available, output);
-        return decoded == PS_ERR_INCOMPLETE ? PS_ERR_PROTOCOL : decoded;
-    }
     if (response->has_content_length) {
         if (available < response->content_length) {
             return PS_ERR_IO;
@@ -158,9 +154,9 @@ static ps_err_t copy_body(const char *body, size_t available, const ps_http_resp
     if (length > PS_HTTP_MAX_BODY) {
         return PS_ERR_TOO_LARGE;
     }
-    memcpy(output->body, body, length);
-    output->body[length] = '\0';
-    output->body_length = length;
+    memcpy(response->body, body, length);
+    response->body[length] = '\0';
+    response->body_length = length;
     return PS_OK;
 }
 
@@ -169,7 +165,8 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     ps_http_timeouts defaults;
     char request[PS_HTTP_MAX_REQUEST];
     size_t request_length = 0;
-    char raw[PS_HTTP_MAX_RAW];
+    char *raw;
+    ps_http_chunk_cursor chunks = {0};
     size_t raw_length = 0;
     size_t header_length = 0;
     bool header_parsed = false;
@@ -200,8 +197,12 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     if (total_deadline < 0)
         return PS_ERR_IO;
     total_deadline += (int64_t)timeouts->total_ms;
+    raw = malloc(PS_HTTP_MAX_RAW);
+    if (raw == NULL)
+        return PS_ERR_NOMEM;
     result = ps_http_connect(url, timeouts, total_deadline, &fd, &tls);
     if (result != PS_OK) {
+        free(raw);
         return result;
     }
     result = ps_http_build_request(url, path, token, request, sizeof(request), &request_length);
@@ -226,8 +227,8 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
             result = PS_ERR_IO;
             break;
         }
-        received = url->tls ? ps_tls_read(&tls, raw + raw_length, sizeof(raw) - raw_length)
-                            : recv(fd, raw + raw_length, sizeof(raw) - raw_length, 0);
+        received = url->tls ? ps_tls_read(&tls, raw + raw_length, PS_HTTP_MAX_RAW - raw_length)
+                            : recv(fd, raw + raw_length, PS_HTTP_MAX_RAW - raw_length, 0);
         if (received == 0) {
             eof = true;
         } else if (received < 0) {
@@ -260,7 +261,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
         }
         if (header_parsed && chunked) {
             ps_err_t decoded =
-                ps_http_decode_chunked(raw + header_length, raw_length - header_length, response);
+                ps_http_read_chunks(&chunks, raw + header_length, raw_length - header_length, NULL);
             if (decoded == PS_OK) {
                 complete = true;
             } else if (decoded != PS_ERR_INCOMPLETE) {
@@ -271,7 +272,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
                    raw_length - header_length >= response->content_length) {
             complete = true;
         }
-        if (!complete && raw_length == sizeof(raw)) {
+        if (!complete && raw_length == PS_HTTP_MAX_RAW) {
             result = PS_ERR_TOO_LARGE;
             break;
         }
@@ -280,9 +281,15 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
         result = PS_ERR_PROTOCOL;
     }
     if (result == PS_OK) {
-        result =
-            copy_body(raw + header_length, raw_length - header_length, response, chunked, response);
+        if (chunked) {
+            result = complete ? ps_http_decode_chunked(raw + header_length,
+                                                       raw_length - header_length, response)
+                              : PS_ERR_PROTOCOL;
+        } else {
+            result = copy_body(raw + header_length, raw_length - header_length, response);
+        }
     }
+    free(raw);
     if (url->tls) {
         ps_tls_close(&tls);
     }

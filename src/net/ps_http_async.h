@@ -14,6 +14,7 @@
 
 #include "core/ps_err.h"
 #include "net/ps_http.h"
+#include "net/ps_http_chunk.h"
 #include "net/ps_tls.h"
 #include "net/ps_url.h"
 
@@ -41,6 +42,7 @@ typedef struct ps_http_async {
     size_t header_length;
     bool header_ready;
     bool chunked;
+    ps_http_chunk_cursor chunks;
     /* Parsed response metadata stays with the job between receive steps. */
     unsigned char response_header[offsetof(ps_http_response, body)];
 } ps_http_async;

@@ -95,26 +95,16 @@ static uint32_t capability_for(const char *name) {
     return flags;
 }
 
-ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capabilities) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
-    ps_json_doc document;
-    yyjson_val *result;
+ps_err_t ps_parse_objects_result(yyjson_val *result, ps_capabilities *capabilities) {
     yyjson_val *objects;
     size_t count;
     size_t index;
-    ps_err_t error;
     if (capabilities == NULL) {
         return PS_ERR_INVALID;
     }
     memset(capabilities, 0, sizeof(*capabilities));
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK) {
-        return error;
-    }
-    result = result_object(&document);
-    objects = result == NULL ? NULL : yyjson_obj_get(result, "objects");
+    objects = !yyjson_is_obj(result) ? NULL : yyjson_obj_get(result, "objects");
     if (!yyjson_is_arr(objects)) {
-        ps_json_release(&document);
         return PS_ERR_PROTOCOL;
     }
     count = yyjson_arr_size(objects);
@@ -140,8 +130,24 @@ ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capab
             capabilities->truncated = true;
         }
     }
-    ps_json_release(&document);
     return PS_OK;
+}
+
+ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capabilities) {
+    uint8_t arena[PS_JSON_ARENA_BYTES];
+    ps_json_doc document;
+    ps_err_t error;
+    if (capabilities == NULL) {
+        return PS_ERR_INVALID;
+    }
+    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    if (error != PS_OK) {
+        memset(capabilities, 0, sizeof(*capabilities));
+        return error;
+    }
+    error = ps_parse_objects_result(result_object(&document), capabilities);
+    ps_json_release(&document);
+    return error;
 }
 
 void ps_capabilities_apply_server(ps_capabilities *capabilities, const ps_server_info *server) {

@@ -218,8 +218,6 @@ ps_command_intent ps_intent_preheat(uint8_t preset);
 ps_command_intent ps_intent_cooldown(void);
 ps_command_intent ps_intent_fan(uint8_t index, uint8_t percent);
 ps_command_intent ps_intent_light(uint8_t index, uint8_t percent);
-ps_command_intent ps_intent_light_on(uint8_t index);
-ps_command_intent ps_intent_light_off(uint8_t index);
 ps_command_intent ps_intent_print_start(const char *filename);
 ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, bool level,
                                            bool purge);

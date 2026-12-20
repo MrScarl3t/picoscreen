@@ -26,10 +26,15 @@ static void read_kib(const char *path, const char *key, char value[32]) {
     }
     while (fgets(line, sizeof(line), file) != NULL) {
         if (strncmp(line, key, key_length) == 0) {
-            char digits[21], unit[3], extra;
-            if (sscanf(line + key_length, " %20[0-9] %2s %c", digits, unit, &extra) == 2 &&
-                strcmp(unit, "kB") == 0) {
-                strcpy(value, digits);
+            const char *digits = line + key_length;
+            digits += strspn(digits, " \t");
+            size_t n = strspn(digits, "0123456789");
+            const char *unit = digits + n;
+            unit += strspn(unit, " \t");
+            if (n > 0 && n <= 20 && strncmp(unit, "kB", 2) == 0 &&
+                unit[2 + strspn(unit + 2, " \t\r\n")] == '\0') {
+                memcpy(value, digits, n);
+                value[n] = '\0';
             }
             break;
         }

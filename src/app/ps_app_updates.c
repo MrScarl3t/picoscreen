@@ -1,6 +1,6 @@
 /*
  * Purpose: Fetches Moonraker update status and power devices without blocking.
- * Ownership: Owns the async job, response buffer, and parsed result models.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the fd.
  * Related: app/ps_app_updates.h, net/ps_updates_net.h, ui/screens/ps_system_updates.c.
@@ -52,13 +52,14 @@ static bool power_differ(const ps_power_devices *a, const ps_power_devices *b) {
     return false;
 }
 
-void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options, bool allow) {
+void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options, bool allow,
+                         ps_http_response *response) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    if (updates == NULL || options == NULL) {
+    if (updates == NULL || options == NULL || response == NULL) {
         return;
     }
     ps_http_async_reset(&updates->job);
-    ps_http_response_reset(&updates->response);
+    updates->response = response;
     updates->url.host[0] = '\0';
     updates->url.port = 0;
     updates->url.tls = false;
@@ -131,14 +132,14 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
     }
     if (ps_http_async_active(&updates->job)) {
         ps_err_t error;
-        if (!ps_http_async_step(&updates->job, &updates->response)) {
+        if (!ps_http_async_step(&updates->job, updates->response)) {
             return false;
         }
         error = ps_http_async_error(&updates->job);
         if (error == PS_OK && updates->stage == 0) {
             ps_update_status parsed;
             ps_updates_init(&parsed);
-            if (ps_parse_update_status(updates->response.body, updates->response.body_length,
+            if (ps_parse_update_status(updates->response->body, updates->response->body_length,
                                        &parsed) == PS_OK) {
                 changed = updates_differ(&parsed, out_updates);
                 updates->updates = parsed;
@@ -153,7 +154,7 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
         if (error == PS_OK) {
             ps_power_devices parsed;
             ps_power_devices_init(&parsed);
-            if (ps_parse_power_devices(updates->response.body, updates->response.body_length,
+            if (ps_parse_power_devices(updates->response->body, updates->response->body_length,
                                        &parsed) == PS_OK) {
                 changed = power_differ(&parsed, out_power);
                 updates->power = parsed;

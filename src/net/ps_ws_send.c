@@ -101,6 +101,7 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
                            uint32_t timeout_ms) {
     _Static_assert(PS_WS_MAX_SEND <= UINT16_MAX, "WebSocket send length must fit 16 bits");
     uint8_t header[8];
+    _Static_assert(sizeof(header) <= PS_WS_FRAME_HEADROOM, "TX staging overlaps header");
     uint8_t mask[4];
     size_t header_length;
     size_t index;

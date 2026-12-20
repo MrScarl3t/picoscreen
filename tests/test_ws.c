@@ -61,6 +61,21 @@ static void test_discovery_and_merge(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void test_console_seed(void) {
+    static const char store[] =
+        "{\"result\":{\"responses\":[{\"message\":\"oldest\"},null,\"newer\"]}}";
+    static const char alternate[] = "{\"result\":{\"gcode_store\":[{\"message\":\"latest\"}]}}";
+    ps_session session;
+    ps_session_init(&session);
+    ps_session_seed_gcode_store(&session, store, sizeof(store) - 1);
+    ps_session_seed_gcode_store(&session, alternate, sizeof(alternate) - 1);
+    ps_session_seed_gcode_store(&session, "[", 1);
+    PS_CHECK(session.console_count == 3);
+    PS_CHECK(strcmp(session.console[0], "oldest") == 0);
+    PS_CHECK(strcmp(session.console[1], "newer") == 0);
+    PS_CHECK(strcmp(session.console[2], "latest") == 0);
+}
+
 static void test_kalico_host_sensor(void) {
     static const char *OBJECTS = "{\"result\":{\"objects\":[\"temperature_host mainboard\"]}}";
     static const char *STATUS = "{\"temperature_host mainboard\":{\"temperature\":35.71},"
@@ -276,6 +291,7 @@ int main(void) {
     test_secure_handshake_keys();
     test_send_timeout_errors();
     test_discovery_and_merge();
+    test_console_seed();
     test_kalico_host_sensor();
     test_fragmented_message();
     test_ping_keepalive();

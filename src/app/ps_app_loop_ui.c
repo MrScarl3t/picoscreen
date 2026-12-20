@@ -14,6 +14,7 @@
 #include "core/ps_time.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/screens/ps_system_pages.h"
 #include "ui/screens_ids.h"
 
 #define PS_USB_MOUNT_POLL_MS 1000
@@ -144,7 +145,10 @@ void ps_app_loop_sync_ui(ps_app *app) {
         (void)ps_app_files_reapply(&app->files, &app->model);
         (void)ps_app_usb_reapply(&app->usb, &app->model);
     }
-    ps_app_caps_persist(app, live);
+    if (live && (!app->caps_live || ui_changed))
+        app->caps_live = ps_app_caps_persist(app, true);
+    else if (!live)
+        app->caps_live = false;
     if (app->session_ready) {
         uint32_t dirty = ps_session_take_dirty(&app->session);
         if (dirty != 0)
@@ -191,27 +195,30 @@ void ps_app_loop_sync_ui(ps_app *app) {
     }
 #endif
     if (now >= app->next_diag_ms) {
-        ps_diag_inputs inputs;
-        ps_diag previous = app->model.diag;
-        memset(&inputs, 0, sizeof(inputs));
-        inputs.flush_count = app->flushes;
-        inputs.elapsed_ms = (uint64_t)(now - app->started_ms);
-        if (status != NULL) {
-            inputs.ws_reconnects = status->reconnect_count;
-            inputs.ws_rtt_ms = status->last_rtt_ms;
-            inputs.ws_messages = (uint32_t)status->sequence;
-        }
-        ps_diag_sample(&app->diag, &inputs);
-        app->model.diag = app->diag;
-        app->next_diag_ms = now + 3000;
-        if (memcmp(&previous, &app->model.diag, sizeof(previous)) != 0) {
-            const ps_ui_model *ui_model = ps_ui_model_get();
-            ui_changed = true;
-            if (ui_model != NULL && (ui_model->active_screen == PS_SCREEN_ID_system
+        const ps_ui_model *ui_model = ps_ui_model_get();
+        bool visible = ui_model != NULL && !app->display_dark &&
+                       ((ui_model->active_screen == PS_SCREEN_ID_system &&
+                         ps_system_section_current() == PS_SYS_HEALTH)
 #if !PS_OEM_LOCK_DEV
-                                     || ui_model->active_screen == PS_SCREEN_ID_dev
+                        || ui_model->active_screen == PS_SCREEN_ID_dev
 #endif
-                                     )) {
+                       );
+        app->next_diag_ms = now + 3000;
+        if (visible) {
+            ps_diag_inputs inputs;
+            ps_diag previous = app->model.diag;
+            memset(&inputs, 0, sizeof(inputs));
+            inputs.flush_count = app->flushes;
+            inputs.elapsed_ms = (uint64_t)(now - app->started_ms);
+            if (status != NULL) {
+                inputs.ws_reconnects = status->reconnect_count;
+                inputs.ws_rtt_ms = status->last_rtt_ms;
+                inputs.ws_messages = (uint32_t)status->sequence;
+            }
+            ps_diag_sample(&app->diag, &inputs);
+            app->model.diag = app->diag;
+            if (memcmp(&previous, &app->model.diag, sizeof(previous)) != 0) {
+                ui_changed = true;
                 refresh_screen = true;
             }
         }

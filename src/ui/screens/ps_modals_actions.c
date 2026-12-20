@@ -151,15 +151,17 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
 }
 
 static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
-    ps_card_parts card = ps_ui_card(body, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(card.card, LV_PCT(100));
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
-    lv_obj_t *title = ps_ui_label(card.body, event->title[0] ? event->title : "Event",
-                                  M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *row = ps_ui_col(body);
+    m3e_style_apply_bg(row, M3E_ROLE_SURFACE_LOW);
+    m3e_style_apply_shape(row, M3E_SHAPE_SM);
+    lv_obj_set_width(row, LV_PCT(100));
+    ps_ui_pad(row, m3e_space(2), m3e_space(1), 0);
+    lv_obj_t *title = ps_ui_label(row, event->title[0] ? event->title : "Event", M3E_TEXT_LABEL,
+                                  M3E_ROLE_ON_SURFACE);
     ps_ui_fit(title);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     if (event->detail[0]) {
-        lv_obj_t *detail = ps_ui_caption(card.body, event->detail, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *detail = ps_ui_caption(row, event->detail, M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(detail, LV_PCT(100));
         lv_label_set_long_mode(detail, LV_LABEL_LONG_WRAP);
         ps_ui_text_font(detail, &lv_font_montserrat_10);
@@ -169,7 +171,7 @@ static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
     format_event_age(event->at_ms, age, sizeof(age));
     snprintf(meta, sizeof(meta), "%s • %s", age, event->acknowledged ? "Acknowledged" : "New");
     lv_obj_t *label = ps_ui_caption(
-        card.body, meta, event->acknowledged ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_PRIMARY);
+        row, meta, event->acknowledged ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_PRIMARY);
     ps_ui_text_font(label, &lv_font_montserrat_10);
 }
 

@@ -7,6 +7,8 @@
  */
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "ui/screens/ps_home_tiles_int.h"
 
@@ -29,10 +31,14 @@ static const char *const s_glyphs[PS_TILE_COUNT] = {
 };
 
 static uint32_t parse_rgb(const char *text) {
-    unsigned value = 0;
-    if (text == NULL)
+    if (!text)
         return 0;
-    return sscanf(text[0] == '#' ? text + 1 : text, "%6x", &value) == 1 ? (uint32_t)value : 0;
+    if (*text == '#')
+        text++;
+    size_t digits = strspn(text, "0123456789abcdefABCDEF");
+    if (digits == 0 || digits > 6 || text[digits])
+        return 0;
+    return (uint32_t)strtol(text, NULL, 16);
 }
 
 static void bind_clickable_tree(lv_obj_t *tile) {

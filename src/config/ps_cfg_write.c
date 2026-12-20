@@ -57,7 +57,8 @@ static ps_err_t append_setting(char *buffer, size_t capacity, size_t *used,
         return append(buffer, capacity, used, "%s: #%06lX\n", meta->key,
                       (unsigned long)value->value.color);
     }
-    return append(buffer, capacity, used, "%s: %s\n", meta->key, value->value.string);
+    return append(buffer, capacity, used, "%s: %s\n", meta->key,
+                  ps_setting_get_string(settings, meta->id));
 }
 
 ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity,

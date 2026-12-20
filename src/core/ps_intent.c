@@ -74,14 +74,6 @@ ps_command_intent ps_intent_light(uint8_t index, uint8_t percent) {
     return intent;
 }
 
-ps_command_intent ps_intent_light_on(uint8_t index) {
-    return ps_intent_light(index, 100u);
-}
-
-ps_command_intent ps_intent_light_off(uint8_t index) {
-    return ps_intent_light(index, 0u);
-}
-
 static bool copy_bounded(char *out, size_t capacity, const char *text) {
     if (text == NULL) {
         return false;

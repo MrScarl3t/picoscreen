@@ -34,4 +34,7 @@ bool ps_overlays_locked(void);
 void ps_overlays_raise_fault(const char *reason);
 bool ps_overlays_fault_active(void);
 
+/* Pauses non-essential overlay animation while the display is dark. */
+void ps_overlays_set_display_dark(bool dark);
+
 #endif /* PS_OVERLAYS_H */

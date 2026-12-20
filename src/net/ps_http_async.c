@@ -28,11 +28,12 @@ static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, bool
     size_t available = job->raw_length - job->header_length;
     size_t length;
     if (job->chunked) {
-        {
-            ps_err_t decoded = ps_http_decode_chunked(body, available, response);
-            if (decoded != PS_OK)
-                return eof && decoded == PS_ERR_INCOMPLETE ? PS_ERR_IO : decoded;
-        }
+        ps_err_t result = ps_http_read_chunks(&job->chunks, body, available, NULL);
+        if (result != PS_OK)
+            return eof && result == PS_ERR_INCOMPLETE ? PS_ERR_IO : result;
+        result = ps_http_decode_chunked(body, available, response);
+        if (result != PS_OK)
+            return result;
     } else {
         /* EOF delimits responses without either framing header. */
         if (!response->has_content_length && !eof)

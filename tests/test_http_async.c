@@ -118,6 +118,36 @@ static void test_begin_step_ok(void) {
     ps_mock_stop(&server);
 }
 
+static void test_chunked_shared_response(void) {
+    static const char first[] =
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: text/plain\r\n\r\n"
+        "3\r\none\r\n3;ext=val";
+    static const char last[] = "ue\r\ntwo\r\n0\r\nX-Trailer: yes\r\n\r\n";
+    int pair[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair) != 0) {
+        PS_CHECK(false);
+        return;
+    }
+    ps_http_async job = {
+        .fd = pair[0],
+        .state = PS_HTTP_ASYNC_RECEIVING,
+        .deadline_ms = ps_now_ms() + 1000,
+    };
+    ps_http_response response;
+    PS_CHECK(write(pair[1], first, sizeof(first) - 1) == (ssize_t)(sizeof(first) - 1));
+    PS_CHECK(!ps_http_async_step(&job, &response));
+    memset(&response, 0x5a, sizeof(response));
+    PS_CHECK(write(pair[1], last, sizeof(last) - 1) == (ssize_t)(sizeof(last) - 1));
+    PS_CHECK(ps_http_async_step(&job, &response));
+    PS_CHECK(ps_http_async_error(&job) == PS_OK);
+    PS_CHECK(response.status == 200);
+    PS_CHECK(strcmp(response.content_type, "text/plain") == 0);
+    PS_CHECK(response.body_length == 6);
+    PS_CHECK(strcmp(response.body, "onetwo") == 0);
+    ps_http_async_abort(&job);
+    close(pair[1]);
+}
+
 static void test_reset_and_reuse(void) {
     static const char *RESPONSE_ONE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
     static const char *RESPONSE_TWO = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
@@ -299,6 +329,7 @@ int main(void) {
     test_tls_unavailable();
     test_begin_step_ok();
     test_reset_and_reuse();
+    test_chunked_shared_response();
     test_chunked_incremental();
     test_eof_framing();
     test_shared_response();

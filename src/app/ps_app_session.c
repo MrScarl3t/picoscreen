@@ -76,9 +76,7 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
         ps_session_shutdown(&app->session);
         app->session_ready = false;
     }
-    ps_http_async_abort(&app->console_job);
-    ps_http_async_abort(&app->kinematics_job);
-    ps_http_async_abort(&app->calibration_job);
+    ps_http_async_abort(&app->seed_job);
     ps_app_files_close(&app->files);
     ps_app_usb_close(&app->usb);
 #if PS_TIER_ID >= 3
@@ -105,6 +103,7 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_updates_init(&app->model.updates);
     ps_power_devices_init(&app->model.power);
 #endif
+    app->caps_live = false;
     app->console_seeded = false;
     app->console_retry_ms = 0;
     app->kinematics_seeded = false;
@@ -122,11 +121,14 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_ui_temp_history_reset();
     memcpy(app->options.url, selected_url, strlen(selected_url) + 1);
     result = valid_url ? session_start(app, selected_url) : PS_ERR_INVALID;
-    ps_app_files_init(&app->files, &app->options, result == PS_OK && !app->bench);
-    ps_app_usb_init(&app->usb, &app->options, result == PS_OK && !app->bench);
+    ps_app_files_init(&app->files, &app->options, result == PS_OK && !app->bench,
+                      &app->startup_resp);
+    ps_app_usb_init(&app->usb, &app->options, result == PS_OK && !app->bench, &app->startup_resp);
 #if PS_TIER_ID >= 3
-    ps_app_spools_init(&app->spools, &app->options, result == PS_OK && !app->bench);
-    ps_app_updates_init(&app->updates, &app->options, result == PS_OK && !app->bench);
+    ps_app_spools_init(&app->spools, &app->options, result == PS_OK && !app->bench,
+                       &app->startup_resp);
+    ps_app_updates_init(&app->updates, &app->options, result == PS_OK && !app->bench,
+                        &app->startup_resp);
     ps_app_updates_copy_check_model(&app->updates, &app->model);
     ps_app_install_copy_model(app);
 #endif

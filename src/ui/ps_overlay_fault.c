@@ -33,7 +33,7 @@ static char s_suppressed[FAULT_REASON_MAX];
 
 static void stop_timer(void) {
     if (s_timer) {
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
         s_timer = NULL;
     }
 }
@@ -66,9 +66,9 @@ static void start_attention(void) {
         return;
     lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
     if (s_attention == 2)
-        s_timer = lv_timer_create(attention_tick, FAULT_PULSE_MS, NULL);
+        s_timer = ps_ui_timer_create(attention_tick, FAULT_PULSE_MS, NULL);
     else if (s_attention == 3)
-        s_timer = lv_timer_create(attention_tick, FAULT_GLOW_MS, NULL);
+        s_timer = ps_ui_timer_create(attention_tick, FAULT_GLOW_MS, NULL);
 }
 
 static int32_t clamp_attention(int32_t value) {

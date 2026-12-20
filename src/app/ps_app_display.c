@@ -242,12 +242,12 @@ bool ps_app_display_dark(ps_app *app) {
         return false;
     }
     sleeping = app->power.state == PS_POWER_OFF;
-    if (sleeping != app->display_dark) {
-        app->display_dark = sleeping;
-        ps_ui_set_display_dark(sleeping);
-    }
     fault = ps_overlays_fault_active();
     timers_disabled = sleeping && app->model.ambient_mode != 2 && !fault;
+    if (timers_disabled != app->display_dark) {
+        app->display_dark = timers_disabled;
+        ps_ui_set_display_dark(timers_disabled);
+    }
     return timers_disabled;
 }
 

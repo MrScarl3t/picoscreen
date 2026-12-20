@@ -1,7 +1,7 @@
 /*
  * Purpose: Declares the bounded tier-gated RGB565A8 thumbnail LRU cache.
  * Ownership: Caller owns cache storage; views point into cache-owned slots.
- * Threading: Single-owner; init/get/put/retain/release must not race.
+ * Threading: Single UI owner across caches; decodes share lazy process-lifetime scratch.
  * Lifetime: Views stay valid until evicted or cleared; retain pins a slot
  *            against eviction and clear resets all pins to zero.
  * Related: core/ps_png_decode.h, core/ps_files.h, ui/ps_ui_util.c.
@@ -62,8 +62,8 @@ typedef struct ps_thumb_slot {
 #endif
 
 /*
- * Decode scratch is allocated transiently per PNG decode and released
- * immediately, so it is not resident in the cache struct.
+ * Decode scratch is shared across caches and allocated on first use.
+ * A pinned replacement or a fully pinned cache returns PS_ERR_BUSY.
  */
 typedef struct ps_thumb_cache {
     uint64_t clock;

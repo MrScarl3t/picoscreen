@@ -45,7 +45,6 @@ typedef union ps_setting_storage {
     bool boolean;
     int32_t integer;
     uint32_t color;
-    char string[PS_SETTING_STRING_MAX];
 } ps_setting_storage;
 
 typedef struct ps_setting_value {
@@ -53,8 +52,14 @@ typedef struct ps_setting_value {
     ps_setting_storage value;
 } ps_setting_value;
 
+/* Count string slots from the same registry that defines the setting IDs. */
+#define X(id, key, type, def, min, max, section, alias) +(type == PS_SETTING_STRING)
+enum { PS_SETTING_STRING_COUNT = 0 PS_SETTINGS(X) };
+#undef X
+
 typedef struct ps_settings {
     ps_setting_value values[PS_SET_COUNT];
+    char strings[PS_SETTING_STRING_COUNT][PS_SETTING_STRING_MAX];
     uint32_t modules;
 } ps_settings;
 

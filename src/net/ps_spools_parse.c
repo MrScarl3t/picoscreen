@@ -1,7 +1,7 @@
 /*
  * Purpose: Implements bounded parsers for Spoolman status, spool-list, and active-id JSON.
  * Ownership: Caller owns destination models; no heap or JSON retained after return.
- * Threading: Pure single-call functions with stack arenas; one owner thread at a time.
+ * Threading: Pure single-call functions with temporary arenas; one owner thread at a time.
  * Lifetime: Copies strings/numbers into fixed ps_spools storage before release.
  * Related: net/ps_spools_net.h, net/ps_json.h, core/ps_spools.h.
  */
@@ -181,7 +181,6 @@ static void parse_spool_array(yyjson_val *items, ps_spools *spools) {
         spools->truncated = true;
 }
 ps_err_t ps_parse_spoolman_status(char *json, size_t length, ps_spools *spools) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     yyjson_val *items;
@@ -190,9 +189,10 @@ ps_err_t ps_parse_spoolman_status(char *json, size_t length, ps_spools *spools) 
     if (spools == NULL)
         return PS_ERR_INVALID;
     ps_spools_init(spools);
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK)
+    error = ps_json_parse_temporary(json, length, &document);
+    if (error != PS_OK) {
         return error;
+    }
     result = result_value(&document);
     if (!yyjson_is_obj(result)) {
         ps_json_release(&document);
@@ -221,7 +221,6 @@ ps_err_t ps_parse_spoolman_status(char *json, size_t length, ps_spools *spools) 
     return spools->enabled ? PS_OK : PS_ERR_UNSUPPORTED;
 }
 ps_err_t ps_parse_spoolman_spools(char *json, size_t length, ps_spools *spools) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *container = NULL;
     yyjson_val *items = NULL;
@@ -231,9 +230,10 @@ ps_err_t ps_parse_spoolman_spools(char *json, size_t length, ps_spools *spools) 
     if (spools == NULL)
         return PS_ERR_INVALID;
     ps_spools_init(spools);
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK)
+    error = ps_json_parse_temporary(json, length, &document);
+    if (error != PS_OK) {
         return error;
+    }
     if (yyjson_is_arr(document.root)) {
         items = document.root;
     } else {
@@ -268,16 +268,16 @@ ps_err_t ps_parse_spoolman_spools(char *json, size_t length, ps_spools *spools) 
     return PS_OK;
 }
 ps_err_t ps_parse_spoolman_spool_id(char *json, size_t length, ps_spools *spools) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     uint32_t id;
     ps_err_t error;
     if (spools == NULL)
         return PS_ERR_INVALID;
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK)
+    error = ps_json_parse_temporary(json, length, &document);
+    if (error != PS_OK) {
         return error;
+    }
     result = result_value(&document);
     if (!yyjson_is_obj(result)) {
         ps_json_release(&document);

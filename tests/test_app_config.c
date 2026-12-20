@@ -94,7 +94,15 @@ static void test_caps(void) {
         ps_capabilities_apply_server(&app->session.capabilities, &app->session.server);
         PS_CHECK(((app->session.capabilities.flags & PS_CAP_HISTORY) != 0) == (i == 0));
         PS_CHECK(((app->session.capabilities.flags & PS_CAP_JOB_QUEUE) != 0) == (i == 1));
-        ps_app_caps_persist(app, true);
+        if (i == 0) {
+            PS_CHECK(unlink(store_path) == 0);
+            PS_CHECK(mkdir(store_path, 0700) == 0);
+            PS_CHECK(!ps_app_caps_persist(app, true));
+            PS_CHECK(ps_printers_caps(0, &caps));
+            PS_CHECK(caps.history && caps.job_queue);
+            PS_CHECK(rmdir(store_path) == 0);
+        }
+        PS_CHECK(ps_app_caps_persist(app, true));
         PS_CHECK(ps_printers_init(config_path, url, "Test") == PS_OK);
         check_cached_capabilities(app, i == 0, i == 1);
     }

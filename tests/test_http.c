@@ -87,7 +87,7 @@ static void test_success(void) {
 
 static void test_chunked_and_fragmentation(void) {
     const char *response = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
-                           "4\r\n{\"ok\r\n7\r\n\":true}\r\n0\r\n\r\n";
+                           "4;source=test\r\n{\"ok\r\n7\r\n\":true}\r\n0\r\nX-Trace: done\r\n\r\n";
     ps_mock_server server;
     ps_url url;
     ps_http_response received;

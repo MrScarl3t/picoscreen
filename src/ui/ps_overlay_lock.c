@@ -29,6 +29,7 @@ static lv_obj_t *s_button;
 static lv_timer_t *s_timer;
 static bool s_locked;
 static bool s_pressed;
+static bool s_dark;
 static uint32_t s_press_start;
 static int32_t s_hold_ms = LOCK_HOLD_DEFAULT_MS;
 
@@ -36,7 +37,7 @@ void ps_overlay_fault_front(void);
 
 static void stop_timer(void) {
     if (s_timer) {
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
         s_timer = NULL;
     }
 }
@@ -102,14 +103,14 @@ static void lock_timer_cb(lv_timer_t *timer) {
 
 static void press_cb(lv_event_t *e) {
     (void)e;
-    if (!s_locked || !s_root)
+    if (s_dark || !s_locked || !s_root)
         return;
     s_pressed = true;
     s_press_start = lv_tick_get();
     if (s_arc)
         lv_arc_set_value(s_arc, 0);
     if (!s_timer)
-        s_timer = lv_timer_create(lock_timer_cb, LOCK_TIMER_MS, NULL);
+        s_timer = ps_ui_timer_create(lock_timer_cb, LOCK_TIMER_MS, NULL);
 }
 
 static void cancel_cb(lv_event_t *e) {
@@ -120,6 +121,12 @@ static void cancel_cb(lv_event_t *e) {
     stop_timer();
     if (s_arc)
         lv_arc_set_value(s_arc, 0);
+}
+
+void ps_overlay_lock_set_display_dark(bool dark) {
+    s_dark = dark;
+    if (dark)
+        cancel_cb(NULL);
 }
 
 static int32_t sanise_hold(int32_t value) {

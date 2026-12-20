@@ -2,7 +2,7 @@
  * Purpose: Implements tier-gated mbedTLS transport for non-blocking HTTP sockets.
  * Ownership: Owns per-connection TLS session state; never owns the socket fd.
  * Threading: Single-threaded poll loop; all handshake/I/O is caller-driven.
- * Lifetime: One bounded allocation per connection, freed in close or error paths.
+ * Lifetime: Sessions are connection-owned; the default system CA chain is process-owned.
  * Related: net/ps_tls.h, net/ps_http_connect.c, net/ps_http_async.c.
  */
 #include "net/ps_tls_internal.h"
@@ -46,20 +46,29 @@ static int bio_recv(void *context, unsigned char *data, size_t length) {
     return MBEDTLS_ERR_NET_RECV_FAILED;
 }
 
-static ps_err_t load_ca(mbedtls_x509_crt *ca) {
+static mbedtls_x509_crt s_system_ca;
+static bool s_system_ca_ready;
+
+static void free_system_ca(void) {
+    mbedtls_x509_crt_free(&s_system_ca);
+}
+
+static mbedtls_x509_crt *load_system_ca(void) {
     static const char *const bundles[] = {"/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem",
                                           "/usr/local/etc/ssl/cert.pem",
                                           "/etc/pki/tls/certs/ca-bundle.crt"};
-    const char *override = getenv("PICOSCREEN_TLS_CA");
-    if (override != NULL && override[0] != '\0') {
-        return mbedtls_x509_crt_parse_file(ca, override) == 0 ? PS_OK : PS_ERR_AUTH;
-    }
+    if (s_system_ca_ready)
+        return &s_system_ca;
     for (size_t index = 0; index < sizeof(bundles) / sizeof(bundles[0]); index++) {
-        if (mbedtls_x509_crt_parse_file(ca, bundles[index]) == 0) {
-            return PS_OK;
+        mbedtls_x509_crt_init(&s_system_ca);
+        if (mbedtls_x509_crt_parse_file(&s_system_ca, bundles[index]) == 0 &&
+            atexit(free_system_ca) == 0) {
+            s_system_ca_ready = true;
+            return &s_system_ca;
         }
+        mbedtls_x509_crt_free(&s_system_ca);
     }
-    return PS_ERR_AUTH;
+    return NULL;
 }
 
 static ps_err_t map_handshake_error(int error) {
@@ -89,6 +98,7 @@ static void session_free(ps_tls_session *session) {
 static ps_err_t start_session(ps_tls_conn *conn, int fd, const char *host) {
     static const unsigned char pers[] = "picoscreen-tls";
     ps_tls_session *session = calloc(1, sizeof(*session));
+    mbedtls_x509_crt *ca;
     int result;
     if (session == NULL) {
         return PS_ERR_NOMEM;
@@ -99,10 +109,15 @@ static ps_err_t start_session(ps_tls_conn *conn, int fd, const char *host) {
     mbedtls_x509_crt_init(&session->ca);
     mbedtls_ctr_drbg_init(&session->ctr_drbg);
     mbedtls_entropy_init(&session->entropy);
-    result = load_ca(&session->ca);
-    if (result != PS_OK) {
+    const char *override = getenv("PICOSCREEN_TLS_CA");
+    if (override != NULL && override[0] != '\0') {
+        ca = mbedtls_x509_crt_parse_file(&session->ca, override) == 0 ? &session->ca : NULL;
+    } else {
+        ca = load_system_ca();
+    }
+    if (ca == NULL) {
         session_free(session);
-        return result;
+        return PS_ERR_AUTH;
     }
     result = mbedtls_ctr_drbg_seed(&session->ctr_drbg, mbedtls_entropy_func, &session->entropy,
                                    pers, sizeof(pers) - 1);
@@ -117,7 +132,7 @@ static ps_err_t start_session(ps_tls_conn *conn, int fd, const char *host) {
         return PS_ERR_IO;
     }
     mbedtls_ssl_conf_authmode(&session->conf, MBEDTLS_SSL_VERIFY_REQUIRED);
-    mbedtls_ssl_conf_ca_chain(&session->conf, &session->ca, NULL);
+    mbedtls_ssl_conf_ca_chain(&session->conf, ca, NULL);
     mbedtls_ssl_conf_rng(&session->conf, mbedtls_ctr_drbg_random, &session->ctr_drbg);
     mbedtls_ssl_conf_read_timeout(&session->conf, 0);
     result = mbedtls_ssl_setup(&session->ssl, &session->conf);

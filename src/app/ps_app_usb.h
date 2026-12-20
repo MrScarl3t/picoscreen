@@ -1,6 +1,6 @@
 /*
  * Purpose: Fetches the USB-root G-code list asynchronously for the UI model.
- * Ownership: Owns one async HTTP job, its response, parsed list, and URL/token copy.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; all calls happen on the runtime poll loop thread.
  * Lifetime: Fixed-size fields; close() aborts any in-flight socket.
  * Related: app/ps_app_usb.c, net/ps_http_async.h, platform/ps_usb_mount.h.
@@ -20,17 +20,19 @@
 
 typedef struct ps_app_usb {
     ps_http_async job;
-    ps_http_response response;
+    ps_http_response *response;
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
-    ps_file_list list;
+    ps_ui_file files[PS_UI_USB_FILES_MAX];
+    uint8_t file_count;
     int64_t next_list_ms;
     bool have_list;
     bool enabled;
 } ps_app_usb;
 
 /* Parses the Moonraker URL; `allow` false disables fetching (bench). */
-void ps_app_usb_init(ps_app_usb *usb, const ps_app_options *options, bool allow);
+void ps_app_usb_init(ps_app_usb *usb, const ps_app_options *options, bool allow,
+                     ps_http_response *response);
 /* Non-blocking fd to poll, or -1 when idle. */
 int ps_app_usb_fd(const ps_app_usb *usb);
 short ps_app_usb_events(const ps_app_usb *usb);

@@ -164,92 +164,82 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
     return have_status ? PS_OK : PS_ERR_PROTOCOL;
 }
 
-ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response) {
-    size_t offset = 0;
-    size_t output = 0;
-    bool terminated = false;
-    if (length == 0) {
-        return PS_ERR_INCOMPLETE;
-    }
-    while (offset < length) {
-        size_t chunk = 0;
-        int digits = 0;
-        while (offset < length && body[offset] != '\r') {
-            char character = body[offset++];
-            if (character == ';') {
-                while (offset < length && body[offset] != '\r') {
-                    offset++;
-                }
-                break;
-            }
-            if (character >= '0' && character <= '9') {
-                chunk = chunk * 16u + (size_t)(character - '0');
-            } else if (character >= 'a' && character <= 'f') {
-                chunk = chunk * 16u + (size_t)(character - 'a' + 10);
-            } else if (character >= 'A' && character <= 'F') {
-                chunk = chunk * 16u + (size_t)(character - 'A' + 10);
-            } else {
+static int hex_digit(char character) {
+    if (character >= '0' && character <= '9')
+        return character - '0';
+    if (character >= 'a' && character <= 'f')
+        return character - 'a' + 10;
+    if (character >= 'A' && character <= 'F')
+        return character - 'A' + 10;
+    return -1;
+}
+
+ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
+                             ps_http_response *response) {
+    while (cursor->phase != PS_HTTP_CHUNK_DONE && cursor->cursor < length) {
+        size_t offset = cursor->cursor;
+        if (cursor->phase == PS_HTTP_CHUNK_DATA) {
+            if (length - offset < cursor->chunk_size + 2u)
+                return PS_ERR_INCOMPLETE;
+            size_t end = offset + cursor->chunk_size;
+            if (body[end] != '\r' || body[end + 1] != '\n')
                 return PS_ERR_PROTOCOL;
-            }
-            digits++;
-            if (chunk > PS_HTTP_MAX_BODY) {
-                return PS_ERR_TOO_LARGE;
-            }
+            if (response != NULL)
+                memcpy(response->body + cursor->output_length, body + offset, cursor->chunk_size);
+            cursor->output_length += cursor->chunk_size;
+            cursor->cursor = end + 2u;
+            cursor->chunk_size = 0;
+            cursor->has_digit = false;
+            cursor->phase = PS_HTTP_CHUNK_SIZE;
+            continue;
         }
-        if (offset >= length) {
-            return PS_ERR_INCOMPLETE;
-        }
-        if (length - offset < 2) {
-            return PS_ERR_INCOMPLETE;
-        }
-        if (digits == 0 || body[offset] != '\r' || body[offset + 1] != '\n') {
-            return PS_ERR_PROTOCOL;
-        }
-        offset += 2;
-        if (chunk == 0) {
-            for (;;) {
-                if (offset >= length) {
-                    return PS_ERR_INCOMPLETE;
-                }
-                if (length - offset >= 2 && body[offset] == '\r' && body[offset + 1] == '\n') {
-                    offset += 2;
-                    terminated = true;
-                    break;
-                }
-                while (offset < length && body[offset] != '\r') {
-                    offset++;
-                }
-                if (offset >= length || length - offset < 2) {
-                    return PS_ERR_INCOMPLETE;
-                }
-                if (body[offset] != '\r' || body[offset + 1] != '\n') {
+        char character = body[offset];
+        if (character == '\r') {
+            if (length - offset < 2)
+                return PS_ERR_INCOMPLETE;
+            if (body[offset + 1] != '\n')
+                return PS_ERR_PROTOCOL;
+            cursor->cursor += 2;
+            if (cursor->phase == PS_HTTP_CHUNK_TRAILER) {
+                if (!cursor->has_trailer_text)
+                    cursor->phase = PS_HTTP_CHUNK_DONE;
+                cursor->has_trailer_text = false;
+            } else {
+                if (!cursor->has_digit)
                     return PS_ERR_PROTOCOL;
-                }
-                offset += 2;
+                if (cursor->chunk_size > PS_HTTP_MAX_BODY - cursor->output_length)
+                    return PS_ERR_TOO_LARGE;
+                cursor->phase = cursor->chunk_size ? PS_HTTP_CHUNK_DATA : PS_HTTP_CHUNK_TRAILER;
             }
-            break;
+        } else {
+            cursor->cursor++;
+            if (cursor->phase == PS_HTTP_CHUNK_TRAILER) {
+                cursor->has_trailer_text = true;
+            } else if (cursor->phase == PS_HTTP_CHUNK_SIZE) {
+                if (character == ';') {
+                    cursor->phase = PS_HTTP_CHUNK_EXTENSION;
+                } else {
+                    int digit = hex_digit(character);
+                    if (digit < 0)
+                        return PS_ERR_PROTOCOL;
+                    cursor->chunk_size = cursor->chunk_size * 16u + (size_t)digit;
+                    if (cursor->chunk_size > PS_HTTP_MAX_BODY)
+                        return PS_ERR_TOO_LARGE;
+                    cursor->has_digit = true;
+                }
+            }
         }
-        if (chunk > length - offset) {
-            return PS_ERR_INCOMPLETE;
-        }
-        if (chunk > PS_HTTP_MAX_BODY - output) {
-            return PS_ERR_TOO_LARGE;
-        }
-        if (length - offset - chunk < 2) {
-            return PS_ERR_INCOMPLETE;
-        }
-        memcpy(response->body + output, body + offset, chunk);
-        output += chunk;
-        offset += chunk;
-        if (body[offset] != '\r' || body[offset + 1] != '\n') {
-            return PS_ERR_PROTOCOL;
-        }
-        offset += 2;
     }
-    if (!terminated) {
+    if (cursor->phase != PS_HTTP_CHUNK_DONE)
         return PS_ERR_INCOMPLETE;
+    if (response != NULL) {
+        response->body[cursor->output_length] = '\0';
+        response->body_length = cursor->output_length;
     }
-    response->body[output] = '\0';
-    response->body_length = output;
     return PS_OK;
+}
+
+ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response) {
+    ps_http_chunk_cursor cursor = {0};
+    return ps_http_read_chunks(&cursor, body, length, response);
 }

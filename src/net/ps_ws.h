@@ -21,6 +21,8 @@
 
 #define PS_WS_MAX_MESSAGE (64u * 1024u)
 #define PS_WS_MAX_HEADER 8192u
+#define PS_WS_FRAME_HEADROOM 14u
+#define PS_WS_MESSAGE_PADDING 8u
 #define PS_WS_MAX_CONTROL 125u
 #define PS_WS_MAX_SEND (16u * 1024u)
 #define PS_WS_ACCEPT_MAX 32u
@@ -65,15 +67,18 @@ typedef struct ps_ws {
     bool fin;
     bool fragmented;
     uint8_t fragment_opcode;
-    uint8_t message[PS_WS_MAX_MESSAGE];
+    /* Upgrade headers and open-connection messages have disjoint lifetimes. */
+    union {
+        uint8_t message[PS_WS_MAX_MESSAGE + PS_WS_MESSAGE_PADDING];
+        char header_rx[PS_WS_MAX_HEADER];
+    };
     size_t message_len;
     uint8_t control[PS_WS_MAX_CONTROL];
     size_t control_len;
-    uint8_t tx[PS_WS_MAX_SEND + 14];
+    uint8_t tx[PS_WS_MAX_SEND + PS_WS_FRAME_HEADROOM];
     size_t tx_len;
     size_t tx_pos;
     char key[32];
-    char header_rx[PS_WS_MAX_HEADER];
     size_t header_rx_len;
     char request[1024];
     size_t request_len;

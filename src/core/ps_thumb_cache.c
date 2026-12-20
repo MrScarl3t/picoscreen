@@ -1,26 +1,28 @@
 /*
  * Purpose: Implements the tier-gated RGB565A8 thumbnail cache with LRU eviction.
- * Ownership: Slots live in caller storage; decode scratch is transient mmap.
- * Threading: Single-owner; no heap or global mutable state.
+ * Ownership: Slots live in caller storage; decode scratch is reused by the owner.
+ * Threading: One UI thread serializes all decodes across caches.
  * Lifetime: Slots persist for the cache lifetime; views alias slot buffers.
  * Related: core/ps_thumb_cache.h, core/ps_png_decode.c.
  */
 #include "core/ps_thumb_cache.h"
 
+#include <stdlib.h>
 #include <string.h>
-#include <sys/mman.h>
 
 #if PS_THUMB_SLOTS > 0
-static ps_png_scratch *scratch_acquire(void) {
-    void *memory = mmap(NULL, sizeof(ps_png_scratch), PROT_READ | PROT_WRITE,
-                        MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    return memory == MAP_FAILED ? NULL : (ps_png_scratch *)memory;
-}
+/* Allocate on first use. Neither the decoder nor cache views retain pointers
+ * into this process-lifetime workspace after a synchronous decode. */
+typedef struct decode_workspace {
+    ps_png_scratch scratch;
+    uint8_t pixels[PS_THUMB_TILE_BYTES];
+} decode_workspace;
 
-static void scratch_release(ps_png_scratch *scratch) {
-    if (scratch != NULL) {
-        munmap(scratch, sizeof(*scratch));
-    }
+static decode_workspace *workspace(void) {
+    static decode_workspace *buffer;
+    if (buffer == NULL)
+        buffer = malloc(sizeof(*buffer));
+    return buffer;
 }
 #endif
 
@@ -59,17 +61,16 @@ size_t ps_thumb_cache_used_bytes(const ps_thumb_cache *cache) {
 ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,
                                   uint8_t *pixels, uint16_t width, uint16_t height) {
 #if PS_THUMB_SLOTS > 0
-    ps_png_scratch *scratch;
+    decode_workspace *work;
     ps_err_t error;
     if (cache == NULL) {
         return PS_ERR_INVALID;
     }
-    scratch = scratch_acquire();
-    if (scratch == NULL) {
+    work = workspace();
+    if (work == NULL) {
         return PS_ERR_NOMEM;
     }
-    error = ps_png_decode_rgb565a8(png, length, pixels, width, height, scratch);
-    scratch_release(scratch);
+    error = ps_png_decode_rgb565a8(png, length, pixels, width, height, &work->scratch);
     return error;
 #else
     (void)cache;
@@ -85,8 +86,7 @@ ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, siz
 ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const uint8_t *png,
                                 size_t length) {
 #if PS_THUMB_SLOTS > 0
-    uint8_t pixels[PS_THUMB_TILE_BYTES];
-    ps_png_scratch *scratch;
+    decode_workspace *work;
     size_t index;
     size_t free_target = PS_THUMB_SLOTS;
     size_t match = PS_THUMB_SLOTS;
@@ -101,15 +101,6 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
     if (key_length >= PS_THUMB_KEY_MAX) {
         return PS_ERR_INVALID;
     }
-    scratch = scratch_acquire();
-    if (scratch == NULL) {
-        return PS_ERR_NOMEM;
-    }
-    error = ps_png_decode_rgb565a8(png, length, pixels, PS_THUMB_TILE, PS_THUMB_TILE, scratch);
-    scratch_release(scratch);
-    if (error != PS_OK) {
-        return error;
-    }
     for (index = 0; index < PS_THUMB_SLOTS; index++) {
         if (cache->slots[index].used && strcmp(cache->slots[index].key, key) == 0) {
             match = index;
@@ -121,7 +112,7 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
     }
     if (match != PS_THUMB_SLOTS) {
         if (cache->slots[match].pins > 0) {
-            return PS_ERR_NOMEM;
+            return PS_ERR_BUSY;
         }
         target = match;
     } else if (free_target != PS_THUMB_SLOTS) {
@@ -138,13 +129,20 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
         }
     }
     if (target == PS_THUMB_SLOTS) {
-        return PS_ERR_NOMEM;
+        return PS_ERR_BUSY;
     }
+    work = workspace();
+    if (work == NULL)
+        return PS_ERR_NOMEM;
+    error = ps_png_decode_rgb565a8(png, length, work->pixels, PS_THUMB_TILE, PS_THUMB_TILE,
+                                   &work->scratch);
+    if (error != PS_OK)
+        return error;
     if (!cache->slots[target].used) {
         cache->slots[target].used = true;
         cache->used_slots++;
     }
-    memcpy(cache->pixels[target].bytes, pixels, PS_THUMB_TILE_BYTES);
+    memcpy(cache->pixels[target].bytes, work->pixels, PS_THUMB_TILE_BYTES);
     memcpy(cache->slots[target].key, key, key_length + 1);
     cache->slots[target].age = ++cache->clock;
     return PS_OK;

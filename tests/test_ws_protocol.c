@@ -167,7 +167,7 @@ void test_init_resets_metadata_only(void) {
     ps_session session;
     memset(&ws, 0xA5, sizeof(ws));
     ws.rx[0] = 'R';
-    ws.message[0] = 'M';
+    ws.message[PS_WS_MAX_HEADER] = 'M';
     ws.control[0] = 'C';
     ws.tx[0] = 'T';
     ws.header[0] = 'H';
@@ -189,14 +189,14 @@ void test_init_resets_metadata_only(void) {
     PS_CHECK(ws.handshake_deadline_ms == 0 && ws.stage_deadline_ms == 0);
     PS_CHECK(!ws.read_stage);
     PS_CHECK(ws.frames_in == 0 && ws.frames_out == 0 && ws.bytes_in == 0 && ws.bytes_out == 0);
-    PS_CHECK(ws.rx[0] == 'R' && ws.message[0] == 'M' && ws.control[0] == 'C');
+    PS_CHECK(ws.rx[0] == 'R' && ws.message[PS_WS_MAX_HEADER] == 'M' && ws.control[0] == 'C');
     PS_CHECK(ws.tx[0] == 'T' && ws.header[0] == 'H' && ws.header_rx[0] == 'X');
     PS_CHECK(ws.request[0] == 'Q' && ws.key[0] == 'K');
 
     memset(&session, 0xA5, sizeof(session));
     session.ws.rx[0] = 'R';
     session.arena[0] = 'A';
-    session.tx[0] = 'T';
+    session.ws.tx[0] = 'T';
     session.console[0][0] = 'C';
     session.cmd_queue[0].intent.kind = PS_INTENT_HOME;
     ps_session_init(&session);
@@ -223,6 +223,6 @@ void test_init_resets_metadata_only(void) {
     PS_CHECK(session.gate.session_gen == 0 && session.gate.accepted_gen == 0);
     PS_CHECK(session.ws.fd == -1 && session.ws.state == PS_WS_CLOSED);
     PS_CHECK(session.ws.rx[0] == 'R' && session.arena[0] == 'A');
-    PS_CHECK(session.tx[0] == 'T' && session.console[0][0] == 'C');
+    PS_CHECK(session.ws.tx[0] == 'T' && session.console[0][0] == 'C');
     PS_CHECK(session.cmd_queue[0].intent.kind == PS_INTENT_HOME);
 }

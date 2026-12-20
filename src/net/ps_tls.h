@@ -1,8 +1,8 @@
 /*
  * Purpose: Declares the compile-gated non-blocking TLS transport used by HTTP.
  * Ownership: Caller owns ps_tls_conn and the socket fd; conn owns only TLS session state.
- * Threading: Single-threaded poll loop; no background work or shared globals.
- * Lifetime: start/connect allocate one session; close frees it and never closes the fd.
+ * Threading: One poll thread owns TLS calls and the shared default CA chain.
+ * Lifetime: close frees session state; the default CA chain lives until process exit.
  * Related: net/ps_http_connect.c, net/ps_http_async.c, net/ps_tls.c.
  */
 #ifndef PS_TLS_H

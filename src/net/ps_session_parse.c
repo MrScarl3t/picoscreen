@@ -10,9 +10,10 @@
 #include <math.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
-#include "net/ps_moonraker.h"
+#include "net/ps_moonraker_parse_internal.h"
 
 static bool is_temperature_host(const char *name) {
     return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
@@ -92,15 +93,18 @@ static void append_string(builder *out, const char *text) {
 }
 
 ps_err_t ps_session_send_subscribe(ps_session *session) {
-    char params[PS_SESSION_TX_BYTES - 128];
+    const size_t capacity = PS_SESSION_TX_BYTES - 128;
     builder out;
     bool first = true;
     size_t index;
     if (session == NULL) {
         return PS_ERR_INVALID;
     }
+    char *params = malloc(capacity);
+    if (params == NULL)
+        return PS_ERR_NOMEM;
     out.buffer = params;
-    out.capacity = sizeof(params);
+    out.capacity = capacity;
     out.used = 0;
     out.ok = true;
     append_text(&out, "{\"objects\":{");
@@ -125,14 +129,14 @@ ps_err_t ps_session_send_subscribe(ps_session *session) {
         }
     }
     append_text(&out, "}}");
-    if (!out.ok || first) {
-        return PS_ERR_PROTOCOL;
-    }
-    return ps_session_send_request(session, "printer.objects.subscribe", params);
+    ps_err_t error = out.ok && !first
+                         ? ps_session_send_request(session, "printer.objects.subscribe", params)
+                         : PS_ERR_PROTOCOL;
+    free(params);
+    return error;
 }
 
-static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8_t *data,
-                              size_t length, int64_t now) {
+static ps_err_t handle_result(ps_session *session, yyjson_val *root, int64_t now) {
     yyjson_val *result;
     ps_err_t error;
     if (yyjson_obj_get(root, "error") != NULL && !yyjson_is_null(yyjson_obj_get(root, "error"))) {
@@ -140,7 +144,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
     }
     result = yyjson_obj_get(root, "result");
     if (session->pending == PS_SESSION_PENDING_SERVER) {
-        error = ps_parse_server_info((char *)data, length, &session->server);
+        error = ps_parse_server_result(result, &session->server);
         if (error != PS_OK) {
             return error;
         }
@@ -148,7 +152,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
         return ps_session_send_request(session, "printer.info", NULL);
     }
     if (session->pending == PS_SESSION_PENDING_PRINTER) {
-        error = ps_parse_printer_info((char *)data, length, &session->server, &session->printer);
+        error = ps_parse_printer_result(result, &session->server, &session->printer);
         if (error != PS_OK) {
             return error;
         }
@@ -161,7 +165,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
         return ps_session_send_request(session, "printer.objects.list", NULL);
     }
     if (session->pending == PS_SESSION_PENDING_OBJECTS) {
-        error = ps_parse_objects_list((char *)data, length, &session->capabilities);
+        error = ps_parse_objects_result(result, &session->capabilities);
         if (error != PS_OK || session->capabilities.object_count == 0) {
             return error == PS_OK ? PS_ERR_PROTOCOL : error;
         }
@@ -204,7 +208,13 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     if (session == NULL || data == NULL || length == 0 || length > PS_WS_MAX_MESSAGE) {
         return PS_ERR_PROTOCOL;
     }
-    error = ps_json_parse((char *)data, length, session->arena, sizeof(session->arena), &document);
+    _Static_assert(PS_WS_MESSAGE_PADDING >= YYJSON_PADDING_SIZE, "missing JSON padding");
+    if (data == session->ws.message)
+        error = ps_json_parse_inplace((char *)session->ws.message, length, session->arena,
+                                      sizeof(session->arena), &document);
+    else
+        error =
+            ps_json_parse((char *)data, length, session->arena, sizeof(session->arena), &document);
     if (error != PS_OK) {
         session->status.protocol_errors++;
         return PS_OK;
@@ -225,7 +235,7 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
         }
         if (session->pending != PS_SESSION_PENDING_NONE && reply_id == session->pending_id) {
             session->pending_id = 0;
-            error = handle_result(session, root, data, length, now);
+            error = handle_result(session, root, now);
         }
     } else if (yyjson_is_str(method)) {
         const char *name = yyjson_get_str(method);

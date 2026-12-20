@@ -37,14 +37,12 @@ static int attach_job(ps_http_async *job) {
 
 void init_app(ps_app *app) {
     ps_settings_defaults(&app->options.settings);
-    ps_http_async_reset(&app->console_job);
-    ps_http_async_reset(&app->kinematics_job);
-    ps_http_async_reset(&app->calibration_job);
-    ps_app_files_init(&app->files, &app->options, false);
-    ps_app_usb_init(&app->usb, &app->options, false);
+    ps_http_async_reset(&app->seed_job);
+    ps_app_files_init(&app->files, &app->options, false, &app->startup_resp);
+    ps_app_usb_init(&app->usb, &app->options, false, &app->startup_resp);
 #if PS_TIER_ID >= 3
-    ps_app_spools_init(&app->spools, &app->options, false);
-    ps_app_updates_init(&app->updates, &app->options, false);
+    ps_app_spools_init(&app->spools, &app->options, false, &app->startup_resp);
+    ps_app_updates_init(&app->updates, &app->options, false, &app->startup_resp);
 #endif
 }
 
@@ -110,14 +108,12 @@ static void test_failed_targets(void) {
     overlong[sizeof(overlong) - 1] = '\0';
     init_app(app);
     for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); ++i) {
-        int fds[5];
+        int fds[3];
         PS_CHECK(ps_app_session_switch(app, "http://127.0.0.1:12345") == PS_OK);
         PS_CHECK(ps_ui_intent_control());
-        fds[0] = attach_job(&app->console_job);
-        fds[1] = attach_job(&app->kinematics_job);
-        fds[2] = attach_job(&app->calibration_job);
-        fds[3] = attach_job(&app->files.job);
-        fds[4] = attach_job(&app->usb.job);
+        fds[0] = attach_job(&app->seed_job);
+        fds[1] = attach_job(&app->files.job);
+        fds[2] = attach_job(&app->usb.job);
         PS_CHECK(ps_app_session_switch(app, targets[i]) == PS_ERR_INVALID);
         PS_CHECK(!app->session_ready && !app->files.enabled && !app->usb.enabled);
         PS_CHECK(!ps_ui_intent_control());

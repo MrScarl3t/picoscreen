@@ -46,7 +46,7 @@ void ps_overlay_fault_front(void);
 
 static void stop_timer(void) {
     if (s_timer) {
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
         s_timer = NULL;
     }
 }
@@ -71,7 +71,7 @@ static void update_clock(void) {
     if (!localtime_r(&now, &tm_now))
         return;
     snprintf(text, sizeof(text), "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
-    lv_label_set_text(s_clock, text);
+    ps_ui_label_set_if_changed(s_clock, text);
 }
 
 static void apply_shift(void) {
@@ -107,7 +107,7 @@ static void update_content(const ps_ui_model *m) {
         status = "Paused";
     else if (m->snap.state == PS_PRINT_ERROR)
         status = "Error";
-    lv_label_set_text(s_status, status);
+    ps_ui_label_set_if_changed(s_status, status);
 
     show_print = !offline &&
                  (m->snap.state == PS_PRINT_PRINTING || m->snap.state == PS_PRINT_PAUSED) &&
@@ -121,23 +121,24 @@ static void update_content(const ps_ui_model *m) {
         if (eta == 0 && m->snap.estimated_total_s > m->snap.print_duration_s)
             eta = m->snap.estimated_total_s - m->snap.print_duration_s;
         format_eta(eta, text, sizeof(text));
-        lv_label_set_text(s_eta_value, text);
+        ps_ui_label_set_if_changed(s_eta_value, text);
         if (progress < 0.0f)
             progress = 0.0f;
         if (progress > 1.0f)
             progress = 1.0f;
         pct = (uint32_t)(progress * 100.0f + 0.5f);
-        m3e_bar_set_value(s_progress_bar, (int32_t)pct);
+        if (m3e_bar_value(s_progress_bar) != (int32_t)pct)
+            m3e_bar_set_value(s_progress_bar, (int32_t)pct);
         snprintf(text, sizeof(text), "%u%% complete", (unsigned)pct);
-        lv_label_set_text(s_progress_label, text);
+        ps_ui_label_set_if_changed(s_progress_label, text);
     }
     if (show_print && m->snap.filename[0])
-        lv_label_set_text(s_job, m->snap.filename);
+        ps_ui_label_set_if_changed(s_job, m->snap.filename);
     else
-        lv_label_set_text(s_job, "PicoScreen");
+        ps_ui_label_set_if_changed(s_job, "PicoScreen");
     snprintf(text, sizeof(text), "Tool %.0f°C • Bed %.0f°C", (double)m->snap.hotend.current_c,
              (double)m->snap.bed.current_c);
-    lv_label_set_text(s_temps, text);
+    ps_ui_label_set_if_changed(s_temps, text);
 }
 
 static void aod_deleted(lv_event_t *e) {
@@ -213,7 +214,7 @@ static void create_root(void) {
 
     s_eta_box = make_box(s_content);
     (void)make_label(s_eta_box, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 180);
-    lv_label_set_text(lv_obj_get_child(s_eta_box, 0), "Estimated time left");
+    ps_ui_label_set_if_changed(lv_obj_get_child(s_eta_box, 0), "Estimated time left");
     s_eta_value = make_label(s_eta_box, M3E_TEXT_TITLE, &lv_font_montserrat_24, 220);
 
     s_progress_box = make_box(s_content);
@@ -236,7 +237,7 @@ static void create_root(void) {
         update_content(model);
     }
     if (!s_timer)
-        s_timer = lv_timer_create(aod_tick, AOD_TIMER_MS, NULL);
+        s_timer = ps_ui_timer_create(aod_tick, AOD_TIMER_MS, NULL);
     lv_obj_move_background(s_root);
     if (ps_overlays_fault_active())
         ps_overlay_fault_front();

@@ -41,8 +41,12 @@ static inline bool emit_byte(ps_inflate *state, ps_inflate_sink sink, void *cont
     if (state->window_len < PS_INFLATE_WINDOW) {
         state->window_len++;
     }
-    state->adler_a = (state->adler_a + byte) % 65521u;
-    state->adler_b = (state->adler_b + state->adler_a) % 65521u;
+    state->adler_a += byte;
+    if (state->adler_a >= 65521u)
+        state->adler_a -= 65521u;
+    state->adler_b += state->adler_a;
+    if (state->adler_b >= 65521u)
+        state->adler_b -= 65521u;
     state->produced++;
     return true;
 }

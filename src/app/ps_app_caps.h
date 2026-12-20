@@ -17,6 +17,6 @@ void ps_app_caps_apply_model(struct ps_app *app);
 /* Seeds session capability/server/kinematics fields from the active cache before start. */
 void ps_app_caps_seed_session(struct ps_app *app);
 /* Merges live session capabilities into the active profile cache when live and changed. */
-void ps_app_caps_persist(struct ps_app *app, bool live);
+bool ps_app_caps_persist(struct ps_app *app, bool live);
 
 #endif /* PS_APP_CAPS_H */

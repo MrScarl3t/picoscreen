@@ -143,30 +143,40 @@ static bool entry_matches(const ps_file_entry *entry, const char *query) {
 }
 
 void ps_files_apply(ps_file_list *list, const char *query, ps_file_sort sort) {
-    uint16_t index;
     if (list == NULL) {
         return;
     }
-    for (index = 0; index < list->count; index++) {
-        list->order[index] = index;
-    }
-    for (index = 1; index < list->count; index++) {
-        uint16_t value = list->order[index];
-        uint16_t position = index;
-        while (position > 0 && compare_entries(&list->entries[list->order[position - 1]],
-                                               &list->entries[value], sort) > 0) {
-            list->order[position] = list->order[position - 1];
-            position--;
-        }
-        list->order[position] = value;
-    }
     list->visible_count = 0;
-    for (index = 0; index < list->count; index++) {
-        uint16_t entry = list->order[index];
-        if (entry_matches(&list->entries[entry], query)) {
-            list->visible[list->visible_count++] = entry;
-        }
+    for (uint16_t index = 0; index < list->count; index++) {
+        if (entry_matches(&list->entries[index], query))
+            list->visible[list->visible_count++] = index;
     }
+
+    /* Merge indices instead of copying entries. The left run wins ties. */
+    size_t count = list->visible_count;
+    uint16_t *src = list->visible;
+    uint16_t *dst = list->order;
+    for (size_t width = 1; width < count; width *= 2) {
+        for (size_t start = 0; start < count; start += 2 * width) {
+            size_t middle = start + width < count ? start + width : count;
+            size_t end = middle + width < count ? middle + width : count;
+            size_t left = start;
+            size_t right = middle;
+            for (size_t out = start; out < end; out++) {
+                if (right == end ||
+                    (left < middle && compare_entries(&list->entries[src[left]],
+                                                      &list->entries[src[right]], sort) <= 0))
+                    dst[out] = src[left++];
+                else
+                    dst[out] = src[right++];
+            }
+        }
+        uint16_t *swap = src;
+        src = dst;
+        dst = swap;
+    }
+    if (src != list->visible)
+        memcpy(list->visible, src, count * sizeof(*src));
 }
 
 const ps_file_entry *ps_files_at(const ps_file_list *list, uint16_t position) {

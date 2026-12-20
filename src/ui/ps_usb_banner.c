@@ -24,7 +24,7 @@ static bool s_visible;
 
 static void stop_timer(void) {
     if (s_timer) {
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
         s_timer = NULL;
     }
 }
@@ -57,7 +57,7 @@ static void banner_clicked(lv_event_t *e) {
 
 static void banner_timeout(lv_timer_t *timer) {
     if (s_timer == timer) {
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
         s_timer = NULL;
     }
     hide_banner(false);
@@ -79,7 +79,7 @@ static void create_banner(void) {
     lv_obj_add_event_cb(box, banner_clicked, LV_EVENT_CLICKED, NULL);
     s_root = box;
     if (!s_timer)
-        s_timer = lv_timer_create(banner_timeout, USB_BANNER_MS, NULL);
+        s_timer = ps_ui_timer_create(banner_timeout, USB_BANNER_MS, NULL);
 }
 
 void ps_usb_banner_attach(void) {

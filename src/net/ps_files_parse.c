@@ -1,7 +1,7 @@
 /*
  * Purpose: Parses bounded Moonraker file list and metadata JSON.
  * Ownership: Caller provides mutable JSON and destination models.
- * Threading: Pure per-call parsing with a stack arena; no shared state.
+ * Threading: Pure per-call parsing with a temporary arena; no shared state.
  * Lifetime: Destination models copy all strings; JSON is released before return.
  * Related: net/ps_files_net.c, core/ps_files.c, net/ps_json.h.
  */
@@ -76,7 +76,6 @@ static void pick_thumbnail(yyjson_val *metadata, ps_file_entry *entry) {
 }
 
 ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     size_t index;
@@ -84,7 +83,7 @@ ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
     if (list == NULL) {
         return PS_ERR_INVALID;
     }
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         return error;
     }
@@ -120,14 +119,13 @@ ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
 }
 
 ps_err_t ps_parse_file_metadata(char *json, size_t length, ps_file_entry *entry) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     ps_err_t error;
     if (entry == NULL) {
         return PS_ERR_INVALID;
     }
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         return error;
     }

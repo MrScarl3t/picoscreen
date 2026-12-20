@@ -22,6 +22,7 @@
 typedef struct spool_color_state {
     lv_obj_t *dialog;
     lv_obj_t *swatch_box;
+    lv_obj_t *swatch;
     lv_obj_t *hex_label;
     lv_obj_t *hue_label;
     lv_obj_t *sat_label;
@@ -130,8 +131,7 @@ static void update_preview(spool_color_state *st) {
     snprintf(text, sizeof(text), "#%02X%02X%02X", (unsigned)((rgb >> 16) & 255u),
              (unsigned)((rgb >> 8) & 255u), (unsigned)(rgb & 255u));
     lv_label_set_text(st->hex_label, text);
-    lv_obj_clean(st->swatch_box);
-    (void)ps_ui_color_swatch(st->swatch_box, rgb, 24);
+    ps_ui_color_swatch_set(st->swatch, rgb);
 }
 
 static void slider_changed(lv_event_t *e) {
@@ -213,6 +213,7 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     st->swatch_box = ps_ui_flat_box(preview, 36, M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_size(st->swatch_box, 44, 36);
     lv_obj_set_clickable(st->swatch_box, false);
+    st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);
     st->hex_label = ps_ui_label(preview, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(st->hex_label, &lv_font_montserrat_16);
 

@@ -2,7 +2,7 @@
  * Purpose: Fetches and parses bounded Moonraker update and power-device JSON.
  * Ownership: Caller owns fetcher/models; module retains one refresh wake flag.
  * Threading: Blocking fetchers plus a single-threaded UI/app wake flag.
- * Lifetime: Stack arena parsing; all strings copied; no heap retained.
+ * Lifetime: Temporary arena parsing; all strings copied; no heap retained.
  * Related: net/ps_updates_net.h, core/ps_updates.c, net/ps_json.h.
  */
 #include "net/ps_updates_net.h"
@@ -140,7 +140,6 @@ static bool parse_component(const char *key, yyjson_val *item, ps_update_compone
 }
 
 ps_err_t ps_parse_update_status(char *json, size_t length, ps_update_status *updates) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     yyjson_val *info;
@@ -151,7 +150,7 @@ ps_err_t ps_parse_update_status(char *json, size_t length, ps_update_status *upd
         return PS_ERR_INVALID;
     }
     ps_updates_init(updates);
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         return error;
     }
@@ -189,7 +188,6 @@ bool ps_updates_take_refresh_request(void) {
 }
 
 ps_err_t ps_parse_power_devices(char *json, size_t length, ps_power_devices *power) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     yyjson_val *devices;
@@ -199,7 +197,7 @@ ps_err_t ps_parse_power_devices(char *json, size_t length, ps_power_devices *pow
         return PS_ERR_INVALID;
     }
     ps_power_devices_init(power);
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         return error;
     }

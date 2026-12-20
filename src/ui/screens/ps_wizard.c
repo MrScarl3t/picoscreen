@@ -105,8 +105,10 @@ static void scanner_tick(lv_timer_t *timer) {
         s_stage++;
         scanner_update();
     }
-    if (s_stage >= 4 && s_timer)
-        lv_timer_pause(s_timer);
+    if (s_stage >= 4 && s_timer) {
+        ps_ui_timer_delete(s_timer);
+        s_timer = NULL;
+    }
 }
 
 static void build_scanner(lv_obj_t *bottom) {
@@ -235,7 +237,7 @@ static void wizard_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
     if (s_timer)
-        lv_timer_delete(s_timer);
+        ps_ui_timer_delete(s_timer);
     reset_state();
 }
 
@@ -271,7 +273,7 @@ bool ps_wizard_open(void) {
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(s_root, wizard_deleted, LV_EVENT_DELETE, NULL);
     build_children();
-    s_timer = lv_timer_create(scanner_tick, WIZARD_TIMER_MS, NULL);
+    s_timer = ps_ui_timer_create(scanner_tick, WIZARD_TIMER_MS, NULL);
     return true;
 }
 

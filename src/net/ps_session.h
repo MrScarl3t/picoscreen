@@ -133,7 +133,6 @@ typedef struct ps_session {
     ps_session_queue_entry cmd_queue[PS_CMD_QUEUE_MAX];
     uint8_t cmd_queue_count;
     uint8_t arena[PS_JSON_ARENA_BYTES];
-    char tx[PS_SESSION_TX_BYTES];
 } ps_session;
 
 void ps_session_init(ps_session *session);

@@ -110,7 +110,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     }
     lv_obj_set_user_data(dialog, st);
     ps_temp_open_dialog = dialog;
-    st->tick = lv_timer_create(ps_temp_chip_tick, 500, st);
+    st->tick = ps_ui_timer_create(ps_temp_chip_tick, 500, st);
     m3e_modal_set_title(dialog, ps_temp_heater_name(st->active));
 
     lv_obj_t *head = ps_ui_row(body);

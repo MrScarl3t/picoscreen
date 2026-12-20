@@ -1,7 +1,7 @@
 /*
  * Purpose: Parses bounded Moonraker job queue and print history responses.
  * Ownership: Caller provides mutable JSON and destination models.
- * Threading: Pure per-call parsing with a stack arena; no shared state.
+ * Threading: Pure per-call parsing with a temporary heap arena; no shared state.
  * Lifetime: Destination models copy strings; JSON is released before return.
  * Related: net/ps_files_parse.c, net/ps_files_parse_internal.h.
  */
@@ -9,7 +9,6 @@
 #include "net/ps_files_parse_internal.h"
 
 ps_err_t ps_parse_job_queue(char *json, size_t length, ps_job_queue *queue) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     yyjson_val *jobs;
@@ -21,7 +20,7 @@ ps_err_t ps_parse_job_queue(char *json, size_t length, ps_job_queue *queue) {
     ps_job_queue_clear(queue);
     queue->available = true;
     queue->truncated = false;
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         queue->available = false;
         return error;
@@ -59,7 +58,6 @@ ps_err_t ps_parse_job_queue(char *json, size_t length, ps_job_queue *queue) {
 }
 
 ps_err_t ps_parse_history(char *json, size_t length, ps_history *history) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
     yyjson_val *result;
     yyjson_val *jobs;
@@ -71,7 +69,7 @@ ps_err_t ps_parse_history(char *json, size_t length, ps_history *history) {
     ps_history_clear(history);
     history->available = true;
     history->truncated = false;
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    error = ps_json_parse_temporary(json, length, &document);
     if (error != PS_OK) {
         history->available = false;
         return error;

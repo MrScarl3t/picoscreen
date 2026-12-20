@@ -295,11 +295,11 @@ void ps_shell_status_banner(const char *text) {
     if (!s_status_banner)
         return;
     if (!text || !text[0]) {
-        lv_label_set_text(s_status_banner, "");
+        ps_ui_label_set_if_changed(s_status_banner, "");
         lv_obj_set_hidden(s_status_banner, true);
         return;
     }
-    lv_label_set_text(s_status_banner, text);
+    ps_ui_label_set_if_changed(s_status_banner, text);
     lv_obj_set_hidden(s_status_banner, false);
 }
 

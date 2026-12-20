@@ -56,12 +56,11 @@ bool ps_ui_subtab_pressed(int32_t screen, int32_t subtab);
  * before opening a subpage in another tab; Back pops the exact origin. */
 void ps_ui_nav_reset(void);
 void ps_ui_nav_push(int32_t from_screen, int32_t from_subtab);
-void ps_ui_nav_push_current(void);
 bool ps_ui_nav_back(void);
 int32_t ps_ui_nav_depth(void);
 void ps_ui_theme_toggle(void);
 void ps_ui_set_seed(uint32_t seed);
-/* Pauses LVGL graph sampling while the display is dark; resumes on wake. */
+/* Pauses app-owned UI timers while the display is blanked. */
 void ps_ui_set_display_dark(bool dark);
 
 /* Called after a user-driven theme/seed change so the app can keep its
@@ -169,7 +168,6 @@ bool ps_ui_request_action(ps_ui_action action, int32_t arg);
 int32_t ps_ui_screen_count(void);
 bool ps_ui_screen_eligible(int32_t index);
 const ps_ui_model *ps_ui_model_get(void);
-ps_breakpoint ps_ui_breakpoint(void);
 lv_obj_t *ps_ui_layer(void);
 const ps_ui_ctx *ps_ui_ctx_get(void);
 

@@ -43,7 +43,7 @@
  *  - LV_STDLIB_RTTHREAD: RT-Thread (rt_memcpy/rt_memset/rt_strlen/rt_strcpy)
  *  - LV_STDLIB_CUSTOM: Custom (implemented externally)
  */
-#define LV_USE_STDLIB_STRING LV_STDLIB_BUILTIN
+#define LV_USE_STDLIB_STRING LV_STDLIB_CLIB
 
 /** Sprintf functions source
  *  Possible values:
@@ -52,7 +52,7 @@
  *  - LV_STDLIB_RTTHREAD: RT-Thread (rt_vsnprintf)
  *  - LV_STDLIB_CUSTOM: Custom (implemented externally)
  */
-#define LV_USE_STDLIB_SPRINTF LV_STDLIB_BUILTIN
+#define LV_USE_STDLIB_SPRINTF LV_STDLIB_CLIB
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
@@ -233,16 +233,16 @@
 #define LV_DRAW_SW_SUPPORT_RGB565 1
 
 /** RGB565 swapped */
-#define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED 1
+#define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED 0
 
 /** RGB565A8 */
 #define LV_DRAW_SW_SUPPORT_RGB565A8 1
 
 /** RGB888 */
-#define LV_DRAW_SW_SUPPORT_RGB888 1
+#define LV_DRAW_SW_SUPPORT_RGB888 0
 
 /** XRGB8888 */
-#define LV_DRAW_SW_SUPPORT_XRGB8888 1
+#define LV_DRAW_SW_SUPPORT_XRGB8888 0
 
 /** ARGB8888 */
 #define LV_DRAW_SW_SUPPORT_ARGB8888 1
@@ -251,16 +251,16 @@
 #define LV_DRAW_SW_SUPPORT_ARGB8888_PREMULTIPLIED 1
 
 /** L8 */
-#define LV_DRAW_SW_SUPPORT_L8 1
+#define LV_DRAW_SW_SUPPORT_L8 0
 
 /** AL88 */
-#define LV_DRAW_SW_SUPPORT_AL88 1
+#define LV_DRAW_SW_SUPPORT_AL88 0
 
 /** A8 */
 #define LV_DRAW_SW_SUPPORT_A8 1
 
 /** I1 */
-#define LV_DRAW_SW_SUPPORT_I1 1
+#define LV_DRAW_SW_SUPPORT_I1 0
 
 #if LV_DRAW_SW_SUPPORT_I1
 /** Pixels brighter than this luminance become active (set) when rendering to I1. */
@@ -865,10 +865,10 @@
 #endif /*LV_USE_THEME_DEFAULT*/
 
 /** Minimal styling, a good starting point for a custom theme. */
-#define LV_USE_THEME_SIMPLE 1
+#define LV_USE_THEME_SIMPLE 0
 
 /** Styling for 1-bit displays such as e-paper and dot-matrix panels. */
-#define LV_USE_THEME_MONO 1
+#define LV_USE_THEME_MONO 0
 
 
 
@@ -1225,19 +1225,19 @@
  *  - lv_label_t       :  Text set to "Text", else empty string.
  *  - lv_arclabel_t   :  Text set to "Arced Text", else empty string.
  */
-#define LV_WIDGETS_HAS_DEFAULT_VALUE 1
+#define LV_WIDGETS_HAS_DEFAULT_VALUE 0
 
 /** 3D texture */
 #define LV_USE_3DTEXTURE 0
 
 /** Animated image */
-#define LV_USE_ANIMIMG 1
+#define LV_USE_ANIMIMG 0
 
 /** Arc */
 #define LV_USE_ARC 1
 
 /** Arc label */
-#define LV_USE_ARCLABEL 1
+#define LV_USE_ARCLABEL 0
 
 /** Bar */
 #define LV_USE_BAR 1
@@ -1255,7 +1255,7 @@
 #define LV_USE_BUTTONMATRIX 1
 
 /** Calendar */
-#define LV_USE_CALENDAR 1
+#define LV_USE_CALENDAR 0
 
 #if LV_USE_CALENDAR
 /** Week starts on Monday */
@@ -1319,10 +1319,10 @@
 #define LV_DECEMBER_STR "December"
 
 /** Header with arrow buttons */
-#define LV_USE_CALENDAR_HEADER_ARROW 1
+#define LV_USE_CALENDAR_HEADER_ARROW 0
 
 /** Header with dropdowns */
-#define LV_USE_CALENDAR_HEADER_DROPDOWN 1
+#define LV_USE_CALENDAR_HEADER_DROPDOWN 0
 
 /** Chinese calendar */
 #define LV_USE_CALENDAR_CHINESE 0
@@ -1397,7 +1397,7 @@
 #define LV_USE_IMAGE 1
 
 /** Image button */
-#define LV_USE_IMAGEBUTTON 1
+#define LV_USE_IMAGEBUTTON 0
 
 /** Chinese input method that converts Pinyin typed on a keyboard widget
  *  into Chinese characters.
@@ -1434,10 +1434,10 @@
 
 #if LV_USE_LABEL
 /** Text selection */
-#define LV_LABEL_TEXT_SELECTION 1
+#define LV_LABEL_TEXT_SELECTION 0
 
 /** Stores 12 extra bytes per label to speed up drawing of very long texts. */
-#define LV_LABEL_LONG_TXT_HINT 1
+#define LV_LABEL_LONG_TXT_HINT 0
 
 /** Gap between the end and the restart of circularly scrolled text,
  *  measured in space-character widths.
@@ -1447,7 +1447,7 @@
 #endif /*LV_USE_LABEL*/
 
 /** LED */
-#define LV_USE_LED 1
+#define LV_USE_LED 0
 
 /** Line */
 #define LV_USE_LINE 1
@@ -1465,7 +1465,7 @@
 #endif /*LV_USE_THORVG*/
 
 /** Menu */
-#define LV_USE_MENU 1
+#define LV_USE_MENU 0
 
 /** Message box
  *
@@ -1486,10 +1486,10 @@
  *
  *  Enable: LV_USE_LABEL
  */
-#define LV_USE_ROLLER 1
+#define LV_USE_ROLLER 0
 
 /** Scale */
-#define LV_USE_SCALE 1
+#define LV_USE_SCALE 0
 
 /** Slider
  *
@@ -1498,7 +1498,7 @@
 #define LV_USE_SLIDER 1
 
 /** Span */
-#define LV_USE_SPAN 1
+#define LV_USE_SPAN 0
 
 #if LV_USE_SPAN
 /** Maximum number of span descriptors */
@@ -1507,7 +1507,7 @@
 #endif /*LV_USE_SPAN*/
 
 /** Spinbox */
-#define LV_USE_SPINBOX 1
+#define LV_USE_SPINBOX 0
 
 /** Spinner */
 #define LV_USE_SPINNER 1
@@ -1528,16 +1528,16 @@
 #endif /*LV_USE_TEXTAREA*/
 
 /** Table */
-#define LV_USE_TABLE 1
+#define LV_USE_TABLE 0
 
 /** Tabview */
-#define LV_USE_TABVIEW 1
+#define LV_USE_TABVIEW 0
 
 /** Tileview */
-#define LV_USE_TILEVIEW 1
+#define LV_USE_TILEVIEW 0
 
 /** Window */
-#define LV_USE_WIN 1
+#define LV_USE_WIN 0
 
 
 
@@ -2536,7 +2536,7 @@
  *============================================================================*/
 
 /** Build examples */
-#define LV_BUILD_EXAMPLES 1
+#define LV_BUILD_EXAMPLES 0
 
 
 

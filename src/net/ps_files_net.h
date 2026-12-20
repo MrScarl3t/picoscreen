@@ -29,7 +29,6 @@ void ps_files_fetcher_init(ps_files_fetcher *fetcher);
 ps_err_t ps_files_fetcher_configure(ps_files_fetcher *fetcher, const char *url, const char *token,
                                     const ps_http_timeouts *timeouts);
 ps_err_t ps_files_fetch_list(ps_files_fetcher *fetcher, ps_file_list *list);
-ps_err_t ps_files_fetch_metadata(ps_files_fetcher *fetcher, const char *path, ps_file_entry *entry);
 ps_err_t ps_files_fetch_queue(ps_files_fetcher *fetcher, ps_job_queue *queue);
 ps_err_t ps_files_fetch_history(ps_files_fetcher *fetcher, uint32_t limit, ps_history *history);
 ps_err_t ps_files_fetch_thumbnail(ps_files_fetcher *fetcher, const char *relative_path,

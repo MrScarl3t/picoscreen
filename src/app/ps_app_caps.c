@@ -129,18 +129,18 @@ void ps_app_caps_seed_session(struct ps_app *app) {
     }
 }
 
-void ps_app_caps_persist(struct ps_app *app, bool live) {
+bool ps_app_caps_persist(struct ps_app *app, bool live) {
     ps_printer_caps_cache previous;
     ps_printer_caps_cache next;
     const ps_calibration *cal;
     size_t active;
     uint32_t flags;
     if (app == NULL || !live || !app->session_ready || ps_printers_count() == 0) {
-        return;
+        return false;
     }
     active = ps_printers_active();
     if (!ps_printers_caps(active, &previous)) {
-        return;
+        return false;
     }
     next = previous;
     if (app->session.server.firmware != PS_FIRMWARE_UNKNOWN) {
@@ -167,6 +167,7 @@ void ps_app_caps_persist(struct ps_app *app, bool live) {
         }
     }
     if (!caps_equal(&previous, &next)) {
-        (void)ps_printers_set_caps(active, &next);
+        return ps_printers_set_caps(active, &next) == PS_OK;
     }
+    return true;
 }

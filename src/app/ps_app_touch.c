@@ -96,11 +96,6 @@ static bool display_scrolling(const ps_app *app) {
     return screen != NULL && tree_scrolling(screen);
 }
 
-bool ps_app_display_active(const ps_app *app, int64_t now) {
-    return ps_app_display_active_state(app->touch_down, app->touch_count, app->last_touch_ms,
-                                       lv_anim_count_running() > 0 || display_scrolling(app), now);
-}
-
 bool ps_app_loop_timers_enabled(bool dark) {
     return !dark;
 }
@@ -142,9 +137,7 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
             }
         }
     }
-    fold_deadline(&deadline, ps_http_async_deadline(&app->console_job));
-    fold_deadline(&deadline, ps_http_async_deadline(&app->kinematics_job));
-    fold_deadline(&deadline, ps_http_async_deadline(&app->calibration_job));
+    fold_deadline(&deadline, ps_http_async_deadline(&app->seed_job));
 #if PS_TIER_ID >= 3
     fold_deadline(&deadline, ps_app_spools_deadline(&app->spools));
 #endif
@@ -158,9 +151,9 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
         bool touch_active = app->touch_down || app->touch_count > 0 ||
                             (now - app->last_touch_ms < PS_APP_TOUCH_ACTIVE_MS) ||
                             display_scrolling(app);
-        int cap = touch_active                      ? PS_APP_TOUCH_TICK_MS
-                  : ps_app_display_active(app, now) ? PS_APP_ACTIVE_TICK_MS
-                                                    : PS_APP_IDLE_TICK_MS;
+        int cap = touch_active                  ? PS_APP_TOUCH_TICK_MS
+                  : lv_anim_count_running() > 0 ? PS_APP_ACTIVE_TICK_MS
+                                                : PS_APP_IDLE_TICK_MS;
         timeout = idle_ms < (uint32_t)cap ? (int)idle_ms : cap;
     }
     if (deadline > 0) {
@@ -230,7 +223,6 @@ static void touch_enqueue(ps_app *app, const ps_touch_event *event) {
 /* Drains every queued evdev frame (bounded) instead of stopping at 32. */
 void ps_app_touch_poll(ps_app *app) {
     int loops;
-    app->last_touch_ms = ps_now_ms();
     for (loops = 0; loops < PS_APP_TOUCH_DRAIN_MAX; loops++) {
         ps_touch_event event;
         int64_t now;

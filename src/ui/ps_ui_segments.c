@@ -9,12 +9,18 @@
 
 #include "m3e/m3e_inputs.h"
 
+static const lv_style_const_prop_t s_chip_props[] = {
+    LV_STYLE_CONST_BG_OPA(LV_OPA_COVER),
+    LV_STYLE_CONST_BORDER_WIDTH(0),
+    LV_STYLE_CONST_RADIUS(LV_RADIUS_CIRCLE),
+    LV_STYLE_CONST_PROPS_END,
+};
+static LV_STYLE_CONST_INIT(s_chip_style, s_chip_props);
+
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role) {
     lv_obj_t *chip = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg_role);
-    lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, 0);
-    lv_obj_set_style_bg_color(chip, m3e_color(bg_role), 0);
-    lv_obj_set_style_border_width(chip, 0, 0);
-    lv_obj_set_style_radius(chip, m3e_shape_radius(M3E_SHAPE_FULL), 0);
+    lv_obj_add_style(chip, m3e_bg_style(bg_role), 0);
+    lv_obj_add_style(chip, &s_chip_style, 0);
     lv_obj_set_style_pad_hor(chip, m3e_space(2), 0);
     lv_obj_set_style_pad_ver(chip, m3e_space(1), 0);
     return chip;

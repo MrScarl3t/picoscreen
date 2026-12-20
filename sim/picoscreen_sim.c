@@ -33,6 +33,7 @@
 #define SIM_DEFAULT_W 800
 #define SIM_DEFAULT_H 480
 
+static bool s_dirty;
 static uint16_t *s_fb;
 static int32_t s_w = SIM_DEFAULT_W;
 static int32_t s_h = SIM_DEFAULT_H;
@@ -42,6 +43,7 @@ static ps_ui_model s_model;
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
     (void)area;
     (void)px_map;
+    s_dirty = true;
     lv_display_flush_ready(disp);
 }
 
@@ -93,8 +95,11 @@ static int run_snapshot(int argc, char **argv) {
     }
 
     lv_init();
-    if (!display_create(w, h))
+    if (!display_create(w, h)) {
+        lv_deinit();
+        free(s_fb);
         return 1;
+    }
     ps_mock_fill(&s_model, printing, true);
     s_model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     s_model.active_screen = screen;
@@ -109,6 +114,7 @@ static int run_snapshot(int argc, char **argv) {
     int rc = m3e_png_write_rgb565(argv[5], s_fb, s_w, s_h);
     if (rc != 0)
         fprintf(stderr, "failed to write %s\n", argv[5]);
+    lv_deinit();
     free(s_fb);
     s_fb = NULL;
     return rc == 0 ? 0 : 1;
@@ -172,30 +178,33 @@ static int run_interactive(const char *url, bool allow_control) {
             fprintf(stderr, "live read-only mode: %s\n", url);
         }
     }
+    int result = 1;
+    SDL_Window *window = NULL;
+    SDL_Renderer *renderer = NULL;
+    SDL_Texture *texture = NULL;
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-        return 1;
+        goto cleanup;
     }
-    SDL_Window *window = SDL_CreateWindow("PicoScreen eco - 800x480", SDL_WINDOWPOS_CENTERED,
-                                          SDL_WINDOWPOS_CENTERED, s_w, s_h, 0);
+    window = SDL_CreateWindow("PicoScreen eco - 800x480", SDL_WINDOWPOS_CENTERED,
+                              SDL_WINDOWPOS_CENTERED, s_w, s_h, 0);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
+        goto cleanup;
     }
-    SDL_Renderer *renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
-    SDL_Texture *texture =
-        SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, s_w, s_h);
+    renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
+    texture = renderer ? SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565,
+                                           SDL_TEXTUREACCESS_STREAMING, s_w, s_h)
+                       : NULL;
     if (!renderer || !texture) {
         fprintf(stderr, "SDL setup failed: %s\n", SDL_GetError());
-        SDL_DestroyWindow(window);
-        SDL_Quit();
-        return 1;
+        goto cleanup;
     }
 
     lv_init();
     if (!display_create(s_w, s_h))
-        return 1;
+        goto deinit;
+    result = 0;
     if (live) {
         memset(&s_model, 0, sizeof(s_model));
         s_model.theme = M3E_MODE_DARK;
@@ -208,11 +217,14 @@ static int run_interactive(const char *url, bool allow_control) {
     bool running = true;
     bool printing = false;
     bool full_caps = true;
+    uint32_t last_tick = SDL_GetTicks();
     while (running) {
         SDL_Event ev;
         while (SDL_PollEvent(&ev)) {
             if (ev.type == SDL_QUIT)
                 running = false;
+            if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_EXPOSED)
+                s_dirty = true;
             if (ev.type != SDL_KEYDOWN)
                 continue;
             int32_t sym = ev.key.keysym.sym;
@@ -238,40 +250,65 @@ static int run_interactive(const char *url, bool allow_control) {
                 full_caps = !full_caps;
                 reapply(printing, full_caps);
             } else if (sym == SDLK_F1) {
-                sdl_rebuild(800, 480, window, renderer, &texture);
+                if (!sdl_rebuild(800, 480, window, renderer, &texture)) {
+                    result = 1;
+                    goto deinit;
+                }
             } else if (sym == SDLK_F2) {
-                sdl_rebuild(532, 300, window, renderer, &texture);
+                if (!sdl_rebuild(532, 300, window, renderer, &texture)) {
+                    result = 1;
+                    goto deinit;
+                }
             } else if (sym == SDLK_F3) {
-                sdl_rebuild(480, 320, window, renderer, &texture);
+                if (!sdl_rebuild(480, 320, window, renderer, &texture)) {
+                    result = 1;
+                    goto deinit;
+                }
             } else if (sym == SDLK_F4) {
-                sdl_rebuild(480, 800, window, renderer, &texture);
+                if (!sdl_rebuild(480, 800, window, renderer, &texture)) {
+                    result = 1;
+                    goto deinit;
+                }
             } else if (sym == SDLK_F5) {
-                sdl_rebuild(720, 720, window, renderer, &texture);
+                if (!sdl_rebuild(720, 720, window, renderer, &texture)) {
+                    result = 1;
+                    goto deinit;
+                }
             }
         }
-        lv_tick_inc(5);
+        uint32_t now = SDL_GetTicks();
+        lv_tick_inc(now - last_tick);
+        last_tick = now;
         lv_timer_handler();
         if (live && ps_app_model_sync(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
                                       &last_stale)) {
             ps_ui_set_model(&s_model);
         }
-        SDL_UpdateTexture(texture, NULL, s_fb, s_w * 2);
-        SDL_RenderClear(renderer);
-        SDL_RenderCopy(renderer, texture, NULL, NULL);
-        SDL_RenderPresent(renderer);
+        if (s_dirty) {
+            s_dirty = false;
+            SDL_UpdateTexture(texture, NULL, s_fb, s_w * 2);
+            SDL_RenderClear(renderer);
+            SDL_RenderCopy(renderer, texture, NULL, NULL);
+            SDL_RenderPresent(renderer);
+        }
         SDL_Delay(5);
     }
 
+deinit:
     lv_deinit();
+cleanup:
     if (live) {
         ps_session_shutdown(&s_session);
     }
-    SDL_DestroyTexture(texture);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
+    if (texture)
+        SDL_DestroyTexture(texture);
+    if (renderer)
+        SDL_DestroyRenderer(renderer);
+    if (window)
+        SDL_DestroyWindow(window);
     SDL_Quit();
     free(s_fb);
-    return 0;
+    return result;
 }
 #endif
 

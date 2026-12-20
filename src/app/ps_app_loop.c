@@ -1,6 +1,6 @@
 /*
  * Purpose: Multiplexes touch, Moonraker, HTTP fetch, and timer wakeups in poll().
- * Ownership: Operates on the caller's ps_app; owns no resources.
+ * Ownership: Operates on the caller's ps_app; owns the optional mount watch.
  * Threading: Single-threaded; SIGINT/SIGTERM only set a latch and self-pipe byte.
  * Lifetime: Runs until the bench deadline, stop request, or poll failure.
  * Related: app/ps_app_internal.h, net/ps_http_async.h, ui/ps_ui.h.
@@ -8,8 +8,10 @@
 #include "app/ps_app_loop_internal.h"
 
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -23,8 +25,13 @@ static void wake_drain(ps_app *app) {
 }
 
 ps_err_t ps_app_loop(ps_app *app) {
+    ps_err_t result = PS_OK;
+    int mounts = app->bench || getenv("PICOSCREEN_USB_MOUNT") != NULL
+                     ? -1
+                     : open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
     for (;;) {
-        struct pollfd fds[12];
+        struct pollfd fds[13];
+        int32_t mount_index = -1;
         nfds_t count = 0;
         int32_t touch_index = -1;
         int32_t wake_index;
@@ -111,20 +118,19 @@ ps_err_t ps_app_loop(ps_app *app) {
             count++;
         }
 #endif
-        if (ps_http_async_active(&app->console_job) && app->console_job.fd >= 0) {
-            fds[count].fd = app->console_job.fd;
-            fds[count].events = ps_http_async_events(&app->console_job);
+        if (ps_http_async_active(&app->seed_job) && app->seed_job.fd >= 0) {
+            fds[count].fd = app->seed_job.fd;
+            fds[count].events = ps_http_async_events(&app->seed_job);
             count++;
         }
-        if (ps_http_async_active(&app->kinematics_job) && app->kinematics_job.fd >= 0) {
-            fds[count].fd = app->kinematics_job.fd;
-            fds[count].events = ps_http_async_events(&app->kinematics_job);
-            count++;
+        /* Always reserve one position for the shutdown pipe. */
+        if (count + 1 >= sizeof(fds) / sizeof(fds[0])) {
+            result = PS_ERR_TOO_LARGE;
+            break;
         }
-        if (ps_http_async_active(&app->calibration_job) && app->calibration_job.fd >= 0) {
-            fds[count].fd = app->calibration_job.fd;
-            fds[count].events = ps_http_async_events(&app->calibration_job);
-            count++;
+        if (mounts >= 0) {
+            mount_index = (int32_t)count;
+            fds[count++] = (struct pollfd){.fd = mounts, .events = POLLPRI};
         }
         fds[count].fd = app->wake_fds[0];
         fds[count].events = POLLIN;
@@ -134,12 +140,21 @@ ps_err_t ps_app_loop(ps_app *app) {
             if (errno == EINTR) {
                 continue;
             }
-            return PS_ERR_IO;
+            result = PS_ERR_IO;
+            break;
         }
         if (ready > 0) {
             if ((fds[wake_index].revents & POLLIN) != 0) {
                 wake_drain(app);
                 break;
+            }
+            if (mount_index >= 0 && fds[mount_index].revents != 0) {
+                /* Linux reports POLLPRI with POLLERR on a mount table change. */
+                if (!(fds[mount_index].revents & POLLPRI)) {
+                    close(mounts);
+                    mounts = -1;
+                }
+                app->next_usb_poll_ms = 0;
             }
             if (touch_index >= 0) {
                 short revents = fds[touch_index].revents;
@@ -150,13 +165,12 @@ ps_err_t ps_app_loop(ps_app *app) {
                     }
                 } else if ((revents & POLLIN) != 0) {
                     ps_app_touch_poll(app);
-                    if (!dark) {
-                        (void)lv_timer_handler();
-                    }
                 }
             }
         }
         ps_app_loop_sync_ui(app);
+        if (mounts >= 0)
+            app->next_usb_poll_ms = INT64_MAX;
         {
             int64_t step_now = ps_now_ms();
             bool keep_awake = !app->bench && ((ps_print_state_is_active(app->model.snap.state) &&
@@ -180,5 +194,7 @@ ps_err_t ps_app_loop(ps_app *app) {
         }
         ps_app_display_power(app);
     }
-    return PS_OK;
+    if (mounts >= 0)
+        close(mounts);
+    return result;
 }

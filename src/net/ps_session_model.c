@@ -168,8 +168,7 @@ const ps_snapshot *ps_session_snapshot_get(const ps_session *session) {
 }
 
 void ps_session_seed_gcode_store(ps_session *session, const char *json, size_t length) {
-    yyjson_doc *document;
-    yyjson_val *root;
+    ps_json_doc document;
     yyjson_val *result;
     yyjson_val *responses;
     size_t index;
@@ -177,26 +176,24 @@ void ps_session_seed_gcode_store(ps_session *session, const char *json, size_t l
     if (session == NULL || json == NULL || length == 0) {
         return;
     }
-    document = yyjson_read(json, length, 0);
-    if (document == NULL) {
+    if (ps_json_parse((char *)json, length, session->arena, sizeof(session->arena), &document) !=
+        PS_OK) {
         return;
     }
-    root = yyjson_doc_get_root(document);
-    result = yyjson_obj_get(root, "result");
+    result = yyjson_obj_get(document.root, "result");
     responses = yyjson_is_obj(result) ? yyjson_obj_get(result, "responses") : NULL;
     if (!yyjson_is_arr(responses) && yyjson_is_obj(result))
         responses = yyjson_obj_get(result, "gcode_store");
     if (yyjson_is_arr(responses)) {
-        total = yyjson_arr_size(responses);
-        for (index = 0; index < total; index++) {
-            yyjson_val *item = yyjson_arr_get(responses, index);
+        yyjson_val *item;
+        yyjson_arr_foreach(responses, index, total, item) {
             if (yyjson_is_obj(item))
                 item = yyjson_obj_get(item, "message");
             if (yyjson_is_str(item))
                 ps_session_console_push(session, yyjson_get_str(item));
         }
     }
-    yyjson_doc_free(document);
+    ps_json_release(&document);
 }
 
 /* Slices the "kinematics:" line out of a printer.cfg body and normalises it. */

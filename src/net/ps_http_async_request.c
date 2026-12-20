@@ -31,6 +31,7 @@ void ps_http_async_reset(ps_http_async *job) {
     job->header_length = 0;
     job->header_ready = false;
     job->chunked = false;
+    job->chunks = (ps_http_chunk_cursor){0};
 }
 static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_timeouts *timeouts,
                           const char *request, size_t request_length) {

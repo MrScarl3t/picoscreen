@@ -162,15 +162,15 @@ bool ps_app_files_same_files(const ps_app_files *files, const ps_ui_model *model
 
 bool ps_app_files_reapply(ps_app_files *files, ps_ui_model *model) {
     bool changed = ps_app_files_copy_current(files, model);
-    if (files->have_list) {
+    if (files->have_list && !ps_app_files_same_files(files, model)) {
         ps_app_files_copy_files(files, model);
         changed = true;
     }
-    if (files->have_history) {
+    if (files->have_history && !ps_app_files_same_history(files, model)) {
         ps_app_files_copy_history(files, model);
         changed = true;
     }
-    if (files->have_queue) {
+    if (files->have_queue && !ps_app_files_same_queue(&files->queue, model)) {
         ps_app_files_copy_queue(&files->queue, model);
         changed = true;
     }

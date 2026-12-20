@@ -23,6 +23,7 @@ void ps_overlay_fault_attach(lv_obj_t *layer);
 void ps_overlay_fault_update(const ps_ui_model *model);
 void ps_overlay_fault_raise(const char *reason);
 bool ps_overlay_fault_is_active(void);
+void ps_overlay_lock_set_display_dark(bool dark);
 
 void ps_overlays_attach(lv_obj_t *layer) {
     if (!layer)
@@ -62,4 +63,8 @@ void ps_overlays_raise_fault(const char *reason) {
 
 bool ps_overlays_fault_active(void) {
     return ps_overlay_fault_is_active();
+}
+
+void ps_overlays_set_display_dark(bool dark) {
+    ps_overlay_lock_set_display_dark(dark);
 }

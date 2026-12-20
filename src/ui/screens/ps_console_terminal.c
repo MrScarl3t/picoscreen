@@ -55,6 +55,9 @@ static void log_append(const char *line) {
     memcpy(s_log_buf + used, line, add);
     s_log_buf[used + add] = '\n';
     s_log_buf[used + add + 1] = '\0';
+}
+
+static void log_render(void) {
     if (s_log) {
         lv_label_set_text(s_log, s_log_buf);
         if (s_log_box)
@@ -79,6 +82,7 @@ static void send_pressed(lv_event_t *e) {
         snprintf(line, sizeof(line), "blocked: %s", ps_err_name(error));
         log_append(line);
     }
+    log_render();
 }
 
 static void keyboard_toggled(lv_event_t *e) {
@@ -125,6 +129,7 @@ static void console_changed(lv_observer_t *observer, lv_subject_t *subject) {
     (void)observer;
     (void)subject;
     fill_log(ps_ui_model_get());
+    log_render();
 }
 
 lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {

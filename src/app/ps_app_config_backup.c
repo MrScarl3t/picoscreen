@@ -88,7 +88,10 @@ bool ps_app_config_export(ps_app *app) {
 static void preserve_locked_settings(ps_settings *target, const ps_settings *before) {
     for (int32_t id = 0; id < (int32_t)PS_SET_COUNT; id++) {
         if (ps_policy_setting_locked((ps_setting_id)id)) {
-            target->values[id] = before->values[id];
+            if (before->values[id].type == PS_SETTING_STRING)
+                (void)ps_setting_set_string(target, id, ps_setting_get_string(before, id));
+            else
+                target->values[id] = before->values[id];
         }
     }
     for (ps_module_id id = 0; id < PS_MODULE_COUNT; id++) {

@@ -1,6 +1,6 @@
 /*
  * Purpose: Fetches gcode lists, metadata, and PNG thumbnails without blocking.
- * Ownership: Owns the async job, response buffer, parsed list, and metadata memo.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the fd.
  * Related: app/ps_app_files.h, net/ps_files_net.h, ui/ps_ui_util.h.
@@ -14,12 +14,13 @@
 #include "net/ps_session.h"
 #include "ui/ps_ui_util.h"
 
-void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow) {
+void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow,
+                       ps_http_response *response) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    if (files == NULL || options == NULL)
+    if (files == NULL || options == NULL || response == NULL)
         return;
     ps_http_async_reset(&files->job);
-    ps_http_response_reset(&files->response);
+    files->response = response;
     files->url.host[0] = '\0';
     files->url.port = 0;
     files->url.tls = false;
@@ -137,7 +138,7 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
     changed = ps_app_files_copy_current(files, model) || changed;
     if (ps_http_async_active(&files->job)) {
         uint8_t completed = files->kind;
-        if (!ps_http_async_step(&files->job, &files->response))
+        if (!ps_http_async_step(&files->job, files->response))
             return changed;
         if (ps_http_async_error(&files->job) == PS_OK) {
             if (files->kind == PS_APP_FILES_LIST) {

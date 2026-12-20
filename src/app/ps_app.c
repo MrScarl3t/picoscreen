@@ -174,11 +174,11 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     if (!app->bench) {
         ps_app_caps_apply_model(app);
     }
-    ps_app_files_init(&app->files, options, !app->bench);
-    ps_app_usb_init(&app->usb, options, !app->bench);
+    ps_app_files_init(&app->files, options, !app->bench, &app->startup_resp);
+    ps_app_usb_init(&app->usb, options, !app->bench, &app->startup_resp);
 #if PS_TIER_ID >= 3
-    ps_app_spools_init(&app->spools, options, !app->bench);
-    ps_app_updates_init(&app->updates, options, !app->bench);
+    ps_app_spools_init(&app->spools, options, !app->bench, &app->startup_resp);
+    ps_app_updates_init(&app->updates, options, !app->bench, &app->startup_resp);
     ps_app_updates_copy_check_model(&app->updates, &app->model);
     ps_app_install_copy_model(app);
 #endif
@@ -227,9 +227,7 @@ cleanup:
     ps_app_update_flow_close(&app->update_install);
     ps_app_updates_close(&app->updates);
 #endif
-    ps_http_async_abort(&app->console_job);
-    ps_http_async_abort(&app->kinematics_job);
-    ps_http_async_abort(&app->calibration_job);
+    ps_http_async_abort(&app->seed_job);
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
     }

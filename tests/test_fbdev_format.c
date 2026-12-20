@@ -43,6 +43,26 @@ int __wrap_ioctl(int fd, unsigned long request, ...) {
     return -1;
 }
 
+static void test_present_custom_channels(void) {
+    ps_fbdev fb;
+    const uint16_t pixels[] = {0x8410u, 0x001fu};
+    PS_CHECK(ps_fbdev_open_memory_ex(&fb, 2, 1, 32, 0) == PS_OK);
+    fb.r_off = 0;
+    fb.r_len = 10;
+    fb.g_off = 10;
+    fb.g_len = 10;
+    fb.b_off = 20;
+    fb.b_len = 10;
+    fb.a_off = 30;
+    fb.a_len = 2;
+    PS_CHECK(ps_fbdev_present(&fb, 0, 0, 1, 0, pixels, 2));
+    uint32_t output[2];
+    memcpy(output, fb.mem, sizeof(output));
+    PS_CHECK(output[0] == (0xc0000000u | (528u << 20) | (520u << 10) | 528u));
+    PS_CHECK(output[1] == (0xc0000000u | (1020u << 20)));
+    ps_fbdev_close(&fb);
+}
+
 int main(void) {
     ps_fbdev fb;
     s_format = (struct fb_var_screeninfo){
@@ -63,5 +83,6 @@ int main(void) {
     s_format.red.offset = 16;
     PS_CHECK(ps_fbdev_discover(path, sizeof(path)) == path);
     PS_CHECK(strcmp(path, "/dev/fb1") == 0);
+    test_present_custom_channels();
     return ps_test_report("fbdev_format");
 }

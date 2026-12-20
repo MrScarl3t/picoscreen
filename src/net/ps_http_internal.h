@@ -12,6 +12,7 @@
 #include <stdint.h>
 
 #include "net/ps_http.h"
+#include "net/ps_http_chunk.h"
 #include "net/ps_tls.h"
 
 int64_t ps_http_deadline_after(int64_t now, uint32_t timeout_ms, int64_t total_deadline);
@@ -28,6 +29,9 @@ ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
                          int64_t total_deadline, int *out_fd, ps_tls_conn *tls);
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
                                bool *chunked);
+/* Progress through an append-only body. A NULL response checks framing without copying. */
+ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
+                             ps_http_response *response);
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response);
 
 #endif

@@ -111,34 +111,3 @@ ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t view
     }
     return grid_geometry(viewport_w, viewport_h, cols, rows, compact);
 }
-
-void ps_print_grid_tile_pct(const ps_print_grid *grid, int32_t *width_pct, int32_t *height_pct) {
-    int32_t w_pct = 48;
-    int32_t h_pct = 48;
-    if (grid && grid->list) {
-        w_pct = 100;
-        h_pct = 0;
-    } else if (grid) {
-        if (grid->cols >= 4)
-            w_pct = 23;
-        else if (grid->cols == 3)
-            w_pct = 31;
-        else
-            w_pct = 48;
-        if (grid->rows >= 3)
-            h_pct = 31;
-        else if (grid->rows == 2)
-            h_pct = 48;
-        else
-            h_pct = 100;
-    }
-    if (width_pct)
-        *width_pct = w_pct;
-    if (height_pct)
-        *height_pct = h_pct;
-}
-
-int32_t ps_print_grid_image_size(const ps_print_grid *grid, bool compact) {
-    ps_print_geometry geo = ps_print_grid_geometry(grid, 0, 0, compact);
-    return geo.thumb_size;
-}

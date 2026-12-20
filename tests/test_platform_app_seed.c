@@ -81,24 +81,23 @@ void test_touch_poll_drains_all(void) {
 static void pump_console(ps_app *app, int64_t now) {
     int64_t deadline = ps_now_ms() + 2000;
     ps_app_seed_console(app, true, now);
-    while (ps_http_async_active(&app->console_job) && ps_now_ms() < deadline) {
-        struct pollfd probe = {app->console_job.fd, ps_http_async_events(&app->console_job), 0};
+    while (ps_http_async_active(&app->seed_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app->seed_job.fd, ps_http_async_events(&app->seed_job), 0};
         (void)poll(&probe, 1, 10);
         ps_app_seed_console(app, true, now);
     }
-    PS_CHECK(!ps_http_async_active(&app->console_job));
+    PS_CHECK(!ps_http_async_active(&app->seed_job));
 }
 
 static void pump_kinematics(ps_app *app, int64_t now) {
     int64_t deadline = ps_now_ms() + 2000;
     ps_app_seed_kinematics(app, true, now);
-    while (ps_http_async_active(&app->kinematics_job) && ps_now_ms() < deadline) {
-        struct pollfd probe = {app->kinematics_job.fd, ps_http_async_events(&app->kinematics_job),
-                               0};
+    while (ps_http_async_active(&app->seed_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app->seed_job.fd, ps_http_async_events(&app->seed_job), 0};
         (void)poll(&probe, 1, 10);
         ps_app_seed_kinematics(app, true, now);
     }
-    PS_CHECK(!ps_http_async_active(&app->kinematics_job));
+    PS_CHECK(!ps_http_async_active(&app->seed_job));
 }
 
 void test_console_seed_async(void) {
@@ -149,11 +148,13 @@ void test_config_seed_shared(void) {
     ps_mock_url(&server, base, sizeof(base));
     PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
     PS_CHECK(!ps_app_seed_config(&app, true, ps_now_ms()));
-    PS_CHECK(ps_http_async_active(&app.kinematics_job));
-    PS_CHECK(!ps_http_async_active(&app.calibration_job));
+    PS_CHECK(ps_http_async_active(&app.seed_job));
+    PS_CHECK(app.seed_owner == PS_SEED_KINEMATICS);
+    ps_app_seed_console(&app, true, ps_now_ms());
+    PS_CHECK(app.seed_owner == PS_SEED_KINEMATICS && !app.console_seeded);
     bool updated = false;
-    while (ps_http_async_active(&app.kinematics_job) && ps_now_ms() < deadline) {
-        struct pollfd probe = {app.kinematics_job.fd, ps_http_async_events(&app.kinematics_job), 0};
+    while (ps_http_async_active(&app.seed_job) && ps_now_ms() < deadline) {
+        struct pollfd probe = {app.seed_job.fd, ps_http_async_events(&app.seed_job), 0};
         (void)poll(&probe, 1, 10);
         updated = ps_app_seed_config(&app, true, ps_now_ms());
     }
@@ -232,7 +233,7 @@ void test_kinematics_seed_retry(void) {
     PS_CHECK(app.kinematics_retry_ms == now + 15000);
     ps_mock_stop(&server);
     ps_app_seed_kinematics(&app, true, now + 14999);
-    PS_CHECK(!ps_http_async_active(&app.kinematics_job));
+    PS_CHECK(!ps_http_async_active(&app.seed_job));
     PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
     ps_mock_url(&server, base, sizeof(base));
     PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);

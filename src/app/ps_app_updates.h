@@ -1,6 +1,6 @@
 /*
  * Purpose: Drives the update-manager and power-device fetches over the poll loop.
- * Ownership: Owns one async HTTP job, its response, and parsed result models.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; all calls happen on the runtime thread.
  * Lifetime: Fixed-size fields; close() aborts any in-flight socket.
  * Related: net/ps_updates_net.h, core/ps_updates.h, ui/screens/ps_system_updates.c.
@@ -22,7 +22,7 @@
 
 typedef struct ps_app_updates {
     ps_http_async job;
-    ps_http_response response;
+    ps_http_response *response;
     ps_url url;
     char token[PS_HTTP_MAX_TOKEN];
     ps_update_status updates;
@@ -43,7 +43,8 @@ typedef struct ps_app_updates {
 } ps_app_updates;
 
 /* Parses the Moonraker URL; `allow` false disables all fetching (bench). */
-void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options, bool allow);
+void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options, bool allow,
+                         ps_http_response *response);
 int ps_app_updates_fd(const ps_app_updates *updates);
 short ps_app_updates_events(const ps_app_updates *updates);
 int64_t ps_app_updates_deadline(const ps_app_updates *updates);

@@ -100,7 +100,8 @@ void test_pin_exhaustion(void) {
         snprintf(key, sizeof(key), "tile-%zu", index);
         PS_CHECK(ps_thumb_cache_retain(&cache, key, &pinned[index]));
     }
-    PS_CHECK(ps_thumb_cache_put_png(&cache, "overflow", png, length) == PS_ERR_NOMEM);
+    PS_CHECK(ps_thumb_cache_put_png(&cache, "overflow", png, length) == PS_ERR_BUSY);
+    PS_CHECK(ps_thumb_cache_put_png(&cache, "tile-0", png, 1) == PS_ERR_BUSY);
     PS_CHECK(ps_thumb_cache_used_bytes(&cache) == ps_thumb_cache_capacity_bytes(&cache));
     for (index = 0; index < PS_THUMB_SLOTS; index++) {
         snprintf(key, sizeof(key), "tile-%zu", index);

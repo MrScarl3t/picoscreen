@@ -63,23 +63,13 @@ void ps_server_info_refresh(ps_server_info *server) {
     detect_firmware(server);
 }
 
-ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server) {
-    uint8_t arena[PS_JSON_ARENA_BYTES];
-    ps_json_doc document;
-    yyjson_val *result;
+ps_err_t ps_parse_server_result(yyjson_val *result, ps_server_info *server) {
     yyjson_val *value;
-    ps_err_t error;
     if (server == NULL) {
         return PS_ERR_INVALID;
     }
     memset(server, 0, sizeof(*server));
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK) {
-        return error;
-    }
-    result = result_object(&document);
-    if (result == NULL) {
-        ps_json_release(&document);
+    if (!yyjson_is_obj(result)) {
         return PS_ERR_PROTOCOL;
     }
     (void)copy_string(result, "moonraker_version", server->moonraker_version,
@@ -141,27 +131,33 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
     }
     detect_firmware(server);
     detect_app(server);
-    ps_json_release(&document);
     return PS_OK;
 }
 
-ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server,
-                               ps_printer_id *printer) {
+ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server) {
     uint8_t arena[PS_JSON_ARENA_BYTES];
     ps_json_doc document;
-    yyjson_val *result;
     ps_err_t error;
+    if (server == NULL) {
+        return PS_ERR_INVALID;
+    }
+    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    if (error != PS_OK) {
+        memset(server, 0, sizeof(*server));
+        return error;
+    }
+    error = ps_parse_server_result(result_object(&document), server);
+    ps_json_release(&document);
+    return error;
+}
+
+ps_err_t ps_parse_printer_result(yyjson_val *result, ps_server_info *server,
+                                 ps_printer_id *printer) {
     if (server == NULL || printer == NULL) {
         return PS_ERR_INVALID;
     }
     memset(printer, 0, sizeof(*printer));
-    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
-    if (error != PS_OK) {
-        return error;
-    }
-    result = result_object(&document);
-    if (result == NULL) {
-        ps_json_release(&document);
+    if (!yyjson_is_obj(result)) {
         return PS_ERR_PROTOCOL;
     }
     (void)copy_string(result, "state", server->klippy_state, sizeof(server->klippy_state));
@@ -179,8 +175,25 @@ ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server
     (void)copy_string(result, "api_version", server->api_version, sizeof(server->api_version));
     detect_firmware(server);
     detect_app(server);
-    ps_json_release(&document);
     return PS_OK;
+}
+
+ps_err_t ps_parse_printer_info(char *json, size_t length, ps_server_info *server,
+                               ps_printer_id *printer) {
+    uint8_t arena[PS_JSON_ARENA_BYTES];
+    ps_json_doc document;
+    ps_err_t error;
+    if (server == NULL || printer == NULL) {
+        return PS_ERR_INVALID;
+    }
+    error = ps_json_parse(json, length, arena, sizeof(arena), &document);
+    if (error != PS_OK) {
+        memset(printer, 0, sizeof(*printer));
+        return error;
+    }
+    error = ps_parse_printer_result(result_object(&document), server, printer);
+    ps_json_release(&document);
+    return error;
 }
 
 ps_err_t ps_parse_mcu_info(char *json, size_t length, ps_server_info *server) {

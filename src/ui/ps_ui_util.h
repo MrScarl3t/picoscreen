@@ -31,6 +31,12 @@ typedef struct ps_card_parts {
 /* Containers with transparent background and no border/padding. */
 lv_obj_t *ps_ui_row(lv_obj_t *parent);
 lv_obj_t *ps_ui_col(lv_obj_t *parent);
+/* Timer owners must call ps_ui_timer_delete, including during object teardown. */
+lv_timer_t *ps_ui_timer_create(lv_timer_cb_t cb, uint32_t period, void *user_data);
+void ps_ui_timer_delete(lv_timer_t *timer);
+void ps_ui_timers_set_dark(bool dark);
+void ps_ui_label_set_if_changed(lv_obj_t *label, const char *text);
+
 void ps_ui_transparent(lv_obj_t *obj);
 void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap);
 
@@ -78,6 +84,7 @@ void ps_ui_button_fit(lv_obj_t *button);
 /* Small filled circle in a token role colour (legend dot / colour swatch). */
 lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size);
 /* Circle filled with a spool filament RGB colour (0xRRGGBB, 0 = neutral outline). */
+void ps_ui_color_swatch_set(lv_obj_t *swatch, uint32_t rgb);
 lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size);
 void ps_ui_single_line(lv_obj_t *label);
 
@@ -98,10 +105,6 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
 
 /* Pill chip label with token colours (no click behaviour). */
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role);
-
-/* Binds an int subject to two strings: non-zero -> on_text, zero -> off_text. */
-void ps_ui_bind_bool_text(lv_obj_t *label, lv_subject_t *subject, const char *on_text,
-                          const char *off_text);
 
 /* Module guards: a zero mask means "unspecified" and keeps the module enabled. */
 bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id);

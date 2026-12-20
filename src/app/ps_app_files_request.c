@@ -144,7 +144,7 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
     uint16_t old_done = files->meta_done;
     for (uint16_t i = 0; i < old_count; i++)
         old[i] = *ps_files_at(&files->list, i);
-    if (ps_parse_file_list(files->response.body, files->response.body_length, &files->list) !=
+    if (ps_parse_file_list(files->response->body, files->response->body_length, &files->list) !=
         PS_OK) {
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
@@ -188,7 +188,8 @@ bool ps_app_files_finish_meta(ps_app_files *files, int64_t now) {
     ps_file_entry meta;
     ps_file_entry *row = meta_row(files);
     memset(&meta, 0, sizeof(meta));
-    if (ps_parse_file_metadata(files->response.body, files->response.body_length, &meta) != PS_OK) {
+    if (ps_parse_file_metadata(files->response->body, files->response->body_length, &meta) !=
+        PS_OK) {
         if (files->meta_current)
             files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
         else
@@ -219,7 +220,7 @@ bool ps_app_files_finish_meta(ps_app_files *files, int64_t now) {
 
 bool ps_app_files_finish_history(ps_app_files *files, int64_t now) {
     ps_history parsed;
-    if (ps_parse_history(files->response.body, files->response.body_length, &parsed) != PS_OK) {
+    if (ps_parse_history(files->response->body, files->response->body_length, &parsed) != PS_OK) {
         files->next_history_ms = now + PS_FILES_HISTORY_RETRY_MS;
         return false;
     }
@@ -232,7 +233,7 @@ bool ps_app_files_finish_history(ps_app_files *files, int64_t now) {
 bool ps_app_files_finish_queue(ps_app_files *files, ps_ui_model *model, int64_t now) {
     ps_job_queue parsed;
     bool changed;
-    if (ps_parse_job_queue(files->response.body, files->response.body_length, &parsed) != PS_OK) {
+    if (ps_parse_job_queue(files->response->body, files->response->body_length, &parsed) != PS_OK) {
         files->next_queue_ms = now + PS_FILES_QUEUE_RETRY_MS;
         return false;
     }
@@ -254,8 +255,8 @@ void ps_app_files_thumb_failed(ps_app_files *files, int64_t now) {
 
 bool ps_app_files_finish_thumb(ps_app_files *files, int64_t now) {
     if (ps_thumb_cache_put_png(ps_ui_thumb_cache(), files->thumb_key,
-                               (const uint8_t *)files->response.body,
-                               files->response.body_length) != PS_OK) {
+                               (const uint8_t *)files->response->body,
+                               files->response->body_length) != PS_OK) {
         ps_app_files_thumb_failed(files, now);
         return false;
     }

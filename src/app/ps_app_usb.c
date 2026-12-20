@@ -1,6 +1,6 @@
 /*
  * Purpose: Refreshes Moonraker's USB-root file list through the async HTTP job.
- * Ownership: Owns the async job, response buffer, parsed list, and token copy.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the descriptor.
  * Related: app/ps_app_usb.h, net/ps_http_async.h, core/ps_files.h.
@@ -17,52 +17,9 @@
 #define PS_USB_REFRESH_MS 10000
 #define PS_USB_RETRY_MS 5000
 
-static uint16_t visible_count(const ps_app_usb *usb) {
-    uint16_t count = usb->list.visible_count;
-    return count > PS_UI_USB_FILES_MAX ? PS_UI_USB_FILES_MAX : count;
-}
-
 static void copy_usb(ps_app_usb *usb, ps_ui_model *model) {
-    uint16_t count = visible_count(usb);
-    uint16_t index;
-    memset(model->usb_files, 0, sizeof(model->usb_files));
-    for (index = 0; index < count; index++) {
-        const ps_file_entry *entry = ps_files_at(&usb->list, index);
-        ps_ui_file *target = &model->usb_files[index];
-        if (entry == NULL) {
-            break;
-        }
-        snprintf(target->name, sizeof(target->name), "%s", entry->name);
-        snprintf(target->path, sizeof(target->path), "%s", entry->path);
-        snprintf(target->thumbnail, sizeof(target->thumbnail), "%s", entry->thumbnail);
-        snprintf(target->filament_type, sizeof(target->filament_type), "%s", entry->filament_type);
-        target->size = entry->size;
-        target->modified = entry->modified;
-        target->minutes = entry->estimated_s / 60u;
-        target->grams = entry->filament_g;
-    }
-    model->usb_file_count = (uint8_t)count;
-}
-
-static bool same_usb(const ps_app_usb *usb, const ps_ui_model *model) {
-    uint16_t count = visible_count(usb);
-    uint16_t index;
-    if (model->usb_file_count != count) {
-        return false;
-    }
-    for (index = 0; index < count; index++) {
-        const ps_file_entry *entry = ps_files_at(&usb->list, index);
-        const ps_ui_file *file = &model->usb_files[index];
-        if (entry == NULL || strcmp(entry->name, file->name) != 0 ||
-            strcmp(entry->path, file->path) != 0 ||
-            strcmp(entry->thumbnail, file->thumbnail) != 0 ||
-            strcmp(entry->filament_type, file->filament_type) != 0 || entry->size != file->size ||
-            entry->modified != file->modified || entry->estimated_s / 60u != file->minutes ||
-            entry->filament_g != file->grams) {
-            return false;
-        }
-    }
-    return true;
+    memcpy(model->usb_files, usb->files, sizeof(usb->files));
+    model->usb_file_count = usb->file_count;
 }
 
 static void start_list(ps_app_usb *usb, int64_t now) {
@@ -75,33 +32,60 @@ static void start_list(ps_app_usb *usb, int64_t now) {
 }
 
 static bool list_done(ps_app_usb *usb, ps_ui_model *model, int64_t now) {
+    ps_file_list *list = malloc(sizeof(*list));
+    ps_ui_file *files = usb->files;
+    uint16_t count, index;
     bool changed;
-    if (ps_parse_file_list(usb->response.body, usb->response.body_length, &usb->list) != PS_OK) {
+    if (list == NULL) {
         usb->next_list_ms = now + PS_USB_RETRY_MS;
         return false;
     }
-    ps_files_apply(&usb->list, "", PS_FILE_SORT_NEWEST);
+    ps_files_init(list);
+    if (ps_parse_file_list(usb->response->body, usb->response->body_length, list) != PS_OK) {
+        free(list);
+        usb->next_list_ms = now + PS_USB_RETRY_MS;
+        return false;
+    }
+    ps_files_apply(list, "", PS_FILE_SORT_NEWEST);
+    memset(files, 0, sizeof(usb->files));
+    count = list->visible_count > PS_UI_USB_FILES_MAX ? PS_UI_USB_FILES_MAX : list->visible_count;
+    for (index = 0; index < count; index++) {
+        const ps_file_entry *entry = ps_files_at(list, index);
+        ps_ui_file *target = &files[index];
+        snprintf(target->name, sizeof(target->name), "%s", entry->name);
+        snprintf(target->path, sizeof(target->path), "%s", entry->path);
+        snprintf(target->thumbnail, sizeof(target->thumbnail), "%s", entry->thumbnail);
+        snprintf(target->filament_type, sizeof(target->filament_type), "%s", entry->filament_type);
+        target->size = entry->size;
+        target->modified = entry->modified;
+        target->minutes = entry->estimated_s / 60u;
+        target->grams = entry->filament_g;
+    }
+    free(list);
+    changed =
+        model->usb_file_count != count || memcmp(model->usb_files, files, sizeof(usb->files)) != 0;
+    usb->file_count = (uint8_t)count;
     usb->have_list = true;
     usb->next_list_ms = now + PS_USB_REFRESH_MS;
-    changed = !same_usb(usb, model);
-    if (changed) {
+    if (changed)
         copy_usb(usb, model);
-    }
     return changed;
 }
 
-void ps_app_usb_init(ps_app_usb *usb, const ps_app_options *options, bool allow) {
+void ps_app_usb_init(ps_app_usb *usb, const ps_app_options *options, bool allow,
+                     ps_http_response *response) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    if (usb == NULL || options == NULL) {
+    if (usb == NULL || options == NULL || response == NULL) {
         return;
     }
     ps_http_async_reset(&usb->job);
-    ps_http_response_reset(&usb->response);
+    usb->response = response;
     usb->url.host[0] = '\0';
     usb->url.port = 0;
     usb->url.tls = false;
     usb->token[0] = '\0';
-    ps_files_init(&usb->list);
+    memset(usb->files, 0, sizeof(usb->files));
+    usb->file_count = 0;
     usb->next_list_ms = 0;
     usb->have_list = false;
     usb->enabled = false;
@@ -131,6 +115,10 @@ bool ps_app_usb_reapply(ps_app_usb *usb, ps_ui_model *model) {
     if (usb == NULL || model == NULL || !usb->enabled || !usb->have_list || !model->usb_present) {
         return false;
     }
+    if (model->usb_file_count == usb->file_count &&
+        memcmp(model->usb_files, usb->files, sizeof(usb->files)) == 0) {
+        return false;
+    }
     copy_usb(usb, model);
     return true;
 }
@@ -154,7 +142,7 @@ bool ps_app_usb_step(ps_app_usb *usb, ps_ui_model *model, bool live, int64_t now
         return changed;
     }
     if (ps_http_async_active(&usb->job)) {
-        if (!ps_http_async_step(&usb->job, &usb->response)) {
+        if (!ps_http_async_step(&usb->job, usb->response)) {
             return false;
         }
         if (ps_http_async_error(&usb->job) == PS_OK) {

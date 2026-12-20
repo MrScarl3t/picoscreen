@@ -1,6 +1,6 @@
 /*
  * Purpose: Fetches Spoolman status then the real spool list via the proxy without blocking.
- * Ownership: Owns the async job, response buffer, and parsed spool model.
+ * Ownership: Owns its job and parsed state; borrows app response storage until close.
  * Threading: Single-threaded; called from the runtime poll loop only.
  * Lifetime: One request at a time; close() aborts and frees the fd.
  * Related: app/ps_app_spools.h, net/ps_spools_net.h, ui/ps_spools.c.
@@ -69,12 +69,13 @@ static void combine(ps_spools *out, const ps_spools *status, const ps_spools *li
         out->spools[index].active = out->active_id != 0 && out->spools[index].id == out->active_id;
 }
 
-void ps_app_spools_init(ps_app_spools *spools, const ps_app_options *options, bool allow) {
+void ps_app_spools_init(ps_app_spools *spools, const ps_app_options *options, bool allow,
+                        ps_http_response *response) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
-    if (spools == NULL || options == NULL)
+    if (spools == NULL || options == NULL || response == NULL)
         return;
     ps_http_async_reset(&spools->job);
-    ps_http_response_reset(&spools->response);
+    spools->response = response;
     spools->url.host[0] = '\0';
     spools->url.port = 0;
     spools->url.tls = false;
@@ -136,7 +137,7 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
         return false;
     if (ps_http_async_active(&spools->job)) {
         ps_err_t error;
-        if (!ps_http_async_step(&spools->job, &spools->response))
+        if (!ps_http_async_step(&spools->job, spools->response))
             return false;
         error = ps_http_async_error(&spools->job);
         if (spools->stage == PS_SPOOLS_STAGE_STATUS) {
@@ -144,8 +145,8 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
                 ps_spools parsed;
                 ps_err_t parsed_error;
                 ps_spools_init(&parsed);
-                parsed_error = ps_parse_spoolman_status(spools->response.body,
-                                                        spools->response.body_length, &parsed);
+                parsed_error = ps_parse_spoolman_status(spools->response->body,
+                                                        spools->response->body_length, &parsed);
                 if (parsed_error == PS_OK) {
                     spools->status = parsed;
                     spools->have_status = true;
@@ -174,7 +175,7 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
                 return false;
             }
             if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_AUTH ||
-                (error == PS_ERR_HTTP && spools->response.status == 404)) {
+                (error == PS_ERR_HTTP && spools->response->status == 404)) {
                 spools->enabled = false;
                 ps_http_async_abort(&spools->job);
                 spools->busy = false;
@@ -189,8 +190,8 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
             ps_spools list;
             ps_err_t parsed_error;
             ps_spools_init(&list);
-            parsed_error = ps_parse_spoolman_spools(spools->response.body,
-                                                    spools->response.body_length, &list);
+            parsed_error = ps_parse_spoolman_spools(spools->response->body,
+                                                    spools->response->body_length, &list);
             ps_http_async_abort(&spools->job);
             spools->busy = false;
             if (parsed_error == PS_OK) {

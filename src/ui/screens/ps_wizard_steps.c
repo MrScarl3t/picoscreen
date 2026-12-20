@@ -19,8 +19,6 @@
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_orientation.h"
 
-typedef enum { APPLY_THEME, APPLY_FONT } apply_action;
-
 static uint32_t s_greeting_index;
 
 /* ASCII transliterations keep every greeting renderable in the Montserrat subset. */
@@ -30,12 +28,11 @@ static const char *const s_greetings[17] = {
     "Hos geldiniz", "Konnichiwa", "Hwanyeonghamnida", "Huanying",   "Ahlan wa Sahlan",
 };
 
-static void (*const s_apply[])(void) = {ps_ui_theme_toggle, ps_ui_refresh_screen};
-
-static void apply_async(void *arg) {
+static void apply_theme_async(void *arg) {
+    (void)arg;
     if (!ps_wizard_open())
         return;
-    s_apply[(intptr_t)arg]();
+    ps_ui_theme_toggle();
     ps_wizard_rebuild(NULL);
 }
 
@@ -48,7 +45,7 @@ static void greeting_tick(lv_timer_t *timer) {
 static void greeting_deleted(lv_event_t *e) {
     lv_timer_t *timer = lv_obj_get_user_data(lv_event_get_target(e));
     if (timer)
-        lv_timer_delete(timer);
+        ps_ui_timer_delete(timer);
 }
 
 static void greeting_add(lv_obj_t *parent) {
@@ -58,9 +55,12 @@ static void greeting_add(lv_obj_t *parent) {
     lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
     ps_ui_text_center(label);
     s_greeting_index = 0;
-    lv_timer_t *timer = lv_timer_create(greeting_tick, 1600, label);
+    lv_timer_t *timer = ps_ui_timer_create(greeting_tick, 1600, label);
     lv_obj_set_user_data(label, timer);
-    lv_obj_add_event_cb(label, greeting_deleted, LV_EVENT_DELETE, NULL);
+    if (timer && !lv_obj_add_event_cb(label, greeting_deleted, LV_EVENT_DELETE, NULL)) {
+        ps_ui_timer_delete(timer);
+        lv_obj_set_user_data(label, NULL);
+    }
 }
 
 static lv_obj_t *card_start(lv_obj_t *body, const char *title) {
@@ -162,7 +162,7 @@ static void theme_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.theme_mode"))
         return;
     if (target != ps_ui_model_get()->theme)
-        lv_async_call(apply_async, (void *)(intptr_t)APPLY_THEME);
+        lv_async_call(apply_theme_async, NULL);
 }
 
 static void mode_button(lv_obj_t *row, const char *text, bool active, m3e_mode_t mode) {
@@ -206,7 +206,7 @@ static void font_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.font"))
         return;
     ps_ui_notify_setting(PS_UI_SETTING_FONT, index_arg(e) == 1 ? 2 : 1);
-    lv_async_call(apply_async, (void *)(intptr_t)APPLY_FONT);
+    lv_async_call(ps_wizard_rebuild, NULL);
 }
 
 static void build_finish(lv_obj_t *body) {

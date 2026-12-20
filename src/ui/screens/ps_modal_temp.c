@@ -117,7 +117,7 @@ void ps_temp_chip_tick(lv_timer_t *timer) {
 
 static void release_hold(temp_state *st) {
     if (st && st->hold) {
-        lv_timer_delete(st->hold);
+        ps_ui_timer_delete(st->hold);
         st->hold = NULL;
     }
 }
@@ -136,7 +136,7 @@ void ps_temp_step_hold(lv_event_t *e) {
     release_hold(st);
     st->hold_delta = delta * st->step;
     set_target(st, st->target[st->active] + st->hold_delta);
-    st->hold = lv_timer_create(hold_tick, 85, st);
+    st->hold = ps_ui_timer_create(hold_tick, 85, st);
 }
 
 void ps_temp_step_release(lv_event_t *e) {
@@ -188,7 +188,7 @@ void ps_temp_free(lv_event_t *e) {
     if (st) {
         release_hold(st);
         if (st->tick)
-            lv_timer_delete(st->tick);
+            ps_ui_timer_delete(st->tick);
         lv_free(st);
     }
     ps_temp_open_dialog = NULL;

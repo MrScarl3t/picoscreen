@@ -32,19 +32,53 @@ static void build_lut(void) {
     s_lut_ready = true;
 }
 
-static uint32_t compose_rgb(const ps_fbdev *fb, uint16_t color) {
-    uint32_t r5 = (color >> 11) & 0x1Fu;
-    uint32_t g6 = (color >> 5) & 0x3Fu;
-    uint32_t b5 = color & 0x1Fu;
-    uint32_t r8 = s_r5[r5];
-    uint32_t g8 = s_g6[g6];
-    uint32_t b8 = s_r5[b5];
-    return ps_fbdev_alpha_bits(fb) | (expand_channel(r8, fb->r_len) << fb->r_off) |
-           (expand_channel(g8, fb->g_len) << fb->g_off) |
-           (expand_channel(b8, fb->b_len) << fb->b_off);
+typedef struct {
+    uint32_t alpha;
+    uint32_t red[32];
+    uint32_t green[64];
+    uint32_t blue[32];
+    bool rgb8888;
+} rgb_conversion;
+
+static void build_conversion(const ps_fbdev *fb, rgb_conversion *conversion) {
+    conversion->alpha = ps_fbdev_alpha_bits(fb);
+    conversion->rgb8888 = fb->rotation == 0 && fb->r_off == 16 && fb->g_off == 8 &&
+                          fb->b_off == 0 && fb->r_len == 8 && fb->g_len == 8 && fb->b_len == 8;
+    if (conversion->rgb8888)
+        return;
+    for (size_t i = 0; i < 32; i++) {
+        conversion->red[i] = expand_channel(s_r5[i], fb->r_len) << fb->r_off;
+        conversion->blue[i] = expand_channel(s_r5[i], fb->b_len) << fb->b_off;
+    }
+    for (size_t i = 0; i < 64; i++)
+        conversion->green[i] = expand_channel(s_g6[i], fb->g_len) << fb->g_off;
 }
 
-static void put_pixel(ps_fbdev *fb, int32_t x, int32_t y, uint16_t color) {
+static uint32_t compose_rgb(const rgb_conversion *conversion, uint16_t color) {
+    return conversion->alpha | conversion->red[color >> 11] |
+           conversion->green[(color >> 5) & 0x3Fu] | conversion->blue[color & 0x1Fu];
+}
+
+static void convert_row(const rgb_conversion *conversion, uint8_t *row, const uint16_t *source,
+                        size_t count) {
+    if (conversion->rgb8888) {
+        uint32_t alpha = conversion->alpha;
+        for (size_t i = 0; i < count; i++) {
+            uint16_t color = source[i];
+            uint32_t value = alpha | (uint32_t)s_r5[color >> 11] << 16 |
+                             (uint32_t)s_g6[(color >> 5) & 0x3Fu] << 8 | s_r5[color & 0x1Fu];
+            memcpy(row + i * 4u, &value, sizeof(value));
+        }
+    } else {
+        for (size_t i = 0; i < count; i++) {
+            uint32_t value = compose_rgb(conversion, source[i]);
+            memcpy(row + i * 4u, &value, sizeof(value));
+        }
+    }
+}
+
+static void put_pixel(ps_fbdev *fb, const rgb_conversion *conversion, int32_t x, int32_t y,
+                      uint16_t color) {
     uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
     if (fb->bpp == 16) {
         uint16_t value = color;
@@ -54,7 +88,7 @@ static void put_pixel(ps_fbdev *fb, int32_t x, int32_t y, uint16_t color) {
         }
         memcpy(row + (size_t)x * 2u, &value, sizeof(value));
     } else {
-        uint32_t value = compose_rgb(fb, color);
+        uint32_t value = compose_rgb(conversion, color);
         memcpy(row + (size_t)x * 4u, &value, sizeof(value));
     }
 }
@@ -80,21 +114,19 @@ static void map_point(const ps_fbdev *fb, int32_t lx, int32_t ly, int32_t *px, i
     }
 }
 
-static bool present_rot0_32_pwrite(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
-                                   const uint16_t *pixels, int32_t pixel_stride, int32_t origin_x,
-                                   int32_t origin_y) {
-    int32_t x, y;
+static bool present_rot0_32_pwrite(ps_fbdev *fb, const rgb_conversion *conversion, int32_t x1,
+                                   int32_t y1, int32_t x2, int32_t y2, const uint16_t *pixels,
+                                   int32_t pixel_stride, int32_t origin_x, int32_t origin_y) {
+    int32_t y;
     if (fb->row_buf == NULL) {
         return false;
     }
     for (y = y1; y <= y2; y++) {
         const uint16_t *source =
             pixels + (size_t)(y - origin_y) * (size_t)pixel_stride + (size_t)(x1 - origin_x);
-        for (x = x1; x <= x2; x++) {
-            uint32_t value = compose_rgb(fb, source[x - x1]);
-            memcpy(fb->row_buf + (size_t)(x - x1) * 4u, &value, sizeof(value));
-        }
-        if (!ps_fbdev_pwrite_row(fb, y, x1, fb->row_buf, (size_t)(x2 - x1 + 1) * 4u)) {
+        size_t count = (size_t)(x2 - x1 + 1);
+        convert_row(conversion, fb->row_buf, source, count);
+        if (!ps_fbdev_pwrite_row(fb, y, x1, fb->row_buf, count * 4u)) {
             return false;
         }
     }
@@ -130,8 +162,6 @@ bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
     if (x1 > x2 || y1 > y2) {
         return false;
     }
-    if (!s_lut_ready)
-        build_lut();
     if (fb->rotation == 0 && fb->bpp == 16 && !fb->swap_rb) {
         for (y = y1; y <= y2; y++) {
             const uint16_t *source =
@@ -141,11 +171,17 @@ bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
         }
         return true;
     }
+    rgb_conversion conversion;
+    if (fb->bpp != 16) {
+        if (!s_lut_ready)
+            build_lut();
+        build_conversion(fb, &conversion);
+    }
     if (fb->rotation == 0 && fb->bpp == 32) {
         /* Unrotated 32 bpp panel: no per-pixel mapping or bounds checks needed. */
         if (fb->pwrite_mode) {
-            if (present_rot0_32_pwrite(fb, x1, y1, x2, y2, pixels, pixel_stride, origin_x,
-                                       origin_y)) {
+            if (present_rot0_32_pwrite(fb, &conversion, x1, y1, x2, y2, pixels, pixel_stride,
+                                       origin_x, origin_y)) {
                 return true;
             }
             if (!ps_fbdev_fallback_mmap(fb)) {
@@ -156,11 +192,8 @@ bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
             for (y = y1; y <= y2; y++) {
                 const uint16_t *source = pixels + (size_t)(y - origin_y) * (size_t)pixel_stride +
                                          (size_t)(x1 - origin_x);
-                uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride;
-                for (x = x1; x <= x2; x++) {
-                    uint32_t value = compose_rgb(fb, source[x - x1]);
-                    memcpy(row + (size_t)x * 4u, &value, sizeof(value));
-                }
+                uint8_t *row = fb->mem + (size_t)y * (size_t)fb->stride + (size_t)x1 * 4u;
+                convert_row(&conversion, row, source, (size_t)(x2 - x1 + 1));
             }
         }
         return fb->mem != NULL;
@@ -174,7 +207,7 @@ bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t 
             if (px < 0 || py < 0 || px >= fb->phys_w || py >= fb->phys_h) {
                 continue;
             }
-            put_pixel(fb, px, py, source[x - x1]);
+            put_pixel(fb, &conversion, px, py, source[x - x1]);
         }
     }
     return true;
