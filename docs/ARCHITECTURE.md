@@ -304,7 +304,9 @@ remains unmeasured.
   `/proc/self/mounts` and supports the `PICOSCREEN_USB_MOUNT` test/override
   watcher. `src/app/ps_app_usb.c/.h` performs bounded asynchronous
   `/server/files/list?root=usb` refreshes into model
-  `usb_present`/`usb_mount`/`usb_files[16]`. `ps_print_usb.c/.h` renders the
+  `usb_present`/`usb_mount`/`usb_files[16]`. Insertion makes the first request
+  eligible immediately. A failure waits 5 seconds before retry, and a successful
+  listing refreshes after 10 seconds. `ps_print_usb.c/.h` renders the
   third Print `USB` tab only while a drive is present and falls back to Files
   when it disappears. `ps_usb_banner.c/.h` shows a 5 s layer-top insertion
   banner on a false->true transition; tapping it opens Print -> USB.

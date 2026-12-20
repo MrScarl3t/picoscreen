@@ -168,7 +168,7 @@ bool ps_app_usb_step(ps_app_usb *usb, ps_ui_model *model, bool live, int64_t now
     if (!live) {
         return false;
     }
-    if (!usb->have_list || now >= usb->next_list_ms) {
+    if (now >= usb->next_list_ms) {
         start_list(usb, now);
     }
     return false;

@@ -110,6 +110,10 @@ void test_usb_list_async(void) {
     PS_CHECK(usb.have_list);
     PS_CHECK(model.usb_file_count == 4);
     PS_CHECK(strcmp(model.usb_files[0].name, "Voron_StealthBurner_Main.gcode") == 0);
+    deadline = usb.next_list_ms;
+    (void)ps_app_usb_step(&usb, &model, true, deadline - 1);
+    PS_CHECK(!ps_http_async_active(&usb.job));
+    PS_CHECK(usb.next_list_ms == deadline);
     memset(model.usb_files, 0, sizeof(model.usb_files));
     model.usb_file_count = 0;
     PS_CHECK(ps_app_usb_reapply(&usb, &model));
@@ -118,6 +122,7 @@ void test_usb_list_async(void) {
     PS_CHECK(ps_app_usb_step(&usb, &model, true, ps_now_ms()));
     PS_CHECK(model.usb_file_count == 0);
     PS_CHECK(!usb.have_list);
+    PS_CHECK(usb.next_list_ms == 0);
     PS_CHECK(!ps_app_usb_reapply(&usb, &model));
     ps_app_usb_close(&usb);
     ps_mock_stop(&server);
@@ -149,6 +154,17 @@ void test_usb_list_async(void) {
         PS_CHECK(!usb.have_list);
         PS_CHECK(model.usb_file_count == 0);
         PS_CHECK(usb.next_list_ms > start);
+        /* A failed initial listing must remain idle until its retry deadline. */
+        PS_CHECK(!ps_http_async_active(&usb.job));
+        ps_mock_stop(&server);
+        PS_CHECK(ps_mock_start(&server, UNAUTHORIZED, strlen(UNAUTHORIZED), 0, 0) == PS_OK);
+        usb.url.port = server.port;
+        deadline = usb.next_list_ms;
+        (void)ps_app_usb_step(&usb, &model, true, deadline - 1);
+        PS_CHECK(!ps_http_async_active(&usb.job));
+        PS_CHECK(usb.next_list_ms == deadline);
+        (void)ps_app_usb_step(&usb, &model, true, deadline);
+        PS_CHECK(ps_http_async_active(&usb.job));
         ps_app_usb_close(&usb);
         ps_mock_stop(&server);
     }
