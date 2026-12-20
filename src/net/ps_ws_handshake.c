@@ -206,9 +206,8 @@ ps_err_t ps_ws_open_step(ps_ws *ws, int64_t now) {
         {
             size_t consumed = (size_t)(end + 4 - ws->header_rx);
             size_t leftover = ws->header_rx_len - consumed;
-            if (leftover > sizeof(ws->rx)) {
-                return fail(ws, PS_ERR_TOO_LARGE);
-            }
+            _Static_assert(sizeof(ws->rx) >= sizeof(ws->header_rx),
+                           "WebSocket receive buffer must fit leftover handshake data");
             if (leftover > 0) {
                 memmove(ws->rx, ws->header_rx + consumed, leftover);
             }

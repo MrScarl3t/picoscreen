@@ -155,7 +155,7 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
             ps_power_devices_init(&parsed);
             if (ps_parse_power_devices(updates->response.body, updates->response.body_length,
                                        &parsed) == PS_OK) {
-                changed = changed || power_differ(&parsed, out_power);
+                changed = power_differ(&parsed, out_power);
                 updates->power = parsed;
                 *out_power = parsed;
             }

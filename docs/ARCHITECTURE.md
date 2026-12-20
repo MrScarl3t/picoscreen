@@ -353,7 +353,8 @@ only for native targets.
   atomic debounced saves, and M12 extends the schema with theme font/motion
   speed, UI safety/estop/fault/log/language, ambient sleep controls, connection
   auto-reconnect/retry, and maintenance hour counters. Export/import/reset use
-  `.export`/`.pre-reset` sibling files with confirmations.
+  `.export`/`.pre-reset` sibling files with confirmations. Import allocates its
+  bounded file buffer only for the read and parse.
 - `printers.cfg`: versioned printer profile store beside `picoscreen.cfg`, max
   8 profiles seeded from `moonraker_url`, written atomically via temp + fsync +
   rename; switching profiles persists `moonraker_url`.

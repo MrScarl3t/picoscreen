@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -101,13 +102,14 @@ static void preserve_locked_settings(ps_settings *target, const ps_settings *bef
 }
 
 bool ps_app_config_import(ps_app *app) {
-    static char text[PS_CFG_MAX_BYTES];
+    char *text;
     char path[256];
     char previous[256];
     size_t length = 0;
     ps_settings imported;
     ps_settings before;
     ps_cfg_error error;
+    ps_err_t parsed;
     if (app == NULL || app->bench || !ps_policy_allow_config_ui() ||
         app->options.config_path[0] == '\0') {
         return false;
@@ -115,11 +117,17 @@ bool ps_app_config_import(ps_app *app) {
     if (!backup_path(app->options.config_path, ".export", path, sizeof(path))) {
         return false;
     }
-    if (read_text_file(path, text, sizeof(text), &length) != 0 || length == 0 ||
-        length > PS_CFG_MAX_BYTES) {
+    text = malloc(PS_CFG_MAX_BYTES);
+    if (text == NULL) {
         return false;
     }
-    if (ps_cfg_parse(text, length, &imported, &error) != PS_OK) {
+    if (read_text_file(path, text, PS_CFG_MAX_BYTES, &length) != 0 || length == 0) {
+        free(text);
+        return false;
+    }
+    parsed = ps_cfg_parse(text, length, &imported, &error);
+    free(text);
+    if (parsed != PS_OK) {
         return false;
     }
     if (!backup_path(app->options.config_path, ".pre-restore", previous, sizeof(previous))) {

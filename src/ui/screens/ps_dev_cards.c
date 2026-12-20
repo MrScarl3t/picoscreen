@@ -167,7 +167,7 @@ static m3e_role_t impact_fg(const char *level) {
 static const dev_card k_cards[] = {
     {"Home temperature graph", "Continuous history chart", "Medium", "Low", F_SHOW_GRAPH, k_toggle,
      2, show_graph_cb},
-    {"Temperature history length", "More samples and longer SVG paths", "Low", "Medium", F_HISTORY,
+    {"Temperature history length", "More samples in the chart", "Low", "Medium", F_HISTORY,
      k_history, 3, history_cb},
     {"Home graph replacement",
      "None expands the existing Home controls. Other options show a lightweight overview when "

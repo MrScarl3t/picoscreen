@@ -178,8 +178,6 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_app_usb_init(&app->usb, options, !app->bench);
 #if PS_TIER_ID >= 3
     ps_app_spools_init(&app->spools, options, !app->bench);
-#endif
-#if PS_TIER_ID >= 3
     ps_app_updates_init(&app->updates, options, !app->bench);
     ps_app_updates_copy_check_model(&app->updates, &app->model);
     ps_app_install_copy_model(app);

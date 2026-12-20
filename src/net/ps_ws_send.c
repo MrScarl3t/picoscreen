@@ -99,7 +99,8 @@ static ps_err_t flush_with_timeout(ps_ws *ws, uint32_t timeout_ms) {
 
 static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_t length,
                            uint32_t timeout_ms) {
-    uint8_t header[14];
+    _Static_assert(PS_WS_MAX_SEND <= UINT16_MAX, "WebSocket send length must fit 16 bits");
+    uint8_t header[8];
     uint8_t mask[4];
     size_t header_length;
     size_t index;
@@ -121,17 +122,11 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
     if (length < 126u) {
         header[1] = (uint8_t)(0x80u | length);
         header_length = 2;
-    } else if (length <= 0xFFFFu) {
+    } else {
         header[1] = 0x80u | 126u;
         header[2] = (uint8_t)(length >> 8);
         header[3] = (uint8_t)(length & 0xFFu);
         header_length = 4;
-    } else {
-        header[1] = 0x80u | 127u;
-        for (index = 0; index < 8; index++) {
-            header[2 + index] = (uint8_t)((uint64_t)length >> (8 * (7 - index)));
-        }
-        header_length = 10;
     }
     memcpy(header + header_length, mask, sizeof(mask));
     header_length += 4;

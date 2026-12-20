@@ -24,10 +24,7 @@ static void copy_text(char *out, size_t capacity, const char *text) {
 }
 
 static ps_err_t request(ps_spools_fetcher *fetcher, const char *path, ps_http_response *response) {
-    ps_err_t error = ps_http_get(&fetcher->url, path, fetcher->token, &fetcher->timeouts, response);
-    if (error == PS_ERR_HTTP && (response->status == 401 || response->status == 403))
-        return PS_ERR_AUTH;
-    return error;
+    return ps_http_get(&fetcher->url, path, fetcher->token, &fetcher->timeouts, response);
 }
 
 void ps_spools_fetcher_init(ps_spools_fetcher *fetcher) {
