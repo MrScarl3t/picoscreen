@@ -214,15 +214,6 @@ static void test_save(void) {
     (void)rmdir(directory);
 }
 
-void expect_invalid(const char *text, const char *key) {
-    ps_settings settings;
-    ps_cfg_error error;
-    PS_CHECK(ps_cfg_parse(text, strlen(text), &settings, &error) == PS_ERR_INVALID);
-    if (key != NULL) {
-        PS_CHECK(strcmp(error.key, key) == 0);
-    }
-}
-
 static void test_invalid(void) {
     expect_invalid("[theme]\nmode: 1\nmode: 2\n", "mode");
     expect_invalid("[theme]\nunknown: 1\n", "unknown");

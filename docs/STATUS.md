@@ -286,3 +286,21 @@ The trivial skip-unchanged guard in `src/ui/screens/ps_home_graph.c` stops flat 
 - Public identity is `MrScarl3t` only; tracked files contain no private legal
   name, AI/tool names, temporary agent-output paths, printer API keys, tokens,
   credentials, or private keys.
+
+## Wave 4 Verification Notes
+
+- Offline CTest passed Balanced Release 41/41 in 65.12 s,
+  Balanced Debug ASan/UBSan 41/41 in 76.06 s, OEM-locked Balanced
+  Release 41/41 in 62.64 s (including UI and soak), and Eco
+  Release 42/42 in 1413.49 s (including `release_pkg`).
+- Clang-format and source policy passed. All 275 production C files and
+  all test C files are at most 300 lines. All 171 public header contracts
+  passed and the banned function scan found 0 hits. The UI test runner is
+  141 lines and the split retained all 406 original `PS_CHECK` assertions.
+- UI rendering passed and the reference checker reported `RESULT: 0 failed`.
+  Mutual C-file call pairs fell from 22 to 0 in production and 31 to 0 in tests.
+- ARMv7 Release produced stripped static hard-float binaries for both tiers.
+  Compared with `fde3539`, the file sizes were as follows.
+  Eco 1,322,304 → 1,280,400 bytes (-41,904).
+  Balanced 1,407,504 → 1,361,360 bytes (-46,144).
+- Verification ran offline. Printer access and deployment were deferred.

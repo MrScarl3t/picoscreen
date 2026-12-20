@@ -14,10 +14,6 @@
 #include "ps_test_util.h"
 #include "test_files_network.h"
 
-static bool read_text(const char *name, char *buffer, size_t capacity, size_t *length) {
-    return ps_fixture_read(name, buffer, capacity, length);
-}
-
 static void test_path_safety(void) {
     PS_CHECK(ps_file_path_safe("Benchy.gcode"));
     PS_CHECK(ps_file_path_safe("calibration/Cube.gcode"));
@@ -44,7 +40,7 @@ static void test_list_parse_sort(void) {
     char json[PS_HTTP_MAX_BODY];
     size_t length = 0;
     ps_file_list list;
-    PS_CHECK(read_text("files_list.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("files_list.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_file_list(json, length, &list) == PS_OK);
     PS_CHECK(list.count == 4);
     PS_CHECK(list.truncated == false);
@@ -97,7 +93,7 @@ static void test_metadata(void) {
     size_t length = 0;
     ps_file_entry entry;
     memset(&entry, 0, sizeof(entry));
-    PS_CHECK(read_text("file_metadata.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("file_metadata.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_file_metadata(json, length, &entry) == PS_OK);
     PS_CHECK(entry.estimated_s == 3600u);
     PS_CHECK(entry.filament_mm > 12345.0f && entry.filament_mm < 12346.0f);
@@ -105,7 +101,7 @@ static void test_metadata(void) {
     PS_CHECK(strcmp(entry.filament_type, "PLA") == 0);
     PS_CHECK(strcmp(entry.thumbnail, ".thumbs/Benchy-300x300.png") == 0);
     memset(&entry, 0, sizeof(entry));
-    PS_CHECK(read_text("file_metadata_array.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("file_metadata_array.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_file_metadata(json, length, &entry) == PS_OK);
     PS_CHECK(strcmp(entry.filament_type, "PETG") == 0);
     {
@@ -178,13 +174,13 @@ static void test_queue_history(void) {
     size_t length = 0;
     ps_job_queue queue;
     ps_history history;
-    PS_CHECK(read_text("job_queue.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("job_queue.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_job_queue(json, length, &queue) == PS_OK);
     PS_CHECK(queue.available);
     PS_CHECK(queue.count == 2);
     PS_CHECK(strcmp(queue.entries[0].name, "second.gcode") == 0);
     PS_CHECK(queue.entries[0].estimated_s == 1800u);
-    PS_CHECK(read_text("history.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("history.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_history(json, length, &history) == PS_OK);
     PS_CHECK(history.available);
     PS_CHECK(history.count == 2);
@@ -194,10 +190,10 @@ static void test_queue_history(void) {
     PS_CHECK(history.entries[1].filament_mm > 299.0f && history.entries[1].filament_mm < 301.0f);
     PS_CHECK(ps_parse_job_queue((char *)"{", 1, &queue) != PS_OK);
     PS_CHECK(queue.available == false);
-    PS_CHECK(read_text("job_queue_truncated.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("job_queue_truncated.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_job_queue(json, length, &queue) == PS_OK);
     PS_CHECK(queue.count == PS_QUEUE_MAX && queue.truncated);
-    PS_CHECK(read_text("job_queue.json", json, sizeof(json), &length));
+    PS_CHECK(ps_fixture_read("job_queue.json", json, sizeof(json), &length));
     PS_CHECK(ps_parse_job_queue(json, length, &queue) == PS_OK);
     PS_CHECK(queue.count == 2 && !queue.truncated);
     PS_CHECK(ps_parse_history((char *)"not-json", 8, &history) != PS_OK);
@@ -212,77 +208,6 @@ static void test_queue_history(void) {
     PS_CHECK(history.count == 0);
     PS_CHECK(!history.dirty && !history.available && !history.truncated);
     PS_CHECK(history.entries[0].name[0] == '\0');
-}
-
-static void test_missing_capability(void) {
-    const char *response = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
-    ps_mock_server server;
-    ps_files_fetcher fetcher;
-    ps_job_queue queue;
-    ps_history history;
-    char base[64];
-    memset(&queue, 1, sizeof(queue));
-    memset(&history, 1, sizeof(history));
-    PS_CHECK(ps_mock_start(&server, response, strlen(response), 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    ps_files_fetcher_init(&fetcher);
-    PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
-    PS_CHECK(ps_files_fetch_queue(&fetcher, &queue) == PS_ERR_UNSUPPORTED);
-    PS_CHECK(queue.available == false);
-    ps_mock_stop(&server);
-    PS_CHECK(ps_mock_start(&server, response, strlen(response), 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
-    PS_CHECK(ps_files_fetch_history(&fetcher, 10, &history) == PS_ERR_UNSUPPORTED);
-    PS_CHECK(history.available == false);
-    ps_mock_stop(&server);
-}
-
-static void test_fetch_list(void) {
-    char json[PS_HTTP_MAX_BODY];
-    char response[PS_HTTP_MAX_BODY + 256];
-    size_t length = 0;
-    int response_length;
-    ps_mock_server server;
-    ps_files_fetcher fetcher;
-    ps_file_list list;
-    char base[64];
-    PS_CHECK(read_text("files_list.json", json, sizeof(json), &length));
-    response_length = snprintf(response, sizeof(response),
-                               "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                               "Content-Length: %zu\r\n\r\n%s",
-                               length, json);
-    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    ps_files_fetcher_init(&fetcher);
-    PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
-    PS_CHECK(ps_files_fetch_list(&fetcher, &list) == PS_OK);
-    PS_CHECK(list.count == 4);
-    ps_mock_stop(&server);
-}
-
-static void test_fetch_queue(void) {
-    char json[PS_HTTP_MAX_BODY];
-    char response[PS_HTTP_MAX_BODY + 256];
-    size_t length = 0;
-    int response_length;
-    ps_mock_server server;
-    ps_files_fetcher fetcher;
-    ps_job_queue queue;
-    char base[64];
-    PS_CHECK(read_text("job_queue.json", json, sizeof(json), &length));
-    response_length = snprintf(response, sizeof(response),
-                               "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
-                               "Content-Length: %zu\r\n\r\n%s",
-                               length, json);
-    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    ps_files_fetcher_init(&fetcher);
-    PS_CHECK(ps_files_fetcher_configure(&fetcher, base, NULL, NULL) == PS_OK);
-    PS_CHECK(ps_files_fetch_queue(&fetcher, &queue) == PS_OK);
-    PS_CHECK(queue.available && queue.count == 2);
-    PS_CHECK(strcmp(queue.entries[0].name, "second.gcode") == 0);
-    ps_mock_stop(&server);
 }
 
 int main(void) {

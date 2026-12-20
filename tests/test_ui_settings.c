@@ -143,9 +143,15 @@ void check_dev_settings(void) {
 
     setting_capture capture = {0};
     ps_ui_set_setting_observer(capture_setting, &capture);
+#if PS_OEM_LOCK_DEV
+    ps_ui_notify_setting(PS_UI_SETTING_DEV_MODE, 5);
+    PS_CHECK(capture.calls == 0 && !ps_ui_model_get()->dev_mode);
+#endif
     static const setting_case cases[] = {
+#if !PS_OEM_LOCK_DEV
         {PS_UI_SETTING_DEV_MODE, 5, 1},
         {PS_UI_SETTING_DEV_MODE, 0, 0},
+#endif
         {PS_UI_SETTING_PROFILE, 9, 3},
         {PS_UI_SETTING_PROFILE, 1, 1},
         {PS_UI_SETTING_SHOW_GRAPH, 0, 0},
@@ -192,6 +198,8 @@ void check_dev_settings(void) {
     PS_CHECK(m->touch_targets);
     ps_ui_set_setting_observer(NULL, NULL);
 
+#if !PS_OEM_LOCK_DEV
     ps_ui_show_screen(PS_SCREEN_ID_dev);
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
+#endif
 }

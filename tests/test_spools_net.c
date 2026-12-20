@@ -77,9 +77,17 @@ static void test_parse_status_and_id(void) {
     PS_CHECK(spools.spools[0].active && !spools.spools[1].active);
     PS_CHECK(ps_parse_spoolman_status(disabled, strlen(disabled), &spools) == PS_ERR_UNSUPPORTED);
     PS_CHECK(!spools.enabled && !spools.available);
-    PS_CHECK(ps_parse_spoolman_status(malformed, strlen(malformed), &spools) == PS_OK);
+    PS_CHECK(ps_parse_spoolman_status(malformed, strlen(malformed), &spools) == PS_ERR_PROTOCOL);
     PS_CHECK(ps_parse_spoolman_status((char *)"{", 1, &spools) != PS_OK);
-    PS_CHECK(ps_parse_spoolman_spool_id(malformed, strlen(malformed), &spools) == PS_OK);
+    PS_CHECK(ps_parse_spoolman_spool_id(malformed, strlen(malformed), &spools) == PS_ERR_PROTOCOL);
+    char null_id[] = "{\"result\":{\"spool_id\":null}}";
+    char zero_id[] = "{\"result\":{\"id\":0}}";
+    char bad_id[] = "{\"result\":{\"spool_id\":\"bad\"}}";
+    PS_CHECK(ps_parse_spoolman_spool_id(null_id, strlen(null_id), &spools) == PS_OK);
+    PS_CHECK(spools.active_id == 0);
+    PS_CHECK(ps_parse_spoolman_spool_id(zero_id, strlen(zero_id), &spools) == PS_OK);
+    PS_CHECK(spools.active_id == 0);
+    PS_CHECK(ps_parse_spoolman_spool_id(bad_id, strlen(bad_id), &spools) == PS_ERR_PROTOCOL);
 }
 
 static void test_parse_real_status_and_spool_list(void) {

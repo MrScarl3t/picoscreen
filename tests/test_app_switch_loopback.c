@@ -26,33 +26,6 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url);
 
 #include "test_app_switch_internal.h"
 
-static int listen_loopback(char *url, size_t capacity) {
-    int fd = socket(AF_INET, SOCK_STREAM, 0);
-    struct sockaddr_in addr = {.sin_family = AF_INET, .sin_addr.s_addr = htonl(INADDR_LOOPBACK)};
-    socklen_t len = sizeof(addr);
-    if (fd < 0)
-        return -1;
-    if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) != 0 || listen(fd, 8) != 0 ||
-        getsockname(fd, (struct sockaddr *)&addr, &len) != 0) {
-        close(fd);
-        return -1;
-    }
-    snprintf(url, capacity, "http://127.0.0.1:%u", (unsigned)ntohs(addr.sin_port));
-    return fd;
-}
-
-static unsigned descriptor_count(void) {
-    unsigned count = 0;
-    DIR *dir = opendir("/proc/self/fd");
-    PS_CHECK(dir != NULL);
-    if (dir != NULL) {
-        while (readdir(dir) != NULL)
-            ++count;
-        closedir(dir);
-    }
-    return count;
-}
-
 typedef enum client_kind {
     FILES,
     USB,

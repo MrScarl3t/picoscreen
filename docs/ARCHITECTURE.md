@@ -434,8 +434,10 @@ archives. Git checkout builds default to the current commit.
 - Offline CI checks formatting across `src`, `tests`, `libs/m3e` and `sim`.
   `scripts/check-source-policy.py` enforces bounded production C modules,
   header contracts, and the banned function list.
-- Host test suite is 21 tests; M18 adds offline `http_async`, `spools_net`, and
-  `updates_net` coverage alongside cfg, platform, UI, and release checks.
+- The host suite has 41 functional CTest entries plus the optional release
+  packaging test when cross-build tools are installed. UI tests use
+  `ps_ui_test_harness` and domain modules, while core tests cover bounded
+  strings and durable atomic file replacement.
 - M19 adds fixtures `objects_list_m19.json` and
   `objects_query_chamber.json`. Coverage includes AFC-only/MMU-only
   `SELECT_TOOL`, chamber parse/merge/validation, camera/dryer capability
@@ -443,8 +445,8 @@ archives. Git checkout builds default to the current commit.
   parser/watcher plus async list/model sync, and UI snapshots
   `m19-camera`, `m19-dryer`, `m19-dryer-spools`, `m19-usb`, `m19-usb-empty`,
   `m19-chamber`, and `m19-chamber-modal`.
-- M14.5 WiFi command/parser offline tests remain pending; printer profile
-  store tests run offline alongside cfg tests.
+- Wi-Fi command/parser and printer profile store tests run offline alongside
+  configuration tests.
 - `scripts/check-ui-refs.py` compares HTML reference tokens/sections and
   rendered PPM captures (`PS_UI_RENDER_DIR`) against the palette, nav, E-STOP,
   modal geometry, edge bounds, and source rules; run it after UI render changes.

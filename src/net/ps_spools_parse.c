@@ -181,6 +181,11 @@ ps_err_t ps_parse_spoolman_status(char *json, size_t length, ps_spools *spools) 
         ps_json_release(&document);
         return PS_ERR_UNSUPPORTED;
     }
+    items = yyjson_obj_get(result, "spools");
+    if (items && !yyjson_is_arr(items)) {
+        ps_json_release(&document);
+        return PS_ERR_PROTOCOL;
+    }
     {
         yyjson_val *enabled = yyjson_obj_get(result, "enabled");
         yyjson_val *connected = yyjson_obj_get(result, "spoolman_connected");
@@ -193,7 +198,6 @@ ps_err_t ps_parse_spoolman_status(char *json, size_t length, ps_spools *spools) 
                               yyjson_obj_get(result, "spools") != NULL;
     }
     spools->available = spools->enabled;
-    items = yyjson_obj_get(result, "spools");
     if (yyjson_is_arr(items))
         parse_spool_array(items, spools);
     spools->active_id = number_u32(result, "active_spool_id", number_u32(result, "spool_id", 0));
@@ -266,8 +270,23 @@ ps_err_t ps_parse_spoolman_spool_id(char *json, size_t length, ps_spools *spools
         ps_json_release(&document);
         return PS_ERR_PROTOCOL;
     }
-    id = yyjson_obj_get(result, "spool_id") != NULL ? number_u32(result, "spool_id", 0)
-                                                    : number_u32(result, "id", 0);
+    yyjson_val *value = yyjson_obj_get(result, "spool_id");
+    if (!value)
+        value = yyjson_obj_get(result, "id");
+    if (yyjson_is_null(value)) {
+        id = 0;
+    } else if (yyjson_is_num(value)) {
+        double number = yyjson_get_num(value);
+        if (!isfinite(number) || number < 0 || number > UINT32_MAX ||
+            number != (double)(uint32_t)number) {
+            ps_json_release(&document);
+            return PS_ERR_PROTOCOL;
+        }
+        id = (uint32_t)number;
+    } else {
+        ps_json_release(&document);
+        return PS_ERR_PROTOCOL;
+    }
     spools->enabled = true;
     spools->available = true;
     spools->active_id = id;

@@ -15,10 +15,6 @@
 #include "ps_test_util.h"
 #include "test_moonraker_internal.h"
 
-bool read_json(const char *name, char *buffer, size_t capacity, size_t *length) {
-    return ps_fixture_read(name, buffer, capacity, length);
-}
-
 static void test_server_info(void) {
     char json[PS_HTTP_MAX_BODY];
     size_t length = 0;

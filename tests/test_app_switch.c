@@ -35,17 +35,6 @@ static int attach_job(ps_http_async *job) {
     return pair[0];
 }
 
-void init_app(ps_app *app) {
-    ps_settings_defaults(&app->options.settings);
-    ps_http_async_reset(&app->seed_job);
-    ps_app_files_init(&app->files, &app->options, false, &app->startup_resp);
-    ps_app_usb_init(&app->usb, &app->options, false, &app->startup_resp);
-#if PS_TIER_ID >= 3
-    ps_app_spools_init(&app->spools, &app->options, false, &app->startup_resp);
-    ps_app_updates_init(&app->updates, &app->options, false, &app->startup_resp);
-#endif
-}
-
 static void test_job_descriptors(void) {
     ps_app *app = calloc(1, sizeof(*app));
     int fds[4];

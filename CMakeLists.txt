@@ -528,7 +528,7 @@ if(PS_BUILD_TESTS)
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_release_workflows.py")
   add_test(NAME publish_release
     COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_publish_release.sh")
-  foreach(_ps_test core cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
+  foreach(_ps_test core str file_atomic cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c
       tests/ps_test_util.c)
@@ -538,16 +538,33 @@ if(PS_BUILD_TESTS)
     target_link_libraries(test_${_ps_test} PRIVATE ps_net Threads::Threads m)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
-  target_sources(test_ws PRIVATE tests/test_ws_protocol.c tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
-  target_sources(test_files PRIVATE tests/test_files_network.c)
-  target_sources(test_cfg PRIVATE tests/test_cfg_settings.c tests/test_cfg_display.c tests/test_cfg_printers.c)
-  target_sources(test_intent PRIVATE tests/test_intent_extended.c tests/test_intent_phase2.c)
-  target_sources(test_moonraker PRIVATE tests/test_moonraker_telemetry.c tests/test_moonraker_calibration.c tests/test_moonraker_k1.c)
+  target_sources(test_policy PRIVATE tests/test_policy_files.c)
+  target_sources(test_ws PRIVATE tests/test_ws_protocol.c tests/ps_ws_mock.c tests/ps_ws_mock_io.c tests/test_ws_reconnect.c tests/ps_ws_test_support.c)
+  target_sources(test_files PRIVATE tests/test_files_network.c tests/test_files_fetch.c)
+  target_sources(test_cfg PRIVATE tests/test_cfg_settings.c tests/test_cfg_display.c tests/test_cfg_printers.c tests/test_cfg_harness.c)
+  target_sources(test_intent PRIVATE tests/test_intent_extended.c tests/test_intent_phase2.c tests/test_intent_harness.c)
+  target_sources(test_moonraker PRIVATE tests/test_moonraker_telemetry.c tests/test_moonraker_calibration.c tests/test_moonraker_k1.c tests/test_moonraker_harness.c)
   target_sources(test_thumb_cache PRIVATE tests/test_thumb_cache_fixtures.c tests/test_thumb_cache_decode.c tests/test_thumb_cache_lru.c)
-  target_sources(test_ws_cmd PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c)
+  target_sources(test_ws_cmd PRIVATE tests/ps_ws_mock.c tests/ps_ws_mock_io.c tests/test_ws_cmd_protocol.c tests/ps_ws_test_support.c)
 
   add_executable(test_ui
     tests/test_ui.c
+    tests/ps_ui_test_harness.c
+    tests/ps_ui_test_widgets.c
+    tests/ps_ui_test_captures.c
+    tests/test_ui_render.c
+    tests/test_ui_temperature.c
+    tests/test_ui_appearance.c
+    tests/test_ui_wizard_render.c
+    tests/test_ui_scroll.c
+    tests/test_ui_mmu.c
+    tests/test_ui_file_layout.c
+    tests/test_ui_file_density.c
+    tests/test_ui_display_policy.c
+    tests/test_ui_file_titles.c
+    tests/test_ui_file_actions.c
+    tests/test_ui_memory.c
+    tests/test_ui_motion_history.c
     tests/test_ui_updates.c
     tests/test_ui_calibrate_cfg.c
     tests/test_ui_calibration.c
@@ -602,13 +619,13 @@ if(PS_BUILD_TESTS)
     "LINKER:--wrap=ioctl,--wrap=readlink,--wrap=write,--wrap=fsync,--wrap=poll,--wrap=ps_app_self_update_deadline")
   add_test(NAME platform COMMAND test_platform)
 
-  add_executable(test_app_config tests/test_app_config.c tests/ps_test_util.c)
+  add_executable(test_app_config tests/test_app_config.c tests/ps_test_util.c tests/test_app_config_runtime.c)
   target_compile_definitions(test_app_config PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_app_config PRIVATE ps_app Threads::Threads m)
   add_test(NAME app_config COMMAND test_app_config)
 
-  add_executable(test_app_switch tests/test_app_switch.c tests/test_app_switch_loopback.c tests/ps_test_util.c)
+  add_executable(test_app_switch tests/test_app_switch.c tests/test_app_switch_loopback.c tests/ps_test_util.c tests/test_app_switch_harness.c)
   target_compile_definitions(test_app_switch PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_app_switch PRIVATE ps_app Threads::Threads m)
@@ -631,7 +648,7 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
 
-  add_executable(test_http_async tests/test_http_async.c tests/test_http_async_protocol.c tests/ps_test_util.c)
+  add_executable(test_http_async tests/test_http_async.c tests/test_http_async_protocol.c tests/ps_test_util.c tests/test_http_async_harness.c)
   target_include_directories(test_http_async PRIVATE tests)
   target_compile_definitions(test_http_async PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
@@ -654,7 +671,7 @@ if(PS_BUILD_TESTS)
     add_test(NAME ${_ps_test} COMMAND test_${_ps_test})
   endforeach()
 
-  add_executable(test_net_wifi tests/test_net_wifi.c tests/ps_test_util.c)
+  add_executable(test_net_wifi tests/test_net_wifi.c tests/ps_test_util.c tests/test_net_wifi_commands.c)
   target_include_directories(test_net_wifi PRIVATE tests src/platform)
   target_compile_definitions(test_net_wifi PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
