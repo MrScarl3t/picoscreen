@@ -6,64 +6,15 @@
  * Related: core/ps_files.h, net/ps_files_net.c.
  */
 #include "core/ps_files.h"
+#include "core/ps_str.h"
 
 #include <string.h>
-
-static void copy_text(char *out, size_t capacity, const char *text) {
-    size_t length;
-    if (out == NULL || capacity == 0) {
-        return;
-    }
-    out[0] = '\0';
-    if (text == NULL) {
-        return;
-    }
-    length = strlen(text);
-    if (length >= capacity) {
-        length = capacity - 1;
-    }
-    memcpy(out, text, length);
-    out[length] = '\0';
-}
-
-static char lower_char(char character) {
-    if (character >= 'A' && character <= 'Z') {
-        return (char)(character - 'A' + 'a');
-    }
-    return character;
-}
-
-static bool contains_ci(const char *text, const char *needle) {
-    size_t text_length;
-    size_t needle_length;
-    size_t index;
-    if (needle == NULL || needle[0] == '\0') {
-        return true;
-    }
-    text_length = strlen(text);
-    needle_length = strlen(needle);
-    if (needle_length > text_length) {
-        return false;
-    }
-    for (index = 0; index + needle_length <= text_length; index++) {
-        size_t offset;
-        for (offset = 0; offset < needle_length; offset++) {
-            if (lower_char(text[index + offset]) != lower_char(needle[offset])) {
-                break;
-            }
-        }
-        if (offset == needle_length) {
-            return true;
-        }
-    }
-    return false;
-}
 
 static int compare_name(const ps_file_entry *left, const ps_file_entry *right) {
     size_t index = 0;
     while (left->name[index] != '\0' && right->name[index] != '\0') {
-        char a = lower_char(left->name[index]);
-        char b = lower_char(right->name[index]);
+        char a = ps_lower_ascii(left->name[index]);
+        char b = ps_lower_ascii(right->name[index]);
         if (a != b) {
             return a < b ? -1 : 1;
         }
@@ -122,16 +73,16 @@ ps_err_t ps_files_add(ps_file_list *list, const ps_file_entry *entry) {
     }
     target = &list->entries[list->count++];
     memset(target, 0, sizeof(*target));
-    copy_text(target->path, sizeof(target->path), entry->path);
-    copy_text(target->name, sizeof(target->name),
-              entry->name[0] != '\0' ? entry->name : entry->path);
+    ps_copy_text(target->path, sizeof(target->path), entry->path);
+    ps_copy_text(target->name, sizeof(target->name),
+                 entry->name[0] != '\0' ? entry->name : entry->path);
     target->size = entry->size;
     target->modified = entry->modified;
     target->estimated_s = entry->estimated_s;
     target->filament_mm = entry->filament_mm;
     target->filament_g = entry->filament_g;
-    copy_text(target->filament_type, sizeof(target->filament_type), entry->filament_type);
-    copy_text(target->thumbnail, sizeof(target->thumbnail), entry->thumbnail);
+    ps_copy_text(target->filament_type, sizeof(target->filament_type), entry->filament_type);
+    ps_copy_text(target->thumbnail, sizeof(target->thumbnail), entry->thumbnail);
     return PS_OK;
 }
 
@@ -139,7 +90,7 @@ static bool entry_matches(const ps_file_entry *entry, const char *query) {
     if (query == NULL || query[0] == '\0') {
         return true;
     }
-    return contains_ci(entry->name, query) || contains_ci(entry->path, query);
+    return ps_contains_ci(entry->name, query) || ps_contains_ci(entry->path, query);
 }
 
 void ps_files_apply(ps_file_list *list, const char *query, ps_file_sort sort) {
@@ -215,7 +166,7 @@ ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
     }
     target = &queue->entries[queue->count++];
     memset(target, 0, sizeof(*target));
-    copy_text(target->name, sizeof(target->name), entry->name);
+    ps_copy_text(target->name, sizeof(target->name), entry->name);
     target->estimated_s = entry->estimated_s;
     target->filament_mm = entry->filament_mm;
     target->added = entry->added;
@@ -254,8 +205,8 @@ ps_err_t ps_history_add(ps_history *history, const ps_history_entry *entry) {
     }
     target = &history->entries[history->count++];
     memset(target, 0, sizeof(*target));
-    copy_text(target->name, sizeof(target->name), entry->name);
-    copy_text(target->status, sizeof(target->status), entry->status);
+    ps_copy_text(target->name, sizeof(target->name), entry->name);
+    ps_copy_text(target->status, sizeof(target->status), entry->status);
     target->duration_s = entry->duration_s;
     target->filament_mm = entry->filament_mm;
     target->ended = entry->ended;

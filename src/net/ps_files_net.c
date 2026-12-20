@@ -6,26 +6,10 @@
  * Related: net/ps_files_net.h, net/ps_files_parse.c, net/ps_http.h.
  */
 #include "net/ps_files_net.h"
+#include "core/ps_str.h"
 
 #include <stdio.h>
 #include <string.h>
-
-static void copy_text(char *out, size_t capacity, const char *text) {
-    size_t length;
-    if (out == NULL || capacity == 0) {
-        return;
-    }
-    out[0] = '\0';
-    if (text == NULL) {
-        return;
-    }
-    length = strlen(text);
-    if (length >= capacity) {
-        length = capacity - 1;
-    }
-    memcpy(out, text, length);
-    out[length] = '\0';
-}
 
 bool ps_files_encode(const char *input, char *output, size_t capacity) {
     static const char HEX[] = "0123456789ABCDEF";
@@ -80,7 +64,7 @@ ps_err_t ps_files_fetcher_configure(ps_files_fetcher *fetcher, const char *url, 
     if (error != PS_OK) {
         return error;
     }
-    copy_text(fetcher->token, sizeof(fetcher->token), token);
+    ps_copy_text(fetcher->token, sizeof(fetcher->token), token);
     if (timeouts != NULL) {
         fetcher->timeouts = *timeouts;
     }

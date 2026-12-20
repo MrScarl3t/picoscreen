@@ -1,6 +1,5 @@
 #include "config/ps_policy.h"
 #include "ui/ps_ui_config_internal.h"
-#include "ui/screens/ps_system_network_config.h"
 
 void ps_ui_set_cfg_preview_provider(ps_ui_cfg_preview_cb cb, void *user) {
     s_cfg_preview_cb = cb;
@@ -22,9 +21,6 @@ void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user) {
     s_cfg_get_cb = get;
     s_cfg_set_cb = set;
     s_cfg_io_user = user;
-}
-void ps_ui_cfg_reloaded(void) {
-    ps_system_network_config_reload();
 }
 bool ps_ui_cfg_get(const char *key, char *out, size_t cap) {
     return key && out && cap && s_cfg_get_cb && s_cfg_get_cb(key, out, cap, s_cfg_io_user);

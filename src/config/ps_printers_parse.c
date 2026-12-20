@@ -4,171 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-bool ps_printers_copy_text(char *out, size_t cap, const char *text) {
-    size_t length;
-    if (out == NULL || cap == 0 || text == NULL) {
-        return false;
-    }
-    length = strlen(text);
-    if (length >= cap) {
-        return false;
-    }
-    memcpy(out, text, length + 1);
-    return true;
-}
-
-bool ps_printers_valid_name(const char *name) {
-    const unsigned char *cursor;
-    size_t length;
-    if (name == NULL) {
-        return false;
-    }
-    length = strlen(name);
-    if (length == 0 || length >= PS_PRINTER_NAME_MAX) {
-        return false;
-    }
-    for (cursor = (const unsigned char *)name; *cursor != '\0'; cursor++) {
-        if (*cursor < 0x20u || *cursor == 0x7fu || *cursor == '|') {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool ps_printers_valid_host(const char *host) {
-    const unsigned char *cursor;
-    size_t length;
-    if (host == NULL) {
-        return false;
-    }
-    length = strlen(host);
-    if (length == 0 || length >= PS_PRINTER_HOST_MAX) {
-        return false;
-    }
-    for (cursor = (const unsigned char *)host; *cursor != '\0'; cursor++) {
-        if (*cursor <= 0x20u || *cursor == 0x7fu || *cursor == '|' || *cursor == '/' ||
-            *cursor == '?' || *cursor == '#') {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool ps_printers_valid_port(int32_t port) {
-    return port >= 1 && port <= 65535;
-}
-
-static bool parse_uint(const char *text, uint32_t minimum, uint32_t maximum, uint32_t *out) {
-    uint32_t value = 0;
-    size_t digits = 0;
-    const char *cursor = text;
-    if (cursor == NULL || *cursor == '\0') {
-        return false;
-    }
-    while (*cursor != '\0') {
-        if (!isdigit((unsigned char)*cursor)) {
-            return false;
-        }
-        value = value * 10u + (uint32_t)(*cursor - '0');
-        if (value > maximum) {
-            return false;
-        }
-        digits++;
-        cursor++;
-    }
-    if (digits == 0 || value < minimum) {
-        return false;
-    }
-    *out = value;
-    return true;
-}
-
-bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port,
-                                     bool *tls) {
-    const char *cursor;
-    const char *host_start;
-    const char *host_end;
-    const char *port_start;
-    size_t length;
-    uint32_t parsed_port = 80u;
-    if (text == NULL || host == NULL || port == NULL || tls == NULL) {
-        return false;
-    }
-    bool secure = strncmp(text, "https://", 8) == 0;
-    if (!secure && strncmp(text, "http://", 7) != 0)
-        return false;
-    cursor = text + (secure ? 8 : 7);
-    parsed_port = secure ? 443u : 80u;
-    host_start = cursor;
-    if (*host_start == '[') {
-        host_start++;
-        host_end = strchr(host_start, ']');
-        if (host_end == NULL) {
-            return false;
-        }
-        cursor = host_end + 1;
-    } else {
-        host_end = strpbrk(host_start, ":/?#");
-        if (host_end == NULL) {
-            host_end = host_start + strlen(host_start);
-        }
-        cursor = host_end;
-    }
-    length = (size_t)(host_end - host_start);
-    if (length == 0 || length >= host_cap) {
-        return false;
-    }
-    memcpy(host, host_start, length);
-    host[length] = '\0';
-    if (*cursor == ':') {
-        port_start = cursor + 1;
-        cursor = port_start;
-        while (isdigit((unsigned char)*cursor)) {
-            cursor++;
-        }
-        if (cursor == port_start) {
-            return false;
-        }
-        {
-            char port_text[8];
-            size_t port_length = (size_t)(cursor - port_start);
-            if (port_length >= sizeof(port_text)) {
-                return false;
-            }
-            memcpy(port_text, port_start, port_length);
-            port_text[port_length] = '\0';
-            if (!parse_uint(port_text, 1u, 65535u, &parsed_port)) {
-                return false;
-            }
-        }
-    }
-    if (*cursor != '\0' && !(*cursor == '/' && cursor[1] == '\0')) {
-        return false;
-    }
-    if (!ps_printers_valid_host(host)) {
-        return false;
-    }
-    *port = (int32_t)parsed_port;
-    *tls = secure;
-    return true;
-}
-
-bool ps_printers_format_url(const ps_printer_profile *profile, char *out, size_t cap) {
-    const char *open = "";
-    const char *close = "";
-    int written;
-    if (profile == NULL || out == NULL || cap == 0) {
-        return false;
-    }
-    if (strchr(profile->host, ':') != NULL && profile->host[0] != '[') {
-        open = "[";
-        close = "]";
-    }
-    written = snprintf(out, cap, "%s://%s%s%s:%ld", profile->tls ? "https" : "http", open,
-                       profile->host, close, (long)profile->port);
-    return written >= 0 && (size_t)written < cap;
-}
-
 static size_t trim_line(char *line) {
     size_t length = strlen(line);
     size_t start = 0;
@@ -208,7 +43,7 @@ static bool parse_profile_line(char *value, ps_printer_profile *profile) {
     if (!ps_printers_valid_name(value) || !ps_printers_valid_host(first + 1)) {
         return false;
     }
-    if (!parse_uint(second + 1, 1u, 65535u, &port)) {
+    if (!ps_printers_parse_uint(second + 1, 1u, 65535u, &port)) {
         return false;
     }
     memset(profile, 0, sizeof(*profile));
@@ -222,8 +57,7 @@ static bool parse_profile_line(char *value, ps_printer_profile *profile) {
     return true;
 }
 
-bool ps_printers_parse_text(char *text) {
-    ps_printers_store *store = ps_printers_state();
+bool ps_printers_parse_text(char *text, ps_printers_store *store) {
     ps_printer_profile profiles[PS_PRINTERS_MAX];
     size_t count = 0;
     size_t active = 0;
@@ -257,7 +91,7 @@ bool ps_printers_parse_text(char *text) {
         trim_line(value);
         if (strcmp(key, "version") == 0) {
             uint32_t version;
-            if (has_version || !parse_uint(value, 1u, 2u, &version)) {
+            if (has_version || !ps_printers_parse_uint(value, 1u, 2u, &version)) {
                 return false;
             }
             has_version = true;
@@ -267,7 +101,7 @@ bool ps_printers_parse_text(char *text) {
             }
         } else if (strcmp(key, "active") == 0) {
             uint32_t parsed;
-            if (has_active || !parse_uint(value, 0u, PS_PRINTERS_MAX - 1u, &parsed)) {
+            if (has_active || !ps_printers_parse_uint(value, 0u, PS_PRINTERS_MAX - 1u, &parsed)) {
                 return false;
             }
             active = (size_t)parsed;

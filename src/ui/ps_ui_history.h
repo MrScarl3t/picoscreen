@@ -1,4 +1,8 @@
 /* Purpose: Own and publish the UI temperature history ring. */
+/* Ownership: This module owns ring storage and copies pushed samples. */
+/* Threading: All operations require serialization by the UI thread. */
+/* Lifetime: Output samples are copied into caller storage on request. */
+/* Related: ps_ui_history.c and ps_ui_types.h. */
 #ifndef PS_UI_HISTORY_H
 #define PS_UI_HISTORY_H
 #include "ui/ps_ui_types.h"

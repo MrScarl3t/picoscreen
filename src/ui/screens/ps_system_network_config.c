@@ -32,6 +32,8 @@ typedef struct {
     int32_t ip_mode, dns_mode;
 } network_settings;
 
+static void (*s_refresh_network)(void);
+
 static bool s_cfg_loaded;
 static network_settings s_saved;
 static int32_t s_ip_mode, s_dns_mode;
@@ -99,9 +101,6 @@ static lv_obj_t *new_textarea(lv_obj_t *parent, const char *text, const char *pl
     ps_ui_input_style(ta);
     return ta;
 }
-static void modal_close_cb(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
-}
 static void ip_sel(lv_event_t *e) {
     if (!ps_policy_allow_network_edit() || !ps_policy_setting_key_allowed("network.net_ip_mode"))
         return;
@@ -146,7 +145,7 @@ static void field_clicked(lv_event_t *e) {
     }
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *done = ps_modal_footer_button(dialog, "Done", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, modal_close_cb, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(done, kb_done, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
 }
@@ -209,8 +208,8 @@ static void apply_pressed(lv_event_t *e) {
     }
     if (!ps_ui_request_action(PS_UI_ACTION_SAVE_CONFIG, 0))
         ok = false;
-    if (ok)
-        ps_system_network_refresh();
+    if (ok && s_refresh_network)
+        s_refresh_network();
     ps_ui_toast_show(ok ? "Network settings saved" : "Could not save network settings", 2200, !ok);
     ps_sys_refresh_async();
 }
@@ -223,6 +222,10 @@ static void enlarge_segment(lv_obj_t *seg) {
         lv_obj_set_ext_click_area(chip, m3e_scale_px(5));
     }
 }
+void ps_system_network_config_set_refresh(void (*refresh)(void)) {
+    s_refresh_network = refresh;
+}
+
 void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live) {
     bool any_editable = false;
     cfg_load(live);
@@ -280,4 +283,8 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
         ps_sys_action(card.body, "Apply network settings", apply_pressed, NULL, M3E_BUTTON_FILLED);
     lv_obj_set_height(apply, m3e_scale_px(34));
     lv_obj_set_ext_click_area(apply, m3e_scale_px(5));
+}
+
+void ps_ui_cfg_reloaded(void) {
+    ps_system_network_config_reload();
 }

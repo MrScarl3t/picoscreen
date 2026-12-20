@@ -44,48 +44,6 @@ static int32_t clamp_int(int32_t value, int32_t low, int32_t high) {
     return value;
 }
 
-static uint8_t unit_u8(double value) {
-    double scaled = value * 255.0 + 0.5;
-    if (scaled < 0.0)
-        return 0;
-    if (scaled > 255.0)
-        return 255;
-    return (uint8_t)scaled;
-}
-
-static double hue_channel(double p, double q, double t) {
-    if (t < 0.0)
-        t += 1.0;
-    if (t > 1.0)
-        t -= 1.0;
-    if (t < 1.0 / 6.0)
-        return p + (q - p) * 6.0 * t;
-    if (t < 0.5)
-        return q;
-    if (t < 2.0 / 3.0)
-        return p + (q - p) * (2.0 / 3.0 - t) * 6.0;
-    return p;
-}
-
-static uint32_t hsl_to_rgb(int32_t hue, int32_t sat, int32_t light) {
-    hue = ((hue % 360) + 360) % 360;
-    sat = clamp_int(sat, 0, 100);
-    light = clamp_int(light, 0, 100);
-    double h = (double)hue / 360.0;
-    double s = (double)sat / 100.0;
-    double l = (double)light / 100.0;
-    if (s <= 0.0) {
-        uint32_t value = unit_u8(l);
-        return (value << 16) | (value << 8) | value;
-    }
-    double q = l < 0.5 ? l * (1.0 + s) : l + s - l * s;
-    double p = 2.0 * l - q;
-    uint8_t r = unit_u8(hue_channel(p, q, h + 1.0 / 3.0));
-    uint8_t g = unit_u8(hue_channel(p, q, h));
-    uint8_t b = unit_u8(hue_channel(p, q, h - 1.0 / 3.0));
-    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
-}
-
 static void rgb_to_hsl(uint32_t rgb, int32_t *hue, int32_t *sat, int32_t *light) {
     double r = (double)((rgb >> 16) & 255u) / 255.0;
     double g = (double)((rgb >> 8) & 255u) / 255.0;
@@ -112,8 +70,9 @@ static void rgb_to_hsl(uint32_t rgb, int32_t *hue, int32_t *sat, int32_t *light)
 }
 
 static uint32_t current_rgb(const spool_color_state *st) {
-    return hsl_to_rgb(m3e_slider_get_value(st->hue_slider), m3e_slider_get_value(st->sat_slider),
-                      m3e_slider_get_value(st->light_slider));
+    return m3e_hsl_to_rgb(m3e_slider_get_value(st->hue_slider),
+                          m3e_slider_get_value(st->sat_slider),
+                          m3e_slider_get_value(st->light_slider));
 }
 
 static void update_preview(spool_color_state *st) {

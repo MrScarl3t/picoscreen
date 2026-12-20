@@ -1,4 +1,8 @@
 /* Purpose: Internal configuration callback state for the UI facade. */
+/* Ownership: ps_ui.c owns callback slots and does not free user contexts. */
+/* Threading: Registration and callback dispatch run on the UI thread. */
+/* Lifetime: User contexts must outlive registration or be cleared first. */
+/* Related: ps_ui.h and ps_ui_config.c. */
 #ifndef PS_UI_CONFIG_INTERNAL_H
 #define PS_UI_CONFIG_INTERNAL_H
 #include "ui/ps_ui.h"

@@ -15,22 +15,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static bool absolute_path(const char *path, size_t limit) {
-    if (!path || path[0] != '/' || !path[1] || strnlen(path, limit) == limit) {
-        return false;
-    }
-    for (const char *p = path; *p; ++p) {
-        if ((unsigned char)*p < 32 || (unsigned char)*p == 127) {
-            return false;
-        }
-    }
-    return true;
-}
-
-bool ps_app_update_policy_path_valid(const char *path) {
-    return absolute_path(path, PS_POLICY_PATH_MAX);
-}
-
 static bool trusted_mode(const struct stat *info, bool allow_sticky) {
     bool trusted_owner = info->st_uid == geteuid() || info->st_uid == 0;
     return trusted_owner &&
@@ -77,7 +61,8 @@ static int open_helper(char *prefix, size_t prefix_size, char *helper, size_t he
     }
     *tail = '\0';
     int bytes = snprintf(helper, helper_size, "%s/bin/picoscreen-self-update.sh", prefix);
-    if (!absolute_path(prefix, prefix_size) || bytes <= 0 || (size_t)bytes >= helper_size)
+    if (!ps_app_update_absolute_path(prefix, prefix_size) || bytes <= 0 ||
+        (size_t)bytes >= helper_size)
         return -1;
     int prefix_fd = open_prefix(prefix);
     if (prefix_fd < 0)

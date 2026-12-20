@@ -246,51 +246,6 @@ static ps_err_t consume(ps_ws *ws, ps_ws_event *event, bool *ready) {
     return PS_OK;
 }
 
-void ps_ws_init(ps_ws *ws) {
-    if (ws == NULL) {
-        return;
-    }
-    ws->fd = -1;
-    ws->state = PS_WS_CLOSED;
-    ws->rx_len = 0;
-    ws->rx_pos = 0;
-    reset_frame(ws);
-    ws->fragmented = false;
-    ws->fragment_opcode = 0;
-    ws->message_len = 0;
-    ws->control_len = 0;
-    ws->tx_len = 0;
-    ws->tx_pos = 0;
-    ws->header_rx_len = 0;
-    ws->request_len = 0;
-    ws->request_sent = 0;
-    ws->timeouts.connect_ms = 0;
-    ws->timeouts.write_ms = 0;
-    ws->timeouts.read_ms = 0;
-    ws->timeouts.total_ms = 0;
-    ws->handshake_deadline_ms = 0;
-    ws->stage_deadline_ms = 0;
-    ws->read_stage = false;
-    ws->frames_in = 0;
-    ws->frames_out = 0;
-    ws->bytes_in = 0;
-    ws->bytes_out = 0;
-}
-
-void ps_ws_destroy(ps_ws *ws) {
-    if (ws == NULL) {
-        return;
-    }
-    if (ws->fd >= 0) {
-        close(ws->fd);
-    }
-    ps_ws_init(ws);
-}
-
-bool ps_ws_is_open(const ps_ws *ws) {
-    return ws != NULL && ws->state == PS_WS_OPEN && ws->fd >= 0;
-}
-
 ps_err_t ps_ws_read(ps_ws *ws, ps_ws_event *event) {
     if (ws == NULL || event == NULL) {
         return PS_ERR_INVALID;

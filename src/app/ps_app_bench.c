@@ -20,7 +20,7 @@ static void read_kib(const char *path, const char *key, char value[32]) {
     char line[256];
     FILE *file = fopen(path, "r");
     size_t key_length = strlen(key);
-    strcpy(value, "NA");
+    memcpy(value, "NA", sizeof("NA"));
     if (file == NULL) {
         return;
     }

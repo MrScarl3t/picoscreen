@@ -111,7 +111,7 @@ bool ps_widget_known(const char *id) {
 static void finish_tile(ps_layout_tile *tile) {
     tile->known = ps_widget_known(tile->id);
     if (tile->guard_text[0] == '\0')
-        strcpy(tile->guard_text, "always");
+        memcpy(tile->guard_text, "always", sizeof("always"));
     tile->guard.valid = ps_guard_parse(&tile->guard, tile->guard_text);
 }
 

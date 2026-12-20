@@ -11,24 +11,13 @@
 
 #include "config/ps_device_cfg.h"
 
-#include "core/ps_atomic_dir.h"
+#include "core/ps_file_atomic.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
-
-void ps_device_cfg_defaults(ps_device_cfg *cfg) {
-    if (cfg == NULL) {
-        return;
-    }
-    memset(cfg, 0, sizeof(*cfg));
-    (void)snprintf(cfg->fb_path, sizeof(cfg->fb_path), "%s", "/dev/fb0");
-    (void)snprintf(cfg->present_mode, sizeof(cfg->present_mode), "%s", "pwrite");
-    (void)snprintf(cfg->board_id, sizeof(cfg->board_id), "%s", "unknown");
-    cfg->valid = true;
-}
 
 ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
     char buffer[PS_DEVICE_CFG_MAX_BYTES + 1];
@@ -75,54 +64,16 @@ ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
 
 ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
     char buffer[PS_DEVICE_CFG_MAX_BYTES];
-    char temporary[PS_DEVICE_CFG_PATH_MAX + 16];
     size_t length = 0;
-    size_t offset = 0;
-    int written;
-    int fd;
     ps_err_t result;
     if (path == NULL || path[0] == '\0' || cfg == NULL || strlen(path) > PS_DEVICE_CFG_PATH_MAX) {
-        return PS_ERR_INVALID;
-    }
-    written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
-    if (written < 0 || (size_t)written >= sizeof(temporary)) {
         return PS_ERR_INVALID;
     }
     result = ps_device_cfg_format(cfg, buffer, sizeof(buffer), &length);
     if (result != PS_OK) {
         return result;
     }
-    fd = ps_atomic_open_temp(temporary);
-    if (fd < 0) {
-        return PS_ERR_IO;
-    }
-    while (offset < length) {
-        ssize_t chunk = write(fd, buffer + offset, length - offset);
-        if (chunk < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            (void)close(fd);
-            (void)unlink(temporary);
-            return PS_ERR_IO;
-        }
-        if (chunk == 0) {
-            (void)close(fd);
-            (void)unlink(temporary);
-            return PS_ERR_IO;
-        }
-        offset += (size_t)chunk;
-    }
-    if (!ps_atomic_sync_file(fd, path, 0644)) {
-        (void)close(fd);
-        (void)unlink(temporary);
-        return PS_ERR_IO;
-    }
-    if (close(fd) != 0 || rename(temporary, path) != 0) {
-        (void)unlink(temporary);
-        return PS_ERR_IO;
-    }
-    return ps_atomic_sync_parent(path) ? PS_OK : PS_ERR_IO;
+    return ps_file_atomic_write(path, buffer, length);
 }
 
 ps_err_t ps_device_cfg_seed(ps_device_cfg *cfg, const char *profile_path, const char *device_path) {

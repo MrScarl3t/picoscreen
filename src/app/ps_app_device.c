@@ -6,6 +6,7 @@
  * Related: app/ps_app_device.h, config/ps_device_cfg.h, layout/ps_layout.h.
  */
 #include "app/ps_app_device.h"
+#include "core/ps_str.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,17 +17,6 @@
 #include "config/ps_settings.h"
 #include "layout/ps_layout.h"
 
-static void copy_text(char *out, size_t cap, const char *text) {
-    if (out == NULL || cap == 0) {
-        return;
-    }
-    if (text == NULL || text[0] == '\0') {
-        out[0] = '\0';
-        return;
-    }
-    (void)snprintf(out, cap, "%s", text);
-}
-
 static void derive_device_path(ps_app *app) {
     const char *env = getenv("PICOSCREEN_DEVICE_CFG");
     const char *config = app->options.config_path;
@@ -34,7 +24,7 @@ static void derive_device_path(ps_app *app) {
     int written;
     app->device_cfg_path[0] = '\0';
     if (env != NULL && env[0] != '\0' && strlen(env) < sizeof(app->device_cfg_path)) {
-        copy_text(app->device_cfg_path, sizeof(app->device_cfg_path), env);
+        ps_copy_text(app->device_cfg_path, sizeof(app->device_cfg_path), env);
         return;
     }
     slash = config != NULL ? strrchr(config, '/') : NULL;
@@ -52,14 +42,15 @@ static void derive_device_path(ps_app *app) {
         }
     }
     if (config == NULL || config[0] == '\0' || slash == NULL) {
-        copy_text(app->device_cfg_path, sizeof(app->device_cfg_path), "/etc/picoscreen/device.cfg");
+        ps_copy_text(app->device_cfg_path, sizeof(app->device_cfg_path),
+                     "/etc/picoscreen/device.cfg");
         return;
     }
     {
         size_t prefix = (size_t)(slash - config) + 1u;
         if (prefix + strlen("device.cfg") >= sizeof(app->device_cfg_path)) {
-            copy_text(app->device_cfg_path, sizeof(app->device_cfg_path),
-                      "/etc/picoscreen/device.cfg");
+            ps_copy_text(app->device_cfg_path, sizeof(app->device_cfg_path),
+                         "/etc/picoscreen/device.cfg");
             return;
         }
         written = snprintf(app->device_cfg_path, sizeof(app->device_cfg_path), "%.*sdevice.cfg",
@@ -83,11 +74,11 @@ bool ps_app_device_prepare(ps_app *app) {
     app->device_cfg_ready = false;
     (void)ps_device_cfg_seed(&app->device_cfg, NULL, app->device_cfg_path);
     if (app->options.fb_path[0] == '\0' && app->device_cfg.fb_path[0] != '\0') {
-        copy_text(app->options.fb_path, sizeof(app->options.fb_path), app->device_cfg.fb_path);
+        ps_copy_text(app->options.fb_path, sizeof(app->options.fb_path), app->device_cfg.fb_path);
     }
     if (app->options.touch_path[0] == '\0' && app->device_cfg.evdev_path[0] != '\0') {
-        copy_text(app->options.touch_path, sizeof(app->options.touch_path),
-                  app->device_cfg.evdev_path);
+        ps_copy_text(app->options.touch_path, sizeof(app->options.touch_path),
+                     app->device_cfg.evdev_path);
     }
     if (!app->options.rotation_explicit && app->options.rotation == 0 &&
         rotation_valid_nonzero(app->device_cfg.display_rotate) &&
@@ -136,18 +127,18 @@ void ps_app_device_sync(ps_app *app) {
     }
     next = app->device_cfg;
     if (app->fb.path[0] != '\0') {
-        copy_text(next.fb_path, sizeof(next.fb_path), app->fb.path);
+        ps_copy_text(next.fb_path, sizeof(next.fb_path), app->fb.path);
     }
     next.native_width = app->fb.phys_w;
     next.native_height = app->fb.phys_h;
     next.display_rotate = app->options.rotation;
-    copy_text(next.present_mode, sizeof(next.present_mode),
-              app->fb.pwrite_mode ? "pwrite" : "mmap");
+    ps_copy_text(next.present_mode, sizeof(next.present_mode),
+                 app->fb.pwrite_mode ? "pwrite" : "mmap");
     if (app->touch_ready && app->options.touch_path[0] != '\0') {
-        copy_text(next.evdev_path, sizeof(next.evdev_path), app->options.touch_path);
+        ps_copy_text(next.evdev_path, sizeof(next.evdev_path), app->options.touch_path);
     }
     if (app->backlight.path[0] != '\0') {
-        copy_text(next.backlight_path, sizeof(next.backlight_path), app->backlight.path);
+        ps_copy_text(next.backlight_path, sizeof(next.backlight_path), app->backlight.path);
     }
     next.screen_diagonal_tenths = resolved_diagonal(
         app, ps_setting_get_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN));

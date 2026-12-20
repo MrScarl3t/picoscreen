@@ -34,6 +34,10 @@ lv_obj_t *ps_ui_col(lv_obj_t *parent);
 /* Timer owners must call ps_ui_timer_delete, including during object teardown. */
 lv_timer_t *ps_ui_timer_create(lv_timer_cb_t cb, uint32_t period, void *user_data);
 void ps_ui_timer_delete(lv_timer_t *timer);
+void ps_overlay_stop_timer(lv_timer_t **timer);
+lv_obj_t *ps_overlay_create_root(lv_obj_t *layer);
+void ps_modal_close_cb(lv_event_t *event);
+lv_obj_t *ps_ui_empty_state(lv_obj_t *parent, const char *text);
 void ps_ui_timers_set_dark(bool dark);
 void ps_ui_label_set_if_changed(lv_obj_t *label, const char *text);
 

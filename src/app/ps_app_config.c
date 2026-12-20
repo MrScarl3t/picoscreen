@@ -131,22 +131,6 @@ bool ps_app_cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
     return written >= 0 && (size_t)written < cap;
 }
 
-void ps_app_touch_apply_calibration(ps_app *app, bool clear_invalid) {
-    ps_touch_cal cal;
-    if (app == NULL || !app->touch_ready) {
-        return;
-    }
-    cal.min_x = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_X);
-    cal.max_x = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MAX_X);
-    cal.min_y = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_Y);
-    cal.max_y = ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MAX_Y);
-    if (cal.max_x > cal.min_x && cal.max_y > cal.min_y) {
-        (void)ps_evdev_set_calibration(&app->touch, &cal);
-    } else if (clear_invalid) {
-        (void)ps_evdev_set_calibration(&app->touch, NULL);
-    }
-}
-
 bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
     char section[24];
     char name[PS_SETTING_KEY_MAX];

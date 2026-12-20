@@ -43,11 +43,6 @@ static void eject_pressed(lv_event_t *e) {
     ps_ui_toast_show("USB unmount requested", 2400, false);
 }
 
-static void empty_state(lv_obj_t *parent, const char *text) {
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
-}
-
 static void header(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
@@ -120,7 +115,7 @@ lv_obj_t *ps_print_usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(body, 0, m3e_space(1), 0);
     lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     if (!m || !m->usb_present) {
-        empty_state(body, "USB drive disconnected");
+        ps_ui_empty_state(body, "USB drive disconnected");
         return body;
     }
     header(body, m);
@@ -132,7 +127,7 @@ lv_obj_t *ps_print_usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_text_font(caption, &lv_font_montserrat_10);
     }
     if (m->usb_file_count == 0) {
-        empty_state(body, "No files on USB drive");
+        ps_ui_empty_state(body, "No files on USB drive");
         return body;
     }
     lv_obj_t *list = lv_obj_create(body);

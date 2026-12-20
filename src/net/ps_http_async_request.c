@@ -89,21 +89,13 @@ static ps_err_t build_post(const ps_url *url, const char *path, const char *cont
                            const char *body, size_t body_length, const char *token, char *request,
                            size_t capacity, size_t *length) {
     char host[PS_URL_HOST_MAX + 16];
-    uint16_t default_port = url->tls ? 443u : 80u;
     const char *auth = token != NULL && token[0] != '\0' ? token : NULL;
     int written;
     if (content_type == NULL || body == NULL || memchr(body, '\0', body_length) != NULL ||
         !ps_http_safe_text(content_type, 64))
         return PS_ERR_INVALID;
-    if (strchr(url->host, ':') != NULL) {
-        if (url->port == default_port)
-            snprintf(host, sizeof(host), "[%s]", url->host);
-        else
-            snprintf(host, sizeof(host), "[%s]:%u", url->host, (unsigned)url->port);
-    } else if (url->port == default_port) {
-        snprintf(host, sizeof(host), "%s", url->host);
-    } else {
-        snprintf(host, sizeof(host), "%s:%u", url->host, (unsigned)url->port);
+    if (!ps_url_format_host(url, host, sizeof(host))) {
+        return PS_ERR_TOO_LARGE;
     }
     if (auth != NULL) {
         written = snprintf(request, capacity,

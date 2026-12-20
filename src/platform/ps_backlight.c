@@ -87,7 +87,7 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
         if (strlen(path) >= sizeof(brightness)) {
             return PS_ERR_TOO_LARGE;
         }
-        strcpy(brightness, path);
+        memcpy(brightness, path, strlen(path) + 1u);
         base_len = strlen(path) - strlen("/brightness");
     } else {
         base_len = strlen(path);
@@ -100,7 +100,7 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
         return PS_ERR_TOO_LARGE;
     }
     memcpy(maximum, brightness, base_len);
-    strcpy(maximum + base_len, "/max_brightness");
+    memcpy(maximum + base_len, "/max_brightness", sizeof("/max_brightness"));
     bl->max_value = read_max(maximum);
     if (bl->max_value <= 0) {
         return PS_ERR_UNSUPPORTED;
@@ -109,7 +109,7 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
         int power_fd;
         ssize_t wrote;
         memcpy(bl_power, brightness, base_len);
-        strcpy(bl_power + base_len, "/bl_power");
+        memcpy(bl_power + base_len, "/bl_power", sizeof("/bl_power"));
         power_fd = open(bl_power, O_WRONLY | O_CLOEXEC);
         if (power_fd >= 0) {
             wrote = write(power_fd, "0", 1);
@@ -121,7 +121,7 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
     if (fd < 0) {
         return errno == EACCES || errno == EROFS ? PS_ERR_READ_ONLY : PS_ERR_IO;
     }
-    strcpy(bl->path, brightness);
+    memcpy(bl->path, brightness, strlen(brightness) + 1u);
     bl->fd = fd;
     ps_backlight_set(bl, bl->percent);
     return PS_OK;

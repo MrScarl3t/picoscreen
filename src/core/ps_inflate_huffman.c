@@ -73,17 +73,18 @@ static bool copy_distance(ps_inflate *state, ps_inflate_sink sink, void *context
     return true;
 }
 
+static const uint16_t LENGTH_BASE[29] = {3,  4,  5,  6,   7,   8,   9,   10,  11, 13,
+                                         15, 17, 19, 23,  27,  31,  35,  43,  51, 59,
+                                         67, 83, 99, 115, 131, 163, 195, 227, 258};
+static const uint8_t LENGTH_EXTRA[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
+                                         2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
+static const uint16_t DIST_BASE[30] = {
+    1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
+    193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
+static const uint8_t DIST_EXTRA[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
+                                       6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
+
 bool ps_inflate_fixed_block(ps_inflate *state, ps_inflate_sink sink, void *context) {
-    static const uint16_t LENGTH_BASE[29] = {3,  4,  5,  6,   7,   8,   9,   10,  11, 13,
-                                             15, 17, 19, 23,  27,  31,  35,  43,  51, 59,
-                                             67, 83, 99, 115, 131, 163, 195, 227, 258};
-    static const uint8_t LENGTH_EXTRA[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
-                                             2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-    static const uint16_t DIST_BASE[30] = {
-        1,   2,   3,   4,   5,   7,    9,    13,   17,   25,   33,   49,   65,    97,    129,
-        193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577};
-    static const uint8_t DIST_EXTRA[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
-                                           6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
     uint8_t lengths[288];
     ps_huffman literals;
     ps_huffman distances;
@@ -206,18 +207,6 @@ bool ps_inflate_dynamic_block(ps_inflate *state, ps_inflate_sink sink, void *con
         } else if (symbol == 256) {
             return true;
         } else if (symbol <= 285) {
-            static const uint16_t LENGTH_BASE[29] = {3,  4,  5,  6,   7,   8,   9,   10,  11, 13,
-                                                     15, 17, 19, 23,  27,  31,  35,  43,  51, 59,
-                                                     67, 83, 99, 115, 131, 163, 195, 227, 258};
-            static const uint8_t LENGTH_EXTRA[29] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2,
-                                                     2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0};
-            static const uint16_t DIST_BASE[30] = {1,    2,    3,    4,     5,     7,    9,    13,
-                                                   17,   25,   33,   49,    65,    97,   129,  193,
-                                                   257,  385,  513,  769,   1025,  1537, 2049, 3073,
-                                                   4097, 6145, 8193, 12289, 16385, 24577};
-            static const uint8_t DIST_EXTRA[30] = {0, 0, 0,  0,  1,  1,  2,  2,  3,  3,
-                                                   4, 4, 5,  5,  6,  6,  7,  7,  8,  8,
-                                                   9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
             unsigned slot = (unsigned)symbol - 257u;
             size_t length = LENGTH_BASE[slot] + (size_t)bits(state, LENGTH_EXTRA[slot]);
             int dist_symbol = decode_symbol(state, &distances);

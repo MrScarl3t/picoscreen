@@ -9,52 +9,8 @@
 
 #include <string.h>
 
+#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
-
-/* Only app-owned timers belong here. LVGL display/input timers stay live for wake. */
-#define PS_UI_TIMER_MAX 32
-static lv_timer_t *s_timers[PS_UI_TIMER_MAX];
-static bool s_timers_dark;
-
-lv_timer_t *ps_ui_timer_create(lv_timer_cb_t cb, uint32_t period, void *user_data) {
-    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
-        if (s_timers[i])
-            continue;
-        lv_timer_t *timer = lv_timer_create(cb, period, user_data);
-        if (timer && s_timers_dark)
-            lv_timer_pause(timer);
-        s_timers[i] = timer;
-        return timer;
-    }
-    return NULL;
-}
-
-void ps_ui_timer_delete(lv_timer_t *timer) {
-    if (!timer)
-        return;
-    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
-        if (s_timers[i] == timer) {
-            s_timers[i] = NULL;
-            lv_timer_delete(timer);
-            return;
-        }
-    }
-}
-
-void ps_ui_timers_set_dark(bool dark) {
-    s_timers_dark = dark;
-    for (size_t i = 0; i < PS_UI_TIMER_MAX; i++) {
-        lv_timer_t *timer = s_timers[i];
-        if (!timer)
-            continue;
-        if (dark)
-            lv_timer_pause(timer);
-        else {
-            lv_timer_reset(timer);
-            lv_timer_resume(timer);
-        }
-    }
-}
 
 void ps_ui_label_set_if_changed(lv_obj_t *label, const char *text) {
     const char *before = label ? lv_label_get_text(label) : NULL;
@@ -300,29 +256,20 @@ void ps_ui_fit(lv_obj_t *label) {
         lv_obj_set_height(label, lv_font_get_line_height(font));
 }
 
-bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id) {
-    if (!model || id < 0 || id >= PS_MODULE_COUNT)
-        return false;
-    return model->modules == 0 || (model->modules & (1u << (uint32_t)id)) != 0;
+void ps_modal_close_cb(lv_event_t *event) {
+    m3e_modal_close(lv_event_get_user_data(event));
 }
 
-bool ps_ui_queue_available(const ps_ui_model *model) {
-    return model && (model->caps.flags & PS_CAP_JOB_QUEUE) != 0 &&
-           ps_ui_module_enabled(model, PS_MODULE_JOB_QUEUE);
+lv_obj_t *ps_overlay_create_root(lv_obj_t *layer) {
+    lv_obj_t *root = lv_obj_create(layer);
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(root, false);
+    lv_obj_set_clickable(root, true);
+    return root;
 }
 
-bool ps_ui_history_available(const ps_ui_model *model) {
-    return model && (model->caps.flags & PS_CAP_HISTORY) != 0 &&
-           ps_ui_module_enabled(model, PS_MODULE_HISTORY);
-}
-
-static const ps_seed_preset s_seed_presets[] = {
-    {"Blue", 59, 130, 246},  {"Red", 239, 68, 68},     {"Emerald", 16, 185, 129},
-    {"Amber", 245, 158, 11}, {"Violet", 139, 92, 246}, {"Cyan", 6, 182, 212},
-};
-
-const ps_seed_preset *ps_ui_seed_presets(size_t *count) {
-    if (count)
-        *count = sizeof(s_seed_presets) / sizeof(s_seed_presets[0]);
-    return s_seed_presets;
+lv_obj_t *ps_ui_empty_state(lv_obj_t *parent, const char *text) {
+    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(label, LV_PCT(100));
+    return label;
 }

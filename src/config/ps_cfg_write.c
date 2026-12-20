@@ -4,7 +4,7 @@
 
 #include "config/ps_cfg.h"
 
-#include "core/ps_atomic_dir.h"
+#include "core/ps_file_atomic.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -112,17 +112,9 @@ ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity
 
 ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
     char *buffer;
-    char temporary[PS_CFG_SAVE_TMP_MAX];
     size_t length = 0;
-    size_t offset = 0;
-    int fd;
-    int written;
     ps_err_t result;
     if (path == NULL || path[0] == '\0' || strlen(path) >= 252 || settings == NULL) {
-        return PS_ERR_INVALID;
-    }
-    written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
-    if (written < 0 || (size_t)written >= sizeof(temporary)) {
         return PS_ERR_INVALID;
     }
     buffer = malloc(PS_CFG_SAVE_BUFFER_MAX);
@@ -133,43 +125,7 @@ ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
         free(buffer);
         return result;
     }
-    fd = ps_atomic_open_temp(temporary);
-    if (fd < 0) {
-        free(buffer);
-        return PS_ERR_IO;
-    }
-    while (offset < length) {
-        ssize_t chunk = write(fd, buffer + offset, length - offset);
-        if (chunk < 0) {
-            if (errno == EINTR) {
-                continue;
-            }
-            free(buffer);
-            (void)close(fd);
-            (void)unlink(temporary);
-            return PS_ERR_IO;
-        }
-        if (chunk == 0) {
-            free(buffer);
-            (void)close(fd);
-            (void)unlink(temporary);
-            return PS_ERR_IO;
-        }
-        offset += (size_t)chunk;
-    }
+    result = ps_file_atomic_write(path, buffer, length);
     free(buffer);
-    if (!ps_atomic_sync_file(fd, path, 0644)) {
-        (void)close(fd);
-        (void)unlink(temporary);
-        return PS_ERR_IO;
-    }
-    if (close(fd) != 0) {
-        (void)unlink(temporary);
-        return PS_ERR_IO;
-    }
-    if (rename(temporary, path) != 0) {
-        (void)unlink(temporary);
-        return PS_ERR_IO;
-    }
-    return ps_atomic_sync_parent(path) ? PS_OK : PS_ERR_IO;
+    return result;
 }

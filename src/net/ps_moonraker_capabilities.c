@@ -7,12 +7,9 @@
  */
 #include "net/ps_moonraker.h"
 #include "net/ps_moonraker_parse_internal.h"
+#include "net/ps_sensor_parse.h"
 
 #include <strings.h>
-
-static bool is_temperature_host(const char *name) {
-    return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
-}
 
 static uint32_t capability_for(const char *name) {
     uint32_t flags = 0;

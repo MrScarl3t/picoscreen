@@ -7,8 +7,6 @@
  */
 #include "app/ps_app_runtime_internal.h"
 
-#include <fcntl.h>
-#include <signal.h>
 #include <stdio.h>
 #include <unistd.h>
 
@@ -24,52 +22,6 @@
 #include "ui/screens/ps_wizard.h"
 
 static ps_app s_app;
-static volatile sig_atomic_t s_wake_fd = -1;
-static volatile sig_atomic_t s_stop_requested = 0;
-
-bool ps_app_stop_requested(void) {
-    return s_stop_requested != 0;
-}
-
-void ps_app_request_stop(void) {
-    ssize_t ignored;
-    s_stop_requested = 1;
-    if (s_wake_fd >= 0) {
-        ignored = write(s_wake_fd, "x", 1);
-        (void)ignored;
-    }
-}
-
-static bool open_pipe(ps_app *app) {
-    if (pipe(app->wake_fds) != 0) {
-        return false;
-    }
-    if (fcntl(app->wake_fds[0], F_SETFL, O_NONBLOCK) != 0 ||
-        fcntl(app->wake_fds[1], F_SETFL, O_NONBLOCK) != 0 ||
-        fcntl(app->wake_fds[0], F_SETFD, FD_CLOEXEC) != 0 ||
-        fcntl(app->wake_fds[1], F_SETFD, FD_CLOEXEC) != 0) {
-        close(app->wake_fds[0]);
-        close(app->wake_fds[1]);
-        app->wake_fds[0] = -1;
-        app->wake_fds[1] = -1;
-        return false;
-    }
-    s_wake_fd = app->wake_fds[1];
-    return true;
-}
-
-static void close_pipe(ps_app *app) {
-    s_wake_fd = -1;
-    if (app->wake_fds[0] >= 0) {
-        close(app->wake_fds[0]);
-    }
-    if (app->wake_fds[1] >= 0) {
-        close(app->wake_fds[1]);
-    }
-    app->wake_fds[0] = -1;
-    app->wake_fds[1] = -1;
-}
-
 ps_err_t ps_app_run(const ps_app_options *options) {
     ps_app *app = &s_app;
     ps_err_t result = PS_OK;
@@ -89,8 +41,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     ps_app_reset_runtime(app);
     app->options = *options;
     app->bench = options->bench_seconds > 0;
-    s_stop_requested = 0;
-    if (!open_pipe(app)) {
+    if (!ps_app_stop_open_pipe(app)) {
         return PS_ERR_IO;
     }
     if (!app->bench) {
@@ -110,7 +61,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     }
     if (result != PS_OK) {
         fprintf(stderr, "picoscreen: framebuffer unavailable: %s\n", ps_err_name(result));
-        close_pipe(app);
+        ps_app_stop_close_pipe(app);
         return result;
     }
     if (!app->bench) {
@@ -238,6 +189,6 @@ cleanup:
     ps_evdev_close(&app->touch);
     ps_backlight_close(&app->backlight);
     ps_fbdev_close(&app->fb);
-    close_pipe(app);
+    ps_app_stop_close_pipe(app);
     return result;
 }

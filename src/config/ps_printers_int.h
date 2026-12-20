@@ -26,7 +26,6 @@ typedef struct ps_printers_store {
     size_t active;
 } ps_printers_store;
 
-ps_printers_store *ps_printers_state(void);
 bool ps_printers_copy_text(char *out, size_t cap, const char *text);
 bool ps_printers_valid_name(const char *name);
 bool ps_printers_valid_host(const char *host);
@@ -38,9 +37,10 @@ unsigned ps_printers_caps_flags(const ps_printer_caps_cache *caps);
 bool ps_printers_caps_parse_line(char *value, ps_printer_profile *profiles, size_t count,
                                  bool *has_caps);
 bool ps_printers_format_url(const ps_printer_profile *profile, char *out, size_t cap);
-bool ps_printers_parse_text(char *text);
+bool ps_printers_parse_text(char *text, ps_printers_store *store);
+bool ps_printers_parse_uint(const char *text, uint32_t minimum, uint32_t maximum, uint32_t *out);
 bool ps_printers_derive_path(const char *config_path, char *out, size_t cap);
-bool ps_printers_load(void);
-ps_err_t ps_printers_save(void);
+bool ps_printers_load(ps_printers_store *store);
+ps_err_t ps_printers_save(const ps_printers_store *store);
 
 #endif

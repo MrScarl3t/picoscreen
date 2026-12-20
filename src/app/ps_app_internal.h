@@ -162,6 +162,8 @@ void ps_app_install_copy_model(ps_app *app);
 #endif
 /* True after SIGINT/SIGTERM or a self-pipe wake request. */
 bool ps_app_stop_requested(void);
+bool ps_app_stop_open_pipe(ps_app *app);
+void ps_app_stop_close_pipe(ps_app *app);
 /* Disables touch after an fd error. */
 void ps_app_touch_disable(ps_app *app);
 /* Drains all bounded evdev frames and feeds queued samples to LVGL. */

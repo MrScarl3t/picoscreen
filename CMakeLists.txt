@@ -147,6 +147,7 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_item.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_pick.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_filter.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_filter_state.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_color_grid.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_spool_color.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_modal_mmu_path.c)
@@ -166,11 +167,14 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_identity.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_install.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_launch.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_path.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_flow.c)
 endif()
 
 add_library(ps_core STATIC
   src/core/ps_err.c
+  src/core/ps_str.c
+  src/core/ps_file_atomic.c
   src/core/ps_types.c
   src/core/ps_snapshot.c
   src/core/ps_budget.c
@@ -187,7 +191,9 @@ add_library(ps_core STATIC
   src/core/ps_thumb_cache.c
   src/core/ps_diag.c
   src/config/ps_settings.c
+  src/config/ps_settings_defaults.c
   src/config/ps_settings_parse.c
+  src/config/ps_settings_parse_values.c
   src/config/ps_policy.c
   src/config/ps_policy_parse.c
   src/config/ps_cfg.c
@@ -199,6 +205,7 @@ add_library(ps_core STATIC
   src/config/ps_printers.c
   src/config/ps_printers_caps.c
   src/config/ps_printers_parse.c
+  src/config/ps_printers_values.c
   src/config/ps_printers_io.c
   src/layout/ps_hw_guard.c
   src/layout/ps_breakpoint.c
@@ -215,12 +222,15 @@ target_compile_options(ps_yyjson PRIVATE -w)
 add_library(ps_net STATIC
   src/net/ps_url.c
   src/net/ps_http.c
+  src/net/ps_http_request.c
   src/net/ps_http_async.c
   src/net/ps_http_async_request.c
   src/net/ps_http_connect.c
+  src/net/ps_net_socket.c
   src/net/ps_http_parse.c
   src/net/ps_json.c
   src/net/ps_ws.c
+  src/net/ps_ws_lifecycle.c
   src/net/ps_ws_random.c
   src/net/ps_ws_connect.c
   src/net/ps_ws_send.c
@@ -231,6 +241,7 @@ add_library(ps_net STATIC
   src/net/ps_session.c
   src/net/ps_session_model.c
   src/net/ps_session_parse.c
+  src/net/ps_session_subscribe.c
   src/net/ps_session_merge.c
   src/net/ps_session_merge_motion.c
   src/net/ps_session_merge_print.c
@@ -270,9 +281,11 @@ add_library(ps_platform STATIC
   src/platform/ps_backlight.c
   src/platform/ps_backlight_discover.c
   src/platform/ps_net_wifi.c
+  src/platform/ps_net_wifi_connect.c
   src/platform/ps_net_wifi_async.c
   src/platform/ps_net_wifi_cmd.c
   src/platform/ps_net_wifi_parse.c
+  src/platform/ps_net_wifi_scan_parse.c
   src/platform/ps_usb_mount.c)
 target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_platform PUBLIC ps_core Threads::Threads)
@@ -301,6 +314,10 @@ add_subdirectory(libs/m3e)
 
 add_library(ps_ui STATIC
   src/ui/ps_ui.c
+  src/ui/ps_ui_state.c
+  src/ui/ps_ui_nav.c
+  src/ui/ps_ui_style.c
+  src/ui/ps_ui_settings.c
   src/ui/ps_ui_compare.c
   src/ui/ps_ui_history.c
   src/ui/ps_ui_model_defaults.c
@@ -310,10 +327,14 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_events.c
   src/ui/ps_ui_intent.c
   src/ui/ps_shell.c
+  src/ui/ps_shell_banners.c
   src/ui/ps_shell_estop.c
   src/ui/ps_subjects.c
+  src/ui/ps_subjects_update.c
   src/ui/ps_subjects_detail.c
   src/ui/ps_ui_util.c
+  src/ui/ps_ui_util_model.c
+  src/ui/ps_ui_timers.c
   src/ui/ps_ui_segments.c
   src/ui/ps_ui_cube.c
   src/ui/ps_ui_thumb.c
@@ -324,8 +345,10 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_home_graph.c
   src/ui/screens/ps_home_library.c
   src/ui/screens/ps_print.c
+  src/ui/screens/ps_print_header.c
   src/ui/screens/ps_print_files.c
   src/ui/screens/ps_print_folders.c
+  src/ui/screens/ps_print_folder_state.c
   src/ui/screens/ps_print_titles.c
   src/ui/screens/ps_print_layout.c
   src/ui/screens/ps_print_badge.c
@@ -353,6 +376,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_text_keyboard.c
   src/ui/screens/ps_calibration.c
   src/ui/screens/ps_system.c
+  src/ui/screens/ps_system_nav.c
   src/ui/screens/ps_system_pages.c
   src/ui/screens/ps_system_safety.c
   src/ui/screens/ps_system_pages_info.c
@@ -394,6 +418,7 @@ target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC
   src/app/ps_app.c
+  src/app/ps_app_stop.c
   src/app/ps_app_model.c
   src/app/ps_app_config.c
   src/app/ps_app_config_backup.c
@@ -428,6 +453,7 @@ target_link_libraries(picoscreen PRIVATE ps_app)
 
 add_executable(picoscreen-sim
   sim/picoscreen_sim.c
+  sim/ps_sim_display.c
   sim/ps_sim_cli.c
   sim/ps_mock.c
   libs/m3e/gallery/m3e_png.c)
@@ -457,6 +483,7 @@ if(PS_BUILD_TESTS)
     src/app/ps_app_self_update.c src/app/ps_app_self_update_manifest.c
     src/app/ps_app_self_update_identity.c
     src/app/ps_app_self_update_install.c src/app/ps_app_self_update_launch.c
+    src/app/ps_app_self_update_path.c
     src/net/ps_self_update.c)
   target_include_directories(test_update_manifest PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
   target_link_libraries(test_update_manifest PRIVATE ps_yyjson)
@@ -466,7 +493,8 @@ if(PS_BUILD_TESTS)
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/update_channel.json")
   add_executable(test_update_flow tests/test_update_flow.c
     src/app/ps_app_self_update_flow.c src/app/ps_app_self_update_install.c
-    src/app/ps_app_self_update_launch.c src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+    src/app/ps_app_self_update_launch.c src/app/ps_app_self_update_path.c
+    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
   target_include_directories(test_update_flow PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_link_libraries(test_update_flow PRIVATE ps_yyjson)
   target_compile_options(test_update_flow PRIVATE -UNDEBUG -fno-lto)

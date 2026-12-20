@@ -26,20 +26,15 @@ static lv_obj_t *scroll_list(lv_obj_t *parent) {
     return list;
 }
 
-static void empty_state(lv_obj_t *parent, const char *text) {
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
-}
-
 lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     lv_obj_t *list = scroll_list(parent);
     if (!ps_ui_queue_available(m)) {
-        empty_state(list, "Job queue is not available on this printer");
+        ps_ui_empty_state(list, "Job queue is not available on this printer");
         return list;
     }
     if (m->queue_count == 0) {
-        empty_state(list, "Queue is empty - add files from the Files tab");
+        ps_ui_empty_state(list, "Queue is empty - add files from the Files tab");
         return list;
     }
     for (uint8_t i = 0; i < m->queue_count && i < PS_UI_QUEUE_MAX; i++) {
@@ -89,11 +84,11 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     lv_obj_t *list = scroll_list(parent);
     if (!ps_ui_history_available(m)) {
-        empty_state(list, "Print history is not available on this printer");
+        ps_ui_empty_state(list, "Print history is not available on this printer");
         return list;
     }
     if (m->history_count == 0) {
-        empty_state(list, "No finished prints in history");
+        ps_ui_empty_state(list, "No finished prints in history");
         return list;
     }
     for (uint8_t i = 0; i < m->history_count && i < PS_UI_HISTORY_MAX; i++) {

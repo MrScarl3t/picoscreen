@@ -12,7 +12,8 @@
 
 #include "lvgl.h"
 
-void ps_wizard_build_step(lv_obj_t *body, int32_t step);
+void ps_wizard_build_step(lv_obj_t *body, int32_t step, bool (*active)(void),
+                          void (*rebuild)(void *));
 void ps_wizard_rebuild(void *unused);
 void ps_wizard_build_header(lv_obj_t *parent, int32_t step);
 void ps_wizard_build_finish_details(lv_obj_t *parent);

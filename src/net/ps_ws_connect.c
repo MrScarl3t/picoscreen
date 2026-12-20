@@ -9,6 +9,7 @@
  * PS_ERR_UNSUPPORTED before any socket is created, so an https:// printer URL
  * can never silently downgrade the WebSocket handshake to plaintext.
  */
+#include "net/ps_net_socket.h"
 #include "net/ps_ws_internal.h"
 
 #include <arpa/inet.h>
@@ -20,75 +21,14 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
-static socklen_t fill_address(const ps_url *url, struct sockaddr_storage *storage) {
-    memset(storage, 0, sizeof(*storage));
-    if (strcmp(url->host, "localhost") == 0) {
-        struct sockaddr_in *address = (struct sockaddr_in *)storage;
-        address->sin_family = AF_INET;
-        address->sin_port = htons(url->port);
-        address->sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        return (socklen_t)sizeof(*address);
-    }
-    {
-        struct in_addr address4;
-        if (inet_pton(AF_INET, url->host, &address4) == 1) {
-            struct sockaddr_in *address = (struct sockaddr_in *)storage;
-            address->sin_family = AF_INET;
-            address->sin_port = htons(url->port);
-            address->sin_addr = address4;
-            return (socklen_t)sizeof(*address);
-        }
-    }
-    {
-        struct in6_addr address6;
-        if (inet_pton(AF_INET6, url->host, &address6) == 1) {
-            struct sockaddr_in6 *address = (struct sockaddr_in6 *)storage;
-            address->sin6_family = AF_INET6;
-            address->sin6_port = htons(url->port);
-            address->sin6_addr = address6;
-            return (socklen_t)sizeof(*address);
-        }
-    }
-    return 0;
-}
-
 ps_err_t ps_ws_connect_start(const ps_url *url, int *out_fd) {
-    struct sockaddr_storage storage;
-    socklen_t length;
-    int fd;
-    int flags;
-    int result;
     if (url == NULL || out_fd == NULL) {
         return PS_ERR_INVALID;
     }
     if (url->tls) {
         return PS_ERR_UNSUPPORTED;
     }
-    length = fill_address(url, &storage);
-    if (length == 0) {
-        return PS_ERR_UNSUPPORTED;
-    }
-    fd = socket(((struct sockaddr *)&storage)->sa_family, SOCK_STREAM, 0);
-    if (fd < 0) {
-        return PS_ERR_IO;
-    }
-    flags = fcntl(fd, F_GETFL, 0);
-    if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
-        close(fd);
-        return PS_ERR_IO;
-    }
-    (void)fcntl(fd, F_SETFD, FD_CLOEXEC);
-    result = connect(fd, (struct sockaddr *)&storage, length);
-    if (result == 0) {
-        *out_fd = fd;
-        return PS_OK;
-    }
-    if (errno == EINPROGRESS || errno == EAGAIN || errno == EINTR) {
-        *out_fd = fd;
-        return PS_ERR_INCOMPLETE;
-    }
-    close(fd);
-    return PS_ERR_IO;
+    return ps_net_socket_connect(url, out_fd);
 }
 
 ps_err_t ps_ws_connect_poll(int fd) {

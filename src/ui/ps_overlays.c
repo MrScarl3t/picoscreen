@@ -6,6 +6,7 @@
  * Related: ui/ps_overlays.h, ui/ps_overlay_*.c, ui/ps_ui.c
  */
 #include "ui/ps_overlays.h"
+#include "ui/ps_overlay_fault_internal.h"
 
 #include "lvgl.h"
 
@@ -19,10 +20,6 @@ void ps_overlay_aod_update(const ps_ui_model *model);
 void ps_overlay_aod_set(bool show);
 bool ps_overlay_aod_active(void);
 
-void ps_overlay_fault_attach(lv_obj_t *layer);
-void ps_overlay_fault_update(const ps_ui_model *model);
-void ps_overlay_fault_raise(const char *reason);
-bool ps_overlay_fault_is_active(void);
 void ps_overlay_lock_set_display_dark(bool dark);
 
 void ps_overlays_attach(lv_obj_t *layer) {

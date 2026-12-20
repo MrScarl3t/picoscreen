@@ -2,6 +2,7 @@
 
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
 
@@ -107,4 +108,17 @@ ps_err_t ps_url_parse(const char *text, ps_url *url) {
     url->port = port;
     url->tls = tls;
     return PS_OK;
+}
+
+bool ps_url_format_host(const ps_url *url, char *out, size_t capacity) {
+    uint16_t default_port = url->tls ? 443u : 80u;
+    bool ipv6 = strchr(url->host, ':') != NULL;
+    int written;
+    if (url->port == default_port) {
+        written = snprintf(out, capacity, ipv6 ? "[%s]" : "%s", url->host);
+    } else {
+        written =
+            snprintf(out, capacity, ipv6 ? "[%s]:%u" : "%s:%u", url->host, (unsigned)url->port);
+    }
+    return written >= 0 && (size_t)written < capacity;
 }

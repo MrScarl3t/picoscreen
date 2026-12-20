@@ -149,8 +149,7 @@ static void build_list(lv_obj_t *body, const ps_ui_model *model, uint8_t count) 
 static void empty_state(lv_obj_t *body, bool cap_ok) {
     const char *message = cap_ok ? "No build-plate objects were reported for this print."
                                  : "This printer does not report Exclude Object support.";
-    lv_obj_t *label = ps_ui_label(body, message, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
+    lv_obj_t *label = ps_ui_empty_state(body, message);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(label, &lv_font_montserrat_12);
 }

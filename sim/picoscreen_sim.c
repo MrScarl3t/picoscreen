@@ -25,117 +25,26 @@
 #include "app/ps_app_sync.h"
 #include "ps_mock.h"
 #include "ps_sim_cli.h"
+#include "ps_sim_display.h"
 
 #ifdef PS_SIM_HAVE_SDL
 #include <SDL.h>
 #endif
 
-#define SIM_DEFAULT_W 800
-#define SIM_DEFAULT_H 480
-
-static bool s_dirty;
-static uint16_t *s_fb;
-static int32_t s_w = SIM_DEFAULT_W;
-static int32_t s_h = SIM_DEFAULT_H;
-static lv_display_t *s_disp;
-static ps_ui_model s_model;
-
-static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map) {
-    (void)area;
-    (void)px_map;
-    s_dirty = true;
-    lv_display_flush_ready(disp);
-}
-
-static bool display_create(int32_t w, int32_t h) {
-    if (w <= 0 || h <= 0)
-        return false;
-    if (s_disp) {
-        lv_display_delete(s_disp);
-        s_disp = NULL;
-    }
-    free(s_fb);
-    s_fb = malloc((size_t)w * (size_t)h * sizeof(uint16_t));
-    if (!s_fb)
-        return false;
-    s_w = w;
-    s_h = h;
-    s_disp = lv_display_create(w, h);
-    if (!s_disp)
-        return false;
-    lv_display_set_buffers(s_disp, s_fb, NULL, (uint32_t)((size_t)w * h * 2),
-                           LV_DISPLAY_RENDER_MODE_FULL);
-    lv_display_set_color_format(s_disp, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_flush_cb(s_disp, flush_cb);
-    return true;
-}
-
-static int run_snapshot(int argc, char **argv) {
-    if (argc != 6) {
-        fprintf(stderr, "usage: %s --snapshot <view> <WxH> <dark|light> <out.png>\n", argv[0]);
-        return 2;
-    }
-    const char *view = argv[2];
-    int32_t w = 0, h = 0;
-    if (!ps_sim_parse_size(argv[3], &w, &h)) {
-        fprintf(stderr, "invalid size '%s' (expected WxH)\n", argv[3]);
-        return 2;
-    }
-    if (strcmp(argv[4], "dark") != 0 && strcmp(argv[4], "light") != 0) {
-        fprintf(stderr, "theme must be 'dark' or 'light'\n");
-        return 2;
-    }
-    bool light = strcmp(argv[4], "light") == 0;
-    bool printing = false, temp_modal = false;
-    int32_t tab = 0;
-    int screen = ps_sim_view_index(view, &printing, &temp_modal, &tab);
-    if (screen < 0) {
-        fprintf(stderr, "unknown or unavailable view '%s'\n", view);
-        return 2;
-    }
-
-    lv_init();
-    if (!display_create(w, h)) {
-        lv_deinit();
-        free(s_fb);
-        return 1;
-    }
-    ps_mock_fill(&s_model, printing, true);
-    s_model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
-    s_model.active_screen = screen;
-    ps_ui_init();
-    ps_console_show_tab(tab);
-    ps_ui_build(lv_screen_active(), &s_model);
-    ps_ui_show_screen(screen);
-    if (temp_modal)
-        ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
-    lv_refr_now(s_disp);
-
-    int rc = m3e_png_write_rgb565(argv[5], s_fb, s_w, s_h);
-    if (rc != 0)
-        fprintf(stderr, "failed to write %s\n", argv[5]);
-    lv_deinit();
-    free(s_fb);
-    s_fb = NULL;
-    return rc == 0 ? 0 : 1;
-}
-
 #ifdef PS_SIM_HAVE_SDL
 static void reapply(bool printing, bool full_caps) {
-    m3e_mode_t theme = s_model.theme;
-    uint32_t seed = s_model.seed;
-    ps_mock_fill(&s_model, printing, full_caps);
-    s_model.theme = theme;
-    s_model.seed = seed;
-    ps_ui_set_model(&s_model);
+    m3e_mode_t theme = ps_sim_model.theme;
+    uint32_t seed = ps_sim_model.seed;
+    ps_mock_fill(&ps_sim_model, printing, full_caps);
+    ps_sim_model.theme = theme;
+    ps_sim_model.seed = seed;
+    ps_ui_set_model(&ps_sim_model);
     ps_ui_rebuild();
 }
-#endif
 
-#ifdef PS_SIM_HAVE_SDL
 static bool sdl_rebuild(int32_t w, int32_t h, SDL_Window *window, SDL_Renderer *renderer,
                         SDL_Texture **texture) {
-    if (!display_create(w, h))
+    if (!ps_sim_display_create(w, h))
         return false;
     SDL_SetWindowSize(window, w, h);
     if (*texture)
@@ -144,7 +53,7 @@ static bool sdl_rebuild(int32_t w, int32_t h, SDL_Window *window, SDL_Renderer *
         SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565, SDL_TEXTUREACCESS_STREAMING, w, h);
     if (!*texture)
         return false;
-    ps_ui_build(lv_screen_active(), &s_model);
+    ps_ui_build(lv_screen_active(), &ps_sim_model);
     return true;
 }
 
@@ -187,14 +96,14 @@ static int run_interactive(const char *url, bool allow_control) {
         goto cleanup;
     }
     window = SDL_CreateWindow("PicoScreen eco - 800x480", SDL_WINDOWPOS_CENTERED,
-                              SDL_WINDOWPOS_CENTERED, s_w, s_h, 0);
+                              SDL_WINDOWPOS_CENTERED, ps_sim_width, ps_sim_height, 0);
     if (!window) {
         fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
         goto cleanup;
     }
     renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
     texture = renderer ? SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB565,
-                                           SDL_TEXTUREACCESS_STREAMING, s_w, s_h)
+                                           SDL_TEXTUREACCESS_STREAMING, ps_sim_width, ps_sim_height)
                        : NULL;
     if (!renderer || !texture) {
         fprintf(stderr, "SDL setup failed: %s\n", SDL_GetError());
@@ -202,17 +111,17 @@ static int run_interactive(const char *url, bool allow_control) {
     }
 
     lv_init();
-    if (!display_create(s_w, s_h))
+    if (!ps_sim_display_create(ps_sim_width, ps_sim_height))
         goto deinit;
     result = 0;
     if (live) {
-        memset(&s_model, 0, sizeof(s_model));
-        s_model.theme = M3E_MODE_DARK;
+        memset(&ps_sim_model, 0, sizeof(ps_sim_model));
+        ps_sim_model.theme = M3E_MODE_DARK;
     } else {
-        ps_mock_fill(&s_model, false, true);
+        ps_mock_fill(&ps_sim_model, false, true);
     }
     ps_ui_init();
-    ps_ui_build(lv_screen_active(), &s_model);
+    ps_ui_build(lv_screen_active(), &ps_sim_model);
 
     bool running = true;
     bool printing = false;
@@ -224,7 +133,7 @@ static int run_interactive(const char *url, bool allow_control) {
             if (ev.type == SDL_QUIT)
                 running = false;
             if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_EXPOSED)
-                s_dirty = true;
+                ps_sim_dirty = true;
             if (ev.type != SDL_KEYDOWN)
                 continue;
             int32_t sym = ev.key.keysym.sym;
@@ -241,8 +150,9 @@ static int run_interactive(const char *url, bool allow_control) {
             else if (sym == SDLK_5)
                 ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
             else if (s_key(sym, 't')) {
-                s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
-                ps_ui_set_model(&s_model);
+                ps_sim_model.theme =
+                    ps_sim_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+                ps_ui_set_model(&ps_sim_model);
             } else if (s_key(sym, 'i') || s_key(sym, 'p')) {
                 printing = s_key(sym, 'p');
                 reapply(printing, full_caps);
@@ -280,13 +190,13 @@ static int run_interactive(const char *url, bool allow_control) {
         lv_tick_inc(now - last_tick);
         last_tick = now;
         lv_timer_handler();
-        if (live && ps_app_model_sync(&s_model, &s_session, ps_now_ms(), &last_sequence, &last_link,
-                                      &last_stale)) {
-            ps_ui_set_model(&s_model);
+        if (live && ps_app_model_sync(&ps_sim_model, &s_session, ps_now_ms(), &last_sequence,
+                                      &last_link, &last_stale)) {
+            ps_ui_set_model(&ps_sim_model);
         }
-        if (s_dirty) {
-            s_dirty = false;
-            SDL_UpdateTexture(texture, NULL, s_fb, s_w * 2);
+        if (ps_sim_dirty) {
+            ps_sim_dirty = false;
+            SDL_UpdateTexture(texture, NULL, ps_sim_fb, ps_sim_width * 2);
             SDL_RenderClear(renderer);
             SDL_RenderCopy(renderer, texture, NULL, NULL);
             SDL_RenderPresent(renderer);
@@ -307,7 +217,7 @@ cleanup:
     if (window)
         SDL_DestroyWindow(window);
     SDL_Quit();
-    free(s_fb);
+    free(ps_sim_fb);
     return result;
 }
 #endif
@@ -317,7 +227,7 @@ int main(int argc, char **argv) {
     bool allow_control = false;
     int index;
     if (argc > 1 && strcmp(argv[1], "--snapshot") == 0)
-        return run_snapshot(argc, argv);
+        return ps_sim_run_snapshot(argc, argv);
     for (index = 1; index < argc; index++) {
         if (strcmp(argv[index], "--url") == 0 && index + 1 < argc) {
             url = argv[++index];

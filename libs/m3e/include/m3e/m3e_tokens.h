@@ -108,6 +108,8 @@ int32_t m3e_scale_px(int32_t px);
 int32_t m3e_panel_dp(int32_t pixels);
 
 /* 0xRRGGBB role colours; contrast ratios use WCAG 2.1 relative luminance. */
+/* HSL degrees and percentages to 0xRRGGBB; wraps hue and clamps percentages. */
+uint32_t m3e_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct);
 uint32_t m3e_color_hex(m3e_role_t role);
 lv_color_t m3e_color(m3e_role_t role);
 double m3e_role_contrast(m3e_role_t fg, m3e_role_t bg);

@@ -44,7 +44,7 @@ ps_err_t ps_parse_job_queue(char *json, size_t length, ps_job_queue *queue) {
             continue;
         }
         memset(&entry, 0, sizeof(entry));
-        copy_text(entry.name, sizeof(entry.name), base_name(name));
+        ps_copy_text(entry.name, sizeof(entry.name), base_name(name));
         entry.estimated_s = number_u32(item, "estimated_time", 0);
         entry.filament_mm = (float)finite_number(item, "filament_total", 0.0);
         entry.added = number_i64(item, "time_added", 0);
@@ -93,8 +93,8 @@ ps_err_t ps_parse_history(char *json, size_t length, ps_history *history) {
             continue;
         }
         memset(&entry, 0, sizeof(entry));
-        copy_text(entry.name, sizeof(entry.name), base_name(name));
-        copy_text(entry.status, sizeof(entry.status), text_value(item, "status"));
+        ps_copy_text(entry.name, sizeof(entry.name), base_name(name));
+        ps_copy_text(entry.status, sizeof(entry.status), text_value(item, "status"));
         entry.duration_s = number_u32(item, "print_duration", 0);
         entry.filament_mm = (float)finite_number(item, "filament_used", 0.0);
         entry.ended = number_i64(item, "end_time", 0);

@@ -95,6 +95,7 @@ static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passp
 }
 
 void ps_system_network_reset(void) {
+    ps_system_network_config_set_refresh(ps_system_network_refresh);
     if (s_job_timer) {
         ps_ui_timer_delete(s_job_timer);
         s_job_timer = NULL;
@@ -131,9 +132,6 @@ static void disconnect_pressed(lv_event_t *e) {
     if (!start_job(PS_WIFI_JOB_DISCONNECT, NULL, NULL))
         ps_ui_toast_show("Could not start Wi-Fi disconnect", 2200, true);
     ps_sys_refresh_async();
-}
-static void modal_close_cb(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
 }
 static void connect_deleted(lv_event_t *e) {
     (void)e;
@@ -177,7 +175,7 @@ static void connect_pressed(lv_event_t *e) {
     ps_text_keyboard(body, s_pass_input);
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *connect = ps_modal_footer_button(dialog, "Connect", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, modal_close_cb, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(connect, connect_confirm, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
 }

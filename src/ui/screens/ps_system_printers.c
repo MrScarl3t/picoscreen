@@ -27,9 +27,6 @@
 static lv_obj_t *s_dialog, *s_name, *s_host, *s_port, *s_kb_box, *s_kb_target;
 static int32_t s_edit_index;
 
-static void modal_close_cb(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
-}
 static void editor_deleted(lv_event_t *e) {
     (void)e;
     s_dialog = s_name = s_host = s_port = s_kb_box = s_kb_target = NULL;
@@ -129,7 +126,7 @@ static void open_editor(int32_t index) {
     s_kb_target = s_name;
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *save = ps_modal_footer_button(dialog, "Save", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(cancel, modal_close_cb, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(save, editor_save, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
 }

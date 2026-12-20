@@ -48,6 +48,21 @@ static uint32_t hsl_to_rgb(double hue_deg, double sat_pct, double light_pct) {
     return m3e__rgb_u32((uint8_t)r, (uint8_t)g, (uint8_t)b);
 }
 
+uint32_t m3e_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct) {
+    if (!isfinite(hue_deg))
+        hue_deg = 0;
+    if (!isfinite(sat_pct))
+        sat_pct = 0;
+    if (!isfinite(light_pct))
+        light_pct = 0;
+    hue_deg = fmod(hue_deg, 360.0);
+    if (hue_deg < 0.0)
+        hue_deg += 360.0;
+    sat_pct = sat_pct < 0.0 ? 0.0 : sat_pct > 100.0 ? 100.0 : sat_pct;
+    light_pct = light_pct < 0.0 ? 0.0 : light_pct > 100.0 ? 100.0 : light_pct;
+    return hsl_to_rgb(hue_deg, sat_pct, light_pct);
+}
+
 uint32_t m3e__palette_hue_tone(double hue, double sat, double light, double chroma) {
     double s = sat * chroma;
     if (s < 0.0)

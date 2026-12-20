@@ -5,29 +5,12 @@
  * Lifetime: Copies strings/numbers into fixed ps_spools storage before release.
  * Related: net/ps_spools_net.h, net/ps_json.h, core/ps_spools.h.
  */
-#include "net/ps_json.h"
+#include "core/ps_str.h"
+#include "net/ps_json_access.h"
 #include "net/ps_spools_net.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
-static void copy_text(char *out, size_t capacity, const char *text) {
-    size_t length;
-    if (out == NULL || capacity == 0)
-        return;
-    out[0] = '\0';
-    if (text == NULL)
-        return;
-    length = strlen(text);
-    if (length >= capacity)
-        length = capacity - 1;
-    memcpy(out, text, length);
-    out[length] = '\0';
-}
-static yyjson_val *result_value(ps_json_doc *document) {
-    if (!yyjson_is_obj(document->root) || yyjson_obj_get(document->root, "error") != NULL)
-        return NULL;
-    return yyjson_obj_get(document->root, "result");
-}
 static yyjson_val *child(yyjson_val *object, const char *key) {
     yyjson_val *value;
     if (!yyjson_is_obj(object))
@@ -116,12 +99,12 @@ static bool parse_spool(yyjson_val *item, ps_spool *spool) {
     if (vendor && vendor[0] && filament_name && filament_name[0]) {
         snprintf(spool->name, sizeof(spool->name), "%s %s", vendor, filament_name);
     } else {
-        copy_text(spool->name, sizeof(spool->name),
-                  filament_name && filament_name[0]
-                      ? filament_name
-                      : (material && material[0] ? material : "Spool"));
+        ps_copy_text(spool->name, sizeof(spool->name),
+                     filament_name && filament_name[0]
+                         ? filament_name
+                         : (material && material[0] ? material : "Spool"));
     }
-    copy_text(spool->material, sizeof(spool->material), material);
+    ps_copy_text(spool->material, sizeof(spool->material), material);
     color = child_text(item, "color_hex");
     if (color == NULL)
         color = child_text(item, "color");
@@ -147,7 +130,7 @@ static void parse_lane(yyjson_val *item, ps_tool_lane *lane, uint8_t fallback_in
     lane->present = true;
     lane->index = (uint8_t)number_u32(item, "index", number_u32(item, "lane", fallback_index));
     lane->spool_id = (int32_t)number_u32(item, "spool_id", 0);
-    copy_text(lane->material, sizeof(lane->material), child_text(item, "material"));
+    ps_copy_text(lane->material, sizeof(lane->material), child_text(item, "material"));
     lane->color_rgb = ps_spool_color_parse(child_text(item, "color_hex"));
     lane->remaining_pct = percent_value(item, "remaining_pct");
 }

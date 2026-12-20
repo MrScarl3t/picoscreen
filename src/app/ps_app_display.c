@@ -6,6 +6,7 @@
  * Related: app/ps_app_internal.h, platform/ps_fbdev.h.
  */
 #include "app/ps_app_internal.h"
+#include "core/ps_str.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -160,18 +161,8 @@ ps_err_t ps_app_display_init(ps_app *app) {
     return PS_OK;
 }
 
-static int32_t clamp_percent(int32_t percent) {
-    if (percent < 0) {
-        return 0;
-    }
-    if (percent > 100) {
-        return 100;
-    }
-    return percent;
-}
-
 static void apply_display_brightness(ps_app *app, int32_t percent) {
-    percent = clamp_percent(percent);
+    percent = ps_clamp_percent(percent);
     if (app->backlight.fd >= 0) {
         if (app->backlight.applied == percent) {
             app->display_brightness = percent;

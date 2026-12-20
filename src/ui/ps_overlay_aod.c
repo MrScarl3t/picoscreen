@@ -5,6 +5,7 @@
  * Allocation/lifetime: LVGL objects/timers; delete callback clears static state.
  * Related: ui/ps_overlays.c, ui/ps_ui.c, ui/ps_overlay_fault.c
  */
+#include "ui/ps_overlay_fault_internal.h"
 #include "ui/ps_overlays.h"
 
 #include <stdio.h>
@@ -41,15 +42,6 @@ static bool s_active;
 static bool s_pixel_shift;
 static uint32_t s_shift_tick;
 static uint8_t s_shift_index;
-
-void ps_overlay_fault_front(void);
-
-static void stop_timer(void) {
-    if (s_timer) {
-        ps_ui_timer_delete(s_timer);
-        s_timer = NULL;
-    }
-}
 
 static lv_obj_t *make_label(lv_obj_t *parent, m3e_text_role_t role, const lv_font_t *font,
                             lv_opa_t opa) {
@@ -111,7 +103,7 @@ static void update_content(const ps_ui_model *m) {
 
     show_print = !offline &&
                  (m->snap.state == PS_PRINT_PRINTING || m->snap.state == PS_PRINT_PAUSED) &&
-                 !ps_overlays_fault_active();
+                 !ps_overlay_fault_is_active();
     lv_obj_set_hidden(s_eta_box, !show_print);
     lv_obj_set_hidden(s_progress_box, !show_print);
     if (show_print) {
@@ -144,7 +136,7 @@ static void update_content(const ps_ui_model *m) {
 static void aod_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_content = NULL;
     s_clock = NULL;
@@ -162,7 +154,7 @@ static void aod_deleted(lv_event_t *e) {
 static void aod_tick(lv_timer_t *timer) {
     (void)timer;
     if (!s_root || !s_active) {
-        stop_timer();
+        ps_overlay_stop_timer(&s_timer);
         return;
     }
     update_clock();
@@ -187,10 +179,7 @@ static void create_root(void) {
     s_active = true;
     s_shift_index = 0;
     s_shift_tick = lv_tick_get();
-    s_root = lv_obj_create(s_layer);
-    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_scrollable(s_root, false);
-    lv_obj_set_clickable(s_root, true);
+    s_root = ps_overlay_create_root(s_layer);
     lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_root, 0, 0);
@@ -239,7 +228,7 @@ static void create_root(void) {
     if (!s_timer)
         s_timer = ps_ui_timer_create(aod_tick, AOD_TIMER_MS, NULL);
     lv_obj_move_background(s_root);
-    if (ps_overlays_fault_active())
+    if (ps_overlay_fault_is_active())
         ps_overlay_fault_front();
 }
 
@@ -264,7 +253,7 @@ void ps_overlay_aod_set(bool show) {
         if (!s_active && !s_root)
             return;
         s_active = false;
-        stop_timer();
+        ps_overlay_stop_timer(&s_timer);
         if (s_root) {
             lv_obj_t *root = s_root;
             lv_obj_delete(root);

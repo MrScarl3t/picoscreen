@@ -28,12 +28,15 @@ static const char *const s_greetings[17] = {
     "Hos geldiniz", "Konnichiwa", "Hwanyeonghamnida", "Huanying",   "Ahlan wa Sahlan",
 };
 
+static bool (*s_wizard_active)(void);
+static void (*s_wizard_rebuild)(void *);
+
 static void apply_theme_async(void *arg) {
     (void)arg;
-    if (!ps_wizard_active())
+    if (!s_wizard_active())
         return;
     ps_ui_theme_toggle();
-    ps_wizard_rebuild(NULL);
+    s_wizard_rebuild(NULL);
 }
 
 static void greeting_tick(lv_timer_t *timer) {
@@ -100,7 +103,7 @@ static void language_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("ui.language"))
         return;
     ps_ui_notify_setting(PS_UI_SETTING_LANGUAGE, index_arg(e));
-    lv_async_call(ps_wizard_rebuild, NULL);
+    lv_async_call(s_wizard_rebuild, NULL);
 }
 
 static void build_welcome(lv_obj_t *body) {
@@ -212,7 +215,7 @@ static void font_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.font"))
         return;
     ps_ui_notify_setting(PS_UI_SETTING_FONT, index_arg(e) == 1 ? 2 : 1);
-    lv_async_call(ps_wizard_rebuild, NULL);
+    lv_async_call(s_wizard_rebuild, NULL);
 }
 
 static void build_finish(lv_obj_t *body) {
@@ -250,7 +253,10 @@ static void build_finish(lv_obj_t *body) {
     ps_wizard_build_finish_details(summary);
 }
 
-void ps_wizard_build_step(lv_obj_t *body, int32_t step) {
+void ps_wizard_build_step(lv_obj_t *body, int32_t step, bool (*active)(void),
+                          void (*rebuild)(void *)) {
+    s_wizard_active = active;
+    s_wizard_rebuild = rebuild;
     static void (*const builders[5])(lv_obj_t *) = {build_welcome, ps_wizard_build_orientation_step,
                                                     build_network, build_theme, build_finish};
     if (body)

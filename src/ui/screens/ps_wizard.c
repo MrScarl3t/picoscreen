@@ -190,7 +190,7 @@ static void build_children(void) {
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_set_flex_align(body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(body, m3e_space(1), m3e_space(2), 0);
-    ps_wizard_build_step(body, s_step);
+    ps_wizard_build_step(body, s_step, ps_wizard_active, ps_wizard_rebuild);
 
     lv_obj_t *bottom = ps_ui_col(s_root);
     lv_obj_set_width(bottom, LV_PCT(100));

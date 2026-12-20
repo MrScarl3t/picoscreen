@@ -196,24 +196,6 @@ ps_err_t ps_setting_set_string(ps_settings *settings, ps_setting_id id, const ch
     return PS_OK;
 }
 
-void ps_settings_defaults(ps_settings *settings) {
-    size_t index;
-    if (settings == NULL) {
-        return;
-    }
-    memset(settings, 0, sizeof(*settings));
-    for (index = 0; index < (size_t)PS_SET_COUNT; index++) {
-        settings->values[index].type = SETTINGS[index].type;
-        (void)ps_setting_parse_text(settings, SETTINGS[index].id, SETTINGS[index].default_text,
-                                    NULL, 0);
-    }
-    for (index = 0; index < (size_t)PS_MODULE_COUNT; index++) {
-        if (MODULES[index].default_enabled) {
-            settings->modules |= 1u << MODULES[index].id;
-        }
-    }
-}
-
 bool ps_module_enabled(const ps_settings *settings, ps_module_id id) {
     if (settings == NULL || id < 0 || id >= PS_MODULE_COUNT) {
         return false;

@@ -68,11 +68,11 @@ static void pick_thumbnail(yyjson_val *metadata, ps_file_entry *entry) {
         }
     }
     if (best.path != NULL)
-        copy_text(entry->thumbnail, sizeof(entry->thumbnail), best.path);
+        ps_copy_text(entry->thumbnail, sizeof(entry->thumbnail), best.path);
     else if (fallback.path != NULL)
-        copy_text(entry->thumbnail, sizeof(entry->thumbnail), fallback.path);
+        ps_copy_text(entry->thumbnail, sizeof(entry->thumbnail), fallback.path);
     else if (unknown != NULL)
-        copy_text(entry->thumbnail, sizeof(entry->thumbnail), unknown);
+        ps_copy_text(entry->thumbnail, sizeof(entry->thumbnail), unknown);
 }
 
 ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
@@ -105,8 +105,8 @@ ps_err_t ps_parse_file_list(char *json, size_t length, ps_file_list *list) {
             continue;
         }
         memset(&entry, 0, sizeof(entry));
-        copy_text(entry.path, sizeof(entry.path), path);
-        copy_text(entry.name, sizeof(entry.name), base_name(path));
+        ps_copy_text(entry.path, sizeof(entry.path), path);
+        ps_copy_text(entry.name, sizeof(entry.name), base_name(path));
         entry.size = number_u64(item, "size", 0);
         entry.modified = number_i64(item, "modified", 0);
         if (ps_files_add(list, &entry) != PS_OK) {
@@ -140,7 +140,7 @@ ps_err_t ps_parse_file_metadata(char *json, size_t length, ps_file_entry *entry)
     entry->size = number_u64(result, "size", entry->size);
     entry->modified = number_i64(result, "modified", entry->modified);
     if (entry->name[0] == '\0') {
-        copy_text(entry->name, sizeof(entry->name), base_name(entry->path));
+        ps_copy_text(entry->name, sizeof(entry->name), base_name(entry->path));
     }
     {
         yyjson_val *types = yyjson_obj_get(result, "filament_type");
@@ -149,7 +149,7 @@ ps_err_t ps_parse_file_metadata(char *json, size_t length, ps_file_entry *entry)
             yyjson_is_str(yyjson_arr_get(types, 0))) {
             type = yyjson_get_str(yyjson_arr_get(types, 0));
         }
-        copy_text(entry->filament_type, sizeof(entry->filament_type), type);
+        ps_copy_text(entry->filament_type, sizeof(entry->filament_type), type);
     }
     pick_thumbnail(result, entry);
     ps_json_release(&document);

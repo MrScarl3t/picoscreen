@@ -5,6 +5,7 @@
  * Allocation/lifetime: LVGL objects/timers; delete callback clears static pointers.
  * Related: ui/ps_overlays.c, ui/ps_ui_intent.c, ui/ps_ui.c
  */
+#include "ui/ps_overlay_fault_internal.h"
 #include "ui/ps_overlays.h"
 
 #include <ctype.h>
@@ -31,17 +32,10 @@ static int32_t s_pulse_step;
 static char s_reason[FAULT_REASON_MAX];
 static char s_suppressed[FAULT_REASON_MAX];
 
-static void stop_timer(void) {
-    if (s_timer) {
-        ps_ui_timer_delete(s_timer);
-        s_timer = NULL;
-    }
-}
-
 static void attention_tick(lv_timer_t *timer) {
     (void)timer;
     if (!s_root || !s_active) {
-        stop_timer();
+        ps_overlay_stop_timer(&s_timer);
         return;
     }
     if (s_attention == 2) {
@@ -49,7 +43,7 @@ static void attention_tick(lv_timer_t *timer) {
         lv_obj_set_style_bg_opa(s_root, opa, 0);
         s_pulse_step++;
         if (s_pulse_step >= 6) {
-            stop_timer();
+            ps_overlay_stop_timer(&s_timer);
             lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
         }
     } else if (s_attention == 3) {
@@ -60,7 +54,7 @@ static void attention_tick(lv_timer_t *timer) {
 }
 
 static void start_attention(void) {
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_pulse_step = 0;
     if (!s_root)
         return;
@@ -82,7 +76,7 @@ static int32_t clamp_attention(int32_t value) {
 static void fault_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_label = NULL;
     s_active = false;
@@ -96,7 +90,7 @@ static void fault_clicked(lv_event_t *e) {
         return;
     snprintf(s_suppressed, sizeof(s_suppressed), "%s", s_reason);
     s_active = false;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     if (s_root) {
         lv_obj_t *root = s_root;
         lv_obj_delete(root);
@@ -111,10 +105,7 @@ static void create_root(void) {
     s_active = true;
     model = ps_ui_model_get();
     s_attention = clamp_attention(model ? model->fault_attention : 1);
-    s_root = lv_obj_create(s_layer);
-    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_scrollable(s_root, false);
-    lv_obj_set_clickable(s_root, true);
+    s_root = ps_overlay_create_root(s_layer);
     m3e_style_apply_fill(s_root, M3E_ROLE_ERROR);
     lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_root, 0, 0);

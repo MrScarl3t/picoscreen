@@ -7,6 +7,7 @@
  */
 #include "net/ps_session_merge_internal.h"
 
+#include "net/ps_sensor_parse.h"
 #include <math.h>
 
 static yyjson_val *chamber_object(yyjson_val *status) {
@@ -60,76 +61,6 @@ static void merge_heater(yyjson_val *object, ps_heater_state *heater) {
     }
 }
 
-static bool name_contains_ci(const char *text, const char *needle) {
-    size_t length = strlen(text);
-    size_t needle_length = strlen(needle);
-    size_t index;
-    if (needle_length == 0 || needle_length > length) {
-        return false;
-    }
-    for (index = 0; index + needle_length <= length; index++) {
-        size_t offset;
-        for (offset = 0; offset < needle_length; offset++) {
-            char left = text[index + offset];
-            char right = needle[offset];
-            if (left >= 'A' && left <= 'Z') {
-                left = (char)(left - 'A' + 'a');
-            }
-            if (right >= 'A' && right <= 'Z') {
-                right = (char)(right - 'A' + 'a');
-            }
-            if (left != right) {
-                break;
-            }
-        }
-        if (offset == needle_length) {
-            return true;
-        }
-    }
-    return false;
-}
-
-static bool read_sensor(yyjson_val *object, ps_sensor_state *sensor) {
-    double value = number_at(object, "temperature", NAN);
-    if (isfinite(value) && value >= -100.0 && value <= 500.0) {
-        sensor->present = true;
-        sensor->current_c = (float)value;
-        return true;
-    }
-    return false;
-}
-
-static bool is_temperature_host(const char *name) {
-    return strncmp(name, "temperature_host", 16) == 0 && (name[16] == '\0' || name[16] == ' ');
-}
-
-static int mcu_sensor_priority(const char *name) {
-    if (strcmp(name, "mcu") == 0 || strcmp(name, "temperature_sensor mcu_temp") == 0 ||
-        strcmp(name, "temperature_sensor mcu") == 0 ||
-        strcmp(name, "temperature_sensor mainboard") == 0 ||
-        strcmp(name, "temperature_sensor mainboard_temp") == 0) {
-        return 3;
-    }
-    if (name_contains_ci(name, "nozzle") && name_contains_ci(name, "mcu")) {
-        return 1;
-    }
-    if (name_contains_ci(name, "mcu") || name_contains_ci(name, "mainboard") ||
-        name_contains_ci(name, "board")) {
-        return 2;
-    }
-    return 0;
-}
-
-static void apply_mcu_sensor(yyjson_val *object, const char *name, ps_snapshot *snapshot) {
-    int priority = mcu_sensor_priority(name);
-    if (priority <= 0 || priority < (int)snapshot->mcu_temp_priority) {
-        return;
-    }
-    if (read_sensor(object, &snapshot->mcu_temp) && priority > (int)snapshot->mcu_temp_priority) {
-        snapshot->mcu_temp_priority = (uint8_t)priority;
-    }
-}
-
 void ps_session_merge_sensors(yyjson_val *status, ps_snapshot *snapshot) {
     yyjson_obj_iter iterator;
     yyjson_val *key;
@@ -150,7 +81,7 @@ void ps_session_merge_sensors(yyjson_val *status, ps_snapshot *snapshot) {
             apply_mcu_sensor(object, name, snapshot);
         } else if (strncmp(name, "temperature_sensor ", 19) == 0 ||
                    strncmp(name, "temperature_fan ", 16) == 0) {
-            if (name_contains_ci(name, "host")) {
+            if (ps_contains_ci(name, "host")) {
                 (void)read_sensor(object, &snapshot->host_temp);
             } else {
                 apply_mcu_sensor(object, name, snapshot);
@@ -214,7 +145,7 @@ void ps_session_merge_light(yyjson_val *status, ps_snapshot *snapshot) {
         }
         if (strncmp(name, "led ", 4) != 0 && strcmp(name, "led") != 0 &&
             strncmp(name, "neopixel ", 9) != 0 && strncmp(name, "dotstar ", 8) != 0 &&
-            !(strncmp(name, "output_pin ", 11) == 0 && name_contains_ci(name + 11, "light"))) {
+            !(strncmp(name, "output_pin ", 11) == 0 && ps_contains_ci(name + 11, "light"))) {
             continue;
         }
         color_data = yyjson_obj_get(object, "color_data");

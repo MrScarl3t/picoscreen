@@ -15,6 +15,7 @@
 /* Returns -1 for All, otherwise the selected tool index (0..tools-1). */
 int32_t ps_spools_filter_selected(void);
 void ps_spools_filter_reset(void);
+void ps_spools_filter_select(int32_t selected);
 /* Builds the scrollable pill row; visible only when tools > 1. */
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools);
 

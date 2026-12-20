@@ -9,6 +9,7 @@
 #define PS_URL_H
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "core/ps_err.h"
@@ -23,5 +24,6 @@ typedef struct ps_url {
 
 ps_err_t ps_url_parse(const char *text, ps_url *url);
 bool ps_url_supported_host(const char *host);
+bool ps_url_format_host(const ps_url *url, char *out, size_t capacity);
 
 #endif

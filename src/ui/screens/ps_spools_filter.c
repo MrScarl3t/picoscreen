@@ -15,20 +15,10 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 
-static int32_t s_selected = -1;
-
 static void filter_pressed(lv_event_t *e) {
     uintptr_t code = (uintptr_t)lv_event_get_user_data(e);
-    s_selected = code == 0 ? -1 : (int32_t)(code - 1);
+    ps_spools_filter_select(code == 0 ? -1 : (int32_t)(code - 1));
     ps_ui_refresh_screen();
-}
-
-int32_t ps_spools_filter_selected(void) {
-    return s_selected;
-}
-
-void ps_spools_filter_reset(void) {
-    s_selected = -1;
 }
 
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
@@ -48,7 +38,8 @@ void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
             snprintf(label, sizeof(label), "T%u", (unsigned)(code - 1));
             text = label;
         }
-        bool selected = code == 0 ? s_selected < 0 : s_selected == (int32_t)(code - 1);
+        bool selected = code == 0 ? ps_spools_filter_selected() < 0
+                                  : ps_spools_filter_selected() == (int32_t)(code - 1);
         lv_obj_t *pill =
             m3e_button_create(row, text, selected ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
         lv_obj_set_height(pill, 32);

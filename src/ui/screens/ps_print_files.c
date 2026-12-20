@@ -216,8 +216,7 @@ static void empty_state(lv_obj_t *parent, const ps_ui_model *m) {
         text = "File list is stale - waiting for the next update";
     else
         text = "No G-code files found on the printer";
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(label, LV_PCT(100));
+    (void)ps_ui_empty_state(parent, text);
 }
 
 static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {

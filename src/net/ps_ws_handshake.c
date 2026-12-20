@@ -31,16 +31,8 @@ static ps_err_t build_request(ps_ws *ws, const ps_url *url, const char *path, co
     uint8_t seed[16];
     ps_err_t error;
     int used;
-    if (strchr(url->host, ':') != NULL) {
-        if (url->port == 80) {
-            snprintf(host, sizeof(host), "[%s]", url->host);
-        } else {
-            snprintf(host, sizeof(host), "[%s]:%u", url->host, (unsigned)url->port);
-        }
-    } else if (url->port == 80) {
-        snprintf(host, sizeof(host), "%s", url->host);
-    } else {
-        snprintf(host, sizeof(host), "%s:%u", url->host, (unsigned)url->port);
+    if (!ps_url_format_host(url, host, sizeof(host))) {
+        return PS_ERR_TOO_LARGE;
     }
     error = ps_ws_random_bytes(seed, sizeof(seed));
     if (error != PS_OK) {

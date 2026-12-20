@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "config/ps_settings.h"
+#include "config/ps_settings_parse_values.h"
 
 static const char *skip_space(const char *text) {
     while (*text != '\0' && isspace((unsigned char)*text)) {
@@ -16,69 +17,6 @@ static void parse_error(char *why, size_t why_cap, const char *message) {
     if (why != NULL && why_cap > 0) {
         snprintf(why, why_cap, "%s", message);
     }
-}
-
-static ps_err_t parse_color(const char *text, uint32_t *out) {
-    const char *cursor = text;
-    uint32_t value = 0;
-    size_t digits = 0;
-    if (*cursor == '#') {
-        cursor++;
-    }
-    while (*cursor != '\0') {
-        int digit;
-        if (*cursor >= '0' && *cursor <= '9') {
-            digit = *cursor - '0';
-        } else if (*cursor >= 'a' && *cursor <= 'f') {
-            digit = *cursor - 'a' + 10;
-        } else if (*cursor >= 'A' && *cursor <= 'F') {
-            digit = *cursor - 'A' + 10;
-        } else {
-            return PS_ERR_INVALID;
-        }
-        value = (value << 4) | (uint32_t)digit;
-        digits++;
-        cursor++;
-    }
-    if (digits != 6) {
-        return PS_ERR_INVALID;
-    }
-    *out = value;
-    return PS_OK;
-}
-
-static ps_err_t parse_tenths(const char *text, int32_t *out) {
-    const char *cursor = text;
-    int32_t whole = 0;
-    int32_t fraction = 0;
-    size_t digits = 0;
-    if (*cursor < '0' || *cursor > '9') {
-        return PS_ERR_INVALID;
-    }
-    while (*cursor >= '0' && *cursor <= '9') {
-        if (digits >= 3) {
-            return PS_ERR_INVALID;
-        }
-        whole = whole * 10 + (*cursor - '0');
-        if (whole > 7) {
-            return PS_ERR_INVALID;
-        }
-        digits++;
-        cursor++;
-    }
-    if (*cursor == '.') {
-        cursor++;
-        if (*cursor < '0' || *cursor > '9') {
-            return PS_ERR_INVALID;
-        }
-        fraction = *cursor - '0';
-        cursor++;
-    }
-    if (*cursor != '\0') {
-        return PS_ERR_INVALID;
-    }
-    *out = whole * 10 + fraction;
-    return PS_OK;
 }
 
 ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const char *text, char *why,
@@ -270,7 +208,7 @@ ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const ch
     }
     if (meta->type == PS_SETTING_DECIMAL) {
         int32_t tenths;
-        if (parse_tenths(buffer, &tenths) != PS_OK) {
+        if (ps_settings_parse_tenths(buffer, &tenths) != PS_OK) {
             parse_error(why, why_cap, "expected a decimal such as 4.3");
             return PS_ERR_INVALID;
         }
@@ -282,7 +220,7 @@ ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const ch
     }
     if (meta->type == PS_SETTING_COLOR) {
         uint32_t color;
-        if (parse_color(buffer, &color) != PS_OK) {
+        if (ps_settings_parse_color(buffer, &color) != PS_OK) {
             parse_error(why, why_cap, "expected #RRGGBB");
             return PS_ERR_INVALID;
         }

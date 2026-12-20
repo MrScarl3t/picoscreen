@@ -17,6 +17,7 @@
 
 #include "lvgl.h"
 
+/* Called for both newly selected tabs and a re-tap of the current tab. */
 typedef void (*ps_shell_nav_cb)(int32_t index);
 
 void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp,

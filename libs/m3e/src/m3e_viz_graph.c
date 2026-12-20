@@ -6,37 +6,11 @@
  * Allocation/lifetime: one state block (<= 128 points * 6 series); default line lazy.
  * Related: m3e_tokens (MICRO text role), m3e_viz_spool, m3e_viz_mesh.
  */
-#include "m3e/m3e_viz.h"
+#include "m3e_viz_graph_internal.h"
 
 #include <math.h>
 
 #include "m3e/m3e_tokens.h"
-
-#define M3E_GRAPH_POINTS 128
-#define M3E_GRAPH_MAX_SERIES 6
-#define M3E_GRAPH_GRIDLINES 4
-
-struct m3e_graph_series {
-    lv_obj_t *chart;
-    lv_chart_series_t *series;
-    bool primed;
-    bool visible;
-    void (*cb)(void *user, bool visible);
-    void *user;
-};
-
-typedef struct {
-    lv_obj_t *chart;
-    lv_chart_series_t *series;
-    bool primed;
-    m3e_graph_series_t extra[M3E_GRAPH_MAX_SERIES];
-    uint8_t extra_count;
-    lv_obj_t *grid[M3E_GRAPH_GRIDLINES];
-    int32_t fallback_min, fallback_max;
-    int32_t ymin, ymax;
-    int32_t sample_min, sample_max;
-    bool auto_scale;
-} graph_state_t;
 
 static graph_state_t *graph_state(lv_obj_t *chart) {
     return chart ? lv_obj_get_user_data(chart) : NULL;
@@ -53,104 +27,6 @@ static void position_grid(const graph_state_t *st) {
         int32_t y = (int32_t)((int64_t)ch * i / (M3E_GRAPH_GRIDLINES - 1)) - 6;
         /* Degree labels sit inside the left gutter reserved by pad_left. */
         lv_obj_align(st->grid[i], LV_ALIGN_TOP_LEFT, x, y);
-    }
-}
-
-static void apply_range(graph_state_t *st, int32_t min, int32_t max) {
-    if (!st)
-        return;
-    if (max <= min)
-        max = min + 1;
-    st->ymin = min;
-    st->ymax = max;
-    lv_chart_set_axis_range(st->chart, LV_CHART_AXIS_PRIMARY_Y, min, max);
-    double span = (double)max - min;
-    for (int i = 0; i < M3E_GRAPH_GRIDLINES; i++) {
-        if (!st->grid[i])
-            continue;
-        int32_t v = (int32_t)lround((double)max - span * i / (M3E_GRAPH_GRIDLINES - 1));
-        lv_label_set_text_fmt(st->grid[i], "%d", (int)v);
-    }
-}
-
-static void scan_series(const graph_state_t *st, lv_chart_series_t *ser, int32_t *mn, int32_t *mx) {
-    int32_t *vals = lv_chart_get_series_y_array(st->chart, ser);
-    if (!vals)
-        return;
-    uint32_t n = lv_chart_get_point_count(st->chart);
-    for (uint32_t i = 0; i < n; i++) {
-        int32_t v = vals[i];
-        if (v == LV_CHART_POINT_NONE)
-            continue;
-        if (v < *mn)
-            *mn = v;
-        if (v > *mx)
-            *mx = v;
-    }
-}
-
-static void update_sample_range(graph_state_t *st) {
-    int32_t mn = st->sample_min, mx = st->sample_max;
-    if (mn > mx) {
-        if (st->ymin != 0 || st->ymax != 100)
-            apply_range(st, 0, 100);
-        return;
-    }
-    int32_t lo = mn < 10 ? 0 : mn - 10;
-    if (lo > INT32_MAX - 10)
-        lo = INT32_MAX - 10;
-    int32_t hi = mx > INT32_MAX - 15 ? INT32_MAX : mx + 15;
-    if (hi < lo + 10)
-        hi = lo + 10;
-    if (lo != st->ymin || hi != st->ymax)
-        apply_range(st, lo, hi);
-}
-
-static void recompute_range(graph_state_t *st) {
-    if (!st || !st->auto_scale)
-        return;
-    int32_t mn = INT32_MAX, mx = INT32_MIN;
-    /* Auto-scale tracks only series the user can actually see: toggling a pill
-     * off must immediately re-fit the axis to the remaining curves. */
-    if (st->primed)
-        scan_series(st, st->series, &mn, &mx);
-    for (uint8_t i = 0; i < st->extra_count; i++) {
-        if (st->extra[i].primed && st->extra[i].visible)
-            scan_series(st, st->extra[i].series, &mn, &mx);
-    }
-    st->sample_min = mn;
-    st->sample_max = mx;
-    update_sample_range(st);
-}
-
-static void push_value(graph_state_t *st, lv_chart_series_t *ser, bool *primed, bool visible,
-                       int32_t value) {
-    int32_t previous = LV_CHART_POINT_NONE;
-    if (!*primed) {
-        /* Prime the whole history so an idle curve spans the full chart width. */
-        lv_chart_set_all_values(st->chart, ser, value);
-        *primed = true;
-    } else {
-        if (st->auto_scale && visible) {
-            const int32_t *points = lv_chart_get_series_y_array(st->chart, ser);
-            previous = points[lv_chart_get_x_start_point(st->chart, ser)];
-        }
-        lv_chart_set_next_value(st->chart, ser, value);
-    }
-    if (!st->auto_scale || !visible || previous == value)
-        return;
-
-    /* Only losing a visible extreme requires inspecting historical points. */
-    if (previous != LV_CHART_POINT_NONE &&
-        ((previous == st->sample_min && (value == LV_CHART_POINT_NONE || value > previous)) ||
-         (previous == st->sample_max && (value == LV_CHART_POINT_NONE || value < previous)))) {
-        recompute_range(st);
-    } else if (value != LV_CHART_POINT_NONE) {
-        if (value < st->sample_min)
-            st->sample_min = value;
-        if (value > st->sample_max)
-            st->sample_max = value;
-        update_sample_range(st);
     }
 }
 
@@ -208,7 +84,7 @@ lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
     lv_obj_add_event_cb(chart, graph_delete, LV_EVENT_DELETE, st);
     lv_obj_add_event_cb(chart, graph_size_event, LV_EVENT_SIZE_CHANGED, NULL);
     add_grid_labels(st);
-    apply_range(st, min, max);
+    m3e__graph_apply_range(st, min, max);
     return chart;
 }
 
@@ -242,7 +118,7 @@ void m3e_graph_push_series(m3e_graph_series_t *series, int32_t value) {
         return;
     graph_state_t *st = graph_state(series->chart);
     if (st)
-        push_value(st, series->series, &series->primed, series->visible, value);
+        m3e__graph_push_value(st, series->series, &series->primed, series->visible, value);
 }
 
 void m3e_temp_graph_push(lv_obj_t *graph, int32_t value) {
@@ -255,7 +131,7 @@ void m3e_temp_graph_push(lv_obj_t *graph, int32_t value) {
         if (!st->series)
             return;
     }
-    push_value(st, st->series, &st->primed, true, value);
+    m3e__graph_push_value(st, st->series, &st->primed, true, value);
 }
 
 static const uint32_t s_series_rgb[M3E_SERIES_COUNT] = {
@@ -276,7 +152,7 @@ void m3e_graph_set_series_visible(m3e_graph_series_t *series, bool visible) {
         return;
     series->visible = visible;
     lv_chart_hide_series(series->chart, series->series, !visible);
-    recompute_range(graph_state(series->chart));
+    m3e__graph_recompute_range(graph_state(series->chart));
     if (series->cb)
         series->cb(series->user, visible);
 }
@@ -311,9 +187,9 @@ void m3e_temp_graph_set_auto(lv_obj_t *graph, bool auto_scale) {
         return;
     st->auto_scale = auto_scale;
     if (auto_scale)
-        recompute_range(st);
+        m3e__graph_recompute_range(st);
     else
-        apply_range(st, st->fallback_min, st->fallback_max);
+        m3e__graph_apply_range(st, st->fallback_min, st->fallback_max);
 }
 
 void m3e_temp_graph_set_range(lv_obj_t *graph, int32_t min, int32_t max) {
@@ -325,5 +201,5 @@ void m3e_temp_graph_set_range(lv_obj_t *graph, int32_t min, int32_t max) {
     st->fallback_min = min;
     st->fallback_max = max;
     if (!st->auto_scale)
-        apply_range(st, min, max);
+        m3e__graph_apply_range(st, min, max);
 }

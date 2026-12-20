@@ -47,6 +47,7 @@ typedef struct ps_app_update_confirmation {
 bool ps_app_update_print_sample_parse(const char *body, size_t size, uint16_t port,
                                       int64_t request_ms, ps_app_update_print_sample *sample);
 bool ps_app_update_offer_same(const ps_app_update_offer *a, const ps_app_update_offer *b);
+bool ps_app_update_absolute_path(const char *path, size_t limit);
 bool ps_app_update_policy_path_valid(const char *path);
 ps_err_t ps_app_update_prepare(const ps_app_update_offer *offer,
                                const ps_app_update_print_sample *sample, int64_t now,

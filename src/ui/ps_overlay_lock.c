@@ -5,6 +5,7 @@
  * Allocation/lifetime: LVGL objects/timers; delete callback clears static pointers.
  * Related: ui/ps_overlays.c, ui/ps_ui_intent.c, ui/ps_ui.c
  */
+#include "ui/ps_overlay_fault_internal.h"
 #include "ui/ps_overlays.h"
 
 #include <stdio.h>
@@ -33,15 +34,6 @@ static bool s_dark;
 static uint32_t s_press_start;
 static int32_t s_hold_ms = LOCK_HOLD_DEFAULT_MS;
 
-void ps_overlay_fault_front(void);
-
-static void stop_timer(void) {
-    if (s_timer) {
-        ps_ui_timer_delete(s_timer);
-        s_timer = NULL;
-    }
-}
-
 static void refresh_async(void *user) {
     (void)user;
     ps_ui_refresh_screen();
@@ -58,7 +50,7 @@ static void hint_update(void) {
 static void lock_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_arc = NULL;
     s_hint = NULL;
@@ -68,7 +60,7 @@ static void lock_deleted(lv_event_t *e) {
 }
 
 static void finish_unlock(void) {
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_pressed = false;
     s_locked = false;
     if (s_arc)
@@ -87,7 +79,7 @@ static void lock_timer_cb(lv_timer_t *timer) {
     int32_t percent;
     (void)timer;
     if (!s_pressed || !s_locked || !s_root) {
-        stop_timer();
+        ps_overlay_stop_timer(&s_timer);
         return;
     }
     elapsed = lv_tick_elaps(s_press_start);
@@ -118,7 +110,7 @@ static void cancel_cb(lv_event_t *e) {
     if (!s_pressed && !s_timer)
         return;
     s_pressed = false;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     if (s_arc)
         lv_arc_set_value(s_arc, 0);
 }
@@ -150,10 +142,7 @@ static void create_root(void) {
     if (model)
         s_hold_ms = sanise_hold(model->touch_lock_hold_ms);
     s_locked = true;
-    s_root = lv_obj_create(s_layer);
-    lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_scrollable(s_root, false);
-    lv_obj_set_clickable(s_root, true);
+    s_root = ps_overlay_create_root(s_layer);
     lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_root, 230, 0);
     lv_obj_set_style_border_width(s_root, 0, 0);
@@ -211,7 +200,7 @@ static void create_root(void) {
     hint_update();
 
     lv_obj_move_foreground(s_root);
-    if (ps_overlays_fault_active())
+    if (ps_overlay_fault_is_active())
         ps_overlay_fault_front();
 }
 
@@ -240,7 +229,7 @@ void ps_overlay_lock_set(bool locked) {
             return;
         s_locked = false;
         s_pressed = false;
-        stop_timer();
+        ps_overlay_stop_timer(&s_timer);
         if (s_arc)
             lv_arc_set_value(s_arc, 0);
         if (s_root) {

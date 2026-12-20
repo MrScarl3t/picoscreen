@@ -22,15 +22,8 @@ static lv_timer_t *s_timer;
 static bool s_seen;
 static bool s_visible;
 
-static void stop_timer(void) {
-    if (s_timer) {
-        ps_ui_timer_delete(s_timer);
-        s_timer = NULL;
-    }
-}
-
 static void hide_banner(bool clear_seen) {
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_visible = false;
     if (clear_seen)
         s_seen = false;
@@ -45,7 +38,7 @@ static void hide_banner(bool clear_seen) {
 static void banner_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
-    stop_timer();
+    ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_visible = false;
 }

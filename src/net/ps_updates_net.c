@@ -6,43 +6,15 @@
  * Related: net/ps_updates_net.h, core/ps_updates.c, net/ps_json.h.
  */
 #include "net/ps_updates_net.h"
+#include "core/ps_str.h"
 
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "net/ps_json.h"
+#include "net/ps_json_access.h"
 
 static bool s_refresh_requested;
-
-static yyjson_val *result_value(ps_json_doc *document) {
-    if (!yyjson_is_obj(document->root) || yyjson_obj_get(document->root, "error") != NULL) {
-        return NULL;
-    }
-    return yyjson_obj_get(document->root, "result");
-}
-
-static void copy_text(char *out, size_t capacity, const char *text) {
-    size_t length;
-    if (out == NULL || capacity == 0) {
-        return;
-    }
-    out[0] = '\0';
-    if (text == NULL) {
-        return;
-    }
-    length = strlen(text);
-    if (length >= capacity) {
-        length = capacity - 1;
-    }
-    memcpy(out, text, length);
-    out[length] = '\0';
-}
-
-static const char *text_value(yyjson_val *object, const char *key) {
-    yyjson_val *value = yyjson_obj_get(object, key);
-    return yyjson_is_str(value) ? yyjson_get_str(value) : NULL;
-}
 
 static bool bool_value(yyjson_val *object, const char *key, bool fallback) {
     yyjson_val *value = yyjson_obj_get(object, key);
@@ -123,9 +95,9 @@ static bool parse_component(const char *key, yyjson_val *item, ps_update_compone
     if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof(component->name)) {
         return false;
     }
-    copy_text(component->name, sizeof(component->name), name);
-    copy_text(component->current, sizeof(component->current), text_value(item, "version"));
-    copy_text(component->remote, sizeof(component->remote), text_value(item, "remote_version"));
+    ps_copy_text(component->name, sizeof(component->name), name);
+    ps_copy_text(component->current, sizeof(component->current), text_value(item, "version"));
+    ps_copy_text(component->remote, sizeof(component->remote), text_value(item, "remote_version"));
     component->commits_behind = commits_behind_value(item);
     component->detached =
         bool_value(item, "detached", false) || bool_value(item, "is_detached", false);
@@ -226,8 +198,8 @@ ps_err_t ps_parse_power_devices(char *json, size_t length, ps_power_devices *pow
         if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof(device->device)) {
             continue;
         }
-        copy_text(device->device, sizeof(device->device), name);
-        copy_text(device->status, sizeof(device->status), status);
+        ps_copy_text(device->device, sizeof(device->device), name);
+        ps_copy_text(device->status, sizeof(device->status), status);
         device->on = status != NULL && strcmp(status, "on") == 0;
         device->locked_while_printing = bool_value(item, "locked_while_printing", false);
         power->count++;
@@ -262,7 +234,7 @@ ps_err_t ps_updates_fetcher_configure(ps_updates_fetcher *fetcher, const char *u
     if (error != PS_OK) {
         return error;
     }
-    copy_text(fetcher->token, sizeof(fetcher->token), token);
+    ps_copy_text(fetcher->token, sizeof(fetcher->token), token);
     if (timeouts != NULL) {
         fetcher->timeouts = *timeouts;
     }

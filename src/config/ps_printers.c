@@ -6,10 +6,6 @@
 
 static ps_printers_store s_store;
 
-ps_printers_store *ps_printers_state(void) {
-    return &s_store;
-}
-
 static void clear_store(void) {
     memset(&s_store, 0, sizeof(s_store));
 }
@@ -53,7 +49,7 @@ ps_err_t ps_printers_init(const char *config_path, const char *current_url,
         clear_store();
         return PS_ERR_INVALID;
     }
-    if (ps_printers_load()) {
+    if (ps_printers_load(&s_store)) {
         return PS_OK;
     }
     struct stat state;
@@ -62,7 +58,7 @@ ps_err_t ps_printers_init(const char *config_path, const char *current_url,
         return PS_ERR_IO;
     }
     seed_store(current_url, default_name);
-    return ps_printers_save();
+    return ps_printers_save(&s_store);
 }
 
 size_t ps_printers_count(void) {
@@ -100,7 +96,7 @@ ps_err_t ps_printers_add(const char *name, const char *host, int32_t port) {
     slot->port = port;
     ps_printer_caps_default(&slot->caps);
     s_store.count++;
-    result = ps_printers_save();
+    result = ps_printers_save(&s_store);
     if (result != PS_OK) {
         s_store.count--;
         memset(slot, 0, sizeof(*slot));
@@ -132,7 +128,7 @@ ps_err_t ps_printers_update(size_t index, const char *name, const char *host, in
     } else {
         ps_printer_caps_default(&s_store.profiles[index].caps);
     }
-    result = ps_printers_save();
+    result = ps_printers_save(&s_store);
     if (result != PS_OK) {
         s_store.profiles[index] = previous;
         return result;
@@ -162,7 +158,7 @@ ps_err_t ps_printers_remove(size_t index) {
     } else if (s_store.active >= s_store.count) {
         s_store.active = s_store.count - 1u;
     }
-    result = ps_printers_save();
+    result = ps_printers_save(&s_store);
     if (result != PS_OK) {
         memcpy(s_store.profiles, previous, sizeof(previous));
         s_store.active = previous_active;
@@ -196,7 +192,7 @@ ps_err_t ps_printers_activate(size_t index, char *url_out, size_t url_cap) {
     }
     previous = s_store.active;
     s_store.active = index;
-    result = ps_printers_save();
+    result = ps_printers_save(&s_store);
     if (result != PS_OK) {
         s_store.active = previous;
         return result;
@@ -213,7 +209,7 @@ ps_err_t ps_printers_set_caps(size_t index, const ps_printer_caps_cache *caps) {
     }
     previous = s_store.profiles[index].caps;
     s_store.profiles[index].caps = *caps;
-    result = ps_printers_save();
+    result = ps_printers_save(&s_store);
     if (result != PS_OK) {
         s_store.profiles[index].caps = previous;
         return result;

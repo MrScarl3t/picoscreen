@@ -14,6 +14,56 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+void ps_policy_state_defaults(ps_policy_state *state) {
+    memset(state, 0, sizeof(*state));
+    for (size_t i = 0; i < PS_POLICY_FLAG_COUNT; i++)
+        state->flags[i] = true;
+}
+
+ps_setting_id ps_policy_resolve_token(const char *token) {
+    const char *dot = token != NULL ? strchr(token, '.') : NULL;
+    if (token == NULL || token[0] == '\0')
+        return PS_SET_COUNT;
+    if (dot != NULL) {
+        char section[24];
+        size_t section_len = (size_t)(dot - token);
+        if (section_len == 0 || section_len >= sizeof(section))
+            return PS_SET_COUNT;
+        if (strlen(dot + 1) == 0 || strlen(dot + 1) >= PS_SETTING_KEY_MAX)
+            return PS_SET_COUNT;
+        memcpy(section, token, section_len);
+        section[section_len] = '\0';
+        return ps_setting_find(section, dot + 1);
+    }
+    for (int32_t id = 0; id < (int32_t)PS_SET_COUNT; id++) {
+        const ps_setting_meta *meta = ps_setting_meta_at((ps_setting_id)id);
+        if (meta == NULL)
+            continue;
+        if (strcmp(meta->key, token) == 0 ||
+            (meta->alias[0] != '\0' && strcmp(meta->alias, token) == 0))
+            return meta->id;
+    }
+    return PS_SET_COUNT;
+}
+
+ps_module_id ps_policy_resolve_module(const char *token) {
+    if (token == NULL)
+        return PS_MODULE_COUNT;
+    const char *dot = strchr(token, '.');
+    for (ps_module_id id = 0; id < PS_MODULE_COUNT; id++) {
+        const ps_module_meta *meta = ps_module_meta_at(id);
+        if (dot == NULL) {
+            if (strcmp(meta->key, token) == 0)
+                return id;
+        } else if ((size_t)(dot - token) == strlen(meta->section) &&
+                   strncmp(meta->section, token, (size_t)(dot - token)) == 0 &&
+                   strcmp(meta->key, dot + 1) == 0) {
+            return id;
+        }
+    }
+    return PS_MODULE_COUNT;
+}
+
 static const char *const k_keys[PS_POLICY_FLAG_COUNT] = {
     "allow_dev_mode",      "allow_config_ui",           "allow_theme_edit", "allow_network_edit",
     "allow_printers_edit", "allow_updates_ui",          "allow_wizard",     "allow_terminal",

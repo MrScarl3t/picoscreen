@@ -100,8 +100,8 @@ static bool parse_size(const char *text, int32_t *width, int32_t *height) {
 
 static void set_defaults(ps_app_options *options) {
     memset(options, 0, sizeof(*options));
-    strcpy(options->config_path, "picoscreen.cfg");
-    strcpy(options->layout_path, PS_LAYOUT_DEFAULT_PATH);
+    memcpy(options->config_path, "picoscreen.cfg", sizeof("picoscreen.cfg"));
+    memcpy(options->layout_path, PS_LAYOUT_DEFAULT_PATH, sizeof(PS_LAYOUT_DEFAULT_PATH));
     options->rotation = -1;
     options->width = 800;
     options->height = 480;

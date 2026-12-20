@@ -146,6 +146,17 @@ static ps_err_t apply_key(ps_device_cfg *cfg, const char *key, const char *value
     return PS_ERR_INVALID;
 }
 
+void ps_device_cfg_defaults(ps_device_cfg *cfg) {
+    if (cfg == NULL) {
+        return;
+    }
+    memset(cfg, 0, sizeof(*cfg));
+    (void)snprintf(cfg->fb_path, sizeof(cfg->fb_path), "%s", "/dev/fb0");
+    (void)snprintf(cfg->present_mode, sizeof(cfg->present_mode), "%s", "pwrite");
+    (void)snprintf(cfg->board_id, sizeof(cfg->board_id), "%s", "unknown");
+    cfg->valid = true;
+}
+
 ps_err_t ps_device_cfg_parse(ps_device_cfg *cfg, const char *text) {
     ps_device_cfg temp;
     const char *line;

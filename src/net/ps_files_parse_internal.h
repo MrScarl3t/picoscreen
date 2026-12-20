@@ -8,41 +8,10 @@
 #ifndef PS_FILES_PARSE_INTERNAL_H
 #define PS_FILES_PARSE_INTERNAL_H
 
-#include "net/ps_json.h"
+#include "core/ps_str.h"
+#include "net/ps_json_access.h"
 #include <math.h>
 #include <string.h>
-
-static inline yyjson_val *result_value(ps_json_doc *document) {
-    if (!yyjson_is_obj(document->root)) {
-        return NULL;
-    }
-    if (yyjson_obj_get(document->root, "error") != NULL) {
-        return NULL;
-    }
-    return yyjson_obj_get(document->root, "result");
-}
-
-static inline void copy_text(char *out, size_t capacity, const char *text) {
-    size_t length;
-    if (out == NULL || capacity == 0) {
-        return;
-    }
-    out[0] = '\0';
-    if (text == NULL) {
-        return;
-    }
-    length = strlen(text);
-    if (length >= capacity) {
-        length = capacity - 1;
-    }
-    memcpy(out, text, length);
-    out[length] = '\0';
-}
-
-static inline const char *text_value(yyjson_val *object, const char *key) {
-    yyjson_val *value = yyjson_obj_get(object, key);
-    return yyjson_is_str(value) ? yyjson_get_str(value) : NULL;
-}
 
 static inline double finite_number(yyjson_val *object, const char *key, double fallback) {
     yyjson_val *value = yyjson_obj_get(object, key);
