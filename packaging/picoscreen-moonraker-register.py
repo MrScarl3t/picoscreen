@@ -2,11 +2,13 @@
 """Prepare or install a PicoScreen-managed section in an explicit Moonraker config."""
 
 import argparse
+import configparser
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import sys
 import tempfile
 
 
@@ -32,13 +34,75 @@ def read_config(path):
     return raw, metadata
 
 
-def registered_text(raw, prefix, channel, restart):
+def config_tree(root):
+    """Validate the include graph and capture files used to check registration."""
+    files = {}
+    manager_enabled = False
+
+    def visit(path, depth):
+        nonlocal manager_enabled
+        require(depth < 32 and len(files) < 128, "Moonraker config includes too many files")
+        require(path == path.resolve(strict=True), "Moonraker config path contains a symbolic link")
+        raw, metadata = read_config(path)
+        key = (metadata.st_dev, metadata.st_ino)
+        require(key not in files, "repeated or recursive Moonraker config include")
+        files[key] = (path, raw, snapshot(metadata))
+        source_lines = []
+        option_indent = -1
+        after_include = False
+        for line in raw.decode("utf-8").splitlines():
+            line = re.split(r" +[#;]", line.expandtabs(4), maxsplit=1)[0].rstrip()
+            stripped = line.lstrip()
+            if not stripped or stripped.startswith(("#", ";")):
+                continue
+            indent = len(line) - len(stripped)
+            if option_indent >= 0 and indent > option_indent:
+                source_lines.append(line)
+                continue
+            header = SECTION.fullmatch(line.encode())
+            if header is None:
+                require(not after_include and not stripped.startswith("["),
+                        "malformed Moonraker config section")
+                option_indent = indent
+                source_lines.append(line)
+                continue
+            option_indent = -1
+            section = header[1].decode()
+            after_include = section.startswith("include ")
+            if after_include:
+                pattern = section[8:].strip()
+                require(pattern, "empty Moonraker config include")
+                include = Path(pattern)
+                matches = (include.parent.glob(include.name) if include.is_absolute()
+                           else path.parent.glob(pattern))
+                children = sorted(matches)
+                require(children, "Moonraker config include matches no files")
+                for child in children:
+                    normalized = Path(os.path.abspath(child))
+                    require(child.resolve(strict=True) == normalized,
+                            "Moonraker config path contains a symbolic link")
+                    visit(normalized, depth + 1)
+            else:
+                require(depth == 0 or " ".join(section.lower().split()).encode() != MANAGED,
+                        "unmanaged [update_manager picoscreen] exists in included Moonraker config")
+                source_lines.append(line)
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read_string("\n".join(source_lines))
+            manager_enabled |= parser.has_section("update_manager")
+        except configparser.Error:
+            raise ValueError("malformed Moonraker configuration") from None
+
+    visit(root, 0)
+    return files, manager_enabled
+
+
+def registered_text(raw, prefix, channel, restart, has_manager=False):
     lines = raw.splitlines(keepends=True)
     begins = [i for i, line in enumerate(lines) if line.strip() == START]
     ends = [i for i, line in enumerate(lines) if line.strip() == END]
     require(len(begins) == len(ends) <= 1 and (not begins or begins[0] < ends[0]),
             "malformed PicoScreen managed config markers")
-    has_manager = False
     own_sections = 0
     sections = []
     for i, line in enumerate(lines):
@@ -47,13 +111,11 @@ def registered_text(raw, prefix, channel, restart):
             continue
         section = b" ".join(match[1].lower().split())
         sections.append((i, section))
-        require(not section.startswith(b"include "),
-                "Moonraker config contains includes; register PicoScreen manually")
         if section == MANAGED:
             require(begins and begins[0] < i < ends[0],
                     "unmanaged [update_manager picoscreen] already exists")
             own_sections += 1
-        elif section == b"update_manager":
+        elif match[1] == b"update_manager":
             has_manager = True
     require(has_manager, "enable [update_manager] before registering PicoScreen")
     if begins:
@@ -121,7 +183,7 @@ def validate_release(info, build):
         require(key not in fields, "duplicate BUILD-INFO key")
         fields[key] = value
     require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", fields.get("version", "")) and
-            re.fullmatch(r"(?:armv7|aarch64|mipsel)", fields.get("isa", "")) and
+            re.fullmatch(r"(?:armv7|aarch64|mipsel|x86_64)", fields.get("isa", "")) and
             re.fullmatch(r"(?:ultra-eco|eco|balanced|pro|full|full-custom)", fields.get("tier", "")),
             "invalid build identity for Moonraker ZIP updates")
     expected = {"project_owner": "MrScarl3t", "project_name": "picoscreen",
@@ -131,7 +193,7 @@ def validate_release(info, build):
             "release_info.json does not identify a fixed GitHub ZIP asset for this build")
 
 
-def verify_managed_tree(prefix, bundle, check):
+def verify_managed_tree(prefix, bundle, install_lock_fd):
     if not prefix.exists():
         return
     require(prefix.is_dir(), "Moonraker ZIP prefix is not a directory")
@@ -142,13 +204,22 @@ def verify_managed_tree(prefix, bundle, check):
         elif path.name == "bin":
             require(path.is_dir(), "Moonraker bin path must be a directory")
             for entry in path.iterdir():
-                if not check and entry.name == ".picoscreen-install.lock":
-                    require(not entry.is_symlink() and entry.is_dir() and not any(entry.iterdir()),
-                            "invalid active installer lock")
+                if entry.name == ".picoscreen-install.lock" and install_lock_fd is not None:
+                    lock = entry.lstat()
+                    held = os.fstat(install_lock_fd)
+                    require(stat.S_ISDIR(lock.st_mode) and
+                            (lock.st_dev, lock.st_ino) == (held.st_dev, held.st_ino) and
+                            not any(entry.iterdir()), "unexpected installer lock")
                     continue
                 approved = ("picoscreen", "BUILD-INFO", "get-picoscreen.sh",
-                            "picoscreen-self-update.sh", "picoscreen-launch")
-                require(entry.name in approved and not entry.is_symlink() and entry.is_file(),
+                            "picoscreen-self-update.sh", "picoscreen-launch",
+                            "picoscreen-switch.sh", "picoscreen.log",
+                            "picoscreen-self-update.log", "picoscreen-self-update.failed.log",
+                            "picoscreen.bak", "picoscreen.bak.sha256",
+                            "BUILD-INFO.bak")
+                generated = re.fullmatch(r"picoscreen\.log\.[0-9]+", entry.name)
+                require((entry.name in approved or generated) and
+                        not entry.is_symlink() and entry.is_file(),
                         "Moonraker would discard unmanaged bin files or native backups")
         elif path.name in ("config", "docs"):
             require(path.is_dir() and (bundle / path.name).is_dir(),
@@ -163,14 +234,14 @@ def verify_managed_tree(prefix, bundle, check):
                     "Moonraker ZIP prefix contains unmanaged files")
 
 
-def register(config, prefix, channel, restart, check, bundle):
+def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
     require(channel == "stable", "Moonraker ZIP registration supports only the stable channel")
     require(config.is_absolute() and re.fullmatch(r"moonraker(?:[-_][A-Za-z0-9._-]+)?\.conf",
                                                  config.name),
             "--moonraker-config must be an absolute path to the Moonraker configuration")
     require(not config.is_symlink(), "Moonraker config is a symbolic link")
     require(not prefix.is_symlink(), "Moonraker ZIP prefix is a symbolic link")
-    config = config.resolve(strict=True)
+    config = Path(os.path.abspath(config))
     prefix = prefix.resolve()
     require(re.fullmatch(r"/[A-Za-z0-9._/-]+", str(prefix))
             and prefix.name.lower() == "picoscreen"
@@ -178,26 +249,28 @@ def register(config, prefix, channel, restart, check, bundle):
             "Moonraker ZIP updates require a dedicated picoscreen prefix outside the config directory")
     for ancestor in (prefix, *prefix.parents):
         require(not (ancestor / ".git").exists(), "Moonraker ZIP prefix is inside a Git checkout")
-    verify_managed_tree(prefix, bundle, check)
-    raw, metadata = read_config(config)
-    replacement = registered_text(raw, prefix, channel, restart)
+    verify_managed_tree(prefix, bundle, install_lock_fd)
+    tree, has_manager = config_tree(config)
+    _, raw, original = next(iter(tree.values()))
+    replacement = registered_text(raw, prefix, channel, restart, has_manager)
     if check or raw == replacement:
         return
     lock = config.with_name(config.name + ".picoscreen.lock")
     lock.mkdir(mode=0o700)
     staged = backup = None
+    committed = False
     try:
         current, current_stat = read_config(config)
-        require(current == raw and snapshot(current_stat) == snapshot(metadata),
+        require(current == raw and snapshot(current_stat) == original,
                 "Moonraker config changed during registration; retry")
-        staged = save_staged(config.parent, replacement, metadata, stat.S_IMODE(metadata.st_mode))
-        backup = save_staged(config.parent, raw, metadata, 0o600)
+        staged = save_staged(config.parent, replacement, current_stat, stat.S_IMODE(current_stat.st_mode))
+        backup = save_staged(config.parent, raw, current_stat, 0o600)
         os.replace(backup, config.with_name(config.name + ".picoscreen.bak"))
         backup = None
-        current, current_stat = read_config(config)
-        require(current == raw and snapshot(current_stat) == snapshot(metadata),
-                "Moonraker config changed during registration; retry")
+        require(config_tree(config) == (tree, has_manager),
+                "Moonraker config or includes changed during registration; retry")
         os.replace(staged, config)
+        committed = True
         staged = None
     finally:
         try:
@@ -206,12 +279,19 @@ def register(config, prefix, channel, restart, check, bundle):
             if backup is not None:
                 backup.unlink(missing_ok=True)
         finally:
-            lock.rmdir()
+            try:
+                lock.rmdir()
+            except OSError:
+                if not committed:
+                    raise
+                print("Moonraker registration succeeded; could not remove config lock",
+                      file=sys.stderr)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--install-lock-fd", type=int, help=argparse.SUPPRESS)
     parser.add_argument("--release-info", type=Path, required=True)
     parser.add_argument("--build-info", type=Path, required=True)
     parser.add_argument("config", type=Path)
@@ -222,6 +302,7 @@ if __name__ == "__main__":
     try:
         require(args.channel == "stable", "Moonraker ZIP registration supports only the stable channel")
         validate_release(args.release_info, args.build_info)
-        register(args.config, args.prefix, args.channel, args.restart, args.check, args.build_info.parent)
+        register(args.config, args.prefix, args.channel, args.restart, args.check,
+                 args.build_info.parent, args.install_lock_fd)
     except (OSError, ValueError) as error:
         parser.exit(1, "Moonraker updater registration: {}\n".format(error))

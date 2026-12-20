@@ -2,6 +2,14 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.22
+
+- Register PicoScreen's Stable ZIP updater in Moonraker configs that use
+  includes. Stable updates are available through Moonraker, Mainsail,
+  Fluidd and PicoScreen, with configuration and OEM policy preserved.
+- Clarify Beta and Nightly behavior in Software Updates and document
+  restart behavior on systemd and BusyBox/init.d.
+
 ## v0.0.21
 
 - **Display and files.** Added physical UI scaling for 532×300 and 800×480

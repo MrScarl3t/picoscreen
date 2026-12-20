@@ -6,7 +6,7 @@ Kalico firmware, `/dev/fb0` 532x300 32bpp (stride 2128), Sitronix touch on
 
 ## Layout
 
-`packaging/install.sh` writes only below `--prefix`:
+`packaging/install.sh` writes the application below `--prefix`:
 
 ```
 /user-resource/picoscreen/bin/picoscreen
@@ -18,6 +18,38 @@ Kalico firmware, `/dev/fb0` 532x300 32bpp (stride 2128), Sitronix touch on
 `/user-resource` is a writable ext4 partition; `/` is read-only squashfs and
 `/etc` is an overlay. Install bundles and the init script under
 `/user-resource`, then link the init script into `/etc/init.d`.
+
+## Moonraker Update Manager
+
+Run the following from the verified Stable bundle. Adjust the config path
+to match the firmware and enable the base `[update_manager]` section.
+
+```sh
+sh install.sh --prefix /user-resource/picoscreen --upgrade --with-moonraker-updater --moonraker-config "$HOME/printer_data/config/moonraker.conf" --yes
+```
+
+Use the bundle matching the installed build, or run the ordinary upgrade first.
+
+For manual registration, put the matching Stable bundle's `release_info.json`
+in the prefix and add this block once to `moonraker.conf`:
+
+```ini
+[update_manager picoscreen]
+type: zip
+channel: stable
+repo: MrScarl3t/picoscreen
+path: /user-resource/picoscreen
+persistent_files:
+    etc
+    var
+is_system_service: False
+```
+
+Reload Moonraker to pick up the block. When an idle ZIP update completes,
+restart PicoScreen with the installed init script, for example
+`/etc/init.d/picoscreen restart` if installed under that name. Keep the init
+entry outside the ZIP-managed prefix. See [INSTALL.md](INSTALL.md) for the
+systemd variant.
 
 ## Install / upgrade / rollback
 

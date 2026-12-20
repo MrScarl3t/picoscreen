@@ -1,0 +1,4 @@
+#!/bin/sh
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
+PREFIX=$(CDPATH= cd -- "$SELF_DIR/.." && pwd) || exit 1
+exec "$PREFIX/bin/picoscreen" --config "$PREFIX/var/.picoscreen.cfg" "$@"

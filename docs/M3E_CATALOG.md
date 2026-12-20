@@ -93,6 +93,10 @@ are forced OFF so the application never depends on SDL2.
 - USB discovery/lists and TLS/HTTPS belong to `platform`/`app`/`net`; they do
   not add dependencies to standalone `libs/m3e`.
 
+The Software Updates screen uses the shared M3E component rows for
+Moonraker-managed PicoScreen and neighboring applications. A note below the
+Components heading explains the Stable channel when Beta or Nightly is selected.
+
 ## Gallery and snapshots
 
 - `m3e_gallery` (SDL2, host-only): interactive 800x480 preview, 4 pages

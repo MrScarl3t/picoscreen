@@ -166,6 +166,8 @@ assert doc['project_owner'] == 'MrScarl3t'
 assert doc['version'] == sys.argv[2]
 assert doc['asset_name'] == sys.argv[3]
 PY
+        python3 "$ROOT/tests/test_moonraker_zip.py" "$zip_archive" "v$VERSION" ||
+            fail "$name ZIP failed Moonraker deployment checks"
     done
 done
 pass "archive contents complete"

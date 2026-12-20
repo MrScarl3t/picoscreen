@@ -21,6 +21,37 @@ Updated: 2026-12-20
 Branch: `main`
 Hardware mapping: `.145` = Elegoo Centauri Carbon 2 (armv7l, 532x300); `.141` = Creality K1 Max (mips, 480x800 raw / 800x480 logical with `display_rotate: 90`).
 
+## v0.0.22 Moonraker integration
+
+From the verified Stable bundle, enable registration on an existing install
+with the correct path to the host's Moonraker config:
+
+```sh
+sh install.sh --prefix /user-resource/picoscreen --upgrade --with-moonraker-updater --moonraker-config "$HOME/printer_data/config/moonraker.conf" --yes
+```
+
+Use the bundle matching the installed build, or run the ordinary upgrade first.
+
+Equivalent manual registration for BusyBox/init.d, with the matching Stable
+bundle's `release_info.json` in the prefix:
+
+```ini
+[update_manager picoscreen]
+type: zip
+channel: stable
+repo: MrScarl3t/picoscreen
+path: /user-resource/picoscreen
+persistent_files:
+    etc
+    var
+is_system_service: False
+```
+
+Restart Moonraker to load the configuration, then verify the component in
+PicoScreen, Mainsail and Fluidd. Restart the display service manually after
+the ZIP update on BusyBox/init.d. See [INSTALL.md](INSTALL.md) for systemd
+and channel handling. Live verification on .145 and .141 is pending.
+
 ## Latest Verified Pass (2026-12-17)
 
 - **M22 Part 1 — full `dp` typography & full-bleed overlay media tiles:** dense

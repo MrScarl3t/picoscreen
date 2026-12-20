@@ -99,6 +99,18 @@ static void check_channel(lv_obj_t *content, const char *selected) {
     }
 }
 
+static void check_managed_channel_note(void) {
+    lv_timer_handler();
+    ps_system_section_set(PS_SYS_UPDATES);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    lv_obj_t *content = ps_shell_content();
+    PS_CHECK(test_ui_find_label_text(content,
+                                     "Moonraker-managed PicoScreen updates use Stable releases.",
+                                     false) != NULL);
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
+    ps_ui_show_screen(PS_SCREEN_ID_dev);
+}
+
 static void check_dev_channel(char *channel) {
     ps_ui_show_screen(PS_SCREEN_ID_dev);
     lv_obj_t *content = ps_shell_content();
@@ -106,12 +118,12 @@ static void check_dev_channel(char *channel) {
     check_channel(content, "Stable");
     test_ui_click_label_button(content, "Beta");
     PS_CHECK(strcmp(channel, "1") == 0);
-    lv_timer_handler();
+    check_managed_channel_note();
     content = ps_shell_content();
     check_channel(content, "Beta");
     test_ui_click_label_button(content, "Nightly");
     PS_CHECK(strcmp(channel, "2") == 0);
-    lv_timer_handler();
+    check_managed_channel_note();
     content = ps_shell_content();
     check_channel(content, "Nightly");
     const char policy[] = "[policy]\nallow_update_channel_edit = false\n";
@@ -124,7 +136,7 @@ static void check_dev_channel(char *channel) {
     PS_CHECK(strcmp(channel, "2") == 0);
     ps_ui_show_screen(PS_SCREEN_ID_system);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Refresh", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "3 updates available", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "2 updates available", false) != NULL);
     ps_policy_reset();
 }
 #endif
@@ -255,6 +267,26 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
     PS_CHECK(test_ui_find_label_text(content, "v0.0.1 (stable)", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "2 updates available", false) != NULL);
+    lv_obj_t *managed_name = test_ui_find_label_text(content, "picoscreen", false);
+    PS_CHECK(managed_name != NULL);
+    if (managed_name)
+        PS_CHECK(test_ui_find_label_text(lv_obj_get_parent(lv_obj_get_parent(managed_name)),
+                                         "Up to date", false) != NULL);
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.2",
+                          PS_UPDATE_AVAILABLE);
+    ps_ui_set_model(&model);
+    ps_ui_refresh_screen();
+    content = ps_shell_content();
+    PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
+    PS_CHECK(test_ui_find_label_text(content, "v0.0.1 -> v0.0.2", false) != NULL);
+    managed_name = test_ui_find_label_text(content, "picoscreen", false);
+    PS_CHECK(managed_name != NULL);
+    if (managed_name)
+        PS_CHECK(check_update_button_labels(lv_obj_get_parent(lv_obj_get_parent(managed_name)),
+                                            "Update") == 1);
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",
+                          PS_UPDATE_UP_TO_DATE);
+    ps_ui_set_model(&model);
 #if !PS_OEM_LOCK_DEV
     check_dev_channel(channel);
 #endif
@@ -262,11 +294,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_refresh_screen();
     content = ps_shell_content();
     lv_obj_update_layout(content);
-#if !PS_OEM_LOCK_DEV
-    PS_CHECK(check_update_button_labels(content, "Update") == 3);
-#else
     PS_CHECK(check_update_button_labels(content, "Update") == 2);
-#endif
     m3e_tokens_set_scale_pct(100);
     ps_ui_set_cfg_io(NULL, NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);

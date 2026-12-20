@@ -92,8 +92,9 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
     remote = component->remote[0] ? component->remote : "unknown";
     if (component->state == PS_UPDATE_AVAILABLE && strcmp(component->name, "picoscreen") == 0) {
         current = component->current[0] ? component->current : PS_VERSION;
-        snprintf(version, sizeof(version), "v%s -> %s", current + (*current == 'v'),
-                 remote + (*remote == 'v'));
+        snprintf(version, sizeof(version), "v%s -> v%s",
+                 current + (*current == 'v' || *current == 'V'),
+                 remote + (*remote == 'v' || *remote == 'V'));
     } else if (component->state == PS_UPDATE_AVAILABLE) {
         snprintf(version, sizeof(version), "%s -> %s", current, remote);
     } else {
@@ -117,7 +118,7 @@ void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component 
     char installed[64];
     if (strcmp(component->name, "picoscreen") == 0) {
         const char *version = component->current[0] ? component->current : PS_VERSION;
-        /* Managed PicoScreen is selected only on the stable channel. */
+        /* PicoScreen registers its Moonraker component on Stable. */
         snprintf(installed, sizeof(installed), "v%s (stable)",
                  version + (*version == 'v' || *version == 'V'));
     } else {

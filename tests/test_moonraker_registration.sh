@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import shutil
 
 
 root = Path(sys.argv[1])
@@ -60,11 +61,39 @@ with tempfile.TemporaryDirectory() as work:
     refused = install()
     assert refused.returncode != 0 and "unmanaged" in refused.stderr, refused
     assert config.read_bytes() == old_unmanaged and not prefix.exists()
-    config.write_bytes(initial + b"[include external.conf]\r\n")
-    refused = install()
-    assert refused.returncode != 0 and "contains includes" in refused.stderr, refused
-    assert not prefix.exists()
+    include_root = initial + b"[include components/*.conf]\r\n"
+    config.write_bytes(include_root)
+    components = config.parent / "components"
+    components.mkdir()
+    external = components / "external.conf"
+    nested = config.parent / "nested.cfg"
+    missing = install()
+    assert missing.returncode != 0 and "matches no files" in missing.stderr, missing
+    external.write_bytes(b"[include ../nested.cfg]\n")
+    nested.write_bytes(b"[update_manager picoscreen]\nrepo: unmanaged/repo\n")
+    duplicate = install()
+    assert duplicate.returncode != 0 and "exists in included" in duplicate.stderr, duplicate
+    assert config.read_bytes() == include_root and not prefix.exists()
+    nested.write_bytes(b"[broken\n")
+    malformed = install()
+    assert malformed.returncode != 0 and "malformed Moonraker config" in malformed.stderr, malformed
+    nested.unlink()
+    nested.symlink_to(config)
+    symlinked = install()
+    assert symlinked.returncode != 0 and "symbolic link" in symlinked.stderr, symlinked
+    nested.unlink()
+    nested.write_bytes(b"[include moonraker.conf]\n")
+    recursive = install()
+    assert recursive.returncode != 0 and "recursive Moonraker config" in recursive.stderr, recursive
+    nested.write_bytes(b"[update_manager grumpyscreen]\ntype: zip\n")
+    included = install("--moonraker-restart", "systemd")
+    assert included.returncode == 0, included
+    assert config.read_bytes().startswith(include_root)
+    assert b"managed_services: picoscreen\r\n" in config.read_bytes()
+    assert external.read_bytes() == b"[include ../nested.cfg]\n"
+    assert nested.read_bytes() == b"[update_manager grumpyscreen]\ntype: zip\n"
     config.write_bytes(initial)
+    shutil.rmtree(prefix)
     release_path.write_text(json.dumps(dict(release, asset_name="picoscreen-0.0.2-armv7-balanced.zip")))
     refused = install()
     assert refused.returncode != 0 and "fixed GitHub ZIP asset" in refused.stderr, refused
@@ -72,12 +101,29 @@ with tempfile.TemporaryDirectory() as work:
     release_path.write_text(json.dumps(release))
 
     (prefix / "bin").mkdir(parents=True)
-    backup_binary = prefix / "bin/picoscreen.bak"
+    backup_binary = prefix / "bin/native-backup"
     backup_binary.write_bytes(b"native backup")
     refused = install()
-    assert refused.returncode != 0 and "native backups" in refused.stderr, refused
+    assert refused.returncode != 0 and "unmanaged bin files" in refused.stderr, refused
     assert backup_binary.read_bytes() == b"native backup" and config.read_bytes() == initial
     backup_binary.unlink()
+    (prefix / "bin/picoscreen-switch.sh").write_bytes(b"switch helper")
+    (prefix / "bin/picoscreen.log.1").write_bytes(b"runtime log")
+    (prefix / "bin/picoscreen-self-update.log").write_bytes(b"update log")
+    (prefix / "bin/picoscreen-self-update.failed.log").write_bytes(b"failed update log")
+    updater_lock = prefix / "bin/.picoscreen-self-update.lock"
+    updater_lock.mkdir()
+    refused = install()
+    assert refused.returncode != 0 and "unmanaged bin files" in refused.stderr, refused
+    assert updater_lock.is_dir() and config.read_bytes() == initial
+    updater_lock.rmdir()
+    install_lock = prefix / "bin/.picoscreen-install.lock"
+    install_lock.mkdir()
+    refused = install()
+    assert refused.returncode != 0 and "unmanaged bin files" in refused.stderr, refused
+    assert install_lock.is_dir() and config.read_bytes() == initial
+    install_lock.rmdir()
+    (prefix / "bin/picoscreen.bak.sha256").write_bytes(b"checksum")
     symlink_binary = prefix / "bin/picoscreen"
     symlink_binary.symlink_to(bundle / "picoscreen")
     refused = install()
@@ -112,10 +158,9 @@ with tempfile.TemporaryDirectory() as work:
     failed_prefix = tree / "failed/picoscreen"
     failed_config = tree / "moonraker/moonraker-failed.conf"
     failed_config.write_bytes(initial)
-    registrar.write_text(registrar.read_text().replace("    if check or raw == replacement:",
-                                                       "    if not check:\n        raise ValueError("
-                                                       "'simulated config replace failure')\n"
-                                                       "    if check or raw == replacement:"))
+    registrar.write_text(registrar.read_text().replace(
+        "        os.replace(staged, config)",
+        "        raise OSError('simulated config replace failure')"))
     failed = subprocess.run(["sh", str(bundle / "install.sh"), "--prefix", str(failed_prefix),
                              "--upgrade", "--yes", "--with-moonraker-updater",
                              "--moonraker-config", str(failed_config)],

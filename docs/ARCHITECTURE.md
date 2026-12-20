@@ -26,6 +26,11 @@ model through shared `m3e` primitives; the SDL2 simulator uses the same UI
 path. See the [milestone history](STATUS.md) and the existing [offline
 verification notes](ARCHITECTURE.md#testing).
 
+Moonraker-managed Stable ZIP updates replace the dedicated install prefix.
+Moonraker preserves `etc` and `var` and uses `release_info.json` to select the
+fixed ISA/tier ZIP. The native installer checks the same build identity and
+refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
+
 ## M1 implemented surface
 
 - `src/core`: fixed `ps_printer_id`, `ps_print_state`, `ps_heater_state`,

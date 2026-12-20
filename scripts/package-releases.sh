@@ -215,6 +215,10 @@ build_bundle() {
     install -m 0755 "$ROOT/packaging/picoscreen-moonraker-register.py" "$stage/picoscreen-moonraker-register.py"
     install -m 0755 "$ROOT/packaging/picoscreen.initd" "$stage/picoscreen.initd"
     install -m 0755 "$ROOT/packaging/picoscreen-switch.sh" "$stage/picoscreen-switch.sh"
+    for helper in get-picoscreen.sh picoscreen-self-update.sh picoscreen-switch.sh; do
+        install -m 0755 "$stage/$helper" "$stage/bin/$helper"
+    done
+    install -m 0755 "$ROOT/packaging/picoscreen-launch" "$stage/bin/picoscreen-launch"
     install -m 0644 "$ROOT/config/picoscreen.cfg.example" "$stage/config/picoscreen.cfg.example"
     install -m 0644 "$ROOT/config/layout.toml" "$stage/config/layout.toml"
     for profile in "$ROOT"/config/devices/*.cfg; do

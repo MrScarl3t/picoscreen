@@ -67,7 +67,7 @@ Usage: install.sh [--prefix DIR] [--upgrade | --rollback] [OEM FLAGS] --yes
   --oem-policy FILE   Install FILE as DIR/etc/picoscreen/policy.cfg (0644).
   --with-moonraker-updater --moonraker-config FILE
                       Register GitHub ZIP updates for a dedicated --prefix.
-  --moonraker-channel stable|beta
+  --moonraker-channel stable
   --moonraker-restart manual|systemd (default: manual)
   --yes               Required before any file is written.
   -h, --help          Show this help.
@@ -192,7 +192,7 @@ while [ $# -gt 0 ]; do
         shift 2
         ;;
     --moonraker-channel)
-        [ "$#" -ge 2 ] || die "--moonraker-channel requires stable or beta"
+        [ "$#" -ge 2 ] || die "--moonraker-channel requires stable"
         MOONRAKER_CHANNEL=$2
         shift 2
         ;;
@@ -227,7 +227,7 @@ publish_moonraker_registration() {
         TMP_RELEASE_INFO=
         fresh_release_info=1
     fi
-    if ! register_moonraker; then
+    if ! register_moonraker --install-lock-fd 9 9<"$LOCK_DIR"; then
         if [ "$fresh_release_info" -eq 1 ]; then
             rm -f "$PREFIX/release_info.json" || die "failed to clear incomplete Moonraker metadata"
         fi
@@ -944,12 +944,8 @@ fi
 if [ "$OEM_HIDE_CFG" -eq 1 ]; then
     TMP_LAUNCH=$(mktemp "$BIN_DIR/picoscreen-launch.new.XXXXXX") ||
         die "cannot create launcher temp file"
-    cat >"$TMP_LAUNCH" <<'EOF'
-#!/bin/sh
-SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
-PREFIX=$(CDPATH= cd -- "$SELF_DIR/.." && pwd) || exit 1
-exec "$PREFIX/bin/picoscreen" --config "$PREFIX/var/.picoscreen.cfg" "$@"
-EOF
+    cp "$BUNDLE_DIR/bin/picoscreen-launch" "$TMP_LAUNCH" ||
+        die "failed to stage hidden-config launcher"
     chmod 755 "$TMP_LAUNCH" || die "failed to set launcher mode"
     sync || die "sync failed"
     mv -f "$TMP_LAUNCH" "$LAUNCHER" || die "failed to move launcher into place"

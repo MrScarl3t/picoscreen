@@ -54,17 +54,59 @@ OEM restrictions can be set using `--oem-disable-dev`, `--oem-hide-cfg`, or
 `-DPS_OEM_LOCK_DEV=ON`. Commercial distribution and pre-installation require a
 paid written commercial license from MrScarl3t; see [LICENSE](../LICENSE).
 
+## Moonraker-managed Stable updates
+
+From a verified Stable release bundle, run this command for an existing
+installation of that same build. If the install is still native and runs an
+older build, run the ordinary upgrade first. For a fresh install, omit
+`--upgrade`. Set the prefix and
+`moonraker.conf` path to match the host. Enable Moonraker's base
+`[update_manager]` section. Moonraker needs write access to the prefix and
+its parent directory because it replaces the prefix during a ZIP update.
+
+```sh
+sh install.sh --prefix /user-resource/picoscreen --upgrade --with-moonraker-updater --moonraker-config "$HOME/printer_data/config/moonraker.conf" --yes
+```
+
+The installer adds the following section to the root config, including when
+the root config uses includes. For manual configuration, copy
+`release_info.json` from the verified bundle matching the installed
+`bin/BUILD-INFO` into the prefix. Add the section once and set `path` to
+that prefix.
+
+```ini
+[update_manager picoscreen]
+type: zip
+channel: stable
+repo: MrScarl3t/picoscreen
+path: /user-resource/picoscreen
+persistent_files:
+    etc
+    var
+is_system_service: False
+```
+
+Reload Moonraker after registration. Its update status, Mainsail, Fluidd, and
+PicoScreen's **System → Software Updates** show the Stable component when they
+connect to that Moonraker instance. ZIP updates preserve `etc` and `var`
+and replace the rest of the prefix. Keep any native rollback copies or logs
+you need outside the prefix.
+Registration keeps the previous configuration as
+`moonraker.conf.picoscreen.bak` next to the root config.
+After an update on BusyBox/init.d, restart PicoScreen using its installed init
+script. On systemd, pass `--moonraker-restart systemd` to the installer, or
+replace `is_system_service: False` with `managed_services: picoscreen` in a
+manual block. Allow Moonraker to manage the service on that host.
+
 ## Channel downloads
 
-Optional Moonraker ZIP registration supports only the stable channel. Moonraker
-selects the latest prerelease for its beta channel and cannot distinguish PicoScreen
-beta releases from nightly releases. Registration remains disabled until the
-release pipeline guarantees the required fixed ZIP aliases.
+Moonraker registration is Stable-only. Moonraker's prerelease selection
+combines Beta and Nightly. Use the native updater for Beta or Nightly after
+removing the PicoScreen section and reloading Moonraker. Then move
+`release_info.json` out of the installation prefix to clear the native
+installer guard. Restore a Stable release before registering again.
 
-Channel manifests and the universal installer are under development. The
-planned Pages addresses in [UPDATE_MANIFEST.md](UPDATE_MANIFEST.md) are not a
-claim that those files are published or available for installation.
-The installer currently requires `curl` and Python 3.8 or later. Upgrades
+The universal installer requires `curl` and Python 3.8 or later. Upgrades
 from an unknown or mismatched installed build require the explicit
-`--allow-unknown-installed` flag. Moonraker-managed ZIP updates are not yet
-available.
+`--allow-unknown-installed` flag. See [UPDATE_MANIFEST.md](UPDATE_MANIFEST.md)
+for channel manifest details.

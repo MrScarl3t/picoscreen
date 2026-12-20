@@ -149,6 +149,37 @@ sh install.sh --prefix /opt/picoscreen \
 `$PREFIX/etc/picoscreen/policy.cfg` (or `/etc/picoscreen/policy.cfg`), so a
 user config reset does not restore OEM restrictions.
 
+## Moonraker Update Manager
+
+Use a verified Stable bundle and point `--moonraker-config` at the firmware's
+actual configuration. Enable the base `[update_manager]` section first.
+
+```sh
+sh install.sh --prefix /user-resource/picoscreen --upgrade --with-moonraker-updater --moonraker-config "$HOME/printer_data/config/moonraker.conf" --yes
+```
+
+Use the bundle matching the installed build, or run the ordinary upgrade first.
+
+For manual registration, put the matching Stable bundle's `release_info.json`
+in the prefix and add this block once:
+
+```ini
+[update_manager picoscreen]
+type: zip
+channel: stable
+repo: MrScarl3t/picoscreen
+path: /user-resource/picoscreen
+persistent_files:
+    etc
+    var
+is_system_service: False
+```
+
+The ZIP updater preserves OEM policy at `etc/picoscreen/policy.cfg` and
+hidden user configuration under `var`. Moonraker's update access is governed
+by its own authorization settings. On BusyBox/init.d, restart the display
+service after the ZIP update. See [INSTALL.md](INSTALL.md) for systemd.
+
 ## Init and Service Hooks
 
 ### BusyBox init

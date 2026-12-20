@@ -55,13 +55,17 @@ void ps_updates_build_channel_control(lv_obj_t *parent) {
 }
 
 int ps_system_updates_managed(const ps_update_status *updates) {
-    if (selected_channel() != 0 || !updates->enabled || !updates->available)
+    if (!updates->enabled || !updates->available)
         return -1;
     for (uint8_t i = 0; i < updates->count && i < PS_UPDATE_COMPONENT_MAX; i++) {
         if (strcmp(updates->components[i].name, "picoscreen") == 0)
             return i;
     }
     return -1;
+}
+
+bool ps_system_updates_stable_selected(void) {
+    return selected_channel() == 0;
 }
 
 static const char *installed_version(const ps_ui_model *model) {

@@ -173,6 +173,12 @@ The Home tile grid builds its widgets in `ps_home_tiles.c`.
   21-test host suite also covers AFC/MMU `SELECT_TOOL`, chamber parsing,
   camera/dryer capabilities, TLS gating, and USB mount/list sync.
 
+### Software Updates rows
+
+The Software Updates screen renders one PicoScreen row. A detected Moonraker
+component supplies its version and update action across channel selections.
+The native updater supplies the row when no managed component is available.
+
 ## Public header contract (5 lines)
 
 Every public `.h` starts with:

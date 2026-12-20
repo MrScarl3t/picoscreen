@@ -8,6 +8,8 @@ make_bundle() {
     dir=$tmp/$1
     mkdir -p "$dir/config"
     cp "$root/packaging/install.sh" "$dir/install.sh"
+    mkdir -p "$dir/bin"
+    cp "$root/packaging/picoscreen-launch" "$dir/bin/picoscreen-launch"
     printf '%s\n' "$1" > "$dir/picoscreen"
     printf 'original configuration\n' > "$dir/config/picoscreen.cfg.example"
     printf 'layout\n' > "$dir/config/layout.toml"

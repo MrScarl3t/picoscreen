@@ -143,6 +143,8 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_sys_card(parent);
     heading(card.body, "Components");
     int managed = ps_system_updates_managed(updates);
+    if (managed >= 0 && !ps_system_updates_stable_selected())
+        ps_sys_note(card.body, "Moonraker-managed PicoScreen updates use Stable releases.");
     if (managed >= 0) {
         const ps_update_component *component = &updates->components[managed];
         if (component->state == PS_UPDATE_UP_TO_DATE)
