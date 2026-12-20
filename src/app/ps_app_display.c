@@ -23,6 +23,26 @@ static uint32_t tick_cb(void) {
     return (uint32_t)ps_now_ms();
 }
 
+static bool write_ready_pid(int fd) {
+    char pid[48];
+    int length = snprintf(pid, sizeof(pid), "%ld\n", (long)getpid());
+    if (length <= 0 || (size_t)length >= sizeof(pid)) {
+        return false;
+    }
+    size_t written = 0;
+    while (written < (size_t)length) {
+        ssize_t count = write(fd, pid + written, (size_t)length - written);
+        if (count < 0 && errno == EINTR) {
+            continue;
+        }
+        if (count <= 0) {
+            return false;
+        }
+        written += (size_t)count;
+    }
+    return fsync(fd) == 0;
+}
+
 /* Only a newly started real framebuffer service can acknowledge this transaction. */
 static bool mark_display_ready(void) {
     static const char suffix[] = "/picoscreen";
@@ -56,10 +76,12 @@ static bool mark_display_ready(void) {
     bool recorded = false;
     int fd = openat(dir, tmp, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
     if (fd >= 0) {
-        int written = dprintf(fd, "%ld\n", (long)getpid());
+        bool written = write_ready_pid(fd);
         int closed = close(fd);
-        if (written > 0 && closed == 0) {
-            recorded = renameat(dir, tmp, dir, "display-ready") == 0;
+        if (written && closed == 0 && renameat(dir, tmp, dir, "display-ready") == 0) {
+            recorded = fsync(dir) == 0;
+            if (!recorded)
+                (void)unlinkat(dir, "display-ready", 0);
         }
         (void)unlinkat(dir, tmp, 0);
     }

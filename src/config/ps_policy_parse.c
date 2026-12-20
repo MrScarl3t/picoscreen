@@ -11,6 +11,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 static const char *const k_keys[PS_POLICY_FLAG_COUNT] = {
@@ -42,7 +43,7 @@ static bool parse_bool(const char *text, bool *out) {
     return false;
 }
 
-static void parse_lock_list(ps_policy_state *state, char *value) {
+static ps_err_t parse_lock_list(ps_policy_state *state, char *value) {
     char *cursor = value;
     while (cursor != NULL) {
         char *comma = strchr(cursor, ',');
@@ -52,11 +53,18 @@ static void parse_lock_list(ps_policy_state *state, char *value) {
         item = trim(cursor);
         if (item[0] != '\0') {
             ps_setting_id id = ps_policy_resolve_token(item);
-            if (id < PS_SET_COUNT)
+            if (id < PS_SET_COUNT) {
                 state->locked[id] = true;
+            } else {
+                ps_module_id module = ps_policy_resolve_module(item);
+                if (module >= PS_MODULE_COUNT)
+                    return PS_ERR_INVALID;
+                state->modules_locked[module] = true;
+            }
         }
         cursor = comma != NULL ? comma + 1 : NULL;
     }
+    return PS_OK;
 }
 
 static ps_err_t parse_line(ps_policy_state *state, const char *raw, bool *in_policy) {
@@ -66,7 +74,6 @@ static ps_err_t parse_line(ps_policy_state *state, const char *raw, bool *in_pol
     char *colon;
     char *key;
     char *value;
-    bool matched = false;
     size_t length = strlen(raw);
     if (length > PS_POLICY_MAX_LINE)
         return PS_ERR_TOO_LARGE;
@@ -91,26 +98,24 @@ static ps_err_t parse_line(ps_policy_state *state, const char *raw, bool *in_pol
     *sep = '\0';
     key = trim(work);
     value = trim(sep + 1);
-    if (key[0] == '\0' || !*in_policy)
+    if (!*in_policy)
         return PS_OK;
     for (size_t i = 0; i < (size_t)PS_POLICY_FLAG_COUNT; i++) {
         if (strcmp(key, k_keys[i]) != 0)
             continue;
-        if (!parse_bool(value, &state->flags[i]))
-            return PS_ERR_INVALID;
-        matched = true;
-        break;
+        return parse_bool(value, &state->flags[i]) ? PS_OK : PS_ERR_INVALID;
     }
-    if (!matched && strcmp(key, "lock_settings") == 0)
-        parse_lock_list(state, value);
-    return PS_OK;
+    return strcmp(key, "lock_settings") == 0 ? parse_lock_list(state, value) : PS_ERR_INVALID;
 }
 
 ps_err_t ps_policy_parse_text(ps_policy_state *state, const char *text, size_t length) {
     size_t pos = 0;
     bool in_policy = false;
+    bool saw_policy = false;
     if (state == NULL || (text == NULL && length > 0) || length > PS_POLICY_MAX_BYTES)
         return length > PS_POLICY_MAX_BYTES ? PS_ERR_TOO_LARGE : PS_ERR_INVALID;
+    if (length > 0 && memchr(text, '\0', length) != NULL)
+        return PS_ERR_INVALID;
     ps_policy_state_defaults(state);
     while (pos < length) {
         size_t start = pos;
@@ -132,61 +137,47 @@ ps_err_t ps_policy_parse_text(ps_policy_state *state, const char *text, size_t l
         result = parse_line(state, line, &in_policy);
         if (result != PS_OK)
             return result;
+        saw_policy = saw_policy || in_policy;
     }
-    return PS_OK;
+    return saw_policy ? PS_OK : PS_ERR_INVALID;
 }
 
 ps_err_t ps_policy_read_file(const char *path, ps_policy_state *state, ps_policy_status *status) {
     char text[PS_POLICY_MAX_BYTES + 1];
+    struct stat info;
     size_t used = 0;
     ssize_t got;
     int fd;
-    int saved_errno;
     if (path == NULL || state == NULL || status == NULL)
         return PS_ERR_INVALID;
-    fd = open(path, O_RDONLY | O_CLOEXEC);
+    fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     if (fd < 0) {
-        ps_policy_state_defaults(state);
         *status = errno == ENOENT ? PS_POLICY_STATUS_MISSING : PS_POLICY_STATUS_IO_ERROR;
         return errno == ENOENT ? PS_OK : PS_ERR_IO;
     }
-    while (used < PS_POLICY_MAX_BYTES) {
-        got = read(fd, text + used, PS_POLICY_MAX_BYTES - used);
+    if (fstat(fd, &info) != 0 || !S_ISREG(info.st_mode))
+        goto io_error;
+    while (used < sizeof(text)) {
+        got = read(fd, text + used, sizeof(text) - used);
         if (got < 0) {
             if (errno == EINTR)
                 continue;
-            saved_errno = errno;
-            (void)close(fd);
-            (void)saved_errno;
-            ps_policy_state_defaults(state);
-            *status = PS_POLICY_STATUS_IO_ERROR;
-            return PS_ERR_IO;
+            goto io_error;
         }
         if (got == 0)
             break;
         used += (size_t)got;
     }
-    if (used == PS_POLICY_MAX_BYTES) {
-        char extra = 0;
-        do {
-            got = read(fd, &extra, 1);
-        } while (got < 0 && errno == EINTR);
-        if (got > 0) {
-            (void)close(fd);
-            ps_policy_state_defaults(state);
-            *status = PS_POLICY_STATUS_INVALID;
-            return PS_ERR_TOO_LARGE;
-        }
+    if (close(fd) != 0) {
+        *status = PS_POLICY_STATUS_IO_ERROR;
+        return PS_ERR_IO;
     }
+    ps_err_t result = ps_policy_parse_text(state, text, used);
+    *status = result == PS_OK ? PS_POLICY_STATUS_LOADED : PS_POLICY_STATUS_INVALID;
+    return result;
+
+io_error:
     (void)close(fd);
-    {
-        ps_err_t result = ps_policy_parse_text(state, text, used);
-        if (result != PS_OK) {
-            ps_policy_state_defaults(state);
-            *status = PS_POLICY_STATUS_INVALID;
-            return result;
-        }
-    }
-    *status = PS_POLICY_STATUS_LOADED;
-    return PS_OK;
+    *status = PS_POLICY_STATUS_IO_ERROR;
+    return PS_ERR_IO;
 }

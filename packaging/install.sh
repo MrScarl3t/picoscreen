@@ -37,6 +37,7 @@ TMP_HELPER=
 TMP_RELEASE_INFO=
 TMP_MIGRATE=
 GUARD=
+GUARD_ACTIVATING=0
 OEM_DISABLE_DEV=0
 OEM_HIDE_CFG=0
 OEM_POLICY_SRC=
@@ -91,6 +92,10 @@ cleanup() {
             printf 'install.sh: recovery incomplete; kept snapshots in %s%s\n' \
                 "$LOCK_DIR" "${CFG_TXN_DIR:+ and $CFG_TXN_DIR}" >&2
             return 1
+        fi
+        if [ "$GUARD_ACTIVATING" -eq 1 ]; then
+            guard_update --restart-restored ||
+                printf 'install.sh: previous build restored on disk; PicoScreen service recovery requires attention\n' >&2
         fi
     fi
     [ -z "$TMP_BIN" ] || rm -f "$TMP_BIN"
@@ -383,6 +388,8 @@ restore_replacements() {
     fi
     restore_file "$INFO" "$LOCK_DIR" || _recovered=1
     restore_file "$DEST" "$LOCK_DIR" || _recovered=1
+    restore_file "$BIN_DIR/picoscreen-self-update.sh" "$LOCK_DIR" || _recovered=1
+    restore_file "$BIN_DIR/get-picoscreen.sh" "$LOCK_DIR" || _recovered=1
     restore_file "$INFO_BAK" "$LOCK_DIR" || _recovered=1
     restore_file "$BAK_SUM" "$LOCK_DIR" || _recovered=1
     restore_file "$BAK" "$LOCK_DIR" || _recovered=1
@@ -693,6 +700,12 @@ guard_update() {
         "$GUARD_DIGEST" "$EXPECT_BINARY" "$bin_expected"
 }
 
+publish_updaters() {
+    [ -n "$TMP_GET" ] || return 0
+    replace_file "$TMP_GET" "$BIN_DIR/get-picoscreen.sh" "$LOCK_DIR"
+    replace_file "$TMP_HELPER" "$BIN_DIR/picoscreen-self-update.sh" "$LOCK_DIR"
+}
+
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     register_moonraker --check || die "Moonraker ZIP registration preflight failed"
 fi
@@ -802,13 +815,15 @@ chmod 644 "$TMP_INFO" || die "failed to set build identity mode"
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     stage_moonraker_release_info
 fi
-if [ -z "$GUARD" ] && [ -f "$BUNDLE_DIR/get-picoscreen.sh" ] &&
-    [ -f "$BUNDLE_DIR/picoscreen-self-update.sh" ]; then
+if [ -f "$BUNDLE_DIR/get-picoscreen.sh" ] && [ ! -L "$BUNDLE_DIR/get-picoscreen.sh" ] &&
+    [ -f "$BUNDLE_DIR/picoscreen-self-update.sh" ] && [ ! -L "$BUNDLE_DIR/picoscreen-self-update.sh" ]; then
     TMP_GET=$(mktemp "$BIN_DIR/get-picoscreen.sh.new.XXXXXX") || die "cannot stage channel installer"
     TMP_HELPER=$(mktemp "$BIN_DIR/picoscreen-self-update.sh.new.XXXXXX") || die "cannot stage update helper"
     cp "$BUNDLE_DIR/get-picoscreen.sh" "$TMP_GET" || die "failed to stage channel installer"
     cp "$BUNDLE_DIR/picoscreen-self-update.sh" "$TMP_HELPER" || die "failed to stage update helper"
     chmod 755 "$TMP_GET" "$TMP_HELPER" || die "failed to set updater mode"
+elif [ -n "$GUARD" ]; then
+    die "guarded update requires both bundled updater scripts"
 fi
 sync || die "sync failed"
 if [ -n "$GUARD" ]; then
@@ -818,9 +833,26 @@ replace_file "$TMP_BIN" "$DEST" "$LOCK_DIR"
 TMP_BIN=
 replace_file "$TMP_INFO" "$INFO" "$LOCK_DIR"
 TMP_INFO=
+if [ -n "$GUARD" ]; then
+    # Keep the installed helper in charge until it accepts the new display.
+    # The verified bundle supplies the pair used by the next update.
+    GUARD_ACTIVATING=1
+    if guard_update --restart-updated && (publish_updaters && sync); then
+        commit_replacements
+        say "installed $DEST"
+        exit 0
+    fi
+    restore_replacements || die "cannot restore previous installation"
+    REPLACING=0
+    guard_update --restart-restored ||
+        die "previous build restored on disk; PicoScreen service recovery requires attention"
+    die "update failed; restored previous build and service"
+fi
+
 if [ -n "$TMP_MIGRATE" ]; then
     replace_file "$TMP_MIGRATE" "$CFG_HIDDEN" "$CFG_TXN_DIR"
 fi
+publish_updaters
 commit_replacements
 if [ -n "$TMP_MIGRATE" ]; then
     TMP_MIGRATE=
@@ -828,25 +860,6 @@ if [ -n "$TMP_MIGRATE" ]; then
     say "migrated $CFG_DEFAULT -> $CFG_HIDDEN"
 fi
 say "installed $DEST"
-
-if [ -n "$GUARD" ]; then
-    if guard_update --restart-updated; then
-        exit 0
-    fi
-    backup_sha=$(sha256_of "$BAK") || die "cannot hash rollback backup"
-    [ "$backup_sha" = "$EXPECT_BINARY" ] || die "rollback backup changed"
-    restore_backup
-    guard_update --restart-restored ||
-        die "previous build restored on disk; PicoScreen service recovery requires attention"
-    die "update failed; restored previous build and service"
-fi
-
-if [ -n "$TMP_GET" ]; then
-    mv -f "$TMP_GET" "$BIN_DIR/get-picoscreen.sh" || die "failed to install channel installer"
-    TMP_GET=
-    mv -f "$TMP_HELPER" "$BIN_DIR/picoscreen-self-update.sh" || die "failed to install update helper"
-    TMP_HELPER=
-fi
 
 if [ ! -e "$CFG" ]; then
     if [ "$OEM_HIDE_CFG" -eq 1 ]; then

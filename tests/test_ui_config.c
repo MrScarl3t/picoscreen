@@ -151,9 +151,9 @@ void check_cfg_reset(void) {
     PS_CHECK(ps_ui_cfg_reset("theme.mode"));
     PS_CHECK(capture.calls == 1 && strcmp(capture.key, "theme.mode") == 0);
     PS_CHECK(!ps_ui_cfg_reset("missing.key"));
-    PS_CHECK(capture.calls == 2 && strcmp(capture.key, "missing.key") == 0);
+    PS_CHECK(capture.calls == 1 && strcmp(capture.key, "theme.mode") == 0);
     PS_CHECK(!ps_ui_cfg_reset(NULL));
-    PS_CHECK(capture.calls == 2);
+    PS_CHECK(capture.calls == 1);
     ps_ui_set_cfg_reset_provider(NULL, NULL);
     PS_CHECK(!ps_ui_cfg_reset("theme.mode"));
 }

@@ -1,7 +1,9 @@
+#include <errno.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <unistd.h>
 
 #include "app/ps_app_self_update_flow.h"
 #include "net/ps_http_async.h"
@@ -22,6 +24,8 @@ static const char paused[] = "{\"result\":{\"status\":{\"webhooks\":{\"state\":\
 static const char *response_body;
 static unsigned queries, launches, reaps;
 static bool http_ready, child_exit, child_failed;
+static bool launch_live_child;
+static pid_t live_child;
 
 void ps_http_async_reset(ps_http_async *job) {
     job->fd = -1;
@@ -82,12 +86,31 @@ ps_err_t __wrap_ps_app_update_launch(ps_app_update_confirmation *confirmation,
         }
         ++launches;
         *child = 7;
+        if (launch_live_child) {
+            live_child = fork();
+            if (live_child < 0) {
+                *child = 0;
+                return PS_ERR_IO;
+            }
+            if (live_child == 0) {
+                alarm(3);
+                for (;;) {
+                    pause();
+                }
+            }
+            *child = live_child;
+        }
         confirmation->pending = false;
     }
     return error;
 }
 
+pid_t __real_waitpid(pid_t pid, int *status, int options);
+
 pid_t __wrap_waitpid(pid_t pid, int *status, int options) {
+    if (live_child > 0 && pid == live_child) {
+        return __real_waitpid(pid, status, options);
+    }
     if (pid != 7 || options != WNOHANG) {
         return -1;
     }
@@ -189,7 +212,33 @@ int main(void) {
     REQUIRE(ps_app_update_flow_accept(flow, &offer, final_id, 122008, false) == PS_ERR_STALE);
     REQUIRE(ps_app_update_flow_progress(flow).stage == PS_APP_UPDATE_IDLE && launches == 2);
 
+    child_exit = false;
+    child_failed = false;
+    REQUIRE(ps_app_update_flow_request(&flow, &offer, 122009) == PS_OK);
+    REQUIRE(ps_app_update_flow_step(flow, &offer, 122010));
+    REQUIRE(ps_app_update_flow_accept(flow, &offer, ps_app_update_flow_progress(flow).offer_id,
+                                      122011, false) == PS_OK);
+    REQUIRE(ps_app_update_flow_step(flow, &offer, 122012));
+    REQUIRE(ps_app_update_flow_step(flow, &offer, 130012));
+    REQUIRE(ps_app_update_flow_progress(flow).stage == PS_APP_UPDATE_UNKNOWN);
+    REQUIRE(ps_app_update_flow_progress(flow).error == PS_ERR_TIMEOUT);
+    REQUIRE(ps_app_update_flow_request(&flow, &offer, 130013) == PS_ERR_BUSY);
+    child_exit = true;
+    REQUIRE(!ps_app_update_flow_step(flow, &offer, 130013));
+    REQUIRE(ps_app_update_flow_progress(flow).stage == PS_APP_UPDATE_UNKNOWN);
+    REQUIRE(ps_app_update_flow_progress(flow).error == PS_ERR_TIMEOUT);
+
+    offer.checked_ms = 131000;
+    ++offer.generation;
+    launch_live_child = true;
+    REQUIRE(ps_app_update_flow_request(&flow, &offer, 131001) == PS_OK);
+    REQUIRE(ps_app_update_flow_step(flow, &offer, 131002));
+    REQUIRE(ps_app_update_flow_accept(flow, &offer, ps_app_update_flow_progress(flow).offer_id,
+                                      131003, false) == PS_OK);
+    REQUIRE(ps_app_update_flow_step(flow, &offer, 131004));
+    REQUIRE(live_child > 0 && ps_app_update_flow_progress(flow).stage == PS_APP_UPDATE_LAUNCHING);
     ps_app_update_flow_close(&flow);
     REQUIRE(!flow);
+    REQUIRE(__real_waitpid(live_child, NULL, WNOHANG) == -1 && errno == ECHILD);
     return 0;
 }

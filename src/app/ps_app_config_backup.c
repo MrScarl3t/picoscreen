@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "config/ps_cfg.h"
@@ -21,15 +22,20 @@ static bool backup_path(const char *config_path, const char *suffix, char *out, 
         return false;
     }
     written = snprintf(out, cap, "%s%s", config_path, suffix);
-    return written >= 0 && (size_t)written < cap && (size_t)written < 192u;
+    return written >= 0 && (size_t)written < cap;
 }
 
 static int read_text_file(const char *path, char *buffer, size_t capacity, size_t *length) {
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK);
     size_t used = 0;
     char extra;
     ssize_t got;
     if (fd < 0) {
+        return -1;
+    }
+    struct stat status;
+    if (fstat(fd, &status) != 0 || !S_ISREG(status.st_mode)) {
+        (void)close(fd);
         return -1;
     }
     while (used < capacity) {
@@ -83,6 +89,11 @@ static void preserve_locked_settings(ps_settings *target, const ps_settings *bef
         if (ps_policy_setting_locked((ps_setting_id)id)) {
             target->values[id] = before->values[id];
         }
+    }
+    for (ps_module_id id = 0; id < PS_MODULE_COUNT; id++) {
+        const ps_module_meta *meta = ps_module_meta_at(id);
+        if (ps_policy_setting_key_locked(meta->key))
+            (void)ps_module_set(target, id, ps_module_enabled(before, id));
     }
     if (!ps_policy_allow_dev_mode()) {
         (void)ps_setting_set_bool(target, PS_SET_DEV_MODE, false);

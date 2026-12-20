@@ -108,6 +108,7 @@ for failure in picoscreen.bak.sha256. picoscreen.new. BUILD-INFO.new.; do
 done
 
 guard=$prefix/bin/picoscreen-self-update.sh
+cp "$root/packaging/get-picoscreen.sh" "$root/packaging/picoscreen-self-update.sh" "$tmp/1.2.0/"
 cat > "$guard" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$1" >> "$2/guard-calls"

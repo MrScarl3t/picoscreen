@@ -8,6 +8,17 @@
 #include "app/ps_app_runtime_internal.h"
 
 #include "config/ps_policy.h"
+
+static bool preset_bool(ps_settings *settings, ps_setting_id id, bool value) {
+    return ps_policy_setting_key_allowed(ps_setting_meta_at(id)->key) &&
+           ps_setting_set_bool(settings, id, value) == PS_OK;
+}
+
+static bool preset_int(ps_settings *settings, ps_setting_id id, int32_t value) {
+    return ps_policy_setting_key_allowed(ps_setting_meta_at(id)->key) &&
+           ps_setting_set_int(settings, id, value) == PS_OK;
+}
+
 static void update_sheet_offset(ps_app *app, ps_setting_id id, uint8_t index, int32_t value) {
     int32_t offset = ps_app_clamp_i32(value, -5000, 5000);
     if (ps_setting_set_int(&app->options.settings, id, offset) != PS_OK) {
@@ -38,20 +49,22 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
             bool shaper = !eco;
             bool low_power = eco;
             bool camera = !eco;
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, show_graph);
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_ANIMATIONS, animations);
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_THUMBNAILS, thumbnails);
-            (void)ps_setting_set_int(&app->options.settings, PS_SET_GRAPH_HISTORY_PTS, graph_pts);
-            (void)ps_setting_set_int(&app->options.settings, PS_SET_POLL_RATE_HZ, poll_hz);
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_BED_MESH_3D, bed_mesh);
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_SHAPER_GRAPH, shaper);
-            (void)ps_setting_set_bool(&app->options.settings, PS_SET_LOW_POWER_POLL, low_power);
-            (void)ps_module_set(&app->options.settings, PS_MODULE_CAMERA, camera);
-            app->model.show_graph = show_graph;
-            app->model.animations = animations;
-            app->model.thumbnails = thumbnails;
-            app->model.graph_history_pts = graph_pts;
-            app->model.poll_rate_hz = poll_hz;
+            ps_settings *settings = &app->options.settings;
+            if (preset_bool(settings, PS_SET_SHOW_GRAPH, show_graph))
+                app->model.show_graph = show_graph;
+            if (preset_bool(settings, PS_SET_ANIMATIONS, animations))
+                app->model.animations = animations;
+            if (preset_bool(settings, PS_SET_THUMBNAILS, thumbnails))
+                app->model.thumbnails = thumbnails;
+            if (preset_int(settings, PS_SET_GRAPH_HISTORY_PTS, graph_pts))
+                app->model.graph_history_pts = graph_pts;
+            if (preset_int(settings, PS_SET_POLL_RATE_HZ, poll_hz))
+                app->model.poll_rate_hz = poll_hz;
+            (void)preset_bool(settings, PS_SET_BED_MESH_3D, bed_mesh);
+            (void)preset_bool(settings, PS_SET_SHAPER_GRAPH, shaper);
+            (void)preset_bool(settings, PS_SET_LOW_POWER_POLL, low_power);
+            if (ps_policy_setting_key_allowed("features.camera"))
+                (void)ps_module_set(settings, PS_MODULE_CAMERA, camera);
         }
         ps_app_mark_config_dirty(app);
         ps_ui_set_model(&app->model);

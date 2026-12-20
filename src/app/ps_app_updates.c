@@ -95,7 +95,9 @@ short ps_app_updates_events(const ps_app_updates *updates) {
 }
 
 int64_t ps_app_updates_deadline(const ps_app_updates *updates) {
-    return ps_http_async_deadline(&updates->job);
+    int64_t http = ps_http_async_deadline(&updates->job);
+    int64_t check = ps_app_self_update_deadline(updates->check);
+    return check > 0 && (http <= 0 || check < http) ? check : http;
 }
 
 static void start_stage(ps_app_updates *updates, int64_t now) {

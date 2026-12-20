@@ -87,6 +87,10 @@ ps_err_t ps_app_loop(ps_app *app) {
             fds[count].events = ps_app_updates_events(&app->updates);
             count++;
         }
+        int check_fd = ps_app_self_update_fd(app->updates.check);
+        if (check_fd >= 0) {
+            fds[count++] = (struct pollfd){.fd = check_fd, .events = POLLIN};
+        }
         int install_fd = ps_app_update_flow_fd(app->update_install);
         if (install_fd >= 0) {
             fds[count].fd = install_fd;

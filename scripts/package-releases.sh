@@ -176,7 +176,7 @@ build_one() {
     bin=$build_dir/picoscreen
     : >"$log"
     if ! cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$build_tier" \
-        -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release \
+        -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DPS_RELEASE_VERSION="$VERSION" \
         -DCMAKE_TOOLCHAIN_FILE="$toolchain" >>"$log" 2>&1 \
         ; then
         fail "cmake configure failed for $isa/$tier; see $log"
@@ -208,7 +208,9 @@ build_bundle() {
     install -m 0755 "$bin" "$stage/bin/picoscreen"
     install -m 0755 "$ROOT/packaging/install.sh" "$stage/install.sh"
     install -m 0755 "$ROOT/packaging/get-picoscreen.sh" "$stage/get-picoscreen.sh"
-    install -m 0755 "$ROOT/packaging/picoscreen-self-update.sh" "$stage/picoscreen-self-update.sh"
+    python3 "$ROOT/scripts/generate-update-helper.py" >"$stage/picoscreen-self-update.sh" ||
+        fail "cannot generate the self-update helper"
+    chmod 0755 "$stage/picoscreen-self-update.sh"
     install -m 0755 "$ROOT/packaging/picoscreen-moonraker-register.py" "$stage/picoscreen-moonraker-register.py"
     install -m 0755 "$ROOT/packaging/picoscreen.initd" "$stage/picoscreen.initd"
     install -m 0755 "$ROOT/packaging/picoscreen-switch.sh" "$stage/picoscreen-switch.sh"

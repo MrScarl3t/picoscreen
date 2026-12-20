@@ -33,6 +33,14 @@ sh install.sh --prefix /user-resource/picoscreen --rollback --yes
 `--rollback` verifies the backup checksum when present, restores both, and
 removes the staged backup. The install script never starts the binary.
 
+A guarded in-app update uses the installed helper to verify the restarted
+display. After the display is ready, it publishes both updater scripts from
+the verified bundle. If activation or script publication fails, the installer
+restores the previous binary, build identity, and updater scripts before
+recovering the service. Releases must preserve the updater command-line
+contract with the previous build. A manual binary rollback keeps the newest
+successfully installed updater scripts.
+
 First install writes the bundle config. Set the on-device URL and hardware
 paths, or override them in the init script environment:
 
@@ -40,6 +48,13 @@ paths, or override them in the init script environment:
 [connection]
 moonraker_url: http://127.0.0.1:80
 ```
+
+When using an explicit OEM policy, set `PICOSCREEN_POLICY` to its absolute path
+in the service environment. The shipped init script passes it as `--policy` on
+start and restart. In-app updates verify that the restarted service uses the
+same policy as the running service. Install an init script that reports support
+through `supports-policy` before attempting a guarded update with an explicit
+policy.
 
 The shipped `picoscreen.initd` passes `--url http://127.0.0.1:80`,
 `--fb /dev/fb0`, and `--touch /dev/input/event0` explicitly, and uses

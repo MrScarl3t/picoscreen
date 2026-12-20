@@ -1,84 +1,12 @@
 #include "ps_build_config.h"
-#include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <time.h>
-#include <unistd.h>
 
 #include "app/ps_app_self_update.h"
 #include "app/ps_app_self_update_install.h"
 #include "app/ps_app_self_update_manifest.h"
-#include "core/ps_time.h"
 
-static char response[16385];
-static size_t response_size;
-static bool hold_downloader;
-
-int __real_execve(const char *path, char *const argv[], char *const envp[]);
-
-int __wrap_execve(const char *path, char *const argv[], char *const envp[]) {
-    bool https_only = false, redirects_https_only = false;
-    if (strcmp(path, "/usr/bin/sha256sum") == 0 || strcmp(path, "/bin/sha256sum") == 0) {
-        return __real_execve(path, argv, envp);
-    }
-    if (strcmp(path, "/usr/bin/curl") != 0 || strcmp(argv[1], "-q") != 0 ||
-        strcmp(envp[0], "PATH=/usr/bin:/bin") != 0 || strcmp(envp[1], "LC_ALL=C") != 0 ||
-        envp[2] != NULL) {
-        _exit(22);
-    }
-    for (size_t i = 1; argv[i] != NULL; ++i) {
-        if (strcmp(argv[i], "-k") == 0 || strcmp(argv[i], "--insecure") == 0) {
-            _exit(22);
-        }
-        if (strcmp(argv[i], "--proto") == 0 && argv[i + 1] && strcmp(argv[i + 1], "=https") == 0) {
-            https_only = true;
-        }
-        if (strcmp(argv[i], "--proto-redir") == 0 && argv[i + 1] &&
-            strcmp(argv[i + 1], "=https") == 0) {
-            redirects_https_only = true;
-        }
-    }
-    if (!https_only || !redirects_https_only) {
-        _exit(22);
-    }
-    while (hold_downloader) {
-        pause();
-    }
-    size_t written = 0;
-    while (written < response_size) {
-        ssize_t bytes = write(STDOUT_FILENO, response + written, response_size - written);
-        if (bytes <= 0) {
-            _exit(23);
-        }
-        written += (size_t)bytes;
-    }
-    _exit(0);
-}
-
-static ps_err_t run_check(ps_app_self_update_release *release, int64_t advance_ms,
-                          bool invalidate) {
-    ps_app_self_update_check *check = NULL;
-    int64_t now = ps_now_ms();
-    ps_err_t result =
-        ps_app_self_update_begin(&check, PS_UPDATE_CHANNEL_STABLE,
-                                 "https://example.com/stable.json", "armv7l", "balanced", now);
-    if (result != PS_OK) {
-        return result;
-    }
-    if (invalidate) {
-        ps_app_self_update_invalidate(check);
-    }
-    for (int i = 0; i < 500; ++i) {
-        result = ps_app_self_update_poll(&check, ps_now_ms() + advance_ms, release);
-        if (result != PS_ERR_INCOMPLETE) {
-            return result;
-        }
-        nanosleep(&(const struct timespec){.tv_nsec = 1000000}, NULL);
-    }
-    ps_app_self_update_cancel(&check);
-    return PS_ERR_BUSY;
-}
+int test_update_worker(const char *json, size_t size, const char *installed);
 
 static ps_err_t parse_variant(const char *json, const char *from, const char *to,
                               ps_app_self_update_release *release) {
@@ -155,7 +83,7 @@ static int test_confirmation(void) {
     offer.policy_allowed = true;
     strcpy(offer.release.installed_version, "0.0.3");
     REQUIRE(ps_app_update_prepare(&offer, &sample, 1301, &confirm) == PS_ERR_UNSUPPORTED);
-    offer.release.installed_version[0] = '\0';
+    strcpy(offer.release.installed_version, "0.0.1");
     offer.release.installed_commit[0] = '\0';
     REQUIRE(ps_app_update_prepare(&offer, &sample, 1301, &confirm) == PS_OK);
     sample.request_ms = 1400;
@@ -188,9 +116,9 @@ int main(int argc, char **argv) {
                                           &identity));
     REQUIRE(argc == 2 || argc == 3);
     if (argc == 2) {
-        REQUIRE(ps_app_update_identity_read(PS_BUILD_ISA, PS_BUILD_TIER, &identity));
+        REQUIRE(!ps_app_update_identity_read(PS_BUILD_ISA, PS_BUILD_TIER, &identity));
         REQUIRE(!strcmp(identity.version, PS_VERSION));
-        REQUIRE(!strcmp(identity.commit, PS_BUILD_COMMIT));
+        REQUIRE(!identity.commit[0]);
         REQUIRE(!strcmp(identity.isa, PS_BUILD_ISA));
         REQUIRE(!strcmp(identity.tier, PS_BUILD_TIER));
         REQUIRE(identity.binary_sha256[0] == '\0');
@@ -201,20 +129,7 @@ int main(int argc, char **argv) {
     REQUIRE(!ferror(fixture) && feof(fixture));
     REQUIRE(fclose(fixture) == 0);
     json[size] = '\0';
-    memcpy(response, json, size);
-    response_size = size;
-    REQUIRE(run_check(&release, 0, false) == PS_OK);
-    REQUIRE(strcmp(release.version, "0.0.2") == 0);
-    REQUIRE(strcmp(release.installed_version, argc == 3 ? argv[2] : PS_VERSION) == 0);
-    if (argc == 2)
-        REQUIRE(strcmp(release.installed_commit, PS_BUILD_COMMIT) == 0);
-    response_size = sizeof(response);
-    REQUIRE(run_check(&release, 0, false) == PS_ERR_TOO_LARGE);
-    hold_downloader = true;
-    if (argc == 2) {
-        REQUIRE(run_check(&release, 60000, false) == PS_ERR_TIMEOUT);
-    }
-    REQUIRE(run_check(&release, 0, true) == PS_ERR_STALE);
+    REQUIRE(test_update_worker(json, size, argc == 3 ? argv[2] : NULL) == 0);
     REQUIRE(ps_app_self_update_parse(json, size, PS_UPDATE_CHANNEL_STABLE, "armv7", "balanced",
                                      &release) == PS_OK);
     REQUIRE(strcmp(release.version, "0.0.2") == 0);

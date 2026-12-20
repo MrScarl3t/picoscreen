@@ -102,13 +102,19 @@ bool ps_app_update_identity_read(const char *isa, const char *build_tier,
                                  ps_app_update_identity *out) {
     if (!out)
         return false;
-    if (read_build_info(isa, build_tier, out))
+    if (read_build_info(isa, build_tier, out)) {
+        /* Verify any available digest, but expose a known identity only when
+         * both metadata fields agree with the executable's compiled identity. */
+        if (strcmp(out->version, PS_VERSION) || strcmp(out->commit, PS_BUILD_COMMIT)) {
+            memset(out->version, 0, sizeof(out->version));
+            memcpy(out->version, PS_VERSION, sizeof(PS_VERSION));
+            memset(out->commit, 0, sizeof(out->commit));
+            out->tier = build_tier;
+        }
         return true;
-    *out = (ps_app_update_identity){.version = PS_VERSION,
-                                    .commit = PS_BUILD_COMMIT,
-                                    .isa = PS_BUILD_ISA,
-                                    .tier = PS_BUILD_TIER};
-    return true;
+    }
+    *out = (ps_app_update_identity){.version = PS_VERSION, .isa = isa, .tier = build_tier};
+    return false;
 }
 
 bool ps_app_update_identity_matches(const ps_app_update_identity *identity, const char *hash_output,

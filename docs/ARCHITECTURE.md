@@ -139,6 +139,17 @@ verification notes](ARCHITECTURE.md#testing).
   `--url`, `--fb`, `--touch`, `--rotation`, `--read-only`, and
   `--headless-bench <s> [--size WxH]`. Bench mode runs the same loop against an
   in-memory framebuffer and offline mock data.
+- The self-update check polls the hash and manifest child through the main
+  event loop. Missing or invalid `BUILD-INFO` leaves the build unverified and
+  requires explicit consent to install. If an expected digest is available,
+  failure to verify it stops the check before the manifest download. The
+  launcher sources the checked helper descriptor with its installed path as
+  `$0`, which keeps existing updater scripts compatible. Release packaging
+  compiles the advertised release version into the executable and generates the
+  helper's policy lock names from `src/config/settings.def`.
+- An unreadable or malformed OEM policy locks edits and privileged UI actions.
+  An absent default policy leaves the standard controls available. Applying a
+  profile respects the same locks as editing each setting directly.
 - The file fetcher uses one non-blocking `ps_http_async` request at a time.
   The gcode file list is refreshed while the session is LIVE, then thumbnails
   are fetched into the bounded `ps_thumb_cache` under unique download keys.

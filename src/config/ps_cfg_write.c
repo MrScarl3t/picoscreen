@@ -8,7 +8,6 @@
 #include <unistd.h>
 
 #define PS_CFG_SAVE_BUFFER_MAX 8192
-#define PS_CFG_SAVE_PATH_MAX 192
 #define PS_CFG_SAVE_TMP_MAX 256
 
 static const char *WRITE_SECTIONS[] = {
@@ -108,15 +107,10 @@ ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
     char temporary[PS_CFG_SAVE_TMP_MAX];
     size_t length = 0;
     size_t offset = 0;
-    size_t path_length;
     int fd;
     int written;
     ps_err_t result;
     if (path == NULL || path[0] == '\0' || settings == NULL) {
-        return PS_ERR_INVALID;
-    }
-    path_length = strlen(path);
-    if (path_length > PS_CFG_SAVE_PATH_MAX) {
         return PS_ERR_INVALID;
     }
     written = snprintf(temporary, sizeof(temporary), "%s.tmp", path);

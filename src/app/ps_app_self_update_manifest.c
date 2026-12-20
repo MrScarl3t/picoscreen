@@ -203,6 +203,8 @@ ps_err_t ps_app_self_update_parse(const char *json, size_t size, ps_update_chann
                                   const char *isa, const char *tier,
                                   ps_app_self_update_release *release) {
     const char *wanted = ps_update_channel_name(channel);
+    if (release)
+        *release = (ps_app_self_update_release){0};
     if (!json || !wanted || !isa || !tier || !release || size == 0) {
         return PS_ERR_INVALID;
     }

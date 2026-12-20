@@ -13,6 +13,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "app/ps_app_caps.h"
@@ -210,8 +211,15 @@ static void test_install_policy_path(void) {
     PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_OK);
     PS_CHECK(strcmp(offer.policy_path, path) == 0);
     PS_CHECK(!offer.policy_optional);
+    strcpy(updates->check_release.installed_version, "1.2.3");
+    updates->checked_ms = 42;
+    PS_CHECK(ps_app_updates_request_check(updates, &options.settings, "unsupported", PS_BUILD_TIER,
+                                          100) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(updates->checked_ms == 0 && !updates->check_release.installed_version[0]);
+    PS_CHECK(ps_app_updates_check_status(updates, NULL) == PS_ERR_UNSUPPORTED);
+    updates->check_status = PS_OK;
     PS_CHECK(unlink(path) == 0);
-    PS_CHECK(ps_policy_load_default(NULL) == PS_OK);
+    PS_CHECK(ps_policy_load_default(NULL) == PS_ERR_IO);
     PS_CHECK(ps_app_updates_install_offer(updates, &options, &offer) == PS_ERR_READ_ONLY);
     PS_CHECK(unsetenv("PICOSCREEN_POLICY") == 0);
     PS_CHECK(setenv("PICOSCREEN_PREFIX", path, 1) == 0);
@@ -283,11 +291,101 @@ static void test_update_channel_policy(void) {
     free(app);
 }
 
+static void test_profile_child_locks(void) {
+    const char policy[] = "[policy]\nlock_settings = home.show_graph, features.poll_rate_hz, "
+                          "features.camera\n";
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (!app)
+        return;
+    ps_settings *settings = &app->options.settings;
+    ps_settings_defaults(settings);
+    PS_CHECK(ps_setting_set_bool(settings, PS_SET_SHOW_GRAPH, false) == PS_OK);
+    PS_CHECK(ps_setting_set_int(settings, PS_SET_POLL_RATE_HZ, 7) == PS_OK);
+    PS_CHECK(ps_setting_set_bool(settings, PS_SET_THUMBNAILS, false) == PS_OK);
+    app->model.poll_rate_hz = 7;
+    PS_CHECK(ps_policy_parse(policy, sizeof(policy) - 1) == PS_OK);
+    ps_app_setting_changed(PS_UI_SETTING_PROFILE, 2, app);
+    PS_CHECK(app->model.profile == 2);
+    PS_CHECK(!app->model.show_graph && !ps_setting_get_bool(settings, PS_SET_SHOW_GRAPH));
+    PS_CHECK(app->model.poll_rate_hz == 7 &&
+             ps_setting_get_int(settings, PS_SET_POLL_RATE_HZ) == 7);
+    PS_CHECK(!ps_module_enabled(settings, PS_MODULE_CAMERA));
+    PS_CHECK(app->model.thumbnails && ps_setting_get_bool(settings, PS_SET_THUMBNAILS));
+    ps_policy_reset();
+    free(app);
+}
+
+static void test_config_backup(void) {
+    char directory[] = "/tmp/ps-app-backup-XXXXXX";
+    char backup[256], previous[256], reset[256], target[128];
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (!app) {
+        return;
+    }
+    if (!mkdtemp(directory)) {
+        PS_CHECK(false);
+        free(app);
+        return;
+    }
+    char *config = app->options.config_path;
+    size_t config_length = sizeof(app->options.config_path) - 1;
+    memset(config, 'a', config_length);
+    config[config_length] = '\0';
+    memcpy(config, directory, sizeof(directory) - 1);
+    config[sizeof(directory) - 1] = '/';
+    snprintf(backup, sizeof(backup), "%s.export", config);
+    snprintf(previous, sizeof(previous), "%s.pre-restore", config);
+    snprintf(reset, sizeof(reset), "%s.pre-reset", config);
+    snprintf(target, sizeof(target), "%s/regular.cfg", directory);
+
+    ps_policy_reset();
+    ps_settings_defaults(&app->options.settings);
+    PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE, 2) == PS_OK);
+    PS_CHECK(ps_app_config_export(app));
+    PS_CHECK(rename(backup, target) == 0);
+    PS_CHECK(symlink(target, backup) == 0);
+    PS_CHECK(!ps_app_config_import(app));
+    PS_CHECK(unlink(backup) == 0);
+    PS_CHECK(mkfifo(backup, 0600) == 0);
+    alarm(5);
+    PS_CHECK(!ps_app_config_import(app));
+    alarm(0);
+    PS_CHECK(unlink(backup) == 0);
+    PS_CHECK(rename(target, backup) == 0);
+    PS_CHECK(access(previous, F_OK) == -1 && errno == ENOENT);
+
+    static const char policy[] = "[policy]\nlock_settings = features.camera\n";
+    PS_CHECK(ps_policy_parse(policy, sizeof(policy) - 1) == PS_OK);
+    PS_CHECK(ps_module_set(&app->options.settings, PS_MODULE_CAMERA, true) == PS_OK);
+    lv_init();
+    PS_CHECK(ps_app_config_reset(app));
+    PS_CHECK(access(reset, F_OK) == 0);
+    PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE) == 0);
+    PS_CHECK(ps_module_enabled(&app->options.settings, PS_MODULE_CAMERA));
+    PS_CHECK(ps_app_config_import(app));
+    PS_CHECK(access(previous, F_OK) == 0);
+    PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE) == 2);
+    PS_CHECK(ps_module_enabled(&app->options.settings, PS_MODULE_CAMERA));
+    lv_deinit();
+    ps_policy_reset();
+
+    PS_CHECK(unlink(config) == 0);
+    PS_CHECK(unlink(backup) == 0);
+    PS_CHECK(unlink(previous) == 0);
+    PS_CHECK(unlink(reset) == 0);
+    PS_CHECK(rmdir(directory) == 0);
+    free(app);
+}
+
 int main(void) {
     test_caps();
     test_config_read();
     test_update_channel_policy();
+    test_profile_child_locks();
     test_display_ready_full_refresh();
+    test_config_backup();
 #if PS_TIER_ID >= 3
     test_install_policy_path();
 #endif

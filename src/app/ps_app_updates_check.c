@@ -28,6 +28,8 @@ ps_err_t ps_app_updates_request_check(ps_app_updates *updates, const ps_settings
     updates->check_channel = channel;
     snprintf(updates->check_url, sizeof(updates->check_url), "%s", url);
     updates->check_requested = true;
+    updates->check_release = (ps_app_self_update_release){0};
+    updates->checked_ms = 0;
     ps_err_t error = ps_app_self_update_begin(&updates->check, channel, url, isa, tier, now);
     updates->check_status = error == PS_OK ? PS_ERR_INCOMPLETE : error;
     ++updates->check_generation;
@@ -45,6 +47,8 @@ bool ps_app_updates_check_step(ps_app_updates *updates, const ps_settings *setti
          strcmp(updates->check_url, ps_setting_get_string(settings, PS_SET_UPDATE_MANIFEST_URL)))) {
         updates->check_requested = false;
         updates->check_status = PS_ERR_STALE;
+        updates->check_release = (ps_app_self_update_release){0};
+        updates->checked_ms = 0;
         ps_app_self_update_invalidate(updates->check);
         changed = true;
     }

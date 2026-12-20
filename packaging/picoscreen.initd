@@ -24,6 +24,7 @@ PIDFILE=${PICOSCREEN_PIDFILE:-/var/run/picoscreen.pid}
 URL=${PICOSCREEN_URL:-http://127.0.0.1:80}
 FB=${PICOSCREEN_FB:-/dev/fb0}
 TOUCH=${PICOSCREEN_TOUCH:-}
+POLICY=${PICOSCREEN_POLICY:-}
 GRUMPY_INIT=/etc/init.d/grumpyscreen
 RESTORE_GUI=${PICOSCREEN_RESTORE_GUI:-0}
 
@@ -78,15 +79,10 @@ start() {
         return 1
     }
     stop_grumpy || return 1
-    if [ -n "$TOUCH" ]; then
-        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
-            --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
-            --fb "$FB" --touch "$TOUCH"
-    else
-        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- \
-            --config "$CONFIG" --layout "$LAYOUT" --url "$URL" \
-            --fb "$FB"
-    fi
+    set -- --config "$CONFIG" --layout "$LAYOUT" --url "$URL" --fb "$FB"
+    [ -z "$TOUCH" ] || set -- "$@" --touch "$TOUCH"
+    [ -z "$POLICY" ] || set -- "$@" --policy "$POLICY"
+    start-stop-daemon -S -b -m -p "$PIDFILE" -x "$DAEMON" -- "$@"
 }
 
 stop() {
@@ -109,6 +105,9 @@ stop)
 restart | force-reload)
     stop
     start
+    ;;
+supports-policy)
+    printf '%s\n' 'PICOSCREEN_POLICY'
     ;;
 status)
     if is_running; then

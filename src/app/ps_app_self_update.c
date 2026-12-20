@@ -15,20 +15,21 @@
 #define CHANNEL_BASE "https://mrscarl3t.github.io/picoscreen/channels/"
 #define DOWNLOAD_TIMEOUT_MS 16000
 #define HASH_TIMEOUT_MS 5000
+#define REAP_RETRY_MS 10
 
 struct ps_app_self_update_check {
     char body[PS_UPDATE_MANIFEST_MAX + 1];
     size_t used;
     int fd;
     pid_t pid;
-    int64_t deadline;
+    int64_t deadline, reap_at;
     const char *isa, *tier;
     ps_update_channel channel;
     ps_err_t error;
     ps_app_update_identity identity;
     char url[2049];
     char executable[64];
-    bool hashing, verified;
+    bool hashing, killed;
 };
 
 static void run_child(int read_fd, int write_fd, ps_app_self_update_check *job) {
@@ -102,6 +103,8 @@ static ps_err_t start_child(ps_app_self_update_check *job, int64_t now) {
     job->pid = pid;
     job->deadline = now + (job->hashing ? HASH_TIMEOUT_MS : DOWNLOAD_TIMEOUT_MS);
     job->used = 0;
+    job->reap_at = 0;
+    job->killed = false;
     job->error = PS_OK;
     return PS_OK;
 }
@@ -140,8 +143,7 @@ ps_err_t ps_app_self_update_begin(ps_app_self_update_check **check, ps_update_ch
     job->isa = isa;
     job->tier = tier;
     memcpy(job->url, url, strlen(url) + 1);
-    (void)ps_app_update_identity_read(isa, tier, &job->identity);
-    job->hashing = job->identity.binary_sha256[0] != '\0';
+    job->hashing = ps_app_update_identity_read(isa, tier, &job->identity);
     snprintf(job->executable, sizeof(job->executable), "/proc/%ld/exe", (long)getpid());
     ps_err_t error = start_child(job, now);
     if (error != PS_OK) {
@@ -159,6 +161,35 @@ static void close_output(ps_app_self_update_check *job) {
     }
 }
 
+static void drain_output(ps_app_self_update_check *job) {
+    while (job->fd >= 0 && job->error == PS_OK) {
+        ssize_t got = read(job->fd, job->body + job->used, sizeof(job->body) - job->used);
+        if (got > 0) {
+            job->used += (size_t)got;
+            if (job->used > PS_UPDATE_MANIFEST_MAX)
+                job->error = PS_ERR_TOO_LARGE;
+        } else if (got == 0) {
+            close_output(job);
+        } else if (errno != EINTR) {
+            if (errno != EAGAIN && errno != EWOULDBLOCK)
+                job->error = PS_ERR_IO;
+            break;
+        }
+    }
+}
+
+int ps_app_self_update_fd(const ps_app_self_update_check *check) {
+    return check ? check->fd : -1;
+}
+
+int64_t ps_app_self_update_deadline(const ps_app_self_update_check *check) {
+    if (!check)
+        return 0;
+    if (check->reap_at > 0 && (check->killed || check->reap_at < check->deadline))
+        return check->reap_at;
+    return check->deadline;
+}
+
 ps_err_t ps_app_self_update_poll(ps_app_self_update_check **check, int64_t now,
                                  ps_app_self_update_release *release) {
     int status;
@@ -166,45 +197,35 @@ ps_err_t ps_app_self_update_poll(ps_app_self_update_check **check, int64_t now,
         return PS_ERR_INVALID;
     }
     ps_app_self_update_check *job = *check;
-    if (job->fd >= 0) {
-        ssize_t got = read(job->fd, job->body + job->used, sizeof(job->body) - job->used);
-        if (got > 0) {
-            job->used += (size_t)got;
-            if (job->used > PS_UPDATE_MANIFEST_MAX) {
-                job->error = PS_ERR_TOO_LARGE;
-            }
-        } else if (got == 0) {
-            close_output(job);
-        } else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR) {
-            job->error = PS_ERR_IO;
-        }
-    }
+    drain_output(job);
     if (job->error == PS_OK && (now < 0 || now >= job->deadline)) {
         job->error = PS_ERR_TIMEOUT;
     }
-    if (job->error != PS_OK) {
+    if (job->error != PS_OK && !job->killed) {
         close_output(job);
         kill(job->pid, SIGKILL);
+        job->killed = true;
     }
     if (job->fd >= 0) {
         return PS_ERR_INCOMPLETE;
     }
     pid_t reaped = waitpid(job->pid, &status, WNOHANG);
     if (reaped == 0 || (reaped < 0 && errno == EINTR)) {
+        job->reap_at = now < 0 ? 0 : now + REAP_RETRY_MS;
         return PS_ERR_INCOMPLETE;
     }
     ps_err_t error = job->error;
-    if (job->hashing && error != PS_ERR_STALE && now >= 0) {
-        job->verified = error == PS_OK && reaped > 0 && WIFEXITED(status) &&
-                        WEXITSTATUS(status) == 0 &&
-                        ps_app_update_identity_matches(&job->identity, job->body, job->used);
-        if (job->verified) {
+    if (job->hashing && error == PS_OK) {
+        if (reaped < 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+            error = PS_ERR_IO;
+        } else if (!ps_app_update_identity_matches(&job->identity, job->body, job->used)) {
+            error = PS_ERR_PROTOCOL;
+        } else {
             job->tier = job->identity.tier;
-        }
-        job->hashing = false;
-        error = start_child(job, now);
-        if (error == PS_OK) {
-            return PS_ERR_INCOMPLETE;
+            job->hashing = false;
+            error = start_child(job, now);
+            if (error == PS_OK)
+                return PS_ERR_INCOMPLETE;
         }
         goto done;
     }
@@ -226,14 +247,11 @@ done:
     if (error == PS_OK) {
         snprintf(release->isa, sizeof(release->isa), "%s", job->isa);
         snprintf(release->tier, sizeof(release->tier), "%s", job->tier);
-    }
-    if (job->verified || !job->identity.binary_sha256[0]) {
         memcpy(release->installed_version, job->identity.version,
                sizeof(release->installed_version));
         memcpy(release->installed_commit, job->identity.commit, sizeof(release->installed_commit));
     } else {
-        release->installed_version[0] = '\0';
-        release->installed_commit[0] = '\0';
+        *release = (ps_app_self_update_release){0};
     }
     free(job);
     *check = NULL;
@@ -250,7 +268,8 @@ void ps_app_self_update_cancel(ps_app_self_update_check **check) {
     if (check && *check) {
         ps_app_self_update_check *job = *check;
         close_output(job);
-        kill(job->pid, SIGKILL);
+        if (!job->killed)
+            kill(job->pid, SIGKILL);
         while (waitpid(job->pid, NULL, 0) < 0 && errno == EINTR) {
         }
         free(job);

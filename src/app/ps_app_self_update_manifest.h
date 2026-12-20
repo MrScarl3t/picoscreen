@@ -27,6 +27,7 @@ typedef struct ps_app_update_identity {
 
 bool ps_app_update_identity_parse(const char *info, size_t length, const char *isa,
                                   const char *build_tier, ps_app_update_identity *out);
+/* True when a digest is available. The commit is empty for an unverified identity. */
 bool ps_app_update_identity_read(const char *isa, const char *build_tier,
                                  ps_app_update_identity *out);
 bool ps_app_update_identity_matches(const ps_app_update_identity *identity, const char *hash_output,

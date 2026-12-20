@@ -28,6 +28,9 @@ typedef struct ps_app_self_update_release {
 /* Pass a NULL handle initially. Passing NULL or an empty URL uses the default. */
 ps_err_t ps_app_self_update_begin(ps_app_self_update_check **check, ps_update_channel channel,
                                   const char *url, const char *isa, const char *tier, int64_t now);
+/* Readable output and next timer for the poll loop. Idle values are -1 and 0. */
+int ps_app_self_update_fd(const ps_app_self_update_check *check);
+int64_t ps_app_self_update_deadline(const ps_app_self_update_check *check);
 /* Returns INCOMPLETE until the child and its output finish. Terminal results free the handle. */
 ps_err_t ps_app_self_update_poll(ps_app_self_update_check **check, int64_t now,
                                  ps_app_self_update_release *release);

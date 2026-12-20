@@ -4,7 +4,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 helper=$root/packaging/picoscreen-self-update.sh
 sh -n "$helper"
-exec python3 -I - "$helper" <<'PY'
+exec python3 -I - "$root" <<'PY'
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import hashlib
 import io
@@ -19,13 +19,18 @@ import threading
 import time
 
 
+ROOT = Path(sys.argv[1])
+PACKAGING = ROOT / "packaging"
+HELPER_SOURCE = subprocess.check_output(["python3", str(ROOT / "scripts/generate-update-helper.py")])
+
+
 class Fixture(BaseHTTPRequestHandler):
     def do_GET(self):
         assert self.path == "/printer/objects/query?webhooks=state&print_stats=state"
         assert self.headers["Cache-Control"] == "no-cache"
         self.server.calls += 1
         if self.server.deny_policy_at == self.server.calls:
-            self.server.policy.write_bytes(b"[policy]\nallow_updates_ui = false\n")
+            self.server.policy.write_bytes(self.server.replacement_policy)
         if self.server.delay:
             time.sleep(self.server.delay)
         reply = (state("printing") if self.server.print_at == self.server.calls
@@ -48,17 +53,20 @@ def state(print_state, firmware_state="ready"):
 
 
 def fixture_downloads(release, binary=b"next binary", installer=b"exit 97\n",
-                      channel="stable", isa="armv7", tier="balanced"):
+                      channel="stable", isa="armv7", tier="balanced",
+                      version="0.0.2", updater_scripts=None):
     base = "https://example.invalid/"
     commit = "a" * 40
-    stem = f"picoscreen-0.0.2-{isa}-{tier}"
+    stem = f"picoscreen-{version}-{isa}-{tier}"
     archive = release / (stem + ".tar.gz")
     files = {"picoscreen": binary,
              "config/picoscreen.cfg.example": b"[connection]\nmoonraker_url: http://127.0.0.1:7125\n",
              "config/layout.toml": b"next layout", "install.sh": installer}
-    for script in ("get-picoscreen.sh", "picoscreen-self-update.sh"):
-        files[script] = (Path(sys.argv[1]).resolve().parent / script).read_bytes()
-    identity = ["version=0.0.2", "commit=" + commit, f"isa={isa}", f"tier={tier}"]
+    if updater_scripts is None:
+        updater_scripts = {"get-picoscreen.sh": (PACKAGING / "get-picoscreen.sh").read_bytes(),
+                           "picoscreen-self-update.sh": HELPER_SOURCE}
+    files.update(updater_scripts)
+    identity = ["version=" + version, "commit=" + commit, f"isa={isa}", f"tier={tier}"]
     for key, path in (("binary_sha256", "picoscreen"),
                       ("config_sha256", "config/picoscreen.cfg.example"),
                       ("layout_sha256", "config/layout.toml")):
@@ -73,8 +81,8 @@ def fixture_downloads(release, binary=b"next binary", installer=b"exit 97\n",
     artifact = {"tar_url": base + archive.name, "sha256": digest,
                 "size_bytes": archive.stat().st_size, "zip_url": base + f"picoscreen-{isa}-{tier}.zip",
                 "zip_sha256": "c" * 64, "zip_size_bytes": 100}
-    manifest = {"channel": channel, "version": "0.0.2",
-                "tag": "nightly" if channel == "nightly" else "v0.0.2", "commit": commit,
+    manifest = {"channel": channel, "version": version,
+                "tag": "nightly" if channel == "nightly" else "v" + version, "commit": commit,
                 "published_utc": "2026-01-01T00:00:00Z", "release_notes_url": base + "notes",
                 "installer_url": base + "get-picoscreen.sh", "sha256sums_url": base + "SHA256SUMS",
                 "artifacts": {isa: {tier: artifact}}}
@@ -96,13 +104,14 @@ cat "$PS_TEST_RELEASE/${1##*/}"
 
 def guarded_transaction(server, fail_health=False, print_race=False, policy_race=None,
                         fail_publish=False, fail_service=False, optional_policy=False,
-                        legacy_rollback=False, nightly_isa=None):
+                        legacy_rollback=False, nightly_isa=None, successive=False,
+                        legacy_init=False, invalid_lock_race=False):
     channel = "nightly" if nightly_isa else "stable"
     isa = nightly_isa or "armv7"
     tier = "full" if nightly_isa else "balanced"
     old_version = "0.0.2" if nightly_isa else "0.0.1"
     old_commit = "b" * 40 if nightly_isa else "a" * 40
-    root = Path(sys.argv[1]).resolve().parent
+    root = PACKAGING
     with tempfile.TemporaryDirectory() as work:
         tree = Path(work)
         prefix, release = tree / "installed", tree / "release"
@@ -127,16 +136,29 @@ def guarded_transaction(server, fail_health=False, print_race=False, policy_race
         info.write_text(f"version={old_version}\ncommit={old_commit}\nisa={isa}\ntier={tier}\n"
                         f"binary_sha256={old_sha}\n")
         helper = binary.with_name("picoscreen-self-update.sh")
-        helper.write_text(Path(sys.argv[1]).read_text()
+        digest_calls = tree / "digest-calls"
+        helper.write_text(HELPER_SOURCE.decode()
                           .replace('Path("/etc/init.d/picoscreen")', f"Path({str(init)!r})")
                           .replace('Path("/var/run/picoscreen.pid")', f"Path({str(pidfile)!r})")
                           .replace('Path("/proc/1/comm").read_text().strip()', '"fixture-init"')
                           .replace('Path("/etc/picoscreen/policy.cfg")',
-                                   f"Path({str(tree / 'global-policy.cfg')!r})"))
+                                   f"Path({str(tree / 'global-policy.cfg')!r})")
+                          .replace("def executable_digest(pid):\n",
+                                   f"def executable_digest(pid):\n"
+                                   f"    with open({str(digest_calls)!r}, 'a') as calls:\n"
+                                   "        print(pid, file=calls)\n"))
         helper.chmod(0o755)
-        helper.with_name("get-picoscreen.sh").write_bytes((root / "get-picoscreen.sh").read_bytes())
+        getter = helper.with_name("get-picoscreen.sh")
+        getter.write_bytes((root / getter.name).read_bytes())
+        old_scripts = {script.name: script.read_bytes() for script in (getter, helper)}
+        new_scripts = {name: body + b"\n# updater version 0.0.2 fixture\n"
+                       for name, body in old_scripts.items()}
         init.write_text("""#!/bin/sh
 set -eu
+if [ "$1" = supports-policy ]; then
+    printf '%s\\n' 'PICOSCREEN_POLICY'
+    exit 0
+fi
 [ "$1" = restart ]
 kill "$(cat "$PICOSCREEN_PIDFILE")" 2>/dev/null || true
 binary=$PICOSCREEN_PREFIX/bin/picoscreen
@@ -145,8 +167,10 @@ if [ -f "$(dirname "$PICOSCREEN_PIDFILE")/fail-service" ] &&
     rm "$PICOSCREEN_PIDFILE"
     exit 1
 fi
-"$binary" --config "$PICOSCREEN_CONFIG" --layout "$PICOSCREEN_PREFIX/etc/picoscreen/layout.toml" \
-    --url "$PICOSCREEN_URL" --fb "$PICOSCREEN_FB" </dev/null >/dev/null 2>&1 &
+set -- --config "$PICOSCREEN_CONFIG" --layout "$PICOSCREEN_PREFIX/etc/picoscreen/layout.toml" \\
+    --url "$PICOSCREEN_URL" --fb "$PICOSCREEN_FB"
+[ -z "${PICOSCREEN_POLICY:-}" ] || set -- "$@" --policy "$PICOSCREEN_POLICY"
+"$binary" "$@" </dev/null >/dev/null 2>&1 &
 pid=$!
 printf '%s\n' "$pid" > "$PICOSCREEN_PIDFILE"
 if [ -f "$(dirname "$PICOSCREEN_PIDFILE")/fail-health" ] &&
@@ -161,28 +185,35 @@ fi
 printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-ready"
 """)
         init.chmod(0o755)
+        if legacy_init:
+            init.write_text(init.read_text().replace("'PICOSCREEN_POLICY'", "'unsupported'"))
         if fail_health:
             (tree / "fail-health").touch()
         if legacy_rollback:
             (tree / "legacy-rollback").touch()
         if fail_service:
             (tree / "fail-service").touch()
-        current = subprocess.Popen([str(binary), "--config", str(config), "--layout", str(layout),
-                                    "--url", "http://127.0.0.1:" + str(server.server_port),
-                                    "--fb", "/dev/fb0"])
+        launch = [str(binary), "--config", str(config), "--layout", str(layout),
+                  "--url", "http://127.0.0.1:" + str(server.server_port), "--fb", "/dev/fb0"]
+        if not optional_policy:
+            launch.extend(["--policy", str(policy)])
+        current = subprocess.Popen(launch)
         pidfile.write_text(str(current.pid))
         url, digest, _ = fixture_downloads(release, next_binary.read_bytes(),
-                                           (root / "install.sh").read_bytes(), channel, isa, tier)
+                                           (root / "install.sh").read_bytes(), channel, isa, tier,
+                                           updater_scripts=new_scripts)
         env = dict(os.environ, PATH=str(release) + ":" + os.environ["PATH"],
                    PS_TEST_RELEASE=str(release), PS_TEST_STAGE_ROOT=str(binary.parent))
         confirmed = str(time.monotonic_ns() // 1_000_000)
         try:
-            mode = "--apply" if fail_health or print_race or fail_service else "--launch"
+            mode = "--apply" if fail_health or print_race or fail_service or legacy_init else "--launch"
             if print_race:
                 server.print_at = server.calls + 5
             if policy_race is not None:
                 server.policy = policy
                 server.deny_policy_at = server.calls + policy_race
+                if invalid_lock_race:
+                    server.replacement_policy = b"[policy]\nlock_settings = unknown_child_setting\n"
             if fail_service:
                 # Deny the recovery restart after the initial restart stops the old process.
                 server.policy = policy
@@ -195,13 +226,41 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                        "known"]
             log_path = binary.with_name("picoscreen-self-update.log")
             job_lock = binary.with_name(".picoscreen-self-update.lock")
+            if successive:
+                waiting = tree / "worker-waiting"
+                proceed = tree / "worker-proceed"
+                insertion = "        with log:\n"
+                helper.write_text(helper.read_text().replace(insertion, insertion +
+                    f"            Path({str(waiting)!r}).touch()\n"
+                    "            deadline = time.monotonic() + 2\n"
+                    f"            while not Path({str(proceed)!r}).exists() and time.monotonic() < deadline:\n"
+                    "                time.sleep(0.01)\n", 1))
+                launcher = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                            env=env)
+                for attempt in range(200):
+                    if waiting.exists() or launcher.poll() is not None:
+                        break
+                    time.sleep(0.01)
+                try:
+                    assert waiting.exists() and job_lock.is_dir() and launcher.poll() is None
+                finally:
+                    launcher.kill()
+                    launcher.wait(timeout=5)
+                    proceed.touch()
+                for attempt in range(200):
+                    if not job_lock.exists():
+                        break
+                    time.sleep(0.01)
+                assert not job_lock.exists() and not log_path.exists()
+                assert binary.read_bytes() == old_bytes and int(pidfile.read_text()) == current.pid
+                helper.write_bytes(old_scripts[helper.name])
             if fail_publish:
                 log_path.mkdir()
                 log_path = binary.with_name("picoscreen-self-update.failed.log")
             elif not fail_health and not print_race and policy_race is None and not fail_service:
                 job_lock.mkdir()
                 refused = subprocess.run(command, capture_output=True, text=True, timeout=5, env=env)
-                assert refused.returncode != 0 and "another self-update is running" in refused.stderr
+                assert refused.returncode != 0 and "another self-update is running" in refused.stderr, refused
                 assert "installation pending" not in refused.stdout and not log_path.exists()
                 job_lock.rmdir()
             upgraded = subprocess.run(command, capture_output=True, text=True, timeout=30, env=env)
@@ -215,7 +274,11 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
             assert layout.read_bytes() == b"keep this layout\n", upgraded
             assert not (binary.parent / ".picoscreen-install.lock").exists(), upgraded
             assert not list(binary.parent.glob("picoscreen-install.*")), upgraded
-            if fail_service:
+            if legacy_init:
+                assert upgraded.returncode != 0
+                assert "init service does not support an explicit OEM policy" in log
+                assert binary.read_bytes() == old_bytes and int(pidfile.read_text()) == current.pid
+            elif fail_service:
                 assert upgraded.returncode != 0
                 assert "previous build restored on disk; PicoScreen service recovery requires attention" in log
                 assert "updates disabled by OEM policy" in log
@@ -239,7 +302,9 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                     assert int(pidfile.read_text()) == current.pid
             elif policy_race is not None:
                 assert upgraded.returncode == 0 and "installation pending" in upgraded.stdout
-                assert "updates disabled by OEM policy" in log and "result_exit_code=1" in log
+                expected_error = ("invalid OEM policy lock setting" if invalid_lock_race
+                                  else "updates disabled by OEM policy")
+                assert expected_error in log and "result_exit_code=1" in log, log
                 assert binary.read_bytes() == old_bytes
                 assert int(pidfile.read_text()) == current.pid
                 if policy_race == 6:
@@ -254,9 +319,41 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                 assert "version=0.0.2\n" in info.read_text()
                 assert "commit=" + "a" * 40 + "\n" in info.read_text()
                 assert f"isa={isa}\ntier={tier}\n" in info.read_text()
+                assert digest_calls.read_text().splitlines().count(pidfile.read_text().strip()) == 1
+            wanted_scripts = new_scripts if binary.read_bytes() == next_binary.read_bytes() else old_scripts
+            for script in (getter, helper):
+                assert script.read_bytes() == wanted_scripts[script.name]
+            if successive:
+                fixture.write_text("#include <unistd.h>\nint main(void) { for (;;) sleep(3); }\n")
+                newest_binary = tree / "newest"
+                subprocess.run(["cc", str(fixture), "-o", str(newest_binary)], check=True)
+                newest_scripts = {name: body + b"\n# updater version 0.0.3 fixture\n"
+                                  for name, body in old_scripts.items()}
+                url, digest, _ = fixture_downloads(release, newest_binary.read_bytes(),
+                                                   (root / "install.sh").read_bytes(),
+                                                   version="0.0.3", updater_scripts=newest_scripts)
+                mv = release / "mv"
+                mv.write_text("""#!/bin/sh
+case "$2" in */picoscreen-self-update.sh.new.*) exit 1 ;; esac
+exec /bin/mv "$@"
+""")
+                mv.chmod(0o755)
+                result = subprocess.run(["sh", str(helper), "--apply", str(prefix), selector,
+                                         str(server.server_port), str(time.monotonic_ns() // 1_000_000),
+                                         channel, isa, tier, "0.0.3", "a" * 40, digest, url, "known"],
+                                        capture_output=True, text=True, timeout=30, env=env)
+                log = log_path.read_text()
+                assert result.returncode != 0 and "restored previous build and service" in log, log
+                assert "failed to replace" in log and helper.name in log, log
+                assert binary.read_bytes() == next_binary.read_bytes()
+                assert "version=0.0.2\n" in info.read_text()
+                assert binary.with_name("picoscreen.bak").read_bytes() == old_bytes
+                for script in (getter, helper):
+                    assert script.read_bytes() == new_scripts[script.name]
         finally:
             server.print_at = None
             server.deny_policy_at = None
+            server.replacement_policy = b"[policy]\nallow_updates_ui = false\n"
             updated_pid = int(pidfile.read_text()) if pidfile.exists() else current.pid
             if updated_pid != current.pid:
                 try:
@@ -267,13 +364,41 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
             current.wait(timeout=5)
 
 
-with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.TemporaryDirectory() as tmp:
+def init_policy_argument(tree):
+    root = PACKAGING
+    daemon = tree / "bin/picoscreen"
+    daemon.parent.mkdir(parents=True)
+    daemon.touch(mode=0o755)
+    calls = tree / "calls"
+    start_stop_daemon = tree / "start-stop-daemon"
+    start_stop_daemon.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" >"{calls}"\n')
+    start_stop_daemon.chmod(0o755)
+    init = tree / "picoscreen.initd"
+    init.write_text((root / init.name).read_text().replace("/var/run/gui.pid", str(tree / "gui.pid")))
+    assert subprocess.check_output(["sh", str(init), "supports-policy"]) == b"PICOSCREEN_POLICY\n"
+    policy = tree / "custom policy.cfg"
+    subprocess.run(["sh", str(init), "start"], check=True,
+                   env=dict(os.environ, PATH=f"{tree}:{os.environ['PATH']}",
+                            PICOSCREEN_PREFIX=str(tree), PICOSCREEN_POLICY=str(policy),
+                            PICOSCREEN_PIDFILE=str(tree / "picoscreen.pid")))
+    assert calls.read_text().splitlines()[-2:] == ["--policy", str(policy)]
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    init_policy_argument(Path(tmp))
+
+with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, \
+        tempfile.TemporaryDirectory() as tmp, tempfile.TemporaryDirectory() as scripts:
     server.reply, server.code, server.calls, server.delay = state("standby"), 200, 0, 0
     server.print_at = None
     server.deny_policy_at = None
+    server.replacement_policy = b"[policy]\nallow_updates_ui = false\n"
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     prefix = Path(tmp)
+    rendered = Path(scripts) / "picoscreen-self-update.sh"
+    rendered.write_bytes(HELPER_SOURCE)
+    rendered.with_name("get-picoscreen.sh").write_bytes((PACKAGING / "get-picoscreen.sh").read_bytes())
     policy = prefix / "policy.cfg"
     policy.write_bytes(b"[policy]\nallow_updates_ui = true\n")
     binary = prefix / "picoscreen"
@@ -283,7 +408,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
         before = server.calls
         if confirmed is None:
             confirmed = time.monotonic_ns() // 1_000_000
-        args = ["sh", sys.argv[1], "--preflight", str(prefix), str(policy),
+        args = ["sh", str(rendered), "--preflight", str(prefix), str(policy),
                 str(server.server_port), str(confirmed), "stable", "armv7", "balanced",
                 "0.0.2", "a" * 40, digest]
         if manifest is not None:
@@ -316,13 +441,23 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
     check("updates disabled by OEM policy", fetches=0)
     policy.write_bytes(b"[policy] trailing text\n")
     check("invalid OEM policy section", fetches=0)
+    for bad_policy in (b"", b"[other]\nkey = true\n"):
+        policy.write_bytes(bad_policy)
+        check("missing OEM policy section", fetches=0)
+    for bad_policy in (b"[policy]\nunknown = true\n", b"[policy]\nallow_terminal = typo\n"):
+        policy.write_bytes(bad_policy)
+        check("invalid OEM policy setting", fetches=0)
+    policy.write_bytes(b"[policy]\nlock_settings = ui.performance_profile, performance_profile, camera\n")
+    check("verified install and service transaction unavailable")
+    policy.write_bytes(b"[policy]\nlock_settings = ui.profile, unknown_child_setting\n")
+    check("invalid OEM policy lock setting", fetches=0)
     policy.write_bytes(b"[policy]\nallow_updates_ui = true\n")
     with tempfile.TemporaryDirectory() as policy_tree:
         tree = Path(policy_tree)
         helper = tree / "helper.sh"
         global_policy = tree / "global.cfg"
         candidate = tree / "candidate.cfg"
-        helper.write_text(Path(sys.argv[1]).read_text().replace(
+        helper.write_text(HELPER_SOURCE.decode().replace(
             'Path("/etc/picoscreen/policy.cfg")', f"Path({str(global_policy)!r})"))
         global_policy.write_bytes(b"[policy]\nallow_updates_ui = false\n")
 
@@ -350,7 +485,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
         data = archive.read_bytes()
         archive.write_bytes(bytes([data[0] ^ 1]) + data[1:])
         check("archive digest mismatch", digest=digest, manifest=url, extra_env=env)
-        root = Path(sys.argv[1]).resolve().parent
+        root = PACKAGING
         fixture_downloads(Path(download_dir), installer=(root / "install.sh").read_bytes())
         seeded = Path(download_dir) / "seeded"
         subprocess.run(["sh", str(root / "get-picoscreen.sh"), "--prefix", str(seeded),
@@ -359,7 +494,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
         for script in ("get-picoscreen.sh", "picoscreen-self-update.sh"):
             installed = seeded / "bin" / script
             assert os.access(installed, os.X_OK)
-            assert installed.read_bytes() == (root / script).read_bytes()
+            expected = HELPER_SOURCE if script == rendered.name else (root / script).read_bytes()
+            assert installed.read_bytes() == expected
         fixture_downloads(Path(download_dir), channel="nightly", tier="full")
         missing = subprocess.run(
             ["sh", str(root / "get-picoscreen.sh"), "--prefix", str(seeded),
@@ -367,16 +503,18 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
             env=env, capture_output=True, text=True, timeout=5)
         assert missing.returncode != 0 and "no artifact for mipsel full" in missing.stderr, missing
         assert (seeded / "bin/picoscreen").read_bytes() == b"next binary"
-    guarded_transaction(server)
+    guarded_transaction(server, successive=True)
     guarded_transaction(server, nightly_isa="armv7")
     guarded_transaction(server, nightly_isa="mipsel")
     guarded_transaction(server, fail_health=True)
     guarded_transaction(server, fail_health=True, legacy_rollback=True)
     guarded_transaction(server, print_race=True)
     guarded_transaction(server, policy_race=2)
+    guarded_transaction(server, policy_race=2, invalid_lock_race=True)
     guarded_transaction(server, policy_race=6)
     guarded_transaction(server, fail_publish=True)
     guarded_transaction(server, fail_service=True)
+    guarded_transaction(server, legacy_init=True)
     guarded_transaction(server, optional_policy=True)
     guarded_transaction(server, policy_race=2, optional_policy=True)
     server.shutdown()

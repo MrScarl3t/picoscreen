@@ -2,6 +2,16 @@ cmake_minimum_required(VERSION 3.20)
 
 project(picoscreen VERSION 0.0.1 LANGUAGES C CXX ASM)
 
+set(PS_RELEASE_VERSION "" CACHE STRING "Packaged release version (defaults to the project version)")
+set(PS_BUILD_VERSION "${PROJECT_VERSION}")
+if(NOT PS_RELEASE_VERSION STREQUAL "")
+  set(_ps_version_part "(0|[1-9][0-9]?[0-9]?[0-9]?[0-9]?[0-9]?)")
+  if(NOT PS_RELEASE_VERSION MATCHES "^${_ps_version_part}\\.${_ps_version_part}\\.${_ps_version_part}$")
+    message(FATAL_ERROR "Invalid PicoScreen release version: ${PS_RELEASE_VERSION}")
+  endif()
+  set(PS_BUILD_VERSION "${PS_RELEASE_VERSION}")
+endif()
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -155,6 +165,7 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_manifest.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_identity.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_install.c)
+  list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_launch.c)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_flow.c)
 endif()
 
@@ -439,20 +450,20 @@ if(PS_BUILD_TESTS)
   target_include_directories(test_self_update PRIVATE src)
   target_compile_options(test_self_update PRIVATE -UNDEBUG)
   add_test(NAME self_update COMMAND test_self_update)
-  add_executable(test_update_manifest tests/test_update_manifest.c
+  add_executable(test_update_manifest tests/test_update_manifest.c tests/test_update_worker.c
     src/app/ps_app_self_update.c src/app/ps_app_self_update_manifest.c
     src/app/ps_app_self_update_identity.c
-    src/app/ps_app_self_update_install.c
+    src/app/ps_app_self_update_install.c src/app/ps_app_self_update_launch.c
     src/net/ps_self_update.c)
   target_include_directories(test_update_manifest PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
   target_link_libraries(test_update_manifest PRIVATE ps_yyjson)
   target_compile_options(test_update_manifest PRIVATE -UNDEBUG)
-  target_link_options(test_update_manifest PRIVATE "LINKER:--wrap=execve")
+  target_link_options(test_update_manifest PRIVATE "LINKER:--wrap=execve,--wrap=readlink,--wrap=read")
   add_test(NAME update_manifest COMMAND test_update_manifest
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/update_channel.json")
   add_executable(test_update_flow tests/test_update_flow.c
     src/app/ps_app_self_update_flow.c src/app/ps_app_self_update_install.c
-    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+    src/app/ps_app_self_update_launch.c src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
   target_include_directories(test_update_flow PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_link_libraries(test_update_flow PRIVATE ps_yyjson)
   target_compile_options(test_update_flow PRIVATE -UNDEBUG -fno-lto)

@@ -13,10 +13,12 @@
 typedef struct ps_policy_state {
     bool flags[PS_POLICY_FLAG_COUNT];
     bool locked[PS_SET_COUNT];
+    bool modules_locked[PS_MODULE_COUNT];
 } ps_policy_state;
 
 void ps_policy_state_defaults(ps_policy_state *state);
 ps_setting_id ps_policy_resolve_token(const char *token);
+ps_module_id ps_policy_resolve_module(const char *token);
 ps_err_t ps_policy_parse_text(ps_policy_state *state, const char *text, size_t length);
 ps_err_t ps_policy_read_file(const char *path, ps_policy_state *state, ps_policy_status *status);
 

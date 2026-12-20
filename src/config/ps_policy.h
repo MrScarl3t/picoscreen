@@ -46,11 +46,11 @@ typedef enum ps_policy_status {
 
 /* Resets all flags to unlocked defaults and clears the loaded path/status. */
 void ps_policy_reset(void);
-/* Loads an explicit path, or searches defaults when path is NULL/empty. Never writes. */
+/* Loads a required explicit path, or searches optional defaults for NULL/empty. */
 ps_err_t ps_policy_load(const char *path);
 /* Searches PICOSCREEN_POLICY, PICOSCREEN_PREFIX/config hint, then /etc/picoscreen. */
 ps_err_t ps_policy_load_default(const char *config_path_hint);
-/* Parses in-memory policy text; malformed input resets to safe unlocked defaults. */
+/* Parses in-memory policy text. Malformed input disables all restricted surfaces. */
 ps_err_t ps_policy_parse(const char *text, size_t length);
 const char *ps_policy_path(void);
 /* Intended default candidate when the default lookup found no policy files. */

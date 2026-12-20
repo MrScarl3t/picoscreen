@@ -1,6 +1,7 @@
 #include "app/ps_app_self_update_flow.h"
 
 #include <errno.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -173,14 +174,20 @@ static bool finish_sample(ps_app_update_flow *flow, const ps_app_update_offer *o
 static bool reap_launcher(ps_app_update_flow *flow, int64_t now) {
     int status;
     pid_t done = waitpid(flow->child, &status, WNOHANG);
-    if (done == 0 || (done < 0 && errno == EINTR)) {
-        if (now >= flow->stage_deadline && flow->progress.stage == PS_APP_UPDATE_LAUNCHING) {
-            set_progress(flow, PS_APP_UPDATE_UNKNOWN, PS_ERR_TIMEOUT);
-            return true;
-        }
+    bool waiting = done == 0 || (done < 0 && errno == EINTR);
+    if (!waiting) {
+        flow->child = 0;
+    }
+    if (flow->progress.stage != PS_APP_UPDATE_LAUNCHING) {
         return false;
     }
-    flow->child = 0;
+    if (now >= flow->stage_deadline) {
+        set_progress(flow, PS_APP_UPDATE_UNKNOWN, PS_ERR_TIMEOUT);
+        return true;
+    }
+    if (waiting) {
+        return false;
+    }
     if (done > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0) {
         flow->stage_deadline = now + DETACHED_WAIT_MS;
         set_progress(flow, PS_APP_UPDATE_ACCEPTED, PS_ERR_INCOMPLETE);
@@ -222,7 +229,16 @@ void ps_app_update_flow_close(ps_app_update_flow **flow) {
         ps_app_update_flow *job = *flow;
         ps_http_async_abort(&job->http);
         if (job->child) {
-            (void)waitpid(job->child, NULL, WNOHANG);
+            pid_t done;
+            do {
+                done = waitpid(job->child, NULL, WNOHANG);
+            } while (done < 0 && errno == EINTR);
+            if (done == 0) {
+                /* The detached installer, if already forked, owns its transaction. */
+                (void)kill(job->child, SIGKILL);
+                while (waitpid(job->child, NULL, 0) < 0 && errno == EINTR) {
+                }
+            }
         }
         free(job);
         *flow = NULL;

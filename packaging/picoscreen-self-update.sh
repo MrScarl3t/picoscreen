@@ -31,6 +31,7 @@ import os
 from pathlib import Path
 import re
 import signal
+import socket
 import stat
 import subprocess
 import sys
@@ -42,6 +43,7 @@ CONFIRM_TTL_MS = 60_000
 QUERY_MAX_BYTES = 8192
 QUERY_SOCKET_SECONDS = 5
 QUERY_DEADLINE_SECONDS = 6
+LAUNCH_ACK_SECONDS = 3
 SAFE_STATES = ("standby", "ready", "complete", "cancelled", "canceled")
 INIT = Path("/etc/init.d/picoscreen")
 PIDFILE = Path("/var/run/picoscreen.pid")
@@ -84,6 +86,14 @@ def default_policy_path(prefix):
     return prefix / "etc/picoscreen/policy.cfg"
 
 
+POLICY_FLAGS = frozenset((
+    b"allow_dev_mode", b"allow_config_ui", b"allow_theme_edit", b"allow_network_edit",
+    b"allow_printers_edit", b"allow_updates_ui", b"allow_wizard", b"allow_terminal",
+    b"allow_calibration", b"allow_update_channel_edit",
+))
+POLICY_LOCK_TOKENS = frozenset()
+
+
 def check_policy(prefix, selector):
     if selector == "-" or selector.startswith("?"):
         candidate = default_policy_path(prefix) if selector == "-" else absolute_path(selector[1:])
@@ -95,6 +105,7 @@ def check_policy(prefix, selector):
     if raw is None:
         return
     in_policy = False
+    saw_policy = False
     for line in re.split(b"\r\n|\r|\n", raw):
         require(len(line) <= 192, "invalid OEM policy line")
         line = line.strip()
@@ -104,11 +115,22 @@ def check_policy(prefix, selector):
             section, close, rest = line[1:].partition(b"]")
             require(close and not rest.strip(), "invalid OEM policy section")
             in_policy = section.strip() == b"policy"
+            saw_policy = saw_policy or in_policy
             continue
         fields = re.split(b"[:=]", line, maxsplit=1)
         require(len(fields) == 2, "invalid OEM policy setting")
-        if in_policy and fields[0].strip() == b"allow_updates_ui":
-            require(fields[1].strip() == b"true", "updates disabled by OEM policy")
+        if not in_policy:
+            continue
+        key, value = (field.strip() for field in fields)
+        if key == b"lock_settings":
+            tokens = (token.strip() for token in value.split(b","))
+            require(all(not token or token in POLICY_LOCK_TOKENS for token in tokens),
+                    "invalid OEM policy lock setting")
+            continue
+        require(key in POLICY_FLAGS and value in (b"true", b"false"), "invalid OEM policy setting")
+        if key == b"allow_updates_ui":
+            require(value == b"true", "updates disabled by OEM policy")
+    require(saw_policy, "missing OEM policy section")
 
 
 def unique_fields(items):
@@ -235,40 +257,25 @@ def preserve_unpublished_result(log_path, destination, error):
         pass
 
 
-def run_update(helper_dir, request, args, detached):
-    helper, command = update_command(helper_dir, request, args[-2], args[-1])
-    require_supported_service()
+def apply_update(helper, command, args, channel=None):
     lock = helper.parent / ".picoscreen-self-update.lock"
     try:
         lock.mkdir(mode=0o700)
     except FileExistsError as exc:
         raise ValueError("another self-update is running") from exc
     log_path = lock / "result.log"
+    acknowledged = False
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_APPEND
         log = os.fdopen(os.open(log_path, flags, 0o600), "a", encoding="utf-8")
-        try:
-            pid = os.fork() if detached else 0
-        except OSError:
-            log.close()
-            raise
-    except OSError:
-        clear_update_lock(lock, log_path)
-        raise
-    if pid != 0:
-        log.close()
-        print("update accepted; installation pending")
-        return 0
-    result = 1
-    try:
         with log:
+            if channel is not None:
+                with channel:
+                    channel.sendall(b"R")
+                    require(channel.recv(1) == b"A", "update launcher disappeared before acknowledgement")
+            acknowledged = True
+            result = 1
             try:
-                if detached:
-                    os.setsid()
-                    with open(os.devnull, "rb") as null:
-                        os.dup2(null.fileno(), 0)
-                    os.dup2(log.fileno(), 1)
-                    os.dup2(log.fileno(), 2)
                 preflight(["--apply", *args[:-2]])
                 result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log,
                                         stderr=subprocess.STDOUT).returncode
@@ -277,11 +284,48 @@ def run_update(helper_dir, request, args, detached):
             print("result_exit_code={}".format(result), file=log)
         log_path.replace(helper.parent / "picoscreen-self-update.log")
     except OSError as exc:
+        if not acknowledged:
+            raise
         preserve_unpublished_result(log_path, helper.parent / "picoscreen-self-update.failed.log", exc)
         raise ValueError("could not record or publish update result: {}".format(exc.strerror)) from exc
     finally:
         clear_update_lock(lock, log_path)
     return result
+
+
+def run_update(helper_dir, request, args, detached):
+    helper, command = update_command(helper_dir, request, args[-2], args[-1])
+    require_supported_service()
+    if not detached:
+        return apply_update(helper, command, args)
+    # Fork before creating the lock. The launcher can disappear without stranding it.
+    launcher, worker = socket.socketpair(type=socket.SOCK_SEQPACKET)
+    with launcher, worker:
+        launcher.settimeout(LAUNCH_ACK_SECONDS)
+        worker.settimeout(LAUNCH_ACK_SECONDS)
+        if os.fork() != 0:
+            worker.close()
+            message = launcher.recv(1024)
+            if message.startswith(b"E"):
+                raise ValueError(message[1:].decode(errors="replace"))
+            require(message == b"R", "update worker did not acknowledge launch")
+            launcher.sendall(b"A")
+            print("update accepted; installation pending")
+            return 0
+        launcher.close()
+        try:
+            os.setsid()
+            with open(os.devnull, "r+b") as null:
+                for fd in (0, 1, 2):
+                    os.dup2(null.fileno(), fd)
+            return apply_update(helper, command, args, worker)
+        except UPDATE_ERRORS as exc:
+            if worker.fileno() >= 0:
+                try:
+                    worker.sendall(b"E" + str(exc).encode(errors="replace")[:1023])
+                except OSError:
+                    pass
+            return 1
 
 
 def live_pid():
@@ -303,17 +347,30 @@ def executable_digest(pid):
     return digest.hexdigest()
 
 
-def service_options(pid, prefix, port):
+def process_identity(pid):
+    path = Path("/proc", str(pid))
+    # Field 2 can contain spaces and closing parentheses. Field 22 is start time.
+    fields = (path / "stat").read_bytes().rsplit(b")", 1)[-1].split()
+    if len(fields) < 20 or fields[0] in (b"Z", b"X"):
+        return None
+    executable = (path / "exe").stat()
+    return pid, fields[19], executable.st_dev, executable.st_ino
+
+
+def service_options(pid, prefix, port, policy):
     with Path("/proc", str(pid), "cmdline").open("rb") as source:
         raw = source.read(8193)
     require(len(raw) <= 8192 and raw.endswith(b"\0"), "invalid running service arguments")
     command, *args = os.fsdecode(raw[:-1]).split("\0")
-    require(command == str(prefix / "bin/picoscreen") and len(args) in (8, 10),
+    require(command == str(prefix / "bin/picoscreen") and len(args) in (8, 10, 12),
             "service arguments cannot be preserved")
     options = unique_fields(zip(args[::2], args[1::2]))
-    require(set(options) in ({"--config", "--layout", "--url", "--fb"},
-                             {"--config", "--layout", "--url", "--fb", "--touch"}),
+    required = {"--config", "--layout", "--url", "--fb"}
+    require(required <= options.keys() <= required | {"--touch", "--policy"},
             "service arguments cannot be preserved")
+    explicit_policy = policy if policy != "-" and not policy.startswith("?") else None
+    require(options.get("--policy") == explicit_policy,
+            "running service uses a different OEM policy")
     require(options["--layout"] == str(prefix / "etc/picoscreen/layout.toml"),
             "nonstandard service layout")
     require(options["--url"] in ("http://127.0.0.1:" + port, "http://localhost:" + port),
@@ -322,6 +379,17 @@ def service_options(pid, prefix, port):
         if key in options:
             absolute_path(options[key])
     return options
+
+
+def require_init_policy_support():
+    try:
+        probe = subprocess.run([str(INIT), "supports-policy"], stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=3,
+                               env={"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"})
+    except subprocess.TimeoutExpired as exc:
+        raise TimeoutError("PicoScreen init policy capability check timed out") from exc
+    require(probe.returncode == 0 and probe.stdout == b"PICOSCREEN_POLICY\n",
+            "PicoScreen init service does not support an explicit OEM policy")
 
 
 def service_action(mode, request, old_sha, new_sha):
@@ -339,11 +407,13 @@ def service_action(mode, request, old_sha, new_sha):
     if mode == "--guard-service":
         require(pid is not None and executable_digest(pid) == old_sha,
                 "running service does not match installed build")
-        options = service_options(pid, prefix, port)
+        options = service_options(pid, prefix, port, policy)
         if marker.exists():
             saved = json.loads(marker.read_text())
             require(saved == [pid, options], "running service changed during update")
         else:
+            if "--policy" in options:
+                require_init_policy_support()
             with marker.open("x", encoding="ascii") as output:
                 json.dump([pid, options], output)
         return
@@ -378,28 +448,44 @@ def service_action(mode, request, old_sha, new_sha):
     wanted = new_sha if mode == "--restart-updated" else old_sha
     end = time.monotonic() + 5
     live_since = None
+    verified = {}
     previous = None
     process_live = False
     while time.monotonic() < end:
         current = live_pid()
+        identity = None
         try:
-            process_live = current is not None and current != pid and executable_digest(current) == wanted
+            if current is not None and current != pid:
+                identity = process_identity(current)
+            if identity is not None and identity not in verified:
+                correct_executable = executable_digest(current) == wanted
+                if correct_executable:
+                    service_options(current, prefix, port, policy)
+                if process_identity(current) == identity:
+                    verified[identity] = correct_executable
+            process_live = identity is not None and verified.get(identity, False)
         except FileNotFoundError:
             process_live = False
         now = time.monotonic()
         if process_live:
-            if previous != current or live_since is None:
+            if previous != identity or live_since is None:
                 live_since = now
             elif now - live_since >= 1:
                 try:
                     if (not ready.is_symlink() and ready.is_file() and ready.stat().st_size <= 32
                             and ready.read_text() == str(current) + "\n"):
-                        return
+                        lock_fd = os.open(lock, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+                        try:
+                            os.fsync(lock_fd)
+                            if ready.read_text() == str(current) + "\n":
+                                return
+                        finally:
+                            os.close(lock_fd)
                 except FileNotFoundError:
                     pass
         else:
             live_since = None
-        previous = current
+        previous = identity
         time.sleep(0.1)
     if mode == "--restart-restored" and process_live and live_since is not None and time.monotonic() - live_since >= 1:
         raise ValueError("previous executable is live; restored display readiness could not be verified")

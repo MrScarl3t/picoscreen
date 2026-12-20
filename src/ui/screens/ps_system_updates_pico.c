@@ -147,11 +147,14 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
     const char *remote = model->self_update_available_version;
     bool available = newer(model);
     const char *channel = channel_names[selected_channel()];
+    bool unverified = model->self_update_status == PS_OK && !model->self_update_installed_commit[0];
+    const char *identity = unverified ? " (unverified)" : "";
     if (available)
-        snprintf(detail, sizeof(detail), "v%s -> %s", installed + (*installed == 'v'),
+        snprintf(detail, sizeof(detail), "v%s%s -> %s", installed + (*installed == 'v'), identity,
                  remote + (*remote == 'v'));
     else
-        snprintf(detail, sizeof(detail), "v%s (%s)", installed + (*installed == 'v'), channel);
+        snprintf(detail, sizeof(detail), "v%s%s (%s)", installed + (*installed == 'v'), identity,
+                 channel);
     lv_obj_t *row = ps_system_updates_row(parent, "picoscreen", detail);
     const char *status = "Not checked";
     bool current = false;
@@ -178,8 +181,8 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
         else if (available)
             status = "Available";
         else if (model->self_update_status == PS_OK && remote[0]) {
-            status = "Up to date";
-            current = true;
+            status = unverified ? "Unverified" : "Up to date";
+            current = !unverified;
         } else if (model->self_update_status != PS_OK && model->self_update_status != PS_ERR_STALE)
             status =
                 model->self_update_status == PS_ERR_UNSUPPORTED ? "Unavailable" : "Check failed";
