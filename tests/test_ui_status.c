@@ -140,10 +140,9 @@ void check_estop_offline_modal(void) {
     PS_CHECK(label != NULL);
     if (label) {
         lv_obj_t *button = lv_obj_get_parent(label);
-        lv_obj_t *glyph = lv_obj_get_child(button, 0);
         lv_area_t bounds;
         lv_obj_update_layout(lv_screen_active());
-        lv_obj_get_coords(glyph, &bounds);
+        lv_obj_get_coords(label, &bounds);
         lv_point_t center = {(bounds.x1 + bounds.x2) / 2, (bounds.y1 + bounds.y2) / 2};
         lv_obj_t *target = lv_indev_search_obj(button, &center);
         PS_CHECK(target == button);

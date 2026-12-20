@@ -37,9 +37,17 @@ A guarded in-app update uses the installed helper to verify the restarted
 display. After the display is ready, it publishes both updater scripts from
 the verified bundle. If activation or script publication fails, the installer
 restores the previous binary, build identity, and updater scripts before
-recovering the service. Releases must preserve the updater command-line
-contract with the previous build. A manual binary rollback keeps the newest
-successfully installed updater scripts.
+recovering the service. A manual binary rollback keeps the newest successfully
+installed updater scripts.
+
+Preserve the argument order and meaning of the helper's `--preflight`,
+`--verify`, and `--launch` modes for installed and rollback binaries. A
+guarded bundle's `install.sh` calls the already-installed helper through
+`--guard-service`, `--restart-updated`, and `--restart-restored`. Keep those
+modes compatible with the installed helper, including the `restart-state.json`
+format and the PID in the `display-ready` marker. Introduce incompatible
+changes through a compatibility release before making the new protocol
+mandatory.
 
 First install writes the bundle config. Set the on-device URL and hardware
 paths, or override them in the init script environment:

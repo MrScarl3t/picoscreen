@@ -2,7 +2,7 @@
  * Purpose: Builds the Console Macros tab grid and the Terminal-only quick command row.
  * Ownership: Creates children under the caller's parent; static grid/toggle refs only.
  * Threading: Single UI thread; clicks submit gcode intents through ps_ui_intent.
- * Lifetime: Widgets are LVGL-owned; macro name pointers borrow model caps storage.
+ * Lifetime: Each macro button owns a name copy until widget deletion.
  * Related: ui/screens/ps_console.c, ps_console_macros.h, ps_console_keyboard.h
  */
 #include "ui/screens/ps_console_macros.h"

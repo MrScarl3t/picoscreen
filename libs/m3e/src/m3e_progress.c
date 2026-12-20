@@ -15,6 +15,7 @@ lv_obj_t *m3e_ring_create(lv_obj_t *parent, int32_t size) {
     if (size < 56)
         size = 56;
     lv_obj_t *root = lv_obj_create(parent);
+    lv_obj_set_clickable(root, false);
     lv_obj_set_scrollable(root, false);
     lv_obj_set_size(root, size, size);
     lv_obj_set_style_bg_opa(root, LV_OPA_TRANSP, 0);

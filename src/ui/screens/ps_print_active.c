@@ -72,13 +72,11 @@ static void zoffset_step(lv_event_t *e) {
     (void)ps_ui_intent_submit(ps_intent_zoffset(direction > 0 ? 0.02f : -0.02f));
 }
 
-static lv_obj_t *step_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *data,
-                             int32_t size) {
+static lv_obj_t *step_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *data) {
     lv_obj_t *button = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(button, size);
+    ps_ui_compact_button(button, m3e_scale_px(24));
     ps_ui_dense(button);
-    if (size < 44)
-        lv_obj_set_ext_click_area(button, size < 30 ? 10 : 6);
+    lv_obj_set_ext_click_area(button, m3e_scale_px(2));
     if (!s_can_control)
         lv_obj_add_state(button, LV_STATE_DISABLED);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
@@ -110,7 +108,7 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
 static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     ps_card_parts row = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(row.card, LV_PCT(100));
-    lv_obj_set_height(row.card, 40);
+    lv_obj_set_height(row.card, m3e_scale_px(40));
     ps_ui_pad(row.card, m3e_space(1), 0, 0);
     lv_obj_set_flex_flow(row.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -121,30 +119,30 @@ static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     lv_obj_set_height(text, LV_SIZE_CONTENT);
     ps_ui_text_font(text, &lv_font_montserrat_10);
     lv_obj_t *controls = ps_ui_row(row.body);
-    ps_ui_pad(controls, 0, 0, 2);
+    ps_ui_pad(controls, 0, 0, m3e_scale_px(3));
     return controls;
 }
 static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject, const char *fmt,
                      ps_intent_kind kind) {
     lv_obj_t *controls = step_row(parent, label);
-    step_button(controls, "-", tune_step, (void *)((uintptr_t)kind << 1), 24);
+    step_button(controls, "-", tune_step, (void *)((uintptr_t)kind << 1));
     lv_obj_t *value = ps_ui_bind_int(controls, subject, fmt, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_center(value);
-    lv_obj_set_width(value, 46);
-    step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u), 24);
+    lv_obj_set_width(value, m3e_scale_px(46));
+    step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u));
 }
 static void zoffset_row(lv_obj_t *parent) {
     lv_obj_t *controls = step_row(parent, "Z-Offset");
-    lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1, 24);
-    lv_obj_set_width(minus, 44);
+    lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
+    lv_obj_set_width(minus, m3e_scale_px(44));
     ps_ui_text_font(minus, &lv_font_montserrat_10);
     lv_obj_t *value = ps_ui_label(controls, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_bind_text(value, ps_subj_zoffset, "%s");
     ps_ui_text_center(value);
-    lv_obj_set_width(value, 44);
+    lv_obj_set_width(value, m3e_scale_px(44));
     ps_ui_text_font(value, &lv_font_montserrat_10);
-    lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1, 24);
-    lv_obj_set_width(plus, 44);
+    lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
+    lv_obj_set_width(plus, m3e_scale_px(44));
     ps_ui_text_font(plus, &lv_font_montserrat_10);
 }
 

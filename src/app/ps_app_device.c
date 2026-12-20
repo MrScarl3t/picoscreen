@@ -118,7 +118,9 @@ void ps_app_device_save(ps_app *app) {
     if (app == NULL || !app->device_cfg_ready || app->device_cfg_path[0] == '\0') {
         return;
     }
-    (void)ps_device_cfg_save(app->device_cfg_path, &app->device_cfg);
+    ps_err_t error = ps_device_cfg_save(app->device_cfg_path, &app->device_cfg);
+    if (error != PS_OK)
+        fprintf(stderr, "picoscreen: could not save device.cfg: %s\n", ps_err_name(error));
 }
 
 static int32_t resolved_diagonal(const ps_app *app, int32_t setting) {

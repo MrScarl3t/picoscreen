@@ -211,6 +211,8 @@ static void test_chunked_incremental(void) {
 static void test_eof_framing(void) {
     static const char EOF_BODY[] = "HTTP/1.1 200 OK\r\n\r\nabcdef";
     static const char TRUNCATED[] = "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nabc";
+    static const char TRUNCATED_CHUNK[] =
+        "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nabc";
     static const char TRAILERS[] = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
                                    "3\r\nabc\r\n0\r\nX-Test: done\r\n\r\n";
     ps_http_response response;
@@ -218,6 +220,8 @@ static void test_eof_framing(void) {
     PS_CHECK(response.body_length == 6 && strcmp(response.body, "abcdef") == 0);
     PS_CHECK(test_http_execute(TRUNCATED, sizeof(TRUNCATED) - 1, 0, 3, NULL, &response) ==
              PS_ERR_IO);
+    PS_CHECK(test_http_execute(TRUNCATED_CHUNK, sizeof(TRUNCATED_CHUNK) - 1, 0, 3, NULL,
+                               &response) == PS_ERR_IO);
     PS_CHECK(test_http_execute(TRAILERS, sizeof(TRAILERS) - 1, 0, 3, NULL, &response) == PS_OK);
     PS_CHECK(response.body_length == 3 && strcmp(response.body, "abc") == 0);
 }

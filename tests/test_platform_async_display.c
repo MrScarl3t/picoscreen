@@ -223,3 +223,44 @@ void test_display_ambient_modes(void) {
     PS_CHECK(app.display_brightness == 0);
     ps_fbdev_close(&app.fb);
 }
+
+#if PS_TIER_ID >= 3
+static int64_t update_deadline;
+
+int64_t __real_ps_app_self_update_deadline(const ps_app_self_update_check *check);
+
+int64_t __wrap_ps_app_self_update_deadline(const ps_app_self_update_check *check) {
+    if (check == (const ps_app_self_update_check *)&update_deadline)
+        return update_deadline;
+    return __real_ps_app_self_update_deadline(check);
+}
+#endif
+
+void test_poll_wakeups(void) {
+    ps_app app = {0};
+    const int64_t now = 1000;
+    app.bench = true;
+    app.session_ready = true;
+    app.session.started = true;
+    app.config_save_due_ms = 1100;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 100);
+    app.session.state = PS_SESSION_BACKOFF;
+    app.session.next_action_ms = 1090;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 90);
+    app.session.state = PS_SESSION_DISCOVERING;
+    app.session.discovery_deadline_ms = 1080;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 80);
+    app.session.ws.tx_len = 2;
+    app.session.tx_deadline_ms = 1070;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 70);
+    app.session.awaiting_pong = true;
+    app.session.pong_deadline_ms = 1060;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 60);
+#if PS_TIER_ID >= 3
+    app.updates.check = (ps_app_self_update_check *)&update_deadline;
+    update_deadline = 1050;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 50);
+    update_deadline = 1000;
+    PS_CHECK(ps_app_poll_timeout(&app, true, 0, now) == 0);
+#endif
+}

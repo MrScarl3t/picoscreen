@@ -11,7 +11,7 @@
 #include <stdatomic.h>
 #include <string.h>
 
-#define PS_WIFI_WORKER_STACK (128u * 1024u)
+#define PS_WIFI_WORKER_STACK (256u * 1024u)
 
 static pthread_t s_thread;
 static bool s_active;

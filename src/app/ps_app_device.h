@@ -24,7 +24,7 @@ void ps_app_device_sync_settings(struct ps_app *app);
 void ps_app_device_set_rotation(struct ps_app *app, int32_t rotation);
 /* Updates the persisted diagonal (auto-resolved when zero) and saves if ready. */
 void ps_app_device_set_diagonal(struct ps_app *app, int32_t tenths);
-/* Saves device.cfg when ready; save errors are ignored. */
+/* Saves device.cfg when ready and reports write errors to stderr. */
 void ps_app_device_save(struct ps_app *app);
 
 #endif /* PS_APP_DEVICE_H */

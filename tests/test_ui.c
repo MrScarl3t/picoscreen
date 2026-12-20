@@ -842,6 +842,15 @@ static void check_wizard_render(int32_t w, int32_t h) {
     PS_CHECK(ps_wizard_active());
     PS_CHECK(ps_wizard_step() == 1);
     PS_CHECK(lv_obj_get_child_count(lv_layer_top()) > 0);
+    ps_wizard_show_step(4);
+    lv_obj_t *theme_label = test_ui_find_label_text(ps_ui_layer(), "Day (Light)", false);
+    PS_CHECK(theme_label != NULL);
+    if (theme_label)
+        lv_obj_send_event(lv_obj_get_parent(theme_label), LV_EVENT_CLICKED, NULL);
+    ps_wizard_close();
+    lv_timer_handler();
+    PS_CHECK(!ps_wizard_active());
+    PS_CHECK(ps_wizard_open());
     for (int32_t step = 1; step <= 5; step++) {
         if (step > 1) {
             ps_wizard_show_step(step);
@@ -1550,12 +1559,14 @@ static lv_obj_t *slider_under_label(lv_obj_t *root, const char *label_prefix) {
 
 static void check_display_policy_locks(void) {
     const char *text = "[policy]\nallow_theme_edit = false\n"
+                       "allow_terminal = false\n"
                        "lock_settings = display_rotate, backlight\n";
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_system;
     ps_system_section_set(PS_SYS_DISPLAY);
     PS_CHECK(ps_policy_parse(text, strlen(text)) == PS_OK);
+    PS_CHECK(!ps_ui_screen_eligible(PS_SCREEN_ID_console));
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);
@@ -1578,6 +1589,15 @@ static void check_display_policy_locks(void) {
                                      false) != NULL);
 
     ps_policy_reset();
+    PS_CHECK(ps_ui_screen_eligible(PS_SCREEN_ID_console));
+    PS_CHECK(!ps_ui_screen_eligible(PS_SCREEN_ID_COUNT));
+#if PS_TIER_ID >= 3
+    model.caps.flags &= ~(PS_CAP_MMU | PS_CAP_SPOOLMAN);
+    ps_ui_set_model(&model);
+    PS_CHECK(ps_ui_screen_eligible(PS_SCREEN_ID_spools));
+#else
+    PS_CHECK(ps_ui_screen_eligible(PS_SCREEN_ID_print));
+#endif
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);

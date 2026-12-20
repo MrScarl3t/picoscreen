@@ -13,7 +13,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "net/ps_session.h"
+#include "net/ps_session_internal.h"
 #include "ps_test_util.h"
 
 static ps_http_timeouts fast_timeouts(void) {
@@ -73,7 +73,43 @@ static void test_backoff_cap(void) {
     ps_session_shutdown(&session);
 }
 
+static void test_response_ids(void) {
+    static const struct {
+        const char *response_id;
+        uint32_t pending_id;
+        bool accepted;
+    } cases[] = {
+        {"2147483648", UINT32_C(2147483648), true},
+        {"4294967295", UINT32_MAX, true},
+        {"0", 0, false},
+        {"-1", UINT32_MAX, false},
+        {"4294967296", 0, false},
+    };
+    ps_session session;
+    ps_session_init(&session);
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        char response[96];
+        int length = snprintf(response, sizeof(response), "{\"id\":%s,\"result\":{\"status\":{}}}",
+                              cases[i].response_id);
+        session.state = PS_SESSION_SUBSCRIBING;
+        session.pending = PS_SESSION_PENDING_SUBSCRIBE;
+        session.pending_id = cases[i].pending_id;
+        PS_CHECK(ps_session_handle_text(&session, (const uint8_t *)response, (size_t)length,
+                                        1000) == PS_OK);
+        if (cases[i].accepted) {
+            PS_CHECK(session.pending == PS_SESSION_PENDING_NONE && session.pending_id == 0);
+            PS_CHECK(session.state == PS_SESSION_LIVE);
+        } else {
+            PS_CHECK(session.pending == PS_SESSION_PENDING_SUBSCRIBE &&
+                     session.pending_id == cases[i].pending_id);
+            PS_CHECK(session.state == PS_SESSION_SUBSCRIBING);
+        }
+    }
+    ps_session_shutdown(&session);
+}
+
 int main(void) {
     test_backoff_cap();
+    test_response_ids();
     return ps_test_report("ws_backoff");
 }

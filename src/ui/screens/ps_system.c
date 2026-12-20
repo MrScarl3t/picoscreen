@@ -177,7 +177,7 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e
     m3e_icon_badge_glyph(card.body, entry->glyph, badge);
 
     lv_obj_t *title = ps_ui_label(card.body, entry->title, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, &lv_font_montserrat_14);
     ps_ui_fit(title);
     ps_ui_text_center(title);
 

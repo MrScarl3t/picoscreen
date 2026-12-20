@@ -24,9 +24,22 @@ static bool fstype_allowed(const char *field, size_t length) {
 }
 
 static bool mountpoint_allowed(const char *path) {
-    return strstr(path, "..") == NULL &&
-           (strncmp(path, "/mnt/", 5) == 0 || strncmp(path, "/media/", 7) == 0 ||
-            strncmp(path, "/run/media/", 11) == 0);
+    static const char *const prefixes[] = {"/mnt/", "/media/", "/run/media/"};
+    for (size_t i = 0; i < sizeof(prefixes) / sizeof(prefixes[0]); i++) {
+        size_t length = strlen(prefixes[i]);
+        if (strncmp(path, prefixes[i], length) != 0 || path[length] == '\0')
+            continue;
+        const char *segment = path + length;
+        for (;;) {
+            size_t span = strcspn(segment, "/");
+            if (span == 2 && memcmp(segment, "..", 2) == 0)
+                return false;
+            if (segment[span] == '\0')
+                return true;
+            segment += span + 1;
+        }
+    }
+    return false;
 }
 
 static bool decode_mountpoint(const char *field, size_t length, char *output, size_t capacity) {
@@ -196,10 +209,8 @@ bool ps_usb_mount_poll(ps_usb_mount *state) {
 }
 
 static bool unmount_path_allowed(const char *path) {
-    static const char *const prefixes[] = {"/mnt/", "/media/", "/run/media/"};
     size_t length;
     size_t index;
-    bool matched = false;
     if (path == NULL) {
         return false;
     }
@@ -207,14 +218,7 @@ static bool unmount_path_allowed(const char *path) {
     if (length == 0 || length >= PS_USB_MOUNT_PATH_MAX) {
         return false;
     }
-    for (index = 0; index < sizeof(prefixes) / sizeof(prefixes[0]); index++) {
-        size_t prefix_length = strlen(prefixes[index]);
-        if (length > prefix_length && strncmp(path, prefixes[index], prefix_length) == 0) {
-            matched = true;
-            break;
-        }
-    }
-    if (!matched || strstr(path, "..") != NULL) {
+    if (!mountpoint_allowed(path)) {
         return false;
     }
     for (index = 0; index < length; index++) {

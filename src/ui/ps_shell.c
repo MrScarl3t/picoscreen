@@ -96,9 +96,10 @@ static void paint_nav(lv_obj_t *nav) {
 
 void ps_shell_sync_model(const ps_ui_model *model) {
     bool badge = model && model->alert_count > 0;
-    apply_policy_visibility(s_nav);
-    if (badge == s_badge)
+    if (badge == s_badge) {
+        apply_policy_visibility(s_nav);
         return;
+    }
     s_badge = badge;
     paint_nav(s_nav);
 }

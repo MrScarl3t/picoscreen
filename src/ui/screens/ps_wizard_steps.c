@@ -30,7 +30,7 @@ static const char *const s_greetings[17] = {
 
 static void apply_theme_async(void *arg) {
     (void)arg;
-    if (!ps_wizard_open())
+    if (!ps_wizard_active())
         return;
     ps_ui_theme_toggle();
     ps_wizard_rebuild(NULL);
@@ -120,7 +120,8 @@ static void build_welcome(lv_obj_t *body) {
     ps_ui_text_center(copy);
     if (ps_policy_setting_key_allowed("ui.language")) {
         static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
-        int32_t language = ps_ui_model_get()->language;
+        const ps_ui_model *model = ps_ui_model_get();
+        int32_t language = model != NULL ? model->language : 0;
         language = (language >= 0 && language <= 4) ? language : 0;
         lv_obj_t *seg = ps_ui_segment(wrap, langs, 5, (uint32_t)language, language_selected);
         lv_obj_set_width(seg, LV_SIZE_CONTENT);
@@ -143,6 +144,8 @@ static const char *link_name(const ps_ui_model *model) {
 
 static void build_network(lv_obj_t *body) {
     const ps_ui_model *model = ps_ui_model_get();
+    if (!model)
+        return;
     lv_obj_t *box = card_start(body, "Network & Moonraker");
     uint16_t port = model->snap.printer.port ? model->snap.printer.port : 80;
     char value[32];
@@ -161,7 +164,8 @@ static void theme_selected(lv_event_t *e) {
     m3e_mode_t target = (m3e_mode_t)(intptr_t)lv_event_get_user_data(e);
     if (!ps_policy_setting_key_allowed("theme.theme_mode"))
         return;
-    if (target != ps_ui_model_get()->theme)
+    const ps_ui_model *model = ps_ui_model_get();
+    if (model != NULL && target != model->theme)
         lv_async_call(apply_theme_async, NULL);
 }
 
@@ -176,6 +180,8 @@ static void mode_button(lv_obj_t *row, const char *text, bool active, m3e_mode_t
 
 static void build_theme(lv_obj_t *body) {
     const ps_ui_model *model = ps_ui_model_get();
+    if (!model)
+        return;
     lv_obj_t *box = card_start(body, "Theme & Appearance");
     bool dark = model->theme == M3E_MODE_DARK;
     bool mode_ok = ps_policy_setting_key_allowed("theme.theme_mode");
@@ -211,6 +217,8 @@ static void font_selected(lv_event_t *e) {
 
 static void build_finish(lv_obj_t *body) {
     const ps_ui_model *model = ps_ui_model_get();
+    if (!model)
+        return;
     lv_obj_t *box = card_start(body, "Typography & Finish");
     if (ps_policy_setting_key_allowed("theme.font")) {
         (void)ps_ui_label(box, "Typography Font", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);

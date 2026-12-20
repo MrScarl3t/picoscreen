@@ -18,6 +18,32 @@
 #include "core/ps_time.h"
 #include "ui/ps_ui.h"
 
+enum {
+    POLL_TOUCH,
+    POLL_WS,
+    POLL_FILES,
+    POLL_USB,
+    POLL_SPOOLS,
+    POLL_UPDATES,
+    POLL_CHECK,
+    POLL_INSTALL,
+    POLL_SEED,
+    POLL_MOUNTS,
+    POLL_WAKE,
+    POLL_COUNT,
+    POLL_CAPACITY = 16,
+};
+
+_Static_assert(POLL_COUNT <= POLL_CAPACITY, "app poll table is too small");
+
+static short ws_events(const ps_ws *ws) {
+    if (ws->state == PS_WS_CONNECTING || (ws->state == PS_WS_HANDSHAKING && !ws->read_stage) ||
+        ps_ws_tx_pending(ws)) {
+        return POLLIN | POLLOUT;
+    }
+    return POLLIN;
+}
+
 static void wake_drain(ps_app *app) {
     char buffer[32];
     while (read(app->wake_fds[0], buffer, sizeof(buffer)) > 0) {
@@ -30,11 +56,10 @@ ps_err_t ps_app_loop(ps_app *app) {
                      ? -1
                      : open("/proc/self/mounts", O_RDONLY | O_CLOEXEC);
     for (;;) {
-        struct pollfd fds[13];
-        int32_t mount_index = -1;
-        nfds_t count = 0;
-        int32_t touch_index = -1;
-        int32_t wake_index;
+        struct pollfd fds[POLL_CAPACITY];
+        for (size_t i = 0; i < POLL_COUNT; i++) {
+            fds[i] = (struct pollfd){.fd = -1};
+        }
         int ready;
         bool dark;
         int timeout;
@@ -69,73 +94,35 @@ ps_err_t ps_app_loop(ps_app *app) {
                 }
             }
         }
-        if (app->touch_ready && app->touch.fd >= 0) {
-            fds[count].fd = app->touch.fd;
-            fds[count].events = POLLIN;
-            touch_index = (int32_t)count++;
+        if (app->touch_ready) {
+            fds[POLL_TOUCH] = (struct pollfd){.fd = app->touch.fd, .events = POLLIN};
         }
-        if (app->session_ready && app->session.ws.fd >= 0) {
-            fds[count].fd = app->session.ws.fd;
-            fds[count].events = POLLIN;
-            if (app->session.ws.state == PS_WS_CONNECTING ||
-                (app->session.ws.state == PS_WS_HANDSHAKING && !app->session.ws.read_stage) ||
-                ps_ws_tx_pending(&app->session.ws)) {
-                fds[count].events |= POLLOUT;
-            }
-            count++;
+        if (app->session_ready) {
+            fds[POLL_WS] =
+                (struct pollfd){.fd = app->session.ws.fd, .events = ws_events(&app->session.ws)};
         }
-        if (ps_app_files_fd(&app->files) >= 0) {
-            fds[count].fd = ps_app_files_fd(&app->files);
-            fds[count].events = ps_app_files_events(&app->files);
-            count++;
-        }
-        if (ps_app_usb_fd(&app->usb) >= 0) {
-            fds[count].fd = ps_app_usb_fd(&app->usb);
-            fds[count].events = ps_app_usb_events(&app->usb);
-            count++;
-        }
+        fds[POLL_FILES] = (struct pollfd){.fd = ps_app_files_fd(&app->files),
+                                          .events = ps_app_files_events(&app->files)};
+        fds[POLL_USB] =
+            (struct pollfd){.fd = ps_app_usb_fd(&app->usb), .events = ps_app_usb_events(&app->usb)};
 #if PS_TIER_ID >= 3
-        if (ps_app_spools_fd(&app->spools) >= 0) {
-            fds[count].fd = ps_app_spools_fd(&app->spools);
-            fds[count].events = ps_app_spools_events(&app->spools);
-            count++;
-        }
+        fds[POLL_SPOOLS] = (struct pollfd){.fd = ps_app_spools_fd(&app->spools),
+                                           .events = ps_app_spools_events(&app->spools)};
+        fds[POLL_UPDATES] = (struct pollfd){.fd = ps_app_updates_fd(&app->updates),
+                                            .events = ps_app_updates_events(&app->updates)};
+        fds[POLL_CHECK] =
+            (struct pollfd){.fd = ps_app_self_update_fd(app->updates.check), .events = POLLIN};
+        fds[POLL_INSTALL] =
+            (struct pollfd){.fd = ps_app_update_flow_fd(app->update_install),
+                            .events = ps_app_update_flow_events(app->update_install)};
 #endif
-#if PS_TIER_ID >= 3
-        if (ps_app_updates_fd(&app->updates) >= 0) {
-            fds[count].fd = ps_app_updates_fd(&app->updates);
-            fds[count].events = ps_app_updates_events(&app->updates);
-            count++;
+        if (ps_http_async_active(&app->seed_job)) {
+            fds[POLL_SEED] = (struct pollfd){.fd = app->seed_job.fd,
+                                             .events = ps_http_async_events(&app->seed_job)};
         }
-        int check_fd = ps_app_self_update_fd(app->updates.check);
-        if (check_fd >= 0) {
-            fds[count++] = (struct pollfd){.fd = check_fd, .events = POLLIN};
-        }
-        int install_fd = ps_app_update_flow_fd(app->update_install);
-        if (install_fd >= 0) {
-            fds[count].fd = install_fd;
-            fds[count].events = ps_app_update_flow_events(app->update_install);
-            count++;
-        }
-#endif
-        if (ps_http_async_active(&app->seed_job) && app->seed_job.fd >= 0) {
-            fds[count].fd = app->seed_job.fd;
-            fds[count].events = ps_http_async_events(&app->seed_job);
-            count++;
-        }
-        /* Always reserve one position for the shutdown pipe. */
-        if (count + 1 >= sizeof(fds) / sizeof(fds[0])) {
-            result = PS_ERR_TOO_LARGE;
-            break;
-        }
-        if (mounts >= 0) {
-            mount_index = (int32_t)count;
-            fds[count++] = (struct pollfd){.fd = mounts, .events = POLLPRI};
-        }
-        fds[count].fd = app->wake_fds[0];
-        fds[count].events = POLLIN;
-        wake_index = (int32_t)count++;
-        ready = poll(fds, count, timeout);
+        fds[POLL_MOUNTS] = (struct pollfd){.fd = mounts, .events = POLLPRI};
+        fds[POLL_WAKE] = (struct pollfd){.fd = app->wake_fds[0], .events = POLLIN};
+        ready = poll(fds, POLL_COUNT, timeout);
         if (ready < 0) {
             if (errno == EINTR) {
                 continue;
@@ -144,20 +131,20 @@ ps_err_t ps_app_loop(ps_app *app) {
             break;
         }
         if (ready > 0) {
-            if ((fds[wake_index].revents & POLLIN) != 0) {
+            if ((fds[POLL_WAKE].revents & POLLIN) != 0) {
                 wake_drain(app);
                 break;
             }
-            if (mount_index >= 0 && fds[mount_index].revents != 0) {
+            if (fds[POLL_MOUNTS].revents != 0) {
                 /* Linux reports POLLPRI with POLLERR on a mount table change. */
-                if (!(fds[mount_index].revents & POLLPRI)) {
+                if (!(fds[POLL_MOUNTS].revents & POLLPRI)) {
                     close(mounts);
                     mounts = -1;
                 }
                 app->next_usb_poll_ms = 0;
             }
-            if (touch_index >= 0) {
-                short revents = fds[touch_index].revents;
+            if (fds[POLL_TOUCH].revents != 0) {
+                short revents = fds[POLL_TOUCH].revents;
                 if ((revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
                     ps_app_touch_disable(app);
                     if (app->indev != NULL) {

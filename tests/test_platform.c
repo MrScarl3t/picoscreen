@@ -61,7 +61,9 @@ int main(void) {
     test_backlight_and_power();
     test_http_async();
     test_adaptive_tick_and_dark();
+    test_poll_wakeups();
     test_display_ambient_modes();
+    test_platform_followups();
     test_console_seed_async();
     test_config_seed_shared();
     test_kinematics_seed_fallback();

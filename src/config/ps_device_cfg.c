@@ -5,6 +5,10 @@
  * Lifetime: Fixed stack buffers, no heap; save leaves a single atomic target file.
  * Related: config/ps_device_cfg.h, ps_device_cfg_parse.c, ps_device_cfg_format.c.
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "config/ps_device_cfg.h"
 
 #include "core/ps_atomic_dir.h"
@@ -109,7 +113,7 @@ ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
         }
         offset += (size_t)chunk;
     }
-    if (fsync(fd) != 0) {
+    if (!ps_atomic_sync_file(fd, path, 0644)) {
         (void)close(fd);
         (void)unlink(temporary);
         return PS_ERR_IO;

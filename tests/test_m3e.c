@@ -16,6 +16,7 @@
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_nav.h"
 #include "m3e/m3e_overlay.h"
+#include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
 #include "m3e/m3e_viz.h"
 #include "ps_test_util.h"
@@ -129,6 +130,33 @@ static void check_nav_click(void) {
     PS_CHECK(button != NULL);
     lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
     PS_CHECK(m3e_nav_selected(nav) == 2);
+    lv_obj_delete(screen);
+    lv_display_delete(display);
+}
+
+static void check_nav_adaptive_and_ring(void) {
+    static uint8_t draw[320 * 10 * 2];
+    m3e_nav_item_t items[2] = {{"A", "One", M3E_ICON_NONE}, {"B", "Two", M3E_ICON_NONE}};
+    lv_display_t *display = lv_display_create(480, 320);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_obj_t *screen = lv_obj_create(NULL);
+    lv_screen_load(screen);
+    lv_obj_t *nav = m3e_nav_create(screen, items, 2);
+    lv_obj_t *ring = m3e_ring_create(screen, 48);
+    PS_CHECK(nav != NULL && ring != NULL);
+    m3e_nav_set_adaptive(nav, true);
+    lv_obj_set_size(nav, 480, 320);
+    lv_obj_update_layout(nav);
+    PS_CHECK(m3e_nav_layout(nav) == M3E_NAV_BAR);
+    lv_display_set_resolution(display, 320, 480);
+    lv_obj_set_size(nav, 320, 480);
+    lv_obj_update_layout(nav);
+    PS_CHECK(m3e_nav_layout(nav) == M3E_NAV_RAIL);
+    PS_CHECK(!lv_obj_is_clickable(ring));
+    PS_CHECK(!lv_obj_is_clickable(lv_obj_get_child(ring, 0)));
+    m3e_ring_set_value(ring, 42);
+    PS_CHECK(m3e_ring_value(ring) == 42);
     lv_obj_delete(screen);
     lv_display_delete(display);
 }
@@ -254,6 +282,7 @@ int main(void) {
     m3e_motion_set_speed(100);
     PS_CHECK(m3e_motion_duration(M3E_SPRING_SPATIAL, 200) == 220);
     check_nav_click();
+    check_nav_adaptive_and_ring();
     check_overlay();
     check_graph_dial();
     test_m3e_interactions();

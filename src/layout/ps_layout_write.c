@@ -5,6 +5,10 @@
  * Lifetime: Bounded 4 KiB output buffer, no heap.
  * Related: layout/ps_layout.c, config/layout.toml
  */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "layout/ps_layout.h"
 
 #include "core/ps_atomic_dir.h"
@@ -59,7 +63,7 @@ bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
     bool ok = ferror(f) == 0;
     if (fflush(f) != 0)
         ok = false;
-    if (ok && fsync(fileno(f)) != 0)
+    if (ok && !ps_atomic_sync_file(fileno(f), path, 0644))
         ok = false;
     if (fclose(f) != 0)
         ok = false;

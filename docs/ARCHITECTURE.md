@@ -337,8 +337,9 @@ remains unmeasured.
   eligible immediately. A failure waits 5 seconds before retry, and a successful
   listing refreshes after 10 seconds. `ps_print_usb.c/.h` renders the
   third Print `USB` tab only while a drive is present and falls back to Files
-  when it disappears. `ps_usb_banner.c/.h` shows a 5 s layer-top insertion
-  banner on a false->true transition; tapping it opens Print -> USB.
+  when it disappears. On insertion, `ps_usb_banner.c/.h` shows a banner in
+  the shell content slot for 5 seconds. Shell rebuilds preserve the countdown,
+  and external deletion cancels it. Tapping the banner opens Print -> USB.
 - TLS/HTTPS: CMake `PS_ENABLE_TLS` detects mbedTLS and sets
   `PS_HAVE_MBEDTLS` to 0/1. `src/net/ps_tls.c/.h` provides SNI, certificate
   verification, and a bounded non-blocking handshake/read/write when built;

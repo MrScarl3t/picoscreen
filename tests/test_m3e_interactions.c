@@ -12,7 +12,9 @@
 #include "lvgl.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
+#include "m3e/m3e_tokens.h"
 #include "ps_test_util.h"
+#include "src/core/lv_obj_private.h"
 
 static void toast_deleted_cb(lv_event_t *e) {
     bool *deleted = lv_event_get_user_data(e);
@@ -202,8 +204,27 @@ static void check_temp_stepper(void) {
     lv_display_delete(display);
 }
 
+static void check_style_count(void) {
+    lv_display_t *display = lv_display_create(320, 240);
+    lv_obj_t *obj = lv_obj_create(lv_screen_active());
+    m3e_style_apply_bg(obj, M3E_ROLE_SURFACE);
+    m3e_style_apply_text(obj, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    m3e_style_apply_outline(obj, M3E_ROLE_OUTLINE);
+    m3e_style_apply_shape(obj, M3E_SHAPE_MD);
+    unsigned style_count = obj->style_cnt;
+    for (unsigned tick = 0; tick < 100; tick++) {
+        m3e_style_apply_bg(obj, tick % 2 ? M3E_ROLE_SURFACE : M3E_ROLE_PRIMARY);
+        m3e_style_apply_fg(obj, tick % 2 ? M3E_ROLE_ON_SURFACE : M3E_ROLE_ON_PRIMARY);
+        m3e_style_apply_outline(obj, M3E_ROLE_OUTLINE);
+        m3e_style_apply_shape(obj, M3E_SHAPE_MD);
+        PS_CHECK(obj->style_cnt == style_count);
+    }
+    lv_display_delete(display);
+}
+
 void test_m3e_interactions(void) {
     check_toast();
     check_hold();
     check_temp_stepper();
+    check_style_count();
 }

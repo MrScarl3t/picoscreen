@@ -34,13 +34,14 @@ static ps_printer_id s_status_printer;
 static char s_connect_ssid[65];
 static lv_obj_t *s_connect_dialog, *s_pass_input;
 static lv_timer_t *s_job_timer;
-static bool s_refresh_pending;
+static bool s_refresh_pending, s_discard_job;
 
 static void copy_text(char *dst, size_t cap, const char *src) {
     snprintf(dst, cap, "%s", src ? src : "");
 }
 static bool network_page_visible(void) {
-    return ps_ui_model_get()->active_screen == PS_SCREEN_ID_system &&
+    const ps_ui_model *model = ps_ui_model_get();
+    return model != NULL && model->active_screen == PS_SCREEN_ID_system &&
            ps_system_section_current() == PS_SYS_NETWORK;
 }
 
@@ -52,12 +53,14 @@ static void job_completed(lv_timer_t *timer) {
         return;
     ps_ui_timer_delete(timer);
     s_job_timer = NULL;
-    if (result.kind == PS_WIFI_JOB_SCAN) {
+    bool discarded = s_discard_job;
+    s_discard_job = false;
+    if (!discarded && result.kind == PS_WIFI_JOB_SCAN) {
         s_scanned = true;
         s_ap_count = result.ap_count;
         memcpy(s_aps, result.aps, sizeof(s_aps));
     }
-    if (network_page_visible() && result.kind != PS_WIFI_JOB_REFRESH) {
+    if (!discarded && network_page_visible() && result.kind != PS_WIFI_JOB_REFRESH) {
         const char *text = result.notice;
         if (!text[0])
             text = result.ok ? "Network operation completed" : "Network operation failed";
@@ -77,10 +80,16 @@ static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passp
     lv_timer_t *timer = ps_ui_timer_create(job_completed, 100, NULL);
     if (!timer)
         return false;
+    if (s_discard_job && ps_wifi_job_busy() && kind == PS_WIFI_JOB_REFRESH) {
+        /* Reattach the timer after UI reset. The worker refreshes status on completion. */
+        s_job_timer = timer;
+        return true;
+    }
     if (!ps_wifi_job_start(kind, ssid, passphrase)) {
         ps_ui_timer_delete(timer);
         return false;
     }
+    s_discard_job = false;
     s_job_timer = timer;
     return true;
 }
@@ -90,7 +99,7 @@ void ps_system_network_reset(void) {
         ps_ui_timer_delete(s_job_timer);
         s_job_timer = NULL;
     }
-    ps_wifi_job_close();
+    s_discard_job = ps_wifi_job_busy();
     s_status_loaded = s_scanned = s_refresh_pending = false;
     s_ap_count = 0;
 }
@@ -200,8 +209,9 @@ static void build_status(lv_obj_t *parent) {
     lv_obj_set_flex_grow(title, 1);
     const char *link = !available ? (s_live.ip[0] ? "LAN connected" : "Wi-Fi unavailable")
                                   : (s_live.connected ? "Wi-Fi connected" : "Wi-Fi disconnected");
-    ps_ui_chip(head, link, s_live.connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
-               s_live.connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
+    bool connected = available ? s_live.connected : s_live.ip[0] != '\0';
+    ps_ui_chip(head, link, connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
+               connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
     network_action(head, "Refresh", refresh_pressed, NULL, M3E_BUTTON_TONAL);
     if (s_job_timer)
         ps_sys_note(card.body, "Working on network request...");

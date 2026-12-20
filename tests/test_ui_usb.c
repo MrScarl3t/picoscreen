@@ -179,11 +179,24 @@ void check_m19_usb(int32_t w, int32_t h) {
     content = ps_shell_content();
     banner = test_ui_find_label_text(content, banner_text, false);
     PS_CHECK(banner != NULL);
+    ps_ui_rebuild();
+    content = ps_shell_content();
     lv_obj_clean(layer);
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_find_label_text(content, banner_text, false) != NULL);
     test_ui_advance_ms(5100);
     PS_CHECK(test_ui_find_label_text(content, banner_text, false) == NULL);
+
+    ps_ui_set_model(&off);
+    ps_ui_set_model(&model);
+    content = ps_shell_content();
+    banner = test_ui_find_label_text(content, banner_text, false);
+    PS_CHECK(banner != NULL);
+    lv_obj_t *slot = ps_shell_usb_slot();
+    if (banner)
+        lv_obj_delete(lv_obj_get_parent(banner));
+    test_ui_advance_ms(5100);
+    PS_CHECK(slot != NULL && ps_shell_usb_slot() == slot);
 
     ps_usb_banner_reset();
     ps_print_show_tab(PS_PRINT_TAB_FILES);

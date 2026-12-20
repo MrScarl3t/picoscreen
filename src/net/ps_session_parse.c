@@ -227,7 +227,7 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     }
     id = yyjson_obj_get(root, "id");
     method = yyjson_obj_get(root, "method");
-    if (yyjson_is_int(id) && yyjson_get_int(id) > 0 && yyjson_get_uint(id) <= UINT32_MAX) {
+    if (yyjson_is_uint(id) && yyjson_get_uint(id) > 0 && yyjson_get_uint(id) <= UINT32_MAX) {
         uint32_t reply_id = (uint32_t)yyjson_get_uint(id);
         if (ps_session_cmd_handle_result(session, reply_id, root)) {
             ps_json_release(&document);

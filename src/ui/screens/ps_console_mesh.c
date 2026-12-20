@@ -21,7 +21,7 @@
 
 #define MESH_SNAP_MAX 9
 
-static lv_obj_t *s_mesh_viz;
+static lv_obj_t *s_mesh_pane, *s_mesh_viz;
 static uint8_t s_rows;
 static uint8_t s_cols;
 static bool s_valid;
@@ -47,9 +47,16 @@ static void mesh_refresh_async(void *user) {
     ps_ui_refresh_screen();
 }
 
+static void cancel_refresh(void) {
+    if (s_refresh_pending)
+        lv_async_call_cancel(mesh_refresh_async, NULL);
+    s_refresh_pending = false;
+}
+
 static void mesh_seq_observer(lv_observer_t *observer, lv_subject_t *subject) {
-    (void)observer;
     (void)subject;
+    if (lv_observer_get_target(observer) != s_mesh_pane)
+        return;
     const ps_ui_model *model = ps_ui_model_get();
     const ps_snapshot *snap = model ? &model->snap : NULL;
     bool valid = mesh_available(snap);
@@ -71,14 +78,14 @@ static void mesh_seq_observer(lv_observer_t *observer, lv_subject_t *subject) {
 }
 
 static void mesh_pane_deleted(lv_event_t *e) {
-    (void)e;
+    if (lv_event_get_target(e) != s_mesh_pane)
+        return;
+    s_mesh_pane = NULL;
     s_mesh_viz = NULL;
     s_rows = 0;
     s_cols = 0;
     s_valid = false;
-    if (s_refresh_pending)
-        lv_async_call_cancel(mesh_refresh_async, NULL);
-    s_refresh_pending = false;
+    cancel_refresh();
 }
 
 static lv_obj_t *action_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb, void *data,
@@ -145,13 +152,16 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ps_ui_model_get();
     const ps_snapshot *snap = model ? &model->snap : NULL;
     lv_obj_t *pane = ps_ui_col(parent);
+    if (!pane)
+        return NULL;
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(pane, 0, m3e_space(1), 0);
+    cancel_refresh();
+    s_mesh_pane = pane;
     s_mesh_viz = NULL;
     s_rows = 0;
     s_cols = 0;
     s_valid = false;
-    s_refresh_pending = false;
 
     ps_card_parts card = ps_ui_card(pane, "Bed mesh", M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));

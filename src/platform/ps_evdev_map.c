@@ -22,7 +22,7 @@ static bool bit_set(const unsigned long *bits, int bit) {
             (1UL << (bit % (int)(8 * sizeof(unsigned long))))) != 0;
 }
 
-static bool touch_capable(int fd, bool *has_mt) {
+static bool touch_capable(int fd, bool *has_mt, bool *type_b) {
     unsigned long ev_bits[PS_EVDEV_BITS(EV_MAX)] = {0};
     unsigned long abs_bits[PS_EVDEV_BITS(ABS_MAX)] = {0};
     unsigned long key_bits[PS_EVDEV_BITS(KEY_MAX)] = {0};
@@ -44,6 +44,9 @@ static bool touch_capable(int fd, bool *has_mt) {
         }
     }
     *has_mt = multi;
+    if (type_b != NULL) {
+        *type_b = multi && bit_set(abs_bits, ABS_MT_SLOT);
+    }
     return true;
 }
 
@@ -60,7 +63,7 @@ const char *ps_evdev_discover(char *path, size_t capacity) {
         if (fd < 0) {
             continue;
         }
-        if (touch_capable(fd, &has_mt)) {
+        if (touch_capable(fd, &has_mt, NULL)) {
             close(fd);
             return path;
         }
@@ -96,7 +99,7 @@ static ps_err_t open_touch_node(ps_evdev *dev, const char *path, bool *was_open)
         return PS_ERR_IO;
     }
     *was_open = true;
-    if (!touch_capable(fd, &has_mt)) {
+    if (!touch_capable(fd, &has_mt, &dev->type_b)) {
         fprintf(stderr, "picoscreen: touch %s is not touch-capable\n", path);
         close(fd);
         return PS_ERR_UNSUPPORTED;
@@ -115,8 +118,6 @@ static ps_err_t open_touch_node(ps_evdev *dev, const char *path, bool *was_open)
     }
     dev->fd = fd;
     dev->has_mt = has_mt;
-    struct input_absinfo slot_info;
-    dev->type_b = has_mt && ioctl(fd, EVIOCGABS(ABS_MT_SLOT), &slot_info) == 0;
     dev->primary_slot = -1;
     dev->hw_cal = cal;
     dev->hw_cal_valid = true;

@@ -165,6 +165,37 @@ static bool network_cfg_get(const char *key, char *out, size_t cap, void *user) 
     return true;
 }
 
+typedef struct {
+    const char *invalid_field;
+    const char *invalid_value;
+    unsigned writes;
+} network_address_case;
+
+static bool network_address_get(const char *key, char *out, size_t cap, void *user) {
+    const network_address_case *fixture = user;
+    const char *value = "";
+    if (strcmp(key, fixture->invalid_field) == 0)
+        value = fixture->invalid_value;
+    else if (strcmp(key, "network.net_ip_mode") == 0 || strcmp(key, "network.net_dns_mode") == 0)
+        value = "1";
+    else if (strcmp(key, "network.net_ip") == 0)
+        value = "192.0.2.2/24";
+    else if (strcmp(key, "network.net_gw") == 0)
+        value = "192.0.2.1";
+    else if (strcmp(key, "network.net_dns1") == 0)
+        value = "192.0.2.53";
+    snprintf(out, cap, "%s", value);
+    return true;
+}
+
+static bool network_address_set(const char *key, const char *value, void *user) {
+    (void)key;
+    (void)value;
+    network_address_case *fixture = user;
+    fixture->writes++;
+    return false;
+}
+
 void check_network_keyboard_rebuild(void) {
     char iface[16] = "wlan-test";
     ps_wifi_state wifi = {0};
@@ -192,11 +223,33 @@ void check_network_keyboard_rebuild(void) {
         }
     }
 
+    if (field) {
+        lv_obj_send_event(field, LV_EVENT_CLICKED, NULL);
+        PS_CHECK(test_ui_find_textarea(layer) != NULL);
+    }
+    ps_ui_cfg_reloaded();
+    PS_CHECK(test_ui_find_textarea(layer) == NULL);
     snprintf(iface, sizeof(iface), "%s", "wlan-restored");
     lv_obj_clean(page);
     ps_system_network_build_config(page, &wifi);
     field = test_ui_find_textarea(page);
     PS_CHECK(field && strcmp(lv_textarea_get_text(field), "wlan-restored") == 0);
+
+    network_address_case invalid[] = {
+        {"network.net_ip", "192.0.2.2/33", 0},
+        {"network.net_gw", "192.0.2.1/24", 0},
+        {"network.net_dns1", "300.0.2.53", 0},
+        {"network.net_dns2", "2001:db8::zz", 0},
+    };
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        ps_ui_set_cfg_io(network_address_get, network_address_set, &invalid[i]);
+        ps_ui_cfg_reloaded();
+        lv_obj_clean(page);
+        ps_system_network_build_config(page, &wifi);
+        test_ui_click_label_button(page, "Apply network settings");
+        PS_CHECK(invalid[i].writes == 0);
+        lv_obj_clean(layer);
+    }
     lv_obj_delete(page);
     lv_obj_clean(layer);
     ps_ui_set_cfg_io(NULL, NULL, NULL);

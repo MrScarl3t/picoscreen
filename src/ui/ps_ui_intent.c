@@ -1,8 +1,8 @@
 /*
  * Purpose: Implements intent confirmation, toast feedback, and sink dispatch.
- * Ownership: Holds a static pending intent, toast handle, and sink pointers.
+ * Ownership: Each confirmation owns its intent copy. The toast and sink are static.
  * Threading: Single UI thread; never blocks or performs I/O itself.
- * Lifetime: No allocation; dialogs/toasts copy strings and self-delete.
+ * Lifetime: Confirmation intent copies are freed when their dialogs close.
  * Related: ui/ps_ui_intent.h, ui/ps_shell.c, libs/m3e/m3e_modal.h.
  */
 #include "ui/ps_ui_intent.h"

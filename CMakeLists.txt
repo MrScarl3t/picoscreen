@@ -563,10 +563,12 @@ if(PS_BUILD_TESTS)
   target_sources(test_platform PRIVATE tests/test_platform_fb_evdev.c tests/test_platform_evdev_events.c
     tests/test_platform_power.c tests/test_platform_async_display.c tests/test_platform_input.c
     tests/test_platform_app_seed.c tests/test_platform_model_usb.c tests/test_platform_usb_files.c
-    tests/test_platform_file_fetch.c tests/test_platform_bench.c)
+    tests/test_platform_file_fetch.c tests/test_platform_bench.c tests/test_platform_followups.c)
   target_compile_definitions(test_platform PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_platform PRIVATE ps_app Threads::Threads m)
+  target_link_options(test_platform PRIVATE
+    "LINKER:--wrap=ioctl,--wrap=readlink,--wrap=write,--wrap=fsync,--wrap=poll,--wrap=ps_app_self_update_deadline")
   add_test(NAME platform COMMAND test_platform)
 
   add_executable(test_app_config tests/test_app_config.c tests/ps_test_util.c)

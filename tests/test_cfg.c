@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "config/ps_cfg.h"
@@ -181,6 +182,11 @@ static void test_save(void) {
     PS_CHECK(ps_setting_set_int(&settings, PS_SET_AUTO_SLEEP, 300) == PS_OK);
     PS_CHECK(ps_module_set(&settings, PS_MODULE_JOB_QUEUE, false) == PS_OK);
     PS_CHECK(ps_cfg_save(path, &settings) == PS_OK);
+    struct stat info;
+    PS_CHECK(stat(path, &info) == 0 && (info.st_mode & 0777) == 0644);
+    PS_CHECK(chmod(path, 0600) == 0);
+    PS_CHECK(ps_cfg_save(path, &settings) == PS_OK);
+    PS_CHECK(stat(path, &info) == 0 && (info.st_mode & 0777) == 0600);
     PS_CHECK(access(temporary, F_OK) != 0);
     file = fopen(path, "rb");
     PS_CHECK(file != NULL);

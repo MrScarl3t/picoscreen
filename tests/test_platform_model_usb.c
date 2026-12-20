@@ -212,6 +212,9 @@ void test_usb_mount_parse(void) {
     PS_CHECK(strcmp(mount, "/media/usb") == 0);
     PS_CHECK(!ps_usb_mount_parse(ONLY_EXT4, strlen(ONLY_EXT4), mount, sizeof(mount)));
     PS_CHECK(!ps_usb_mount_parse(PARENT_PATH, strlen(PARENT_PATH), mount, sizeof(mount)));
+    static const char DOTTED[] = "/dev/sda1 /media/foo..bar vfat rw 0 0\n";
+    PS_CHECK(ps_usb_mount_parse(DOTTED, sizeof(DOTTED) - 1, mount, sizeof(mount)));
+    PS_CHECK(strcmp(mount, "/media/foo..bar") == 0);
     PS_CHECK(ps_usb_mount_parse(ESCAPED, strlen(ESCAPED), mount, sizeof(mount)));
     PS_CHECK(strcmp(mount, "/media/My USB") == 0);
     {

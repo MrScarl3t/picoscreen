@@ -90,7 +90,7 @@ static void axis_row(lv_obj_t *body, int axis) {
     ps_ui_pad(row, 0, 0, m3e_space(1));
     char name[2] = {AXES[axis], '\0'};
     lv_obj_t *label = ps_ui_label(row, name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(label, 16);
+    lv_obj_set_width(label, m3e_scale_px(16));
     ps_modal_action_button(row, "-", motion_jog, (uintptr_t)((axis << 8) | 1), M3E_BUTTON_TONAL);
     ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), M3E_BUTTON_TONAL);
     ps_modal_action_button(row, LV_SYMBOL_HOME, motion_home, (uintptr_t)(PS_HOME_X + axis),

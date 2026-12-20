@@ -2,7 +2,7 @@
  * Purpose: Renders Spools slot cards with full filament ring, active badge, and tap routing.
  * Ownership: Creates card widgets under parent; module keeps no state.
  * Thread/reentrancy: Single UI thread only; click callbacks open modals on the UI layer.
- * Allocation/lifetime: Widgets are LVGL-owned; slot pointer is borrowed for callback data.
+ * Allocation/lifetime: Cards own copied spool targets until widget deletion.
  * Related: ps_spools_cards.h, ps_spools_item.h, ps_spools_editor.h, ui/ps_ui_util.h
  */
 #include "ui/screens/ps_spools_cards.h"

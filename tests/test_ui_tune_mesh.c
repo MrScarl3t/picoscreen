@@ -28,6 +28,7 @@
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_console_mesh.h"
 #include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_modal_camera.h"
@@ -154,6 +155,35 @@ void check_m17_tune(int32_t w, int32_t h) {
     lv_obj_clean(lv_layer_top());
 }
 
+static unsigned mesh_timer_count(void) {
+    unsigned count = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer))
+        count++;
+    return count;
+}
+
+static void check_mesh_refresh_cancel(void) {
+    lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    lv_obj_t *first = ps_console_mesh_pane(parent, ps_ui_ctx_get());
+    ps_ui_model *model = (ps_ui_model *)ps_ui_model_get();
+    int32_t sequence = lv_subject_get_int(ps_subj_mesh_seq);
+    unsigned timers = mesh_timer_count();
+    bool valid = model->snap.mesh_valid;
+    PS_CHECK(valid);
+    model->snap.mesh_valid = false;
+    lv_subject_set_int(ps_subj_mesh_seq, ++sequence);
+    PS_CHECK(mesh_timer_count() == timers + 1);
+    lv_obj_t *second = ps_console_mesh_pane(parent, ps_ui_ctx_get());
+    PS_CHECK(mesh_timer_count() == timers);
+    lv_obj_delete(first);
+    model->snap.mesh_valid = valid;
+    lv_subject_set_int(ps_subj_mesh_seq, ++sequence);
+    PS_CHECK(mesh_timer_count() == timers + 1);
+    lv_obj_delete(second);
+    PS_CHECK(mesh_timer_count() == timers);
+    lv_obj_delete(parent);
+}
+
 void check_m17_mesh(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_ui_model empty;
@@ -200,11 +230,19 @@ void check_m17_mesh(int32_t w, int32_t h) {
     PS_CHECK(capture.calls == 3);
     PS_CHECK(capture.kind == PS_INTENT_BED_MESH_CALIBRATE);
 
-    ps_ui_model profile = model;
-    snprintf(profile.snap.mesh_profile, sizeof(profile.snap.mesh_profile), "profile%cname", 127);
-    ps_ui_set_model(&profile);
+    ps_ui_model *live = (ps_ui_model *)ps_ui_model_get();
+    static const char invalid[] = {'"', '\r', '\n', 127};
+    for (size_t i = 0; i < sizeof(invalid); i++) {
+        snprintf(live->snap.mesh_profile, sizeof(live->snap.mesh_profile), "profile%cname",
+                 invalid[i]);
+        test_ui_click_label_button(ps_shell_content(), "Load");
+        PS_CHECK(capture.calls == 3);
+        lv_obj_clean(lv_layer_top());
+    }
+    memset(live->snap.mesh_profile, 'x', sizeof(live->snap.mesh_profile));
     test_ui_click_label_button(ps_shell_content(), "Load");
     PS_CHECK(capture.calls == 3);
+    memcpy(live->snap.mesh_profile, model.snap.mesh_profile, sizeof(live->snap.mesh_profile));
 
     empty = model;
     empty.snap.mesh_valid = false;
@@ -234,5 +272,7 @@ void check_m17_mesh(int32_t w, int32_t h) {
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
     ps_console_show_tab(0);
+    ps_ui_refresh_screen();
+    check_mesh_refresh_cancel();
     lv_obj_clean(lv_layer_top());
 }

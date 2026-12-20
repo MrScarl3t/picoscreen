@@ -1,3 +1,7 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include "config/ps_printers_int.h"
 
 #include "core/ps_atomic_dir.h"
@@ -140,7 +144,7 @@ ps_err_t ps_printers_save(void) {
         }
         offset += (size_t)chunk;
     }
-    if (fsync(fd) != 0) {
+    if (!ps_atomic_sync_file(fd, store->path, 0644)) {
         (void)close(fd);
         (void)unlink(temporary);
         return PS_ERR_IO;

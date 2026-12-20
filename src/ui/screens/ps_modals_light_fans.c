@@ -2,7 +2,7 @@
  * Purpose: Light brightness and fan control modals for the Home grid.
  * Ownership: Creates one modal subtree; fan state is heap-owned by the dialog.
  * Threading: Single UI thread; callbacks submit intents through ps_ui_intent_submit.
- * Lifetime: s_light is file-static (single modal); fan_state freed on dialog delete.
+ * Lifetime: Light and fan states are freed when their respective dialogs are deleted.
  * Related: ui/screens/ps_modals_actions.c, ui/screens/ps_modals.h
  */
 #include "ui/screens/ps_modals.h"

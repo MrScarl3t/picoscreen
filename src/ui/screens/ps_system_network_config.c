@@ -140,7 +140,10 @@ static void field_clicked(lv_event_t *e) {
     lv_obj_t *body = m3e_modal_body(dialog);
     s_kb_input = new_textarea(body, s_field_data[index], s_field_placeholders[index]);
     lv_textarea_set_max_length(s_kb_input, sizeof(s_field_data[index]) - 1);
-    ps_text_keyboard(body, s_kb_input);
+    if (ps_text_keyboard(body, s_kb_input) == NULL) {
+        m3e_modal_close(dialog);
+        return;
+    }
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *done = ps_modal_footer_button(dialog, "Done", M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, modal_close_cb, LV_EVENT_CLICKED, dialog);

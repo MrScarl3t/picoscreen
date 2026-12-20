@@ -201,6 +201,7 @@ void test_extended_intents(void) {
     intent = ps_intent_host_reboot();
     intent.confirmed = true;
     PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_gcode("STATUS")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_gcode("M105")) == PS_OK);
 
     setup();

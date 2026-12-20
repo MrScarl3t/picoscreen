@@ -145,6 +145,11 @@ lv_obj_t *ps_console_keyboard(lv_obj_t *parent, lv_obj_t *textarea, const ps_ui_
     s_textarea = textarea;
     lv_obj_add_event_cb(textarea, textarea_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *pad = ps_ui_col(parent);
+    if (!pad) {
+        lv_obj_remove_event_cb_with_user_data(textarea, textarea_deleted, NULL);
+        s_textarea = NULL;
+        return NULL;
+    }
     s_pad = pad;
     lv_obj_add_event_cb(pad, keyboard_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_set_width(pad, LV_PCT(100));

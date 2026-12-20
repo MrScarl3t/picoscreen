@@ -45,7 +45,9 @@ static void hide_banner(bool clear_seen) {
 static void banner_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
+    stop_timer();
     s_root = NULL;
+    s_visible = false;
 }
 
 static void banner_clicked(lv_event_t *e) {
@@ -80,6 +82,10 @@ static void create_banner(void) {
     s_root = box;
     if (!s_timer)
         s_timer = ps_ui_timer_create(banner_timeout, USB_BANNER_MS, NULL);
+}
+
+void ps_usb_banner_detach(void) {
+    s_root = NULL;
 }
 
 void ps_usb_banner_attach(void) {

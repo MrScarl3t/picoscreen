@@ -413,6 +413,7 @@ static void rebuild(void) {
         s_pending_scroll = capture_active_scroll();
         s_pending_scroll_valid = true;
     }
+    ps_usb_banner_detach();
     lv_obj_clean(s_parent);
     s_ctx.bp = resolve_breakpoint();
     ps_shell_build(s_parent, &s_model, s_ctx.bp, ps_ui_show_screen);

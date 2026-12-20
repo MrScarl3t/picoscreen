@@ -21,9 +21,8 @@
 #include <string.h>
 static const char *const k_materials[] = {"PLA", "PETG", "ABS", "ASA", "TPU"};
 static const ps_ui_model *s_model;
-static lv_obj_t *s_summary;
+static lv_obj_t *s_summary, *s_group_btn;
 static lv_obj_t *s_material_btns[5];
-static lv_obj_t *s_group_btn;
 static char s_material[PS_SPOOL_MATERIAL_MAX];
 static uint32_t s_rgb;
 static uint8_t s_group;
@@ -33,6 +32,7 @@ static lv_obj_t *s_dialog;
 static void editor_deleted(lv_event_t *e) {
     (void)e;
     s_dialog = NULL;
+    s_model = NULL;
     s_summary = NULL;
     memset(s_material_btns, 0, sizeof(s_material_btns));
     s_group_btn = NULL;
