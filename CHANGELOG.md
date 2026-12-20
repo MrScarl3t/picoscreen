@@ -2,23 +2,47 @@
 
 All notable changes to PicoScreen are documented in this file.
 
-## Unreleased
+## v0.0.21
 
-- Added full physical `dp` scaling: 532×300 3.5" panels render at 100% and
-  800×480 rotated 4.3" panels at 124%, scaling typography, spacing, icons,
-  touch targets, and the file grid together.
-- Added smart file browser layouts including the Auto-Fit 3×2 grid, search and
-  sort, transparent 3D previews, and file-type badges.
-- Added persistent device profiles (`device.cfg`) and cached printer
-  capabilities for instant capability-gated UI before live Moonraker refresh.
-- Added OEM policy controls (`policy.cfg`), installer flags
-  `--oem-disable-dev`, `--oem-hide-cfg`, and `--oem-policy`, and compile-time
-  `PS_OEM_LOCK_DEV`.
-- Reduced memory use by moving thumbnail buffers out of the LVGL heap into
-  bounded libc allocations; verified 1040 kB VmRSS on armv7 and 2256 kB VmRSS
-  on mipsel with 0 runtime dependencies.
-- Added compliance, safety, privacy, and security documentation plus SBOM and
-  reproducible release metadata for static `musl` bundles.
+- **Display and files.** Added physical UI scaling for 532×300 and 800×480
+  panels, an Auto-Fit file grid with search and sorting, transparent 3D previews,
+  and file-type badges. Persistent device profiles and cached capabilities let
+  the UI show supported controls before Moonraker refreshes.
+- **Memory.** Against `1832ef1`, the host Balanced Release ELF uses 22.6% less
+  static RAM in `.bss` (1,552,648 → 1,201,248 B, down 351,400 B).
+  `.text` shrank 13.3% (758,069 → 656,982 B, down 101,087 B) and `.rodata`
+  shrank from 441,210 to 439,066 B.
+- **Thumbnail heap.** In `test_ui`, LVGL heap at 532×300 dropped 7.0% in use
+  (91,040 → 84,648 B) and 3.8% at peak (151,936 → 146,160 B). At 800×480,
+  it dropped 7.0% in use (91,128 → 84,760 B) and 4.0% at peak
+  (139,496 → 133,952 B). On-device RSS and CPU measurements predate Wave 4.
+  The last verified RSS was 1,040 kB on ARMv7 (.145) and 2,256 kB on MIPSLE
+  (.141).
+- **Smaller ARMv7 binaries.** Compared with `fde3539`, stripped static
+  `eco` is 3.2% smaller (1,322,304 → 1,280,400 B, down 41,904 B) and
+  `balanced` is 3.3% smaller (1,407,504 → 1,361,360 B, down 46,144 B).
+- **Security and reliability.** Hardened E-STOP and command lifetimes against
+  use-after-free, strengthened self-update SHA-256 verification and atomic
+  staging against TOCTOU races, and tightened OEM policy enforcement. Malformed
+  spool JSON returns `PS_ERR_PROTOCOL`. Source archives can set
+  `PS_BUILD_COMMIT`, Nightly settings persist, and file writes share the
+  atomic implementation in `core/ps_file_atomic.[ch]`.
+- **Release packages.** Added reproducible static musl bundles with SBOMs
+  and updated compliance, safety, privacy, and security documentation.
+- **Code cleanup.** The Wave 4 snapshot contains 34 commits since `v0.0.1`
+  (515 files, +38,901 / −21,610 lines). Mutual C-file call cycles fell from
+  22 to 0 in production and 31 to 0 in tests. All 275 production C files and
+  all `tests/*.c` files are at most 300 lines, 171/171 headers have contracts,
+  the banned-function scan found 0 hits, and all 406 UI assertions were
+  preserved. Removed dead code.
+- **Offline verification.** Balanced Release, Debug ASan/UBSan, and OEM-locked
+  Balanced Release each passed 41/41 tests. Eco Release with `release_pkg`
+  passed 42/42 and produced byte-identical archives. UI references reported
+  `RESULT: 0 failed`.
+
+Stable releases use SemVer `MAJOR.MINOR.PATCH` with values from 0 to 999999
+per segment. Patches cover small fixes and tweaks, minors add features, and
+majors mark breaking changes. Nightly is the daily build channel.
 
 ## v0.0.1
 

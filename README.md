@@ -176,10 +176,24 @@ LTO, stripping, and zero `DT_NEEDED` entries.
 | `balanced` | Default full local experience | expressive | No | 2144 KiB | Strictly below ~15 MiB other touchscreen UIs |
 | `pro` | Balanced plus remote/TLS and advanced modules | expressive | Optional mbedTLS | 2236 KiB | Balanced modules plus optional TLS/advanced features |
 | `full` | All modules, developer tools, 2 MiB thumbnail cache | expressive | Optional mbedTLS | 2248 KiB | Largest BSS for thumbnail/spool/history caches |
+| `full-custom` | Full package with OEM policy and device templates | expressive | Optional mbedTLS | — | Same build as `full` |
 
 Host RSS is the median of three 5-second `picoscreen --headless-bench 5 --size
 800x480` runs with the deterministic offline mock model (see
-[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for method and cross-build sizes).
+[`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for the measurement method).
+
+Exact v0.0.21 `.tar.gz` sizes in bytes, measured offline with Zig 0.17.1
+from Wave 4 commit `7675865`. The `full-custom` archive uses the `full`
+build and adds OEM policy and device configuration templates.
+
+| Tier | armv7 | aarch64 | mipsel | x86_64 |
+| --- | ---: | ---: | ---: | ---: |
+| `ultra-eco` | 1,278,259 | 1,294,543 | 1,428,760 | 1,277,263 |
+| `eco` | 1,297,780 | 1,314,052 | 1,451,483 | 1,297,105 |
+| `balanced` | 1,377,999 | 1,405,530 | 1,547,490 | 1,381,912 |
+| `pro` | 1,379,278 | 1,407,511 | 1,549,402 | 1,383,161 |
+| `full` | 1,379,249 | 1,407,536 | 1,549,424 | 1,383,113 |
+| `full-custom` | 1,379,610 | 1,407,621 | 1,549,484 | 1,383,300 |
 
 ## Building Locally and Contributing
 
