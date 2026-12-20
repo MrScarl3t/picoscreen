@@ -37,6 +37,7 @@ static uint32_t hash_float(uint32_t hash, float value) {
 static uint32_t source_signature(const ps_spools *spools, uint8_t toolheads, bool inventory) {
     uint32_t hash = 2166136261u;
     hash = hash_u32(hash, toolheads);
+    hash = hash_u32(hash, inventory ? 1u : 0u);
     hash = hash_u32(hash, inventory ? (uint32_t)s_sort_mode : 0u);
     if (!spools)
         return hash_u32(hash, 0);

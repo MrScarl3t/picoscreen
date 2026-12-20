@@ -938,7 +938,7 @@ void ps_ui_set_seed(uint32_t seed) {
 }
 
 int32_t ps_ui_screen_count(void) {
-    return ps_shell_screen_count();
+    return PS_SCREEN_ID_COUNT;
 }
 
 const ps_ui_model *ps_ui_model_get(void) {

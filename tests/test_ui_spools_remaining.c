@@ -53,6 +53,19 @@
 #include "ui/screens/ps_wizard_int.h"
 
 #if PS_TIER_ID >= 3
+static void check_empty_inventory_after_loaded_lanes(void) {
+    ps_spools spools = {.lane_count = 1, .lanes = {{.present = true, .material = "PLA"}}};
+
+    ps_spools_host_reset();
+    ps_spools_host_sync(&spools, 1, false);
+    PS_CHECK(ps_spools_host_count() == 1);
+    ps_spools_host_sync(&spools, 1, true);
+    PS_CHECK(ps_spools_host_count() == 0);
+    ps_spools_host_sync(&spools, 1, false);
+    PS_CHECK(ps_spools_host_count() == 1);
+    ps_spools_host_reset();
+}
+
 void check_m21_spools_remaining(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_spool_host_slot slot;
@@ -69,6 +82,7 @@ void check_m21_spools_remaining(int32_t w, int32_t h) {
     lv_obj_t *m_button;
     lv_obj_t *input;
 
+    check_empty_inventory_after_loaded_lanes();
     g_per_m = ps_spools_remaining_grams_per_m("PLA");
     PS_CHECK(float_near(g_per_m, 100.0f * 0.0240528f * 1.24f, 0.001f));
     PS_CHECK(float_near(g_per_m, 2.9825f, 0.01f));

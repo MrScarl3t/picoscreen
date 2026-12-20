@@ -297,7 +297,6 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_intent.c
   src/ui/ps_shell.c
   src/ui/ps_shell_estop.c
-  src/ui/ps_shell_count.c
   src/ui/ps_subjects.c
   src/ui/ps_subjects_detail.c
   src/ui/ps_ui_util.c

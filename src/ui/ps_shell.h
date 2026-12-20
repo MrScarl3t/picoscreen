@@ -31,6 +31,5 @@ void ps_shell_usb_slot_close(void);
 void ps_shell_set_selected(int32_t index);
 void ps_shell_banner(const char *text, bool error);
 void ps_shell_status_banner(const char *text);
-int32_t ps_shell_screen_count(void);
 
 #endif /* PS_SHELL_H */
