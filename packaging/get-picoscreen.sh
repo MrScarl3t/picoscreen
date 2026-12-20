@@ -318,7 +318,10 @@ def run(args, machine):
     if args.guard_update:
         require(re.fullmatch(r"[0-9]{1,16}", args.guard_update[2]), "invalid confirmation clock")
         confirmed_ms = int(args.guard_update[2])
-    with tempfile.TemporaryDirectory(prefix="picoscreen-install.") as temporary:
+    # Printer /tmp can be a nearly full RAM filesystem. Stage guarded
+    # updates on the same persistent volume as the installed binary.
+    staging_dir = prefix / "bin" if args.guard_update else None
+    with tempfile.TemporaryDirectory(prefix="picoscreen-install.", dir=staging_dir) as temporary:
         stage = Path(temporary)
         manifest = stage / "manifest.json"
         sums = stage / "SHA256SUMS"

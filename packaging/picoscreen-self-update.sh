@@ -40,6 +40,8 @@ import time
 os.umask(0o077)
 CONFIRM_TTL_MS = 60_000
 QUERY_MAX_BYTES = 8192
+QUERY_SOCKET_SECONDS = 5
+QUERY_DEADLINE_SECONDS = 6
 SAFE_STATES = ("standby", "ready", "complete", "cancelled", "canceled")
 INIT = Path("/etc/init.d/picoscreen")
 PIDFILE = Path("/var/run/picoscreen.pid")
@@ -122,9 +124,9 @@ def query_deadline(_signum, _frame):
 
 
 def check_print_state(port):
-    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=QUERY_SOCKET_SECONDS)
     signal.signal(signal.SIGALRM, query_deadline)
-    signal.alarm(3)
+    signal.alarm(QUERY_DEADLINE_SECONDS)
     try:
         connection.request("GET", "/printer/objects/query?webhooks=state&print_stats=state",
                            headers={"Cache-Control": "no-cache"})
@@ -133,6 +135,8 @@ def check_print_state(port):
         data = response.read(QUERY_MAX_BYTES + 1)
         require(len(data) <= QUERY_MAX_BYTES and response.length in (None, 0),
                 "oversized or incomplete Moonraker response")
+    except TimeoutError as exc:
+        raise TimeoutError("Moonraker state query timed out") from exc
     finally:
         connection.close()
         signal.alarm(0)

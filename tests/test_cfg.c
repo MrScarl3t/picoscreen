@@ -127,6 +127,9 @@ static void test_roundtrip(void) {
     PS_CHECK(ps_setting_set_int(&first, PS_SET_AMBIENT_MODE, 0) == PS_OK);
     PS_CHECK(ps_setting_set_int(&first, PS_SET_NETWORK_TIMEOUT, 12) == PS_OK);
     PS_CHECK(ps_setting_set_int(&first, PS_SET_LOG_LEVEL, 3) == PS_OK);
+    PS_CHECK(ps_setting_set_int(&first, PS_SET_UPDATE_CHANNEL, 2) == PS_OK);
+    PS_CHECK(ps_setting_set_string(&first, PS_SET_UPDATE_MANIFEST_URL,
+                                   "https://example.invalid/nightly.json") == PS_OK);
     PS_CHECK(ps_module_set(&first, PS_MODULE_CAMERA, true) == PS_OK);
     PS_CHECK(ps_cfg_write(&first, output, sizeof(output), &first_length) == PS_OK);
     PS_CHECK(strstr(output, "font: 3") != NULL);

@@ -47,17 +47,18 @@ def state(print_state, firmware_state="ready"):
                                              "webhooks": {"state": firmware_state}}}}).encode()
 
 
-def fixture_downloads(release, binary=b"next binary", installer=b"exit 97\n"):
+def fixture_downloads(release, binary=b"next binary", installer=b"exit 97\n",
+                      channel="stable", isa="armv7", tier="balanced"):
     base = "https://example.invalid/"
     commit = "a" * 40
-    stem = "picoscreen-0.0.2-armv7-balanced"
+    stem = f"picoscreen-0.0.2-{isa}-{tier}"
     archive = release / (stem + ".tar.gz")
     files = {"picoscreen": binary,
              "config/picoscreen.cfg.example": b"[connection]\nmoonraker_url: http://127.0.0.1:7125\n",
              "config/layout.toml": b"next layout", "install.sh": installer}
     for script in ("get-picoscreen.sh", "picoscreen-self-update.sh"):
         files[script] = (Path(sys.argv[1]).resolve().parent / script).read_bytes()
-    identity = ["version=0.0.2", "commit=" + commit, "isa=armv7", "tier=balanced"]
+    identity = ["version=0.0.2", "commit=" + commit, f"isa={isa}", f"tier={tier}"]
     for key, path in (("binary_sha256", "picoscreen"),
                       ("config_sha256", "config/picoscreen.cfg.example"),
                       ("layout_sha256", "config/layout.toml")):
@@ -70,26 +71,37 @@ def fixture_downloads(release, binary=b"next binary", installer=b"exit 97\n"):
             tar.addfile(member, io.BytesIO(body))
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     artifact = {"tar_url": base + archive.name, "sha256": digest,
-                "size_bytes": archive.stat().st_size, "zip_url": base + "picoscreen-armv7-balanced.zip",
+                "size_bytes": archive.stat().st_size, "zip_url": base + f"picoscreen-{isa}-{tier}.zip",
                 "zip_sha256": "c" * 64, "zip_size_bytes": 100}
-    manifest = {"channel": "stable", "version": "0.0.2", "tag": "v0.0.2", "commit": commit,
+    manifest = {"channel": channel, "version": "0.0.2",
+                "tag": "nightly" if channel == "nightly" else "v0.0.2", "commit": commit,
                 "published_utc": "2026-01-01T00:00:00Z", "release_notes_url": base + "notes",
                 "installer_url": base + "get-picoscreen.sh", "sha256sums_url": base + "SHA256SUMS",
-                "artifacts": {"armv7": {"balanced": artifact}}}
-    (release / "stable.json").write_text(json.dumps(manifest))
+                "artifacts": {isa: {tier: artifact}}}
+    (release / (channel + ".json")).write_text(json.dumps(manifest))
     (release / "SHA256SUMS").write_text(digest + "  " + archive.name + "\n")
     curl = release / "curl"
     curl.write_text("""#!/bin/sh
+if [ -n "${PS_TEST_STAGE_ROOT:-}" ]; then
+    for stage in "$PS_TEST_STAGE_ROOT"/picoscreen-install.*; do
+        [ -d "$stage" ] || exit 98
+    done
+fi
 while [ "$#" -gt 1 ]; do shift; done
 cat "$PS_TEST_RELEASE/${1##*/}"
 """)
     curl.chmod(0o755)
-    return base + "stable.json", digest, archive
+    return base + channel + ".json", digest, archive
 
 
 def guarded_transaction(server, fail_health=False, print_race=False, policy_race=None,
                         fail_publish=False, fail_service=False, optional_policy=False,
-                        legacy_rollback=False):
+                        legacy_rollback=False, nightly_isa=None):
+    channel = "nightly" if nightly_isa else "stable"
+    isa = nightly_isa or "armv7"
+    tier = "full" if nightly_isa else "balanced"
+    old_version = "0.0.2" if nightly_isa else "0.0.1"
+    old_commit = "b" * 40 if nightly_isa else "a" * 40
     root = Path(sys.argv[1]).resolve().parent
     with tempfile.TemporaryDirectory() as work:
         tree = Path(work)
@@ -112,8 +124,8 @@ def guarded_transaction(server, fail_health=False, print_race=False, policy_race
         subprocess.run(["cc", str(fixture), "-o", str(next_binary)], check=True)
         old_bytes = binary.read_bytes()
         old_sha = hashlib.sha256(old_bytes).hexdigest()
-        info.write_text("version=0.0.1\ncommit=" + "a" * 40 + "\nisa=armv7\ntier=balanced\n"
-                        "binary_sha256=" + old_sha + "\n")
+        info.write_text(f"version={old_version}\ncommit={old_commit}\nisa={isa}\ntier={tier}\n"
+                        f"binary_sha256={old_sha}\n")
         helper = binary.with_name("picoscreen-self-update.sh")
         helper.write_text(Path(sys.argv[1]).read_text()
                           .replace('Path("/etc/init.d/picoscreen")', f"Path({str(init)!r})")
@@ -160,9 +172,9 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                                     "--fb", "/dev/fb0"])
         pidfile.write_text(str(current.pid))
         url, digest, _ = fixture_downloads(release, next_binary.read_bytes(),
-                                           (root / "install.sh").read_bytes())
+                                           (root / "install.sh").read_bytes(), channel, isa, tier)
         env = dict(os.environ, PATH=str(release) + ":" + os.environ["PATH"],
-                   PS_TEST_RELEASE=str(release))
+                   PS_TEST_RELEASE=str(release), PS_TEST_STAGE_ROOT=str(binary.parent))
         confirmed = str(time.monotonic_ns() // 1_000_000)
         try:
             mode = "--apply" if fail_health or print_race or fail_service else "--launch"
@@ -179,7 +191,7 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
             if optional_policy:
                 policy.unlink()
             command = ["sh", str(helper), mode, str(prefix), selector, str(server.server_port),
-                       confirmed, "stable", "armv7", "balanced", "0.0.2", "a" * 40, digest, url,
+                       confirmed, channel, isa, tier, "0.0.2", "a" * 40, digest, url,
                        "known"]
             log_path = binary.with_name("picoscreen-self-update.log")
             job_lock = binary.with_name(".picoscreen-self-update.lock")
@@ -202,6 +214,7 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
             assert config.read_bytes() == b"keep this configuration\n", upgraded
             assert layout.read_bytes() == b"keep this layout\n", upgraded
             assert not (binary.parent / ".picoscreen-install.lock").exists(), upgraded
+            assert not list(binary.parent.glob("picoscreen-install.*")), upgraded
             if fail_service:
                 assert upgraded.returncode != 0
                 assert "previous build restored on disk; PicoScreen service recovery requires attention" in log
@@ -239,6 +252,8 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                 assert binary.read_bytes() == next_binary.read_bytes()
                 assert binary.with_name("picoscreen.bak").read_bytes() == old_bytes
                 assert "version=0.0.2\n" in info.read_text()
+                assert "commit=" + "a" * 40 + "\n" in info.read_text()
+                assert f"isa={isa}\ntier={tier}\n" in info.read_text()
         finally:
             server.print_at = None
             server.deny_policy_at = None
@@ -274,7 +289,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
         if manifest is not None:
             args[2] = "--verify"
             args.append(manifest)
-        result = subprocess.run(args, capture_output=True, text=True, timeout=5, env=extra_env)
+        result = subprocess.run(args, capture_output=True, text=True, timeout=8, env=extra_env)
         assert result.returncode == 1 and message in result.stderr, result
         assert server.calls - before == fetches, result
         assert binary.read_bytes() == b"existing binary"
@@ -292,8 +307,8 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
     check("oversized or incomplete Moonraker response")
     server.code = 302
     check("Moonraker state unavailable")
-    server.code, server.reply, server.delay = 200, state("standby"), 4
-    check("timed out")
+    server.code, server.reply, server.delay = 200, state("standby"), 7
+    check("Moonraker state query timed out")
     server.delay = 0
     check("confirmation expired", fetches=0, confirmed=time.monotonic_ns() // 1_000_000 + 1000)
     check("invalid confirmed release identity", fetches=0, digest="g" * 64)
@@ -345,7 +360,16 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, tempfile.Temporar
             installed = seeded / "bin" / script
             assert os.access(installed, os.X_OK)
             assert installed.read_bytes() == (root / script).read_bytes()
+        fixture_downloads(Path(download_dir), channel="nightly", tier="full")
+        missing = subprocess.run(
+            ["sh", str(root / "get-picoscreen.sh"), "--prefix", str(seeded),
+             "--yes", "--channel", "nightly", "--isa", "mipsel", "--tier", "full"],
+            env=env, capture_output=True, text=True, timeout=5)
+        assert missing.returncode != 0 and "no artifact for mipsel full" in missing.stderr, missing
+        assert (seeded / "bin/picoscreen").read_bytes() == b"next binary"
     guarded_transaction(server)
+    guarded_transaction(server, nightly_isa="armv7")
+    guarded_transaction(server, nightly_isa="mipsel")
     guarded_transaction(server, fail_health=True)
     guarded_transaction(server, fail_health=True, legacy_rollback=True)
     guarded_transaction(server, print_race=True)

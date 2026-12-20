@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
+    inputs:
+      tier:
+        type: string
+        default: balanced
 
 permissions:
   contents: read
@@ -29,14 +34,16 @@ jobs:
             xargs -0 -r clang-format --dry-run --Werror
       - name: Configure
         shell: bash
+        env:
+          PS_TEST_TIER: ${{ inputs.tier || 'balanced' }}
         run: |
           if [[ '${{ matrix.build }}' == sanitizer ]]; then
-            cmake -S . -B build -G Ninja -DPS_TIER=balanced -DPS_BUILD_TESTS=ON \
+            cmake -S . -B build -G Ninja -DPS_TIER="$PS_TEST_TIER" -DPS_BUILD_TESTS=ON \
               -DCMAKE_BUILD_TYPE=Debug \
               -DCMAKE_C_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer' \
               -DCMAKE_EXE_LINKER_FLAGS='-fsanitize=address,undefined'
           else
-            cmake -S . -B build -G Ninja -DPS_TIER=balanced -DPS_BUILD_TESTS=ON \
+            cmake -S . -B build -G Ninja -DPS_TIER="$PS_TEST_TIER" -DPS_BUILD_TESTS=ON \
               -DCMAKE_BUILD_TYPE=Release
           fi
       - name: Build all targets
