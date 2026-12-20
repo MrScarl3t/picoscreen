@@ -200,6 +200,12 @@ void check_m17_mesh(int32_t w, int32_t h) {
     PS_CHECK(capture.calls == 3);
     PS_CHECK(capture.kind == PS_INTENT_BED_MESH_CALIBRATE);
 
+    ps_ui_model profile = model;
+    snprintf(profile.snap.mesh_profile, sizeof(profile.snap.mesh_profile), "profile%cname", 127);
+    ps_ui_set_model(&profile);
+    test_ui_click_label_button(ps_shell_content(), "Load");
+    PS_CHECK(capture.calls == 3);
+
     empty = model;
     empty.snap.mesh_valid = false;
     empty.snap.mesh_rows = 0;

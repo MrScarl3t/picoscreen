@@ -18,22 +18,23 @@
 #include "ui/screens/ps_spools_editor.h"
 #include "ui/screens/ps_spools_item.h"
 
+typedef struct {
+    uint32_t spool_id;
+    uint8_t slot_index;
+} spool_card_target;
+
 static void open_editor(lv_event_t *e) {
-    const ps_spool_host_slot *slot = lv_event_get_user_data(e);
-    if (!slot)
-        return;
-    ps_spool_editor_open_slot(ps_ui_layer(), ps_ui_ctx_get(), slot->index);
+    uint8_t slot_index = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    ps_spool_editor_open_slot(ps_ui_layer(), ps_ui_ctx_get(), slot_index);
 }
 
 static void open_item(lv_event_t *e) {
-    const ps_spool_host_slot *slot = lv_event_get_user_data(e);
-    if (!slot)
-        return;
-    if (slot->source_spool_id == 0) {
-        open_editor(e);
-        return;
-    }
-    ps_spools_item_open(ps_ui_layer(), ps_ui_ctx_get(), slot->source_spool_id, slot->index);
+    const spool_card_target *target = lv_event_get_user_data(e);
+    ps_spools_item_open(ps_ui_layer(), ps_ui_ctx_get(), target->spool_id, target->slot_index);
+}
+
+static void free_card_target(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
 }
 
 static const ps_spool *slot_source_spool(const ps_spool_host_slot *slot) {
@@ -88,11 +89,22 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_height(card.card, fill ? LV_PCT(100) : (list ? 104 : 120));
     ps_ui_card_fill(&card);
     ps_ui_pad(card.card, 1, 0, 0);
-    lv_event_cb_t tap = inventory ? open_item : open_editor;
-    lv_obj_add_event_cb(card.card, tap, LV_EVENT_CLICKED, (void *)slot);
-
+    lv_event_cb_t tap = open_editor;
+    void *target = (void *)(uintptr_t)slot->index;
+    if (inventory && slot->source_spool_id != 0) {
+        spool_card_target *item = lv_malloc(sizeof(*item));
+        if (item) {
+            *item = (spool_card_target){slot->source_spool_id, slot->index};
+            lv_obj_add_event_cb(card.card, free_card_target, LV_EVENT_DELETE, item);
+        }
+        tap = item ? open_item : NULL;
+        target = item;
+    }
     lv_obj_set_flex_flow(card.header, LV_FLEX_FLOW_ROW);
-    lv_obj_add_event_cb(card.header, tap, LV_EVENT_CLICKED, (void *)slot);
+    if (tap) {
+        lv_obj_add_event_cb(card.card, tap, LV_EVENT_CLICKED, target);
+        lv_obj_add_event_cb(card.header, tap, LV_EVENT_CLICKED, target);
+    }
     lv_obj_set_clickable(card.header, true);
     lv_obj_set_flex_align(card.header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

@@ -1,3 +1,4 @@
+#include "core/ps_png_decode_internal.h"
 #include "core/ps_thumb_cache.h"
 #include "ps_test_util.h"
 #include "test_thumb_cache_internal.h"
@@ -10,6 +11,7 @@ void test_decode_and_cache(void) {
     ps_thumb_cache cache;
     ps_thumb_view view;
     _Alignas(2) uint8_t pixels[PS_THUMB_TILE_BYTES];
+    PS_CHECK(!ps_png_row_sink(NULL, NULL, 0));
     ps_thumb_cache_init(&cache);
     PS_CHECK(ps_thumb_cache_enabled(&cache));
     PS_CHECK(PS_THUMB_TILE == (PS_TIER_ID <= 2 ? 64 : (PS_TIER_ID == 3 ? 80 : 96)));

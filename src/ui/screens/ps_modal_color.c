@@ -286,11 +286,15 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
         if (rgb == current)
             matched = true;
         lv_obj_t *button = seed_button(parent, button_size, rgb == current);
-        (void)ps_ui_color_swatch(button, rgb, swatch_size);
+        lv_obj_t *swatch = ps_ui_color_swatch(button, rgb, swatch_size);
+        lv_obj_set_clickable(swatch, false);
+        lv_obj_set_event_bubble(swatch, true);
         lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)rgb);
     }
     lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0);
-    (void)m3e_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
+    lv_obj_t *pill = m3e_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
+    lv_obj_set_clickable(pill, false);
+    lv_obj_set_event_bubble(pill, true);
     lv_obj_add_event_cb(rainbow, rainbow_pressed, LV_EVENT_CLICKED, NULL);
     return parent;
 }

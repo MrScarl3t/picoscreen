@@ -29,6 +29,12 @@ lv_obj_t *m3e_confirm_dialog(lv_obj_t *parent, const char *title, const char *me
                              const char *confirm_label, const char *cancel_label,
                              m3e_confirm_cb_t on_confirm, void *user_data);
 
+/* Takes ownership of user_data; release runs once after confirm, cancel, or deletion. */
+lv_obj_t *m3e_confirm_dialog_owned(lv_obj_t *parent, const char *title, const char *message,
+                                   const char *confirm_label, const char *cancel_label,
+                                   m3e_confirm_cb_t on_confirm, void *user_data,
+                                   m3e_confirm_cb_t release);
+
 lv_obj_t *m3e_toast_create(lv_obj_t *parent, const char *text, uint32_t duration_ms);
 
 lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float initial,

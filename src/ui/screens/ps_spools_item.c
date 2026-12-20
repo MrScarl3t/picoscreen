@@ -106,7 +106,7 @@ static void weight_pressed(lv_event_t *e) {
 }
 
 static void assign_pressed(lv_event_t *e) {
-    uint8_t slot_no = (uint8_t)(uintptr_t)lv_event_get_user_data(e);
+    (void)e;
     if (!actions_allowed())
         return;
     uint32_t id = s_spool_id;
@@ -115,68 +115,27 @@ static void assign_pressed(lv_event_t *e) {
         return;
     if (s_dialog)
         m3e_modal_close(s_dialog);
-    if (err == PS_OK) {
-        char msg[48];
-        snprintf(msg, sizeof(msg), "Spool #%u assigned to Slot %u", (unsigned)id,
-                 (unsigned)slot_no);
-        ps_ui_toast_show(msg, 2200, false);
-    }
 }
 
 static void unmount_pressed(lv_event_t *e) {
     (void)e;
-    if (!actions_allowed())
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!actions_allowed() || !model || model->spools.active_id != s_spool_id)
         return;
     ps_err_t err = ps_ui_intent_submit(ps_intent_set_spool(0));
-    if (err != PS_OK && err != PS_ERR_CONFIRM_REQUIRED)
-        return;
-    if (s_dialog)
+    if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         m3e_modal_close(s_dialog);
-    if (err == PS_OK)
-        ps_ui_toast_show("Spool unmounted", 2200, false);
 }
 
-static bool spool_is_mounted(const ps_ui_model *model, uint32_t id) {
-    const ps_spool *spool = ps_spools_find(&model->spools, id);
-    if (spool && spool->active)
-        return true;
-    if (model->spools.active_id == id)
-        return true;
-    for (uint8_t i = 0; i < model->spools.lane_count; i++) {
-        if ((uint32_t)model->spools.lanes[i].spool_id == id)
-            return true;
-    }
-    return false;
-}
-
-static uint8_t slot_count(const ps_ui_model *model) {
-    uint8_t slots =
-        model->spools.lane_count > 0 ? model->spools.lane_count : ps_spools_host_count();
-    if (model->toolheads > slots)
-        slots = model->toolheads;
-    if (slots == 0)
-        slots = 1;
-    if (slots > PS_SPOOLS_HOST_MAX)
-        slots = PS_SPOOLS_HOST_MAX;
-    return slots;
-}
-
-static void build_slot_grid(lv_obj_t *body, uint8_t slots, bool enabled) {
-    for (uint8_t start = 0; start < slots; start = (uint8_t)(start + 4)) {
-        lv_obj_t *row = ps_ui_row(body);
-        lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_set_height(row, 36);
-        ps_ui_pad(row, 0, 0, 1);
-        for (uint8_t c = 0; c < 4 && start + c < slots; c++) {
-            uint8_t slot_no = (uint8_t)(start + c + 1);
-            char label[16];
-            snprintf(label, sizeof(label), "Slot %u", (unsigned)slot_no);
-            lv_obj_t *btn = compact_btn(row, label, M3E_BUTTON_TONAL);
-            lv_obj_add_event_cb(btn, assign_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)slot_no);
-            if (!enabled)
-                lv_obj_add_state(btn, LV_STATE_DISABLED);
-        }
-    }
+static void build_assignment(lv_obj_t *body, bool enabled) {
+    lv_obj_t *row = ps_ui_row(body);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, 36);
+    ps_ui_pad(row, 0, 0, 1);
+    lv_obj_t *btn = compact_btn(row, "Set active spool", M3E_BUTTON_TONAL);
+    lv_obj_add_event_cb(btn, assign_pressed, LV_EVENT_CLICKED, NULL);
+    if (!enabled)
+        lv_obj_add_state(btn, LV_STATE_DISABLED);
 }
 
 void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_id,
@@ -243,12 +202,10 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
         lv_obj_add_state(plus, LV_STATE_DISABLED);
     }
 
-    lv_obj_t *assign = ps_ui_caption(body, "Assign to Slot:", M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(assign, &lv_font_montserrat_10);
-    build_slot_grid(body, slot_count(model), can_act);
+    build_assignment(body, can_act);
 
-    if (spool && spool_is_mounted(model, spool_id)) {
-        lv_obj_t *unmount = m3e_button_create(body, "Unmount from Slot", M3E_BUTTON_OUTLINED);
+    if (model->spools.active_id == spool_id) {
+        lv_obj_t *unmount = m3e_button_create(body, "Clear active spool", M3E_BUTTON_OUTLINED);
         lv_obj_set_width(unmount, LV_PCT(100));
         lv_obj_set_height(unmount, 32);
         lv_obj_set_ext_click_area(unmount, 8);

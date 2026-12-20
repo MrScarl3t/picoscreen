@@ -136,7 +136,20 @@ void check_estop_offline_modal(void) {
     lv_obj_clean(layer);
     ps_ui_intent_set_control(true);
     ps_ui_intent_set_sink(sink_capture_estop, &capture);
-    test_ui_click_label_button(lv_screen_active(), "E-STOP");
+    lv_obj_t *label = test_ui_find_label_text(lv_screen_active(), "E-STOP", false);
+    PS_CHECK(label != NULL);
+    if (label) {
+        lv_obj_t *button = lv_obj_get_parent(label);
+        lv_obj_t *glyph = lv_obj_get_child(button, 0);
+        lv_area_t bounds;
+        lv_obj_update_layout(lv_screen_active());
+        lv_obj_get_coords(glyph, &bounds);
+        lv_point_t center = {(bounds.x1 + bounds.x2) / 2, (bounds.y1 + bounds.y2) / 2};
+        lv_obj_t *target = lv_indev_search_obj(button, &center);
+        PS_CHECK(target == button);
+        if (target)
+            lv_obj_send_event(target, LV_EVENT_CLICKED, NULL);
+    }
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "E-STOP Not Sent", false) != NULL);
     lv_obj_t *body = test_ui_find_label_text(layer, "Printer offline", true);
@@ -160,6 +173,27 @@ void check_estop_offline_modal(void) {
     model.link_state = PS_LINK_LIVE;
     ps_ui_set_model(&model);
     lv_obj_clean(lv_layer_top());
+}
+
+void check_concurrent_intent_confirms(void) {
+    estop_intent_capture capture = {0};
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_intent_set_sink(sink_capture_estop, &capture);
+    ps_ui_intent_set_control(true);
+    PS_CHECK(ps_ui_intent_submit(ps_intent_print_start("test.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(ps_ui_intent_submit(ps_intent_estop(PS_ESTOP_PROMPT)) == PS_ERR_CONFIRM_REQUIRED);
+    PS_CHECK(lv_obj_get_child_count(layer) == 2);
+    test_ui_click_label_button(lv_obj_get_child(layer, 0), "Confirm");
+    PS_CHECK(capture.calls == 1 && capture.kind == PS_INTENT_PRINT_START);
+    test_ui_click_label_button(layer, "Confirm");
+    PS_CHECK(capture.calls == 2 && capture.kind == PS_INTENT_ESTOP);
+    PS_CHECK(ps_ui_intent_submit(ps_intent_print_start("test.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+    ps_ui_intent_set_control(false);
+    test_ui_click_label_button(layer, "Confirm");
+    PS_CHECK(capture.calls == 2);
+    lv_obj_clean(layer);
+    ps_ui_intent_set_sink(NULL, NULL);
 }
 
 void check_wizard_estop_caption(void) {

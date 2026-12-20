@@ -9,6 +9,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
@@ -34,11 +35,27 @@ static const char *const s_symbol_page[28] = {"1", "2", "3", "4", "5", "6", "7",
                                               "*", "(", ")", "+", "=", "?", ",", ";"};
 
 static lv_obj_t *s_textarea;
+static lv_obj_t *s_pad;
 static lv_obj_t *s_buttons[KB_KEYS];
 static uint8_t s_actions[KB_KEYS];
 static const char *s_texts[KB_KEYS];
 static bool s_shift;
 static int s_page;
+
+static void textarea_deleted(lv_event_t *e) {
+    (void)e;
+    s_textarea = NULL;
+    memset(s_buttons, 0, sizeof(s_buttons));
+}
+
+static void keyboard_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_pad)
+        return;
+    if (s_textarea)
+        lv_obj_remove_event_cb_with_user_data(s_textarea, textarea_deleted, NULL);
+    s_textarea = NULL;
+    s_pad = NULL;
+}
 
 static void focus_last(void) {
     if (!s_textarea)
@@ -133,9 +150,10 @@ static void key_pressed(lv_event_t *e) {
     }
 }
 lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
-    if (!parent)
+    if (!parent || !textarea || s_pad)
         return NULL;
     s_textarea = textarea;
+    lv_obj_add_event_cb(textarea, textarea_deleted, LV_EVENT_DELETE, NULL);
     s_shift = false;
     s_page = 0;
     for (int i = 0; i < KB_KEYS; i++) {
@@ -144,6 +162,8 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
         s_texts[i] = NULL;
     }
     lv_obj_t *pad = ps_ui_col(parent);
+    s_pad = pad;
+    lv_obj_add_event_cb(pad, keyboard_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_set_width(pad, LV_PCT(100));
     ps_ui_pad(pad, 0, 4, 0);
     for (int row_index = 0; row_index < KB_ROWS; row_index++) {

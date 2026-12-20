@@ -12,6 +12,7 @@
 
 #include "platform/ps_net_wifi.h"
 
+void ps_system_network_config_reload(void);
 void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live);
 
 #endif /* PS_SYSTEM_NETWORK_CONFIG_H */

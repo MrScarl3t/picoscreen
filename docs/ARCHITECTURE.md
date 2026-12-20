@@ -109,6 +109,8 @@ verification notes](ARCHITECTURE.md#testing).
   firmware restart, host reboot/shutdown, device power, updates, spool
   load/unload, raw gcode, and E-STOP. Screen lock is local UI state and is never
   transmitted.
+  A command buffered by the WebSocket transport is tracked by request ID
+  while the socket drains, so backpressure cannot enqueue it twice.
 - `src/layout` owns `layout.toml` (tile order/visibility/rotation), the bounded
   `hw_guard` AST parser/evaluator, and breakpoint resolution. Invalid guards and
   unknown widget ids fail closed.

@@ -77,6 +77,11 @@ static void macro_run(lv_event_t *e) {
         (void)ps_ui_intent_submit(ps_intent_gcode(name));
 }
 
+static void macro_button_deleted(lv_event_t *e) {
+    char *name = lv_event_get_user_data(e);
+    lv_free(name);
+}
+
 static void macro_add_button(lv_obj_t *grid, const char *name) {
     lv_obj_t *button = m3e_button_create(grid, name, M3E_BUTTON_TONAL);
     lv_obj_set_size(button, LV_PCT(48), 48);
@@ -85,7 +90,13 @@ static void macro_add_button(lv_obj_t *grid, const char *name) {
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_center(label);
-    lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, (void *)name);
+    size_t length = strlen(name);
+    char *owned = lv_malloc(length + 1);
+    if (!owned)
+        return;
+    memcpy(owned, name, length + 1);
+    lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, owned);
+    lv_obj_add_event_cb(button, macro_button_deleted, LV_EVENT_DELETE, owned);
 }
 
 static void rebuild_grid(const ps_ui_model *model) {

@@ -247,12 +247,12 @@ static void finish_row(ps_png_sink *sink) {
 bool ps_png_row_sink(void *context, const uint8_t *data, size_t length) {
     ps_png_sink *sink = (ps_png_sink *)context;
     size_t index;
+    if (sink == NULL) {
+        return false;
+    }
     size_t need = sink->stride + 1u;
-    if (sink == NULL || !sink->ok || sink->row >= sink->source_height ||
-        length > need - sink->fill) {
-        if (sink != NULL) {
-            sink->ok = false;
-        }
+    if (!sink->ok || sink->row >= sink->source_height || length > need - sink->fill) {
+        sink->ok = false;
         return false;
     }
     for (index = 0; index < length; index++) {

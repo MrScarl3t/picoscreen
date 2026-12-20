@@ -537,6 +537,7 @@ void ps_ui_apply(void) {
     ps_ui_history_push(&s_model);
     ps_subjects_update(&s_model);
     update_status_banner();
+    ps_shell_sync_model(&s_model);
     if (s_usb_prev != s_model.usb_present) {
         s_usb_prev = s_model.usb_present;
         ps_usb_banner_update(s_model.usb_present);

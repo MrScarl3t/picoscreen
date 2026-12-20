@@ -95,7 +95,8 @@ static void queue_pressed(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
     if (!st || st->unsupported)
         return;
-    if (ps_ui_intent_submit(ps_intent_queue_add(st->target)) == PS_OK)
+    ps_err_t err = ps_ui_intent_submit(ps_intent_queue_add(st->target));
+    if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         m3e_modal_close(st->dialog);
 }
 
@@ -116,8 +117,9 @@ static void print_start(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
     if (!st || st->unsupported)
         return;
-    if (ps_ui_intent_submit(ps_intent_print_start_ex(st->target, st->mesh, st->level, st->purge)) ==
-        PS_OK)
+    ps_err_t err =
+        ps_ui_intent_submit(ps_intent_print_start_ex(st->target, st->mesh, st->level, st->purge));
+    if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         m3e_modal_close(st->dialog);
 }
 

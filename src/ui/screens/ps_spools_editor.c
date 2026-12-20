@@ -30,6 +30,14 @@ static uint32_t s_rgb;
 static uint8_t s_group;
 static uint8_t s_slot_index;
 static uint32_t s_pick_id;
+static lv_obj_t *s_dialog;
+static void editor_deleted(lv_event_t *e) {
+    (void)e;
+    s_dialog = NULL;
+    s_summary = NULL;
+    memset(s_material_btns, 0, sizeof(s_material_btns));
+    s_group_btn = NULL;
+}
 static void close_editor(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
 }
@@ -118,20 +126,22 @@ static void group_pressed(lv_event_t *e) {
 static bool intent_actions_ready(void) {
     return ps_ui_intent_control() && s_model && ps_spools_host_online(&s_model->spools);
 }
+static void submit_and_close(lv_event_t *e, ps_command_intent intent) {
+    ps_err_t error = ps_ui_intent_submit(intent);
+    if (error == PS_OK || error == PS_ERR_CONFIRM_REQUIRED)
+        close_editor(e);
+}
 static void load_pressed(lv_event_t *e) {
-    (void)e;
     if (s_pick_id != 0 && intent_actions_ready())
-        (void)ps_ui_intent_submit(ps_intent_spool_load(s_pick_id));
+        submit_and_close(e, ps_intent_spool_load(s_pick_id));
 }
 static void swap_pressed(lv_event_t *e) {
-    (void)e;
     if (s_pick_id != 0 && intent_actions_ready())
-        (void)ps_ui_intent_submit(ps_intent_set_spool(s_pick_id));
+        submit_and_close(e, ps_intent_set_spool(s_pick_id));
 }
 static void eject_pressed(lv_event_t *e) {
-    (void)e;
     if (ps_ui_intent_control())
-        (void)ps_ui_intent_submit(ps_intent_spool_unload());
+        submit_and_close(e, ps_intent_spool_unload());
 }
 static void save_pressed(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
@@ -197,7 +207,7 @@ static void style_footer(lv_obj_t *btn, m3e_role_t fg) {
     }
 }
 void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t slot_index) {
-    if (!ctx || ctx->model == NULL)
+    if (s_dialog || !ctx || !ctx->model)
         return;
     if (!parent)
         parent = ps_ui_layer();
@@ -217,17 +227,16 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     s_rgb = slot->rgb != 0 ? slot->rgb : ps_spools_color_grid_default();
     s_group = slot->group < PS_SPOOL_GROUP_COUNT ? slot->group : PS_SPOOL_GROUP_OFF;
     s_pick_id = slot->source_spool_id;
-    if (s_pick_id == 0 && s_model->spools.spool_count > 0) {
-        s_pick_id = s_model->spools.active_id;
-        if (s_pick_id == 0)
-            s_pick_id = s_model->spools.spools[0].id;
-    }
-    memset(s_material_btns, 0, sizeof(s_material_btns));
+    if (s_pick_id == 0 && s_model->spools.spool_count > 0)
+        s_pick_id =
+            s_model->spools.active_id ? s_model->spools.active_id : s_model->spools.spools[0].id;
     float rem_g, rem_total;
     ps_spools_remaining_derive(slot, picked_spool(slot), &rem_g, &rem_total);
     lv_obj_t *dialog = ps_modal_open(parent, "Spool editor");
     if (!dialog)
         return;
+    s_dialog = dialog;
+    lv_obj_add_event_cb(dialog, editor_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(body, 0, 4, 4);
@@ -260,12 +269,9 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     style_footer(load, M3E_ROLE_ON_PRIMARY);
     style_footer(save, M3E_ROLE_ON_PRIMARY);
     lv_obj_add_event_cb(cancel, close_editor, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(load, load_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(swap, swap_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(eject, eject_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(load, close_editor, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(swap, close_editor, LV_EVENT_CLICKED, dialog);
-    lv_obj_add_event_cb(eject, close_editor, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(load, load_pressed, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(swap, swap_pressed, LV_EVENT_CLICKED, dialog);
+    lv_obj_add_event_cb(eject, eject_pressed, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(save, save_pressed, LV_EVENT_CLICKED, dialog);
     if (s_model->spools.active_id == 0 || !ps_ui_intent_control())
         lv_obj_add_state(eject, LV_STATE_DISABLED);
@@ -276,7 +282,7 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     ps_modal_finish(dialog);
 }
 void ps_spool_editor_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    if (!ctx || ctx->model == NULL)
+    if (!ctx || !ctx->model)
         return;
     if (ps_spools_host_count() == 0)
         ps_spools_host_sync(&ctx->model->spools, ctx->model->toolheads, false);

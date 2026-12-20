@@ -25,37 +25,47 @@ typedef struct {
     lv_obj_t *value_label;
 } light_state;
 
-static light_state s_light;
+static void light_deleted(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
 
 static void light_quick(lv_event_t *e) {
-    lv_obj_t *btn = lv_event_get_target(e);
+    lv_obj_t *btn = lv_event_get_current_target(e);
+    light_state *light = lv_event_get_user_data(e);
     int value = (int)(uintptr_t)lv_obj_get_user_data(btn);
-    m3e_slider_set_value(s_light.slider, value);
+    m3e_slider_set_value(light->slider, value);
     char text[10];
     snprintf(text, sizeof(text), "%d%%", value);
-    lv_label_set_text(s_light.value_label, text);
+    lv_label_set_text(light->value_label, text);
 }
 
 static void light_apply(lv_event_t *e) {
-    (void)e;
-    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_value(s_light.slider)));
-    m3e_modal_close(s_light.dialog);
+    light_state *light = lv_event_get_user_data(e);
+    lv_obj_t *dialog = light->dialog;
+    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_value(light->slider)));
+    m3e_modal_close(dialog);
 }
 
 void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)ctx;
-    lv_obj_t *dialog = ps_modal_open(parent, "Light");
-    if (!dialog)
+    light_state *light = lv_malloc(sizeof(*light));
+    if (!light)
         return;
+    lv_obj_t *dialog = ps_modal_open(parent, "Light");
+    if (!dialog) {
+        lv_free(light);
+        return;
+    }
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
     ps_ui_pad(body, 0, m3e_space(2), m3e_space(1));
     int pct = lv_subject_get_int(ps_subj_light_pct);
     if (pct <= 0)
         pct = 50;
-    s_light.dialog = dialog;
-    s_light.slider =
-        ps_modal_slider_block(body, "Brightness", 0, 100, pct, "%", &s_light.value_label);
+    light->dialog = dialog;
+    lv_obj_add_event_cb(dialog, light_deleted, LV_EVENT_DELETE, light);
+    light->slider =
+        ps_modal_slider_block(body, "Brightness", 0, 100, pct, "%", &light->value_label);
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
     const char *labels[] = {"Off", "50%", "On"};
@@ -67,10 +77,10 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_dense(btn);
         lv_obj_set_height(btn, ps_modal_action_height());
         lv_obj_set_user_data(btn, (void *)values[i]);
-        lv_obj_add_event_cb(btn, light_quick, LV_EVENT_CLICKED, NULL);
+        lv_obj_add_event_cb(btn, light_quick, LV_EVENT_CLICKED, light);
     }
     lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);
-    lv_obj_add_event_cb(apply, light_apply, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(apply, light_apply, LV_EVENT_CLICKED, light);
     ps_modal_finish(dialog);
 }
 

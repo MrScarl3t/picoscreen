@@ -76,15 +76,20 @@ static void paint_nav(lv_obj_t *nav) {
             lv_obj_set_style_pad_hor(btn, 0, 0);
         }
     }
-    if (!s_badge)
-        return;
     for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
         lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
         if (strcmp(k_items[i].label, "System") != 0)
             continue;
+        if (!s_badge) {
+            while (lv_obj_get_child_count(btn) > 2)
+                lv_obj_delete(lv_obj_get_child(btn, 2));
+            break;
+        }
         if (lv_obj_get_child_count(btn) == 2) {
             lv_obj_t *icon = lv_obj_get_child(btn, 0);
             lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, m3e_scale_px(8));
+            lv_obj_set_clickable(dot, false);
+            lv_obj_set_event_bubble(dot, true);
             /* Floating keeps the dot out of the button's flex column so it can
              * sit on the icon's top-right corner instead of pushing the label. */
             lv_obj_set_floating(dot, true);
@@ -92,6 +97,19 @@ static void paint_nav(lv_obj_t *nav) {
         }
         break;
     }
+}
+
+void ps_shell_sync_model(const ps_ui_model *model) {
+    bool badge = model && model->alert_count > 0;
+    if (badge == s_badge)
+        return;
+    s_badge = badge;
+    paint_nav(s_nav);
+}
+
+static void nav_deleted(lv_event_t *e) {
+    if (lv_event_get_current_target(e) == s_nav)
+        s_nav = NULL;
 }
 
 static void nav_changed(lv_event_t *e) {
@@ -172,6 +190,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_width(s_nav, LV_PCT(100));
         lv_obj_set_flex_grow(s_nav, 1);
         ps_ui_pad(s_nav, 0, m3e_scale_px(2), 0);
+        lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
         m3e_nav_set_change_cb(s_nav, nav_changed);
         paint_nav(s_nav);
         s_estop = ps_shell_build_estop(side, true, s_tiny);
@@ -227,8 +246,10 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         m3e_nav_set_adaptive(s_nav, false);
         m3e_nav_set_layout(s_nav, M3E_NAV_BAR);
         lv_obj_set_flex_grow(s_nav, 1);
+        lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
         m3e_nav_set_change_cb(s_nav, nav_changed);
         apply_policy_visibility(s_nav);
+        paint_nav(s_nav);
         s_estop = ps_shell_build_estop(bottom_row, false, false);
     }
 }

@@ -20,7 +20,6 @@
 static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
 static bool s_control;
-static ps_command_intent s_pending;
 static lv_obj_t *s_toast;
 
 #define TOAST_SUCCESS_MS 2400
@@ -145,9 +144,15 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
 }
 
 static void confirmed(void *user_data) {
-    (void)user_data;
-    s_pending.confirmed = true;
-    (void)deliver(&s_pending);
+    ps_command_intent *pending = user_data;
+    if (!pending)
+        return;
+    if (s_control) {
+        pending->confirmed = true;
+        (void)deliver(pending);
+    } else {
+        feedback("Session is read-only; control is disabled", true);
+    }
 }
 
 void ps_ui_intent_set_sink(ps_intent_sink_fn sink, void *user_data) {
@@ -184,9 +189,14 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
     intent.snapshot_gen = model == NULL ? 0 : model->generation;
     if (!intent.confirmed &&
         ps_intent_needs_confirm(&intent, model == NULL ? PS_PRINT_UNKNOWN : model->snap.state)) {
-        s_pending = intent;
+        ps_command_intent *pending = lv_malloc(sizeof(*pending));
+        if (!pending)
+            return PS_ERR_NOMEM;
+        *pending = intent;
         confirm_message(&intent, title, sizeof(title), message, sizeof(message));
-        m3e_confirm_dialog(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed, NULL);
+        if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed,
+                                      pending, lv_free))
+            return PS_ERR_NOMEM;
         return PS_ERR_CONFIRM_REQUIRED;
     }
     return deliver(&intent);

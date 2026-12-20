@@ -7,6 +7,8 @@
  */
 #include "ui/screens/ps_modals.h"
 
+#include <string.h>
+
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -16,6 +18,12 @@
 
 static int s_step = 10;
 static lv_obj_t *s_step_buttons[3];
+static lv_obj_t *s_dialog;
+static void motion_deleted(lv_event_t *e) {
+    (void)e;
+    s_dialog = NULL;
+    memset(s_step_buttons, 0, sizeof(s_step_buttons));
+}
 
 static void motion_jog(lv_event_t *e) {
     uintptr_t code = (uintptr_t)lv_event_get_user_data(e);
@@ -48,22 +56,27 @@ static void motion_step(lv_event_t *e) {
         m3e_button_set_checked(s_step_buttons[i], i == index);
 }
 
-static int s_extrude_delta;
-
 static void extrude_confirmed(void *user_data) {
-    (void)user_data;
-    (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)s_extrude_delta, 5.0f));
+    int *delta = user_data;
+    if (!delta)
+        return;
+    (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)*delta, 5.0f));
 }
 
 static void motion_extrude(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
-    s_extrude_delta = (int)(intptr_t)lv_event_get_user_data(e);
+    int delta = (int)(intptr_t)lv_event_get_user_data(e);
     if (model && model->snap.hotend.current_c < PS_INTENT_MIN_EXTRUDE_C) {
-        m3e_confirm_dialog(ps_ui_layer(), "Cold extrude", "Nozzle is below 170 C. Extrude anyway?",
-                           "Extrude", "Cancel", extrude_confirmed, NULL);
+        int *owned_delta = lv_malloc(sizeof(*owned_delta));
+        if (!owned_delta)
+            return;
+        *owned_delta = delta;
+        (void)m3e_confirm_dialog_owned(ps_ui_layer(), "Cold extrude",
+                                       "Nozzle is below 170 C. Extrude anyway?", "Extrude",
+                                       "Cancel", extrude_confirmed, owned_delta, lv_free);
         return;
     }
-    extrude_confirmed(NULL);
+    (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)delta, 5.0f));
 }
 
 static void axis_row(lv_obj_t *body, int axis) {
@@ -82,9 +95,13 @@ static void axis_row(lv_obj_t *body, int axis) {
 
 void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)ctx;
+    if (s_dialog)
+        return;
     lv_obj_t *dialog = ps_modal_open(parent, "Move / Home");
     if (!dialog)
         return;
+    s_dialog = dialog;
+    lv_obj_add_event_cb(dialog, motion_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
     ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));

@@ -48,6 +48,7 @@
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_spools_pick.h"
 #include "ui/screens/ps_spools_remaining.h"
+#include "ui/screens/ps_system_network_config.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
@@ -155,4 +156,49 @@ void check_cfg_reset(void) {
     PS_CHECK(capture.calls == 2);
     ps_ui_set_cfg_reset_provider(NULL, NULL);
     PS_CHECK(!ps_ui_cfg_reset("theme.mode"));
+}
+
+static bool network_cfg_get(const char *key, char *out, size_t cap, void *user) {
+    if (strcmp(key, "network.net_iface") != 0)
+        return false;
+    snprintf(out, cap, "%s", (const char *)user);
+    return true;
+}
+
+void check_network_keyboard_rebuild(void) {
+    char iface[16] = "wlan-test";
+    ps_wifi_state wifi = {0};
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_set_cfg_io(network_cfg_get, NULL, iface);
+    lv_obj_t *page = lv_obj_create(lv_screen_active());
+    ps_system_network_build_config(page, &wifi);
+    lv_obj_t *field = test_ui_find_textarea(page);
+    PS_CHECK(field != NULL);
+    if (field) {
+        lv_obj_send_event(field, LV_EVENT_PRESSED, NULL);
+        PS_CHECK(lv_obj_get_child_count(layer) == 0);
+        lv_obj_send_event(field, LV_EVENT_CLICKED, NULL);
+        lv_obj_t *input = test_ui_find_textarea(layer);
+        PS_CHECK(input != NULL);
+        if (input) {
+            lv_textarea_set_text(input, "wlan-edit");
+            lv_obj_clean(page);
+            test_ui_click_label_button(layer, "Done");
+            PS_CHECK(lv_obj_get_child_count(layer) == 0);
+            ps_system_network_build_config(page, &wifi);
+            field = test_ui_find_textarea(page);
+            PS_CHECK(field && strcmp(lv_textarea_get_text(field), "wlan-edit") == 0);
+        }
+    }
+
+    snprintf(iface, sizeof(iface), "%s", "wlan-restored");
+    lv_obj_clean(page);
+    ps_system_network_build_config(page, &wifi);
+    field = test_ui_find_textarea(page);
+    PS_CHECK(field && strcmp(lv_textarea_get_text(field), "wlan-restored") == 0);
+    lv_obj_delete(page);
+    lv_obj_clean(layer);
+    ps_ui_set_cfg_io(NULL, NULL, NULL);
+    lv_timer_handler();
 }

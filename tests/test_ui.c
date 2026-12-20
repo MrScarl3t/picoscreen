@@ -1761,6 +1761,7 @@ static void check_m21_file_action_popups(int32_t w, int32_t h) {
     test_ui_click_label_button(layer, "Print");
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "File Actions", false) == NULL);
     PS_CHECK(cap.calls == 0);
     test_ui_click_label_button(layer, "Confirm");
     lv_obj_update_layout(layer);
@@ -1768,9 +1769,6 @@ static void check_m21_file_action_popups(int32_t w, int32_t h) {
     PS_CHECK(strcmp(cap.text, "print_1.gcode") == 0);
     PS_CHECK(cap.bed_mesh && cap.level && !cap.purge);
     PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) == NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "File Actions", false) != NULL);
-    test_ui_click_label_button(layer, "Cancel");
-    lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "File Actions", false) == NULL);
     lv_obj_clean(ps_ui_layer());
 
@@ -1880,12 +1878,11 @@ static void check_m21_file_action_popups(int32_t w, int32_t h) {
     test_ui_click_label_button(layer, "Print");
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "USB File", false) == NULL);
     test_ui_click_label_button(layer, "Confirm");
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_PRINT_START);
     PS_CHECK(strcmp(cap.text, "usb/USB_Benchy.gcode") == 0);
-    test_ui_click_label_button(layer, "Cancel");
-    lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "USB File", false) == NULL);
     lv_obj_clean(ps_ui_layer());
 
@@ -2308,6 +2305,7 @@ int main(void) {
     check_dev_settings();
     check_cfg_preview();
     check_cfg_io();
+    check_network_keyboard_rebuild();
     check_cfg_reset();
     check_status_banner();
     check_overlay_cleanup();
@@ -2316,6 +2314,7 @@ int main(void) {
     m3e_tokens_set_scale_pct(100);
     ps_policy_reset();
     check_estop_offline_modal();
+    check_concurrent_intent_confirms();
     check_wizard_estop_caption();
     check_home_alerts_tile_800x480();
     check_screen_size_controls_800x480();

@@ -68,14 +68,26 @@ static void swatch_pressed(lv_event_t *e) {
     notify_pick((uint32_t)(uintptr_t)lv_event_get_user_data(e));
 }
 
+static uintptr_t s_grid_generation;
+
 static void custom_applied(uint32_t rgb, void *user) {
-    (void)user;
-    notify_pick(rgb);
+    if ((uintptr_t)user == s_grid_generation)
+        notify_pick(rgb);
 }
 
 static void custom_pressed(lv_event_t *e) {
     (void)e;
-    ps_modal_spool_color_open(ps_ui_layer(), s_rgb, custom_applied, NULL);
+    ps_modal_spool_color_open(ps_ui_layer(), s_rgb, custom_applied, (void *)s_grid_generation);
+}
+
+static void color_grid_deleted(lv_event_t *e) {
+    (void)e;
+    s_grid_generation++;
+    for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++)
+        s_swatches[i] = NULL;
+    s_custom_btn = NULL;
+    s_cb = NULL;
+    s_user = NULL;
 }
 
 uint32_t ps_spools_color_grid_default(void) {
@@ -90,6 +102,7 @@ void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
     s_cb = on_pick;
     s_user = user;
     s_custom_btn = NULL;
+    lv_obj_add_event_cb(parent, color_grid_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);

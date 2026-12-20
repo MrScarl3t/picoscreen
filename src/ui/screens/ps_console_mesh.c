@@ -56,8 +56,7 @@ static void mesh_seq_observer(lv_observer_t *observer, lv_subject_t *subject) {
     if (!valid) {
         if (s_valid) {
             if (!s_refresh_pending) {
-                s_refresh_pending = true;
-                lv_async_call(mesh_refresh_async, NULL);
+                s_refresh_pending = lv_async_call(mesh_refresh_async, NULL) == LV_RESULT_OK;
             }
         }
         return;
@@ -67,8 +66,7 @@ static void mesh_seq_observer(lv_observer_t *observer, lv_subject_t *subject) {
         return;
     }
     if (!s_refresh_pending) {
-        s_refresh_pending = true;
-        lv_async_call(mesh_refresh_async, NULL);
+        s_refresh_pending = lv_async_call(mesh_refresh_async, NULL) == LV_RESULT_OK;
     }
 }
 
@@ -78,6 +76,8 @@ static void mesh_pane_deleted(lv_event_t *e) {
     s_rows = 0;
     s_cols = 0;
     s_valid = false;
+    if (s_refresh_pending)
+        lv_async_call_cancel(mesh_refresh_async, NULL);
     s_refresh_pending = false;
 }
 
@@ -107,6 +107,18 @@ static void mesh_load_pressed(lv_event_t *e) {
     if (profile == NULL || profile[0] == '\0' || strcmp(profile, "None") == 0) {
         ps_ui_toast_show("No mesh profile loaded", 2200, true);
         return;
+    }
+    const char *end = memchr(profile, 0, sizeof(model->snap.mesh_profile));
+    if (!end) {
+        ps_ui_toast_show("Invalid mesh profile", 2200, true);
+        return;
+    }
+    for (const char *p = profile; p < end; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c < 0x20 || c == 0x7f || c == '"' || c == '\\' || c == '\r' || c == '\n') {
+            ps_ui_toast_show("Invalid mesh profile", 2200, true);
+            return;
+        }
     }
     snprintf(cmd, sizeof(cmd), "BED_MESH_PROFILE LOAD=\"%.63s\"", profile);
     (void)ps_ui_intent_submit(ps_intent_gcode(cmd));

@@ -137,6 +137,7 @@ size_t ps_ui_cfg_preview(char *out, size_t cap);
 typedef bool (*ps_ui_cfg_get_cb)(const char *key, char *out, size_t cap, void *user);
 typedef bool (*ps_ui_cfg_set_cb)(const char *key, const char *value, void *user);
 void ps_ui_set_cfg_io(ps_ui_cfg_get_cb get, ps_ui_cfg_set_cb set, void *user);
+void ps_ui_cfg_reloaded(void);
 bool ps_ui_cfg_get(const char *key, char *out, size_t cap);
 bool ps_ui_cfg_set(const char *key, const char *value);
 

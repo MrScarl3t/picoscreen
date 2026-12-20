@@ -177,6 +177,24 @@ static void test_filenames(void) {
     PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_CONFIRM_REQUIRED);
 }
 
+static void test_intent_string_capacity(void) {
+    setup();
+    ps_command_intent power = ps_intent_power_toggle("printer_psu", true, false);
+    memset(power.data.power.device, 'a', sizeof(power.data.power.device));
+    PS_CHECK(check_intent(power) == PS_ERR_INVALID);
+
+    ps_command_intent file = ps_intent_file_delete("gcodes/test.gcode");
+    memset(file.data.file_delete.path + sizeof("gcodes/") - 1, 'a',
+           sizeof(file.data.file_delete.path) - (sizeof("gcodes/") - 1));
+    PS_CHECK(check_intent(file) == PS_ERR_INVALID);
+
+    ps_command_intent gcode = ps_intent_gcode("STATUS");
+    memset(gcode.data.gcode.text, 'A', sizeof(gcode.data.gcode.text));
+    PS_CHECK(check_intent(gcode) == PS_ERR_INVALID);
+
+    PS_CHECK(check_intent(ps_intent_print_start("part..v2.gcode")) == PS_ERR_CONFIRM_REQUIRED);
+}
+
 static void test_confirmation(void) {
     ps_command_intent intent;
     setup();
@@ -270,6 +288,7 @@ int main(void) {
     test_capabilities();
     test_bounds();
     test_filenames();
+    test_intent_string_capacity();
     test_confirmation();
     test_print_state();
     test_encoding();

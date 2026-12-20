@@ -140,6 +140,15 @@ static void unit_pressed(lv_event_t *e) {
     refresh_input();
 }
 
+static void remaining_deleted(lv_event_t *e) {
+    (void)e;
+    s_input = NULL;
+    s_unit_btns[0] = NULL;
+    s_unit_btns[1] = NULL;
+    s_cb = NULL;
+    s_user = NULL;
+}
+
 static lv_obj_t *compact(lv_obj_t *parent, const char *text, m3e_button_variant_t variant) {
     lv_obj_t *btn = m3e_button_create(parent, text, variant);
     ps_ui_compact_button(btn, 32);
@@ -162,6 +171,7 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     s_input = NULL;
     s_unit_btns[0] = NULL;
     s_unit_btns[1] = NULL;
+    lv_obj_add_event_cb(parent, remaining_deleted, LV_EVENT_DELETE, NULL);
 
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));

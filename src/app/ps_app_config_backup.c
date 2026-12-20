@@ -120,6 +120,7 @@ bool ps_app_config_import(ps_app *app) {
     before = app->options.settings;
     preserve_locked_settings(&imported, &before);
     app->options.settings = imported;
+    ps_ui_cfg_reloaded();
     ps_app_apply_settings_effects(app);
     if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
         app->config_dirty = false;
@@ -147,6 +148,7 @@ bool ps_app_config_reset(ps_app *app) {
     before = app->options.settings;
     ps_settings_defaults(&app->options.settings);
     preserve_locked_settings(&app->options.settings, &before);
+    ps_ui_cfg_reloaded();
     ps_app_apply_settings_effects(app);
     if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
         app->config_dirty = false;

@@ -31,14 +31,20 @@ ps_err_t ps_session_send_request_id(ps_session *session, const char *method, con
         }
     }
     id = ++session->next_id;
-    if (id_out != NULL) {
-        *id_out = id;
-    }
     written = snprintf(session->tx, sizeof(session->tx),
                        "{\"jsonrpc\":\"2.0\",\"id\":%u,\"method\":\"%s\"%s%s}", id, method,
                        params == NULL ? "" : ",\"params\":", params == NULL ? "" : params);
     if (written < 0 || (size_t)written >= sizeof(session->tx)) {
         return PS_ERR_TOO_LARGE;
+    }
+    ps_err_t error =
+        ps_ws_send_text(&session->ws, session->tx, (size_t)written, session->timeouts.write_ms);
+    /* Any pending frame here belongs to this request: the old frame was flushed above. */
+    if (error != PS_OK && (error != PS_ERR_INCOMPLETE || !ps_ws_tx_pending(&session->ws))) {
+        return error;
+    }
+    if (id_out != NULL) {
+        *id_out = id;
     }
     session->pending_id = id;
     if (strcmp(method, "server.info") == 0) {
@@ -52,5 +58,5 @@ ps_err_t ps_session_send_request_id(ps_session *session, const char *method, con
     } else {
         session->pending = PS_SESSION_PENDING_NONE;
     }
-    return ps_ws_send_text(&session->ws, session->tx, (size_t)written, session->timeouts.write_ms);
+    return PS_OK;
 }

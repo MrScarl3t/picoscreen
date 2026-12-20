@@ -57,7 +57,8 @@ static void usb_print_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     if (!st || !can_print_usb(model, st->target))
         return;
-    if (ps_ui_intent_submit(ps_intent_print_start_ex(st->target, false, false, false)) == PS_OK)
+    ps_err_t err = ps_ui_intent_submit(ps_intent_print_start_ex(st->target, false, false, false));
+    if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         m3e_modal_close(st->dialog);
 }
 
@@ -73,7 +74,8 @@ static void usb_copy_pressed(lv_event_t *e) {
         ps_ui_toast_show("Cannot copy this file", 2400, true);
         return;
     }
-    if (ps_ui_intent_submit(ps_intent_file_copy(source, dest)) == PS_OK)
+    ps_err_t err = ps_ui_intent_submit(ps_intent_file_copy(source, dest));
+    if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         m3e_modal_close(st->dialog);
 }
 

@@ -24,6 +24,21 @@
 #define PS_QUICK_MAX 12
 
 static lv_obj_t *s_textarea;
+static lv_obj_t *s_pad;
+
+static void textarea_deleted(lv_event_t *e) {
+    (void)e;
+    s_textarea = NULL;
+}
+
+static void keyboard_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_pad)
+        return;
+    if (s_textarea)
+        lv_obj_remove_event_cb_with_user_data(s_textarea, textarea_deleted, NULL);
+    s_textarea = NULL;
+    s_pad = NULL;
+}
 
 static char s_macros[PS_MACRO_MAX][PS_MACRO_LEN];
 static const char *s_ptrs[PS_MACRO_MAX];
@@ -125,8 +140,13 @@ static void key_row(lv_obj_t *parent, const char *const *keys, uint32_t count) {
 
 lv_obj_t *ps_console_keyboard(lv_obj_t *parent, lv_obj_t *textarea, const ps_ui_ctx *ctx) {
     (void)ctx;
+    if (!parent || !textarea || s_pad)
+        return NULL;
     s_textarea = textarea;
+    lv_obj_add_event_cb(textarea, textarea_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *pad = ps_ui_col(parent);
+    s_pad = pad;
+    lv_obj_add_event_cb(pad, keyboard_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_set_width(pad, LV_PCT(100));
     ps_ui_pad(pad, 0, 2, 0);
     key_row(pad, s_row1, 8);

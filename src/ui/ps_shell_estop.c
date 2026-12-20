@@ -28,6 +28,8 @@ static lv_obj_t *estop_glyph(lv_obj_t *parent) {
     lv_obj_t *oct = lv_obj_create(parent);
     lv_obj_set_size(oct, m3e_scale_px(16), m3e_scale_px(16));
     lv_obj_set_scrollable(oct, false);
+    lv_obj_set_clickable(oct, false);
+    lv_obj_set_event_bubble(oct, true);
     lv_obj_set_style_bg_opa(oct, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(oct, m3e_scale_px(2), 0);
     lv_obj_set_style_border_opa(oct, LV_OPA_COVER, 0);
@@ -55,6 +57,8 @@ lv_obj_t *ps_shell_build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
     estop_glyph(btn);
     if (!narrow) {
         lv_obj_t *label = m3e_label_create(btn, "E-STOP", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
+        lv_obj_set_clickable(label, false);
+        lv_obj_set_event_bubble(label, true);
         ps_ui_text_font(label, &lv_font_montserrat_10);
     }
     lv_obj_set_style_radius(btn, m3e_scale_px(12), 0);

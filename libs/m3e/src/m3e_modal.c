@@ -12,6 +12,7 @@
 
 typedef struct {
     m3e_confirm_cb_t on_confirm;
+    m3e_confirm_cb_t release;
     void *user_data;
 } confirm_state_t;
 
@@ -158,8 +159,9 @@ void m3e_modal_close(lv_obj_t *dialog) {
 
 static void confirm_delete(lv_event_t *e) {
     confirm_state_t *st = lv_event_get_user_data(e);
-    if (st)
-        lv_free(st);
+    if (st->release)
+        st->release(st->user_data);
+    lv_free(st);
 }
 
 static void confirm_cancel(lv_event_t *e) {
@@ -175,19 +177,41 @@ static void confirm_accept(lv_event_t *e) {
     /* Close first: the dialog frees st, and the callback may delete more objects. */
     m3e_confirm_cb_t cb = st->on_confirm;
     void *user_data = st->user_data;
+    m3e_confirm_cb_t release = st->release;
+    st->release = NULL;
     m3e_modal_close(dialog);
     if (cb)
         cb(user_data);
+    if (release)
+        release(user_data);
 }
 
 lv_obj_t *m3e_confirm_dialog(lv_obj_t *parent, const char *title, const char *message,
                              const char *confirm_label, const char *cancel_label,
                              m3e_confirm_cb_t on_confirm, void *user_data) {
-    lv_obj_t *dialog = m3e_modal_create(parent, title);
+    return m3e_confirm_dialog_owned(parent, title, message, confirm_label, cancel_label, on_confirm,
+                                    user_data, NULL);
+}
+
+lv_obj_t *m3e_confirm_dialog_owned(lv_obj_t *parent, const char *title, const char *message,
+                                   const char *confirm_label, const char *cancel_label,
+                                   m3e_confirm_cb_t on_confirm, void *user_data,
+                                   m3e_confirm_cb_t release) {
     confirm_state_t *st = lv_malloc(sizeof(*st));
-    if (!st)
-        return dialog;
+    if (!st) {
+        if (release)
+            release(user_data);
+        return NULL;
+    }
+    lv_obj_t *dialog = m3e_modal_create(parent, title);
+    if (!dialog) {
+        lv_free(st);
+        if (release)
+            release(user_data);
+        return NULL;
+    }
     st->on_confirm = on_confirm;
+    st->release = release;
     st->user_data = user_data;
     lv_obj_set_user_data(dialog, st);
     lv_obj_add_event_cb(dialog, confirm_delete, LV_EVENT_DELETE, st);

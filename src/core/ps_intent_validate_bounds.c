@@ -25,15 +25,15 @@ static bool object_name_ok(const char *name) {
             return false;
         }
     }
-    return index > 0 && index < PS_NAME_MAX;
+    return index > 0 && index < PS_NAME_MAX - 1;
 }
 
-static bool filename_ok(const char *name) {
+static bool filename_ok(const char *name, size_t cap) {
     size_t index;
     if (name == NULL) {
         return false;
     }
-    for (index = 0; index < PS_FILENAME_MAX; index++) {
+    for (index = 0; index < cap; index++) {
         unsigned char character = (unsigned char)name[index];
         if (character == '\0') {
             break;
@@ -43,10 +43,10 @@ static bool filename_ok(const char *name) {
             return false;
         }
     }
-    if (index == 0 || index >= PS_FILENAME_MAX) {
+    if (index == 0 || index >= cap) {
         return false;
     }
-    return strstr(name, "..") == NULL;
+    return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
 }
 
 static bool path_prefix_ok(const char *path, const char *prefix) {
@@ -60,10 +60,9 @@ static bool path_prefix_ok(const char *path, const char *prefix) {
     if (strncmp(path, prefix, prefix_length) != 0 || path[prefix_length] == '\0') {
         return false;
     }
-    for (length = 0; path[length] != '\0'; length++) {
+    for (length = 0; length < PS_INTENT_PATH_MAX && path[length] != '\0'; length++) {
         unsigned char character = (unsigned char)path[length];
-        if (length >= PS_INTENT_PATH_MAX || character < 0x20u || character == 0x7fu ||
-            character == '\\' || character == '"') {
+        if (character < 0x20u || character == 0x7fu || character == '\\' || character == '"') {
             return false;
         }
     }
@@ -108,7 +107,9 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
         return intent->data.estop.mode <= PS_ESTOP_HARD ? PS_OK : PS_ERR_INVALID;
     }
     if (intent->kind == PS_INTENT_PRINT_START) {
-        return !intent->data.print_start.truncated && filename_ok(intent->data.print_start.filename)
+        return !intent->data.print_start.truncated &&
+                       filename_ok(intent->data.print_start.filename,
+                                   sizeof(intent->data.print_start.filename))
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
@@ -133,13 +134,19 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
         return isfinite(target) && target > 0.0f && target <= limit ? PS_OK : PS_ERR_INVALID;
     }
     if (intent->kind == PS_INTENT_POWER_TOGGLE) {
-        return filename_ok(intent->data.power.device) ? PS_OK : PS_ERR_INVALID;
+        return filename_ok(intent->data.power.device, sizeof(intent->data.power.device))
+                   ? PS_OK
+                   : PS_ERR_INVALID;
     }
     if (intent->kind == PS_INTENT_UPDATE_COMPONENT) {
-        return filename_ok(intent->data.update.name) ? PS_OK : PS_ERR_INVALID;
+        return filename_ok(intent->data.update.name, sizeof(intent->data.update.name))
+                   ? PS_OK
+                   : PS_ERR_INVALID;
     }
     if (intent->kind == PS_INTENT_QUEUE_ADD) {
-        return !intent->data.print_start.truncated && filename_ok(intent->data.print_start.filename)
+        return !intent->data.print_start.truncated &&
+                       filename_ok(intent->data.print_start.filename,
+                                   sizeof(intent->data.print_start.filename))
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
@@ -151,9 +158,7 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
         return intent->data.spool.spool_id <= PS_INTENT_MAX_SPOOL_ID ? PS_OK : PS_ERR_INVALID;
     }
     if (intent->kind == PS_INTENT_EXCLUDE_OBJECT) {
-        return intent->data.exclude.name[0] != '\0' &&
-                       strlen(intent->data.exclude.name) < sizeof(intent->data.exclude.name) - 1 &&
-                       object_name_ok(intent->data.exclude.name)
+        return intent->data.exclude.name[0] != '\0' && object_name_ok(intent->data.exclude.name)
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
@@ -167,7 +172,7 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
         if (intent->data.gcode.truncated || text[0] == '\0') {
             return PS_ERR_INVALID;
         }
-        for (index = 0; text[index] != '\0'; index++) {
+        for (index = 0; index < sizeof(intent->data.gcode.text) && text[index] != '\0'; index++) {
             unsigned char character = (unsigned char)text[index];
             if (character < 0x20u || character == 0x7fu) {
                 return PS_ERR_INVALID;
