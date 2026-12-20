@@ -20,6 +20,7 @@ typedef struct {
     float z[M3E_MESH_MAX][M3E_MESH_MAX];
     float zmin;
     float zmax;
+    bool has_data;
 } mesh_state_t;
 
 static void mesh_delete(lv_event_t *e) {
@@ -154,7 +155,7 @@ lv_obj_t *m3e_mesh_create(lv_obj_t *parent, int32_t cols, int32_t rows) {
     st->cols = cols;
     st->rows = rows;
     st->zmin = 0.0f;
-    st->zmax = 1.0f;
+    st->zmax = 0.0f;
     lv_obj_set_user_data(mesh, st);
     lv_obj_add_event_cb(mesh, mesh_delete, LV_EVENT_DELETE, st);
     lv_obj_add_event_cb(mesh, mesh_draw, LV_EVENT_DRAW_MAIN, NULL);
@@ -166,10 +167,11 @@ void m3e_mesh_set_point(lv_obj_t *mesh, int32_t col, int32_t row, float z) {
     if (!st || !isfinite(z) || col < 0 || row < 0 || col >= st->cols || row >= st->rows)
         return;
     st->z[row][col] = z;
-    if (z < st->zmin)
+    if (!st->has_data || z < st->zmin)
         st->zmin = z;
-    if (z > st->zmax)
+    if (!st->has_data || z > st->zmax)
         st->zmax = z;
+    st->has_data = true;
     lv_obj_invalidate(mesh);
 }
 
@@ -179,6 +181,7 @@ void m3e_mesh_clear(lv_obj_t *mesh) {
         return;
     lv_memset(st->z, 0, sizeof(st->z));
     st->zmin = 0.0f;
-    st->zmax = 1.0f;
+    st->zmax = 0.0f;
+    st->has_data = false;
     lv_obj_invalidate(mesh);
 }

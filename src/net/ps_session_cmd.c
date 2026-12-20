@@ -132,17 +132,25 @@ ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *
         session->status.command_result = error;
         return error;
     }
-    session->gate = gate;
-    session->status.accepted_commands++;
     if (session->cmd_state == PS_CMD_INFLIGHT || session->cmd_queue_count > 0) {
         error = queue_insert(session, session->cmd_queue_count, intent);
         if (error != PS_OK) {
             session->status.rejected_commands++;
             session->status.command_result = error;
+        } else {
+            session->gate = gate;
+            session->status.accepted_commands++;
         }
         return error;
     }
-    return send_now(session, intent, method, params, now);
+    error = send_now(session, intent, method, params, now);
+    if (error == PS_OK) {
+        session->gate = gate;
+        session->status.accepted_commands++;
+    } else {
+        session->status.rejected_commands++;
+    }
+    return error;
 }
 
 void ps_session_cmd_step(ps_session *session, int64_t now) {
@@ -180,16 +188,13 @@ void ps_session_cmd_step(ps_session *session, int64_t now) {
                               sizeof(params), &length);
     }
     if (error != PS_OK) {
-        clear_queue(session);
         session->status.command_result = error;
         set_cmd_state(session, PS_CMD_IDLE);
         return;
     }
-    session->gate = gate;
     error = send_now(session, &entry.intent, method, params, now);
-    if (error != PS_OK) {
-        clear_queue(session);
-    }
+    if (error == PS_OK)
+        session->gate = gate;
 }
 
 void ps_session_cmd_fail(ps_session *session) {

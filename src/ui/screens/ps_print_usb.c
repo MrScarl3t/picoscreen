@@ -34,18 +34,13 @@ static void open_pressed(lv_event_t *e) {
 }
 
 static void eject_pressed(lv_event_t *e) {
-    const ps_ui_model *m;
     lv_event_stop_bubbling(e);
     if (!ps_print_action_can_eject(ps_ui_model_get()) ||
         !ps_ui_request_action(PS_UI_ACTION_EJECT_USB, 0)) {
         ps_ui_toast_show("Could not safely unmount USB drive", 3000, true);
         return;
     }
-    m = ps_ui_model_get();
-    if (m && !m->usb_present)
-        ps_ui_toast_show("USB Drive safely unmounted", 2400, false);
-    else
-        ps_ui_toast_show("Could not safely unmount USB drive", 3000, true);
+    ps_ui_toast_show("USB unmount requested", 2400, false);
 }
 
 static void empty_state(lv_obj_t *parent, const char *text) {

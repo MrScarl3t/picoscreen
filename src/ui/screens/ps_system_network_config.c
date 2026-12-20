@@ -21,6 +21,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
 
@@ -205,6 +206,8 @@ static void apply_pressed(lv_event_t *e) {
     }
     if (!ps_ui_request_action(PS_UI_ACTION_SAVE_CONFIG, 0))
         ok = false;
+    if (ok)
+        ps_system_network_refresh();
     ps_ui_toast_show(ok ? "Network settings saved" : "Could not save network settings", 2200, !ok);
     ps_sys_refresh_async();
 }

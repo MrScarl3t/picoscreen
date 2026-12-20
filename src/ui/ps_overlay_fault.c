@@ -131,7 +131,7 @@ static void create_root(void) {
     lv_obj_set_width(s_label, LV_PCT(80));
     lv_label_set_long_mode(s_label, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(s_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_font(s_label, m3e_font_resolve(&lv_font_montserrat_20), 0);
 
     start_attention();
     lv_obj_move_foreground(s_root);

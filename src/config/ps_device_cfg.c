@@ -7,6 +7,8 @@
  */
 #include "config/ps_device_cfg.h"
 
+#include "core/ps_atomic_dir.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
@@ -50,7 +52,7 @@ ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
             break;
         }
         used += (size_t)got;
-        if (used >= PS_DEVICE_CFG_MAX_BYTES) {
+        if (used > PS_DEVICE_CFG_MAX_BYTES) {
             (void)close(fd);
             return PS_ERR_TOO_LARGE;
         }
@@ -69,7 +71,7 @@ ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
 
 ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
     char buffer[PS_DEVICE_CFG_MAX_BYTES];
-    char temporary[PS_DEVICE_CFG_PATH_MAX + 8];
+    char temporary[PS_DEVICE_CFG_PATH_MAX + 16];
     size_t length = 0;
     size_t offset = 0;
     int written;
@@ -78,7 +80,7 @@ ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
     if (path == NULL || path[0] == '\0' || cfg == NULL || strlen(path) > PS_DEVICE_CFG_PATH_MAX) {
         return PS_ERR_INVALID;
     }
-    written = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
     if (written < 0 || (size_t)written >= sizeof(temporary)) {
         return PS_ERR_INVALID;
     }
@@ -86,7 +88,7 @@ ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
     if (result != PS_OK) {
         return result;
     }
-    fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    fd = ps_atomic_open_temp(temporary);
     if (fd < 0) {
         return PS_ERR_IO;
     }
@@ -116,7 +118,7 @@ ps_err_t ps_device_cfg_save(const char *path, const ps_device_cfg *cfg) {
         (void)unlink(temporary);
         return PS_ERR_IO;
     }
-    return PS_OK;
+    return ps_atomic_sync_parent(path) ? PS_OK : PS_ERR_IO;
 }
 
 ps_err_t ps_device_cfg_seed(ps_device_cfg *cfg, const char *profile_path, const char *device_path) {

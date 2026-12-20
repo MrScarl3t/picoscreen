@@ -46,19 +46,11 @@ static const m3e_nav_item_t k_items[] = {
 static void apply_policy_visibility(lv_obj_t *nav) {
     if (!nav)
         return;
-    const ps_ui_model *model = ps_ui_model_get();
-    bool dev_visible = model && model->dev_mode && ps_policy_allow_dev_mode();
-    bool console_visible = ps_policy_allow_terminal();
     uint32_t count = lv_obj_get_child_count(nav);
     if (count > PS_SCREEN_COUNT)
         count = PS_SCREEN_COUNT;
     for (uint32_t i = 0; i < count; i++) {
-        if (strcmp(k_items[i].label, "Dev") == 0) {
-            m3e_nav_set_item_fg_role(nav, i, M3E_ROLE_WARNING);
-            lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !dev_visible);
-        } else if (strcmp(k_items[i].label, "Console") == 0) {
-            lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !console_visible);
-        }
+        lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !ps_ui_screen_eligible((int32_t)i));
     }
 }
 
@@ -66,6 +58,9 @@ static void paint_nav(lv_obj_t *nav) {
     if (!nav)
         return;
     apply_policy_visibility(nav);
+#if !PS_OEM_LOCK_DEV
+    m3e_nav_set_item_fg_role(nav, PS_SCREEN_ID_dev, M3E_ROLE_WARNING);
+#endif
     if (s_tiny) {
         ps_ui_pad(nav, m3e_scale_px(4), m3e_scale_px(2), 0);
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
@@ -78,7 +73,7 @@ static void paint_nav(lv_obj_t *nav) {
     }
     for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
         lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
-        if (strcmp(k_items[i].label, "System") != 0)
+        if (i != PS_SCREEN_ID_system)
             continue;
         if (!s_badge) {
             while (lv_obj_get_child_count(btn) > 2)
@@ -101,6 +96,7 @@ static void paint_nav(lv_obj_t *nav) {
 
 void ps_shell_sync_model(const ps_ui_model *model) {
     bool badge = model && model->alert_count > 0;
+    apply_policy_visibility(s_nav);
     if (badge == s_badge)
         return;
     s_badge = badge;
@@ -184,15 +180,17 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         ps_ui_pad(side, m3e_scale_px(3), m3e_scale_px(2), 0);
 
         s_nav = m3e_nav_create(side, k_items, PS_SCREEN_COUNT);
-        m3e_nav_set_adaptive(s_nav, false);
-        m3e_nav_set_layout(s_nav, M3E_NAV_RAIL);
-        m3e_nav_set_compact(s_nav, s_labels);
-        lv_obj_set_width(s_nav, LV_PCT(100));
-        lv_obj_set_flex_grow(s_nav, 1);
-        ps_ui_pad(s_nav, 0, m3e_scale_px(2), 0);
-        lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
-        m3e_nav_set_change_cb(s_nav, nav_changed);
-        paint_nav(s_nav);
+        if (s_nav) {
+            m3e_nav_set_adaptive(s_nav, false);
+            m3e_nav_set_layout(s_nav, M3E_NAV_RAIL);
+            m3e_nav_set_compact(s_nav, s_labels);
+            lv_obj_set_width(s_nav, LV_PCT(100));
+            lv_obj_set_flex_grow(s_nav, 1);
+            ps_ui_pad(s_nav, 0, m3e_scale_px(2), 0);
+            lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
+            m3e_nav_set_change_cb(s_nav, nav_changed);
+            paint_nav(s_nav);
+        }
         s_estop = ps_shell_build_estop(side, true, s_tiny);
     }
 
@@ -243,13 +241,14 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_flex_align(bottom_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
         s_nav = m3e_nav_create(bottom_row, k_items, PS_SCREEN_COUNT);
-        m3e_nav_set_adaptive(s_nav, false);
-        m3e_nav_set_layout(s_nav, M3E_NAV_BAR);
-        lv_obj_set_flex_grow(s_nav, 1);
-        lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
-        m3e_nav_set_change_cb(s_nav, nav_changed);
-        apply_policy_visibility(s_nav);
-        paint_nav(s_nav);
+        if (s_nav) {
+            m3e_nav_set_adaptive(s_nav, false);
+            m3e_nav_set_layout(s_nav, M3E_NAV_BAR);
+            lv_obj_set_flex_grow(s_nav, 1);
+            lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
+            m3e_nav_set_change_cb(s_nav, nav_changed);
+            paint_nav(s_nav);
+        }
         s_estop = ps_shell_build_estop(bottom_row, false, false);
     }
 }

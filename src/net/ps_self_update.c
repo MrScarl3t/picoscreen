@@ -96,6 +96,9 @@ bool ps_update_manifest_url(const char *base, ps_update_channel channel, char *o
     int written;
     if (base == NULL || out == NULL || out_size == 0 || name == NULL || base[0] == '\0')
         return false;
+    if ((strncmp(base, "https://", 8) != 0 && strncmp(base, "http://", 7) != 0) ||
+        base[strlen(base) - 1] != '/' || strpbrk(base, "\r\n") != NULL)
+        return false;
     written = snprintf(out, out_size, "%s%s.json", base, name);
     return written > 0 && (size_t)written < out_size;
 }

@@ -167,6 +167,7 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     case PS_INTENT_UPDATE_REFRESH:
         return false;
     case PS_INTENT_MOTORS_OFF:
+    case PS_INTENT_COOLDOWN:
         return ps_print_state_is_active(state);
     case PS_INTENT_ESTOP:
         return intent->data.estop.mode == PS_ESTOP_PROMPT;

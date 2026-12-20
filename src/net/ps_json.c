@@ -44,6 +44,8 @@ static void *arena_realloc(void *context, void *pointer, size_t old_size, size_t
     size_t old_aligned = align_size(old_size);
     uint8_t *bytes = (uint8_t *)pointer;
     uint8_t *end;
+    if (size == 0)
+        return NULL;
     if (pointer == NULL) {
         return arena_malloc(context, size);
     }

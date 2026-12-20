@@ -130,7 +130,7 @@ static void key_row(lv_obj_t *parent, const char *const *keys, uint32_t count) {
         lv_obj_t *button = m3e_button_create(row, label, M3E_BUTTON_OUTLINED);
         lv_obj_set_size(button, 52, 28);
         ps_ui_compact_button(button, 28);
-        lv_obj_set_width(button, 52);
+        lv_obj_set_width(button, m3e_scale_px(52));
         ps_ui_dense(button);
         ps_ui_button_fit(button);
         lv_obj_set_ext_click_area(button, 8);
@@ -187,7 +187,7 @@ static void macros_pressed(lv_event_t *e) {
     s_macro_dialog = m3e_modal_create(ps_ui_layer(), "Macros");
     lv_obj_add_event_cb(s_macro_dialog, macro_deleted, LV_EVENT_DELETE, NULL);
     body = m3e_modal_body(s_macro_dialog);
-    lv_obj_set_height(body, 150);
+    lv_obj_set_height(body, m3e_scale_px(150));
     lv_obj_set_scrollable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(body, LV_SCROLLBAR_MODE_OFF);
@@ -196,7 +196,7 @@ static void macros_pressed(lv_event_t *e) {
         snprintf(label, sizeof(label), "%s%s", s_macros[i], s_internal[i] ? "  (internal)" : "");
         lv_obj_t *item = m3e_button_create(body, label, M3E_BUTTON_TONAL);
         lv_obj_set_width(item, LV_PCT(100));
-        lv_obj_set_height(item, 34);
+        lv_obj_set_height(item, m3e_scale_px(34));
         ps_ui_dense(item);
         lv_obj_add_event_cb(item, macro_run, LV_EVENT_CLICKED, (void *)s_ptrs[i]);
     }
@@ -207,7 +207,7 @@ static void macros_pressed(lv_event_t *e) {
 
 lv_obj_t *ps_console_macros_button(lv_obj_t *parent) {
     lv_obj_t *button = m3e_button_create(parent, "Macros", M3E_BUTTON_TONAL);
-    lv_obj_set_height(button, 30);
+    lv_obj_set_height(button, m3e_scale_px(30));
     lv_obj_set_ext_click_area(button, 8);
     lv_obj_add_event_cb(button, macros_pressed, LV_EVENT_CLICKED, NULL);
     return button;

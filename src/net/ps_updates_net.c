@@ -7,6 +7,8 @@
  */
 #include "net/ps_updates_net.h"
 
+#include <ctype.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "net/ps_json.h"
@@ -51,6 +53,35 @@ static const char *normalized_version(const char *version) {
     return (version[0] == 'v' || version[0] == 'V') ? version + 1 : version;
 }
 
+static bool numeric_version(const char *text, unsigned long parts[3]) {
+    const char *cursor = normalized_version(text);
+    for (size_t i = 0; i < 3; i++) {
+        char *end;
+        if (!isdigit((unsigned char)*cursor))
+            return false;
+        parts[i] = strtoul(cursor, &end, 10);
+        if (parts[i] > 999999u)
+            return false;
+        if (*end == '\0')
+            return true;
+        if (*end != '.')
+            return false;
+        cursor = end + 1;
+    }
+    return false;
+}
+
+static bool newer_version(const char *current, const char *remote) {
+    unsigned long installed[3] = {0}, available[3] = {0};
+    if (numeric_version(current, installed) && numeric_version(remote, available)) {
+        for (size_t i = 0; i < 3; i++)
+            if (installed[i] != available[i])
+                return available[i] > installed[i];
+        return false;
+    }
+    return strcmp(normalized_version(current), normalized_version(remote)) != 0;
+}
+
 static ps_update_state derive_state(const ps_update_component *component, bool invalid,
                                     bool dirty) {
     if (invalid) {
@@ -62,8 +93,7 @@ static ps_update_state derive_state(const ps_update_component *component, bool i
     if (component->commits_behind > 0) {
         return PS_UPDATE_AVAILABLE;
     }
-    if (component->remote[0] != '\0' && strcmp(normalized_version(component->current),
-                                               normalized_version(component->remote)) != 0) {
+    if (component->remote[0] != '\0' && newer_version(component->current, component->remote)) {
         return PS_UPDATE_AVAILABLE;
     }
     return PS_UPDATE_UP_TO_DATE;
@@ -139,9 +169,11 @@ ps_err_t ps_parse_update_status(char *json, size_t length, ps_update_status *upd
         yyjson_val *item = yyjson_obj_iter_get_val(key);
         if (parse_component(yyjson_get_str(key), item, &updates->components[updates->count])) {
             updates->count++;
+        } else {
+            updates->truncated = true;
         }
     }
-    updates->truncated = yyjson_obj_size(info) > PS_UPDATE_COMPONENT_MAX;
+    updates->truncated |= yyjson_obj_size(info) > PS_UPDATE_COMPONENT_MAX;
     ps_json_release(&document);
     return PS_OK;
 }
@@ -193,7 +225,7 @@ ps_err_t ps_parse_power_devices(char *json, size_t length, ps_power_devices *pow
         }
         name = text_value(item, "device");
         status = text_value(item, "status");
-        if (name == NULL || strlen(name) >= sizeof(device->device)) {
+        if (name == NULL || name[0] == '\0' || strlen(name) >= sizeof(device->device)) {
             continue;
         }
         copy_text(device->device, sizeof(device->device), name);

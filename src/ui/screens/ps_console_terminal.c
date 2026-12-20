@@ -13,6 +13,7 @@
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
+#include "ui/ps_subjects.h"
 
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -64,11 +65,11 @@ static void log_append(const char *line) {
 static void send_pressed(lv_event_t *e) {
     lv_obj_t *input = lv_event_get_user_data(e);
     const char *text = input ? lv_textarea_get_text(input) : NULL;
-    char line[140];
+    char line[PS_UI_CONSOLE_WIDTH + 4];
     ps_err_t error;
     if (!ps_policy_allow_terminal() || !input || !text || !text[0])
         return;
-    snprintf(line, sizeof(line), "\n> %s", text);
+    snprintf(line, sizeof(line), "> %s", text);
     log_append(line);
     error = ps_ui_intent_submit(ps_intent_gcode(text));
     if (error == PS_OK) {
@@ -120,6 +121,12 @@ static void fill_log(const ps_ui_model *model) {
                                                      : "Waiting for Moonraker...");
 }
 
+static void console_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)observer;
+    (void)subject;
+    fill_log(ps_ui_model_get());
+}
+
 lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = ps_ui_col(parent);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
@@ -130,10 +137,11 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     s_log = ps_ui_label(s_log_box, s_log_buf, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(s_log, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(s_log, LV_PCT(100));
+    lv_subject_add_observer_obj(ps_subj_console, console_changed, s_log, NULL);
 
     lv_obj_t *row = ps_ui_row(pane);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 30);
+    lv_obj_set_height(row, m3e_scale_px(30));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, m3e_space(1));
@@ -141,7 +149,7 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
      * 48 px token height/padding cannot clip the 12 px input inside a 30 px bar. */
     lv_obj_t *field = lv_obj_create(row);
     lv_obj_set_flex_grow(field, 1);
-    lv_obj_set_height(field, 30);
+    lv_obj_set_height(field, m3e_scale_px(30));
     lv_obj_set_scrollable(field, false);
     lv_obj_set_flex_flow(field, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(field, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -159,11 +167,11 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_text_font(input, &lv_font_montserrat_12);
     s_input = input;
     lv_obj_t *kb = m3e_button_create(row, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(kb, 30);
+    ps_ui_compact_button(kb, m3e_scale_px(30));
     lv_obj_set_ext_click_area(kb, 8);
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
     lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_PILL);
-    lv_obj_set_height(send, 30);
+    lv_obj_set_height(send, m3e_scale_px(30));
     lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);

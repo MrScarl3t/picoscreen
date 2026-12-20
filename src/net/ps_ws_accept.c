@@ -244,6 +244,8 @@ static bool header_equals(const char *headers, const char *name, const char *exp
         return false;
     }
     length = strcspn(value, "\r\n");
+    while (length > 0 && (value[length - 1] == ' ' || value[length - 1] == '\t'))
+        length--;
     return length == strlen(expected) && strncmp(value, expected, length) == 0;
 }
 
@@ -252,8 +254,7 @@ ps_err_t ps_ws_validate_upgrade(const char *headers, const char *key) {
     if (headers == NULL || key == NULL) {
         return PS_ERR_INVALID;
     }
-    if ((strncmp(headers, "HTTP/1.1 101", 12) != 0 && strncmp(headers, "HTTP/1.0 101", 12) != 0) ||
-        (headers[12] != '\r' && headers[12] != ' ')) {
+    if (strncmp(headers, "HTTP/1.1 101", 12) != 0 || (headers[12] != '\r' && headers[12] != ' ')) {
         return PS_ERR_HTTP;
     }
     if (!value_has_token(find_header(headers, "Upgrade"), "websocket") ||

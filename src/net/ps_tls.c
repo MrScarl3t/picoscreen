@@ -164,7 +164,6 @@ ps_err_t ps_tls_start(ps_tls_conn *conn, int fd, const char *host) {
     if (conn->active) {
         return PS_ERR_BUSY;
     }
-    conn->fd = fd;
     return start_session(conn, fd, host);
 #else
     (void)conn;

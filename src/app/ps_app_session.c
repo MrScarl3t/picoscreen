@@ -85,6 +85,9 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_app_spools_close(&app->spools);
     ps_app_updates_close(&app->updates);
 #endif
+#if PS_TIER_ID >= 3
+    ps_app_update_flow_close(&app->update_install);
+#endif
     /* USB mount state is local and is refreshed only when the mount changes. */
     usb_present = app->model.usb_present;
     memcpy(usb_mount, app->model.usb_mount, sizeof(usb_mount));
@@ -95,6 +98,8 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     app->model.klippy_state[0] = '\0';
     app->model.klippy_shutdown = false;
     app->model.update_pending = 0;
+    app->model.gcode[0] = '\0';
+    app->model.kinematics[0] = '\0';
 #if PS_TIER_ID >= 3
     ps_spools_init(&app->model.spools);
     ps_updates_init(&app->model.updates);

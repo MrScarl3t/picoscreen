@@ -101,7 +101,7 @@ void ps_files_init(ps_file_list *list) {
     if (list == NULL) {
         return;
     }
-    memset(&list->entries[0], 0, sizeof(list->entries[0]));
+    memset(list->entries, 0, sizeof(list->entries));
     list->count = 0;
     list->visible_count = 0;
     list->dirty = false;
@@ -177,7 +177,7 @@ const ps_file_entry *ps_files_at(const ps_file_list *list, uint16_t position) {
 }
 
 static void job_queue_reset(ps_job_queue *queue) {
-    memset(&queue->entries[0], 0, sizeof(queue->entries[0]));
+    memset(queue->entries, 0, sizeof(queue->entries));
     queue->count = 0;
     queue->dirty = false;
     queue->available = false;
@@ -213,7 +213,7 @@ ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
 }
 
 static void history_reset(ps_history *history) {
-    memset(&history->entries[0], 0, sizeof(history->entries[0]));
+    memset(history->entries, 0, sizeof(history->entries));
     history->count = 0;
     history->dirty = false;
     history->available = false;

@@ -60,7 +60,7 @@ static ps_err_t parse_tenths(const char *text, int32_t *out) {
             return PS_ERR_INVALID;
         }
         whole = whole * 10 + (*cursor - '0');
-        if (whole > 70) {
+        if (whole > 7) {
             return PS_ERR_INVALID;
         }
         digits++;
@@ -292,9 +292,11 @@ ps_err_t ps_setting_parse_text(ps_settings *settings, ps_setting_id id, const ch
         buffer[length - 1] = '\0';
         memmove(buffer, buffer + 1, length - 1);
     }
-    if (ps_setting_set_string(settings, id, buffer) != PS_OK) {
-        parse_error(why, why_cap, "string is too long");
-        return PS_ERR_TOO_LARGE;
+    ps_err_t result = ps_setting_set_string(settings, id, buffer);
+    if (result != PS_OK) {
+        parse_error(why, why_cap,
+                    result == PS_ERR_TOO_LARGE ? "string is too long" : "invalid string");
+        return result;
     }
     return PS_OK;
 }

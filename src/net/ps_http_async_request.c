@@ -24,6 +24,9 @@ void ps_http_async_reset(ps_http_async *job) {
     job->deadline_ms = 0;
     job->request_length = 0;
     job->request_sent = 0;
+    job->post_length = 0;
+    job->post_sent = 0;
+    memset(job->request, 0, sizeof(job->request));
     job->raw_length = 0;
     job->header_length = 0;
     job->header_ready = false;
@@ -42,23 +45,30 @@ static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_t
         return PS_ERR_TOO_LARGE;
     if (url->tls && !ps_tls_available())
         return PS_ERR_UNSUPPORTED;
+    if (ps_http_async_active(job))
+        return PS_ERR_BUSY;
+    int64_t now = ps_now_ms();
+    if (now < 0)
+        return PS_ERR_IO;
     ps_http_async_reset(job);
     memcpy(job->request, request, request_length);
     job->request_length = request_length;
     result = ps_http_open_socket(url, &fd);
-    if (result != PS_OK)
+    if (result != PS_OK) {
+        ps_http_async_reset(job);
         return result;
+    }
     if (url->tls) {
         result = ps_tls_start(&job->tls, fd, url->host);
         if (result != PS_OK) {
             close(fd);
-            ps_tls_conn_init(&job->tls);
+            ps_http_async_reset(job);
             return result;
         }
     }
     job->fd = fd;
     job->state = PS_HTTP_ASYNC_CONNECTING;
-    job->deadline_ms = ps_now_ms() + (int64_t)timeouts->total_ms;
+    job->deadline_ms = now + (int64_t)timeouts->total_ms;
     return PS_OK;
 }
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
@@ -81,7 +91,7 @@ static ps_err_t build_post(const ps_url *url, const char *path, const char *cont
     uint16_t default_port = url->tls ? 443u : 80u;
     const char *auth = token != NULL && token[0] != '\0' ? token : NULL;
     int written;
-    if (content_type == NULL || body == NULL || strlen(body) != body_length ||
+    if (content_type == NULL || body == NULL || memchr(body, '\0', body_length) != NULL ||
         !ps_http_safe_text(content_type, 64))
         return PS_ERR_INVALID;
     if (strchr(url->host, ':') != NULL) {
@@ -99,14 +109,14 @@ static ps_err_t build_post(const ps_url *url, const char *path, const char *cont
                            "POST %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: picoscreen/%s\r\n"
                            "Accept: application/json\r\nContent-Type: %s\r\n"
                            "Content-Length: %zu\r\nAuthorization: Bearer %s\r\n"
-                           "Connection: close\r\n\r\n%s",
-                           path, host, PS_VERSION, content_type, body_length, auth, body);
+                           "Connection: close\r\n\r\n",
+                           path, host, PS_VERSION, content_type, body_length, auth);
     } else {
         written = snprintf(request, capacity,
                            "POST %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: picoscreen/%s\r\n"
                            "Accept: application/json\r\nContent-Type: %s\r\n"
-                           "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
-                           path, host, PS_VERSION, content_type, body_length, body);
+                           "Content-Length: %zu\r\nConnection: close\r\n\r\n",
+                           path, host, PS_VERSION, content_type, body_length);
     }
     if (written < 0 || (size_t)written >= capacity)
         return PS_ERR_TOO_LARGE;
@@ -122,11 +132,18 @@ ps_err_t ps_http_async_begin_post(ps_http_async *job, const ps_url *url, const c
     if (job == NULL || url == NULL || path == NULL || path[0] != '/' ||
         !ps_http_safe_text(path, PS_HTTP_MAX_PATH) || !ps_http_safe_text(token, PS_HTTP_MAX_TOKEN))
         return PS_ERR_INVALID;
+    if (body_length > PS_HTTP_MAX_BODY)
+        return PS_ERR_TOO_LARGE;
     result = build_post(url, path, content_type, body, body_length, token, request, sizeof(request),
                         &length);
     if (result != PS_OK)
         return result;
-    return start_job(job, url, timeouts, request, length);
+    result = start_job(job, url, timeouts, request, length);
+    if (result == PS_OK) {
+        memcpy(job->raw, body, body_length);
+        job->post_length = body_length;
+    }
+    return result;
 }
 
 void ps_http_async_abort(ps_http_async *job) {

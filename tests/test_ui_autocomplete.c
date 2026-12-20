@@ -105,6 +105,7 @@ void check_m17_autocomplete_direct(void) {
     if (label)
         lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
     PS_CHECK(strcmp(lv_textarea_get_text(textarea), "G28") == 0);
+    test_ui_advance_ms(1);
     PS_CHECK(lv_obj_get_child_count(row) == 0);
 
     lv_textarea_set_text(textarea, "M1");

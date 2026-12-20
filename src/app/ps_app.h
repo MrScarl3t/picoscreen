@@ -25,6 +25,7 @@ typedef struct ps_app_options {
     char touch_path[PS_EVDEV_PATH_MAX];
     ps_settings settings;
     int32_t rotation;
+    bool rotation_explicit;
     bool read_only;
     bool help;
     int32_t bench_seconds;

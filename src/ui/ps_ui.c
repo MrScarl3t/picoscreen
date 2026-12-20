@@ -89,6 +89,7 @@ static bool s_nav_keep_next;
 static ps_retap_state s_retap[PS_SCREEN_ID_COUNT];
 static ps_scroll_snapshot s_pending_scroll;
 static bool s_pending_scroll_valid;
+static int32_t s_rendered_screen = -1;
 static bool s_reset_scroll_on_rebuild;
 static bool s_reset_scroll_on_refresh;
 static void show_screen_internal(int32_t index, bool from_back);
@@ -102,14 +103,36 @@ static bool effective_dev_mode(bool requested) {
 #endif
 }
 
+bool ps_ui_screen_eligible(int32_t index) {
+#define PS_SCREEN_GUARD_always true
+#define PS_SCREEN_GUARD_terminal ps_policy_allow_terminal()
+#define PS_SCREEN_GUARD_dev_mode effective_dev_mode(s_model.dev_mode)
+#define PS_SCREEN_TIER_eco 1
+#define PS_SCREEN_TIER_balanced 3
+    switch (index) {
+#define X(id, icon, title, symbol, guard, tier) \
+    case PS_SCREEN_ID_##id:                     \
+        return PS_TIER_ID >= PS_SCREEN_TIER_##tier && PS_SCREEN_GUARD_##guard;
+#include "ui/screens.def"
+#undef X
+    default:
+        return false;
+    }
+#undef PS_SCREEN_GUARD_always
+#undef PS_SCREEN_GUARD_terminal
+#undef PS_SCREEN_GUARD_dev_mode
+#undef PS_SCREEN_TIER_eco
+#undef PS_SCREEN_TIER_balanced
+}
+
 static int32_t allowed_screen(int32_t index) {
+    if (ps_ui_screen_eligible(index))
+        return index;
 #if !PS_OEM_LOCK_DEV
-    if (index == PS_SCREEN_ID_dev && !effective_dev_mode(s_model.dev_mode))
-        index = PS_SCREEN_ID_system;
+    if (index == PS_SCREEN_ID_dev)
+        return PS_SCREEN_ID_system;
 #endif
-    if (index == PS_SCREEN_ID_console && !ps_policy_allow_terminal())
-        index = PS_SCREEN_ID_home;
-    return index;
+    return PS_SCREEN_ID_home;
 }
 
 static bool vertical_scrollable(lv_obj_t *obj) {
@@ -406,7 +429,8 @@ static void rebuild(void) {
         memset(&s_pending_scroll, 0, sizeof(s_pending_scroll));
         s_pending_scroll_valid = false;
         s_reset_scroll_on_rebuild = false;
-    } else {
+        s_rendered_screen = -1;
+    } else if (s_rendered_screen >= 0) {
         s_pending_scroll = capture_active_scroll();
         s_pending_scroll_valid = true;
     }
@@ -430,6 +454,7 @@ void ps_ui_set_layout_path(const char *path) {
 
 /* Model reset helpers live in ps_ui_model_defaults.c. */
 void ps_ui_init(void) {
+    ps_system_network_reset();
     s_panel_diagonal = 0;
     ps_subjects_init();
     m3e_motion_set_speed(100);
@@ -457,6 +482,7 @@ void ps_ui_init(void) {
 
 void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_parent = parent;
+    s_rendered_screen = -1;
     if (model)
         s_model = *model;
     s_model.dev_mode = effective_dev_mode(s_model.dev_mode);
@@ -510,6 +536,7 @@ void ps_ui_set_model(const ps_ui_model *model) {
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = allowed_screen(active);
+    reflow = reflow || active != s_rendered_screen;
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed) {
@@ -550,7 +577,7 @@ static void show_screen_internal(int32_t index, bool from_back) {
     if (!s_parent || index < 0 || index >= ps_ui_screen_count())
         return;
     index = allowed_screen(index);
-    int32_t previous = s_model.active_screen;
+    int32_t previous = s_rendered_screen;
     bool same = index == previous;
     if (!same && !from_back && !s_nav_keep_next)
         ps_ui_nav_reset();
@@ -558,9 +585,10 @@ static void show_screen_internal(int32_t index, bool from_back) {
     ps_scroll_snapshot saved;
     memset(&saved, 0, sizeof(saved));
     if (s_pending_scroll_valid) {
-        saved = s_pending_scroll;
+        store_scroll(previous, &s_pending_scroll);
+        if (s_tabs[index].scroll_valid)
+            saved = s_tabs[index].scroll;
         s_pending_scroll_valid = false;
-        store_scroll(previous, &saved);
     } else if (same) {
         if (!s_reset_scroll_on_refresh) {
             saved = capture_active_scroll();
@@ -568,8 +596,10 @@ static void show_screen_internal(int32_t index, bool from_back) {
         }
         s_reset_scroll_on_refresh = false;
     } else {
-        ps_scroll_snapshot leaving = capture_active_scroll();
-        store_scroll(previous, &leaving);
+        if (previous >= 0) {
+            ps_scroll_snapshot leaving = capture_active_scroll();
+            store_scroll(previous, &leaving);
+        }
         if (index >= 0 && index < PS_SCREEN_ID_COUNT && s_tabs[index].scroll_valid)
             saved = s_tabs[index].scroll;
     }
@@ -580,15 +610,13 @@ static void show_screen_internal(int32_t index, bool from_back) {
     if (!content)
         return;
     /* Keep status/transient at 0..1 and the optional USB strip slot at 2. */
-    uint32_t keep = 0;
     uint32_t fixed = ps_shell_usb_slot() ? 3u : 2u;
     while (lv_obj_get_child_count(content) > fixed) {
         lv_obj_t *child = lv_obj_get_child(content, (int32_t)fixed);
         lv_obj_delete(child);
-        if (++keep > 8)
-            break;
     }
     lv_obj_t *page = k_factories[index](content, &s_ctx);
+    s_rendered_screen = index;
     if (page) {
         lv_obj_set_width(page, LV_PCT(100));
         lv_obj_set_flex_grow(page, 1);

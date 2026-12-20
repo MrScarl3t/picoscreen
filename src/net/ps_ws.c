@@ -111,6 +111,43 @@ static bool valid_close_code(uint16_t code) {
     return code <= 1014u || code >= 3000u;
 }
 
+static bool valid_utf8(const uint8_t *text, size_t length) {
+    size_t i = 0;
+    while (i < length) {
+        uint32_t code = text[i++];
+        uint32_t minimum;
+        size_t continuation;
+        if (code < 0x80)
+            continue;
+        if (code >= 0xc2 && code <= 0xdf) {
+            code &= 0x1f;
+            minimum = 0x80;
+            continuation = 1;
+        } else if (code >= 0xe0 && code <= 0xef) {
+            code &= 0x0f;
+            minimum = 0x800;
+            continuation = 2;
+        } else if (code >= 0xf0 && code <= 0xf4) {
+            code &= 0x07;
+            minimum = 0x10000;
+            continuation = 3;
+        } else {
+            return false;
+        }
+        if (continuation > length - i)
+            return false;
+        while (continuation-- != 0) {
+            uint8_t next = text[i++];
+            if ((next & 0xc0) != 0x80)
+                return false;
+            code = (code << 6) | (next & 0x3f);
+        }
+        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+            return false;
+    }
+    return true;
+}
+
 static ps_err_t make_event(ps_ws *ws, ps_ws_event *event) {
     if (is_control(ws->opcode)) {
         event->length = ws->control_len;
@@ -127,7 +164,8 @@ static ps_err_t make_event(ps_ws *ws, ps_ws_event *event) {
             }
             if (ws->control_len >= 2) {
                 event->close_code = (uint16_t)(((uint16_t)ws->control[0] << 8) | ws->control[1]);
-                if (!valid_close_code(event->close_code)) {
+                if (!valid_close_code(event->close_code) ||
+                    !valid_utf8(ws->control + 2, ws->control_len - 2)) {
                     return PS_ERR_PROTOCOL;
                 }
             }
@@ -139,6 +177,8 @@ static ps_err_t make_event(ps_ws *ws, ps_ws_event *event) {
         return PS_ERR_INCOMPLETE;
     }
     event->type = ws->fragment_opcode == 0x2u ? PS_WS_EVENT_BINARY : PS_WS_EVENT_TEXT;
+    if (event->type == PS_WS_EVENT_TEXT && !valid_utf8(ws->message, ws->message_len))
+        return PS_ERR_PROTOCOL;
     event->data = ws->message;
     event->length = ws->message_len;
     event->close_code = 0;

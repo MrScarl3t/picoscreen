@@ -96,6 +96,9 @@ static bool far_enough(int32_t ax, int32_t ay, int32_t bx, int32_t by) {
 
 static void reset_touch_state(ps_evdev *dev) {
     memset(dev->slot_down, 0, sizeof(dev->slot_down));
+    memset(dev->slot_have_x, 0, sizeof(dev->slot_have_x));
+    memset(dev->slot_have_y, 0, sizeof(dev->slot_have_y));
+    dev->primary_slot = -1;
     dev->btn_down = false;
     dev->slot = 0;
     dev->raw_x = 0;
@@ -130,6 +133,24 @@ static void update_state(ps_evdev *dev) {
         mt_down = mt_down || dev->slot_down[index];
     }
     dev->pressed = dev->btn_down || mt_down;
+    if (dev->type_b) {
+        if (!was_pressed || dev->primary_slot < 0 || !dev->slot_down[dev->primary_slot]) {
+            dev->primary_slot = -1;
+            for (index = 0; index < PS_EVDEV_SLOTS; index++) {
+                if (dev->slot_down[index]) {
+                    dev->primary_slot = index;
+                    break;
+                }
+            }
+        }
+        if (dev->primary_slot >= 0) {
+            index = dev->primary_slot;
+            dev->raw_x = dev->slot_x[index];
+            dev->raw_y = dev->slot_y[index];
+            dev->have_x = dev->slot_have_x[index];
+            dev->have_y = dev->slot_have_y[index];
+        }
+    }
     if (dev->have_x && dev->have_y) {
         ps_touch_transform(dev->raw_x, dev->raw_y, &dev->cal, dev->rotation, dev->width,
                            dev->height, &tx, &ty);
@@ -189,19 +210,36 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
             continue;
         }
         if (item->type == EV_SYN && item->code == SYN_DROPPED) {
+            ps_touch_event release = {false, dev->x, dev->y, dev->raw_x, dev->raw_y};
             reset_touch_state(dev);
             queue_reset(dev);
+            queue_append(dev, &release);
             dev->resync = true;
             continue;
         }
         if (item->type == EV_ABS) {
             if (item->code == ABS_MT_POSITION_X || (!dev->has_mt && item->code == ABS_X)) {
-                dev->raw_x = item->value;
-                dev->have_x = true;
+                if (dev->type_b) {
+                    if (dev->slot >= 0 && dev->slot < PS_EVDEV_SLOTS) {
+                        dev->slot_x[dev->slot] = item->value;
+                        dev->slot_have_x[dev->slot] = true;
+                    }
+                } else {
+                    dev->raw_x = item->value;
+                    dev->have_x = true;
+                }
             } else if (item->code == ABS_MT_POSITION_Y || (!dev->has_mt && item->code == ABS_Y)) {
-                dev->raw_y = item->value;
-                dev->have_y = true;
+                if (dev->type_b) {
+                    if (dev->slot >= 0 && dev->slot < PS_EVDEV_SLOTS) {
+                        dev->slot_y[dev->slot] = item->value;
+                        dev->slot_have_y[dev->slot] = true;
+                    }
+                } else {
+                    dev->raw_y = item->value;
+                    dev->have_y = true;
+                }
             } else if (item->code == ABS_MT_SLOT) {
+                dev->type_b = true;
                 if (item->value >= 0 && item->value < PS_EVDEV_SLOTS) {
                     dev->slot = item->value;
                 } else {
@@ -232,7 +270,7 @@ void ps_evdev_close(ps_evdev *dev) {
     if (dev == NULL) {
         return;
     }
-    if (dev->fd > 2) {
+    if (dev->fd >= 0) {
         close(dev->fd);
     }
     memset(dev, 0, sizeof(*dev));

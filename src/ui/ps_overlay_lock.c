@@ -157,7 +157,8 @@ static void create_root(void) {
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL);
 
-    title = m3e_label_create(s_root, "TOUCHSCREEN LOCKED", M3E_TEXT_TITLE, M3E_ROLE_ON_ERROR);
+    title = m3e_label_create(s_root, "TOUCHSCREEN LOCKED", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_style_text_color(title, lv_color_white(), 0);
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 
     center = lv_obj_create(s_root);
@@ -196,7 +197,8 @@ static void create_root(void) {
     lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_PRESS_LOST, NULL);
 
-    s_hint = m3e_label_create(s_root, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
+    s_hint = m3e_label_create(s_root, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_style_text_color(s_hint, lv_color_white(), 0);
     ps_ui_text_font(s_hint, &lv_font_montserrat_12);
     lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
     hint_update();

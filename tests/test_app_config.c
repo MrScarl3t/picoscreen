@@ -266,6 +266,15 @@ static void test_display_ready_full_refresh(void) {
         lv_refr_now(app->display); /* Retry must cover even the far corner. */
         PS_CHECK(app->display_ready);
         PS_CHECK(pixels[64 * 64 - 1] == UINT16_MAX);
+
+        app->display_ready = false;
+        app->display_frame_retries = 0;
+        app->fb.mem = NULL;
+        lv_obj_invalidate(screen);
+        for (int i = 0; i < 8; ++i)
+            lv_refr_now(app->display);
+        PS_CHECK(!app->display_ready && !app->display_frame_retry);
+        PS_CHECK(app->display_frame_retries == 3);
     }
     lv_deinit();
     ps_app_display_free(app);

@@ -135,8 +135,14 @@ void test_model_sync_preserves_settings(void) {
     PS_CHECK(model.generation == 9);
     PS_CHECK(model.object_count == 1);
     PS_CHECK(strcmp(model.objects[0], "Benchy") == 0);
+    model.update_pending = 2;
+    model.host_pressure = 13;
+    model.pid_target = 200;
     session.snapshot.sequence++;
     PS_CHECK(ps_app_model_sync(&model, &session, now, &sequence, &link_seen, &stale_seen));
+    PS_CHECK(model.update_pending == 2);
+    PS_CHECK(model.host_pressure == 13);
+    PS_CHECK(model.pid_target == 200);
     PS_CHECK(model.object_count == 1);
     PS_CHECK(strcmp(model.objects[0], "Benchy") == 0);
     PS_CHECK(model.usb_present);
@@ -199,11 +205,13 @@ void test_usb_mount_parse(void) {
                               "/dev/sdd1 /mnt/usb ext4 rw 0 0\n"
                               "/dev/sde1 /media ntfs rw 0 0\n";
     static const char *ONLY_EXT4 = "/dev/sda1 /media/usb ext4 rw 0 0\n";
+    static const char *PARENT_PATH = "/dev/sda1 /media/usb/../other vfat rw 0 0\n";
     static const char *ESCAPED = "/dev/sda1 /media/My\\040USB vfat rw 0 0\n";
     char mount[PS_USB_MOUNT_PATH_MAX];
     PS_CHECK(ps_usb_mount_parse(PROC, strlen(PROC), mount, sizeof(mount)));
     PS_CHECK(strcmp(mount, "/media/usb") == 0);
     PS_CHECK(!ps_usb_mount_parse(ONLY_EXT4, strlen(ONLY_EXT4), mount, sizeof(mount)));
+    PS_CHECK(!ps_usb_mount_parse(PARENT_PATH, strlen(PARENT_PATH), mount, sizeof(mount)));
     PS_CHECK(ps_usb_mount_parse(ESCAPED, strlen(ESCAPED), mount, sizeof(mount)));
     PS_CHECK(strcmp(mount, "/media/My USB") == 0);
     {

@@ -319,12 +319,59 @@ static void test_command_backpressure(void) {
     PS_CHECK(session.cmd_queue_count == 0);
     PS_CHECK(ps_ws_tx_pending(&session.ws));
 
+    static const char READY[] = "{\"jsonrpc\":\"2.0\",\"method\":\"notify_klippy_ready\"}";
+    session.started = true;
+    PS_CHECK(ps_session_handle_text(&session, (const uint8_t *)READY, strlen(READY), now) == PS_OK);
+    PS_CHECK(session.state == PS_SESSION_DISCOVERING);
+    PS_CHECK(session.deferred == PS_SESSION_PENDING_OBJECTS);
+
     while (recv(sockets[1], buffer, sizeof(buffer), MSG_DONTWAIT) > 0) {
     }
     PS_CHECK(ps_ws_flush(&session.ws) == PS_OK);
-    ps_session_cmd_step(&session, now);
     PS_CHECK(session.ws.frames_out == 1);
+    ps_session_step(&session, now);
+    PS_CHECK(session.state == PS_SESSION_DISCOVERING);
+    PS_CHECK(session.deferred == PS_SESSION_PENDING_NONE);
+    PS_CHECK(session.pending == PS_SESSION_PENDING_OBJECTS);
+    PS_CHECK(session.ws.frames_out == 2);
+    PS_CHECK(session.cmd_state == PS_CMD_INFLIGHT && session.cmd_id != session.pending_id);
     ps_session_shutdown(&session);
+    close(sockets[1]);
+}
+
+static void test_blocked_pong_deadlines(void) {
+    int sockets[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, sockets) != 0) {
+        PS_CHECK(false);
+        return;
+    }
+    ps_session session;
+    ps_session_init(&session);
+    session.started = true;
+    session.ws.fd = sockets[0];
+    session.ws.state = PS_WS_OPEN;
+    session.state = PS_SESSION_LIVE;
+    session.timeouts.write_ms = 1000;
+    int64_t now = ps_now_ms();
+    session.last_ping_ms = now;
+    session.cmd_state = PS_CMD_INFLIGHT;
+    session.cmd_id = 1;
+    session.cmd_deadline_ms = now + 100;
+    char buffer[1024] = {0};
+    while (send(sockets[0], buffer, sizeof(buffer), MSG_DONTWAIT) > 0) {
+    }
+    while (send(sockets[0], buffer, 1, MSG_DONTWAIT) > 0) {
+    }
+    PS_CHECK(ps_ws_send_text(&session.ws, "x", 1, 0) == PS_ERR_INCOMPLETE);
+    static const uint8_t PING[] = {0x89, 0x00};
+    PS_CHECK(send(sockets[1], PING, sizeof(PING), 0) == (ssize_t)sizeof(PING));
+    ps_session_step(&session, now);
+    PS_CHECK(session.pong_pending && session.tx_deadline_ms == now + 1000);
+    ps_session_step(&session, now + 100);
+    PS_CHECK(session.state == PS_SESSION_LIVE && session.cmd_state == PS_CMD_UNCERTAIN);
+    ps_session_step(&session, now + 1000);
+    PS_CHECK(session.state == PS_SESSION_BACKOFF && session.tx_deadline_ms == 0);
+    PS_CHECK(!session.pong_pending);
     close(sockets[1]);
 }
 
@@ -334,6 +381,7 @@ int main(void) {
     test_command_offline_after_disconnect();
     test_command_ack();
     test_command_backpressure();
+    test_blocked_pong_deadlines();
     test_command_read_only();
     test_command_uncertain_no_retry();
     test_command_queue_dropped_on_disconnect();

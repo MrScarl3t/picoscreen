@@ -23,31 +23,25 @@ static size_t header_end(const char *raw, size_t length) {
     }
     return 0;
 }
-static bool chunked_body_done(const ps_http_async *job) {
-    const char *tail;
-    if (job->raw_length < job->header_length + 5)
-        return false;
-    tail = job->raw + job->raw_length - 5;
-    return memcmp(tail, "0\r\n\r\n", 5) == 0;
-}
 static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, bool eof) {
     const char *body = job->raw + job->header_length;
     size_t available = job->raw_length - job->header_length;
     size_t length;
     if (job->chunked) {
-        if (!eof && !chunked_body_done(job))
-            return PS_ERR_INCOMPLETE;
         {
             ps_err_t decoded = ps_http_decode_chunked(body, available, response);
             if (decoded != PS_OK)
-                return decoded;
+                return eof && decoded == PS_ERR_INCOMPLETE ? PS_ERR_IO : decoded;
         }
     } else {
+        /* EOF delimits responses without either framing header. */
+        if (!response->has_content_length && !eof)
+            return PS_ERR_INCOMPLETE;
         length = response->has_content_length ? response->content_length : available;
         if (length > PS_HTTP_MAX_BODY)
             return PS_ERR_TOO_LARGE;
         if (available < length)
-            return PS_ERR_INCOMPLETE;
+            return eof ? PS_ERR_IO : PS_ERR_INCOMPLETE;
         memcpy(response->body, body, length);
         response->body[length] = '\0';
         response->body_length = length;
@@ -66,6 +60,7 @@ static bool finish(ps_http_async *job, ps_err_t error) {
     job->fd = -1;
     job->state = PS_HTTP_ASYNC_IDLE;
     job->error = error;
+    memset(job->request, 0, sizeof(job->request));
     return true;
 }
 static bool receive_ready(ps_http_async *job, ps_http_response *response) {
@@ -91,6 +86,9 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
         job->raw_length += (size_t)received;
         if (!job->header_ready) {
             job->header_length = header_end(job->raw, job->raw_length);
+            if (job->header_length > PS_HTTP_MAX_HEADER ||
+                (job->header_length == 0 && job->raw_length >= PS_HTTP_MAX_HEADER))
+                return finish(job, PS_ERR_TOO_LARGE);
             if (job->header_length == 0)
                 continue;
             ps_http_response_reset(response);
@@ -139,7 +137,10 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
     if (job->state == PS_HTTP_ASYNC_CONNECTING) {
         struct pollfd probe = {job->fd, POLLOUT, 0};
         ps_err_t connected;
-        if (poll(&probe, 1, 0) <= 0)
+        int ready = poll(&probe, 1, 0);
+        if (ready < 0 && errno != EINTR)
+            return finish(job, PS_ERR_IO);
+        if (ready <= 0)
             return false;
         connected = ps_http_finish_connect(job->fd);
         if (connected != PS_OK)
@@ -157,21 +158,28 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
             return finish(job, handshake);
         job->state = PS_HTTP_ASYNC_SENDING;
     }
-    if (job->state == PS_HTTP_ASYNC_SENDING) {
+    while (job->state == PS_HTTP_ASYNC_SENDING) {
+        bool header = job->request_sent < job->request_length;
+        size_t *offset = header ? &job->request_sent : &job->post_sent;
+        size_t length = header ? job->request_length : job->post_length;
+        const char *data = header ? job->request : job->raw;
+        if (*offset == length) {
+            job->state = PS_HTTP_ASYNC_RECEIVING;
+            break;
+        }
         ssize_t sent = job->tls.active
-                           ? ps_tls_write(&job->tls, job->request + job->request_sent,
-                                          job->request_length - job->request_sent)
-                           : send(job->fd, job->request + job->request_sent,
-                                  job->request_length - job->request_sent, MSG_NOSIGNAL);
+                           ? ps_tls_write(&job->tls, data + *offset, length - *offset)
+                           : send(job->fd, data + *offset, length - *offset, MSG_NOSIGNAL);
         if (sent < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
                 return false;
             return finish(job, PS_ERR_IO);
         }
-        job->request_sent += (size_t)sent;
-        if (job->request_sent < job->request_length)
+        if (sent == 0)
+            return finish(job, PS_ERR_IO);
+        *offset += (size_t)sent;
+        if (*offset < length)
             return false;
-        job->state = PS_HTTP_ASYNC_RECEIVING;
     }
     if (job->state == PS_HTTP_ASYNC_RECEIVING)
         return receive_ready(job, response);

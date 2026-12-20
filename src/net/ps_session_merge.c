@@ -21,7 +21,7 @@ static uint32_t seconds_or_zero(double value) {
 
 static void merge_status_object(ps_session *session, yyjson_val *status) {
     ps_snapshot *snapshot = &session->snapshot;
-    ps_calibration *cal = ps_session_calibration_prepare(session);
+    ps_calibration *cal = &session->calibration;
     yyjson_val *print_stats = object_at(status, "print_stats");
     yyjson_val *display = object_at(status, "display_status");
     yyjson_val *sdcard = object_at(status, "virtual_sdcard");
@@ -71,7 +71,9 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     if (sdcard != NULL) {
         double value;
         progress = number_at(sdcard, "progress", NAN);
-        if (isfinite(progress) && progress >= 0.0 && progress <= 1.0) {
+        double displayed = number_at(display, "progress", NAN);
+        if (!(isfinite(displayed) && displayed >= 0.0 && displayed <= 1.0) && isfinite(progress) &&
+            progress >= 0.0 && progress <= 1.0) {
             snapshot->progress = (float)progress;
         }
         if (number_present(sdcard, "file_position", &value)) {
@@ -118,11 +120,10 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         }
     }
     snapshot->sequence++;
-    ps_session_calibration_commit(session);
 }
 
 void ps_session_merge_status(ps_session *session, yyjson_val *status, int64_t now) {
-    if (session == NULL || !yyjson_is_obj(status)) {
+    if (session == NULL || !yyjson_is_obj(status) || yyjson_obj_size(status) == 0) {
         return;
     }
     merge_status_object(session, status);

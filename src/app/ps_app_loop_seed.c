@@ -83,12 +83,13 @@ bool ps_app_seed_kinematics(ps_app *app, bool live, int64_t now) {
             ps_session_set_kinematics(&app->session, app->startup_resp.body,
                                       app->startup_resp.body_length);
         }
+        ps_http_async_abort(&app->kinematics_job);
         if (app->session.kinematics[0] != '\0') {
             app->kinematics_seeded = true;
-        } else {
-            kinematics_advance(app, now);
+            return true;
         }
-        return true;
+        kinematics_advance(app, now);
+        return false;
     }
     if (app->kinematics_seeded || app->session.kinematics[0] != '\0' ||
         now < app->kinematics_retry_ms) {

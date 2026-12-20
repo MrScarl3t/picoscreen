@@ -9,7 +9,7 @@
 
 #include <math.h>
 
-static yyjson_val *extruder_object(yyjson_val *status) {
+yyjson_val *extruder_object(yyjson_val *status) {
     yyjson_val *value = object_at(status, "extruder");
     if (value != NULL) {
         return value;
@@ -61,13 +61,14 @@ void ps_session_merge_bed_mesh(yyjson_val *status, ps_snapshot *snapshot) {
     if (bed_mesh == NULL) {
         return;
     }
+    matrix = yyjson_obj_get(bed_mesh, "probed_matrix");
+    (void)string_at(bed_mesh, "profile_name", snapshot->mesh_profile,
+                    sizeof(snapshot->mesh_profile));
+    if (matrix == NULL)
+        return;
     snapshot->mesh_valid = false;
     snapshot->mesh_rows = 0;
     snapshot->mesh_cols = 0;
-    snapshot->mesh_profile[0] = '\0';
-    (void)string_at(bed_mesh, "profile_name", snapshot->mesh_profile,
-                    sizeof(snapshot->mesh_profile));
-    matrix = yyjson_obj_get(bed_mesh, "probed_matrix");
     if (!yyjson_is_arr(matrix)) {
         return;
     }

@@ -192,10 +192,10 @@ bool ps_thumb_cache_retain(ps_thumb_cache *cache, const char *key, ps_thumb_view
     for (index = 0; index < PS_THUMB_SLOTS; index++) {
         ps_thumb_slot *slot = &cache->slots[index];
         if (slot->used && strcmp(slot->key, key) == 0) {
+            if (slot->pins == UINT16_MAX)
+                return false;
             slot->age = ++cache->clock;
-            if (slot->pins < UINT16_MAX) {
-                slot->pins++;
-            }
+            slot->pins++;
             view->width = PS_THUMB_TILE;
             view->height = PS_THUMB_TILE;
             view->data = cache->pixels[index].bytes;

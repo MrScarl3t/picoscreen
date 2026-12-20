@@ -1,6 +1,6 @@
 /*
  * Purpose: Parses and stores Moonraker calibration configuration.
- * Ownership: Owns bounded per-session calibration slots.
+ * Ownership: Calibration belongs to the caller's session.
  * Threading: Called from the single session owner thread.
  * Lifetime: Returned calibration belongs to the session and remains valid until reset.
  * Related: net/ps_session_merge.c, net/ps_session_internal.h.
@@ -10,75 +10,22 @@
 #include <stdio.h>
 #include <string.h>
 
-#define PS_CAL_SLOTS 4
-typedef struct cal_slot {
-    const ps_session *session;
-    uint64_t seq;
-    ps_calibration cal;
-} cal_slot;
-static cal_slot s_cal_slots[PS_CAL_SLOTS];
-
-static cal_slot *cal_slot_for(const ps_session *session, bool create) {
-    size_t index;
-    cal_slot *slot = NULL;
-    for (index = 0; index < PS_CAL_SLOTS; index++) {
-        if (s_cal_slots[index].session == session) {
-            return &s_cal_slots[index];
-        }
-        if (create && s_cal_slots[index].session == NULL && slot == NULL) {
-            slot = &s_cal_slots[index];
-        }
-    }
-    if (!create) {
-        return NULL;
-    }
-    if (slot == NULL) {
-        slot = &s_cal_slots[0];
-    }
-    memset(slot, 0, sizeof(*slot));
-    slot->session = session;
-    return slot;
-}
-
-ps_calibration *ps_session_calibration_prepare(ps_session *session) {
-    cal_slot *slot = cal_slot_for(session, true);
-    if (slot->seq != session->snapshot.sequence) {
-        memset(&slot->cal, 0, sizeof(slot->cal));
-        slot->seq = session->snapshot.sequence;
-    }
-    return &slot->cal;
-}
-
-void ps_session_calibration_commit(ps_session *session) {
-    cal_slot *slot = cal_slot_for(session, false);
-    if (slot != NULL) {
-        slot->seq = session->snapshot.sequence;
-    }
-}
-
 const ps_calibration *ps_session_calibration_get(const ps_session *session) {
-    cal_slot *slot = cal_slot_for(session, false);
-    return slot == NULL ? NULL : &slot->cal;
+    return session == NULL ? NULL : &session->calibration;
 }
 
 void ps_session_calibration_reset_cfg(ps_session *session) {
-    cal_slot *slot;
     if (session == NULL) {
         return;
     }
-    slot = cal_slot_for(session, true);
-    memset(&slot->cal, 0, sizeof(slot->cal));
-    slot->seq = session->snapshot.sequence;
+    memset(&session->calibration, 0, sizeof(session->calibration));
 }
 
 ps_calibration *ps_session_calibration_edit(ps_session *session) {
-    cal_slot *slot;
     if (session == NULL) {
         return NULL;
     }
-    slot = cal_slot_for(session, true);
-    slot->seq = session->snapshot.sequence;
-    return &slot->cal;
+    return &session->calibration;
 }
 
 static yyjson_val *cal_section(yyjson_val *configfile, const char *name) {

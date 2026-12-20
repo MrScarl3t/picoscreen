@@ -65,7 +65,10 @@ void ps_wifi_parse_gateway(const char *text, const char *iface, char *out, size_
             if (sscanf(line, "default via %47s", gw) == 1 && gw[0]) {
                 char dev_match[64];
                 snprintf(dev_match, sizeof(dev_match), " dev %s", iface);
-                if (!iface[0] || strstr(line, dev_match) != NULL) {
+                const char *match = strstr(line, dev_match);
+                if (!iface[0] ||
+                    (match != NULL && (match[sizeof(" dev ") - 1 + strlen(iface)] == '\0' ||
+                                       match[sizeof(" dev ") - 1 + strlen(iface)] == ' '))) {
                     ps_wifi_copy_str(out, cap, gw);
                     return;
                 }

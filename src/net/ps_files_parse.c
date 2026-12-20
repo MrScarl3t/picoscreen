@@ -137,8 +137,8 @@ ps_err_t ps_parse_file_metadata(char *json, size_t length, ps_file_entry *entry)
         return PS_ERR_PROTOCOL;
     }
     entry->estimated_s = number_u32(result, "estimated_time", 0);
-    entry->filament_mm = (float)finite_number(result, "filament_total", 0.0);
-    entry->filament_g = (float)finite_number(result, "filament_weight_total", 0.0);
+    entry->filament_mm = (float)fmax(0.0, finite_number(result, "filament_total", 0.0));
+    entry->filament_g = (float)fmax(0.0, finite_number(result, "filament_weight_total", 0.0));
     entry->size = number_u64(result, "size", entry->size);
     entry->modified = number_i64(result, "modified", entry->modified);
     if (entry->name[0] == '\0') {

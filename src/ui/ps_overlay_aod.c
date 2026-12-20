@@ -53,7 +53,8 @@ static void stop_timer(void) {
 
 static lv_obj_t *make_label(lv_obj_t *parent, m3e_text_role_t role, const lv_font_t *font,
                             lv_opa_t opa) {
-    lv_obj_t *label = m3e_label_create(parent, "", role, M3E_ROLE_ON_ERROR);
+    lv_obj_t *label = m3e_label_create(parent, "", role, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_style_text_color(label, lv_color_white(), 0);
     if (font)
         ps_ui_text_font(label, font);
     lv_obj_set_style_text_opa(label, opa, 0);
@@ -67,7 +68,8 @@ static void update_clock(void) {
     if (!s_clock)
         return;
     now = time(NULL);
-    localtime_r(&now, &tm_now);
+    if (!localtime_r(&now, &tm_now))
+        return;
     snprintf(text, sizeof(text), "%02d:%02d", tm_now.tm_hour, tm_now.tm_min);
     lv_label_set_text(s_clock, text);
 }

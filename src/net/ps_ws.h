@@ -102,6 +102,7 @@ ps_err_t ps_ws_open_step(ps_ws *ws, int64_t now);
 /* Reads at most one complete message; PS_ERR_INCOMPLETE means "try again later". */
 ps_err_t ps_ws_read(ps_ws *ws, ps_ws_event *event);
 
+/* INCOMPLETE/TIMEOUT may leave a frame queued: flush it or close the socket. */
 ps_err_t ps_ws_send_text(ps_ws *ws, const char *text, size_t length, uint32_t timeout_ms);
 ps_err_t ps_ws_send_ping(ps_ws *ws, uint32_t timeout_ms);
 ps_err_t ps_ws_send_pong(ps_ws *ws, const uint8_t *data, size_t length, uint32_t timeout_ms);

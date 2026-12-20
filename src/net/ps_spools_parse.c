@@ -7,6 +7,7 @@
  */
 #include "net/ps_json.h"
 #include "net/ps_spools_net.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 static void copy_text(char *out, size_t capacity, const char *text) {
@@ -49,7 +50,7 @@ static double child_number(yyjson_val *object, const char *key, double fallback)
 }
 static uint32_t number_u32(yyjson_val *object, const char *key, uint32_t fallback) {
     double number = child_number(object, key, (double)fallback);
-    if (number < 0.0)
+    if (!isfinite(number) || number < 0.0)
         return fallback;
     return number > 4294967295.0 ? 4294967295u : (uint32_t)number;
 }
@@ -112,7 +113,7 @@ static bool parse_spool(yyjson_val *item, ps_spool *spool) {
     filament_name = child_text(item, "name");
     vendor = vendor_text(item);
     material = child_text(item, "material");
-    if (vendor && filament_name && filament_name[0]) {
+    if (vendor && vendor[0] && filament_name && filament_name[0]) {
         snprintf(spool->name, sizeof(spool->name), "%s %s", vendor, filament_name);
     } else {
         copy_text(spool->name, sizeof(spool->name),
@@ -242,7 +243,7 @@ ps_err_t ps_parse_spoolman_spools(char *json, size_t length, ps_spools *spools) 
         } else if (yyjson_is_obj(result)) {
             container = result;
             items = yyjson_obj_get(result, "spools");
-        } else if (yyjson_is_obj(document.root)) {
+        } else if (yyjson_is_obj(document.root) && yyjson_obj_get(document.root, "error") == NULL) {
             items = yyjson_obj_get(document.root, "spools");
         }
     }
@@ -282,13 +283,13 @@ ps_err_t ps_parse_spoolman_spool_id(char *json, size_t length, ps_spools *spools
         ps_json_release(&document);
         return PS_ERR_PROTOCOL;
     }
-    id = number_u32(result, "spool_id", number_u32(result, "id", 0));
+    id = yyjson_obj_get(result, "spool_id") != NULL ? number_u32(result, "spool_id", 0)
+                                                    : number_u32(result, "id", 0);
     spools->enabled = true;
     spools->available = true;
-    if (id != 0) {
-        spools->active_id = id;
-        (void)ps_spools_set_active(spools, id);
-    }
+    spools->active_id = id;
+    for (size_t i = 0; i < spools->spool_count && i < PS_SPOOL_MAX; i++)
+        spools->spools[i].active = id != 0 && spools->spools[i].id == id;
     ps_json_release(&document);
     return PS_OK;
 }

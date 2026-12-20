@@ -213,7 +213,29 @@ void test_loopback_switch(void) {
             PS_CHECK(held[kind] >= 0);
         }
 
+#if PS_TIER_ID >= 3
+        int install_peer = -1;
+        if (cycle == 0) {
+            const ps_app_update_offer offer = {.port = app->files.url.port,
+                                               .policy_path = "/fixture/policy.cfg",
+                                               .policy_allowed = true};
+            PS_CHECK(ps_app_update_flow_request(&app->update_install, &offer, now) == PS_OK);
+            if (poll(&old_listener, 1, 150) == 1)
+                install_peer = accept(server_a, NULL, NULL);
+            PS_CHECK(install_peer >= 0);
+        }
+#endif
         PS_CHECK(ps_app_session_switch(app, url_b) == PS_OK);
+#if PS_TIER_ID >= 3
+        PS_CHECK(app->update_install == NULL);
+        if (install_peer >= 0) {
+            struct pollfd retired = {.fd = install_peer, .events = POLLIN};
+            char byte;
+            PS_CHECK(poll(&retired, 1, 150) == 1);
+            PS_CHECK(recv(install_peer, &byte, 1, MSG_DONTWAIT) == 0);
+            close(install_peer);
+        }
+#endif
         PS_CHECK(app->model.file_count == 0 && app->model.usb_file_count == 0);
         PS_CHECK(app->model.usb_present);
         PS_CHECK(strcmp(app->model.usb_mount, "/media/test-usb") == 0);
@@ -252,6 +274,22 @@ void test_loopback_switch(void) {
             PS_CHECK(app->model.updates.count == 1);
             PS_CHECK(app->model.power.count == 1 &&
                      strcmp(app->model.power.devices[0].device, "B") == 0);
+            if (cycle == 0) {
+                const char changed_status[] =
+                    "{\"result\":{\"spoolman_connected\":true,\"spool_id\":333}}";
+                int64_t refresh = now + 15000;
+                exchange(app, SPOOLS, server_b, refresh, initial_requests[SPOOLS], changed_status,
+                         strlen(changed_status));
+                int proxy =
+                    receive_request(app, SPOOLS, server_b, refresh, "POST /server/spoolman/proxy ");
+                PS_CHECK(proxy >= 0);
+                if (proxy >= 0)
+                    close(proxy);
+                step_client(app, SPOOLS, refresh);
+                PS_CHECK(app->model.spools.active_id == 333);
+                PS_CHECK(app->model.spools.spool_count == 1 &&
+                         app->model.spools.spools[0].id == 222);
+            }
         }
 #endif
         if (cycle == 0 && retained) {

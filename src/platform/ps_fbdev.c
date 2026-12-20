@@ -18,6 +18,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+static bool format_supported(const struct fb_var_screeninfo *var);
+
 const char *ps_fbdev_discover(char *path, size_t capacity) {
     int32_t index;
     if (path == NULL || capacity < 12) {
@@ -31,9 +33,7 @@ const char *ps_fbdev_discover(char *path, size_t capacity) {
         if (fd < 0) {
             continue;
         }
-        if (ioctl(fd, FBIOGET_VSCREENINFO, &var) == 0 &&
-            (var.bits_per_pixel == 16 || var.bits_per_pixel == 32) && var.xres > 0 &&
-            var.yres > 0) {
+        if (ioctl(fd, FBIOGET_VSCREENINFO, &var) == 0 && format_supported(&var)) {
             close(fd);
             return path;
         }
@@ -43,6 +43,9 @@ const char *ps_fbdev_discover(char *path, size_t capacity) {
 }
 
 static bool format_supported(const struct fb_var_screeninfo *var) {
+    if (var == NULL || var->xres == 0 || var->yres == 0) {
+        return false;
+    }
     if (var->bits_per_pixel == 16) {
         bool rgb565 = var->red.offset == 11 && var->green.offset == 5 && var->blue.offset == 0 &&
                       var->red.length == 5 && var->green.length == 6 && var->blue.length == 5;
@@ -54,8 +57,9 @@ static bool format_supported(const struct fb_var_screeninfo *var) {
         if (var->red.length == 0 || var->green.length == 0 || var->blue.length == 0) {
             return false;
         }
-        if (var->red.offset + var->red.length > 32 || var->green.offset + var->green.length > 32 ||
-            var->blue.offset + var->blue.length > 32) {
+        if (var->red.offset >= 32 || var->green.offset >= 32 || var->blue.offset >= 32 ||
+            var->red.length > 32 - var->red.offset || var->green.length > 32 - var->green.offset ||
+            var->blue.length > 32 - var->blue.offset) {
             return false;
         }
         return true;

@@ -188,6 +188,18 @@ void test_printers_store(void) {
         (void)fputs("version: 1\nactive: 9\n", file);
         fclose(file);
     }
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.3", "Seed") == PS_ERR_IO);
+    PS_CHECK(ps_printers_count() == 0);
+    file = fopen(store_path, "rb");
+    PS_CHECK(file != NULL);
+    if (file != NULL) {
+        char unchanged[64];
+        size_t used = fread(unchanged, 1, sizeof(unchanged) - 1, file);
+        unchanged[used] = '\0';
+        PS_CHECK(strcmp(unchanged, "version: 1\nactive: 9\n") == 0);
+        fclose(file);
+    }
+    PS_CHECK(unlink(store_path) == 0);
     PS_CHECK(ps_printers_init(config_path, "http://127.0.0.3", "Seed") == PS_OK);
     PS_CHECK(ps_printers_count() == 1);
     PS_CHECK(ps_printers_active() == 0);
@@ -198,6 +210,13 @@ void test_printers_store(void) {
         PS_CHECK(strcmp(profile->host, "127.0.0.3") == 0);
         PS_CHECK(profile->port == 80);
     }
+    PS_CHECK(unlink(store_path) == 0);
+    PS_CHECK(ps_printers_init(config_path, "https://127.0.0.3", "Secure") == PS_OK);
+    PS_CHECK(ps_printers_url(0, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "https://127.0.0.3:443") == 0);
+    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.1", "Other") == PS_OK);
+    PS_CHECK(ps_printers_url(0, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "https://127.0.0.3:443") == 0);
     PS_CHECK(ps_printers_init(NULL, "http://127.0.0.1:7125", "Moonraker") == PS_ERR_INVALID);
     PS_CHECK(ps_printers_count() == 0);
     (void)unlink(temporary);

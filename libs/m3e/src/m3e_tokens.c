@@ -83,7 +83,8 @@ static const lv_font_t *family_font(const lv_font_t *font) {
     if (!font || m3e__font_base_px(font) <= 0)
         return font;
 #if LV_FONT_UNSCII_16
-    if (s_font_family == M3E_FONT_MONO)
+    int32_t px = m3e__font_base_px(font);
+    if (s_font_family == M3E_FONT_MONO && px >= 12 && px <= 16)
         return mono_font();
 #endif
     return font;

@@ -47,7 +47,10 @@ static void refresh_pressed(lv_event_t *e) {
         /* Submit already surfaced the specific failure reason. */
         return;
     }
-    ps_ui_toast_show("Checking for updates...", 1800, false);
+    /* No live update intent was submitted when control is unavailable. */
+    if (model->control_enabled && ps_ui_intent_control() &&
+        (model->caps.flags & PS_CAP_UPDATE) != 0)
+        ps_ui_toast_show("Checking for updates...", 1800, false);
 }
 
 static const char *state_summary(const ps_ui_model *model, const ps_update_status *updates,
@@ -83,7 +86,7 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
     lv_obj_t *info = ps_ui_col(row);
     lv_obj_set_flex_grow(info, 1);
     ps_ui_pad(info, 0, 0, 0);
-    lv_obj_t *title = ps_ui_label(info, "Update Manager", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(info, "Software Updates", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     ps_ui_fit(title);
     lv_obj_t *status =
@@ -113,7 +116,8 @@ static void build_state_note(lv_obj_t *parent, const ps_ui_model *model,
         ps_sys_note(card.body, "Moonraker reported no managed update components.");
         return;
     }
-    ps_sys_note(card.body, "Offline - showing the last known update status.");
+    if (!live)
+        ps_sys_note(card.body, "Offline - showing the last known update status.");
     if (updates->truncated) {
         ps_sys_note(card.body, "Moonraker reported more components than this bounded view stores.");
     }
@@ -158,6 +162,6 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             ps_system_updates_row_available(card.body, i, component);
     }
     if (!updates->enabled || !updates->available || updates->count == 0 ||
-        model->link_state != PS_LINK_LIVE)
+        model->link_state != PS_LINK_LIVE || updates->truncated)
         build_state_note(parent, model, updates);
 }

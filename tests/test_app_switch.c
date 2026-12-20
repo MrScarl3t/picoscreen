@@ -66,6 +66,8 @@ static void test_job_descriptors(void) {
     app->model.file_count = 1;
     app->model.current_meta_valid = true;
     app->model.thumbnails = true;
+    snprintf(app->model.gcode, sizeof(app->model.gcode), "%s", "G28");
+    snprintf(app->model.kinematics, sizeof(app->model.kinematics), "%s", "CoreXY");
     PS_CHECK(ps_app_session_switch(app, "http://127.0.0.1:12345") == PS_OK);
     for (size_t i = 0; i < 4; i++) {
         if (fds[i] >= 0) {
@@ -75,6 +77,7 @@ static void test_job_descriptors(void) {
     }
     PS_CHECK(app->files.url.port == 12345 && app->usb.url.port == 12345);
     PS_CHECK(app->model.file_count == 0 && !app->model.current_meta_valid);
+    PS_CHECK(app->model.gcode[0] == '\0' && app->model.kinematics[0] == '\0');
     PS_CHECK(app->model.thumbnails);
 #if PS_TIER_ID >= 3
     app->model.self_update_status = PS_OK;

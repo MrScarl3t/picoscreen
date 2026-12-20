@@ -187,6 +187,7 @@ void ps_ui_button_fit(lv_obj_t *button) {
 
 lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size) {
     lv_obj_t *dot = lv_obj_create(parent);
+    lv_obj_set_clickable(dot, false);
     lv_obj_set_size(dot, size, size);
     lv_obj_set_scrollable(dot, false);
     lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
@@ -214,7 +215,7 @@ lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size) {
 void ps_ui_input_style(lv_obj_t *textarea) {
     if (!textarea)
         return;
-    lv_obj_set_height(textarea, 48);
+    lv_obj_set_height(textarea, m3e_scale_px(48));
     lv_obj_set_style_bg_color(textarea, m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH), 0);
     lv_obj_set_style_bg_opa(textarea, LV_OPA_COVER, 0);
     lv_obj_set_style_text_color(textarea, m3e_color(M3E_ROLE_ON_SURFACE), 0);

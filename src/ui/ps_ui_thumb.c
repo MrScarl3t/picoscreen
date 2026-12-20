@@ -51,7 +51,8 @@ static void thumb_image_apply_scale(lv_obj_t *img, const ps_thumb_image *image, 
         return;
     scale_w = (uint32_t)(((int64_t)width * 256) / image->view.width);
     scale_h = (uint32_t)(((int64_t)height * 256) / image->view.height);
-    lv_image_set_scale(img, scale_w < scale_h ? scale_w : scale_h);
+    uint32_t scale = scale_w < scale_h ? scale_w : scale_h;
+    lv_image_set_scale(img, scale ? scale : 1);
 }
 
 static void thumb_image_size(lv_event_t *e) {

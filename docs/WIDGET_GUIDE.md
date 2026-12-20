@@ -12,6 +12,9 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
   Included by `src/ui/ps_shell.c` (nav items), `src/ui/ps_ui.c` (factory table
   `ps_screen_<id>`), and `src/ui/screens_ids.h` (`PS_SCREEN_ID_*` enum). Screen
   order is Home, Spools, Print, Console, System; Spools is tier-gated at 3.
+  The shared screen eligibility check evaluates registry guards and tiers for
+  navigation and direct screen requests. Spools remains available at supported
+  tiers even when MMU and Spoolman capabilities are absent.
 - `src/config/settings.def`: setting id, key, type, default, bounds, section,
   legacy alias; plus module id, key, legacy section, and default. M1 ships this
   registry and its bounded `picoscreen.cfg` parser.
@@ -27,6 +30,9 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 4. Add a headless RGB565 snapshot test at affected breakpoints.
 5. Update `docs/M3E_CATALOG.md` if a reusable m3e component changed.
 6. Run `/check` in WSL.
+
+The Home tile grid builds its widgets in `ps_home_tiles.c`.
+`ps_home_tiles_bind.c` binds live values and status to those widgets.
 
 ## Tonal badges and segments
 

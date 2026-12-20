@@ -54,7 +54,6 @@ static lv_obj_t *modal_field(lv_obj_t *body, const char *label, const char *valu
     lv_textarea_set_max_length(ta, max_len);
     lv_obj_set_width(ta, LV_PCT(100));
     ps_ui_input_style(ta);
-    lv_obj_add_event_cb(ta, focus_field, LV_EVENT_PRESSED, NULL);
     lv_obj_add_event_cb(ta, focus_field, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(ta, focus_field, LV_EVENT_FOCUSED, NULL);
     return ta;
@@ -113,6 +112,8 @@ static void open_editor(int32_t index) {
     lv_obj_add_event_cb(dialog, editor_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scrollable(body, true);
+    lv_obj_set_scroll_dir(body, LV_DIR_VER);
     ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
     char port[16] = "7125";
     if (profile)

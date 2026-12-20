@@ -77,27 +77,24 @@ void ps_session_merge_excluded(yyjson_val *status, ps_snapshot *snapshot) {
     yyjson_val *exclude = object_at(status, "exclude_object");
     yyjson_val *list = exclude == NULL ? NULL : yyjson_obj_get(exclude, "excluded_objects");
     size_t index;
-    snapshot->excluded_count = 0;
-    snapshot->object_count = 0;
-    merge_active_objects(exclude, snapshot);
-    if (!yyjson_is_arr(list)) {
+    if (exclude == NULL) {
         return;
     }
+    if (yyjson_obj_get(exclude, "objects") != NULL)
+        merge_active_objects(exclude, snapshot);
+    if (list == NULL)
+        return;
+    snapshot->excluded_count = 0;
+    if (!yyjson_is_arr(list))
+        return;
     for (index = 0; index < yyjson_arr_size(list) && snapshot->excluded_count < PS_MAX_EXCLUDED;
          index++) {
         yyjson_val *item = yyjson_arr_get(list, index);
-        const char *name;
-        size_t length;
         if (!yyjson_is_str(item)) {
             continue;
         }
-        name = yyjson_get_str(item);
-        length = strlen(name);
-        if (length >= PS_NAME_MAX) {
-            length = PS_NAME_MAX - 1;
+        if (copy_object_name(yyjson_get_str(item), snapshot->excluded[snapshot->excluded_count])) {
+            snapshot->excluded_count++;
         }
-        memcpy(snapshot->excluded[snapshot->excluded_count], name, length);
-        snapshot->excluded[snapshot->excluded_count][length] = '\0';
-        snapshot->excluded_count++;
     }
 }

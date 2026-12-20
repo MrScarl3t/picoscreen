@@ -7,7 +7,10 @@
  */
 #include "layout/ps_layout.h"
 
+#include "core/ps_atomic_dir.h"
+
 #include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -24,13 +27,19 @@ bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
     if (!layout || !path)
         return false;
     char tmp[512];
-    int n = snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+    int n = snprintf(tmp, sizeof(tmp), "%s.tmp.XXXXXX", path);
     if (n < 0 || (size_t)n >= sizeof(tmp))
         return false;
 
-    FILE *f = fopen(tmp, "wb");
-    if (!f)
+    int fd = ps_atomic_open_temp(tmp);
+    if (fd < 0)
         return false;
+    FILE *f = fdopen(fd, "wb");
+    if (!f) {
+        close(fd);
+        unlink(tmp);
+        return false;
+    }
 
     fprintf(f, "# PicoScreen layout (generated; safe to edit while stopped)\n");
     fprintf(f, "version = 1\n");
@@ -47,7 +56,7 @@ bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
         fprintf(f, "\"\n");
     }
 
-    bool ok = true;
+    bool ok = ferror(f) == 0;
     if (fflush(f) != 0)
         ok = false;
     if (ok && fsync(fileno(f)) != 0)
@@ -62,5 +71,5 @@ bool ps_layout_write_atomic(const ps_layout *layout, const char *path) {
         remove(tmp);
         return false;
     }
-    return true;
+    return ps_atomic_sync_parent(path);
 }

@@ -10,6 +10,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -26,11 +27,15 @@ static bool device_usable(const char *directory) {
     if (fd < 0) {
         return false;
     }
-    if (read(fd, value, sizeof(value) - 1) <= 0) {
+    ssize_t got = read(fd, value, sizeof(value) - 1);
+    if (got <= 0) {
         close(fd);
         return false;
     }
     close(fd);
+    value[got] = '\0';
+    if (strtol(value, NULL, 10) <= 0)
+        return false;
     if (snprintf(path, sizeof(path), "%s/brightness", directory) >= (int)sizeof(path)) {
         return false;
     }

@@ -37,6 +37,7 @@ typedef struct ps_printer_profile {
     char name[PS_PRINTER_NAME_MAX];
     char host[PS_PRINTER_HOST_MAX];
     int32_t port;
+    bool tls;
     ps_printer_caps_cache caps;
 } ps_printer_profile;
 

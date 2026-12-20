@@ -123,7 +123,7 @@ ssize_t ps_tls_write(ps_tls_conn *conn, const void *buffer, size_t capacity) {
 #if PS_TIER_ALLOWS_TLS && PS_HAVE_MBEDTLS
     ps_tls_session *session;
     int result;
-    if (conn == NULL || buffer == NULL || !conn->active || conn->impl == NULL) {
+    if (conn == NULL || buffer == NULL || capacity == 0 || !conn->active || conn->impl == NULL) {
         errno = EINVAL;
         return -1;
     }

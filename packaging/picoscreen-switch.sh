@@ -47,7 +47,7 @@ disable() {
     rm -f "$PREV_FILE"
 }
 
-case "$1" in
+case "${1:-}" in
 enable)
     enable
     ;;

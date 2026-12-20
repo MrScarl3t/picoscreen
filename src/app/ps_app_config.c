@@ -8,6 +8,7 @@
 #include "app/ps_app_runtime_internal.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "config/ps_cfg.h"
@@ -112,7 +113,8 @@ bool ps_app_cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
         if (tenths == 0) {
             written = snprintf(out, cap, "0");
         } else {
-            written = snprintf(out, cap, "%ld.%ld", (long)(tenths / 10), (long)(tenths % 10));
+            written = snprintf(out, cap, "%s%ld.%ld", tenths < 0 ? "-" : "",
+                               labs((long)(tenths / 10)), labs((long)(tenths % 10)));
         }
         break;
     }
@@ -165,7 +167,10 @@ bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
         return false;
     }
     ps_app_mark_config_dirty(app);
-    if (id == PS_SET_THEME_MODE || id == PS_SET_SEED_COLOR) {
+    if (id == PS_SET_BACKLIGHT || id == PS_SET_AUTO_SLEEP || id == PS_SET_DISPLAY_ROTATE ||
+        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT) {
+        ps_app_apply_settings_effects(app);
+    } else {
         ps_app_model_apply_settings(app);
         app->ui_refresh_pending = true;
     }
@@ -212,7 +217,16 @@ bool ps_app_cfg_reset_cb(const char *key, void *user) {
         return false;
     }
     ps_app_mark_config_dirty(app);
-    ps_app_model_apply_settings(app);
+    if (id == PS_SET_BACKLIGHT || id == PS_SET_AUTO_SLEEP || id == PS_SET_DISPLAY_ROTATE ||
+        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT) {
+        ps_app_apply_settings_effects(app);
+    } else {
+        ps_app_model_apply_settings(app);
+        app->ui_refresh_pending = true;
+    }
+    if (id == PS_SET_SCREEN_DIAGONAL_IN) {
+        ps_app_device_set_diagonal(app, ps_setting_get_int(&app->options.settings, id));
+    }
     if (id == PS_SET_TOUCH_MIN_X || id == PS_SET_TOUCH_MAX_X || id == PS_SET_TOUCH_MIN_Y ||
         id == PS_SET_TOUCH_MAX_Y) {
         ps_app_touch_apply_calibration(app, true);

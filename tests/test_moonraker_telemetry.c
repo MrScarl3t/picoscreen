@@ -103,6 +103,25 @@ void test_bed_mesh_validation(void) {
     PS_CHECK(session.snapshot.mesh_cols == 2);
     PS_CHECK(strcmp(session.snapshot.mesh_profile, "p") == 0);
     PS_CHECK(fabsf(session.snapshot.mesh[1][1] - 0.4f) < 0.001f);
+    static const char PARTIAL_MESH[] =
+        "{\"result\":{\"status\":{\"bed_mesh\":{\"profile_name\":\"renamed\"}}}}";
+    PS_CHECK(merge_status_json(&session, PARTIAL_MESH, strlen(PARTIAL_MESH), 150));
+    PS_CHECK(session.snapshot.mesh_valid && session.snapshot.mesh_rows == 2);
+    PS_CHECK(strcmp(session.snapshot.mesh_profile, "renamed") == 0);
+
+    static const char OBJECTS[] =
+        "{\"result\":{\"status\":{\"exclude_object\":{\"objects\":[\"a\",\"b\"],"
+        "\"excluded_objects\":[\"a\"]}}}}";
+    static const char EXCLUDED[] =
+        "{\"result\":{\"status\":{\"exclude_object\":{\"excluded_objects\":[\"b\"]}}}}";
+    static const char ACTIVE[] =
+        "{\"result\":{\"status\":{\"exclude_object\":{\"objects\":[\"c\"]}}}}";
+    PS_CHECK(merge_status_json(&session, OBJECTS, strlen(OBJECTS), 151));
+    PS_CHECK(session.snapshot.object_count == 2 && session.snapshot.excluded_count == 1);
+    PS_CHECK(merge_status_json(&session, EXCLUDED, strlen(EXCLUDED), 152));
+    PS_CHECK(session.snapshot.object_count == 2 && strcmp(session.snapshot.excluded[0], "b") == 0);
+    PS_CHECK(merge_status_json(&session, ACTIVE, strlen(ACTIVE), 153));
+    PS_CHECK(session.snapshot.object_count == 1 && session.snapshot.excluded_count == 1);
 
     PS_CHECK(merge_status_json(&session, MALFORMED_MESH, strlen(MALFORMED_MESH), 200));
     PS_CHECK(!session.snapshot.mesh_valid);

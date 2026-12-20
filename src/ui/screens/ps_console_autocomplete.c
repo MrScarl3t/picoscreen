@@ -96,7 +96,11 @@ static void suggest_clicked(lv_event_t *e) {
     s_suppress = false;
     lv_textarea_set_cursor_pos(s_textarea, LV_TEXTAREA_CURSOR_LAST);
     lv_obj_add_state(s_textarea, LV_STATE_FOCUSED);
-    clear_chips();
+    if (s_row) {
+        uint32_t count = lv_obj_get_child_count(s_row);
+        for (uint32_t i = 0; i < count; i++)
+            lv_obj_delete_async(lv_obj_get_child(s_row, (int32_t)i));
+    }
 }
 
 static void update_suggestions(void) {

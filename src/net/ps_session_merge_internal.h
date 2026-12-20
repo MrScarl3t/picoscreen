@@ -12,10 +12,9 @@
 #include "net/ps_session_merge.h"
 #include <string.h>
 
-ps_calibration *ps_session_calibration_prepare(ps_session *session);
-void ps_session_calibration_commit(ps_session *session);
 void ps_session_merge_configfile(yyjson_val *status, ps_calibration *cal);
 void ps_session_merge_heaters(yyjson_val *status, ps_snapshot *snapshot);
+yyjson_val *extruder_object(yyjson_val *status);
 void ps_session_merge_extruder_telemetry(yyjson_val *status, ps_snapshot *snapshot);
 void ps_session_merge_toolhead_telemetry(yyjson_val *toolhead, ps_snapshot *snapshot);
 void ps_session_merge_bed_mesh(yyjson_val *status, ps_snapshot *snapshot);

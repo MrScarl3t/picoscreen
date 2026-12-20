@@ -104,6 +104,15 @@ static void apply_variant(lv_obj_t *btn, const variant_style_t *st) {
     lv_obj_set_style_shadow_width(btn, 0, LV_STATE_FOCUS_KEY);
 }
 
+static void checked_label_cb(lv_event_t *e) {
+    lv_obj_t *button = lv_event_get_current_target(e);
+    lv_obj_t *label = lv_event_get_user_data(e);
+    if (lv_obj_has_state(button, LV_STATE_CHECKED))
+        lv_obj_add_state(label, LV_STATE_CHECKED);
+    else
+        lv_obj_remove_state(label, LV_STATE_CHECKED);
+}
+
 static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant) {
     variant_style_t st = variant_style(variant);
     bool compact = m3e_tokens_compact();
@@ -119,7 +128,8 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     lv_obj_set_style_pad_ver(btn, m3e_scale_px(compact ? 4 : 8), 0);
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, m3e_scale_px(compact ? 8 : 6)); /* >= 48 px compact touch target */
+    lv_obj_set_ext_click_area(btn,
+                              m3e_scale_px(compact ? 8 : 6)); /* >= 48 px compact touch target */
     apply_variant(btn, &st);
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
@@ -132,6 +142,8 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     if (!st.danger) {
         lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
         lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
+        lv_obj_add_event_cb(btn, checked_label_cb, LV_EVENT_VALUE_CHANGED, text);
+        lv_obj_add_event_cb(btn, checked_label_cb, LV_EVENT_STYLE_CHANGED, text);
     }
     return btn;
 }
@@ -221,7 +233,6 @@ static void hold_click_cb(lv_event_t *e) {
     hold_state_t *st = lv_event_get_user_data(e);
     if (!st || !st->suppress_click)
         return;
-    st->suppress_click = false;
     lv_event_stop_processing(e);
 }
 
@@ -245,7 +256,14 @@ static void hold_delete_cb(lv_event_t *e) {
 }
 
 static hold_state_t *hold_state(lv_obj_t *btn) {
-    hold_state_t *st = lv_obj_get_user_data(btn);
+    hold_state_t *st = NULL;
+    for (uint32_t i = 0; i < lv_obj_get_event_count(btn); i++) {
+        lv_event_dsc_t *event = lv_obj_get_event_dsc(btn, i);
+        if (lv_event_dsc_get_cb(event) == hold_delete_cb) {
+            st = lv_event_dsc_get_user_data(event);
+            break;
+        }
+    }
     if (!st) {
         st = lv_malloc(sizeof(*st));
         if (!st)
@@ -253,7 +271,6 @@ static hold_state_t *hold_state(lv_obj_t *btn) {
         st->cb = NULL;
         st->pressed_at = 0;
         st->suppress_click = false;
-        lv_obj_set_user_data(btn, st);
         lv_obj_add_event_cb(btn, hold_delete_cb, LV_EVENT_DELETE, st);
         lv_obj_add_event_cb(btn, hold_press_cb, LV_EVENT_PRESSED, st);
         lv_obj_add_event_cb(btn, hold_apply_cb, LV_EVENT_RELEASED, st);

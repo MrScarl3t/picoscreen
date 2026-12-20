@@ -8,6 +8,7 @@
 #include "app/ps_app_sync.h"
 
 #include <ctype.h>
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -91,135 +92,13 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         }
     }
     if (snapshot->sequence != *sequence) {
-        char klippy_state[PS_VERSION_MAX];
-        bool klippy_shutdown = model->klippy_shutdown;
-        m3e_mode_t theme = model->theme;
-        uint32_t seed = model->seed;
-        int32_t rotation = model->rotation;
-        int32_t screen_diagonal = model->screen_diagonal_tenths;
-        int32_t backlight = model->backlight;
-        int32_t auto_sleep = model->auto_sleep;
-        int32_t motion_level = model->motion_level;
-        int32_t font = model->font;
-        int32_t motion_speed = model->motion_speed;
-        bool sleep_during_print = model->sleep_during_print;
-        int32_t ambient_mode = model->ambient_mode;
-        int32_t ambient_brightness = model->ambient_brightness;
-        int32_t ambient_content = model->ambient_content;
-        bool ambient_pixel_shift = model->ambient_pixel_shift;
-        int32_t estop_mode = model->estop_mode;
-        int32_t touch_lock_hold_ms = model->touch_lock_hold_ms;
-        int32_t fault_attention = model->fault_attention;
-        int32_t log_level = model->log_level;
-        int32_t language = model->language;
-        bool auto_reconnect = model->auto_reconnect;
-        bool first_run_complete = model->first_run_complete;
-        bool dev_mode = model->dev_mode;
-        int32_t profile = model->profile;
-        bool show_graph = model->show_graph;
-        int32_t overview_mode = model->overview_mode;
-        int32_t graph_history_pts = model->graph_history_pts;
-        bool thumbnails = model->thumbnails;
-        uint8_t file_layout = model->file_layout;
-        bool animations = model->animations;
-        int32_t poll_rate_hz = model->poll_rate_hz;
-        bool changed_only = model->changed_only;
-        int32_t console_limit = model->console_limit;
-        bool debug_overlay = model->debug_overlay;
-        bool touch_targets = model->touch_targets;
-        int32_t network_timeout = model->network_timeout;
-        int32_t maint_carbon_h = model->maint_carbon_h;
-        int32_t maint_nozzle_h = model->maint_nozzle_h;
-        int32_t maint_lube_h = model->maint_lube_h;
-        int32_t screen = model->active_screen;
-        int32_t active_sheet = model->active_sheet;
-        int32_t sheet_offsets_milli[4];
-        ps_calibration cal = model->cal;
-        int32_t mpc_fan_breakpoints = model->mpc_fan_breakpoints;
-        bool mpc_ambient_sensor = model->mpc_ambient_sensor;
-        memcpy(sheet_offsets_milli, model->sheet_offsets_milli, sizeof(sheet_offsets_milli));
-#if PS_TIER_ID >= 3
-        ps_spools spools = model->spools;
-#endif
-#if PS_TIER_ID >= 3
-        ps_update_status updates = model->updates;
-        ps_power_devices power = model->power;
-#endif
-        ps_diag diag = model->diag;
-        snprintf(klippy_state, sizeof(klippy_state), "%s", model->klippy_state);
-        {
-            /* USB and self-update state are owned by their app controllers. */
-            size_t usb_start = offsetof(ps_ui_model, usb_present);
-            size_t usb_end = offsetof(ps_ui_model, queue);
-            size_t clear_end = sizeof(*model);
-#if PS_TIER_ID >= 3
-            clear_end = offsetof(ps_ui_model, self_update_status);
-            size_t update_end = offsetof(ps_ui_model, diag);
-            memset((unsigned char *)model + update_end, 0, sizeof(*model) - update_end);
-#endif
-            memset(model, 0, usb_start);
-            memset((unsigned char *)model + usb_end, 0, clear_end - usb_end);
+        const ps_calibration *live = ps_session_calibration_get(session);
+        if (live != NULL && live->seen) {
+            model->cal = *live;
         }
-        model->theme = theme;
-        model->seed = seed;
-        model->rotation = rotation;
-        model->screen_diagonal_tenths = screen_diagonal;
-        model->backlight = backlight;
-        model->auto_sleep = auto_sleep;
-        model->motion_level = motion_level;
-        model->font = font;
-        model->motion_speed = motion_speed;
-        model->sleep_during_print = sleep_during_print;
-        model->ambient_mode = ambient_mode;
-        model->ambient_brightness = ambient_brightness;
-        model->ambient_content = ambient_content;
-        model->ambient_pixel_shift = ambient_pixel_shift;
-        model->estop_mode = estop_mode;
-        model->touch_lock_hold_ms = touch_lock_hold_ms;
-        model->fault_attention = fault_attention;
-        model->log_level = log_level;
-        model->language = language;
-        model->auto_reconnect = auto_reconnect;
-        model->first_run_complete = first_run_complete;
-        model->dev_mode = dev_mode;
-        model->profile = profile;
-        model->show_graph = show_graph;
-        model->overview_mode = overview_mode;
-        model->graph_history_pts = graph_history_pts;
-        model->thumbnails = thumbnails;
-        model->file_layout = file_layout;
-        model->animations = animations;
-        model->poll_rate_hz = poll_rate_hz;
-        model->changed_only = changed_only;
-        model->console_limit = console_limit;
-        model->debug_overlay = debug_overlay;
-        model->touch_targets = touch_targets;
-        model->network_timeout = network_timeout;
-        model->maint_carbon_h = maint_carbon_h;
-        model->maint_nozzle_h = maint_nozzle_h;
-        model->maint_lube_h = maint_lube_h;
-        model->active_screen = screen;
-        model->active_sheet = active_sheet;
-        memcpy(model->sheet_offsets_milli, sheet_offsets_milli, sizeof(sheet_offsets_milli));
-        model->cal = cal;
-        {
-            const ps_calibration *live = ps_session_calibration_get(session);
-            if (live != NULL && live->seen) {
-                model->cal = *live;
-            }
-        }
-        model->mpc_fan_breakpoints = mpc_fan_breakpoints;
-        model->mpc_ambient_sensor = mpc_ambient_sensor;
-#if PS_TIER_ID >= 3
-        model->spools = spools;
-#endif
-#if PS_TIER_ID >= 3
-        model->updates = updates;
-        model->power = power;
-#endif
-        model->diag = diag;
-        snprintf(model->klippy_state, sizeof(model->klippy_state), "%s", klippy_state);
-        model->klippy_shutdown = klippy_shutdown;
+        memset(model->fans, 0, sizeof(model->fans));
+        memset(model->excluded, 0, sizeof(model->excluded));
+        memset(model->objects, 0, sizeof(model->objects));
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;
@@ -239,7 +118,7 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->fans_valid = snapshot->fan.present;
         if (snapshot->fan.present) {
             float percent = snapshot->fan.percent;
-            if (percent < 0.0f)
+            if (!isfinite(percent) || percent < 0.0f)
                 percent = 0.0f;
             if (percent > 100.0f)
                 percent = 100.0f;

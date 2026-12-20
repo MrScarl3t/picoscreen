@@ -15,7 +15,7 @@
 #include "config/ps_printers.h"
 
 #define PS_PRINTERS_PATH_MAX 256
-#define PS_PRINTERS_TMP_MAX 264
+#define PS_PRINTERS_TMP_MAX 272
 #define PS_PRINTERS_FILE_MAX 8192
 #define PS_PRINTERS_VERSION 2
 
@@ -31,7 +31,8 @@ bool ps_printers_copy_text(char *out, size_t cap, const char *text);
 bool ps_printers_valid_name(const char *name);
 bool ps_printers_valid_host(const char *host);
 bool ps_printers_valid_port(int32_t port);
-bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port);
+bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port,
+                                     bool *tls);
 bool ps_printers_caps_valid(const ps_printer_caps_cache *caps);
 unsigned ps_printers_caps_flags(const ps_printer_caps_cache *caps);
 bool ps_printers_caps_parse_line(char *value, ps_printer_profile *profiles, size_t count,

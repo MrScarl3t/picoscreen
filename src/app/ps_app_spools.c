@@ -154,7 +154,7 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
                         return false;
                     {
                         ps_spools combined;
-                        combine(&combined, &spools->status, &spools->status);
+                        combine(&combined, &spools->status, &spools->spools);
                         return publish(spools, &combined, out_spools);
                     }
                 }
@@ -211,7 +211,7 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
         }
         if (spools->have_status) {
             ps_spools combined;
-            combine(&combined, &spools->status, &spools->status);
+            combine(&combined, &spools->status, &spools->spools);
             return publish(spools, &combined, out_spools);
         }
         return false;

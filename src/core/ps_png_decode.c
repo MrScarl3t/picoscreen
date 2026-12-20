@@ -118,7 +118,7 @@ ps_err_t ps_png_decode_rgb565a8(const uint8_t *png, size_t length, uint8_t *pixe
             if (color_type == 3 && (!scratch->seen_plte || scratch->palette_entries == 0)) {
                 return PS_ERR_PROTOCOL;
             }
-            if (compressed_length + chunk_length > PS_PNG_COMPRESSED_MAX) {
+            if (chunk_length > PS_PNG_COMPRESSED_MAX - compressed_length) {
                 return PS_ERR_TOO_LARGE;
             }
             memcpy(scratch->compressed + compressed_length, data, chunk_length);

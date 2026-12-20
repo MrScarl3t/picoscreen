@@ -110,8 +110,10 @@ lv_obj_t *m3e_stepper_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     stepper_state_t *st = lv_malloc(sizeof(*st));
-    if (!st)
-        return row;
+    if (!st) {
+        lv_obj_delete(row);
+        return NULL;
+    }
     st->min = min;
     st->max = max;
     st->value = value < min ? min : (value > max ? max : value);
@@ -212,6 +214,7 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
         lv_obj_add_state(text, LV_STATE_CHECKED);
     }
     lv_obj_add_event_cb(chip, chip_toggle_cb, LV_EVENT_VALUE_CHANGED, text);
+    lv_obj_add_event_cb(chip, chip_toggle_cb, LV_EVENT_STYLE_CHANGED, text);
     if (cb)
         lv_obj_add_event_cb(chip, cb, LV_EVENT_CLICKED, user_data);
     return chip;
@@ -219,7 +222,7 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
 
 lv_obj_t *m3e_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea) {
     lv_obj_t *kb = lv_keyboard_create(parent);
-    lv_obj_set_size(kb, LV_PCT(100), 180);
+    lv_obj_set_size(kb, LV_PCT(100), m3e_scale_px(180));
     lv_obj_add_style(kb, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), LV_PART_MAIN);
     lv_obj_add_style(kb, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_ITEMS);
     lv_obj_add_style(kb, m3e_fg_style(M3E_ROLE_ON_SURFACE), LV_PART_ITEMS);

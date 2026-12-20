@@ -115,6 +115,33 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
     int64_t deadline = ps_app_files_deadline(&app->files);
     int timeout;
     fold_deadline(&deadline, app->deadline_ms);
+    fold_deadline(&deadline, app->config_save_due_ms);
+    if (!app->bench && !app->touch_ready) {
+        fold_deadline(&deadline, app->touch_retry_ms);
+    }
+    if (app->session_ready && app->session.started) {
+        const ps_session *session = &app->session;
+        if (session->state == PS_SESSION_DISCONNECTED || session->state == PS_SESSION_BACKOFF) {
+            fold_deadline(&deadline, session->next_action_ms);
+        } else if (session->state == PS_SESSION_CONNECTING) {
+            fold_deadline(&deadline, session->ws.handshake_deadline_ms);
+            fold_deadline(&deadline, session->ws.stage_deadline_ms);
+        } else {
+            fold_deadline(&deadline, session->discovery_deadline_ms);
+            if (session->cmd_state == PS_CMD_INFLIGHT)
+                fold_deadline(&deadline, session->cmd_deadline_ms);
+            if (ps_ws_tx_pending(&session->ws)) {
+                if (session->tx_deadline_ms == 0)
+                    return 0;
+                fold_deadline(&deadline, session->tx_deadline_ms);
+            }
+            if (session->awaiting_pong) {
+                fold_deadline(&deadline, session->pong_deadline_ms);
+            } else if (session->state == PS_SESSION_LIVE && !ps_ws_tx_pending(&session->ws)) {
+                fold_deadline(&deadline, session->last_ping_ms + session->ping_interval_ms);
+            }
+        }
+    }
     fold_deadline(&deadline, ps_http_async_deadline(&app->console_job));
     fold_deadline(&deadline, ps_http_async_deadline(&app->kinematics_job));
     fold_deadline(&deadline, ps_http_async_deadline(&app->calibration_job));

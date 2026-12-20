@@ -10,8 +10,27 @@
 #include <stdio.h>
 #include <string.h>
 
+static ps_session_pending discovery_kind(const char *method) {
+    if (strcmp(method, "server.info") == 0)
+        return PS_SESSION_PENDING_SERVER;
+    if (strcmp(method, "printer.info") == 0)
+        return PS_SESSION_PENDING_PRINTER;
+    if (strcmp(method, "printer.objects.list") == 0)
+        return PS_SESSION_PENDING_OBJECTS;
+    if (strcmp(method, "printer.objects.subscribe") == 0)
+        return PS_SESSION_PENDING_SUBSCRIBE;
+    return PS_SESSION_PENDING_NONE;
+}
+
 ps_err_t ps_session_send_request(ps_session *session, const char *method, const char *params) {
-    return ps_session_send_request_id(session, method, params, NULL);
+    ps_err_t error = ps_session_send_request_id(session, method, params, NULL);
+    if (error == PS_ERR_INCOMPLETE && discovery_kind(method) != PS_SESSION_PENDING_NONE) {
+        session->deferred = discovery_kind(method);
+        session->pending_id = 0;
+        session->pending = PS_SESSION_PENDING_NONE;
+        return PS_OK;
+    }
+    return error;
 }
 
 ps_err_t ps_session_send_request_id(ps_session *session, const char *method, const char *params,
@@ -37,8 +56,7 @@ ps_err_t ps_session_send_request_id(ps_session *session, const char *method, con
     if (written < 0 || (size_t)written >= sizeof(session->tx)) {
         return PS_ERR_TOO_LARGE;
     }
-    ps_err_t error =
-        ps_ws_send_text(&session->ws, session->tx, (size_t)written, session->timeouts.write_ms);
+    ps_err_t error = ps_ws_send_text(&session->ws, session->tx, (size_t)written, 0);
     /* Any pending frame here belongs to this request: the old frame was flushed above. */
     if (error != PS_OK && (error != PS_ERR_INCOMPLETE || !ps_ws_tx_pending(&session->ws))) {
         return error;
@@ -46,17 +64,10 @@ ps_err_t ps_session_send_request_id(ps_session *session, const char *method, con
     if (id_out != NULL) {
         *id_out = id;
     }
-    session->pending_id = id;
-    if (strcmp(method, "server.info") == 0) {
-        session->pending = PS_SESSION_PENDING_SERVER;
-    } else if (strcmp(method, "printer.info") == 0) {
-        session->pending = PS_SESSION_PENDING_PRINTER;
-    } else if (strcmp(method, "printer.objects.list") == 0) {
-        session->pending = PS_SESSION_PENDING_OBJECTS;
-    } else if (strcmp(method, "printer.objects.subscribe") == 0) {
-        session->pending = PS_SESSION_PENDING_SUBSCRIBE;
-    } else {
-        session->pending = PS_SESSION_PENDING_NONE;
+    if (id_out == NULL) {
+        session->pending_id = id;
+        session->pending = discovery_kind(method);
+        session->deferred = PS_SESSION_PENDING_NONE;
     }
     return PS_OK;
 }

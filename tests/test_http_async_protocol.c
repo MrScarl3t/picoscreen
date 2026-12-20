@@ -71,7 +71,7 @@ static void *capture_thread(void *data) {
 }
 
 void test_post_request_format(void) {
-    static const char *BODY = "{\"request_method\":\"GET\",\"path\":\"/v1/spool\"}";
+    char body[650];
     static const char *PREFIX = "POST /server/spoolman/proxy HTTP/1.1\r\n";
     struct sockaddr_in address;
     socklen_t address_length = sizeof(address);
@@ -79,8 +79,11 @@ void test_post_request_format(void) {
     capture_server server;
     pthread_t thread;
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_http_response response;
+    memset(body, 'a', sizeof(body));
+    body[0] = '"';
+    body[sizeof(body) - 1] = '"';
     memset(&server, 0, sizeof(server));
     server.listen_fd = socket(AF_INET, SOCK_STREAM, 0);
     PS_CHECK(server.listen_fd >= 0);
@@ -96,13 +99,15 @@ void test_post_request_format(void) {
     PS_CHECK(ps_url_parse(base, &url) == PS_OK);
     PS_CHECK(pthread_create(&thread, NULL, capture_thread, &server) == 0);
     PS_CHECK(ps_http_async_begin_post(&job, &url, "/server/spoolman/proxy", "application/json",
-                                      BODY, strlen(BODY), "tok", NULL) == PS_OK);
+                                      body, sizeof(body), "tok", NULL) == PS_OK);
+    PS_CHECK(ps_http_async_begin(&job, &url, "/other", NULL, NULL) == PS_ERR_BUSY);
     PS_CHECK(test_http_run_job(&job, &response, 1000) == PS_OK);
     pthread_join(thread, NULL);
     PS_CHECK(strncmp(server.request, PREFIX, strlen(PREFIX)) == 0);
     PS_CHECK(strstr(server.request, "Content-Type: application/json\r\n") != NULL);
     PS_CHECK(strstr(server.request, "Authorization: Bearer tok\r\n") != NULL);
-    PS_CHECK(strstr(server.request, BODY) != NULL);
+    const char *payload = strstr(server.request, "\r\n\r\n");
+    PS_CHECK(payload != NULL && memcmp(payload + 4, body, sizeof(body)) == 0);
     PS_CHECK(strcmp(response.body, "[]") == 0);
     PS_CHECK(ps_http_async_begin_post(&job, &url, "/x", "application/json", "{}", 3, NULL, NULL) ==
              PS_ERR_INVALID);
@@ -123,12 +128,12 @@ void test_header_safety(void) {
              PS_ERR_PROTOCOL);
     PS_CHECK(test_http_execute(BAD_LENGTH, strlen(BAD_LENGTH), 0, 0, NULL, &response) ==
              PS_ERR_PROTOCOL);
-    PS_CHECK(test_http_execute(long_line, (size_t)used, 0, 0, NULL, &response) == PS_ERR_PROTOCOL);
+    PS_CHECK(test_http_execute(long_line, (size_t)used, 0, 0, NULL, &response) == PS_OK);
 }
 
 void test_begin_validation(void) {
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     char long_token[PS_HTTP_MAX_TOKEN + 1];
     PS_CHECK(ps_url_parse("http://127.0.0.1:1", &url) == PS_OK);
     PS_CHECK(ps_http_async_begin(NULL, &url, "/x", NULL, NULL) == PS_ERR_INVALID);

@@ -89,23 +89,18 @@ void ps_moonraker_init(ps_moonraker *moonraker) {
 ps_err_t ps_moonraker_configure(ps_moonraker *moonraker, const char *url, const char *token,
                                 const ps_http_timeouts *timeouts) {
     ps_err_t error;
-    size_t token_length;
+    ps_url parsed;
     if (moonraker == NULL || url == NULL) {
         return PS_ERR_INVALID;
     }
-    error = ps_url_parse(url, &moonraker->url);
+    error = ps_url_parse(url, &parsed);
     if (error != PS_OK) {
         return error;
     }
-    moonraker->token[0] = '\0';
-    if (token != NULL && token[0] != '\0') {
-        token_length = strlen(token);
-        if (token_length >= sizeof(moonraker->token) || strchr(token, '\r') != NULL ||
-            strchr(token, '\n') != NULL) {
-            return PS_ERR_INVALID;
-        }
-        memcpy(moonraker->token, token, token_length + 1);
-    }
+    if (!ps_http_token_valid(token, sizeof(moonraker->token)))
+        return PS_ERR_INVALID;
+    moonraker->url = parsed;
+    memmove(moonraker->token, token == NULL ? "" : token, token == NULL ? 1 : strlen(token) + 1);
     if (timeouts != NULL) {
         moonraker->timeouts = *timeouts;
     } else {

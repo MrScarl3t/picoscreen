@@ -15,6 +15,7 @@ static bool is_temperature_host(const char *name) {
 }
 
 static uint32_t capability_for(const char *name) {
+    uint32_t flags = 0;
     if (strncmp(name, "gcode_macro ", 12) == 0) {
         const char *macro = name + 12;
         if (strcasecmp(macro, "PURGE_LINE") == 0) {
@@ -32,7 +33,7 @@ static uint32_t capability_for(const char *name) {
         return PS_CAP_HEATER_BED;
     }
     if (strstr(name, "chamber") != NULL) {
-        return PS_CAP_CHAMBER;
+        flags |= PS_CAP_CHAMBER;
     }
     if (contains_ci(name, "webcam") || contains_ci(name, "camera")) {
         return PS_CAP_CAMERA;
@@ -54,7 +55,7 @@ static uint32_t capability_for(const char *name) {
     }
     if (strncmp(name, "temperature_sensor", 18) == 0 || is_temperature_host(name) ||
         strncmp(name, "temperature_fan", 15) == 0) {
-        return PS_CAP_TEMP_SENSOR;
+        flags |= PS_CAP_TEMP_SENSOR;
     }
     if (strstr(name, "filament_switch_sensor") != NULL ||
         strstr(name, "filament_motion_sensor") != NULL) {
@@ -84,13 +85,14 @@ static uint32_t capability_for(const char *name) {
     if (strcmp(name, "fan") == 0 || strstr(name, "fan_generic") != NULL ||
         strcmp(name, "heater_fan") == 0 || strcmp(name, "controller_fan") == 0 ||
         strstr(name, "fan") != NULL) {
-        return PS_CAP_FAN;
+        flags |= PS_CAP_FAN;
     }
-    if (strstr(name, "led") != NULL || strstr(name, "neopixel") != NULL ||
-        strstr(name, "dotstar") != NULL) {
-        return PS_CAP_LIGHT;
+    if (strncmp(name, "led ", 4) == 0 || strncmp(name, "neopixel ", 9) == 0 ||
+        strncmp(name, "dotstar ", 8) == 0 || strcmp(name, "led") == 0 ||
+        (strncmp(name, "output_pin ", 11) == 0 && contains_ci(name + 11, "light"))) {
+        flags |= PS_CAP_LIGHT;
     }
-    return 0;
+    return flags;
 }
 
 ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capabilities) {
@@ -123,13 +125,14 @@ ps_err_t ps_parse_objects_list(char *json, size_t length, ps_capabilities *capab
             continue;
         }
         name = yyjson_get_str(item);
+        size_t name_length = strlen(name);
+        if (name_length >= PS_OBJECT_NAME_MAX) {
+            capabilities->truncated = true;
+            continue;
+        }
         capabilities->flags |= capability_for(name);
         if (capabilities->object_count < PS_MAX_OBJECTS) {
             char *out = capabilities->objects[capabilities->object_count];
-            size_t name_length = strlen(name);
-            if (name_length >= PS_OBJECT_NAME_MAX) {
-                name_length = PS_OBJECT_NAME_MAX - 1;
-            }
             memcpy(out, name, name_length);
             out[name_length] = '\0';
             capabilities->object_count++;

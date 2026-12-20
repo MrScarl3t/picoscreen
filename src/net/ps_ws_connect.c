@@ -83,7 +83,7 @@ ps_err_t ps_ws_connect_start(const ps_url *url, int *out_fd) {
         *out_fd = fd;
         return PS_OK;
     }
-    if (errno == EINPROGRESS || errno == EAGAIN) {
+    if (errno == EINPROGRESS || errno == EAGAIN || errno == EINTR) {
         *out_fd = fd;
         return PS_ERR_INCOMPLETE;
     }

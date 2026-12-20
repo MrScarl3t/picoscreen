@@ -13,7 +13,7 @@ void ps_spools_init(ps_spools *spools) {
     if (spools == NULL) {
         return;
     }
-    memset(&spools->spools[0], 0, sizeof(spools->spools[0]));
+    memset(spools->spools, 0, sizeof(spools->spools));
     spools->enabled = false;
     spools->available = false;
     spools->truncated = false;
@@ -98,5 +98,5 @@ uint32_t ps_spool_color_parse(const char *text) {
         used++;
         text++;
     }
-    return used == 6 ? value : 0;
+    return used == 6 && text[0] == '\0' ? value : 0;
 }

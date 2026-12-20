@@ -1,6 +1,8 @@
 #include "config/ps_printers_int.h"
 
+#include <errno.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static ps_printers_store s_store;
 
@@ -37,7 +39,7 @@ static void seed_store(const char *current_url, const char *default_name) {
         (void)ps_printers_copy_text(profile->name, sizeof(profile->name), "Printer 1");
     }
     if (!ps_printers_parse_url_host_port(current_url, profile->host, sizeof(profile->host),
-                                         &profile->port)) {
+                                         &profile->port, &profile->tls)) {
         (void)ps_printers_copy_text(profile->host, sizeof(profile->host), "127.0.0.1");
         profile->port = 7125;
     }
@@ -53,6 +55,11 @@ ps_err_t ps_printers_init(const char *config_path, const char *current_url,
     }
     if (ps_printers_load()) {
         return PS_OK;
+    }
+    struct stat state;
+    if (lstat(s_store.path, &state) == 0 || errno != ENOENT) {
+        clear_store();
+        return PS_ERR_IO;
     }
     seed_store(current_url, default_name);
     return ps_printers_save();
@@ -119,6 +126,7 @@ ps_err_t ps_printers_update(size_t index, const char *name, const char *host, in
     (void)ps_printers_copy_text(s_store.profiles[index].host, sizeof(s_store.profiles[index].host),
                                 host);
     s_store.profiles[index].port = port;
+    s_store.profiles[index].tls = previous.tls;
     if (strcmp(previous.host, host) == 0 && previous.port == port) {
         s_store.profiles[index].caps = previous.caps;
     } else {

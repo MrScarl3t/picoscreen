@@ -88,10 +88,13 @@ typedef struct ps_app {
     ps_app_touch_sample touch_last;
     bool touch_down;
     int64_t last_touch_ms;
+    int64_t touch_retry_ms;
     bool display_dark;
     bool display_ready;
     bool display_frame_failed;
     bool display_frame_retry;
+    unsigned display_frame_retries;
+    bool display_blank_target;
     int32_t display_ready_rows;
     int32_t display_brightness;
     bool display_brightness_valid;

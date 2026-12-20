@@ -36,7 +36,7 @@ static void quick_pick(lv_event_t *e) {
 lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 36);
+    lv_obj_set_height(row, m3e_scale_px(36));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
@@ -47,7 +47,7 @@ lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
         if (!name)
             break;
         lv_obj_t *chip = m3e_button_create(row, name, M3E_BUTTON_TONAL);
-        lv_obj_set_height(chip, 32);
+        lv_obj_set_height(chip, m3e_scale_px(32));
         ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(chip, 8);
         lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);

@@ -51,7 +51,6 @@ void ps_updates_build_channel_control(lv_obj_t *parent) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(segment); i++) {
         lv_obj_t *choice = lv_obj_get_child(segment, (int32_t)i);
         lv_obj_set_height(choice, m3e_scale_px(28));
-        lv_obj_set_checkable(choice, false);
     }
 }
 
@@ -73,8 +72,10 @@ static const char *installed_version(const ps_ui_model *model) {
 static bool newer(const ps_ui_model *model) {
     const char *remote = model->self_update_available_version;
     const char *installed = installed_version(model);
-    installed += *installed == 'v';
-    remote += *remote == 'v';
+    if (!remote || !remote[0])
+        return false;
+    installed += (*installed == 'v' || *installed == 'V');
+    remote += (*remote == 'v' || *remote == 'V');
     return model->self_update_status == PS_OK &&
            (ps_update_version_compare(installed, remote) < 0 ||
             ps_update_identity_changed(installed, model->self_update_installed_commit, remote,
@@ -150,11 +151,12 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
     bool unverified = model->self_update_status == PS_OK && !model->self_update_installed_commit[0];
     const char *identity = unverified ? " (unverified)" : "";
     if (available)
-        snprintf(detail, sizeof(detail), "v%s%s -> %s", installed + (*installed == 'v'), identity,
-                 remote + (*remote == 'v'));
+        snprintf(detail, sizeof(detail), "v%s%s -> %s",
+                 installed + (*installed == 'v' || *installed == 'V'), identity,
+                 remote + (*remote == 'v' || *remote == 'V'));
     else
-        snprintf(detail, sizeof(detail), "v%s%s (%s)", installed + (*installed == 'v'), identity,
-                 channel);
+        snprintf(detail, sizeof(detail), "v%s%s (%s)",
+                 installed + (*installed == 'v' || *installed == 'V'), identity, channel);
     lv_obj_t *row = ps_system_updates_row(parent, "picoscreen", detail);
     const char *status = "Not checked";
     bool current = false;
@@ -169,7 +171,8 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
         break;
     default:
         if (model->self_install_phase == PS_UI_INSTALL_CONFIRM_READY ||
-            (available && model->self_install_can_request)) {
+            (available && model->self_install_can_request &&
+             model->self_install_phase != PS_UI_INSTALL_FAILED)) {
             ps_system_updates_action(row, "Update", 76, M3E_BUTTON_FILLED, install_action_pressed,
                                      NULL);
             return;

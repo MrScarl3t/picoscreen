@@ -127,23 +127,51 @@ ps_err_t ps_backlight_open(ps_backlight *bl, const char *path, int32_t percent) 
     return PS_OK;
 }
 
+static void set_bl_power(const ps_backlight *bl, bool on) {
+    char path[PS_BACKLIGHT_PATH_MAX];
+    if (!ends_with(bl->path, "/brightness"))
+        return;
+    size_t base = strlen(bl->path) - strlen("/brightness");
+    int len = snprintf(path, sizeof(path), "%.*s/bl_power", (int)base, bl->path);
+    if (len < 0 || (size_t)len >= sizeof(path))
+        return;
+    int fd = open(path, O_WRONLY | O_CLOEXEC);
+    if (fd >= 0) {
+        ssize_t wrote = write(fd, on ? "0" : "4", 1);
+        (void)wrote;
+        close(fd);
+    }
+}
+
 bool ps_backlight_apply(ps_backlight *bl, int32_t percent) {
     char text[16];
-    int length;
-    int32_t value;
-    if (bl == NULL || bl->fd <= 2) {
+    if (bl == NULL)
         return false;
-    }
-    value = ps_backlight_value(percent, bl->max_value);
-    length = snprintf(text, sizeof(text), "%d", value);
-    if (length <= 0 || lseek(bl->fd, 0, SEEK_SET) < 0) {
+    percent = clamp_percent(percent);
+    int length = snprintf(text, sizeof(text), "%d", ps_backlight_value(percent, bl->max_value));
+    if (length <= 0)
         return false;
+    for (unsigned attempt = 0; attempt < 2; attempt++) {
+        if (bl->fd < 0) {
+            if (!bl->path[0])
+                return false;
+            bl->fd = open(bl->path, O_WRONLY | O_CLOEXEC);
+            if (bl->fd < 0)
+                return false;
+        }
+        if (percent > 0 && bl->applied == 0)
+            set_bl_power(bl, true);
+        if (lseek(bl->fd, 0, SEEK_SET) >= 0 &&
+            write(bl->fd, text, (size_t)length) == (ssize_t)length) {
+            if (percent == 0)
+                set_bl_power(bl, false);
+            bl->applied = percent;
+            return true;
+        }
+        close(bl->fd);
+        bl->fd = -1;
     }
-    if (write(bl->fd, text, (size_t)length) != (ssize_t)length) {
-        return false;
-    }
-    bl->applied = clamp_percent(percent);
-    return true;
+    return false;
 }
 
 bool ps_backlight_set(ps_backlight *bl, int32_t percent) {
@@ -158,9 +186,10 @@ void ps_backlight_close(ps_backlight *bl) {
     if (bl == NULL) {
         return;
     }
-    if (bl->fd > 2) {
+    if (bl->fd >= 0) {
         ps_backlight_apply(bl, bl->percent);
-        close(bl->fd);
+        if (bl->fd >= 0)
+            close(bl->fd);
     }
     memset(bl, 0, sizeof(*bl));
     bl->fd = -1;
@@ -201,7 +230,9 @@ void ps_power_wake(ps_power *power, ps_backlight *bl, int64_t now) {
     }
     power->last_activity_ms = now;
     power->state = PS_POWER_AWAKE;
-    ps_backlight_apply(bl, bl->percent);
+    if (bl != NULL) {
+        ps_backlight_apply(bl, bl->percent);
+    }
 }
 
 bool ps_power_touch(ps_power *power, ps_backlight *bl, bool pressed, int64_t now) {
@@ -209,7 +240,8 @@ bool ps_power_touch(ps_power *power, ps_backlight *bl, bool pressed, int64_t now
         return false;
     }
     if (!pressed) {
-        power->last_activity_ms = now;
+        if (power->state == PS_POWER_AWAKE)
+            power->last_activity_ms = now;
         if (power->swallow) {
             power->swallow = false;
             return false;

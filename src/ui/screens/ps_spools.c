@@ -48,7 +48,7 @@ static void sort_pressed(lv_event_t *e) {
 static void build_inventory_bar(lv_obj_t *parent, const ps_ui_model *model) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 32);
+    lv_obj_set_height(row, m3e_scale_px(32));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, 4);
     static const char *const sorts[] = {"ID", "Rem%", "Mat", "Color"};
@@ -59,7 +59,7 @@ static void build_inventory_bar(lv_obj_t *parent, const ps_ui_model *model) {
             if (model->spools.lanes[i].present && model->spools.lanes[i].spool_id > 0)
                 mounted++;
     } else {
-        for (uint8_t i = 0; i < model->spools.spool_count; i++)
+        for (uint8_t i = 0; i < model->spools.spool_count && i < PS_SPOOL_MAX; i++)
             if (model->spools.spools[i].active)
                 mounted++;
     }
@@ -83,7 +83,7 @@ static void path_pressed(lv_event_t *e) {
 static lv_obj_t *toolbar_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
                                 lv_event_cb_t cb) {
     lv_obj_t *btn = m3e_button_create(parent, label, variant);
-    lv_obj_set_height(btn, 32);
+    lv_obj_set_height(btn, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -94,14 +94,14 @@ static lv_obj_t *segment_box(lv_obj_t *parent, const char *const *labels, uint32
                              uint32_t active, lv_event_cb_t cb) {
     lv_obj_t *box = ps_ui_flat_box(parent, 34, M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(box, LV_SIZE_CONTENT);
-    lv_obj_set_height(box, 34);
+    lv_obj_set_height(box, m3e_scale_px(34));
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(box, 0, 0, 4);
     for (uint32_t i = 0; i < count; i++) {
         lv_obj_t *btn =
             m3e_button_create(box, labels[i], i == active ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
-        lv_obj_set_height(btn, 32);
+        lv_obj_set_height(btn, m3e_scale_px(32));
         ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(btn, 8);
         lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
@@ -130,7 +130,7 @@ static const ps_spool_host_slot *shown_slot(const ps_spool_host_slot *const *slo
 static void loaded_pill(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count) {
     const ps_spool_host_slot *slot = shown_slot(slots, count);
     lv_obj_t *pill = ps_ui_flat_box(parent, 28, M3E_ROLE_SURFACE_CONTAINER, true);
-    lv_obj_set_size(pill, LV_SIZE_CONTENT, 28);
+    lv_obj_set_size(pill, LV_SIZE_CONTENT, m3e_scale_px(28));
     lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(pill, 0, 0, 4);
     if (slot && slot->present && slot->rgb != 0)
@@ -144,7 +144,7 @@ static void loaded_pill(lv_obj_t *parent, const ps_spool_host_slot *const *slots
         snprintf(text, sizeof(text), "%s", slot->label);
     lv_obj_t *label = ps_ui_label(pill, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(label, &lv_font_montserrat_10);
-    lv_obj_set_height(label, 14);
+    lv_obj_set_height(label, m3e_scale_px(14));
 }
 
 static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count,
@@ -157,7 +157,8 @@ static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slo
     ps_ui_pad(bar, 0, 4, 4);
     lv_obj_t *row1 = ps_ui_row(bar);
     lv_obj_set_width(row1, LV_PCT(100));
-    lv_obj_set_height(row1, 34);
+    lv_obj_set_height(row1, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row1, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row1, 0, 0, 4);
     (void)segment_box(row1, tabs, 2, (uint32_t)spools_tab(), tab_pressed);
@@ -167,7 +168,8 @@ static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slo
 
     lv_obj_t *row2 = ps_ui_row(bar);
     lv_obj_set_width(row2, LV_PCT(100));
-    lv_obj_set_height(row2, 34);
+    lv_obj_set_height(row2, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row2, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(row2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row2, 0, 0, 4);
     loaded_pill(row2, slots, count);
@@ -222,7 +224,7 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
     for (uint32_t r = 0; r < rows; r++) {
         lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_set_height(row, fill ? LV_PCT(100) : (s_density == 1 ? 104 : 120));
+        lv_obj_set_height(row, fill ? LV_PCT(100) : m3e_scale_px(s_density == 1 ? 104 : 120));
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         ps_ui_pad(row, 0, 0, 4);
         for (uint32_t c = 0; c < cols; c++) {

@@ -83,17 +83,22 @@ static bool parse_uint(const char *text, uint32_t minimum, uint32_t maximum, uin
     return true;
 }
 
-bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port) {
+bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_cap, int32_t *port,
+                                     bool *tls) {
     const char *cursor;
     const char *host_start;
     const char *host_end;
     const char *port_start;
     size_t length;
     uint32_t parsed_port = 80u;
-    if (text == NULL || host == NULL || port == NULL || strncmp(text, "http://", 7) != 0) {
+    if (text == NULL || host == NULL || port == NULL || tls == NULL) {
         return false;
     }
-    cursor = text + 7;
+    bool secure = strncmp(text, "https://", 8) == 0;
+    if (!secure && strncmp(text, "http://", 7) != 0)
+        return false;
+    cursor = text + (secure ? 8 : 7);
+    parsed_port = secure ? 443u : 80u;
     host_start = cursor;
     if (*host_start == '[') {
         host_start++;
@@ -144,6 +149,7 @@ bool ps_printers_parse_url_host_port(const char *text, char *host, size_t host_c
         return false;
     }
     *port = (int32_t)parsed_port;
+    *tls = secure;
     return true;
 }
 
@@ -158,8 +164,8 @@ bool ps_printers_format_url(const ps_printer_profile *profile, char *out, size_t
         open = "[";
         close = "]";
     }
-    written =
-        snprintf(out, cap, "http://%s%s%s:%ld", open, profile->host, close, (long)profile->port);
+    written = snprintf(out, cap, "%s://%s%s%s:%ld", profile->tls ? "https" : "http", open,
+                       profile->host, close, (long)profile->port);
     return written >= 0 && (size_t)written < cap;
 }
 
@@ -193,8 +199,11 @@ static bool parse_profile_line(char *value, ps_printer_profile *profile) {
         return false;
     }
     *second = '\0';
-    if (strchr(second + 1, '|') != NULL) {
-        return false;
+    char *scheme = strchr(second + 1, '|');
+    if (scheme != NULL) {
+        *scheme++ = '\0';
+        if (strcmp(scheme, "https") != 0)
+            return false;
     }
     if (!ps_printers_valid_name(value) || !ps_printers_valid_host(first + 1)) {
         return false;
@@ -208,6 +217,7 @@ static bool parse_profile_line(char *value, ps_printer_profile *profile) {
         return false;
     }
     profile->port = (int32_t)port;
+    profile->tls = scheme != NULL;
     ps_printer_caps_default(&profile->caps);
     return true;
 }

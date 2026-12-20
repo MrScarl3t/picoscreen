@@ -39,7 +39,9 @@ static void motion_home(lv_event_t *e) {
 
 static void motors_off_confirmed(void *user_data) {
     (void)user_data;
-    (void)ps_ui_intent_submit(ps_intent_motors_off());
+    ps_command_intent intent = ps_intent_motors_off();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
 }
 
 static void motion_motors_off(lv_event_t *e) {
@@ -60,7 +62,9 @@ static void extrude_confirmed(void *user_data) {
     int *delta = user_data;
     if (!delta)
         return;
-    (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)*delta, 5.0f));
+    ps_command_intent intent = ps_intent_extrude(0, (float)*delta, 5.0f);
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
 }
 
 static void motion_extrude(lv_event_t *e) {
@@ -131,7 +135,8 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     /* Share the footer on short displays so the final action row stays visible. */
     lv_obj_update_layout(parent);
-    bool short_screen = lv_obj_get_height(parent) <= 320;
+    int32_t height = lv_obj_get_height(parent);
+    bool short_screen = height <= 320 || m3e_panel_dp(height) <= 320;
     lv_obj_t *extrude = short_screen ? m3e_modal_footer(dialog) : ps_ui_row(body);
     if (!short_screen) {
         lv_obj_set_width(extrude, LV_PCT(100));

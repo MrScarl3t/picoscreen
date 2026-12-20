@@ -34,6 +34,8 @@ typedef struct ps_http_async {
     char request[PS_HTTP_MAX_REQUEST];
     size_t request_length;
     size_t request_sent;
+    size_t post_length;
+    size_t post_sent;
     char raw[PS_HTTP_MAX_RAW];
     size_t raw_length;
     size_t header_length;
@@ -43,7 +45,7 @@ typedef struct ps_http_async {
     unsigned char response_header[offsetof(ps_http_response, body)];
 } ps_http_async;
 
-/* Clears job metadata and buffers lengths without wiping request/raw. */
+/* Initializes an unused or idle job; call before first begin(). */
 void ps_http_async_reset(ps_http_async *job);
 /* Starts a GET; returns immediately with a non-blocking fd in progress. */
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,

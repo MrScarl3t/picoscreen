@@ -131,7 +131,7 @@ static void test_parse_mixed_status(void) {
     ps_update_status updates;
     const ps_update_component *component;
     PS_CHECK(ps_parse_update_status(json, strlen(json), &updates) == PS_OK);
-    PS_CHECK(updates.enabled && updates.available && !updates.truncated);
+    PS_CHECK(updates.enabled && updates.available && updates.truncated);
     PS_CHECK(updates.count == 7);
     PS_CHECK(ps_updates_pending(&updates) == 4);
     component = find_component(&updates, "klipper");

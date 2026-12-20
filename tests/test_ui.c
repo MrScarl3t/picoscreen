@@ -474,6 +474,39 @@ static void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t th
     }
 }
 
+#if PS_TIER_ID >= 3
+static void render_wave2_views(int32_t w, int32_t h) {
+    if (!s_render_dir ||
+        !((w == 800 && h == 480) || (w == 532 && h == 300) || (w == 480 && h == 320)))
+        return;
+    int32_t original_scale = m3e_tokens_scale_pct();
+    if (w == 800) {
+        m3e_tokens_set_scale_pct(124);
+        ps_ui_refresh_screen();
+    }
+    test_ui_render_system_pages(w, h);
+    ps_wizard_open();
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("wizard-wave2", w, h);
+    ps_wizard_close();
+    if (w == 800) {
+        static const struct {
+            int32_t screen;
+            const char *tag;
+        } views[] = {{PS_SCREEN_ID_system, "system-124"},
+                     {PS_SCREEN_ID_print, "print-files-124"},
+                     {PS_SCREEN_ID_spools, "spools-124"},
+                     {PS_SCREEN_ID_console, "console-124"}};
+        for (size_t i = 0; i < sizeof(views) / sizeof(views[0]); ++i) {
+            ps_ui_show_screen(views[i].screen);
+            lv_refr_now(NULL);
+            test_ui_dump_ppm(views[i].tag, w, h);
+        }
+    }
+    m3e_tokens_set_scale_pct(original_scale);
+}
+#endif
+
 static ps_err_t sink_result(const ps_command_intent *intent, void *user_data) {
     (void)intent;
     return *(const ps_err_t *)user_data;
@@ -582,7 +615,11 @@ static void check_temp_apply_toast(void) {
 
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_delete_cb, LV_EVENT_DELETE, &deleted);
-    test_ui_advance_ms(140);
+    PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_TRANSP);
+    test_ui_advance_ms(70);
+    PS_CHECK(lv_obj_get_style_opa(toast, 0) > LV_OPA_TRANSP);
+    PS_CHECK(lv_obj_get_style_opa(toast, 0) < LV_OPA_COVER);
+    test_ui_advance_ms(70);
     PS_CHECK(!deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);
     test_ui_advance_ms(2800);
@@ -773,7 +810,9 @@ static void check_font_switch(void) {
     const lv_font_t *mono_font = m3e_font_resolve(&lv_font_montserrat_14);
     PS_CHECK(mono_font != &lv_font_montserrat_14);
     int mono = count_labels_with_font(lv_screen_active(), mono_font, &labels);
-    PS_CHECK(labels > 0 && mono == labels);
+    /* The only enabled mono face is 16 px. Preserve smaller captions and
+     * larger headings at their resolved size. */
+    PS_CHECK(labels > 0 && mono > 0 && mono < labels);
 
     model.font = 1;
     ps_ui_set_model(&model);
@@ -1008,6 +1047,29 @@ static void check_scroll_preservation(void) {
     PS_CHECK(scroll3 != NULL);
     if (scroll3)
         PS_CHECK(lv_obj_get_scroll_y(scroll3) == before);
+#if !PS_OEM_LOCK_DEV
+    model = *ps_ui_model_get();
+    model.dev_mode = true;
+    ps_ui_set_model(&model);
+    PS_CHECK(ps_ui_screen_eligible(PS_SCREEN_ID_dev));
+    ps_ui_show_screen(PS_SCREEN_ID_dev);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    lv_obj_t *dev_scroll = find_vertical_scrollable(lv_obj_get_child(content, 2));
+    if (dev_scroll)
+        lv_obj_scroll_to_y(dev_scroll, 10, LV_ANIM_OFF);
+    model = *ps_ui_model_get();
+    model.dev_mode = false;
+    ps_ui_set_model(&model);
+    PS_CHECK(!ps_ui_screen_eligible(PS_SCREEN_ID_dev));
+    PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
+    content = ps_shell_content();
+    lv_obj_update_layout(content);
+    scroll3 = find_vertical_scrollable(lv_obj_get_child(content, 2));
+    PS_CHECK(scroll3 != NULL);
+    if (scroll3)
+        PS_CHECK(lv_obj_get_scroll_y(scroll3) == before);
+#endif
     PS_CHECK(ps_system_section_current() == PS_SYS_DISPLAY);
     ps_system_section_set(PS_SYS_COUNT);
 }
@@ -2217,6 +2279,7 @@ int main(void) {
         render_view(PS_SCREEN_ID_console, false, false, M3E_MODE_DARK, "console");
         render_view(PS_SCREEN_ID_system, false, false, M3E_MODE_DARK, "system");
 #if PS_TIER_ID >= 3
+        render_wave2_views(sizes[i].w, sizes[i].h);
         render_view(PS_SCREEN_ID_spools, false, false, M3E_MODE_DARK, "spools");
 #endif
         if ((sizes[i].w == 800 && sizes[i].h == 480) || (sizes[i].w == 532 && sizes[i].h == 300)) {

@@ -48,6 +48,12 @@ typedef struct ps_evdev {
     bool have_y;
     bool btn_down;
     bool slot_down[PS_EVDEV_SLOTS];
+    int32_t slot_x[PS_EVDEV_SLOTS];
+    int32_t slot_y[PS_EVDEV_SLOTS];
+    bool slot_have_x[PS_EVDEV_SLOTS];
+    bool slot_have_y[PS_EVDEV_SLOTS];
+    bool type_b;
+    int32_t primary_slot;
     int32_t slot;
     bool pressed;
     bool resync;

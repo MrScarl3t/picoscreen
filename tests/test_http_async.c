@@ -59,7 +59,7 @@ ps_err_t test_http_execute(const char *raw, size_t raw_length, uint32_t delay_ms
     ps_mock_server server;
     char base[64];
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_err_t error;
     if (ps_mock_start(&server, raw, raw_length, delay_ms, chunk_size) != PS_OK) {
         return PS_ERR_IO;
@@ -78,7 +78,7 @@ ps_err_t test_http_execute(const char *raw, size_t raw_length, uint32_t delay_ms
 
 static void test_tls_unavailable(void) {
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     if (ps_tls_available()) {
         return;
     }
@@ -95,7 +95,7 @@ static void test_begin_step_ok(void) {
     ps_mock_server server;
     char base[64];
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_http_response response;
     ps_http_timeouts timeouts = {500, 500, 500, 1000};
     PS_CHECK(ps_mock_start(&server, RESPONSE, strlen(RESPONSE), 0, 0) == PS_OK);
@@ -121,7 +121,7 @@ static void test_begin_step_ok(void) {
 static void test_reset_and_reuse(void) {
     static const char *RESPONSE_ONE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}";
     static const char *RESPONSE_TWO = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok";
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_http_response response;
     ps_http_timeouts timeouts = {500, 500, 500, 1000};
     ps_mock_server server;
@@ -143,7 +143,7 @@ static void test_reset_and_reuse(void) {
     PS_CHECK(!job.chunked);
     PS_CHECK(job.tls.fd == -1);
     PS_CHECK(!job.tls.active);
-    PS_CHECK(job.request[0] == 'Q');
+    PS_CHECK(job.request[0] == '\0');
     PS_CHECK(job.raw[0] == 'R');
     PS_CHECK(ps_mock_start(&server, RESPONSE_ONE, strlen(RESPONSE_ONE), 0, 0) == PS_OK);
     ps_mock_url(&server, base, sizeof(base));
@@ -176,6 +176,20 @@ static void test_chunked_incremental(void) {
     PS_CHECK(test_http_execute(RESPONSE, strlen(RESPONSE), 0, 3, NULL, &response) == PS_OK);
     PS_CHECK(response.body_length == 9);
     PS_CHECK(strcmp(response.body, "Wikipedia") == 0);
+}
+
+static void test_eof_framing(void) {
+    static const char EOF_BODY[] = "HTTP/1.1 200 OK\r\n\r\nabcdef";
+    static const char TRUNCATED[] = "HTTP/1.1 200 OK\r\nContent-Length: 8\r\n\r\nabc";
+    static const char TRAILERS[] = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                                   "3\r\nabc\r\n0\r\nX-Test: done\r\n\r\n";
+    ps_http_response response;
+    PS_CHECK(test_http_execute(EOF_BODY, sizeof(EOF_BODY) - 1, 0, 3, NULL, &response) == PS_OK);
+    PS_CHECK(response.body_length == 6 && strcmp(response.body, "abcdef") == 0);
+    PS_CHECK(test_http_execute(TRUNCATED, sizeof(TRUNCATED) - 1, 0, 3, NULL, &response) ==
+             PS_ERR_IO);
+    PS_CHECK(test_http_execute(TRAILERS, sizeof(TRAILERS) - 1, 0, 3, NULL, &response) == PS_OK);
+    PS_CHECK(response.body_length == 3 && strcmp(response.body, "abc") == 0);
 }
 
 static void test_shared_response(void) {
@@ -216,7 +230,7 @@ static void test_abort_closes_job(void) {
     socklen_t address_length = sizeof(address);
     int listener;
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     char base[64];
     listener = socket(AF_INET, SOCK_STREAM, 0);
     PS_CHECK(listener >= 0);
@@ -256,7 +270,7 @@ static void test_connection_failure(void) {
     socklen_t address_length = sizeof(address);
     char base[64];
     ps_url url;
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_http_response response;
     ps_http_timeouts timeouts = {200, 200, 200, 500};
     ps_err_t error;
@@ -286,6 +300,7 @@ int main(void) {
     test_begin_step_ok();
     test_reset_and_reuse();
     test_chunked_incremental();
+    test_eof_framing();
     test_shared_response();
     test_begin_validation();
     test_abort_closes_job();

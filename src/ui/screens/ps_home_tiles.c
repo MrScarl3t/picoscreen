@@ -8,6 +8,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include "ui/screens/ps_home_tiles_int.h"
+
 #include "m3e/m3e_icon_badge.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
@@ -19,25 +21,6 @@
 #include "ui/screens/ps_modals.h"
 #include "ui/screens_ids.h"
 
-enum {
-    PS_TILE_LIGHT = 0,
-    PS_TILE_FANS,
-    PS_TILE_COLORS,
-    PS_TILE_ALERTS,
-    PS_TILE_TOOLHEAD,
-    PS_TILE_BED,
-    PS_TILE_MOTORS,
-    PS_TILE_COOLDOWN,
-    PS_TILE_COUNT
-};
-
-typedef struct {
-    ps_card_parts card;
-    lv_obj_t *caption;
-    lv_obj_t *value;
-    lv_obj_t *sub;
-} ps_tile;
-
 static const char *const s_captions[PS_TILE_COUNT] = {"LIGHT",    "FANS", "COLORS",  "ALERTS",
                                                       "TOOLHEAD", "BED",  "CHAMBER", "COOLDOWN"};
 static const char *const s_glyphs[PS_TILE_COUNT] = {
@@ -45,34 +28,11 @@ static const char *const s_glyphs[PS_TILE_COUNT] = {
     LV_SYMBOL_TINT,     LV_SYMBOL_DRIVE,   LV_SYMBOL_POWER, LV_SYMBOL_MINUS,
 };
 
-static bool motors_tile(const ps_ui_model *m, int id) {
-    return id == PS_TILE_MOTORS && m && (m->caps.flags & PS_CAP_CHAMBER) == 0u;
-}
-
 static uint32_t parse_rgb(const char *text) {
     unsigned value = 0;
     if (text == NULL)
         return 0;
     return sscanf(text[0] == '#' ? text + 1 : text, "%6x", &value) == 1 ? (uint32_t)value : 0;
-}
-
-static const ps_heater_state *heater_state(const ps_ui_model *m, int heat) {
-    return heat == PS_HEATER_BED       ? &m->snap.bed
-           : heat == PS_HEATER_CHAMBER ? &m->snap.chamber
-                                       : &m->snap.hotend;
-}
-
-static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h) {
-    if (m->link_state != PS_LINK_LIVE)
-        return "Stale reading";
-    if (h->target_c <= 0.0f)
-        return h->current_c > 35.0f ? "Cooling" : "Heater off";
-    float diff = h->current_c - h->target_c;
-    if (diff < 0.0f)
-        diff = -diff;
-    if (diff <= 2.0f)
-        return "Target reached";
-    return h->current_c < h->target_c ? "Heating" : "Cooling";
 }
 
 static void bind_clickable_tree(lv_obj_t *tile) {
@@ -134,7 +94,9 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
 
 static void cooldown_confirmed(void *unused) {
     (void)unused;
-    ps_ui_intent_submit(ps_intent_cooldown());
+    ps_command_intent intent = ps_intent_cooldown();
+    intent.confirmed = true;
+    ps_ui_intent_submit(intent);
 }
 
 static void tile_pressed(lv_event_t *e) {
@@ -184,98 +146,10 @@ static void tile_pressed(lv_event_t *e) {
     }
 }
 
-static void tile_fill(ps_tile t, int id, const ps_ui_ctx *ctx) {
-    const ps_ui_model *m = ctx->model;
-    char buf[48];
-    int heat = id == PS_TILE_BED ? PS_HEATER_BED : PS_HEATER_TOOLHEAD;
-    const ps_heater_state *h;
-    bool ready = id == PS_TILE_LIGHT    ? m->light_valid || m->snap.light_present || m->light_on
-                 : id == PS_TILE_FANS   ? m->fan_count > 0 || (m->caps.flags & PS_CAP_FAN) != 0u
-                 : id == PS_TILE_COLORS ? m->color_count > 0
-                 : id == PS_TILE_BED    ? (m->caps.flags & PS_CAP_HEATER_BED) != 0u
-                                        : true;
-
-    switch (id) {
-    case PS_TILE_LIGHT: {
-        int pct = lv_subject_get_int(ps_subj_light_pct);
-        snprintf(buf, sizeof(buf), "%d%%", m->light_on ? (pct > 0 ? pct : 50) : 0);
-        lv_label_set_text(t.value, buf);
-        lv_label_set_text(t.sub, m->light_on ? "On" : "Off");
-        break;
-    }
-    case PS_TILE_FANS:
-        if (!ready) {
-            lv_label_set_text(t.value, "--");
-            lv_label_set_text(t.sub, "Unavailable");
-            break;
-        }
-        snprintf(buf, sizeof(buf), "P:%d%%", (int)m->fans[0]);
-        lv_label_set_text(t.value, buf);
-        if (m->fan_count > 1) {
-            snprintf(buf, sizeof(buf), "Aux:%d%%", (int)m->fans[1]);
-            lv_label_set_text(t.sub, buf);
-        } else
-            lv_label_set_text(t.sub, m->fans[0] ? "Running" : "All off");
-        break;
-    case PS_TILE_COLORS:
-        if (!ready) {
-            lv_label_set_text(t.value, "None");
-            lv_label_set_text(t.sub, "No filament");
-            break;
-        }
-        lv_label_set_text(t.value,
-                          m->colors[m->active_color < m->color_count ? m->active_color : 0]);
-        snprintf(buf, sizeof(buf), "%u loaded", (unsigned)m->color_count);
-        lv_label_set_text(t.sub, buf);
-        ps_ui_fit(t.value);
-        ps_ui_text_center(t.value);
-        break;
-    case PS_TILE_ALERTS:
-        if (m->alert_count) {
-            snprintf(buf, sizeof(buf), "%d Active", (int)m->alert_count);
-            lv_label_set_text(t.value, buf);
-            m3e_style_apply_fg(t.value, M3E_ROLE_ERROR);
-            lv_label_set_text(t.sub, m->alerts[0]);
-        } else {
-            m3e_style_apply_fg(t.value, M3E_ROLE_ON_SURFACE);
-            lv_label_set_text(t.value, "OK");
-            lv_label_set_text(t.sub, "No alerts");
-        }
-        ps_ui_fit(t.value);
-        ps_ui_text_center(t.value);
-        break;
-    case PS_TILE_MOTORS:
-        if (motors_tile(m, id)) {
-            lv_label_set_text(t.value, "Off");
-            lv_label_set_text(t.sub, "Tap: Disable");
-            break;
-        }
-        heat = PS_HEATER_CHAMBER;
-        /* fall through */
-    default:
-        h = heater_state(m, heat);
-        snprintf(buf, sizeof(buf), "%d°", (int)h->current_c);
-        lv_label_set_text(t.value, buf);
-        lv_label_set_text(t.sub, thermal_status(m, h));
-        break;
-    case PS_TILE_COOLDOWN:
-        lv_label_set_text(t.value, "0°");
-        lv_label_set_text(t.sub, "All off");
-        break;
-    }
-
-    if (!ready) {
-        m3e_style_apply_fg(t.value, M3E_ROLE_OUTLINE);
-        m3e_style_apply_fg(t.caption, M3E_ROLE_OUTLINE);
-        m3e_style_apply_fg(t.sub, M3E_ROLE_OUTLINE);
-    }
-    lv_obj_add_event_cb(t.card.card, tile_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)id);
-}
-
 void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_display_t *disp = lv_display_get_default();
-    int32_t disp_w = lv_display_get_horizontal_resolution(disp);
-    int32_t disp_h = lv_display_get_vertical_resolution(disp);
+    int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
+    int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     uint8_t cols = disp_h > disp_w ? 2 : 4;
     uint8_t rows = (PS_TILE_COUNT + cols - 1) / cols;
 
@@ -293,7 +167,9 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_pad(line, 0, 0, m3e_tokens_compact() ? m3e_scale_px(2) : m3e_scale_px(3));
         for (uint8_t c = 0; c < cols && index < PS_TILE_COUNT; c++, index++) {
             ps_tile t = tile_create(line, (int)index, ctx);
-            tile_fill(t, (int)index, ctx);
+            ps_home_tile_bind(t, (int)index, ctx->model);
+            lv_obj_add_event_cb(t.card.card, tile_pressed, LV_EVENT_CLICKED,
+                                (void *)(uintptr_t)index);
         }
     }
 }

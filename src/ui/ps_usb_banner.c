@@ -45,7 +45,6 @@ static void hide_banner(bool clear_seen) {
 static void banner_deleted(lv_event_t *e) {
     if (lv_event_get_target(e) != s_root)
         return;
-    stop_timer();
     s_root = NULL;
 }
 
@@ -68,7 +67,7 @@ static void create_banner(void) {
     lv_obj_t *slot = ps_shell_usb_slot_open();
     if (!slot || s_root)
         return;
-    lv_obj_t *box = ps_ui_flat_box(slot, 48, M3E_ROLE_PRIMARY_CONTAINER, false);
+    lv_obj_t *box = ps_ui_flat_box(slot, m3e_scale_px(48), M3E_ROLE_PRIMARY_CONTAINER, false);
     if (!box)
         return;
     lv_obj_set_width(box, LV_PCT(100));
@@ -79,7 +78,8 @@ static void create_banner(void) {
     lv_obj_add_event_cb(box, banner_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_add_event_cb(box, banner_clicked, LV_EVENT_CLICKED, NULL);
     s_root = box;
-    s_timer = lv_timer_create(banner_timeout, USB_BANNER_MS, NULL);
+    if (!s_timer)
+        s_timer = lv_timer_create(banner_timeout, USB_BANNER_MS, NULL);
 }
 
 void ps_usb_banner_attach(void) {

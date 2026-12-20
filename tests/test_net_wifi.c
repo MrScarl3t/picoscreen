@@ -1,3 +1,5 @@
+#include <errno.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -8,6 +10,19 @@
 #include "ps_test_util.h"
 
 #define FIXTURE_CAP 2048
+
+static const char *s_mock_wpa;
+
+int __real_access(const char *path, int mode);
+
+int __wrap_access(const char *path, int mode) {
+    const char *name = strrchr(path, '/');
+    if (name && strcmp(name, "/wpa_cli") == 0 && (!s_mock_wpa || strcmp(path, s_mock_wpa) != 0)) {
+        errno = ENOENT;
+        return -1;
+    }
+    return __real_access(path, mode);
+}
 
 static bool fixture_text(const char *name, char *buffer, size_t cap) {
     size_t length = 0;
@@ -228,8 +243,78 @@ static void test_connect_and_unavailable_cache(void) {
     PS_CHECK(first.notice[0] != '\0');
     ps_wifi_status_read(&second);
     PS_CHECK(memcmp(&first, &second, sizeof(first)) == 0);
+    ps_wifi_job_result job;
+    PS_CHECK(ps_wifi_job_start(PS_WIFI_JOB_CONNECT, "Lab WiFi", "short"));
+    PS_CHECK(ps_wifi_job_busy());
+    PS_CHECK(!ps_wifi_job_start(PS_WIFI_JOB_REFRESH, NULL, NULL));
+    int64_t deadline = ps_wifi_now_ms() + 5000;
+    bool complete = false;
+    while (ps_wifi_now_ms() < deadline && !(complete = ps_wifi_job_poll(&job)))
+        ps_wifi_sleep_ms(10);
+    PS_CHECK(complete);
+    if (complete) {
+        PS_CHECK(job.kind == PS_WIFI_JOB_CONNECT);
+        PS_CHECK(!job.ok && strstr(job.notice, "Passphrase") != NULL);
+        PS_CHECK(!ps_wifi_job_busy());
+    }
+    ps_wifi_job_close();
+    PS_CHECK(ps_wifi_job_start(PS_WIFI_JOB_REFRESH, NULL, NULL));
+    ps_wifi_job_close();
+    PS_CHECK(!ps_wifi_job_busy());
     restore_env("PS_NET_IFACE", saved_iface, had_iface);
     restore_env("PATH", saved_path, had_path);
+}
+
+static void test_command_environment(void) {
+    char *argv[] = {"env", NULL};
+    char output[256];
+    PS_CHECK(setenv("PICOSCREEN_TEST_WIFI_ENV", "unused", 1) == 0);
+    PS_CHECK(ps_wifi_run_cmd("/usr/bin/env", argv, output, sizeof(output), 1500) == 0);
+    PS_CHECK(strcmp(output, "PATH=/usr/bin:/bin:/usr/sbin:/sbin\nLC_ALL=C\n") == 0);
+    PS_CHECK(unsetenv("PICOSCREEN_TEST_WIFI_ENV") == 0);
+}
+
+static void test_connect_psk_arguments(void) {
+    static const char raw[] = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+    char directory[] = "/tmp/picoscreen-wpa-test-XXXXXX";
+    if (!mkdtemp(directory)) {
+        PS_CHECK(false);
+        return;
+    }
+    char mock[sizeof(directory) + sizeof("/wpa_cli")];
+    snprintf(mock, sizeof(mock), "%s/wpa_cli", directory);
+    int fd = open(mock, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0700);
+    PS_CHECK(fd >= 0);
+    if (fd < 0) {
+        PS_CHECK(rmdir(directory) == 0);
+        return;
+    }
+    int written = dprintf(fd,
+                          "#!/bin/sh\n"
+                          "case \"$3\" in\n"
+                          "status) printf 'wpa_state=COMPLETED\\nid=7\\n';;\n"
+                          "add_network) printf '7\\n';;\n"
+                          "set_network)\n"
+                          "  if [ \"$5\" = psk ] && [ \"$6\" != '%s' ] && "
+                          "[ \"$6\" != '\"example-password\"' ]; then exit 1; fi\n"
+                          "  printf 'OK\\n';;\n"
+                          "*) printf 'OK\\n';;\n"
+                          "esac\n",
+                          raw);
+    PS_CHECK(written > 0);
+    PS_CHECK(close(fd) == 0);
+    char saved_path[4096];
+    bool had_path;
+    save_env("PATH", saved_path, sizeof(saved_path), &had_path);
+    PS_CHECK(setenv("PATH", directory, 1) == 0);
+    s_mock_wpa = mock;
+    char notice[120];
+    PS_CHECK(ps_wifi_connect("Mock WiFi", raw, notice, sizeof(notice)));
+    PS_CHECK(ps_wifi_connect("Mock WiFi", "example-password", notice, sizeof(notice)));
+    s_mock_wpa = NULL;
+    restore_env("PATH", saved_path, had_path);
+    PS_CHECK(unlink(mock) == 0);
+    PS_CHECK(rmdir(directory) == 0);
 }
 
 int main(void) {
@@ -237,5 +322,7 @@ int main(void) {
     test_scan_results();
     test_text_and_network_id();
     test_connect_and_unavailable_cache();
+    test_command_environment();
+    test_connect_psk_arguments();
     return ps_test_report("net_wifi");
 }

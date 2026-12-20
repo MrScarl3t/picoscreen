@@ -16,7 +16,14 @@
 #include "net/ps_ws_internal.h"
 
 static bool safe_text(const char *text) {
-    return text == NULL || (strchr(text, '\r') == NULL && strchr(text, '\n') == NULL);
+    if (text == NULL)
+        return true;
+    while (*text) {
+        unsigned char c = (unsigned char)*text++;
+        if (c <= ' ' || c == 127u)
+            return false;
+    }
+    return true;
 }
 
 static ps_err_t build_request(ps_ws *ws, const ps_url *url, const char *path, const char *token) {
@@ -82,7 +89,8 @@ ps_err_t ps_ws_open_start(ps_ws *ws, const ps_url *url, const char *path, const 
     ps_http_timeouts defaults;
     ps_err_t error;
     const char *request_path = path == NULL || path[0] == '\0' ? "/websocket" : path;
-    if (ws == NULL || url == NULL || !safe_text(request_path) || !safe_text(token)) {
+    if (ws == NULL || url == NULL || request_path[0] != '/' || !safe_text(request_path) ||
+        !safe_text(token)) {
         return PS_ERR_INVALID;
     }
     if (timeouts == NULL) {
@@ -183,7 +191,15 @@ ps_err_t ps_ws_open_step(ps_ws *ws, int64_t now) {
         } else {
             return fail(ws, PS_ERR_IO);
         }
-        end = strstr(ws->header_rx, "\r\n\r\n");
+        end = NULL;
+        for (size_t i = 0; i + 4 <= ws->header_rx_len; i++) {
+            if (ws->header_rx[i] == '\0')
+                return fail(ws, PS_ERR_PROTOCOL);
+            if (memcmp(ws->header_rx + i, "\r\n\r\n", 4) == 0) {
+                end = ws->header_rx + i;
+                break;
+            }
+        }
         if (end == NULL) {
             continue;
         }

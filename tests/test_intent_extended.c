@@ -78,7 +78,7 @@ void test_tier_intents(void) {
     PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
     intent = ps_intent_pid_calibrate(PS_HEATER_CHAMBER, 80.1f);
     PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
-    intent = ps_intent_mpc_calibrate(PS_HEATER_CHAMBER, 80.0f);
+    intent = ps_intent_mpc_calibrate(PS_HEATER_CHAMBER, PS_INTENT_MAX_CHAMBER_C);
     intent.confirmed = true;
     PS_CHECK(check_intent(intent) == PS_OK);
     PS_CHECK(check_intent(ps_intent_pid_calibrate(PS_HEATER_TOOLHEAD, 0.0f)) == PS_ERR_INVALID);

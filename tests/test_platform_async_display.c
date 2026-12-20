@@ -63,7 +63,7 @@ void test_http_async(void) {
     ps_test_server server;
     struct sockaddr_in address;
     socklen_t address_length = sizeof(address);
-    ps_http_async job;
+    ps_http_async job = {.fd = -1};
     ps_http_response response;
     ps_url parsed;
     pthread_t thread;
@@ -149,6 +149,15 @@ void test_adaptive_tick_and_dark(void) {
     PS_CHECK(dark);
     PS_CHECK(!ps_app_loop_timers_enabled(dark));
     PS_CHECK(ps_app_poll_timeout(&app, dark, 0, 20000) == -1);
+    app.config_save_due_ms = 20100;
+    PS_CHECK(ps_app_poll_timeout(&app, dark, 0, 20000) == 100);
+    app.session_ready = true;
+    app.session.started = true;
+    app.session.state = PS_SESSION_BACKOFF;
+    app.session.next_action_ms = 20050;
+    PS_CHECK(ps_app_poll_timeout(&app, dark, 0, 20000) == 50);
+    app.session_ready = false;
+    app.config_save_due_ms = 0;
     app.last_touch_ms = 20001;
     PS_CHECK(!ps_power_touch(&app.power, &bl, true, 20001));
     PS_CHECK(app.power.state == PS_POWER_AWAKE);
@@ -161,6 +170,9 @@ void test_adaptive_tick_and_dark(void) {
 void test_display_ambient_modes(void) {
     ps_app app;
     init_test_app(&app);
+    PS_CHECK(ps_fbdev_open_memory(&app.fb, 4, 2) == PS_OK);
+    if (!app.fb.mem)
+        return;
     app.backlight.percent = 100;
     app.model.ambient_brightness = 25;
     ps_power_init(&app.power, 10, 40);
@@ -169,8 +181,13 @@ void test_display_ambient_modes(void) {
     PS_CHECK(app.power.state == PS_POWER_OFF);
 
     app.model.ambient_mode = 1; /* black screen */
+    app.fb.mem[0] = 0xff;
     PS_CHECK(ps_app_display_dark(&app));
     ps_app_display_power(&app);
+    PS_CHECK(app.display_blank_target && !app.fb.blanked && app.fb.mem[0] == 0);
+    app.fb.mem[0] = 0xff;
+    ps_app_display_power(&app);
+    PS_CHECK(app.fb.mem[0] == 0xff);
     PS_CHECK(!ps_overlays_ambient_aod());
     PS_CHECK(app.display_brightness_valid && app.display_brightness == 0);
 
@@ -205,4 +222,5 @@ void test_display_ambient_modes(void) {
     ps_app_display_power(&app);
     PS_CHECK(!ps_overlays_ambient_aod());
     PS_CHECK(app.display_brightness == 0);
+    ps_fbdev_close(&app.fb);
 }

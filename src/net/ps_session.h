@@ -18,10 +18,11 @@
 #include "net/ps_cmd.h"
 #include "net/ps_http.h"
 #include "net/ps_json.h"
+#include "net/ps_session_merge.h"
 #include "net/ps_url.h"
 #include "net/ps_ws.h"
 
-#define PS_SESSION_TX_BYTES 8192u
+#define PS_SESSION_TX_BYTES PS_WS_MAX_SEND
 #define PS_SESSION_BACKOFF_MIN_MS 500u
 #define PS_SESSION_BACKOFF_MAX_MS 10000u
 #define PS_SESSION_DISCOVERY_MS 5000u
@@ -92,6 +93,7 @@ typedef struct ps_session {
     ps_session_state state;
     ps_ws ws;
     ps_snapshot snapshot;
+    ps_calibration calibration;
     ps_capabilities capabilities;
     ps_server_info server;
     ps_printer_id printer;
@@ -105,10 +107,15 @@ typedef struct ps_session {
     int64_t discovery_deadline_ms;
     int64_t last_ping_ms;
     int64_t pong_deadline_ms;
+    int64_t tx_deadline_ms;
     uint32_t backoff_ms;
     uint32_t next_id;
     uint32_t pending_id;
     ps_session_pending pending;
+    ps_session_pending deferred;
+    uint8_t pong_payload[PS_WS_MAX_CONTROL];
+    size_t pong_length;
+    bool pong_pending;
     bool awaiting_pong;
     bool started;
     bool auto_reconnect;

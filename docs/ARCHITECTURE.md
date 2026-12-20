@@ -45,7 +45,9 @@ verification notes](ARCHITECTURE.md#testing).
   bounded TX queue, so `step()` never waits on the network. `ps_session` owns
   the DISCONNECTED/CONNECTING/DISCOVERING/SUBSCRIBING/LIVE/BACKOFF state machine
   with capped 500 ms-10 s backoff, re-discovery, re-subscribe, keepalive, and
-  2 s staleness detection. `ps_cmd` encodes validated intents into
+  2 s staleness detection. Calibration data belongs to each session instance;
+  partial bed-mesh and exclude-object notifications preserve omitted fields.
+  `ps_cmd` encodes validated intents into
   `printer.gcode.script`, `printer.print.*`, `printer.emergency_stop`,
   `server.job_queue.post_job`, `machine.reboot|shutdown`,
   `machine.update.client`, and `machine.device_power.device` JSON-RPC params
@@ -250,12 +252,13 @@ remains unmeasured.
   Wizard Step4 include a 7th rainbow seed pill opening the shared compact HSL
   Custom Seed Color modal (hue/saturation/lightness sliders, live swatch/hex;
   Apply rethemes and persists via SAVE_CONFIG, Cancel discards).
-- WiFi/network: `src/platform/ps_net_wifi*` is split into bounded fork/execv
+- WiFi/network: `src/platform/ps_net_wifi*` is split into bounded fork/execve
   command helpers (`_cmd.c`, no shell, 1500 ms per command, 2400 ms scan
   budget), pure parsers (`_parse.c`, including `/proc/net/route` gateway
   fallback), and domain operations. `ps_wifi_status_read()` is a non-forking
-  cached getter; `ps_wifi_status_refresh()` runs only on first Network entry,
-  explicit Refresh, Scan, Disconnect, and Connect. System -> Network shows real
+  cached getter. A single worker handles status refresh, scan, connect, and
+  disconnect. The UI polls completion and rebuilds the Network page on the UI
+  thread. The app joins the worker during cleanup. System -> Network shows real
   `wpa_cli`/`ip` status, bounded scan/connect/disconnect, DHCP/Static IP and DNS
   config via `ps_ui_cfg_*`, and explicit unavailable/tool notices. Shared
   `ps_text_keyboard` supplies the full alphanumeric/symbol touch keyboard for

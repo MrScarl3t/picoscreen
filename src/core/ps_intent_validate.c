@@ -8,6 +8,7 @@
 #include "core/ps_intent_validate_internal.h"
 
 #include <math.h>
+#include <string.h>
 
 #include "core/ps_snapshot.h"
 
@@ -84,8 +85,7 @@ static ps_err_t check_extrude(const ps_command_intent *intent, const ps_snapshot
         intent->data.extrude.speed_mm_s > PS_INTENT_MAX_EXTRUDE_SPEED) {
         return PS_ERR_INVALID;
     }
-    if (snapshot != NULL && intent->data.extrude.delta_mm > 0.0f &&
-        snapshot->hotend.current_c < PS_INTENT_MIN_EXTRUDE_C) {
+    if (snapshot != NULL && !(snapshot->hotend.current_c >= PS_INTENT_MIN_EXTRUDE_C)) {
         return PS_ERR_INVALID;
     }
     return PS_OK;
@@ -138,15 +138,20 @@ static ps_err_t check_print_state(const ps_command_intent *intent, const ps_snap
                    ? PS_OK
                    : PS_ERR_INVALID;
     case PS_INTENT_FILE_COPY:
+        if (active) {
+            return PS_ERR_INVALID;
+        }
+        return PS_OK;
     case PS_INTENT_SET_ZOFFSET_ABS:
         return PS_OK;
     case PS_INTENT_EXCLUDE_OBJECT:
         return active ? PS_OK : PS_ERR_INVALID;
     case PS_INTENT_QUEUE_ADD:
     case PS_INTENT_SCREEN_LOCK:
-    case PS_INTENT_GCODE:
     case PS_INTENT_UPDATE_REFRESH:
         return PS_OK;
+    case PS_INTENT_GCODE:
+        return active && strcmp(intent->data.gcode.text, "M105") != 0 ? PS_ERR_INVALID : PS_OK;
     case PS_INTENT_POWER_TOGGLE:
         return active && !intent->data.power.safe ? PS_ERR_INVALID : PS_OK;
     case PS_INTENT_ESTOP:

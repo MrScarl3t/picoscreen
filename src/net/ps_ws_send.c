@@ -117,10 +117,6 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
     if (error != PS_OK) {
         return error;
     }
-    ws->key[0] = (char)mask[0];
-    ws->key[1] = (char)mask[1];
-    ws->key[2] = (char)mask[2];
-    ws->key[3] = (char)mask[3];
     header[0] = (uint8_t)(0x80u | opcode);
     if (length < 126u) {
         header[1] = (uint8_t)(0x80u | length);
@@ -137,11 +133,11 @@ static ps_err_t send_frame(ps_ws *ws, uint8_t opcode, const uint8_t *data, size_
         }
         header_length = 10;
     }
-    memcpy(header + header_length, ws->key, 4);
+    memcpy(header + header_length, mask, sizeof(mask));
     header_length += 4;
     memcpy(ws->tx, header, header_length);
     for (index = 0; index < length; index++) {
-        ws->tx[header_length + index] = data[index] ^ (uint8_t)ws->key[index & 3u];
+        ws->tx[header_length + index] = data[index] ^ mask[index & 3u];
     }
     ws->tx_len = header_length + length;
     ws->tx_pos = 0;

@@ -7,9 +7,12 @@
  */
 #include "layout/ps_layout.h"
 
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static void copy_str(char *dst, size_t cap, const char *src, size_t len) {
     if (len >= cap)
@@ -19,23 +22,29 @@ static void copy_str(char *dst, size_t cap, const char *src, size_t len) {
 }
 
 /* Copies a TOML string value, stripping optional quotes and unescaping \" and \\. */
-static void parse_string(const char *value, char *dst, size_t cap) {
+static bool parse_string(const char *value, char *dst, size_t cap) {
     while (*value == ' ' || *value == '\t')
         value++;
     size_t len = strlen(value);
-    while (len > 0 && (value[len - 1] == '\r' || value[len - 1] == '\n' || value[len - 1] == ' '))
+    while (len > 0 && (value[len - 1] == '\r' || value[len - 1] == '\n' || value[len - 1] == ' ' ||
+                       value[len - 1] == '\t'))
         len--;
     if (len >= 2 && value[0] == '"' && value[len - 1] == '"') {
         size_t out = 0;
-        for (size_t i = 1; i + 1 < len && out + 1 < cap; i++) {
+        for (size_t i = 1; i + 1 < len; i++) {
             if (value[i] == '\\' && i + 2 < len && (value[i + 1] == '"' || value[i + 1] == '\\'))
                 i++;
+            if (out + 1 >= cap)
+                return false;
             dst[out++] = value[i];
         }
         dst[out] = '\0';
-        return;
+        return true;
     }
+    if (len >= cap)
+        return false;
     copy_str(dst, cap, value, len);
+    return true;
 }
 
 static bool parse_bool(const char *value, bool fallback) {
@@ -124,9 +133,17 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
         memcpy(buf, line, len);
         buf[len] = '\0';
 
-        char *hash = strchr(buf, '#');
-        if (hash)
-            *hash = '\0';
+        bool quoted = false;
+        for (char *cursor = buf; *cursor; cursor++) {
+            if (quoted && *cursor == '\\' && cursor[1]) {
+                cursor++;
+            } else if (*cursor == '"') {
+                quoted = !quoted;
+            } else if (!quoted && *cursor == '#') {
+                *cursor = '\0';
+                break;
+            }
+        }
         char *s = buf;
         while (*s == ' ' || *s == '\t')
             s++;
@@ -156,9 +173,11 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
                 if (!parse_rotation(value, &layout->rotation))
                     return false;
             } else if (current && strcmp(key, "id") == 0) {
-                parse_string(value, current->id, sizeof(current->id));
+                if (!parse_string(value, current->id, sizeof(current->id)))
+                    return false;
             } else if (current && strcmp(key, "guard") == 0) {
-                parse_string(value, current->guard_text, sizeof(current->guard_text));
+                if (!parse_string(value, current->guard_text, sizeof(current->guard_text)))
+                    return false;
             } else if (current && strcmp(key, "visible") == 0) {
                 current->visible = parse_bool(value, true);
             }
@@ -177,6 +196,8 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
                 return false;
         }
         finish_tile(&layout->tiles[i]);
+        if (layout->tiles[i].known && !layout->tiles[i].guard.valid)
+            return false;
     }
     layout->valid = layout->count > 0;
     return layout->valid;
@@ -184,8 +205,17 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
 
 bool ps_layout_load(ps_layout *layout, const char *path) {
     char buffer[4096];
-    FILE *f = fopen(path, "rb");
+    int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+    struct stat state;
+    if (fd < 0 || fstat(fd, &state) != 0 || !S_ISREG(state.st_mode)) {
+        if (fd >= 0)
+            close(fd);
+        ps_layout_default(layout);
+        return false;
+    }
+    FILE *f = fdopen(fd, "rb");
     if (!f) {
+        close(fd);
         ps_layout_default(layout);
         return false;
     }

@@ -29,6 +29,7 @@ extern lv_subject_t *ps_subj_flow;
 extern lv_subject_t *ps_subj_layer;
 extern lv_subject_t *ps_subj_layers;
 extern lv_subject_t *ps_subj_eta_min;
+extern lv_subject_t *ps_subj_elapsed_text;
 extern lv_subject_t *ps_subj_state;
 extern lv_subject_t *ps_subj_light;
 extern lv_subject_t *ps_subj_alert_count;

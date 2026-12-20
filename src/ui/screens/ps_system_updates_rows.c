@@ -117,7 +117,9 @@ void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component 
     char installed[64];
     if (strcmp(component->name, "picoscreen") == 0) {
         const char *version = component->current[0] ? component->current : PS_VERSION;
-        snprintf(installed, sizeof(installed), "v%s (stable)", version + (*version == 'v'));
+        /* Managed PicoScreen is selected only on the stable channel. */
+        snprintf(installed, sizeof(installed), "v%s (stable)",
+                 version + (*version == 'v' || *version == 'V'));
     } else {
         snprintf(installed, sizeof(installed), "%s",
                  component->current[0] ? component->current : "installed");

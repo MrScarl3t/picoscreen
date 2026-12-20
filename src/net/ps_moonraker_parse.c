@@ -94,6 +94,15 @@ ps_err_t ps_parse_server_info(char *json, size_t length, ps_server_info *server)
         yyjson_val *first = yyjson_arr_get(value, 0);
         if (yyjson_is_str(first)) {
             snprintf(server->api_version, sizeof(server->api_version), "%s", yyjson_get_str(first));
+        } else if (yyjson_arr_size(value) == 3 && yyjson_is_uint(first) &&
+                   yyjson_is_uint(yyjson_arr_get(value, 1)) &&
+                   yyjson_is_uint(yyjson_arr_get(value, 2)) && yyjson_get_uint(first) <= 999999u &&
+                   yyjson_get_uint(yyjson_arr_get(value, 1)) <= 999999u &&
+                   yyjson_get_uint(yyjson_arr_get(value, 2)) <= 999999u) {
+            snprintf(server->api_version, sizeof(server->api_version), "%u.%u.%u",
+                     (unsigned)yyjson_get_uint(first),
+                     (unsigned)yyjson_get_uint(yyjson_arr_get(value, 1)),
+                     (unsigned)yyjson_get_uint(yyjson_arr_get(value, 2)));
         }
     }
     value = yyjson_obj_get(result, "warnings");

@@ -5,6 +5,7 @@
 #include "ui/ps_ui.h"
 void test_ui_fill_live(ps_ui_model *, bool, bool);
 void test_ui_dump_ppm(const char *, int32_t, int32_t);
+void test_ui_render_system_pages(int32_t, int32_t);
 int test_ui_distinct_colors(int32_t, int32_t);
 lv_obj_t *test_ui_find_label_text(lv_obj_t *, const char *, bool);
 int test_ui_count_label_text(lv_obj_t *, const char *, bool);

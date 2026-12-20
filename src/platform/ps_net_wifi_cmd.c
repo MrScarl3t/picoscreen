@@ -1,6 +1,6 @@
 /* Purpose: Bounded no-shell fork/execv command helpers for wpa_cli/ip tools.
  * Ownership: Callers own output buffers; this module owns no heap state.
- * Threading: Synchronous bounded calls; single UI/app thread; children always reaped.
+ * Threading: Bounded calls from a single Wi-Fi worker; children always reaped.
  * Lifetime: All buffers are stack-local; tool paths are copied into caller storage.
  * Related: ps_net_wifi_int.h, ps_net_wifi.c, ps_net_wifi_parse.c
  */
@@ -134,7 +134,8 @@ int ps_wifi_run_cmd(const char *tool, char *const argv[], char *out, size_t out_
         if (fds[1] > 2)
             close(fds[1]);
         close(fds[0]);
-        execv(tool, argv);
+        char *const env[] = {"PATH=/usr/bin:/bin:/usr/sbin:/sbin", "LC_ALL=C", NULL};
+        execve(tool, argv, env);
         _exit(127);
     }
     close(fds[1]);

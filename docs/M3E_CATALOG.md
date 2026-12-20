@@ -44,6 +44,8 @@ are forced OFF so the application never depends on SDL2.
   `lv_obj_set_style_*` colour/layout duplication in app screens. Fill-only role
   surfaces use `m3e_style_apply_fill()`; role surfaces rebind and fully refresh
   on theme/seed changes.
+  Background, foreground and outline role helpers replace prior styles of the
+  same family so repeated live updates keep style storage bounded.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
   (`balanced`-`full`); reduced-motion wins.
 - Public headers carry a 5-line contract. `.c` files stay <= 300 lines where

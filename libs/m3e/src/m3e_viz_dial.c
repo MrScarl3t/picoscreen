@@ -52,7 +52,7 @@ static void dial_delete(lv_event_t *e) {
 }
 
 lv_obj_t *m3e_temp_dial_create(lv_obj_t *parent, int32_t min, int32_t max) {
-    int32_t size = m3e_tokens_compact() ? M3E_DIAL_COMPACT : M3E_DIAL_LARGE;
+    int32_t size = m3e_scale_px(m3e_tokens_compact() ? M3E_DIAL_COMPACT : M3E_DIAL_LARGE);
     if (max <= min)
         max = min + 1;
 
@@ -63,8 +63,8 @@ lv_obj_t *m3e_temp_dial_create(lv_obj_t *parent, int32_t min, int32_t max) {
     lv_obj_set_style_bg_opa(arc, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(arc, 0, 0);
     lv_obj_set_style_pad_all(arc, 0, 0);
-    lv_obj_set_style_arc_width(arc, M3E_DIAL_STROKE, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(arc, M3E_DIAL_STROKE, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_width(arc, m3e_scale_px(M3E_DIAL_STROKE), LV_PART_MAIN);
+    lv_obj_set_style_arc_width(arc, m3e_scale_px(M3E_DIAL_STROKE), LV_PART_INDICATOR);
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
@@ -88,9 +88,9 @@ lv_obj_t *m3e_temp_dial_create(lv_obj_t *parent, int32_t min, int32_t max) {
 
     lv_obj_t *value = m3e_label_create(arc, "0", M3E_TEXT_HEADLINE, M3E_ROLE_ON_SURFACE);
     lv_obj_set_style_text_font(value, m3e_font_resolve(&lv_font_montserrat_28), 0);
-    lv_obj_align(value, LV_ALIGN_CENTER, 0, -6);
+    lv_obj_align(value, LV_ALIGN_CENTER, 0, -m3e_scale_px(6));
     lv_obj_t *unit = m3e_label_create(arc, "°C", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_align(unit, LV_ALIGN_CENTER, 0, 18);
+    lv_obj_align(unit, LV_ALIGN_CENTER, 0, m3e_scale_px(18));
     if (st)
         st->value = value;
     paint_value(st);

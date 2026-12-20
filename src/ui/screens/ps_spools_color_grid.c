@@ -114,7 +114,8 @@ void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
         lv_obj_t *label = lv_obj_get_child(btn, 0);
         if (label)
             lv_obj_set_hidden(label, true);
-        (void)ps_ui_color_swatch(btn, k_presets[i], 20);
+        lv_obj_t *swatch = ps_ui_color_swatch(btn, k_presets[i], 20);
+        lv_obj_set_clickable(swatch, false);
         lv_obj_add_event_cb(btn, swatch_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)k_presets[i]);
         s_swatches[i] = btn;
     }

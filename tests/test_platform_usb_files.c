@@ -55,10 +55,13 @@ void test_usb_mount_poll(void) {
     PS_CHECK(strcmp(usb.mount, "/media/usb") == 0);
     PS_CHECK(!ps_usb_mount_poll(&usb));
     PS_CHECK(!usb.inserted);
+    memset(usb.mount + sizeof("/media/usb"), 'x', sizeof(usb.mount) - sizeof("/media/usb"));
     PS_CHECK(setenv("PICOSCREEN_USB_MOUNT", "/run/media/usb2", 1) == 0);
     PS_CHECK(ps_usb_mount_poll(&usb));
     PS_CHECK(usb.present && !usb.inserted);
     PS_CHECK(strcmp(usb.mount, "/run/media/usb2") == 0);
+    char expected[sizeof(usb.mount)] = "/run/media/usb2";
+    PS_CHECK(memcmp(usb.mount, expected, sizeof(expected)) == 0);
     PS_CHECK(setenv("PICOSCREEN_USB_MOUNT", "none", 1) == 0);
     PS_CHECK(ps_usb_mount_poll(&usb));
     PS_CHECK(!usb.present && !usb.inserted);

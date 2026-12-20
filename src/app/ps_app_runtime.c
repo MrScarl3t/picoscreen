@@ -13,6 +13,7 @@
 void ps_app_touch_disable(ps_app *app) {
     ps_evdev_close(&app->touch);
     app->touch_ready = false;
+    app->touch_retry_ms = ps_now_ms() + 2000;
     app->touch_last.pressed = false;
     app->touch_last.raw_x = 0;
     app->touch_last.raw_y = 0;
@@ -34,12 +35,19 @@ void ps_app_reset_runtime(ps_app *app) {
     app->fb.fd = -1;
     app->touch.fd = -1;
     app->touch_ready = false;
+    app->touch_retry_ms = 0;
     app->backlight.fd = -1;
     app->backlight.max_value = 0;
     app->backlight.percent = 0;
     app->backlight.applied = 0;
     app->backlight.path[0] = '\0';
     app->display = NULL;
+    app->display_ready = false;
+    app->display_frame_failed = false;
+    app->display_frame_retry = false;
+    app->display_frame_retries = 0;
+    app->display_blank_target = false;
+    app->display_ready_rows = 0;
     app->indev = NULL;
     app->draw_buf = NULL;
     app->session_ready = false;

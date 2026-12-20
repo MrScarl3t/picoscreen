@@ -40,7 +40,7 @@ void ps_layout_default(ps_layout *layout);
 /* Resolves the physical diagonal in tenths of an inch; 0 auto-detects from resolution. */
 int32_t ps_layout_screen_diagonal_tenths(int32_t configured_tenths, int32_t width_px,
                                          int32_t height_px);
-/* Returns UI scale percent (85..130) relative to the 532x300 @ 3.5" reference (~174.5 PPI). */
+/* Returns UI scale percent (78..130) relative to the 532x300 @ 3.5" reference (~174.5 PPI). */
 int32_t ps_layout_scale_pct(int32_t width_px, int32_t height_px, int32_t diagonal_tenths);
 /* Computes PPI and clamped scale percent together; zero/negative sizes yield 0 PPI, 100%. */
 void ps_layout_physical_metrics(int32_t width_px, int32_t height_px, int32_t diagonal_tenths,

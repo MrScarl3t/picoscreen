@@ -172,17 +172,16 @@ ps_err_t ps_setting_set_string(ps_settings *settings, ps_setting_id id, const ch
         (length >= 2 && value[0] == '"' && value[length - 1] == '"')) {
         return PS_ERR_INVALID;
     }
-    if (!copy_text(settings->values[id].value.string, PS_SETTING_STRING_MAX, value)) {
-        return PS_ERR_TOO_LARGE;
-    }
     {
         const char *text = value;
         for (; *text != '\0'; text++) {
             if ((unsigned char)*text < 0x20u || (unsigned char)*text == 0x7Fu) {
-                settings->values[id].value.string[0] = '\0';
                 return PS_ERR_INVALID;
             }
         }
+    }
+    if (!copy_text(settings->values[id].value.string, PS_SETTING_STRING_MAX, value)) {
+        return PS_ERR_TOO_LARGE;
     }
     return PS_OK;
 }

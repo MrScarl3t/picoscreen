@@ -1,14 +1,17 @@
 #include "config/ps_cfg.h"
 
+#include "core/ps_atomic_dir.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#define PS_CFG_SAVE_BUFFER_MAX 8192
-#define PS_CFG_SAVE_TMP_MAX 256
+#define PS_CFG_SAVE_BUFFER_MAX (PS_CFG_MAX_BYTES + 1)
+#define PS_CFG_SAVE_TMP_MAX 272
 
 static const char *WRITE_SECTIONS[] = {
     "theme",  "home",    "ui",    "features", "performance", "connection", "display",
@@ -47,8 +50,8 @@ static ps_err_t append_setting(char *buffer, size_t capacity, size_t *used,
         if (tenths == 0) {
             return append(buffer, capacity, used, "%s: 0\n", meta->key);
         }
-        return append(buffer, capacity, used, "%s: %ld.%ld\n", meta->key, (long)(tenths / 10),
-                      (long)(tenths % 10));
+        return append(buffer, capacity, used, "%s: %s%ld.%ld\n", meta->key, tenths < 0 ? "-" : "",
+                      labs((long)(tenths / 10)), labs((long)(tenths % 10)));
     }
     if (meta->type == PS_SETTING_COLOR) {
         return append(buffer, capacity, used, "%s: #%06lX\n", meta->key,
@@ -103,26 +106,31 @@ ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity
 }
 
 ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
-    char buffer[PS_CFG_SAVE_BUFFER_MAX];
+    char *buffer;
     char temporary[PS_CFG_SAVE_TMP_MAX];
     size_t length = 0;
     size_t offset = 0;
     int fd;
     int written;
     ps_err_t result;
-    if (path == NULL || path[0] == '\0' || settings == NULL) {
+    if (path == NULL || path[0] == '\0' || strlen(path) >= 252 || settings == NULL) {
         return PS_ERR_INVALID;
     }
-    written = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
     if (written < 0 || (size_t)written >= sizeof(temporary)) {
         return PS_ERR_INVALID;
     }
-    result = ps_cfg_write(settings, buffer, sizeof(buffer), &length);
+    buffer = malloc(PS_CFG_SAVE_BUFFER_MAX);
+    if (buffer == NULL)
+        return PS_ERR_NOMEM;
+    result = ps_cfg_write(settings, buffer, PS_CFG_SAVE_BUFFER_MAX, &length);
     if (result != PS_OK) {
+        free(buffer);
         return result;
     }
-    fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    fd = ps_atomic_open_temp(temporary);
     if (fd < 0) {
+        free(buffer);
         return PS_ERR_IO;
     }
     while (offset < length) {
@@ -131,17 +139,20 @@ ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
             if (errno == EINTR) {
                 continue;
             }
+            free(buffer);
             (void)close(fd);
             (void)unlink(temporary);
             return PS_ERR_IO;
         }
         if (chunk == 0) {
+            free(buffer);
             (void)close(fd);
             (void)unlink(temporary);
             return PS_ERR_IO;
         }
         offset += (size_t)chunk;
     }
+    free(buffer);
     if (fsync(fd) != 0) {
         (void)close(fd);
         (void)unlink(temporary);
@@ -155,5 +166,5 @@ ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
         (void)unlink(temporary);
         return PS_ERR_IO;
     }
-    return PS_OK;
+    return ps_atomic_sync_parent(path) ? PS_OK : PS_ERR_IO;
 }

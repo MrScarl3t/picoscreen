@@ -12,9 +12,7 @@
 #include "m3e/m3e_tokens.h"
 
 static void apply_indicator_color(lv_obj_t *arc, uint32_t rgb) {
-    lv_color_t color = rgb != 0
-                           ? lv_color_make((uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb)
-                           : m3e_color(M3E_ROLE_PRIMARY);
+    lv_color_t color = lv_color_make((uint8_t)(rgb >> 16), (uint8_t)(rgb >> 8), (uint8_t)rgb);
     lv_obj_set_style_arc_color(arc, color, LV_PART_INDICATOR);
 }
 
@@ -45,7 +43,7 @@ lv_obj_t *m3e_spool_ring_create(lv_obj_t *parent, int32_t size) {
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_MAIN);
     lv_obj_set_style_arc_rounded(arc, true, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
-    apply_indicator_color(arc, 0);
+    lv_obj_set_style_arc_color(arc, m3e_color(M3E_ROLE_PRIMARY), LV_PART_INDICATOR);
     lv_arc_set_rotation(arc, 135);
     lv_arc_set_bg_angles(arc, 0, 270);
     lv_arc_set_range(arc, 0, 100);
@@ -63,9 +61,10 @@ lv_obj_t *m3e_spool_ring_create(lv_obj_t *parent, int32_t size) {
 
     lv_obj_t *label = m3e_label_create(root, "0%", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
     lv_obj_set_clickable(label, false);
-    const lv_font_t *font = size >= 110 ? &lv_font_montserrat_24
-                            : size < 72 ? &lv_font_montserrat_14
-                                        : &lv_font_montserrat_20;
+    int32_t size_dp = m3e_panel_dp(size);
+    const lv_font_t *font = size_dp >= 110 ? &lv_font_montserrat_24
+                            : size_dp < 72 ? &lv_font_montserrat_14
+                                           : &lv_font_montserrat_20;
     lv_obj_set_style_text_font(label, m3e_font_resolve(font), 0);
     lv_obj_center(label);
     return root;

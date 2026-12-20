@@ -128,7 +128,7 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_ui_pad(left, 0, 0, m3e_space(1));
     if (section != PS_SYS_COUNT) {
         lv_obj_t *back = m3e_button_create(left, LV_SYMBOL_LEFT "  Back", M3E_BUTTON_TONAL);
-        lv_obj_set_height(back, 32);
+        lv_obj_set_height(back, m3e_scale_px(32));
         ps_ui_dense(back);
         lv_obj_set_ext_click_area(back, 8);
         lv_obj_add_event_cb(back, back_pressed, LV_EVENT_CLICKED, NULL);
@@ -144,11 +144,11 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_ui_pad(actions, 0, 0, m3e_space(1));
     lv_obj_t *help = m3e_button_create(actions, LV_SYMBOL_LIST, M3E_BUTTON_TONAL);
     ps_ui_dense(help);
-    ps_ui_compact_button(help, 34);
+    ps_ui_compact_button(help, m3e_scale_px(34));
     lv_obj_set_ext_click_area(help, 8);
     lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *power = ps_ui_flat_box(actions, 34, M3E_ROLE_ERROR_CONTAINER, false);
+    lv_obj_t *power = ps_ui_flat_box(actions, m3e_scale_px(34), M3E_ROLE_ERROR_CONTAINER, false);
     ps_ui_pad(power, 1, 0, 0);
     lv_obj_t *plabel =
         ps_ui_label(power, LV_SYMBOL_POWER " Power", M3E_TEXT_CAPTION, M3E_ROLE_ON_ERROR_CONTAINER);
@@ -194,7 +194,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     int32_t width = lv_display_get_horizontal_resolution(NULL);
     int32_t height = lv_display_get_vertical_resolution(NULL);
     int per_row = height > width ? 2 : 4;
-    int32_t badge = m3e_scale_px(32);
+    int32_t badge = m3e_scale_px(m3e_tokens_scale_pct() >= 120 ? 36 : 32);
 
     char host[96];
     if (m->snap.printer.host[0])

@@ -22,6 +22,7 @@ lv_obj_t *m3e_ring_create(lv_obj_t *parent, int32_t size) {
     lv_obj_set_style_pad_all(root, 0, 0);
 
     lv_obj_t *arc = lv_arc_create(root);
+    lv_obj_set_clickable(arc, false);
     lv_obj_set_size(arc, size, size);
     lv_obj_center(arc);
     lv_obj_remove_style(arc, NULL, LV_PART_KNOB);

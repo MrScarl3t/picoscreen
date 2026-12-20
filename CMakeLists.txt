@@ -259,6 +259,8 @@ if(PS_HAVE_MBEDTLS)
   target_link_libraries(ps_net PRIVATE ${PS_MBEDTLS_LIBS})
 endif()
 
+find_package(Threads REQUIRED)
+
 add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
   src/platform/ps_fbdev_surface.c
@@ -268,11 +270,12 @@ add_library(ps_platform STATIC
   src/platform/ps_backlight.c
   src/platform/ps_backlight_discover.c
   src/platform/ps_net_wifi.c
+  src/platform/ps_net_wifi_async.c
   src/platform/ps_net_wifi_cmd.c
   src/platform/ps_net_wifi_parse.c
   src/platform/ps_usb_mount.c)
 target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_platform PUBLIC ps_core)
+target_link_libraries(ps_platform PUBLIC ps_core Threads::Threads)
 
 add_executable(ps-probe src/probe/ps_probe.c)
 target_link_libraries(ps-probe PRIVATE ps_net)
@@ -317,6 +320,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_home.c
   src/ui/screens/ps_home_overview.c
   src/ui/screens/ps_home_tiles.c
+  src/ui/screens/ps_home_tiles_bind.c
   src/ui/screens/ps_home_graph.c
   src/ui/screens/ps_home_library.c
   src/ui/screens/ps_print.c
@@ -445,7 +449,6 @@ endif()
 
 if(PS_BUILD_TESTS)
   enable_testing()
-  find_package(Threads REQUIRED)
   add_executable(test_self_update tests/test_self_update.c src/net/ps_self_update.c)
   target_include_directories(test_self_update PRIVATE src)
   target_compile_options(test_self_update PRIVATE -UNDEBUG)
@@ -623,7 +626,15 @@ if(PS_BUILD_TESTS)
   target_compile_definitions(test_net_wifi PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
   target_link_libraries(test_net_wifi PRIVATE ps_platform Threads::Threads m)
+  target_link_options(test_net_wifi PRIVATE "LINKER:--wrap=access")
   add_test(NAME net_wifi COMMAND test_net_wifi)
+
+  add_executable(test_fbdev_format tests/test_fbdev_format.c tests/ps_test_util.c)
+  target_compile_definitions(test_fbdev_format PRIVATE
+    PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(test_fbdev_format PRIVATE ps_platform Threads::Threads m)
+  target_link_options(test_fbdev_format PRIVATE "LINKER:--wrap=open,--wrap=ioctl")
+  add_test(NAME fbdev_format COMMAND test_fbdev_format)
 
   add_executable(test_tiers tests/test_tiers.c tests/ps_test_util.c)
   target_include_directories(test_tiers PRIVATE tests)

@@ -167,6 +167,7 @@ void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);
 bool ps_ui_request_action(ps_ui_action action, int32_t arg);
 
 int32_t ps_ui_screen_count(void);
+bool ps_ui_screen_eligible(int32_t index);
 const ps_ui_model *ps_ui_model_get(void);
 ps_breakpoint ps_ui_breakpoint(void);
 lv_obj_t *ps_ui_layer(void);

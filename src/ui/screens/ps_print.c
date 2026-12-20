@@ -113,8 +113,12 @@ static void search_pressed(lv_event_t *e) {
     if (s_search_modal != NULL)
         return;
     s_search_modal = m3e_modal_create(ps_ui_layer(), "Search files");
+    if (!s_search_modal)
+        return;
     lv_obj_add_event_cb(s_search_modal, search_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(s_search_modal);
+    lv_obj_set_scrollable(body, true);
+    lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_t *textarea = lv_textarea_create(body);
     lv_textarea_set_one_line(textarea, true);
     lv_textarea_set_placeholder_text(textarea, "Name or folder");
@@ -162,7 +166,7 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
         active = PS_PRINT_TAB_FILES;
     lv_obj_t *tabs = pill_bar(parent, labels, count, active, tab_pressed);
     if (tabs) {
-        lv_obj_set_height(tabs, 30);
+        lv_obj_set_height(tabs, m3e_scale_px(30));
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++)
             lv_obj_set_ext_click_area(lv_obj_get_child(tabs, (int32_t)i), 9);
     }
@@ -237,6 +241,8 @@ lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     int tab = ps_print_tab();
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
+    if (tab == PS_PRINT_TAB_FILES)
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(row, 0, 0, m3e_space(1));
     tab_bar(row, ctx->model);
     if (tab == PS_PRINT_TAB_QUEUE)

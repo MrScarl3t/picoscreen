@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 
 void ps_session_init(ps_session *session) {
     if (session == NULL) {
@@ -25,6 +26,7 @@ void ps_session_init(ps_session *session) {
     session->state = PS_SESSION_DISCONNECTED;
     ps_ws_init(&session->ws);
     ps_snapshot_init(&session->snapshot);
+    memset(&session->calibration, 0, sizeof(session->calibration));
     session->snapshot.speed_factor = 1.0f;
     session->snapshot.flow_factor = 1.0f;
     session->capabilities.flags = 0;
@@ -79,10 +81,14 @@ void ps_session_init(ps_session *session) {
     session->discovery_deadline_ms = 0;
     session->last_ping_ms = 0;
     session->pong_deadline_ms = 0;
+    session->tx_deadline_ms = 0;
     session->backoff_ms = PS_SESSION_BACKOFF_MIN_MS;
     session->next_id = 0;
     session->pending_id = 0;
     session->pending = PS_SESSION_PENDING_NONE;
+    session->deferred = PS_SESSION_PENDING_NONE;
+    session->pong_pending = false;
+    session->pong_length = 0;
     session->awaiting_pong = false;
     session->started = false;
     session->auto_reconnect = true;
@@ -129,27 +135,22 @@ void ps_session_console_push(ps_session *session, const char *line) {
 ps_err_t ps_session_configure(ps_session *session, const char *url, const char *token,
                               const ps_http_timeouts *timeouts) {
     ps_err_t error;
-    size_t length;
+    ps_url parsed;
     if (session == NULL || url == NULL) {
         return PS_ERR_INVALID;
     }
-    error = ps_url_parse(url, &session->url);
+    error = ps_url_parse(url, &parsed);
     if (error != PS_OK) {
         return error;
     }
     /* WebSocket transport is plaintext ws:// only; never downgrade TLS URLs. */
-    if (session->url.tls) {
+    if (parsed.tls) {
         return PS_ERR_UNSUPPORTED;
     }
-    session->token[0] = '\0';
-    if (token != NULL && token[0] != '\0') {
-        length = strlen(token);
-        if (length >= sizeof(session->token) || strchr(token, '\r') != NULL ||
-            strchr(token, '\n') != NULL) {
-            return PS_ERR_INVALID;
-        }
-        memcpy(session->token, token, length + 1);
-    }
+    if (!ps_http_token_valid(token, sizeof(session->token)))
+        return PS_ERR_INVALID;
+    session->url = parsed;
+    memmove(session->token, token == NULL ? "" : token, token == NULL ? 1 : strlen(token) + 1);
     if (timeouts != NULL) {
         session->timeouts = *timeouts;
     } else {
@@ -204,20 +205,26 @@ void ps_session_set_kinematics(ps_session *session, const char *cfg, size_t len)
     static const char *const names[] = {"CoreXY", "CoreXZ", "Cartesian", "Delta", "Polar"};
     const char *line = cfg;
     const char *end = cfg ? cfg + len : NULL;
-    if (!session || !cfg || len == 0 || session->kinematics[0])
+    if (!session || !cfg || len == 0)
         return;
     while (line && line < end) {
         const char *eol = memchr(line, '\n', (size_t)(end - line));
         const char *stop = eol ? eol : end;
-        if ((size_t)(stop - line) > 11 && memcmp(line, "kinematics", 10) == 0) {
+        if ((size_t)(stop - line) > 11 && strncasecmp(line, "kinematics", 10) == 0 &&
+            (line[10] == ':' || line[10] == ' ' || line[10] == '\t')) {
             const char *value = line + 10;
             size_t span;
             while (value < stop && (*value == ':' || *value == ' ' || *value == '\t'))
                 value++;
+            const char *comment = memchr(value, '#', (size_t)(stop - value));
+            if (comment != NULL)
+                stop = comment;
+            while (stop > value && (stop[-1] == ' ' || stop[-1] == '\t' || stop[-1] == '\r'))
+                stop--;
             span = (size_t)(stop - value);
             for (size_t k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
                 size_t key_len = strlen(keys[k]);
-                if (span >= key_len && memcmp(value, keys[k], key_len) == 0) {
+                if (span == key_len && strncasecmp(value, keys[k], key_len) == 0) {
                     snprintf(session->kinematics, sizeof(session->kinematics), "%s", names[k]);
                     return;
                 }

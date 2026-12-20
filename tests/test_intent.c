@@ -143,7 +143,7 @@ static void test_bounds(void) {
     PS_CHECK(check_intent(ps_intent_home(PS_HOME_ALL)) == PS_OK);
     snap.hotend.current_c = 20.0f;
     PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_ERR_INVALID);
-    PS_CHECK(check_intent(ps_intent_extrude(0, -5.0f, 5.0f)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_extrude(0, -5.0f, 5.0f)) == PS_ERR_INVALID);
     snap.hotend.current_c = 220.0f;
     PS_CHECK(check_intent(ps_intent_extrude(0, 0.0f, 5.0f)) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 0.0f)) == PS_ERR_INVALID);

@@ -64,7 +64,7 @@ void test_phase2_intents(void) {
     intent.data.tune_all.count = 3;
     intent.data.tune_all.jobs[0] = (ps_tune_job){PS_HEATER_TOOLHEAD, 300.0f, false};
     intent.data.tune_all.jobs[1] = (ps_tune_job){PS_HEATER_BED, 100.0f, true};
-    intent.data.tune_all.jobs[2] = (ps_tune_job){PS_HEATER_CHAMBER, 80.0f, false};
+    intent.data.tune_all.jobs[2] = (ps_tune_job){PS_HEATER_CHAMBER, PS_INTENT_MAX_CHAMBER_C, false};
     PS_CHECK(check_intent(intent) == PS_OK);
     intent.data.tune_all.jobs[1].target_c = 120.1f;
     PS_CHECK(check_intent(intent) == PS_ERR_INVALID);

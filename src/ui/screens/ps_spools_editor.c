@@ -1,6 +1,5 @@
 /*
- * Purpose: Spools editor modal: presets, custom/Spoolman picker, material/group/remaining draft,
- *          host-local Save, and Load / Swap / Eject intents when Spoolman online.
+ * Purpose: Edit spool drafts, save locally, and apply Spoolman load, swap, or eject.
  * Ownership: Builds one modal subtree under the caller's layer; borrows the retained UI model.
  * Threading: Single UI thread only; callbacks fire in the LVGL loop.
  * Lifetime: LVGL-owned modal widgets; pick/remaining state reset on each open.
@@ -162,7 +161,7 @@ static void build_materials(lv_obj_t *parent) {
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     bool connected = s_model && ps_spools_host_connected(&s_model->spools);
     lv_obj_t *pick = m3e_button_create(row, "Spoolman Pick", M3E_BUTTON_OUTLINED);
-    lv_obj_set_height(pick, 32);
+    lv_obj_set_height(pick, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(pick, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(pick, 8);
     lv_obj_add_event_cb(pick, pick_pressed, LV_EVENT_CLICKED, NULL);
@@ -173,7 +172,7 @@ static void build_materials(lv_obj_t *parent) {
     }
     for (uintptr_t i = 0; i < sizeof(k_materials) / sizeof(k_materials[0]); i++) {
         lv_obj_t *pill = m3e_button_create(row, k_materials[i], M3E_BUTTON_TEXT);
-        lv_obj_set_height(pill, 30);
+        lv_obj_set_height(pill, m3e_scale_px(30));
         ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(pill, 9);
         lv_obj_add_event_cb(pill, material_pressed, LV_EVENT_CLICKED, (void *)i);
@@ -190,7 +189,7 @@ static void build_group(lv_obj_t *parent) {
         ps_ui_label(row, "INFINITE GROUP", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     s_group_btn = m3e_button_create(row, ps_spools_host_group_label(s_group), M3E_BUTTON_TONAL);
-    lv_obj_set_height(s_group_btn, 32);
+    lv_obj_set_height(s_group_btn, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(s_group_btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(s_group_btn, 8);
     lv_obj_add_event_cb(s_group_btn, group_pressed, LV_EVENT_CLICKED, NULL);
@@ -198,7 +197,7 @@ static void build_group(lv_obj_t *parent) {
 static void style_footer(lv_obj_t *btn, m3e_role_t fg) {
     lv_obj_t *label = btn ? lv_obj_get_child(btn, 0) : NULL;
     if (btn) {
-        lv_obj_set_height(btn, 36);
+        lv_obj_set_height(btn, m3e_scale_px(36));
         lv_obj_set_ext_click_area(btn, 6);
     }
     if (label) {
@@ -263,6 +262,7 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     lv_obj_t *swap = ps_modal_footer_button(dialog, "Swap", M3E_BUTTON_TONAL);
     lv_obj_t *load = ps_modal_footer_button(dialog, "Load", M3E_BUTTON_FILLED);
     lv_obj_t *save = ps_modal_footer_button(dialog, "Save", M3E_BUTTON_PILL);
+    lv_obj_set_flex_flow(m3e_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
     style_footer(cancel, M3E_ROLE_PRIMARY);
     style_footer(eject, M3E_ROLE_ON_SURFACE);
     style_footer(swap, M3E_ROLE_ON_PRIMARY_CONTAINER);

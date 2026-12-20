@@ -108,16 +108,30 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
             ps_ui_toast_show("Printer profile is invalid.", 2500, true);
             break;
         }
+        ps_url parsed;
+        if (ps_url_parse(url, &parsed) != PS_OK || parsed.tls) {
+            ps_ui_toast_show("Printer URL is unsupported.", 2500, true);
+            break;
+        }
+        char previous[PS_SETTING_STRING_MAX];
+        snprintf(previous, sizeof(previous), "%s",
+                 ps_setting_get_string(&app->options.settings, PS_SET_MOONRAKER_URL));
+        if (ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL, url) != PS_OK) {
+            ps_ui_toast_show("Printer URL is invalid.", 2500, true);
+            break;
+        }
+        if (!ps_app_save_config_now(app)) {
+            (void)ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL, previous);
+            ps_app_mark_config_dirty(app);
+            ps_ui_toast_show("Printer settings could not be saved.", 2500, true);
+            break;
+        }
         if (ps_printers_activate((size_t)arg, url, sizeof(url)) != PS_OK) {
+            (void)ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL, previous);
+            (void)ps_app_save_config_now(app);
             ps_ui_toast_show("Printer profile could not be saved.", 2500, true);
             break;
         }
-        (void)snprintf(app->options.url, sizeof(app->options.url), "%s", url);
-        if (ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL, url) != PS_OK) {
-            ps_ui_toast_show("Printer URL is too long.", 2500, true);
-            break;
-        }
-        (void)ps_app_save_config_now(app);
         result = ps_app_session_switch(app, url);
         ps_app_caps_apply_model(app);
         if (result == PS_OK) {

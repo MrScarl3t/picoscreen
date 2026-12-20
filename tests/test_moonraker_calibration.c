@@ -268,4 +268,19 @@ void test_raw_calibration_cfg(void) {
     PS_CHECK(fabsf(cal->pid_kp - 18.742f) < 0.001f && fabsf(cal->pid_ki - 0.289f) < 0.001f);
     PS_CHECK(fabsf(cal->pid_kd - 304.317f) < 0.01f && fabsf(cal->bed_max_temp - 125.0f) < 0.1f);
     PS_CHECK((session.capabilities.flags & PS_CAP_MPC) != 0);
+
+    static ps_session sessions[5];
+    for (size_t i = 0; i < 5; i++) {
+        char cfg[96];
+        int length = snprintf(cfg, sizeof(cfg), "[extruder]\nmax_temp: %zu\n", 200 + i);
+        ps_session_init(&sessions[i]);
+        ps_session_apply_calibration_cfg(&sessions[i], cfg, (size_t)length);
+    }
+    for (size_t i = 0; i < 5; i++) {
+        const ps_calibration *distinct = ps_session_calibration_get(&sessions[i]);
+        PS_CHECK(distinct != NULL && distinct->extruder_max_temp_valid &&
+                 distinct->extruder_max_temp == (float)(200 + i));
+    }
+    ps_session_init(&sessions[0]);
+    PS_CHECK(!ps_session_calibration_get(&sessions[0])->extruder_max_temp_valid);
 }

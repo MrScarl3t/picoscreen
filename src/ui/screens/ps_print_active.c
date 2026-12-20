@@ -117,8 +117,8 @@ static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *text = ps_ui_label(row.body, label, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(text, 46);
-    lv_obj_set_height(text, 28);
+    lv_obj_set_width(text, m3e_scale_px(46));
+    lv_obj_set_height(text, LV_SIZE_CONTENT);
     ps_ui_text_font(text, &lv_font_montserrat_10);
     lv_obj_t *controls = ps_ui_row(row.body);
     ps_ui_pad(controls, 0, 0, 2);
@@ -165,7 +165,6 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     bool stacked = ctx->bp == PS_BP_PORTRAIT;
     bool compact = ps_breakpoint_compact(ctx->bp);
     bool paused = model->snap.state == PS_PRINT_PAUSED;
-    char clock[64];
     ps_card_parts job = ps_ui_card(root, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(job.card, stacked ? LV_PCT(100) : LV_PCT(compact ? 46 : 44));
     if (!stacked)
@@ -194,17 +193,16 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 128);
     m3e_ring_bind_value(ring, ps_subj_progress);
     lv_obj_t *center = ps_ui_col(ring);
+    lv_obj_set_clickable(center, false);
     lv_obj_set_align(center, LV_ALIGN_CENTER);
     ps_ui_pad(center, 0, 0, 0);
     lv_obj_t *layer = ps_ui_row(center);
+    lv_obj_set_clickable(layer, false);
     ps_ui_pad(layer, 0, 0, 1);
     (void)ps_ui_bind_int(layer, ps_subj_layer, "L%d", M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
     (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
 
-    snprintf(clock, sizeof(clock), "Elapsed %uh%02um",
-             (unsigned)(model->snap.print_duration_s / 3600u),
-             (unsigned)((model->snap.print_duration_s / 60u) % 60u));
     lv_obj_t *eta_row = ps_ui_row(job.body);
     lv_obj_set_width(eta_row, LV_PCT(100));
     lv_obj_set_flex_align(eta_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -213,7 +211,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     (void)ps_ui_bind_int(eta_row, ps_subj_eta_min, "Remaining %dm", M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_label(eta_row, LV_SYMBOL_BULLET, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_label(eta_row, clock, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_bind_str(eta_row, ps_subj_elapsed_text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
 
     lv_obj_t *actions = ps_ui_row(job.footer);
     lv_obj_set_width(actions, LV_PCT(100));
@@ -293,8 +291,6 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(lock, 1);
     lv_obj_set_height(lock, 38);
     ps_ui_dense(lock);
-    if (!s_can_control)
-        lv_obj_add_state(lock, LV_STATE_DISABLED);
     lv_obj_add_event_cb(lock, lock_pressed, LV_EVENT_CLICKED, NULL);
     return root;
 }

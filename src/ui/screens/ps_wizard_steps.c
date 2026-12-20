@@ -16,6 +16,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_color.h"
+#include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_orientation.h"
 
 typedef enum { APPLY_THEME, APPLY_FONT } apply_action;
@@ -32,6 +33,8 @@ static const char *const s_greetings[17] = {
 static void (*const s_apply[])(void) = {ps_ui_theme_toggle, ps_ui_refresh_screen};
 
 static void apply_async(void *arg) {
+    if (!ps_wizard_open())
+        return;
     s_apply[(intptr_t)arg]();
     ps_wizard_rebuild(NULL);
 }
@@ -202,7 +205,7 @@ static void build_theme(lv_obj_t *body) {
 static void font_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.font"))
         return;
-    ps_ui_notify_setting(PS_UI_SETTING_FONT, index_arg(e));
+    ps_ui_notify_setting(PS_UI_SETTING_FONT, index_arg(e) == 1 ? 2 : 1);
     lv_async_call(apply_async, (void *)(intptr_t)APPLY_FONT);
 }
 
@@ -211,10 +214,8 @@ static void build_finish(lv_obj_t *body) {
     lv_obj_t *box = card_start(body, "Typography & Finish");
     if (ps_policy_setting_key_allowed("theme.font")) {
         (void)ps_ui_label(box, "Typography Font", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-        int32_t font = model->font;
-        font = (font >= 0 && font <= 4) ? font : 0;
-        static const char *const fonts[] = {"Geometric", "Sans", "Mono", "Material", "Condensed"};
-        lv_obj_t *seg = ps_ui_segment(box, fonts, 5, (uint32_t)font, font_selected);
+        static const char *const fonts[] = {"Sans", "Mono"};
+        lv_obj_t *seg = ps_ui_segment(box, fonts, 2, model->font == 2 ? 1u : 0u, font_selected);
         lv_obj_set_width(seg, LV_PCT(100));
         touch_chips(seg);
     } else {

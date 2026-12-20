@@ -131,7 +131,8 @@ static void size_event(lv_event_t *e) {
     int32_t h = lv_obj_get_height(nav);
     if (w <= 0 || h <= 0)
         return;
-    m3e_nav_layout_t want = w >= h ? M3E_NAV_RAIL : M3E_NAV_BAR;
+    /* Rails suit tall layouts, while wide panels use a bottom navigation bar. */
+    m3e_nav_layout_t want = h > w ? M3E_NAV_RAIL : M3E_NAV_BAR;
     if (want != st->layout) {
         st->layout = want;
         apply_layout(nav);
@@ -150,8 +151,10 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
     lv_obj_t *nav = lv_obj_create(parent);
     lv_obj_set_scrollable(nav, false);
     nav_state_t *st = lv_malloc(sizeof(*st));
-    if (!st)
-        return nav;
+    if (!st) {
+        lv_obj_delete(nav);
+        return NULL;
+    }
     lv_memset(st, 0, sizeof(*st));
     for (size_t i = 0; i < M3E_NAV_MAX_ITEMS; i++)
         st->fg_override[i] = M3E_ROLE_COUNT;

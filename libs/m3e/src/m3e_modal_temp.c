@@ -37,8 +37,10 @@ static void update_display(temp_state_t *st) {
         st->value = 0.0f;
     if (st->value < 0.0f)
         st->value = 0.0f;
-    if (st->value > 300.0f)
+    if (st->value > 300.0f) {
         st->value = 300.0f;
+        strcpy(st->buf, "300");
+    }
     char out[24];
     snprintf(out, sizeof(out), "%.0f °C", (double)st->value);
     lv_label_set_text(st->display, out);
@@ -52,12 +54,19 @@ static void update_display(temp_state_t *st) {
     }
 }
 
-static void set_value(temp_state_t *st, int value) {
+static void set_value(temp_state_t *st, float value) {
+    if (!isfinite(value))
+        value = 0;
     if (value < 0)
         value = 0;
     if (value > 300)
         value = 300;
-    snprintf(st->buf, sizeof(st->buf), "%d", value);
+    snprintf(st->buf, sizeof(st->buf), "%.3f", (double)value);
+    size_t len = strlen(st->buf);
+    while (len > 0 && st->buf[len - 1] == '0')
+        st->buf[--len] = '\0';
+    if (len > 0 && st->buf[len - 1] == '.')
+        st->buf[--len] = '\0';
     update_display(st);
 }
 
@@ -71,7 +80,7 @@ static void release_hold(temp_state_t *st) {
 static void hold_tick(lv_timer_t *timer) {
     temp_state_t *st = lv_timer_get_user_data(timer);
     if (st)
-        set_value(st, (int)st->value + st->hold_delta);
+        set_value(st, st->value + st->hold_delta);
 }
 
 static void stepper_pressed(lv_event_t *e) {
@@ -81,7 +90,7 @@ static void stepper_pressed(lv_event_t *e) {
         return;
     release_hold(st);
     st->hold_delta = delta * st->step;
-    set_value(st, (int)st->value + st->hold_delta);
+    set_value(st, st->value + st->hold_delta);
     st->hold = lv_timer_create(hold_tick, 85, st);
 }
 
@@ -204,9 +213,13 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
                                  m3e_temp_apply_cb_t on_apply, void *user_data) {
     bool compact = m3e_tokens_compact();
     lv_obj_t *dialog = m3e_modal_create(parent, title ? title : "Temperature");
+    if (!dialog)
+        return NULL;
     temp_state_t *st = lv_malloc(sizeof(*st));
-    if (!st)
-        return dialog;
+    if (!st) {
+        m3e_modal_close(dialog);
+        return NULL;
+    }
     memset(st, 0, sizeof(*st));
     st->on_apply = on_apply;
     st->user_data = user_data;
@@ -320,7 +333,9 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
         st->saved = 0.0f;
     if (st->saved > 300.0f)
         st->saved = 300.0f;
-    set_value(st, (int)st->saved);
+    set_value(st, st->saved);
+    st->saved = st->value;
+    update_display(st);
     return dialog;
 }
 
@@ -330,8 +345,9 @@ void m3e_temp_dialog_set_value(lv_obj_t *dialog, float value) {
         return;
     if (!isfinite(value))
         value = 0.0f;
-    st->saved = value;
-    set_value(st, (int)value);
+    set_value(st, value);
+    st->saved = st->value;
+    update_display(st);
 }
 
 float m3e_temp_dialog_get_value(const lv_obj_t *dialog) {

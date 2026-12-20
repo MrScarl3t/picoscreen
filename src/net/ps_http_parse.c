@@ -8,14 +8,21 @@
 
 static bool contains_ci(const char *text, size_t length, const char *needle) {
     size_t needle_length = strlen(needle);
-    size_t index;
-    if (needle_length == 0 || length < needle_length) {
-        return false;
-    }
-    for (index = 0; index + needle_length <= length; index++) {
-        if (strncasecmp(text + index, needle, needle_length) == 0) {
+    while (length > 0) {
+        size_t item = 0;
+        while (item < length && text[item] != ',')
+            item++;
+        size_t start = 0, end = item;
+        while (start < end && (text[start] == ' ' || text[start] == '\t'))
+            start++;
+        while (end > start && (text[end - 1] == ' ' || text[end - 1] == '\t'))
+            end--;
+        if (end - start == needle_length && strncasecmp(text + start, needle, needle_length) == 0)
             return true;
-        }
+        if (item == length)
+            break;
+        text += item + 1;
+        length -= item + 1;
     }
     return false;
 }
@@ -44,6 +51,18 @@ static char *trim_header(char *text) {
     return text;
 }
 
+static bool valid_header_name(const char *start, const char *end) {
+    if (start == end)
+        return false;
+    for (const char *p = start; p < end; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (!(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') && !(c >= '0' && c <= '9') &&
+            strchr("!#$%&'*+-.^_`|~", c) == NULL)
+            return false;
+    }
+    return true;
+}
+
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
                                bool *chunked) {
     const char *cursor = raw;
@@ -60,8 +79,24 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             break;
         }
         length = (size_t)(line_end - cursor);
-        if (length >= sizeof(line)) {
+        if (memchr(cursor, '\0', length) != NULL) {
             return PS_ERR_PROTOCOL;
+        }
+        const char *separator = NULL;
+        if (have_status && length != 0) {
+            separator = memchr(cursor, ':', length);
+            if (separator == NULL || !valid_header_name(cursor, separator))
+                return PS_ERR_PROTOCOL;
+        }
+        if (length >= sizeof(line)) {
+            if (!have_status || separator == NULL)
+                return PS_ERR_PROTOCOL;
+            size_t name_length = (size_t)(separator - cursor);
+            if ((name_length == 14 && strncasecmp(cursor, "Content-Length", 14) == 0) ||
+                (name_length == 17 && strncasecmp(cursor, "Transfer-Encoding", 17) == 0))
+                return PS_ERR_PROTOCOL;
+            cursor = line_end + 2;
+            continue;
         }
         memcpy(line, cursor, length);
         line[length] = '\0';
@@ -92,10 +127,18 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             continue;
         }
         *colon = '\0';
-        name = trim_header(line);
+        name = line;
         value = trim_header(colon + 1);
         if (strcasecmp(name, "Content-Length") == 0) {
             char *number_end = NULL;
+            const char *digit = value;
+            if (*digit == '\0')
+                return PS_ERR_PROTOCOL;
+            while (*digit != '\0') {
+                if (!isdigit((unsigned char)*digit))
+                    return PS_ERR_PROTOCOL;
+                digit++;
+            }
             unsigned long parsed = strtoul(value, &number_end, 10);
             if (number_end == value || *number_end != '\0') {
                 return PS_ERR_PROTOCOL;
@@ -103,6 +146,8 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             if (parsed > PS_HTTP_MAX_BODY) {
                 return PS_ERR_TOO_LARGE;
             }
+            if (response->has_content_length && response->content_length != (size_t)parsed)
+                return PS_ERR_PROTOCOL;
             response->has_content_length = true;
             response->content_length = (size_t)parsed;
         } else if (strcasecmp(name, "Transfer-Encoding") == 0 &&

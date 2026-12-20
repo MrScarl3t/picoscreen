@@ -42,7 +42,12 @@ bool ps_http_safe_text(const char *text, size_t capacity) {
     if (length >= capacity) {
         return false;
     }
-    return strchr(text, '\r') == NULL && strchr(text, '\n') == NULL;
+    for (size_t i = 0; i < length; i++) {
+        unsigned char c = (unsigned char)text[i];
+        if (c <= ' ' || c == 127u)
+            return false;
+    }
+    return true;
 }
 
 bool ps_http_token_valid(const char *token, size_t capacity) {
@@ -191,7 +196,10 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     }
     ps_http_response_reset(response);
     ps_tls_conn_init(&tls);
-    total_deadline = ps_now_ms() + (int64_t)timeouts->total_ms;
+    total_deadline = ps_now_ms();
+    if (total_deadline < 0)
+        return PS_ERR_IO;
+    total_deadline += (int64_t)timeouts->total_ms;
     result = ps_http_connect(url, timeouts, total_deadline, &fd, &tls);
     if (result != PS_OK) {
         return result;
@@ -230,10 +238,6 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
             break;
         } else {
             raw_length += (size_t)received;
-            if (raw_length == sizeof(raw)) {
-                result = PS_ERR_TOO_LARGE;
-                break;
-            }
         }
         if (!header_parsed) {
             size_t found = find_header_end(raw, raw_length);
@@ -266,6 +270,10 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
         } else if (header_parsed && response->has_content_length &&
                    raw_length - header_length >= response->content_length) {
             complete = true;
+        }
+        if (!complete && raw_length == sizeof(raw)) {
+            result = PS_ERR_TOO_LARGE;
+            break;
         }
     }
     if (result == PS_OK && !header_parsed) {

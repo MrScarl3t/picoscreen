@@ -98,7 +98,7 @@ const char *ps_system_section_title(ps_system_section section) {
     case PS_SYS_PRINTERS:
         return "Printers";
     case PS_SYS_NETWORK:
-        return "Network, IP & Custom DNS";
+        return "Network";
     case PS_SYS_DISPLAY:
         return "Display & Theme";
     case PS_SYS_SAFETY:

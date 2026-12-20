@@ -9,6 +9,7 @@
 #include "ui/ps_subjects_detail.h"
 #include "ui/ps_subjects_text.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,6 +28,7 @@ lv_subject_t *ps_subj_flow;
 lv_subject_t *ps_subj_layer;
 lv_subject_t *ps_subj_layers;
 lv_subject_t *ps_subj_eta_min;
+lv_subject_t *ps_subj_elapsed_text;
 lv_subject_t *ps_subj_state;
 lv_subject_t *ps_subj_light;
 lv_subject_t *ps_subj_alert_count;
@@ -60,6 +62,8 @@ static char s_status_prev[64];
 static char s_file_buf[PS_FILENAME_MAX];
 static char s_file_prev[PS_FILENAME_MAX];
 static char s_zoff_buf[16];
+static char s_elapsed_buf[32];
+static char s_elapsed_prev[32];
 static char s_zoff_prev[16];
 static char s_pa_buf[16];
 static char s_pa_prev[16];
@@ -79,6 +83,12 @@ static int32_t s_zoff_value;
 static bool s_zoff_valid;
 
 static int32_t round_c(float v) {
+    if (!isfinite(v))
+        return 0;
+    if (v >= 2147483520.0f)
+        return INT32_MAX;
+    if (v <= -2147483520.0f)
+        return -INT32_MAX;
     return (int32_t)(v >= 0.0f ? v + 0.5f : v - 0.5f);
 }
 
@@ -119,6 +129,10 @@ void ps_subjects_init(void) {
     lv_subject_set_int(ps_subj_layers, 0);
     ps_subj_eta_min = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_eta_min, 0);
+    ps_subj_elapsed_text = lv_subject_create(LV_SUBJECT_TYPE_STRING);
+    lv_subject_set_string_buffer_static(ps_subj_elapsed_text, s_elapsed_buf, s_elapsed_prev,
+                                        sizeof(s_elapsed_buf));
+    lv_subject_set_string(ps_subj_elapsed_text, "Elapsed 0h00m");
     ps_subj_state = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_state, PS_PRINT_STANDBY);
     ps_subj_light = lv_subject_create(LV_SUBJECT_TYPE_INT);
@@ -245,16 +259,21 @@ void ps_subjects_update(const ps_ui_model *m) {
     pub_int(ps_subj_layer, m->layer);
     pub_int(ps_subj_layers, m->layers);
     pub_int(ps_subj_eta_min, (int32_t)(m->eta_s / 60u));
+    char elapsed[32];
+    snprintf(elapsed, sizeof(elapsed), "Elapsed %uh%02um",
+             (unsigned)(m->snap.print_duration_s / 3600u),
+             (unsigned)((m->snap.print_duration_s / 60u) % 60u));
+    pub_str(ps_subj_elapsed_text, elapsed);
     pub_int(ps_subj_state, (int32_t)m->snap.state);
     pub_int(ps_subj_light, m->light_on ? 1 : 0);
-    pub_int(ps_subj_light_pct, m->light_on ? 100 : 0);
+    pub_int(ps_subj_light_pct, m->light_on ? m->snap.light_percent : 0);
     pub_int(ps_subj_alert_count, m->alert_count);
     pub_int(ps_subj_queue_count, m->queue_count);
     pub_int(ps_subj_fan0, m->fans[0]);
-    pub_int(ps_subj_fan1, m->fan_count > 1 ? m->fans[1] : m->fans[0]);
-    pub_int(ps_subj_fan2, m->fan_count > 2 ? m->fans[2] : m->fans[0]);
+    pub_int(ps_subj_fan1, m->fan_count > 1 ? m->fans[1] : 0);
+    pub_int(ps_subj_fan2, m->fan_count > 2 ? m->fans[2] : 0);
     pub_int(ps_subj_fan_part, m->fans[0]);
-    pub_int(ps_subj_fan_aux, m->fan_count > 1 ? m->fans[1] : m->fans[0]);
+    pub_int(ps_subj_fan_aux, m->fan_count > 1 ? m->fans[1] : 0);
     pub_int(ps_subj_theme, (int32_t)m->theme);
     pub_int(ps_subj_link, m->link_state);
     pub_int(ps_subj_stale, m->link_stale ? 1 : 0);
@@ -274,7 +293,7 @@ void ps_subjects_update(const ps_ui_model *m) {
     pub_str(ps_subj_console, ps_subjects_console_text(m));
 
     z = m->z_offset;
-    z100 = (int32_t)(z * 100.0f + (z >= 0 ? 0.5f : -0.5f));
+    z100 = round_c(z * 100.0f);
     if (!s_zoff_valid || z100 != s_zoff_value) {
         snprintf(zoff, sizeof(zoff), "%s%d.%02d", z100 < 0 ? "-" : "", abs(z100) / 100,
                  abs(z100) % 100);

@@ -207,6 +207,8 @@ void test_evdev_syn_dropped(void) {
     set_input_event(&batch[count++], EV_SYN, SYN_REPORT, 0);
     set_input_event(&batch[count++], EV_ABS, ABS_X, 700);
     PS_CHECK(write(fds[1], batch, count * sizeof(batch[0])) == (ssize_t)(count * sizeof(batch[0])));
+    PS_CHECK(ps_evdev_read(&dev, &event) == 1);
+    PS_CHECK(!event.pressed);
     PS_CHECK(ps_evdev_read(&dev, &event) == 0);
     PS_CHECK(!dev.pressed);
     PS_CHECK(!dev.btn_down);

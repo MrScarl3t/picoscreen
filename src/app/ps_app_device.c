@@ -89,7 +89,8 @@ bool ps_app_device_prepare(ps_app *app) {
         copy_text(app->options.touch_path, sizeof(app->options.touch_path),
                   app->device_cfg.evdev_path);
     }
-    if (app->options.rotation == 0 && rotation_valid_nonzero(app->device_cfg.display_rotate) &&
+    if (!app->options.rotation_explicit && app->options.rotation == 0 &&
+        rotation_valid_nonzero(app->device_cfg.display_rotate) &&
         ps_setting_set_int(&app->options.settings, PS_SET_DISPLAY_ROTATE,
                            app->device_cfg.display_rotate) == PS_OK) {
         app->options.rotation = app->device_cfg.display_rotate;

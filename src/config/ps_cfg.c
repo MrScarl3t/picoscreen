@@ -247,9 +247,10 @@ ps_err_t ps_cfg_parse(const char *text, size_t length, ps_settings *settings, ps
         if (offset < length && text[offset] == '\n') {
             offset++;
         }
-        if (parse_line(settings, seen_settings, seen_modules, section, line, line_number, error) !=
-            PS_OK) {
-            return PS_ERR_INVALID;
+        ps_err_t parsed =
+            parse_line(settings, seen_settings, seen_modules, section, line, line_number, error);
+        if (parsed != PS_OK) {
+            return parsed;
         }
         line_number++;
     }

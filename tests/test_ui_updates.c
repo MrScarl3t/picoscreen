@@ -2,6 +2,7 @@
 #include "lvgl.h"
 #include "m3e/m3e_tokens.h"
 #include "net/ps_updates_net.h"
+#include "platform/ps_net_wifi.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
 #include "ui/ps_shell.h"
@@ -10,6 +11,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #if PS_TIER_ID >= 3
 static void seed_update_component(ps_update_component *component, const char *name,
                                   const char *current, const char *remote, ps_update_state state) {
@@ -128,9 +130,16 @@ static void check_dev_channel(char *channel) {
 #endif
 
 static void check_network(int32_t w, int32_t h) {
+    ps_system_network_reset();
     PS_CHECK(setenv("PS_NET_IFACE", "ps-test-missing", 1) == 0);
     ps_system_section_set(PS_SYS_NETWORK);
     ps_ui_refresh_screen();
+    const struct timespec delay = {.tv_nsec = 1000000};
+    for (unsigned i = 0; i < 3000 && ps_wifi_job_busy(); ++i) {
+        nanosleep(&delay, NULL);
+        test_ui_advance_ms(10);
+    }
+    PS_CHECK(!ps_wifi_job_busy());
     lv_obj_t *content = ps_shell_content();
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_count_label_text(content, "Network status", false) == 1);
@@ -141,6 +150,17 @@ static void check_network(int32_t w, int32_t h) {
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("system-network", w, h);
     PS_CHECK(unsetenv("PS_NET_IFACE") == 0);
+}
+
+void test_ui_render_system_pages(int32_t w, int32_t h) {
+    check_network(w, h);
+    ps_system_section_set(PS_SYS_PRINTERS);
+    ps_ui_refresh_screen();
+    lv_refr_now(lv_display_get_default());
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Add Printer", false) != NULL);
+    test_ui_dump_ppm("system-printers", w, h);
+    ps_system_section_set(PS_SYS_COUNT);
+    ps_ui_refresh_screen();
 }
 
 void check_m21_system_updates(int32_t w, int32_t h) {

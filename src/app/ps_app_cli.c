@@ -136,7 +136,7 @@ ps_err_t ps_app_cli_parse(int argc, char **argv, ps_app_options *options) {
         const char *value = index + 1 < argc ? argv[index + 1] : NULL;
         if (strcmp(flag, "--help") == 0) {
             options->help = true;
-        } else if (strcmp(flag, "--config") == 0) {
+        } else if (strcmp(flag, "--config") == 0 && value != NULL) {
             index++;
         } else if (strcmp(flag, "--layout") == 0 && value != NULL) {
             if (!copy_text(options->layout_path, sizeof(options->layout_path), value)) {
@@ -169,6 +169,7 @@ ps_err_t ps_app_cli_parse(int argc, char **argv, ps_app_options *options) {
                 fprintf(stderr, "picoscreen: invalid rotation '%s'\n", value);
                 return PS_ERR_INVALID;
             }
+            options->rotation_explicit = true;
             index++;
         } else if (strcmp(flag, "--read-only") == 0) {
             options->read_only = true;
@@ -217,8 +218,10 @@ ps_err_t ps_app_cli_parse(int argc, char **argv, ps_app_options *options) {
         }
     }
     if (options->url[0] == '\0' && options->bench_seconds == 0 && !url_from_cli) {
-        copy_text(options->url, sizeof(options->url),
-                  ps_setting_get_string(&options->settings, PS_SET_MOONRAKER_URL));
+        if (!copy_text(options->url, sizeof(options->url),
+                       ps_setting_get_string(&options->settings, PS_SET_MOONRAKER_URL))) {
+            return PS_ERR_INVALID;
+        }
     }
     return PS_OK;
 }

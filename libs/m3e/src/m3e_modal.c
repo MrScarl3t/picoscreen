@@ -286,6 +286,7 @@ lv_obj_t *m3e_toast_create(lv_obj_t *parent, const char *text, uint32_t duration
     lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
     lv_anim_set_duration(&a, 240);
     lv_anim_set_delay(&a, duration_ms + 140);
+    lv_anim_set_early_apply(&a, false);
     lv_anim_set_completed_cb(&a, toast_done);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
     lv_anim_start(&a);

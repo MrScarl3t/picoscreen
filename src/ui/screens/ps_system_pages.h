@@ -48,6 +48,8 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx);
 /* Display/theme and network subpages live in ps_system_display.c. */
 void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
+void ps_system_network_refresh(void);
+void ps_system_network_reset(void);
 /* Clamped model rotation (0/90/180/270), or 0 for unset/invalid values. */
 int32_t ps_system_display_rotation(const ps_ui_model *model);
 

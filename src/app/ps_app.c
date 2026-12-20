@@ -17,13 +17,14 @@
 #include "config/ps_policy.h"
 #include "config/ps_printers.h"
 #include "core/ps_time.h"
+#include "platform/ps_net_wifi.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_wizard.h"
 
 static ps_app s_app;
-static int s_wake_fd = -1;
+static volatile sig_atomic_t s_wake_fd = -1;
 static volatile sig_atomic_t s_stop_requested = 0;
 
 bool ps_app_stop_requested(void) {
@@ -58,6 +59,7 @@ static bool open_pipe(ps_app *app) {
 }
 
 static void close_pipe(ps_app *app) {
+    s_wake_fd = -1;
     if (app->wake_fds[0] >= 0) {
         close(app->wake_fds[0]);
     }
@@ -66,7 +68,6 @@ static void close_pipe(ps_app *app) {
     }
     app->wake_fds[0] = -1;
     app->wake_fds[1] = -1;
-    s_wake_fd = -1;
 }
 
 ps_err_t ps_app_run(const ps_app_options *options) {
@@ -213,6 +214,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     }
 
 cleanup:
+    ps_wifi_job_close();
     if (app->config_dirty && !app->bench && app->options.config_path[0] != '\0') {
         if (ps_cfg_save(app->options.config_path, &app->options.settings) == PS_OK) {
             app->config_dirty = false;

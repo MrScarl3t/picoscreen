@@ -60,8 +60,6 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(body, LV_PCT(100));
     ps_ui_pad(body, 0, m3e_space(2), m3e_space(1));
     int pct = lv_subject_get_int(ps_subj_light_pct);
-    if (pct <= 0)
-        pct = 50;
     light->dialog = dialog;
     lv_obj_add_event_cb(dialog, light_deleted, LV_EVENT_DELETE, light);
     light->slider =

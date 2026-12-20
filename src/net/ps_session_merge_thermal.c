@@ -212,8 +212,9 @@ void ps_session_merge_light(yyjson_val *status, ps_snapshot *snapshot) {
         if (name == NULL || !yyjson_is_obj(object)) {
             continue;
         }
-        if (!name_contains_ci(name, "light") && !name_contains_ci(name, "led") &&
-            !name_contains_ci(name, "neopixel") && !name_contains_ci(name, "dotstar")) {
+        if (strncmp(name, "led ", 4) != 0 && strcmp(name, "led") != 0 &&
+            strncmp(name, "neopixel ", 9) != 0 && strncmp(name, "dotstar ", 8) != 0 &&
+            !(strncmp(name, "output_pin ", 11) == 0 && name_contains_ci(name + 11, "light"))) {
             continue;
         }
         color_data = yyjson_obj_get(object, "color_data");
@@ -233,7 +234,7 @@ void ps_session_merge_light(yyjson_val *status, ps_snapshot *snapshot) {
 }
 
 void ps_session_merge_heaters(yyjson_val *status, ps_snapshot *snapshot) {
-    merge_heater(first_prefixed(status, "extruder"), &snapshot->hotend);
+    merge_heater(extruder_object(status), &snapshot->hotend);
     merge_heater(object_at(status, "heater_bed"), &snapshot->bed);
     merge_heater(chamber_object(status), &snapshot->chamber);
 }

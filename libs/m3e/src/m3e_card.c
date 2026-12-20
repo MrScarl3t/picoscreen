@@ -127,14 +127,20 @@ lv_obj_t *m3e_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t heigh
 }
 
 void m3e_style_apply_bg(lv_obj_t *obj, m3e_role_t role) {
+    for (int i = 0; i < M3E_ROLE_COUNT; i++)
+        lv_obj_remove_style(obj, m3e_bg_style((m3e_role_t)i), 0);
     lv_obj_add_style(obj, m3e_bg_style(role), 0);
 }
 
 void m3e_style_apply_fg(lv_obj_t *obj, m3e_role_t role) {
+    for (int i = 0; i < M3E_ROLE_COUNT; i++)
+        lv_obj_remove_style(obj, m3e_fg_style((m3e_role_t)i), 0);
     lv_obj_add_style(obj, m3e_fg_style(role), 0);
 }
 
 void m3e_style_apply_outline(lv_obj_t *obj, m3e_role_t role) {
+    for (int i = 0; i < M3E_ROLE_COUNT; i++)
+        lv_obj_remove_style(obj, m3e_outline_style((m3e_role_t)i), 0);
     lv_obj_add_style(obj, m3e_outline_style(role), 0);
 }
 

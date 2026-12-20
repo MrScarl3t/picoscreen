@@ -23,8 +23,7 @@ static void wake_drain(ps_app *app) {
 }
 
 ps_err_t ps_app_loop(ps_app *app) {
-    bool running = true;
-    while (running) {
+    for (;;) {
         struct pollfd fds[12];
         nfds_t count = 0;
         int32_t touch_index = -1;
@@ -38,6 +37,15 @@ ps_err_t ps_app_loop(ps_app *app) {
         }
         if (ps_app_stop_requested()) {
             break;
+        }
+        if (!app->bench && !app->touch_ready && now >= app->touch_retry_ms) {
+            app->touch_retry_ms = now + 2000;
+            if (ps_evdev_open(&app->touch, app->options.touch_path, app->options.rotation) ==
+                PS_OK) {
+                app->touch_ready = true;
+                ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
+                ps_app_touch_apply_calibration(app, false);
+            }
         }
         dark = ps_app_display_dark(app);
         if (ps_app_loop_timers_enabled(dark)) {
@@ -62,6 +70,11 @@ ps_err_t ps_app_loop(ps_app *app) {
         if (app->session_ready && app->session.ws.fd >= 0) {
             fds[count].fd = app->session.ws.fd;
             fds[count].events = POLLIN;
+            if (app->session.ws.state == PS_WS_CONNECTING ||
+                (app->session.ws.state == PS_WS_HANDSHAKING && !app->session.ws.read_stage) ||
+                ps_ws_tx_pending(&app->session.ws)) {
+                fds[count].events |= POLLOUT;
+            }
             count++;
         }
         if (ps_app_files_fd(&app->files) >= 0) {
@@ -126,12 +139,15 @@ ps_err_t ps_app_loop(ps_app *app) {
         if (ready > 0) {
             if ((fds[wake_index].revents & POLLIN) != 0) {
                 wake_drain(app);
-                running = false;
+                break;
             }
             if (touch_index >= 0) {
                 short revents = fds[touch_index].revents;
                 if ((revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
                     ps_app_touch_disable(app);
+                    if (app->indev != NULL) {
+                        lv_indev_read(app->indev);
+                    }
                 } else if ((revents & POLLIN) != 0) {
                     ps_app_touch_poll(app);
                     if (!dark) {

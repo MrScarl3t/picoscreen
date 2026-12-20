@@ -201,8 +201,12 @@ ps_err_t ps_files_fetch_metadata(ps_files_fetcher *fetcher, const char *path,
     if (error != PS_OK) {
         return error;
     }
-    copy_text(entry->path, sizeof(entry->path), path);
-    return ps_parse_file_metadata(response.body, response.body_length, entry);
+    ps_file_entry parsed = {0};
+    copy_text(parsed.path, sizeof(parsed.path), path);
+    error = ps_parse_file_metadata(response.body, response.body_length, &parsed);
+    if (error == PS_OK)
+        *entry = parsed;
+    return error;
 }
 
 ps_err_t ps_files_fetch_queue(ps_files_fetcher *fetcher, ps_job_queue *queue) {

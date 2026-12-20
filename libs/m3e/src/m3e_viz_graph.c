@@ -150,17 +150,17 @@ static void add_grid_labels(graph_state_t *st) {
 lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max) {
     lv_obj_t *chart = lv_chart_create(parent);
     lv_obj_set_scrollable(chart, false);
-    lv_obj_set_size(chart, LV_PCT(100), 140);
+    lv_obj_set_size(chart, LV_PCT(100), m3e_scale_px(140));
     lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
     lv_chart_set_point_count(chart, M3E_GRAPH_POINTS);
     lv_chart_set_update_mode(chart, LV_CHART_UPDATE_MODE_SHIFT);
     lv_chart_set_div_line_count(chart, M3E_GRAPH_GRIDLINES, 4);
     lv_obj_set_style_bg_opa(chart, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(chart, 0, 0);
-    lv_obj_set_style_pad_left(chart, 30, 0);
-    lv_obj_set_style_pad_right(chart, 6, 0);
-    lv_obj_set_style_pad_top(chart, 10, 0);
-    lv_obj_set_style_pad_bottom(chart, 6, 0);
+    lv_obj_set_style_pad_left(chart, m3e_scale_px(30), 0);
+    lv_obj_set_style_pad_right(chart, m3e_scale_px(6), 0);
+    lv_obj_set_style_pad_top(chart, m3e_scale_px(10), 0);
+    lv_obj_set_style_pad_bottom(chart, m3e_scale_px(6), 0);
     /* Dashed hairline gridlines; series lines use LV_PART_ITEMS and stay solid. */
     lv_obj_set_style_line_width(chart, 1, LV_PART_MAIN);
     lv_obj_set_style_line_dash_width(chart, 3, LV_PART_MAIN);
@@ -255,6 +255,7 @@ void m3e_graph_set_series_visible(m3e_graph_series_t *series, bool visible) {
         return;
     series->visible = visible;
     lv_chart_hide_series(series->chart, series->series, !visible);
+    recompute_range(graph_state(series->chart));
     if (series->cb)
         series->cb(series->user, visible);
 }

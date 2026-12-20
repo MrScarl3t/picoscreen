@@ -1,5 +1,7 @@
 #include "config/ps_printers_int.h"
 
+#include "core/ps_atomic_dir.h"
+
 #include <errno.h>
 #include <fcntl.h>
 #include <stdarg.h>
@@ -97,7 +99,7 @@ ps_err_t ps_printers_save(void) {
     if (store->path[0] == '\0' || strlen(store->path) >= PS_PRINTERS_PATH_MAX - 8u) {
         return PS_ERR_IO;
     }
-    written = snprintf(temporary, sizeof(temporary), "%s.tmp", store->path);
+    written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", store->path);
     if (written < 0 || (size_t)written >= sizeof(temporary)) {
         return PS_ERR_INVALID;
     }
@@ -106,8 +108,8 @@ ps_err_t ps_printers_save(void) {
                     PS_PRINTERS_VERSION, (unsigned long)store->active);
     for (index = 0; result == PS_OK && index < store->count; index++) {
         const ps_printer_profile *profile = &store->profiles[index];
-        result = append(buffer, sizeof(buffer), &used, "printer: %s|%s|%ld\n", profile->name,
-                        profile->host, (long)profile->port);
+        result = append(buffer, sizeof(buffer), &used, "printer: %s|%s|%ld%s\n", profile->name,
+                        profile->host, (long)profile->port, profile->tls ? "|https" : "");
         if (result == PS_OK) {
             result =
                 append(buffer, sizeof(buffer), &used, "caps: %s|%s|%u\n", profile->caps.firmware,
@@ -117,7 +119,7 @@ ps_err_t ps_printers_save(void) {
     if (result != PS_OK) {
         return result;
     }
-    fd = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    fd = ps_atomic_open_temp(temporary);
     if (fd < 0) {
         return PS_ERR_IO;
     }
@@ -151,5 +153,5 @@ ps_err_t ps_printers_save(void) {
         (void)unlink(temporary);
         return PS_ERR_IO;
     }
-    return PS_OK;
+    return ps_atomic_sync_parent(store->path) ? PS_OK : PS_ERR_IO;
 }

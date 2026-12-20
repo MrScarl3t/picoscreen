@@ -9,13 +9,13 @@
 #ifndef PS_OEM_LOCK_DEV
 #define PS_OEM_LOCK_DEV 0
 #endif
-X(home, M3E_ICON_HOME, "Home", LV_SYMBOL_HOME, "always", eco)
+X(home, M3E_ICON_HOME, "Home", LV_SYMBOL_HOME, always, eco)
 #if PS_TIER_ID >= 3
-X(spools, M3E_ICON_SPOOL, "Spools", LV_SYMBOL_DRIVE, "any(has(mmu),has(spoolman))", balanced)
+X(spools, M3E_ICON_SPOOL, "Spools", LV_SYMBOL_DRIVE, always, balanced)
 #endif
-X(print, M3E_ICON_PRINT, "Print", LV_SYMBOL_FILE, "always", eco)
-X(console, M3E_ICON_TERMINAL, "Console", ">_", "always", eco)
-X(system, M3E_ICON_GEAR, "System", LV_SYMBOL_SETTINGS, "always", eco)
+X(print, M3E_ICON_PRINT, "Print", LV_SYMBOL_FILE, always, eco)
+X(console, M3E_ICON_TERMINAL, "Console", ">_", terminal, eco)
+X(system, M3E_ICON_GEAR, "System", LV_SYMBOL_SETTINGS, always, eco)
 #if !PS_OEM_LOCK_DEV
-X(dev, M3E_ICON_CODE, "Dev", "", "always", eco)
+X(dev, M3E_ICON_CODE, "Dev", "", dev_mode, eco)
 #endif

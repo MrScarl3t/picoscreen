@@ -45,6 +45,9 @@ ps_err_t ps_session_fail(ps_session *session, ps_err_t cause, const char *messag
     session->awaiting_pong = false;
     session->pending = PS_SESSION_PENDING_NONE;
     session->pending_id = 0;
+    session->deferred = PS_SESSION_PENDING_NONE;
+    session->pong_pending = false;
+    session->tx_deadline_ms = 0;
     session->discovery_deadline_ms = 0;
     ps_session_cmd_fail(session);
     if (message != NULL) {
@@ -103,6 +106,8 @@ static void keepalive(ps_session *session, int64_t now) {
         ps_session_fail(session, PS_ERR_TIMEOUT, "pong timeout", now);
         return;
     }
+    if (session->awaiting_pong)
+        return;
     if (now - session->last_ping_ms < (int64_t)session->ping_interval_ms) {
         return;
     }
@@ -112,8 +117,8 @@ static void keepalive(ps_session *session, int64_t now) {
     session->last_ping_ms = now;
     session->awaiting_pong = true;
     session->pong_deadline_ms = now + (int64_t)session->pong_timeout_ms;
-    error = ps_ws_send_ping(&session->ws, session->timeouts.write_ms);
-    if (error != PS_OK) {
+    error = ps_ws_send_ping(&session->ws, 0);
+    if (error != PS_OK && error != PS_ERR_INCOMPLETE) {
         ps_session_fail(session, error, "ping send failed", now);
     }
 }
@@ -138,8 +143,13 @@ static void drain(ps_session *session, int64_t now) {
                 return;
             }
         } else if (event.type == PS_WS_EVENT_PING) {
-            error =
-                ps_ws_send_pong(&session->ws, event.data, event.length, session->timeouts.write_ms);
+            if (ps_ws_tx_pending(&session->ws)) {
+                memcpy(session->pong_payload, event.data, event.length);
+                session->pong_length = event.length;
+                session->pong_pending = true;
+                return;
+            }
+            error = ps_ws_send_pong(&session->ws, event.data, event.length, 0);
             if (error != PS_OK && error != PS_ERR_INCOMPLETE) {
                 ps_session_fail(session, error, "pong send failed", now);
                 return;
@@ -170,17 +180,32 @@ void ps_session_start(ps_session *session, int64_t now) {
     set_state(session, PS_SESSION_DISCONNECTED);
 }
 
+static void track_tx_deadline(ps_session *session, int64_t now) {
+    if (!ps_ws_tx_pending(&session->ws)) {
+        session->tx_deadline_ms = 0;
+    } else if (session->tx_deadline_ms == 0) {
+        uint32_t timeout = session->timeouts.write_ms;
+        session->tx_deadline_ms = now + (int64_t)(timeout > 0 ? timeout : PS_SESSION_PONG_MS);
+    }
+}
+
 void ps_session_step(ps_session *session, int64_t now) {
     ps_err_t flushed;
     if (session == NULL || !session->started) {
         return;
     }
     if (session->state != PS_SESSION_CONNECTING) {
+        track_tx_deadline(session, now);
         flushed = ps_ws_flush(&session->ws);
         if (flushed != PS_OK && flushed != PS_ERR_INCOMPLETE) {
             ps_session_fail(session, flushed, "write failed", now);
             return;
         }
+        if (flushed == PS_ERR_INCOMPLETE && now >= session->tx_deadline_ms) {
+            ps_session_fail(session, PS_ERR_TIMEOUT, "websocket write timeout", now);
+            return;
+        }
+        track_tx_deadline(session, now);
     }
     if (session->state == PS_SESSION_DISCONNECTED || session->state == PS_SESSION_BACKOFF) {
         if (now >= session->next_action_ms) {
@@ -190,18 +215,52 @@ void ps_session_step(ps_session *session, int64_t now) {
     }
     if (session->state == PS_SESSION_CONNECTING) {
         continue_connect(session, now);
+        track_tx_deadline(session, now);
         return;
     }
     if (session->discovery_deadline_ms > 0 && now >= session->discovery_deadline_ms) {
         ps_session_fail(session, PS_ERR_TIMEOUT, "discovery timeout", now);
         return;
     }
-    drain(session, now);
+    if (session->pong_pending && !ps_ws_tx_pending(&session->ws)) {
+        flushed = ps_ws_send_pong(&session->ws, session->pong_payload, session->pong_length, 0);
+        if (flushed != PS_OK && flushed != PS_ERR_INCOMPLETE) {
+            ps_session_fail(session, flushed, "pong send failed", now);
+            return;
+        }
+        session->pong_pending = false;
+    }
+    if (session->deferred != PS_SESSION_PENDING_NONE && !ps_ws_tx_pending(&session->ws)) {
+        switch (session->deferred) {
+        case PS_SESSION_PENDING_SERVER:
+            flushed = ps_session_send_request(session, "server.info", NULL);
+            break;
+        case PS_SESSION_PENDING_PRINTER:
+            flushed = ps_session_send_request(session, "printer.info", NULL);
+            break;
+        case PS_SESSION_PENDING_OBJECTS:
+            flushed = ps_session_send_request(session, "printer.objects.list", NULL);
+            break;
+        case PS_SESSION_PENDING_SUBSCRIBE:
+            flushed = ps_session_send_subscribe(session);
+            break;
+        default:
+            flushed = PS_ERR_PROTOCOL;
+        }
+        if (flushed != PS_OK) {
+            ps_session_fail(session, flushed, "discovery send failed", now);
+            return;
+        }
+    }
+    if (!session->pong_pending)
+        drain(session, now);
     if (session->state == PS_SESSION_LIVE) {
         (void)ps_session_update_staleness(session, now);
         keepalive(session, now);
     }
-    ps_session_cmd_step(session, now);
+    if (!session->pong_pending || session->cmd_state == PS_CMD_INFLIGHT)
+        ps_session_cmd_step(session, now);
+    track_tx_deadline(session, now);
 }
 
 void ps_session_shutdown(ps_session *session) {
@@ -217,6 +276,8 @@ void ps_session_shutdown(ps_session *session) {
     session->status.connected = false;
     session->status.stale = false;
     session->awaiting_pong = false;
+    session->pong_pending = false;
+    session->tx_deadline_ms = 0;
     set_state(session, PS_SESSION_DISCONNECTED);
     session->next_action_ms = INT64_MAX;
 }

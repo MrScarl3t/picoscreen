@@ -1,6 +1,6 @@
 /* Purpose: Cached Wi-Fi status plus explicit scan/connect/disconnect operations.
  * Ownership: Caller owns state/AP buffers and notices; module owns static cache storage.
- * Threading: Single UI/app thread only; status_read never forks; refresh/actions block bounded.
+ * Threading: UI owns async jobs; status cache synchronized; synchronous calls block bounded.
  * Lifetime: Cache lives for process lifetime; no heap; command buffers are stack-local.
  * Related: ps_net_wifi.c, ps_net_wifi_cmd.c, ps_net_wifi_parse.c, ps_system_network.c
  */
@@ -41,5 +41,29 @@ int ps_wifi_scan(ps_wifi_ap *out, size_t max);
 bool ps_wifi_connect(const char *ssid, const char *passphrase, char *notice, size_t cap);
 /* Requests wpa_supplicant to disconnect the active network. */
 bool ps_wifi_disconnect(char *notice, size_t cap);
+
+/* One asynchronous job is owned by the UI thread; results are copied on poll. */
+#define PS_WIFI_JOB_AP_MAX 12
+
+typedef enum ps_wifi_job_kind {
+    PS_WIFI_JOB_REFRESH = 0,
+    PS_WIFI_JOB_SCAN,
+    PS_WIFI_JOB_CONNECT,
+    PS_WIFI_JOB_DISCONNECT
+} ps_wifi_job_kind;
+
+typedef struct ps_wifi_job_result {
+    ps_wifi_job_kind kind;
+    bool ok;
+    int ap_count;
+    ps_wifi_ap aps[PS_WIFI_JOB_AP_MAX];
+    char notice[120];
+} ps_wifi_job_result;
+
+bool ps_wifi_job_start(ps_wifi_job_kind kind, const char *ssid, const char *passphrase);
+bool ps_wifi_job_poll(ps_wifi_job_result *out);
+bool ps_wifi_job_busy(void);
+/* Joins the bounded worker and clears retained result/credentials. */
+void ps_wifi_job_close(void);
 
 #endif /* PS_NET_WIFI_H */

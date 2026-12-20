@@ -92,7 +92,7 @@ static void append_string(builder *out, const char *text) {
 }
 
 ps_err_t ps_session_send_subscribe(ps_session *session) {
-    char params[4096];
+    char params[PS_SESSION_TX_BYTES - 128];
     builder out;
     bool first = true;
     size_t index;
@@ -135,7 +135,7 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, const uint8
                               size_t length, int64_t now) {
     yyjson_val *result;
     ps_err_t error;
-    if (yyjson_is_obj(yyjson_obj_get(root, "error"))) {
+    if (yyjson_obj_get(root, "error") != NULL && !yyjson_is_null(yyjson_obj_get(root, "error"))) {
         return PS_ERR_PROTOCOL;
     }
     result = yyjson_obj_get(root, "result");
@@ -217,13 +217,14 @@ ps_err_t ps_session_handle_text(ps_session *session, const uint8_t *data, size_t
     }
     id = yyjson_obj_get(root, "id");
     method = yyjson_obj_get(root, "method");
-    if (yyjson_is_int(id)) {
-        uint32_t reply_id = (uint32_t)yyjson_get_int(id);
+    if (yyjson_is_int(id) && yyjson_get_int(id) > 0 && yyjson_get_uint(id) <= UINT32_MAX) {
+        uint32_t reply_id = (uint32_t)yyjson_get_uint(id);
         if (ps_session_cmd_handle_result(session, reply_id, root)) {
             ps_json_release(&document);
             return PS_OK;
         }
-        if (reply_id == session->pending_id) {
+        if (session->pending != PS_SESSION_PENDING_NONE && reply_id == session->pending_id) {
+            session->pending_id = 0;
             error = handle_result(session, root, data, length, now);
         }
     } else if (yyjson_is_str(method)) {

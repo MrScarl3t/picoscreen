@@ -25,7 +25,7 @@ static bool object_name_ok(const char *name) {
             return false;
         }
     }
-    return index > 0 && index < PS_NAME_MAX - 1;
+    return index > 0 && index < PS_NAME_MAX;
 }
 
 static bool filename_ok(const char *name, size_t cap) {
@@ -127,7 +127,7 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
         } else if (intent->data.calibrate.target == PS_HEATER_BED) {
             limit = PS_INTENT_MAX_BED_C;
         } else if (intent->data.calibrate.target == PS_HEATER_CHAMBER) {
-            limit = 80.0f;
+            limit = PS_INTENT_MAX_CHAMBER_C;
         } else {
             return PS_ERR_INVALID;
         }
@@ -202,7 +202,7 @@ ps_err_t ps_intent_check_new_bounds(const ps_command_intent *intent) {
             if (job->target == PS_HEATER_BED) {
                 limit = PS_INTENT_MAX_BED_C;
             } else if (job->target == PS_HEATER_CHAMBER) {
-                limit = 80.0f;
+                limit = PS_INTENT_MAX_CHAMBER_C;
             } else if (job->target == PS_HEATER_TOOLHEAD) {
                 limit = PS_INTENT_MAX_TOOLHEAD_C;
             } else {

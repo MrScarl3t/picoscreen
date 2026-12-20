@@ -124,6 +124,9 @@ static void test_reorder_persist(void) {
     strcpy(layout.tiles[0].guard_text, tricky);
     PS_CHECK(ps_layout_write_atomic(&layout, escaped_path));
     ps_layout escaped;
+    PS_CHECK(!ps_layout_load(&escaped, escaped_path));
+    strcpy(layout.tiles[0].id, "unknown_tile");
+    PS_CHECK(ps_layout_write_atomic(&layout, escaped_path));
     PS_CHECK(ps_layout_load(&escaped, escaped_path));
     remove(escaped_path);
     PS_CHECK(strcmp(escaped.tiles[0].guard_text, tricky) == 0);

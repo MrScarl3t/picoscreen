@@ -111,7 +111,7 @@ static void flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *pixe
                 if (!app->display_frame_failed && app->display_ready_rows >= app->fb.height) {
                     app->display_ready = mark_display_ready();
                 }
-                app->display_frame_retry = !app->display_ready;
+                app->display_frame_retry = !app->display_ready && app->display_frame_retries < 3;
             }
             app->display_frame_failed = false;
             app->display_ready_rows = 0;
@@ -124,6 +124,7 @@ static void display_refresh_ready(lv_event_t *event) {
     ps_app *app = lv_event_get_user_data(event);
     if (app->display_frame_retry) {
         app->display_frame_retry = false;
+        app->display_frame_retries++;
         /* LVGL has cleared the preceding invalid areas by REFR_READY. */
         lv_obj_invalidate(lv_display_get_screen_active(app->display));
     }
@@ -171,7 +172,7 @@ static int32_t clamp_percent(int32_t percent) {
 
 static void apply_display_brightness(ps_app *app, int32_t percent) {
     percent = clamp_percent(percent);
-    if (app->backlight.fd > 2) {
+    if (app->backlight.fd >= 0) {
         if (app->backlight.applied == percent) {
             app->display_brightness = percent;
             app->display_brightness_valid = true;
@@ -222,7 +223,8 @@ void ps_app_display_power(ps_app *app) {
         }
     }
     ps_overlays_set_ambient(ambient);
-    if (app->fb.blanked != blank) {
+    if (app->display_blank_target != blank) {
+        app->display_blank_target = blank;
         if (blank)
             ps_fbdev_clear(&app->fb);
         (void)ps_fbdev_set_blank(&app->fb, blank);

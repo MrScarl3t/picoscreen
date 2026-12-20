@@ -115,6 +115,9 @@ static ps_err_t open_touch_node(ps_evdev *dev, const char *path, bool *was_open)
     }
     dev->fd = fd;
     dev->has_mt = has_mt;
+    struct input_absinfo slot_info;
+    dev->type_b = has_mt && ioctl(fd, EVIOCGABS(ABS_MT_SLOT), &slot_info) == 0;
+    dev->primary_slot = -1;
     dev->hw_cal = cal;
     dev->hw_cal_valid = true;
     dev->cal = cal;

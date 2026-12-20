@@ -188,6 +188,10 @@ void test_backlight_and_power(void) {
     PS_CHECK(!ps_power_touch(&power, &bl, false, 13200));
     PS_CHECK(ps_power_touch(&power, &bl, true, 13300));
     PS_CHECK(ps_power_touch(&power, &bl, false, 13400));
+    ps_power_step(&power, &bl, 24000);
+    PS_CHECK(power.state == PS_POWER_OFF);
+    ps_power_wake(&power, NULL, 25000);
+    PS_CHECK(power.state == PS_POWER_AWAKE && power.last_activity_ms == 25000);
     ps_power_init(&power, 0, 20);
     ps_power_step(&power, &bl, 999999);
     PS_CHECK(power.state == PS_POWER_AWAKE);
