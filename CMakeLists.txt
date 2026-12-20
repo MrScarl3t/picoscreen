@@ -104,12 +104,15 @@ if(CMAKE_CROSSCOMPILING)
   set(PS_BUILD_TESTS OFF CACHE BOOL "Tests are host-only" FORCE)
 endif()
 
-execute_process(COMMAND git rev-parse --verify HEAD
-  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-  RESULT_VARIABLE _ps_git_result OUTPUT_VARIABLE PS_BUILD_COMMIT
-  OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT _ps_git_result STREQUAL "0")
-  set(PS_BUILD_COMMIT "")
+set(PS_BUILD_COMMIT "" CACHE STRING "Override the embedded Git commit for source archives")
+if(PS_BUILD_COMMIT STREQUAL "")
+  execute_process(COMMAND git rev-parse --verify HEAD
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    RESULT_VARIABLE _ps_git_result OUTPUT_VARIABLE PS_BUILD_COMMIT
+    OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  if(NOT _ps_git_result STREQUAL "0")
+    set(PS_BUILD_COMMIT "")
+  endif()
 endif()
 configure_file(cmake/ps_build_config.h.in "${CMAKE_BINARY_DIR}/generated/ps_build_config.h" @ONLY)
 

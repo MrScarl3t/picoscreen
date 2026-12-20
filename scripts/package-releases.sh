@@ -177,6 +177,7 @@ build_one() {
     : >"$log"
     if ! cmake -S "$ROOT" -B "$build_dir" -G Ninja -DPS_TIER="$build_tier" \
         -DPS_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DPS_RELEASE_VERSION="$VERSION" \
+        -DPS_BUILD_COMMIT="$COMMIT" \
         -DCMAKE_TOOLCHAIN_FILE="$toolchain" >>"$log" 2>&1 \
         ; then
         fail "cmake configure failed for $isa/$tier; see $log"

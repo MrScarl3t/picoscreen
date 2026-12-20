@@ -49,7 +49,9 @@ are forced OFF so the application never depends on SDL2.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
   (`balanced`-`full`); reduced-motion wins.
 - Public headers carry a 5-line contract. `.c` files stay <= 300 lines where
-  practical (largest M2a file: 231 lines).
+  practical, with a source policy check for the production library. Hold
+  behavior for the temperature dialog lives in `m3e_modal_temp_hold.c`;
+  graph range calculation lives in `m3e_viz_graph_range.c`.
 - No printer-specific or PicoScreen-specific symbols in `libs/m3e`.
 
 ## M14.5 app-side shared UI
@@ -58,6 +60,8 @@ are forced OFF so the application never depends on SDL2.
   swatch/hex, Apply retheme + persist, Cancel) composes `m3e_modal`,
   `m3e_slider`, `m3e_button`, and `m3e_tokens` role surfaces. It is shared app
   UI in `src/ui/screens/ps_modal_color.c`, not part of standalone `libs/m3e`.
+  The seed and spool colour pickers use `m3e_hsl_to_rgb()` from `m3e_tokens`
+  for shared HSL conversion.
 - `ps_text_keyboard` is the shared full alphanumeric/symbol touch keyboard used
   by Network and Printers modals; it composes `m3e_button` and `m3e_tokens`
   without raw styles or hex literals.

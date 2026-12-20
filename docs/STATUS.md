@@ -1,5 +1,13 @@
 # PicoScreen Status
 
+Structural overhaul (2026-12-20): The production UI facade, configuration
+parsers, HTTP/WebSocket helpers, Wi-Fi, M3E, and simulator modules have been
+split into bounded components. The configuration and layout writers share one
+atomic replacement implementation. The offline source policy check passes,
+and the first integration run passed all 39 functional tests. Final release,
+sanitizer, snapshot, and package verification is in progress. Hardware QA and
+the previously reported manifest check failure remain open.
+
 M22 updater verification (2026-12-19): Release and ASan/UBSan each passed 38/38
 tests excluding the separate package test. The armv7/mipsel/x86_64 balanced and
 full-custom packages passed reproducibility checks. Both printers run the updated
@@ -9,7 +17,7 @@ The unified Updates view and channel selector rendered without label wrapping
 or clipping on both displays. The manifest update check reported a failure on
 both devices during this verification.
 
-Updated: 2026-12-17
+Updated: 2026-12-20
 Branch: `main`
 Hardware mapping: `.145` = Elegoo Centauri Carbon 2 (armv7l, 532x300); `.141` = Creality K1 Max (mips, 480x800 raw / 800x480 logical with `display_rotate: 90`).
 

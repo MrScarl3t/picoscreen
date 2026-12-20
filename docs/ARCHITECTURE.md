@@ -1,8 +1,8 @@
 # PicoScreen Architecture
 
-Status: M7 implemented (reproducible ISA x tier static musl release bundles,
-checksum verification, and upgrade/rollback installer). Keep this file current
-at every milestone.
+Status: production modules split into bounded components, with shared atomic
+configuration writes, parsers, and network helpers. Reproducible static musl
+release bundles include checksum verification and upgrade/rollback support.
 
 ## Module graph
 
@@ -77,13 +77,20 @@ verification notes](ARCHITECTURE.md#testing).
   `ps_session` keeps a 24-line console ring fed by live `notify_gcode_response`
   events plus a one-shot `/server/gcode_store?count=40` seed, and resolves the
   kinematics name from `/server/files/config/klipper-readonly/machine.cfg`.
+- Network request formatting uses `ps_url` for shared host headers and
+  `ps_net_socket` for nonblocking socket initiation. HTTP request construction,
+  WebSocket lifecycle, and subscription setup live in separate modules;
+  `ps_json_access.h` and `ps_sensor_parse.h` share parsing primitives.
 - Moonraker merges live `extruder.pressure_advance`, `toolhead.max_accel`/
   `max_velocity`, and `bed_mesh.probed_matrix`/`profile_name` (bounded 9x9,
   validated) in both WebSocket and legacy query paths.
 - `src/ui` renders the latest snapshot via `lv_subject`/`lv_observer` and emits
-  typed `Intent` values. It never performs I/O. `ps_ui` owns the model copy,
-  persistent 128-sample temperature history, shell (rail/bar + E-STOP), screen
-  switching, and theme retheming; screens live in `src/ui/screens/` and compose
+  typed `Intent` values. It never performs I/O. The UI facade owns the model
+  copy and lifecycle, `ps_ui_nav` owns navigation and scroll state,
+  `ps_ui_state` exposes model and screen eligibility, `ps_ui_style` applies
+  display styles, `ps_ui_settings` dispatches setting mutations, and
+  `ps_ui_history` owns the temperature history ring. Screens live in
+  `src/ui/screens/` and compose
   only `m3e_*` primitives. The shell uses a 74 px rail (44 px icon-only when
   both dimensions are <= 480x320) with drawn `m3e_icon` glyphs, labels only
   when `min(w,h) > 360 px`, and a red octagon-style E-STOP at the rail foot.
@@ -356,7 +363,8 @@ CMake + Ninja; production artifacts use `zig cc`, static musl, LTO, stripping,
 and zero `DT_NEEDED`. `ultra-eco`/`eco` use `-Oz`; `balanced`/`pro`/`full` use
 `-Os`. `eco` is the default and first target. Exactly one tier feature is
 allowed; no printer-specific builds or `#ifdef` branches. Host tests are built
-only for native targets.
+only for native targets. CMake accepts `-DPS_BUILD_COMMIT=<sha>` for source
+archives. Git checkout builds default to the current commit.
 
 ## Configuration
 
@@ -372,6 +380,11 @@ only for native targets.
 - `printers.cfg`: versioned printer profile store beside `picoscreen.cfg`, max
   8 profiles seeded from `moonraker_url`, written atomically via temp + fsync +
   rename; switching profiles persists `moonraker_url`.
+- Configuration, device configuration, printer profiles and layout saves use
+  `core/ps_file_atomic`: exclusive close-on-exec temporary files, bounded
+  permissions (0644 or tighter existing mode), file fsync, rename and parent
+  directory fsync. Parsers consume explicit caller-owned state, with common
+  bounded string helpers in `core/ps_str`.
 - X-macro registries (`widgets.def`, `screens.def`, `settings.def`) are the
   single source of truth for list-driven UI and settings. M1 ships
   `settings.def`; the UI registries land with their modules.
@@ -379,7 +392,7 @@ only for native targets.
 ## Release packaging
 
 - `scripts/package-releases.sh` builds all validated ISAs (`armv7`, `aarch64`,
-  `mipsel`) x tiers from one commit with `zig cc`, Release LTO, stripping, and
+  `mipsel`, `x86_64`) x tiers from one commit with `zig cc`, Release LTO, stripping, and
   zero `DT_NEEDED`. Output stays under
   `$HOME/.cache/picoscreen-releases/<version>/`, never in Git.
 - Each bundle is `picoscreen-<version>-<isa>-<tier>.tar.gz` with the binary,
@@ -387,6 +400,8 @@ only for native targets.
   `docs/BENCHMARKS.md`, and `BUILD-INFO` (version/tier/ISA/target/commit/epoch/
   linkage/binary SHA-256). Archives are reproducible (`--sort=name`, fixed
   `--mtime`, `gzip -n`); `SHA256SUMS` covers every archive.
+  `full-custom` packages the full-tier binary with OEM device and policy
+  examples. See [Release operations](RELEASING.md).
 - `packaging/install.sh` is strict POSIX sh (dash/BusyBox ash). It verifies the
   bundled binary, config, and layout SHA-256 from `BUILD-INFO`, refuses to write
   without `--yes`, and publishes staged files with same-filesystem renames.
@@ -397,7 +412,7 @@ only for native targets.
   retry. The binary backup's `.sha256` sidecar is verified before rollback.
   Existing config is preserved on upgrade. The installer never executes the
   binary or config.
-- `tests/test_release_pkg.sh` (CTest `release_pkg`) builds the three ISA
+- `tests/test_release_pkg.sh` (CTest `release_pkg`) builds the four ISA
   bundles for one tier offline, checks static/stripped/machine headers, proves
   SHA256SUMS tamper detection and archive reproducibility, and exercises
   upgrade/rollback/refusal paths in a temporary prefix.
@@ -416,6 +431,9 @@ only for native targets.
   capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
   and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
+- Offline CI checks formatting across `src`, `tests`, `libs/m3e` and `sim`.
+  `scripts/check-source-policy.py` enforces bounded production C modules,
+  header contracts, and the banned function list.
 - Host test suite is 21 tests; M18 adds offline `http_async`, `spools_net`, and
   `updates_net` coverage alongside cfg, platform, UI, and release checks.
 - M19 adds fixtures `objects_list_m19.json` and

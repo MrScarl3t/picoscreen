@@ -9,11 +9,11 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
   id validation) and `src/ui/screens/ps_home_tiles.c` (captions).
 - `src/ui/screens.def`: `X(id, icon, title, symbol, guard, tier)` — screen id,
   nav icon (`m3e_icon_id_t`), navigation label/fallback symbol, guard, tier.
-  Included by `src/ui/ps_shell.c` (nav items), `src/ui/ps_ui.c` (factory table
+  Included by `src/ui/ps_shell.c` (nav items), `src/ui/ps_ui_nav.c` (factory table
   `ps_screen_<id>`), and `src/ui/screens_ids.h` (`PS_SCREEN_ID_*` enum). Screen
   order is Home, Spools, Print, Console, System; Spools is tier-gated at 3.
   The shared screen eligibility check evaluates registry guards and tiers for
-  navigation and direct screen requests. Spools remains available at supported
+  navigation and direct screen requests in `ps_ui_state.c`. Spools remains available at supported
   tiers even when MMU and Spoolman capabilities are absent.
 - `src/config/settings.def`: setting id, key, type, default, bounds, section,
   legacy alias; plus module id, key, legacy section, and default. M1 ships this
@@ -187,6 +187,9 @@ Related: module or catalog entry.
 
 ## Review checklist
 
+- Use `ps_ui_empty_state()` for empty content labels, `ps_modal_close_cb()`
+  for shared close callbacks, and `ps_overlay_create_root()` /
+  `ps_overlay_stop_timer()` for overlay lifecycle helpers.
 - Registry is the only list source; no duplicated switch tables.
 - No raw styles/colors in `src/ui/screens/`.
 - 48 px touch targets and 4 px spacing grid.
@@ -210,7 +213,9 @@ Related: module or catalog entry.
 - Run `PS_UI_RENDER_DIR=<dir> test_ui` then
   `PS_UI_RENDER_DIR=<dir> python3 scripts/check-ui-refs.py` before claiming
   visual parity; the checker enforces palette, bounds, modal, and source rules.
-- File <= 300 lines where practical; warnings clean.
+- Production C files stay <= 300 lines and warnings stay clean. Run
+  `python3 scripts/check-source-policy.py` to check size limits, contracts, and
+  banned functions before review.
 
 ## Sizing widgets
 

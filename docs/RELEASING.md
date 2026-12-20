@@ -23,3 +23,18 @@ and `upload`. Run the script without arguments for its exact syntax. `prepare`
 requires a previously sanitized two-device soak report. Inspect the generated
 notes and manifest before an explicitly requested `upload`. Local upload does
 not publish or update Pages channels.
+
+## Full-custom bundles
+
+`full-custom` is a packaging tier built with CMake `-DPS_TIER=full`.
+It is selected by including `full-custom` in `PS_PKG_TIERS` when running
+`scripts/package-releases.sh`. The package records `tier=full-custom` in
+`BUILD-INFO` and includes example `config/policy.cfg` and `config/device.cfg`
+files for OEM customization. The updater accepts this package identity for a
+binary built with the full tier. The same full-tier static build flags and
+artifact verification apply.
+
+For source archives without Git metadata, set `PS_PKG_COMMIT` to the source
+commit SHA. Packaging passes this value to CMake as `PS_BUILD_COMMIT` and
+records it in `BUILD-INFO`. Direct source builds can use
+`-DPS_BUILD_COMMIT=<sha>` in their CMake configure command.

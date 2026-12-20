@@ -1,8 +1,8 @@
 /*
- * Purpose: Material 3 Expressive buttons: filled, tonal, outlined, text, danger, groups, split,
- * hold. Ownership: widgets are owned by their LVGL parent; callbacks are caller-owned.
- * Thread/reentrancy: single UI thread; no shared mutable state beyond static styles.
- * Allocation/lifetime: LVGL objects; hold-button state is freed on widget delete.
+ * Purpose: Material 3 Expressive buttons, groups, split and hold buttons.
+ * Ownership: LVGL parent owns widgets; caller owns callbacks.
+ * Threading: Single UI thread; no shared mutable state beyond static styles.
+ * Lifetime: LVGL objects; hold-button state is freed on deletion.
  * Related: m3e_tokens, m3e_motion.
  */
 #ifndef M3E_BUTTON_H
