@@ -20,6 +20,8 @@ MOONRAKER_CONFIG=
 MOONRAKER_CHANNEL=stable
 MOONRAKER_RESTART=manual
 LOCK_DIR=
+CFG_TXN_DIR=
+REPLACING=0
 EXPECT_BINARY=
 EXPECT_INFO=
 TMP_BIN=
@@ -33,6 +35,7 @@ TMP_INFO=
 TMP_GET=
 TMP_HELPER=
 TMP_RELEASE_INFO=
+TMP_MIGRATE=
 GUARD=
 OEM_DISABLE_DEV=0
 OEM_HIDE_CFG=0
@@ -83,6 +86,13 @@ EOF
 }
 
 cleanup() {
+    if [ "$REPLACING" -eq 1 ]; then
+        if ! restore_replacements; then
+            printf 'install.sh: recovery incomplete; kept snapshots in %s%s\n' \
+                "$LOCK_DIR" "${CFG_TXN_DIR:+ and $CFG_TXN_DIR}" >&2
+            return 1
+        fi
+    fi
     [ -z "$TMP_BIN" ] || rm -f "$TMP_BIN"
     [ -z "$TMP_CFG" ] || rm -f "$TMP_CFG"
     [ -z "$TMP_LAYOUT" ] || rm -f "$TMP_LAYOUT"
@@ -94,7 +104,9 @@ cleanup() {
     [ -z "$TMP_GET" ] || rm -f "$TMP_GET"
     [ -z "$TMP_HELPER" ] || rm -f "$TMP_HELPER"
     [ -z "$TMP_RELEASE_INFO" ] || rm -f "$TMP_RELEASE_INFO"
+    [ -z "$TMP_MIGRATE" ] || rm -f "$TMP_MIGRATE"
     if [ -n "$LOCK_DIR" ]; then
+        clear_replacements
         [ -z "$GUARD" ] || rm -f "$LOCK_DIR/restart-state.json" "$LOCK_DIR/display-ready"
         rmdir "$LOCK_DIR"
     fi
@@ -327,6 +339,78 @@ acquire_install_lock() {
     LOCK_DIR=$_lock
 }
 
+# The replacement and its snapshot both live on the destination filesystem.
+# An empty replacement removes the file. The lock covers publication and undo.
+replace_file() {
+    _snapshot=$3/${2##*/}.previous
+    [ ! -d "$2" ] || die "cannot replace directory $2"
+    if [ -e "$2" ] || [ -L "$2" ]; then
+        [ -f "$2" ] || [ -L "$2" ] || die "cannot replace non-file $2"
+        if [ -L "$2" ] || ! ln "$2" "$_snapshot" 2>/dev/null; then
+            cp -pP "$2" "$_snapshot" || die "failed to snapshot $2"
+        fi
+    fi
+    : > "$_snapshot.pending" || die "failed to record replacement of $2"
+    if [ -n "$1" ]; then
+        if mv -f "$1" "$2"; then
+            return 0
+        fi
+    elif rm -f "$2"; then
+        return 0
+    fi
+    rm -f "$_snapshot.pending" || die "failed to clear replacement record for $2"
+    die "failed to replace $2"
+}
+
+restore_file() {
+    _snapshot=$2/${1##*/}.previous
+    [ -f "$_snapshot.pending" ] || return 0
+    if [ -e "$_snapshot" ] || [ -L "$_snapshot" ]; then
+        if [ -L "$_snapshot" ] || [ -L "$1" ] || ! [ "$_snapshot" -ef "$1" ]; then
+            mv -f "$_snapshot" "$1" || return 1
+        fi
+    else
+        rm -f "$1" || return 1
+    fi
+    rm -f "$_snapshot.pending"
+}
+
+restore_replacements() {
+    _recovered=0
+    if [ -n "$CFG_TXN_DIR" ]; then
+        restore_file "$CFG" "$CFG_TXN_DIR" || _recovered=1
+        restore_file "$CFG_BAK" "$CFG_TXN_DIR" || _recovered=1
+    fi
+    restore_file "$INFO" "$LOCK_DIR" || _recovered=1
+    restore_file "$DEST" "$LOCK_DIR" || _recovered=1
+    restore_file "$INFO_BAK" "$LOCK_DIR" || _recovered=1
+    restore_file "$BAK_SUM" "$LOCK_DIR" || _recovered=1
+    restore_file "$BAK" "$LOCK_DIR" || _recovered=1
+    return "$_recovered"
+}
+
+clear_replacements() {
+    rm -f "$LOCK_DIR/"*.previous "$LOCK_DIR/"*.previous.pending
+    if [ -n "$CFG_TXN_DIR" ]; then
+        _cfg_snapshot=$CFG_TXN_DIR/${CFG##*/}.previous
+        _bak_snapshot=$CFG_TXN_DIR/${CFG_BAK##*/}.previous
+        rm -f "$_cfg_snapshot" "$_cfg_snapshot.pending" \
+            "$_bak_snapshot" "$_bak_snapshot.pending"
+        rmdir "$CFG_TXN_DIR"
+        CFG_TXN_DIR=
+    fi
+}
+
+begin_config_replacements() {
+    CFG_TXN_DIR=$(mktemp -d "$CFG_DIR/.picoscreen-install.XXXXXX") ||
+        die "cannot create configuration recovery directory"
+}
+
+commit_replacements() {
+    REPLACING=0
+    clear_replacements
+}
+
 verify_installed_snapshot() {
     if [ "$2" = absent ]; then
         [ ! -e "$1" ] && [ ! -L "$1" ] ||
@@ -493,7 +577,7 @@ if [ "$MODE" = rollback ]; then
     require_writable_dir "$BIN_DIR"
     [ -f "$BAK" ] || die "no rollback backup at $BAK"
     if [ -f "$CFG_BAK" ]; then
-        require_writable_dir "$ETC_DIR"
+        require_writable_dir "$CFG_DIR"
     fi
     if [ -f "$BAK_SUM" ]; then
         want=$(cat "$BAK_SUM") || die "cannot read $BAK_SUM"
@@ -551,24 +635,50 @@ if [ "$ASSUME_YES" -ne 1 ]; then
     die "refusing to write without --yes"
 fi
 
-restore_backup() {
-    if [ "$MODE" = rollback ] && [ -f "$CFG_BAK" ]; then
-        mv -f "$CFG_BAK" "$CFG" || die "failed to restore $CFG_BAK"
-        say "restored $CFG"
+stage_rollback_file() {
+    if [ -L "$1" ] || ! ln "$1" "$2" 2>/dev/null; then
+        cp -p "$1" "$2" || die "failed to stage rollback file $1"
     fi
-    rm -f "$INFO" || die "failed to clear previous build identity"
-    mv -f "$BAK" "$DEST" || die "failed to restore $BAK"
+}
+
+restore_backup() {
+    # Stage beside each target so a failed move never consumes the backup.
+    TMP_BIN=$LOCK_DIR/picoscreen.restore.stage
+    stage_rollback_file "$BAK" "$TMP_BIN"
     if [ -f "$INFO_BAK" ]; then
         info_sha=$(sed -n 's/^binary_sha256=//p' "$INFO_BAK" | head -n 1)
-        restored_sha=$(sha256_of "$DEST") || die "cannot hash restored binary"
+        restored_sha=$(sha256_of "$TMP_BIN") || die "cannot hash rollback binary"
         if [ -n "$info_sha" ] && [ "$info_sha" = "$restored_sha" ]; then
-            mv -f "$INFO_BAK" "$INFO" || die "failed to restore build identity"
-        else
-            rm -f "$INFO_BAK" || die "failed to clear invalid build identity"
-            say "restored binary has unknown build identity"
+            TMP_INFO=$LOCK_DIR/BUILD-INFO.restore.stage
+            stage_rollback_file "$INFO_BAK" "$TMP_INFO"
         fi
     fi
-    rm -f "$BAK_SUM"
+    if [ -f "$CFG_BAK" ]; then
+        begin_config_replacements
+        if [ "$MODE" = rollback ]; then
+            TMP_CFG=$CFG_TXN_DIR/picoscreen.cfg.restore.stage
+            stage_rollback_file "$CFG_BAK" "$TMP_CFG"
+        fi
+    fi
+    sync || die "sync failed"
+    REPLACING=1
+    replace_file "$TMP_BIN" "$DEST" "$LOCK_DIR"
+    TMP_BIN=
+    replace_file "$TMP_INFO" "$INFO" "$LOCK_DIR"
+    [ -n "$TMP_INFO" ] || say "restored binary has unknown build identity"
+    TMP_INFO=
+    if [ -n "$TMP_CFG" ]; then
+        replace_file "$TMP_CFG" "$CFG" "$CFG_TXN_DIR"
+        TMP_CFG=
+        say "restored $CFG"
+    fi
+    if [ -n "$CFG_TXN_DIR" ]; then
+        replace_file "" "$CFG_BAK" "$CFG_TXN_DIR"
+    fi
+    replace_file "" "$INFO_BAK" "$LOCK_DIR"
+    replace_file "" "$BAK_SUM" "$LOCK_DIR"
+    replace_file "" "$BAK" "$LOCK_DIR"
+    commit_replacements
     say "restored $DEST"
 }
 
@@ -627,19 +737,24 @@ if [ -n "$GUARD" ]; then
     guard_update --guard-service || die "service or print safety check refused the update"
 fi
 
+cfg_backup_source=$CFG
 if [ "$OEM_HIDE_CFG" -eq 1 ] && [ ! -e "$CFG_HIDDEN" ] && [ -f "$CFG_DEFAULT" ]; then
-    TMP_CFG=$(mktemp "$HIDDEN_DIR/.picoscreen.cfg.new.XXXXXX") ||
+    TMP_MIGRATE=$(mktemp "$HIDDEN_DIR/.picoscreen.cfg.new.XXXXXX") ||
         die "cannot create hidden config temp file"
-    cp "$CFG_DEFAULT" "$TMP_CFG" || die "failed to migrate existing config"
-    chmod 600 "$TMP_CFG" || die "failed to set hidden config mode"
-    sync || die "sync failed"
-    mv -f "$TMP_CFG" "$CFG_HIDDEN" || die "failed to migrate config into place"
-    TMP_CFG=
-    rm -f "$CFG_DEFAULT"
-    say "migrated $CFG_DEFAULT -> $CFG_HIDDEN"
+    cp "$CFG_DEFAULT" "$TMP_MIGRATE" || die "failed to stage existing config migration"
+    chmod 600 "$TMP_MIGRATE" || die "failed to set hidden config mode"
+    cfg_backup_source=$TMP_MIGRATE
+fi
+backup_current=0
+if [ "$MODE" = upgrade ] && [ -f "$DEST" ]; then
+    backup_current=1
+fi
+if [ "$backup_current" -eq 1 ] || [ -n "$TMP_MIGRATE" ]; then
+    begin_config_replacements
 fi
 
-if [ "$MODE" = upgrade ] && [ -f "$DEST" ]; then
+REPLACING=1
+if [ "$backup_current" -eq 1 ]; then
     if [ -f "$INFO" ]; then
         TMP_INFO=$(mktemp "$BIN_DIR/BUILD-INFO.bak.XXXXXX") ||
             die "cannot create build identity backup temp file"
@@ -653,26 +768,25 @@ if [ "$MODE" = upgrade ] && [ -f "$DEST" ]; then
         die "cannot create checksum temp file"
     printf '%s\n' "$bak_sha" >"$TMP_SUM" || die "cannot write backup checksum"
     sync || die "sync failed"
-    mv -f "$TMP_BIN" "$BAK" || die "failed to move binary backup into place"
+    replace_file "$TMP_BIN" "$BAK" "$LOCK_DIR"
     TMP_BIN=
-    mv -f "$TMP_SUM" "$BAK_SUM" || die "failed to move checksum into place"
+    replace_file "$TMP_SUM" "$BAK_SUM" "$LOCK_DIR"
     TMP_SUM=
-    rm -f "$INFO_BAK" || die "failed to clear previous build identity backup"
-    if [ -n "$TMP_INFO" ]; then
-        mv -f "$TMP_INFO" "$INFO_BAK" || die "failed to back up build identity"
-        TMP_INFO=
-    fi
+    replace_file "$TMP_INFO" "$INFO_BAK" "$LOCK_DIR"
+    TMP_INFO=
     say "backed up $DEST -> $BAK"
 fi
 
-if [ "$MODE" = upgrade ] && [ -f "$CFG" ]; then
-    TMP_CFG=$(mktemp "$ETC_DIR/picoscreen.cfg.bak.XXXXXX") ||
-        die "cannot create config backup temp file"
-    cp -p "$CFG" "$TMP_CFG" || die "failed to copy current config for backup"
-    sync || die "sync failed"
-    mv -f "$TMP_CFG" "$CFG_BAK" || die "failed to move config backup into place"
+if [ "$backup_current" -eq 1 ]; then
+    if [ -f "$cfg_backup_source" ]; then
+        TMP_CFG=$(mktemp "$CFG_DIR/picoscreen.cfg.bak.XXXXXX") ||
+            die "cannot create config backup temp file"
+        cp -p "$cfg_backup_source" "$TMP_CFG" || die "failed to copy current config for backup"
+        sync || die "sync failed"
+    fi
+    replace_file "$TMP_CFG" "$CFG_BAK" "$CFG_TXN_DIR"
+    [ -z "$TMP_CFG" ] || say "backed up $CFG -> $CFG_BAK"
     TMP_CFG=
-    say "backed up $CFG -> $CFG_BAK"
 fi
 
 TMP_BIN=$(mktemp "$BIN_DIR/picoscreen.new.XXXXXX") ||
@@ -700,14 +814,19 @@ sync || die "sync failed"
 if [ -n "$GUARD" ]; then
     guard_update --guard-service || die "service or print state changed before activation"
 fi
-rm -f "$INFO" || die "failed to clear previous build identity"
-mv -f "$TMP_BIN" "$DEST" || die "failed to move staged binary into place"
+replace_file "$TMP_BIN" "$DEST" "$LOCK_DIR"
 TMP_BIN=
-if ! mv -f "$TMP_INFO" "$INFO"; then
-    [ -z "$GUARD" ] || restore_backup
-    die "failed to install build identity"
-fi
+replace_file "$TMP_INFO" "$INFO" "$LOCK_DIR"
 TMP_INFO=
+if [ -n "$TMP_MIGRATE" ]; then
+    replace_file "$TMP_MIGRATE" "$CFG_HIDDEN" "$CFG_TXN_DIR"
+fi
+commit_replacements
+if [ -n "$TMP_MIGRATE" ]; then
+    TMP_MIGRATE=
+    rm -f "$CFG_DEFAULT"
+    say "migrated $CFG_DEFAULT -> $CFG_HIDDEN"
+fi
 say "installed $DEST"
 
 if [ -n "$GUARD" ]; then

@@ -39,4 +39,123 @@ cp "$tmp/1.1.0/BUILD-INFO" "$prefix/bin/BUILD-INFO.bak"
 sh "$tmp/1.1.0/install.sh" --prefix "$prefix" --rollback --yes >/dev/null
 test ! -e "$prefix/bin/BUILD-INFO"
 cmp "$tmp/1.0.0/picoscreen" "$prefix/bin/picoscreen"
+
+# Fail one promotion before the real mv sees it. Recovery moves use a
+# different source name, so they still exercise the filesystem normally.
+real_mv=$(command -v mv)
+mkdir "$tmp/bin"
+cat > "$tmp/bin/mv" <<'EOF'
+#!/bin/sh
+case ${2##*/} in
+    "$FAIL_MOVE"*) printf 'injected move failure: %s\n' "$2" >&2; exit 1 ;;
+esac
+exec "$REAL_MV" "$@"
+EOF
+chmod +x "$tmp/bin/mv"
+
+fail_move() {
+    failure=$1
+    shift
+    if PATH="$tmp/bin:$PATH" REAL_MV="$real_mv" FAIL_MOVE="$failure" \
+        sh "$@" > "$tmp/result" 2>&1; then
+        printf 'unexpected success during move failure: %s\n' "$failure" >&2
+        exit 1
+    fi
+    grep -q 'injected move failure' "$tmp/result"
+    test ! -e "$prefix/bin/.picoscreen-install.lock"
+}
+
+prefix=$tmp/fresh
+for failure in picoscreen.new. BUILD-INFO.new.; do
+    fail_move "$failure" "$tmp/1.0.0/install.sh" --prefix "$prefix" --yes
+    test ! -e "$prefix/bin/picoscreen"
+    test ! -e "$prefix/bin/BUILD-INFO"
+done
+mkdir "$tmp/identity-directory"
+ln -s "$tmp/identity-directory" "$prefix/bin/BUILD-INFO"
+if sh "$tmp/1.0.0/install.sh" --prefix "$prefix" --yes > "$tmp/result" 2>&1; then
+    printf 'unexpected success replacing a directory symlink\n' >&2
+    exit 1
+fi
+grep -q 'cannot replace directory' "$tmp/result"
+test -L "$prefix/bin/BUILD-INFO"
+test ! -e "$prefix/bin/picoscreen"
+rm "$prefix/bin/BUILD-INFO"
+rmdir "$tmp/identity-directory"
+sh "$tmp/1.0.0/install.sh" --prefix "$prefix" --yes >/dev/null
+cmp "$tmp/1.0.0/BUILD-INFO" "$prefix/bin/BUILD-INFO"
+
+make_bundle 1.2.0
+cfg=$prefix/etc/picoscreen/picoscreen.cfg
+printf 'saved configuration\n' > "$cfg"
+sh "$tmp/1.1.0/install.sh" --prefix "$prefix" --upgrade --yes >/dev/null
+printf 'active configuration\n' > "$cfg"
+cp "$prefix/bin/picoscreen.bak.sha256" "$tmp/saved.sha256"
+
+check_active_and_backup() {
+    cmp "$tmp/1.1.0/picoscreen" "$prefix/bin/picoscreen"
+    cmp "$tmp/1.1.0/BUILD-INFO" "$prefix/bin/BUILD-INFO"
+    grep -qx 'active configuration' "$cfg"
+    cmp "$tmp/1.0.0/picoscreen" "$prefix/bin/picoscreen.bak"
+    cmp "$tmp/1.0.0/BUILD-INFO" "$prefix/bin/BUILD-INFO.bak"
+    cmp "$tmp/saved.sha256" "$prefix/bin/picoscreen.bak.sha256"
+    grep -qx 'saved configuration' "$cfg.bak"
+}
+
+for failure in picoscreen.bak.sha256. picoscreen.new. BUILD-INFO.new.; do
+    fail_move "$failure" "$tmp/1.2.0/install.sh" --prefix "$prefix" --upgrade --yes
+    check_active_and_backup
+done
+
+guard=$prefix/bin/picoscreen-self-update.sh
+cat > "$guard" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$1" >> "$2/guard-calls"
+test "$1" = --guard-service
+EOF
+binary_sha=$(sha256sum "$prefix/bin/picoscreen" | cut -d ' ' -f 1)
+info_sha=$(sha256sum "$prefix/bin/BUILD-INFO" | cut -d ' ' -f 1)
+for failure in picoscreen.new. BUILD-INFO.new.; do
+    : > "$prefix/guard-calls"
+    fail_move "$failure" "$tmp/1.2.0/install.sh" --prefix "$prefix" --upgrade --yes \
+        --expect-installed "$binary_sha" "$info_sha" \
+        --guarded-update "$guard" - 7125 0 stable armv7 full 1.2.0 unused unused
+    printf '%s\n' --guard-service --guard-service > "$tmp/expected-guard-calls"
+    cmp "$tmp/expected-guard-calls" "$prefix/guard-calls"
+    check_active_and_backup
+done
+
+for failure in picoscreen.restore. BUILD-INFO.restore. picoscreen.cfg.restore.; do
+    fail_move "$failure" "$tmp/1.1.0/install.sh" --prefix "$prefix" --rollback --yes
+    check_active_and_backup
+done
+sh "$tmp/1.1.0/install.sh" --prefix "$prefix" --rollback --yes >/dev/null
+cmp "$tmp/1.0.0/picoscreen" "$prefix/bin/picoscreen"
+cmp "$tmp/1.0.0/BUILD-INFO" "$prefix/bin/BUILD-INFO"
+grep -qx 'saved configuration' "$cfg"
+test ! -e "$prefix/bin/picoscreen.bak"
+test ! -e "$prefix/bin/BUILD-INFO.bak"
+test ! -e "$prefix/bin/picoscreen.bak.sha256"
+test ! -e "$cfg.bak"
+
+prefix=$tmp/hidden
+sh "$tmp/1.0.0/install.sh" --prefix "$prefix" --yes >/dev/null
+visible_cfg=$prefix/etc/picoscreen/picoscreen.cfg
+cfg=$prefix/var/.picoscreen.cfg
+printf 'saved OEM configuration\n' > "$visible_cfg"
+fail_move BUILD-INFO.new. "$tmp/1.1.0/install.sh" --prefix "$prefix" --upgrade --oem-hide-cfg --yes
+grep -qx 'saved OEM configuration' "$visible_cfg"
+test ! -e "$cfg"
+sh "$tmp/1.1.0/install.sh" --prefix "$prefix" --upgrade --oem-hide-cfg --yes >/dev/null
+test ! -e "$visible_cfg"
+grep -qx 'saved OEM configuration' "$cfg"
+printf 'active OEM configuration\n' > "$cfg"
+fail_move picoscreen.cfg.restore. "$tmp/1.1.0/install.sh" --prefix "$prefix" --rollback --oem-hide-cfg --yes
+cmp "$tmp/1.1.0/BUILD-INFO" "$prefix/bin/BUILD-INFO"
+grep -qx 'active OEM configuration' "$cfg"
+grep -qx 'saved OEM configuration' "$cfg.bak"
+sh "$tmp/1.1.0/install.sh" --prefix "$prefix" --rollback --oem-hide-cfg --yes >/dev/null
+cmp "$tmp/1.0.0/BUILD-INFO" "$prefix/bin/BUILD-INFO"
+grep -qx 'saved OEM configuration' "$cfg"
+test ! -e "$cfg.bak"
 printf 'install identity checks passed\n'

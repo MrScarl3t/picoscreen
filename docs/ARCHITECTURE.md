@@ -358,11 +358,14 @@ only for native targets.
   `--mtime`, `gzip -n`); `SHA256SUMS` covers every archive.
 - `packaging/install.sh` is strict POSIX sh (dash/BusyBox ash). It verifies the
   bundled binary, config, and layout SHA-256 from `BUILD-INFO`, refuses to write
-  without `--yes`, installs atomically via same-directory `mktemp` staging,
-  `sync`, and rename, preserves existing config, and backs up the previous
-  binary/config on `--upgrade` (the binary backup gets a `.sha256` sidecar that
-  `--rollback` verifies before restoring). It never executes the binary or
-  config.
+  without `--yes`, and publishes staged files with same-filesystem renames.
+  The install lock covers executable and `BUILD-INFO` activation and backup
+  publication. If a move fails, the installer restores files already replaced
+  from local snapshots. Manual rollback stages copies of the saved binary,
+  identity, and config so a failed move leaves those backups available for
+  retry. The binary backup's `.sha256` sidecar is verified before rollback.
+  Existing config is preserved on upgrade. The installer never executes the
+  binary or config.
 - `tests/test_release_pkg.sh` (CTest `release_pkg`) builds the three ISA
   bundles for one tier offline, checks static/stripped/machine headers, proves
   SHA256SUMS tamper detection and archive reproducibility, and exercises
