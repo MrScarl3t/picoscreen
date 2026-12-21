@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "m3e/m3e_button.h"
 #include "m3e/m3e_card.h"
 #include "m3e/m3e_tokens.h"
 
@@ -55,6 +56,17 @@ void ps_ui_min_height(lv_obj_t *obj, int32_t height);
 ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
 
 /* Lets the body expand inside cards with a fixed or growing height. */
+ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
+lv_obj_t *ps_ui_tab_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                        uint32_t active, lv_event_cb_t clicked);
+lv_obj_t *ps_ui_toolbar_row(lv_obj_t *parent);
+lv_obj_t *ps_ui_section_header(lv_obj_t *parent, const char *title, const char *action,
+                               lv_event_cb_t clicked, void *user_data);
+lv_obj_t *ps_ui_kv_row(lv_obj_t *parent, const char *key, const char *value);
+lv_obj_t *ps_ui_action_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
+                              bool disabled, lv_event_cb_t clicked, void *user_data);
+lv_obj_t *ps_ui_stat_bar_row(lv_obj_t *parent, const char *label, const char *value,
+                             int32_t percent);
 void ps_ui_card_fill(ps_card_parts *parts);
 
 /* Labels bound to int/string subjects (LVGL observers auto-detach with the label). */

@@ -1,0 +1,81 @@
+/*
+ * Purpose: common card rows and actions for screen layouts.
+ * Ownership: caller owns the parent tree and callback context.
+ * Thread/reentrancy: single LVGL thread only.
+ * Allocation/lifetime: all returned objects are owned by LVGL.
+ * Related: ps_ui_util.h, m3e_button, m3e_progress.
+ */
+#include "ui/ps_ui_util.h"
+
+#include "m3e/m3e_inputs.h"
+#include "m3e/m3e_progress.h"
+
+ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, m3e_card_variant_t variant) {
+    ps_card_parts card = ps_ui_card(parent, title, variant);
+    lv_obj_set_width(card.card, LV_PCT(100));
+    return card;
+}
+
+lv_obj_t *ps_ui_tab_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                        uint32_t active, lv_event_cb_t clicked) {
+    lv_obj_t *bar = m3e_connected_group_create(parent);
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_obj_t *button =
+            m3e_connected_group_add(bar, labels[i], i == active, clicked, (void *)(uintptr_t)i);
+        lv_obj_t *label = lv_obj_get_child(button, 0);
+        lv_obj_set_width(button, 0);
+        lv_obj_set_flex_grow(button, 1);
+        lv_obj_set_width(label, LV_PCT(100));
+        lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+    }
+    return bar;
+}
+
+lv_obj_t *ps_ui_toolbar_row(lv_obj_t *parent) {
+    lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    return row;
+}
+
+lv_obj_t *ps_ui_action_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
+                              bool disabled, lv_event_cb_t clicked, void *user_data) {
+    lv_obj_t *button = m3e_button_create(parent, label, variant);
+    lv_obj_set_state(button, LV_STATE_DISABLED, disabled);
+    if (clicked)
+        lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, user_data);
+    return button;
+}
+
+lv_obj_t *ps_ui_section_header(lv_obj_t *parent, const char *title, const char *action,
+                               lv_event_cb_t clicked, void *user_data) {
+    lv_obj_t *row = ps_ui_toolbar_row(parent);
+    lv_obj_t *heading = ps_ui_label(row, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_flex_grow(heading, 1);
+    lv_label_set_long_mode(heading, LV_LABEL_LONG_DOT);
+    if (action)
+        ps_ui_action_button(row, action, M3E_BUTTON_OUTLINED, false, clicked, user_data);
+    return row;
+}
+
+lv_obj_t *ps_ui_kv_row(lv_obj_t *parent, const char *key, const char *value) {
+    lv_obj_t *row = ps_ui_toolbar_row(parent);
+    ps_ui_caption(row, key, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *text = ps_ui_caption(row, value, M3E_ROLE_ON_SURFACE);
+    lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
+    lv_obj_set_flex_grow(text, 1);
+    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_RIGHT, 0);
+    return row;
+}
+
+lv_obj_t *ps_ui_stat_bar_row(lv_obj_t *parent, const char *label, const char *value,
+                             int32_t percent) {
+    lv_obj_t *row = ps_ui_col(parent);
+    lv_obj_set_width(row, LV_PCT(100));
+    ps_ui_kv_row(row, label, value);
+    lv_obj_t *bar = m3e_bar_create(row);
+    lv_obj_set_width(bar, LV_PCT(100));
+    m3e_bar_set_value(bar, percent);
+    return row;
+}

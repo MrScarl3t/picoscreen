@@ -1,11 +1,13 @@
 /*
- * Purpose: deterministic spatial/effects spring path solvers and hold-to-wobble animation.
+ * Purpose: deterministic spatial/effects spring path solvers and corner transition descriptors.
  * Ownership: module-owned motion mode; per-widget animations are owned by LVGL.
  * Thread/reentrancy: single UI/event-loop thread; no locks.
  * Allocation/lifetime: no allocation; animations are created and deleted by LVGL.
  * Related: m3e_button, m3e_modal.
  */
 #include "m3e/m3e_motion.h"
+
+#include "m3e_button_motion.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -49,8 +51,26 @@ static int32_t path_effects(const lv_anim_t *a) {
     return interpolate(a, (1.0 - exp(-wn * t) * (1.0 + wn * t)) / endpoint);
 }
 
+static const lv_style_prop_t radius_props[] = {LV_STYLE_RADIUS, LV_STYLE_PROP_INV};
+static lv_style_transition_dsc_t radius_pressed = {
+    .props = radius_props, .path_xcb = path_effects, .time = 120};
+static lv_style_transition_dsc_t radius_released = {
+    .props = radius_props, .path_xcb = path_spatial, .time = 198};
+
+static void update_radius_transitions(void) {
+    radius_pressed.path_xcb = m3e_motion_path(M3E_SPRING_EFFECTS);
+    radius_pressed.time = m3e_motion_duration(M3E_SPRING_EFFECTS, 120);
+    radius_released.path_xcb = m3e_motion_path(M3E_SPRING_SPATIAL);
+    radius_released.time = m3e_motion_duration(M3E_SPRING_SPATIAL, 180);
+}
+
+const lv_style_transition_dsc_t *m3e__button_radius_transition(bool pressing) {
+    return pressing ? &radius_pressed : &radius_released;
+}
+
 void m3e_motion_set_mode(m3e_motion_mode_t mode) {
     s_mode = mode;
+    update_radius_transitions();
 }
 
 m3e_motion_mode_t m3e_motion_mode(void) {
@@ -65,6 +85,7 @@ void m3e_motion_set_speed(uint32_t percent) {
         percent = 200u;
     }
     s_speed_percent = percent;
+    update_radius_transitions();
 }
 
 int32_t m3e_motion_get_speed(void) {
@@ -91,33 +112,4 @@ uint32_t m3e_motion_duration(m3e_spring_kind_t spring, uint32_t base_ms) {
     if (scaled == 0 && base_ms > 0)
         scaled = 1;
     return scaled > UINT32_MAX ? UINT32_MAX : (uint32_t)scaled;
-}
-
-static void wobble_exec(void *var, int32_t value) {
-    lv_obj_set_style_transform_rotation((lv_obj_t *)var, value, 0);
-}
-
-void m3e_motion_wobble_start(lv_obj_t *obj) {
-    if (!obj || s_mode == M3E_MOTION_OFF)
-        return;
-    lv_anim_delete(obj, wobble_exec);
-    lv_obj_set_style_transform_pivot_x(obj, lv_pct(50), 0);
-    lv_obj_set_style_transform_pivot_y(obj, lv_pct(50), 0);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, obj);
-    lv_anim_set_exec_cb(&a, wobble_exec);
-    lv_anim_set_values(&a, -35, 35);
-    lv_anim_set_duration(&a, 90);
-    lv_anim_set_reverse_duration(&a, 90);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_set_path_cb(&a, path_linear);
-    lv_anim_start(&a);
-}
-
-void m3e_motion_wobble_stop(lv_obj_t *obj) {
-    if (!obj)
-        return;
-    lv_anim_delete(obj, wobble_exec);
-    lv_obj_set_style_transform_rotation(obj, 0, 0);
 }

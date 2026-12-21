@@ -3,7 +3,7 @@
  * Ownership: module holds only the current mode; animations are owned by their widgets.
  * Thread/reentrancy: not thread-safe; single UI/event-loop thread only.
  * Allocation/lifetime: no heap; callbacks are static and deterministic.
- * Related: m3e_button (hold-to-wobble), m3e_modal, m3e_tokens.
+ * Related: m3e_button, m3e_progress, m3e_modal.
  */
 #ifndef M3E_MOTION_H
 #define M3E_MOTION_H
@@ -31,10 +31,6 @@ lv_anim_path_cb_t m3e_motion_path(m3e_spring_kind_t spring);
 
 /* Mode-scaled duration; returns 0 when motion is off. */
 uint32_t m3e_motion_duration(m3e_spring_kind_t spring, uint32_t base_ms);
-
-/* Press-and-hold wobble; safe to call repeatedly. */
-void m3e_motion_wobble_start(lv_obj_t *obj);
-void m3e_motion_wobble_stop(lv_obj_t *obj);
 
 #ifdef __cplusplus
 }

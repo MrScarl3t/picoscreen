@@ -358,6 +358,7 @@ add_library(ps_ui STATIC
   src/ui/ps_subjects_update.c
   src/ui/ps_subjects_detail.c
   src/ui/ps_ui_util.c
+  src/ui/ps_ui_tpl.c
   src/ui/ps_ui_util_model.c
   src/ui/ps_ui_timers.c
   src/ui/ps_ui_segments.c
@@ -680,6 +681,7 @@ if(PS_BUILD_TESTS)
 
   add_executable(test_m3e
     tests/test_m3e.c
+    tests/test_m3e_expressive.c
     tests/test_m3e_interactions.c
     tests/ps_test_util.c)
   target_include_directories(test_m3e PRIVATE tests)

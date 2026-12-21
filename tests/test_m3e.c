@@ -243,6 +243,8 @@ static void check_graph_dial(void) {
     lv_display_delete(display);
 }
 
+void test_m3e_expressive(void);
+
 int main(void) {
     lv_init();
     check_mode(M3E_MODE_DARK);
@@ -287,6 +289,7 @@ int main(void) {
     check_overlay();
     check_graph_dial();
     test_m3e_interactions();
+    test_m3e_expressive();
 
     return ps_test_report("m3e");
 }

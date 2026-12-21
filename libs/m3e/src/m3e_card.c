@@ -42,9 +42,9 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE);
     } else if (variant == M3E_CARD_ELEVATED) {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE_CONTAINER_HIGH);
-        lv_obj_set_style_shadow_width(card, 12, 0);
+        lv_obj_set_style_shadow_width(card, m3e_scale_px(16), 0);
         lv_obj_set_style_shadow_opa(card, LV_OPA_20, 0);
-        lv_obj_set_style_shadow_offset_y(card, 2, 0);
+        lv_obj_set_style_shadow_offset_y(card, m3e_scale_px(4), 0);
         lv_obj_set_style_shadow_color(card, m3e_color(M3E_ROLE_SHADOW), 0);
     } else {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE_CONTAINER);
@@ -59,9 +59,11 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
     } else {
         lv_obj_set_style_border_width(card, 0, 0);
     }
-    lv_obj_set_style_radius(card, m3e_shape_card_radius(), 0);
+    lv_obj_set_style_radius(card, m3e_scale_px(m3e_tokens_compact() ? 18 : 22), 0);
+    lv_obj_set_style_clip_corner(card, false, 0);
     slot_create(card, LV_SIZE_CONTENT, false);
-    slot_create(card, LV_SIZE_CONTENT, true);
+    lv_obj_t *body = slot_create(card, LV_SIZE_CONTENT, true);
+    m3e_allow_child_shadows(body, m3e_scale_px(18));
     slot_create(card, LV_SIZE_CONTENT, false);
     return card;
 }

@@ -32,6 +32,8 @@ typedef enum {
 
 /* Returns the series colour as 0xRRGGBB; unknown ids fall back to the outline grey. */
 uint32_t m3e_series_rgb(m3e_series_t series);
+lv_obj_t *m3e_series_legend_create(lv_obj_t *parent, m3e_series_t series, const char *label);
+lv_obj_t *m3e_series_legend_label(lv_obj_t *pill);
 
 lv_obj_t *m3e_temp_graph_create(lv_obj_t *parent, int32_t min, int32_t max);
 void m3e_temp_graph_push(lv_obj_t *graph, int32_t value);
@@ -73,8 +75,11 @@ void m3e_mesh_clear(lv_obj_t *mesh);
 
 lv_obj_t *m3e_spool_ring_create(lv_obj_t *parent, int32_t size);
 void m3e_spool_ring_set_value(lv_obj_t *spool, int32_t percent);
-/* Sets the full progress arc colour from 0xRRGGBB; 0 uses the theme primary role. */
+/* Sets the filament colour from 0xRRGGBB; 0 uses the theme primary role. */
 void m3e_spool_ring_set_color(lv_obj_t *spool, uint32_t rgb);
+
+void m3e_spool_ring_set_active(lv_obj_t *spool, bool active);
+void m3e_spool_ring_set_paused(lv_obj_t *spool, bool paused);
 
 #ifdef __cplusplus
 }

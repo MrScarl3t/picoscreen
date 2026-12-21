@@ -38,6 +38,18 @@ lv_obj_t *m3e_split_button_create(lv_obj_t *parent, const char *label, const cha
 lv_obj_t *m3e_hold_button_create(lv_obj_t *parent, const char *label, lv_event_cb_t on_complete);
 void m3e_hold_button_set_cb(lv_obj_t *button, lv_event_cb_t on_complete);
 
+typedef struct {
+    const char *icon;
+    lv_event_cb_t clicked;
+    void *user_data;
+    bool emphasized;
+    bool disabled;
+} m3e_toolbar_action_t;
+
+/* The action descriptors are consumed at construction. Callback user data is borrowed. */
+lv_obj_t *m3e_floating_toolbar_create(lv_obj_t *parent, const m3e_toolbar_action_t *actions,
+                                      uint32_t count, const m3e_toolbar_action_t *fab);
+
 #ifdef __cplusplus
 }
 #endif

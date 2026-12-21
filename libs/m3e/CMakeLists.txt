@@ -34,17 +34,23 @@ add_library(m3e STATIC
   src/m3e_overlay.c
   src/m3e_motion.c
   src/m3e_button.c
+  src/m3e_button_hold.c
+  src/m3e_button_bars.c
+  src/m3e_floating_toolbar.c
   src/m3e_card.c
   src/m3e_nav.c
   src/m3e_icon.c
   src/m3e_icon_badge.c
   src/m3e_progress.c
+  src/m3e_wavy_progress.c
   src/m3e_modal.c
   src/m3e_snackbar.c
   src/m3e_modal_temp.c
   src/m3e_modal_temp_hold.c
   src/m3e_inputs.c
+  src/m3e_slider.c
   src/m3e_viz_graph.c
+  src/m3e_series_legend.c
   src/m3e_viz_graph_range.c
   src/m3e_viz_dial.c
   src/m3e_viz_mesh.c

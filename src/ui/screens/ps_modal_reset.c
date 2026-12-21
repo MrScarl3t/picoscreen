@@ -1,5 +1,5 @@
 /*
- * Purpose: Hold-to-wobble reset confirmation for settings buttons and segments.
+ * Purpose: Hold-to-confirm reset confirmation for settings buttons and segments.
  * Ownership: Static bounded bindings by button; one active confirm dialog on layer.
  * Thread/reentrancy: Single UI thread only; callbacks are LVGL event driven.
  * Allocation/lifetime: No heap; delete callbacks clear bindings; dialog self-deletes.
