@@ -13,33 +13,40 @@
 static m3e_motion_mode_t s_mode = M3E_MOTION_EXPRESSIVE;
 static uint32_t s_speed_percent = 100u;
 
+static double progress(const lv_anim_t *a) {
+    if (a->duration <= 0)
+        return 1.0;
+    return (double)LV_CLAMP(0, a->act_time, a->duration) / a->duration;
+}
+
+static int32_t interpolate(const lv_anim_t *a, double fraction) {
+    return (int32_t)llround(a->start_value + ((double)a->end_value - a->start_value) * fraction);
+}
+
 static int32_t path_linear(const lv_anim_t *a) {
-    if (a->duration <= 0)
-        return 1024;
-    int32_t t = LV_CLAMP(a->act_time, 0, a->duration);
-    return (int32_t)(((int64_t)t * 1024) / a->duration);
+    return interpolate(a, progress(a));
 }
 
-/* Underdamped spatial spring: omega_n=14.0, zeta=0.72. */
+/* Advance to the first crossing of the target, over the full animation duration. */
 static int32_t path_spatial(const lv_anim_t *a) {
-    if (a->duration <= 0)
-        return 1024;
-    double t = (double)LV_CLAMP(a->act_time, 0, a->duration) / (double)a->duration;
     const double wn = 14.0, zeta = 0.72;
-    double sigma = zeta * wn;
-    double wd = wn * sqrt(1.0 - zeta * zeta);
+    const double sigma = zeta * wn;
+    const double wd = wn * sqrt(1.0 - zeta * zeta);
+    const double crossing = (3.141592653589793 - atan(wd / sigma)) / wd;
+    const double fraction = progress(a);
+    if (fraction >= 1.0)
+        return a->end_value;
+    const double t = fraction * crossing;
     double y = 1.0 - exp(-sigma * t) * (cos(wd * t) + (sigma / wd) * sin(wd * t));
-    return (int32_t)lround(y * 1024.0);
+    return interpolate(a, y);
 }
 
-/* Critically damped effects spring: omega_n=12.0. */
+/* Critically damped effects spring: normalize to reach the exact target at t=1. */
 static int32_t path_effects(const lv_anim_t *a) {
-    if (a->duration <= 0)
-        return 1024;
-    double t = (double)LV_CLAMP(a->act_time, 0, a->duration) / (double)a->duration;
+    const double t = progress(a);
     const double wn = 12.0;
-    double y = 1.0 - exp(-wn * t) * (1.0 + wn * t);
-    return (int32_t)lround(y * 1024.0);
+    const double endpoint = 1.0 - exp(-wn) * (1.0 + wn);
+    return interpolate(a, (1.0 - exp(-wn * t) * (1.0 + wn * t)) / endpoint);
 }
 
 void m3e_motion_set_mode(m3e_motion_mode_t mode) {

@@ -28,6 +28,7 @@ static void check_mode(m3e_mode_t mode) {
     PS_CHECK(m3e_role_contrast(M3E_ROLE_ON_SURFACE_VARIANT, M3E_ROLE_SURFACE) >= 4.5);
     PS_CHECK(m3e_role_contrast(M3E_ROLE_OUTLINE, M3E_ROLE_SURFACE) >= 3.0);
     PS_CHECK(m3e_role_contrast(M3E_ROLE_ON_PRIMARY, M3E_ROLE_PRIMARY) >= 4.5);
+    PS_CHECK(m3e_role_contrast(M3E_ROLE_ON_WARNING, M3E_ROLE_WARNING) >= 4.5);
     PS_CHECK(m3e_color_hex(M3E_ROLE_PRIMARY) != m3e_color_hex(M3E_ROLE_SURFACE));
     PS_CHECK(m3e_color_hex((m3e_role_t)M3E_ROLE_COUNT) == 0);
     PS_CHECK(m3e_color_hex((m3e_role_t)-1) == 0);

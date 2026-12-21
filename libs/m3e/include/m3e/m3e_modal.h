@@ -35,6 +35,9 @@ lv_obj_t *m3e_confirm_dialog_owned(lv_obj_t *parent, const char *title, const ch
                                    m3e_confirm_cb_t on_confirm, void *user_data,
                                    m3e_confirm_cb_t release);
 
+/* A NULL action label leaves the action button out. The callback runs after dismissal. */
+lv_obj_t *m3e_snackbar_create(lv_obj_t *parent, const char *text, uint32_t duration_ms,
+                              const char *action_label, m3e_confirm_cb_t action, void *user_data);
 lv_obj_t *m3e_toast_create(lv_obj_t *parent, const char *text, uint32_t duration_ms);
 
 lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float initial,

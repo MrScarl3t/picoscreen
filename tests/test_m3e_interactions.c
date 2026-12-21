@@ -12,6 +12,7 @@
 #include "lvgl.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
+#include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
 #include "m3e/m3e_viz.h"
 #include "ps_test_util.h"
@@ -36,6 +37,32 @@ static void toast_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *p
     lv_display_flush_ready(disp);
 }
 
+static void check_motion_paths(void) {
+    for (int mode = M3E_MOTION_OFF; mode <= M3E_MOTION_EXPRESSIVE; ++mode) {
+        m3e_motion_set_mode((m3e_motion_mode_t)mode);
+        for (int kind = M3E_SPRING_SPATIAL; kind <= M3E_SPRING_EFFECTS; ++kind) {
+            lv_anim_t a;
+            lv_anim_init(&a);
+            lv_anim_set_values(&a, 83, -36);
+            lv_anim_set_duration(&a, 240);
+            lv_anim_path_cb_t path = m3e_motion_path((m3e_spring_kind_t)kind);
+            int32_t previous = a.start_value;
+            for (a.act_time = -3; a.act_time <= a.duration + 3; ++a.act_time) {
+                int32_t value = path(&a);
+                PS_CHECK(value <= previous && value >= a.end_value);
+                if (a.act_time <= 0)
+                    PS_CHECK(value == a.start_value);
+                if (a.act_time >= a.duration)
+                    PS_CHECK(value == a.end_value);
+                previous = value;
+            }
+            a.duration = 0;
+            a.act_time = 0;
+            PS_CHECK(path(&a) == a.end_value);
+        }
+    }
+}
+
 static void check_toast(void) {
     static uint8_t draw[320 * 10 * 2];
     lv_display_t *display = lv_display_create(320, 240);
@@ -52,25 +79,30 @@ static void check_toast(void) {
     PS_CHECK(toast != NULL);
     PS_CHECK(lv_obj_get_parent(toast) == layer);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);
-    PS_CHECK(lv_obj_get_style_pad_left(toast, LV_PART_MAIN) == 14);
-    PS_CHECK(lv_obj_get_style_pad_right(toast, LV_PART_MAIN) == 14);
-    PS_CHECK(lv_obj_get_style_pad_top(toast, LV_PART_MAIN) == 6);
-    PS_CHECK(lv_obj_get_style_pad_bottom(toast, LV_PART_MAIN) == 6);
-    lv_obj_t *label = lv_obj_get_child(toast, 1);
-    PS_CHECK(label != NULL);
-    PS_CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == &lv_font_montserrat_12);
+    PS_CHECK(lv_obj_get_style_radius(toast, 0) == m3e_scale_px(10));
+    PS_CHECK(lv_obj_get_style_border_width(toast, 0) == 0);
+    PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_COVER);
+    PS_CHECK(lv_obj_get_style_bg_opa(toast, 0) == LV_OPA_COVER);
+    int32_t initial_y = lv_obj_get_style_translate_y(toast, 0);
+    PS_CHECK(initial_y > 0);
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
-    advance_ms(140);
+    advance_ms(55);
+    int32_t mid_y = lv_obj_get_style_translate_y(toast, 0);
+    PS_CHECK(mid_y > 0 && mid_y < initial_y);
+    advance_ms(185);
     PS_CHECK(!deleted);
-    PS_CHECK(lv_obj_get_child_count(layer) == 1);
-    lv_obj_update_layout(layer);
-    int32_t bottom = lv_obj_get_y(toast) + lv_obj_get_height(toast);
-    PS_CHECK(lv_display_get_vertical_resolution(display) - bottom == 12);
-    advance_ms(60);
+    PS_CHECK(lv_obj_get_style_translate_y(toast, 0) == 0);
+    advance_ms(30);
     PS_CHECK(!deleted);
-    advance_ms(300);
+    lv_anim_delete_all();
+    advance_ms(200);
     PS_CHECK(deleted);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    toast = m3e_toast_create(layer, "Dismiss", 10);
+    lv_obj_send_event(lv_obj_get_child(toast, 1), LV_EVENT_CLICKED, NULL);
+    advance_ms(500);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
     lv_display_delete(display);
 }
@@ -254,6 +286,7 @@ static void check_mesh_projection(void) {
 }
 
 void test_m3e_interactions(void) {
+    check_motion_paths();
     check_toast();
     check_hold();
     check_temp_stepper();

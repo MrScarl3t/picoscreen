@@ -40,6 +40,7 @@ add_library(m3e STATIC
   src/m3e_icon_badge.c
   src/m3e_progress.c
   src/m3e_modal.c
+  src/m3e_snackbar.c
   src/m3e_modal_temp.c
   src/m3e_modal_temp_hold.c
   src/m3e_inputs.c

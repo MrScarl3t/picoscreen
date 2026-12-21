@@ -1,5 +1,7 @@
 #include "ps_ui_test_harness.h"
 
+#include "m3e/m3e_motion.h"
+
 static ps_err_t sink_result(const ps_command_intent *intent, void *user_data) {
     (void)intent;
     return *(const ps_err_t *)user_data;
@@ -12,8 +14,8 @@ static void toast_delete_cb(lv_event_t *e) {
 }
 
 static const char *toast_text(lv_obj_t *toast) {
-    lv_obj_t *label = toast ? lv_obj_get_child(toast, 1) : NULL;
-    return label ? lv_label_get_text(label) : "";
+    lv_obj_t *label = toast ? lv_obj_get_child(toast, 0) : NULL;
+    return label && lv_obj_check_type(label, &lv_label_class) ? lv_label_get_text(label) : "";
 }
 void check_command_feedback_toast(void) {
     ps_ui_model model;
@@ -77,6 +79,8 @@ void check_temp_apply_toast(void) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
     model.active_screen = 0;
+    model.animations = true;
+    model.motion_level = 2;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(0);
@@ -110,10 +114,13 @@ void check_temp_apply_toast(void) {
 
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_delete_cb, LV_EVENT_DELETE, &deleted);
-    PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_TRANSP);
+    int32_t initial_y = lv_obj_get_style_translate_y(toast, 0);
+    bool slides = m3e_motion_mode() != M3E_MOTION_OFF;
+    PS_CHECK(slides ? initial_y > 0 : initial_y == 0);
     test_ui_advance_ms(70);
-    PS_CHECK(lv_obj_get_style_opa(toast, 0) > LV_OPA_TRANSP);
-    PS_CHECK(lv_obj_get_style_opa(toast, 0) < LV_OPA_COVER);
+    if (slides)
+        PS_CHECK(lv_obj_get_style_translate_y(toast, 0) < initial_y);
+    PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_COVER);
     test_ui_advance_ms(70);
     PS_CHECK(!deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);

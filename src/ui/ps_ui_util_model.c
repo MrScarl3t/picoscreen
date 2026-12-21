@@ -23,7 +23,7 @@ bool ps_ui_history_available(const ps_ui_model *model) {
 }
 
 static const ps_seed_preset s_seed_presets[] = {
-    {"Blue", 59, 130, 246},  {"Red", 239, 68, 68},     {"Emerald", 16, 185, 129},
+    {"Blue", 59, 130, 246},  {"Coral", 239, 68, 68},   {"Emerald", 16, 185, 129},
     {"Amber", 245, 158, 11}, {"Violet", 139, 92, 246}, {"Cyan", 6, 182, 212},
 };
 

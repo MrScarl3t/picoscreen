@@ -62,30 +62,27 @@ static void build_palette(void) {
     m3e__palette_build(s_seed, s_mode == M3E_MODE_DARK, s_colors);
 }
 
-#if LV_FONT_UNSCII_16
-static lv_font_t s_mono_font;
-static bool s_mono_font_ready;
-
-/* UNSCII 16 is ASCII-only; fall back to Montserrat for icons and symbols. */
-static const lv_font_t *mono_font(void) {
-    if (!s_mono_font_ready) {
-        s_mono_font = lv_font_unscii_16;
-#if LV_FONT_MONTSERRAT_14
-        s_mono_font.fallback = &lv_font_montserrat_14;
-#endif
-        s_mono_font_ready = true;
-    }
-    return &s_mono_font;
-}
-#endif
-
 static const lv_font_t *family_font(const lv_font_t *font) {
-    if (!font || m3e__font_base_px(font) <= 0)
-        return font;
-#if LV_FONT_UNSCII_16
     int32_t px = m3e__font_base_px(font);
-    if (s_font_family == M3E_FONT_MONO && px >= 12 && px <= 16)
-        return mono_font();
+    if (s_font_family != M3E_FONT_MONO)
+        return font;
+
+#if LV_FONT_UNSCII_8 && LV_FONT_MONTSERRAT_10
+    /* Small labels must fit the same layout as Sans. */
+    static lv_font_t small;
+    if (px >= 10 && px < 16) {
+        small = lv_font_unscii_8;
+        small.fallback = &lv_font_montserrat_10;
+        return &small;
+    }
+#endif
+#if LV_FONT_UNSCII_16 && LV_FONT_MONTSERRAT_14
+    static lv_font_t regular;
+    if (px == 16 || px == 18) {
+        regular = lv_font_unscii_16;
+        regular.fallback = &lv_font_montserrat_14;
+        return &regular;
+    }
 #endif
     return font;
 }

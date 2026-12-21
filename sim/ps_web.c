@@ -124,7 +124,8 @@ EMSCRIPTEN_KEEPALIVE void ps_web_print_progress(int layer, int layers) {
 
 static void display_flush(lv_display_t *display, const lv_area_t *area, uint8_t *map) {
     (void)area;
-    web_draw((const uint16_t *)map, WEB_WIDTH, WEB_HEIGHT);
+    if (lv_display_flush_is_last(display))
+        web_draw((const uint16_t *)map, WEB_WIDTH, WEB_HEIGHT);
     lv_display_flush_ready(display);
 }
 
@@ -149,7 +150,8 @@ int main(void) {
     if (!display)
         return 1;
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_buffers(display, s_pixels, NULL, sizeof(s_pixels), LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_buffers(display, s_pixels, NULL, sizeof(s_pixels),
+                           LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(display, display_flush);
 
     s_input = lv_indev_create();

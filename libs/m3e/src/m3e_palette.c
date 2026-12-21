@@ -184,7 +184,7 @@ void m3e__palette_build(uint32_t seed_rgb, bool dark, uint32_t out[M3E_ROLE_COUN
     out[M3E_ROLE_ERROR_CONTAINER] = TONE_H(25.0, 45, dark ? 28 : 90);
     out[M3E_ROLE_ON_ERROR_CONTAINER] = TONE_H(20.0, 30, dark ? 92 : 20);
 
-    out[M3E_ROLE_WARNING] = TONE_H(70.0, 74, dark ? 78 : 34);
+    out[M3E_ROLE_WARNING] = dark ? TONE_H(70.0, 74, 78) : 0x92400Eu;
     out[M3E_ROLE_ON_WARNING] = m3e__best_on(out[M3E_ROLE_WARNING]);
     out[M3E_ROLE_SUCCESS] = TONE_H(145.0, 52, dark ? 62 : 34);
     out[M3E_ROLE_ON_SUCCESS] = m3e__best_on(out[M3E_ROLE_SUCCESS]);

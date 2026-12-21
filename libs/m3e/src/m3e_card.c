@@ -9,6 +9,12 @@
 
 #include "m3e/m3e_tokens.h"
 
+void m3e_allow_child_shadows(lv_obj_t *obj, int32_t ext_px) {
+    lv_obj_set_overflow_visible(obj, true);
+    lv_obj_set_ext_draw_size(obj, ext_px);
+    lv_obj_refresh_ext_draw_size(obj);
+}
+
 static lv_obj_t *slot_create(lv_obj_t *card, int32_t height, bool grow) {
     lv_obj_t *slot = lv_obj_create(card);
     lv_obj_set_scrollable(slot, false);

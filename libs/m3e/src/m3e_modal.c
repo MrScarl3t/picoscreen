@@ -1,8 +1,8 @@
 /*
- * Purpose: generic modal scrim/dialog, confirm dialog and fading toast.
+ * Purpose: generic modal scrim/dialog and confirm dialog.
  * Ownership: dialogs own their scrim; callback state freed on dialog delete.
  * Thread/reentrancy: single UI thread only.
- * Allocation/lifetime: confirm state allocated per dialog; toast self-deletes.
+ * Allocation/lifetime: confirm state allocated per dialog.
  * Related: m3e_button, m3e_tokens, m3e_modal_temp.c.
  */
 #include "m3e/m3e_modal.h"
@@ -15,18 +15,6 @@ typedef struct {
     m3e_confirm_cb_t release;
     void *user_data;
 } confirm_state_t;
-
-static void toast_opa_exec(void *var, int32_t value) {
-    lv_obj_set_style_opa((lv_obj_t *)var, (lv_opa_t)LV_CLAMP(value, 0, 255), 0);
-}
-
-static void toast_y_exec(void *var, int32_t value) {
-    lv_obj_set_style_translate_y((lv_obj_t *)var, value, 0);
-}
-
-static void toast_done(lv_anim_t *a) {
-    lv_obj_delete((lv_obj_t *)a->var);
-}
 
 static void modal_close_event(lv_event_t *e) {
     m3e_modal_close(lv_event_get_user_data(e));
@@ -235,65 +223,4 @@ lv_obj_t *m3e_confirm_dialog_owned(lv_obj_t *parent, const char *title, const ch
     lv_obj_add_event_cb(cancel, confirm_cancel, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(ok, confirm_accept, LV_EVENT_CLICKED, st);
     return dialog;
-}
-
-lv_obj_t *m3e_toast_create(lv_obj_t *parent, const char *text, uint32_t duration_ms) {
-    lv_obj_t *toast = lv_obj_create(parent);
-    lv_obj_set_scrollable(toast, false);
-    lv_obj_set_ignore_layout(toast, true);
-    lv_obj_set_size(toast, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    m3e_style_apply_bg(toast, M3E_ROLE_SURFACE_CONTAINER_HIGH);
-    m3e_style_apply_shape(toast, M3E_SHAPE_FULL);
-    lv_obj_set_style_border_width(toast, 1, 0);
-    lv_obj_set_style_border_color(toast, m3e_color(M3E_ROLE_PRIMARY), 0);
-    lv_obj_set_style_border_opa(toast, LV_OPA_COVER, 0);
-    /* Reference toast: px-3.5 (14 px), py-1.5 (6 px), bottom-3 (12 px). */
-    lv_obj_set_style_pad_hor(toast, 14, 0);
-    lv_obj_set_style_pad_ver(toast, 6, 0);
-    lv_obj_set_style_shadow_width(toast, 12, 0);
-    lv_obj_set_style_shadow_opa(toast, LV_OPA_20, 0);
-    lv_obj_set_style_shadow_color(toast, m3e_color(M3E_ROLE_SHADOW), 0);
-    lv_obj_set_flex_flow(toast, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(toast, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(toast, m3e_space(2), 0);
-    lv_obj_align(toast, LV_ALIGN_BOTTOM_MID, 0, -m3e_space(3));
-
-    lv_obj_t *dot = lv_obj_create(toast);
-    lv_obj_set_scrollable(dot, false);
-    lv_obj_set_size(dot, 8, 8);
-    lv_obj_set_style_bg_color(dot, m3e_color(M3E_ROLE_PRIMARY), 0);
-    lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_border_width(dot, 0, 0);
-    lv_obj_set_style_pad_all(dot, 0, 0);
-    m3e_label_create(toast, text ? text : "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-
-    lv_obj_set_style_opa(toast, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_translate_y(toast, m3e_space(1), 0);
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, toast);
-    lv_anim_set_exec_cb(&a, toast_opa_exec);
-    lv_anim_set_values(&a, LV_OPA_TRANSP, LV_OPA_COVER);
-    lv_anim_set_duration(&a, 140);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, toast);
-    lv_anim_set_exec_cb(&a, toast_y_exec);
-    lv_anim_set_values(&a, m3e_space(1), 0);
-    lv_anim_set_duration(&a, 140);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
-    lv_anim_start(&a);
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, toast);
-    lv_anim_set_exec_cb(&a, toast_opa_exec);
-    lv_anim_set_values(&a, LV_OPA_COVER, LV_OPA_TRANSP);
-    lv_anim_set_duration(&a, 240);
-    lv_anim_set_delay(&a, duration_ms + 140);
-    lv_anim_set_early_apply(&a, false);
-    lv_anim_set_completed_cb(&a, toast_done);
-    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
-    lv_anim_start(&a);
-    return toast;
 }

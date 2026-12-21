@@ -119,6 +119,15 @@ static void apply_model(bool shell_reflow, bool page_reflow);
 
 void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     ps_ui_parent = parent;
+    const ps_tier_budget *tier = ps_tier_current();
+    lv_display_t *display = parent ? lv_obj_get_display(parent) : lv_display_get_default();
+    lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
+    uint32_t period = tier && tier->motion != PS_MOTION_EXPRESSIVE ? 33U : 16U;
+    if (refresh)
+        lv_timer_set_period(refresh, period);
+    lv_timer_t *animation = lv_anim_get_timer();
+    if (animation)
+        lv_timer_set_period(animation, period);
     ps_ui_nav_clear_rendered();
     if (model)
         s_model = *model;

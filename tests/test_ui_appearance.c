@@ -94,8 +94,6 @@ void check_font_switch(void) {
     const lv_font_t *mono_font = m3e_font_resolve(&lv_font_montserrat_14);
     PS_CHECK(mono_font != &lv_font_montserrat_14);
     int mono = count_labels_with_font(lv_screen_active(), mono_font, &labels);
-    /* The only enabled mono face is 16 px. Preserve smaller captions and
-     * larger headings at their resolved size. */
     PS_CHECK(labels > 0 && mono > 0 && mono < labels);
 
     model.font = 1;

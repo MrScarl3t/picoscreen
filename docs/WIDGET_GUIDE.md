@@ -74,6 +74,10 @@ and pauses when the display enters dark sleep.
 - Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.
   Text uses `m3e_label_create` with `M3E_TEXT_MICRO`/`CAPTION`/`LABEL`/`BODY`/
   `TITLE`; do not hardcode fonts in screens.
+- Use `m3e_allow_child_shadows()` on containers that enclose elevated children
+  and need an expanded clip region. Keep padding symmetric.
+- Use `ps_ui_toast_show()` for timed command feedback. The Snackbar owns its
+  dismissal timer and slides on expressive and essential motion settings.
 - Prefer subject/observer updates over rebuilding objects. Bind values such as
   temperatures, progress, layer/ETA, fan and light percentages through
   `ps_subj_*`; never poll the model from a draw callback.

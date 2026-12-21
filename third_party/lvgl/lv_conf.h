@@ -152,7 +152,7 @@
 #define LV_COLOR_MIX_ROUND_OFS 0
 
 /** Default display refresh, input device read and animation step period. */
-#define LV_DEF_REFR_PERIOD 33
+#define LV_DEF_REFR_PERIOD 16
 
 /** Used to initialize default sizes such as widget sizes and style paddings. */
 #define LV_DPI_DEF 130
@@ -285,7 +285,7 @@
  */
 #define LV_DRAW_SW_COMPLEX 1
 
-/** Each additional stop costs (sizeof(lv_color_t) + 1) bytes. */
+/** M3E uses two-stop gradients. Each additional stop costs (sizeof(lv_color_t) + 1) bytes. */
 #define LV_GRADIENT_MAX_STOPS 2
 
 /** Adds linear gradients at an angle, plus radial and conical gradients. */
@@ -1078,7 +1078,7 @@
 #define LV_FONT_SOURCE_HAN_SANS_SC_16_CJK 0
 
 /** Pixel perfect monospaced fonts */
-#define LV_FONT_UNSCII_8 0
+#define LV_FONT_UNSCII_8 1
 
 /** UNSCII 16 */
 #define LV_FONT_UNSCII_16 1

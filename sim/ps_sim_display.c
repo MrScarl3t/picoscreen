@@ -42,7 +42,7 @@ bool ps_sim_display_create(int32_t w, int32_t h) {
     if (!ps_sim_display)
         return false;
     lv_display_set_buffers(ps_sim_display, ps_sim_fb, NULL, (uint32_t)((size_t)w * h * 2),
-                           LV_DISPLAY_RENDER_MODE_FULL);
+                           LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_color_format(ps_sim_display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_flush_cb(ps_sim_display, flush_cb);
     return true;
