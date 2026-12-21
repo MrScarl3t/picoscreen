@@ -22,6 +22,8 @@ typedef enum { M3E_SPRING_SPATIAL = 0, M3E_SPRING_EFFECTS } m3e_spring_kind_t;
 
 void m3e_motion_set_mode(m3e_motion_mode_t mode);
 m3e_motion_mode_t m3e_motion_mode(void);
+void m3e_motion_set_decorations_paused(bool paused);
+bool m3e_motion_decorations_enabled(void);
 /* Global speed multiplier percent (default 100, clamped 50..200). */
 void m3e_motion_set_speed(uint32_t percent);
 int32_t m3e_motion_get_speed(void);

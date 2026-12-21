@@ -118,7 +118,9 @@ static void apply_clicked(lv_event_t *e) {
     spool_color_state *st = lv_event_get_user_data(e);
     if (!st)
         return;
-    uint32_t rgb = current_rgb(st);
+    uint32_t rgb =
+        m3e_hsl_to_rgb(m3e_slider_get_target(st->hue_slider), m3e_slider_get_target(st->sat_slider),
+                       m3e_slider_get_target(st->light_slider));
     ps_spool_color_apply_cb cb = st->on_apply;
     void *user = st->user;
     lv_obj_t *dialog = st->dialog;
@@ -132,8 +134,7 @@ static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_
     lv_obj_t *label = ps_ui_label(parent, "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_font(label, &lv_font_montserrat_10);
-    lv_obj_t *slider = m3e_slider_create(parent, min, max, value);
-    lv_obj_set_ext_click_area(slider, 12);
+    lv_obj_t *slider = m3e_slider_safe_create(parent, min, max, value);
     lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, st);
     *label_out = label;
     *slider_out = slider;

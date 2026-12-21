@@ -222,22 +222,21 @@ static lv_obj_t *network_row(lv_obj_t *parent) {
 }
 static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
                            m3e_button_variant_t variant) {
-    lv_obj_t *action = m3e_button_create(row, label, variant);
+    lv_obj_t *action = ps_ui_action_button(row, label, variant, s_job_timer != NULL, cb, data);
     ps_ui_dense(action);
     lv_obj_set_size(action, LV_SIZE_CONTENT, m3e_scale_px(34));
     lv_obj_set_ext_click_area(action, m3e_scale_px(7));
-    lv_obj_add_event_cb(action, cb, LV_EVENT_CLICKED, data);
-    if (s_job_timer)
-        lv_obj_add_state(action, LV_STATE_DISABLED);
 }
 static void build_status(lv_obj_t *parent, const ps_ui_model *model) {
     ps_wifi_status_read(&s_live);
     ps_card_parts lan = ps_sys_card(parent);
-    ps_sys_info(lan.body, "LAN",
-                (model->mock_host_metrics || s_live.lan_connected) ? "Connected" : "Disconnected");
-    ps_sys_info(lan.body, "Adapter",
-                model->mock_host_metrics ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
-                                         : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
+    bool lan_connected = model->mock_host_metrics || s_live.lan_connected;
+    ps_ui_chip(lan.body, lan_connected ? "LAN connected" : "LAN disconnected",
+               lan_connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_CONTAINER_HIGH,
+               lan_connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_kv_row(lan.body, "Adapter",
+                 model->mock_host_metrics ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
+                                          : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
     ps_sys_info(lan.body, "Interface",
                 model->mock_host_metrics ? "eth0"
                                          : (s_live.lan_iface[0] ? s_live.lan_iface : "--"));

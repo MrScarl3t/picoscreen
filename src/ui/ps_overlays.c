@@ -9,6 +9,7 @@
 #include "ui/ps_overlay_fault_internal.h"
 
 #include "lvgl.h"
+#include "m3e/m3e_motion.h"
 
 void ps_overlay_lock_attach(lv_obj_t *layer);
 void ps_overlay_lock_update(const ps_ui_model *model);
@@ -21,6 +22,13 @@ void ps_overlay_aod_set(bool show);
 bool ps_overlay_aod_active(void);
 
 void ps_overlay_lock_set_display_dark(bool dark);
+
+static bool s_display_dark;
+
+void ps_overlays_sync_motion(void) {
+    m3e_motion_set_decorations_paused(s_display_dark || ps_overlay_aod_active() ||
+                                      ps_overlay_lock_is_locked() || ps_overlay_fault_is_active());
+}
 
 void ps_overlays_attach(lv_obj_t *layer) {
     if (!layer)
@@ -36,10 +44,12 @@ void ps_overlays_update(const ps_ui_model *model) {
     ps_overlay_lock_update(model);
     ps_overlay_fault_update(model);
     ps_overlay_aod_update(model);
+    ps_overlays_sync_motion();
 }
 
 void ps_overlays_set_ambient(ps_ambient_overlay_t mode) {
     ps_overlay_aod_set(mode == PS_AMBIENT_OVERLAY_AOD);
+    ps_overlays_sync_motion();
 }
 
 bool ps_overlays_ambient_aod(void) {
@@ -48,6 +58,7 @@ bool ps_overlays_ambient_aod(void) {
 
 void ps_overlays_set_locked(bool locked) {
     ps_overlay_lock_set(locked);
+    ps_overlays_sync_motion();
 }
 
 bool ps_overlays_locked(void) {
@@ -56,6 +67,7 @@ bool ps_overlays_locked(void) {
 
 void ps_overlays_raise_fault(const char *reason) {
     ps_overlay_fault_raise(reason);
+    ps_overlays_sync_motion();
 }
 
 bool ps_overlays_fault_active(void) {
@@ -63,5 +75,7 @@ bool ps_overlays_fault_active(void) {
 }
 
 void ps_overlays_set_display_dark(bool dark) {
+    s_display_dark = dark;
     ps_overlay_lock_set_display_dark(dark);
+    ps_overlays_sync_motion();
 }

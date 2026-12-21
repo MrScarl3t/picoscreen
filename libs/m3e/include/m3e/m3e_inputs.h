@@ -32,9 +32,11 @@ void m3e_chip_bar_select(lv_obj_t *bar, uint32_t previous, uint32_t active, uint
 
 lv_obj_t *m3e_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea);
 
+/* Safe sliders send VALUE_CHANGED during motion and READY after a committed pointer gesture. */
 lv_obj_t *m3e_slider_safe_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value);
 void m3e_slider_animate_to(lv_obj_t *slider, int32_t target, uint32_t duration_ms);
 bool m3e_slider_is_animating(lv_obj_t *slider);
+int32_t m3e_slider_get_target(lv_obj_t *slider);
 lv_obj_t *m3e_connected_group_create(lv_obj_t *parent);
 lv_obj_t *m3e_connected_group_add(lv_obj_t *bar, const char *label, bool selected,
                                   lv_event_cb_t clicked, void *user_data);

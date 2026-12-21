@@ -81,6 +81,7 @@ static void fault_deleted(lv_event_t *e) {
     s_root = NULL;
     s_label = NULL;
     s_active = false;
+    ps_overlays_sync_motion();
     s_pulse_step = 0;
     s_reason[0] = '\0';
 }
@@ -91,6 +92,7 @@ static void fault_clicked(lv_event_t *e) {
         return;
     snprintf(s_suppressed, sizeof(s_suppressed), "%s", s_reason);
     s_active = false;
+    ps_overlays_sync_motion();
     ps_overlay_stop_timer(&s_timer);
     if (s_root) {
         lv_obj_t *root = s_root;

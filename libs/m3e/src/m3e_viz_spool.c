@@ -157,7 +157,7 @@ static void spool_ring_render(spool_ring_t *sp) {
 }
 
 static bool should_spin(const spool_ring_t *sp) {
-    return sp->active && !sp->paused && sp->img && m3e_motion_mode() == M3E_MOTION_EXPRESSIVE &&
+    return sp->active && !sp->paused && sp->img && m3e_motion_decorations_enabled() &&
            lv_obj_is_visible(sp->root);
 }
 

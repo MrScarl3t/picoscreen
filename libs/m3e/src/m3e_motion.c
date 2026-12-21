@@ -14,6 +14,7 @@
 
 static m3e_motion_mode_t s_mode = M3E_MOTION_EXPRESSIVE;
 static uint32_t s_speed_percent = 100u;
+static bool s_decorations_paused;
 
 static double progress(const lv_anim_t *a) {
     if (a->duration <= 0)
@@ -75,6 +76,14 @@ void m3e_motion_set_mode(m3e_motion_mode_t mode) {
 
 m3e_motion_mode_t m3e_motion_mode(void) {
     return s_mode;
+}
+
+void m3e_motion_set_decorations_paused(bool paused) {
+    s_decorations_paused = paused;
+}
+
+bool m3e_motion_decorations_enabled(void) {
+    return s_mode == M3E_MOTION_EXPRESSIVE && !s_decorations_paused;
 }
 
 void m3e_motion_set_speed(uint32_t percent) {

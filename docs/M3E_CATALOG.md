@@ -56,7 +56,8 @@ of PicoScreen's language catalogs.
   Background, foreground and outline role helpers replace prior styles of the
   same family so repeated live updates keep style storage bounded.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
-  (`balanced`-`full`); reduced-motion wins.
+  (`balanced`-`full`); reduced-motion wins. The overlay facade can pause
+  decorative animation independently of the interaction motion mode.
 - Snackbars use opaque inverse colors tinted with the current seed and slide on
   the Y axis. Their dismissal timers belong to the widget and are released when
   its parent is deleted. Light mode uses warm amber for the warning role.

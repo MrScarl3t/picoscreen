@@ -44,7 +44,7 @@ bool ps_ui_apply_scale(const ps_ui_model *m) {
 }
 
 void ps_ui_apply_motion(const ps_ui_model *m) {
-    int32_t level = m ? m->motion_level : 0;
+    int32_t level = m && m->animations ? m->motion_level : 0;
     const ps_tier_budget *tier = ps_tier_current();
     int32_t cap = tier ? (int32_t)tier->motion : (int32_t)PS_MOTION_EXPRESSIVE;
     int32_t speed = m ? m->motion_speed : 0;

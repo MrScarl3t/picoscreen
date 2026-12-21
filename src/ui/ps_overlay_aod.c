@@ -150,6 +150,7 @@ static void aod_deleted(lv_event_t *e) {
     s_job = NULL;
     s_temps = NULL;
     s_active = false;
+    ps_overlays_sync_motion();
 }
 
 static void aod_tick(lv_timer_t *timer) {
@@ -254,6 +255,7 @@ void ps_overlay_aod_set(bool show) {
         if (!s_active && !s_root)
             return;
         s_active = false;
+        ps_overlays_sync_motion();
         ps_overlay_stop_timer(&s_timer);
         if (s_root) {
             lv_obj_t *root = s_root;

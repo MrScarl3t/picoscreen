@@ -30,19 +30,13 @@ lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e
 
 lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *bar = m3e_chip_bar_create(parent);
+    lv_obj_t *bar = m3e_connected_group_create(parent);
     if (!bar)
         return NULL;
     for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *chip = m3e_chip_bar_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
-        if (!chip)
-            continue;
-        /* 30 px pills: the library default would overflow a 300 px tall panel.
-         * The active pill fill/radius belongs to the chip bar. */
-        lv_obj_set_style_min_height(chip, 0, 0);
-        lv_obj_set_height(chip, 30);
-        ps_ui_text_font(chip, &lv_font_montserrat_12);
-        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_12);
+        lv_obj_t *chip =
+            m3e_connected_group_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
+        lv_obj_set_height(chip, m3e_scale_px(30));
     }
     return bar;
 }
@@ -56,6 +50,9 @@ void ps_ui_segment_fill(lv_obj_t *bar) {
         lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
         lv_obj_set_width(chip, 0);
         lv_obj_set_flex_grow(chip, 1);
+        lv_obj_t *text = lv_obj_get_child(chip, 0);
+        lv_obj_set_width(text, LV_PCT(100));
+        lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
     }
 }
 
@@ -99,7 +96,7 @@ static uint32_t tab_motion_duration(void) {
 }
 
 void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active) {
-    m3e_chip_bar_select(bar, previous, active, tab_motion_duration());
+    m3e_connected_group_select(bar, active, previous != active && tab_motion_duration() != 0);
 }
 
 static void pane_fade(void *pane, int32_t progress) {

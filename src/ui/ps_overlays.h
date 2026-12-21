@@ -13,6 +13,7 @@
 #include "ui/ps_ui_types.h"
 
 /* Attaches lazy overlay roots to the layer_top parent (rebuild-safe). */
+void ps_overlays_sync_motion(void);
 void ps_overlays_attach(lv_obj_t *layer);
 
 /* Refreshes lock/AOD/fault content from the latest UI model. */

@@ -85,7 +85,9 @@ static void backlight_changed(lv_event_t *e) {
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)value);
     if (label)
         lv_label_set_text(label, text);
-    if (!lv_slider_is_dragged(lv_event_get_target(e)) && value != ps_ui_model_get()->backlight)
+    lv_obj_t *slider = lv_event_get_current_target(e);
+    if (!m3e_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
+        value != ps_ui_model_get()->backlight)
         ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, value);
 }
 
@@ -110,6 +112,15 @@ static void file_layout_selected(lv_event_t *e) {
     if (index < 0 || index > 3)
         index = 0;
     ps_ui_notify_setting(PS_UI_SETTING_FILE_LAYOUT, index);
+}
+
+static void overview_selected(lv_event_t *e) {
+    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    if (index < 0 || index > 3)
+        index = 0;
+    if (!ps_policy_setting_key_allowed("home.overview_mode"))
+        return;
+    ps_ui_notify_setting(PS_UI_SETTING_OVERVIEW_MODE, index);
 }
 
 static void speed_selected(lv_event_t *e) {
@@ -143,16 +154,25 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
                              &s_policy_locked);
 }
 
+static void build_view_mode(lv_obj_t *parent, const ps_ui_model *m) {
+    ps_card_parts card = ps_sys_card(parent);
+    static const char *const modes[] = {"None", "Status", "Actions", "System"};
+    uint32_t active =
+        (m->overview_mode >= 0 && m->overview_mode <= 3) ? (uint32_t)m->overview_mode : 0u;
+    lv_obj_t *segment =
+        ps_sys_segment_row(card.body, "View Mode", modes, 4, active, overview_selected);
+    ps_sys_policy_segment(segment, "View Mode", "home.overview_mode", &s_policy_locked);
+}
+
 static void build_brightness(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     int32_t backlight = ps_sys_clamp_range(m->backlight, 10, 100);
     char text[32];
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)backlight);
     lv_obj_t *backlight_label = ps_sys_heading(card.body, text);
-    lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, backlight);
+    lv_obj_t *slider = m3e_slider_safe_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
-    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_RELEASED, backlight_label);
-    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_PRESS_LOST, backlight_label);
+    lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_READY, backlight_label);
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.backlight"),
                              &s_policy_locked);
 }
@@ -213,6 +233,7 @@ void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     s_policy_locked = false;
     build_appearance(parent, m);
+    build_view_mode(parent, m);
     build_brightness(parent, m);
     ps_system_build_display_ambient_page(parent, ctx);
     build_screen(parent, m);

@@ -170,7 +170,8 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   rotates the cached raster, so the renderer does not regenerate the SDF on
   each frame. Only active spool cards request halo animation. Print progress
   tracks the existing progress subject and the floating actions live in the
-  print card body.
+  print card body. The overlay facade pauses decorative progress and spool
+  animation for dark sleep, AOD, screen lock, and printer faults.
 - The self-update check polls the hash and manifest child through the main
   event loop. Missing or invalid `BUILD-INFO` leaves the build unverified and
   requires explicit consent to install. If an expected digest is available,

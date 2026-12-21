@@ -30,6 +30,7 @@ typedef struct color_modal_state {
     lv_obj_t *hue_slider;
     lv_obj_t *sat_slider;
     lv_obj_t *light_slider;
+    bool apply_pending;
 } color_modal_state;
 
 static lv_obj_t *s_color_dialog;
@@ -118,16 +119,32 @@ static void color_apply_async(void *unused) {
         ps_wizard_show_step(ps_wizard_step());
 }
 
-static void apply_clicked(lv_event_t *e) {
-    color_modal_state *st = lv_event_get_user_data(e);
-    if (!st)
-        return;
+static void apply_color(color_modal_state *st) {
     s_apply_rgb =
         m3e_hsl_to_rgb(m3e_slider_get_value(st->hue_slider), m3e_slider_get_value(st->sat_slider),
                        m3e_slider_get_value(st->light_slider));
-    lv_obj_t *dialog = st->dialog;
-    m3e_modal_close(dialog);
+    m3e_modal_close(st->dialog);
     lv_async_call(color_apply_async, NULL);
+}
+
+static bool color_gliding(const color_modal_state *st) {
+    return m3e_slider_is_animating(st->hue_slider) || m3e_slider_is_animating(st->sat_slider) ||
+           m3e_slider_is_animating(st->light_slider);
+}
+
+static void color_ready(lv_event_t *event) {
+    color_modal_state *st = lv_event_get_user_data(event);
+    if (st->apply_pending && !color_gliding(st))
+        apply_color(st);
+}
+
+static void apply_clicked(lv_event_t *e) {
+    color_modal_state *st = lv_event_get_user_data(e);
+    if (color_gliding(st)) {
+        st->apply_pending = true;
+        return;
+    }
+    apply_color(st);
 }
 
 static lv_obj_t *color_label(lv_obj_t *parent) {
@@ -140,8 +157,8 @@ static lv_obj_t *color_label(lv_obj_t *parent) {
 static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_t value,
                               color_modal_state *st, lv_obj_t **label_out, lv_obj_t **slider_out) {
     *label_out = color_label(parent);
-    lv_obj_t *slider = m3e_slider_create(parent, min, max, value);
-    lv_obj_set_ext_click_area(slider, 12);
+    lv_obj_t *slider = m3e_slider_safe_create(parent, min, max, value);
+    lv_obj_add_event_cb(slider, color_ready, LV_EVENT_READY, st);
     lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, st);
     *slider_out = slider;
     return slider;
@@ -220,11 +237,13 @@ static void rainbow_pressed(lv_event_t *e) {
     ps_modal_color_open(ps_ui_layer());
 }
 
-static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active) {
-    lv_obj_t *button = ps_ui_flat_box(
-        parent, size, active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW, true);
-    lv_obj_set_width(button, size);
-    lv_obj_set_ext_click_area(button, size < 40 ? 8 : 4);
+static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active, const char *label) {
+    lv_obj_t *button = m3e_button_create(parent, label, M3E_BUTTON_TONAL);
+    ps_ui_compact_button(button, size + m3e_scale_px(12));
+    lv_obj_set_width(button, m3e_scale_px(58));
+    lv_obj_set_flex_flow(button, LV_FLEX_FLOW_COLUMN);
+    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
+    m3e_button_set_checked(button, active);
     return button;
 }
 
@@ -243,13 +262,13 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
             ((uint32_t)presets[i].r << 16) | ((uint32_t)presets[i].g << 8) | (uint32_t)presets[i].b;
         if (rgb == current)
             matched = true;
-        lv_obj_t *button = seed_button(parent, button_size, rgb == current);
+        lv_obj_t *button = seed_button(parent, button_size, rgb == current, presets[i].name);
         lv_obj_t *swatch = ps_ui_color_swatch(button, rgb, swatch_size);
         lv_obj_set_clickable(swatch, false);
         lv_obj_set_event_bubble(swatch, true);
         lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)rgb);
     }
-    lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0);
+    lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0, "Hue");
     lv_obj_t *pill = m3e_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
     lv_obj_set_clickable(pill, false);
     lv_obj_set_event_bubble(pill, true);

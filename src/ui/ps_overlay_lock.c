@@ -58,12 +58,14 @@ static void lock_deleted(lv_event_t *e) {
     s_button = NULL;
     s_pressed = false;
     s_locked = false;
+    ps_overlays_sync_motion();
 }
 
 static void finish_unlock(void) {
     ps_overlay_stop_timer(&s_timer);
     s_pressed = false;
     s_locked = false;
+    ps_overlays_sync_motion();
     if (s_arc)
         lv_arc_set_value(s_arc, 0);
     if (s_root) {
@@ -235,6 +237,7 @@ void ps_overlay_lock_set(bool locked) {
         if (!s_locked && !s_root)
             return;
         s_locked = false;
+        ps_overlays_sync_motion();
         s_pressed = false;
         ps_overlay_stop_timer(&s_timer);
         if (s_arc)

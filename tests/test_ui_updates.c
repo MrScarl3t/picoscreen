@@ -89,8 +89,9 @@ static void check_channel(lv_obj_t *content, const char *selected) {
         lv_obj_t *choice = lv_obj_get_parent(label);
         bool active = strcmp(labels[i], selected) == 0;
         PS_CHECK(lv_obj_has_state(choice, LV_STATE_CHECKED) == active);
-        PS_CHECK(lv_obj_get_style_bg_opa(choice, LV_PART_MAIN) ==
-                 (active ? LV_OPA_COVER : LV_OPA_TRANSP));
+        PS_CHECK(lv_obj_get_style_bg_opa(choice, LV_PART_MAIN) == LV_OPA_COVER);
+        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(choice, LV_PART_MAIN),
+                             m3e_color(active ? M3E_ROLE_PRIMARY : M3E_ROLE_SECONDARY_CONTAINER)));
     }
 }
 static void check_managed_channel_note(void) {

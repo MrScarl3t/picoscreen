@@ -21,7 +21,6 @@
 typedef enum {
     F_SHOW_GRAPH = 0,
     F_HISTORY,
-    F_OVERVIEW,
     F_THUMBNAILS,
     F_ANIMATIONS,
     F_MOTION,
@@ -45,7 +44,6 @@ typedef struct dev_card {
 
 static const char *const k_toggle[] = {"Off", "On"};
 static const char *const k_history[] = {"30", "60", "120"};
-static const char *const k_overview[] = {"None", "Status", "Actions", "System"};
 static const char *const k_motion[] = {"Off", "Essential", "Full"};
 static const char *const k_poll[] = {"1 Hz", "2 Hz", "4 Hz"};
 static const char *const k_console[] = {"50", "100", "200"};
@@ -86,11 +84,6 @@ static void history_cb(lv_event_t *e) {
     map_value(e, PS_UI_SETTING_GRAPH_HISTORY_PTS, values, 3);
 }
 
-static void overview_cb(lv_event_t *e) {
-    static const int32_t values[] = {0, 1, 2, 3};
-    map_value(e, PS_UI_SETTING_OVERVIEW_MODE, values, 4);
-}
-
 static void motion_cb(lv_event_t *e) {
     static const int32_t values[] = {0, 1, 2};
     map_value(e, PS_UI_SETTING_MOTION_LEVEL, values, 3);
@@ -116,8 +109,6 @@ static uint32_t card_active(dev_field field, const ps_ui_model *m) {
         if (m->graph_history_pts == 120)
             return 2u;
         return 1u;
-    case F_OVERVIEW:
-        return (m->overview_mode >= 0 && m->overview_mode <= 3) ? (uint32_t)m->overview_mode : 0u;
     case F_THUMBNAILS:
         return m->thumbnails ? 1u : 0u;
     case F_ANIMATIONS:
@@ -169,10 +160,6 @@ static const dev_card k_cards[] = {
      2, show_graph_cb},
     {"Temperature history length", "More samples in the chart", "Low", "Medium", F_HISTORY,
      k_history, 3, history_cb},
-    {"Home graph replacement",
-     "None expands the existing Home controls. Other options show a lightweight overview when "
-     "history is disabled.",
-     "Low", "Low", F_OVERVIEW, k_overview, 4, overview_cb},
     {"G-code thumbnails", "Image decode and bounded cache", "Medium", "Medium", F_THUMBNAILS,
      k_toggle, 2, thumbnails_cb},
     {"UI animations", "Decorative motion; fault alerts unaffected", "Medium", "Low", F_ANIMATIONS,
@@ -220,8 +207,6 @@ static const char *field_policy_key(dev_field field) {
         return "home.show_graph";
     case F_HISTORY:
         return "home.graph_history_pts";
-    case F_OVERVIEW:
-        return "home.overview_mode";
     case F_THUMBNAILS:
         return "features.thumbnails";
     case F_ANIMATIONS:

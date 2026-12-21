@@ -87,6 +87,8 @@ and pauses when the display enters dark sleep.
 - `m3e_slider_safe_create()` returns the slider inside its padded touch wrapper.
   Bind or listen on the slider. Use `m3e_slider_animate_to()` for preset changes
   and `m3e_slider_is_animating()` to defer rebuilds until the glide completes.
+  Use `LV_EVENT_VALUE_CHANGED` for live previews and `LV_EVENT_READY` to submit
+  a completed pointer change.
 - Prefer subject/observer updates over rebuilding objects. Bind values such as
   temperatures, progress, layer/ETA, fan and light percentages through
   `ps_subj_*`; never poll the model from a draw callback.

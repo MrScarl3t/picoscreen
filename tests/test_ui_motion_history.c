@@ -1,5 +1,6 @@
 #include "m3e/m3e_motion.h"
 #include "ps_ui_test_harness.h"
+#include "ui/screens/ps_console_terminal.h"
 
 static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
     lv_area_t bounds;
@@ -31,15 +32,51 @@ static void check_tab_transition(ps_ui_model *model) {
     ps_ui_segment_select(bar, 1, 0);
     bool animated = m3e_motion_mode() != M3E_MOTION_OFF;
     PS_CHECK(lv_obj_has_state(first, LV_STATE_CHECKED));
-    PS_CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) ==
-             (animated ? LV_OPA_TRANSP : LV_OPA_COVER));
+    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == m3e_scale_px(animated ? 8 : 20));
     test_ui_advance_ms(400);
-    PS_CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) == LV_OPA_COVER);
+    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == m3e_scale_px(20));
     model->animations = false;
     ps_ui_set_model(model);
     ps_ui_segment_select(bar, 0, 1);
     PS_CHECK(lv_obj_get_style_bg_opa(second, LV_PART_MAIN) == LV_OPA_COVER);
     lv_obj_delete(bar);
+}
+
+static void check_scroll_toggle_spacing(void) {
+    lv_obj_t *screen = lv_screen_active();
+    lv_obj_t *row = ps_ui_row(screen);
+    ps_console_terminal_tools(row);
+    lv_obj_t *toggle = lv_obj_get_child(row, 1);
+    lv_obj_t *marker = ps_ui_caption(row, "Terminal", M3E_ROLE_ON_SURFACE);
+    lv_obj_update_layout(row);
+    int32_t x = lv_obj_get_x(marker);
+    int32_t width = lv_obj_get_width(toggle);
+    lv_obj_send_event(toggle, LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(row);
+    PS_CHECK(lv_obj_get_x(marker) == x);
+    PS_CHECK(lv_obj_get_width(toggle) == width);
+    lv_obj_send_event(toggle, LV_EVENT_CLICKED, NULL);
+    lv_obj_delete(row);
+}
+
+static void check_nav_badge(ps_ui_model *model, int32_t scale) {
+    m3e_tokens_set_scale_pct(scale);
+    ps_ui_rebuild();
+    model->alert_count = 1;
+    ps_shell_sync_model(model);
+    lv_obj_t *shell = lv_obj_get_parent(ps_shell_content());
+    lv_obj_t *side = lv_obj_get_child(shell, 0);
+    lv_obj_t *nav = lv_obj_get_child(side, 0);
+    lv_obj_t *system = lv_obj_get_child(nav, PS_SCREEN_ID_system);
+    lv_obj_t *pill = lv_obj_get_child(system, 0);
+    lv_obj_t *dot = lv_obj_get_child(pill, 1);
+    PS_CHECK(dot != NULL);
+    if (dot) {
+        lv_obj_update_layout(shell);
+        check_unclipped(dot, pill);
+    }
+    model->alert_count = 0;
+    ps_shell_sync_model(model);
 }
 
 void check_history_and_motion(int32_t w, int32_t h) {
@@ -57,6 +94,15 @@ void check_history_and_motion(int32_t w, int32_t h) {
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_print);
+    if ((w == 532 && h == 300) || (w == 800 && h == 480) || (w == 1024 && h == 600)) {
+        int32_t scale = m3e_tokens_scale_pct();
+        check_nav_badge(&model, scale);
+        if (w == 800)
+            check_nav_badge(&model, 124);
+        m3e_tokens_set_scale_pct(scale);
+        ps_ui_rebuild();
+    }
+    check_scroll_toggle_spacing();
     ps_print_show_tab(PS_PRINT_TAB_QUEUE);
     lv_refr_now(NULL);
     test_ui_dump_ppm("queue-history", w, h);

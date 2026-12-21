@@ -116,7 +116,10 @@ static void ambient_brightness_changed(lv_event_t *e) {
     snprintf(text, sizeof(text), PS_UI_TR(ambient_brightness), (int)value);
     if (label)
         lv_label_set_text(label, text);
-    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_BRIGHTNESS, value);
+    lv_obj_t *slider = lv_event_get_current_target(e);
+    if (!m3e_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
+        value != ps_ui_model_get()->ambient_brightness)
+        ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_BRIGHTNESS, value);
 }
 
 static void ambient_content_selected(lv_event_t *e) {
@@ -167,9 +170,10 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
     char text[40];
     snprintf(text, sizeof(text), PS_UI_TR(ambient_brightness), (int)brightness);
     lv_obj_t *brightness_label = ps_sys_heading(card.body, text);
-    lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, brightness);
+    lv_obj_t *slider = m3e_slider_safe_create(card.body, 10, 100, brightness);
     lv_obj_add_event_cb(slider, ambient_brightness_changed, LV_EVENT_VALUE_CHANGED,
                         brightness_label);
+    lv_obj_add_event_cb(slider, ambient_brightness_changed, LV_EVENT_READY, brightness_label);
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.ambient_brightness"),
                              &s_ambient_locked);
 

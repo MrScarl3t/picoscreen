@@ -71,7 +71,7 @@ lv_obj_t *ps_modal_slider_block(lv_obj_t *parent, const char *name, int32_t min,
     lv_obj_t *val = m3e_label_create(head, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     if (out_label)
         *out_label = val;
-    lv_obj_t *slider = m3e_slider_create(parent, min, max, value);
+    lv_obj_t *slider = m3e_slider_safe_create(parent, min, max, value);
     lv_obj_set_width(slider, LV_PCT(100));
     return slider;
 }

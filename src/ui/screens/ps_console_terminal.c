@@ -97,15 +97,38 @@ static void clear_pressed(lv_event_t *e) {
     log_render();
 }
 
+static void scroll_caption(char *out, size_t capacity, bool enabled) {
+    snprintf(out, capacity, "%s: %s", PS_UI_TR(console_auto_scroll),
+             enabled ? PS_UI_TR(on) : PS_UI_TR(off));
+}
+
+static int32_t scroll_width(void) {
+    char text[64];
+    lv_point_t on, off;
+    const lv_font_t *font = m3e_font_resolve(&lv_font_montserrat_10);
+    scroll_caption(text, sizeof(text), true);
+    lv_text_get_size(&on, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    scroll_caption(text, sizeof(text), false);
+    lv_text_get_size(&off, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return LV_MAX(on.x, off.x) + m3e_scale_px(16);
+}
+
 static void scroll_pressed(lv_event_t *e) {
     s_auto_scroll = !s_auto_scroll;
-    m3e_button_set_checked(lv_event_get_current_target(e), s_auto_scroll);
+    lv_obj_t *toggle = lv_event_get_current_target(e);
+    char text[64];
+    scroll_caption(text, sizeof(text), s_auto_scroll);
+    m3e_button_set_label(toggle, text);
+    m3e_button_set_checked(toggle, s_auto_scroll);
     log_render();
 }
 
 void ps_console_terminal_tools(lv_obj_t *parent) {
     lv_obj_t *clear = m3e_button_create(parent, PS_UI_TR(clear), M3E_BUTTON_OUTLINED);
-    lv_obj_t *scroll = m3e_button_create(parent, PS_UI_TR(console_auto_scroll), M3E_BUTTON_TONAL);
+    char text[64];
+    scroll_caption(text, sizeof(text), s_auto_scroll);
+    lv_obj_t *scroll = m3e_button_create(parent, text, M3E_BUTTON_TONAL);
+    lv_obj_set_width(scroll, scroll_width());
     lv_obj_t *const tools[] = {clear, scroll};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i) {
         ps_ui_dense(tools[i]);

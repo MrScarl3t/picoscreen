@@ -79,6 +79,12 @@ static void button_state(lv_obj_t *button, bool checked) {
     lv_obj_set_state(lv_obj_get_child(button, 0), LV_STATE_CHECKED, checked);
 }
 
+static void connected_clicked(lv_event_t *event) {
+    lv_obj_t *button = lv_event_get_current_target(event);
+    if (!lv_obj_has_state(button, LV_STATE_DISABLED))
+        m3e_connected_group_select(lv_obj_get_parent(button), lv_obj_get_index(button), true);
+}
+
 lv_obj_t *m3e_connected_group_add(lv_obj_t *bar, const char *label, bool selected,
                                   lv_event_cb_t clicked, void *user_data) {
     lv_obj_t *button = bar_button(bar, label);
@@ -86,6 +92,7 @@ lv_obj_t *m3e_connected_group_add(lv_obj_t *bar, const char *label, bool selecte
     button_roles(button, M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY, true);
     button_state(button, selected);
     radius_exec(button, m3e_scale_px(selected ? 20 : 8));
+    lv_obj_add_event_cb(button, connected_clicked, LV_EVENT_CLICKED, NULL);
     if (clicked)
         lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, user_data);
     return button;

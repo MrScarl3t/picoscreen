@@ -23,6 +23,8 @@ typedef struct {
     lv_obj_t *state_label;
     lv_obj_t *chip;
     lv_obj_t *apply;
+    lv_obj_t *slider;
+    bool syncing_slider;
     lv_obj_t *pills[3];
     lv_obj_t *step_pills[3];
     lv_obj_t *preset_boxes[6];
@@ -37,6 +39,8 @@ typedef struct {
 } temp_state;
 
 const char *ps_temp_heater_name(int heater);
+int ps_temp_heater_max(int heater);
+void ps_temp_slider_changed(lv_event_t *event);
 void ps_temp_paint(temp_state *st);
 void ps_temp_chip_tick(lv_timer_t *timer);
 void ps_temp_pick_heater(lv_event_t *e);

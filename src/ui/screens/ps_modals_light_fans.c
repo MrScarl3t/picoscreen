@@ -33,16 +33,13 @@ static void light_quick(lv_event_t *e) {
     lv_obj_t *btn = lv_event_get_current_target(e);
     light_state *light = lv_event_get_user_data(e);
     int value = (int)(uintptr_t)lv_obj_get_user_data(btn);
-    m3e_slider_set_value(light->slider, value);
-    char text[10];
-    snprintf(text, sizeof(text), "%d%%", value);
-    lv_label_set_text(light->value_label, text);
+    m3e_slider_animate_to(light->slider, value, 240);
 }
 
 static void light_apply(lv_event_t *e) {
     light_state *light = lv_event_get_user_data(e);
     lv_obj_t *dialog = light->dialog;
-    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_value(light->slider)));
+    (void)ps_ui_intent_submit(ps_intent_light(0, (uint8_t)m3e_slider_get_target(light->slider)));
     m3e_modal_close(dialog);
 }
 
@@ -64,6 +61,8 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(dialog, light_deleted, LV_EVENT_DELETE, light);
     light->slider =
         ps_modal_slider_block(body, "Brightness", 0, 100, pct, "%", &light->value_label);
+    lv_obj_add_event_cb(light->slider, ps_modal_slider_label_cb, LV_EVENT_VALUE_CHANGED,
+                        light->value_label);
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
     const char *labels[] = {"Off", "50%", "On"};
@@ -104,7 +103,7 @@ static lv_obj_t *fan_block(lv_obj_t *body, const char *name, int32_t value) {
     char text[8];
     snprintf(text, sizeof(text), "%d%%", (int)value);
     lv_label_set_text(val, text);
-    lv_obj_t *slider = m3e_slider_create(body, 0, 100, value);
+    lv_obj_t *slider = m3e_slider_safe_create(body, 0, 100, value);
     lv_obj_set_width(slider, LV_PCT(100));
     lv_obj_add_event_cb(slider, ps_modal_slider_label_cb, LV_EVENT_VALUE_CHANGED, val);
     return slider;
@@ -115,7 +114,7 @@ static void fans_apply(lv_event_t *e) {
     if (!st)
         return;
     for (uint8_t i = 0; i < st->count; i++)
-        (void)ps_ui_intent_submit(ps_intent_fan(i, (uint8_t)m3e_slider_get_value(st->sliders[i])));
+        (void)ps_ui_intent_submit(ps_intent_fan(i, (uint8_t)m3e_slider_get_target(st->sliders[i])));
     m3e_modal_close(st->dialog);
 }
 

@@ -76,7 +76,7 @@ static void paint_nav(lv_obj_t *nav) {
             lv_obj_set_style_border_width(dot, 1, 0);
             lv_obj_set_style_border_opa(dot, LV_OPA_COVER, 0);
             lv_obj_set_style_border_color(dot, m3e_color(M3E_ROLE_SURFACE), 0);
-            lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -m3e_scale_px(1), m3e_scale_px(1));
+            lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -m3e_scale_px(4), m3e_scale_px(4));
             lv_obj_move_foreground(dot);
         }
         break;

@@ -24,7 +24,7 @@ static const int STEPS[3] = {1, 5, 10};
 
 lv_obj_t *ps_temp_open_dialog;
 
-static int heater_max(int heater) {
+int ps_temp_heater_max(int heater) {
     return heater == 1
                ? (int)PS_INTENT_MAX_BED_C
                : (heater == 2 ? (int)PS_INTENT_MAX_CHAMBER_C : (int)PS_INTENT_MAX_TOOLHEAD_C);
@@ -70,7 +70,7 @@ void ps_temp_paint(temp_state *st) {
             snprintf(text, sizeof(text), "At target - now %d °C", now);
         lv_label_set_text(st->state_label, text);
     }
-    snprintf(text, sizeof(text), PS_UI_TR(temp_now_max), now, heater_max(st->active));
+    snprintf(text, sizeof(text), PS_UI_TR(temp_now_max), now, ps_temp_heater_max(st->active));
     lv_label_set_text(st->chip, text);
     if (value == saved)
         snprintf(text, sizeof(text), "%s", PS_UI_TR(apply));
@@ -78,35 +78,40 @@ void ps_temp_paint(temp_state *st) {
         snprintf(text, sizeof(text), PS_UI_TR(temp_apply_target), value);
     m3e_button_set_label(st->apply, text);
     lv_obj_set_state(st->apply, LV_STATE_DISABLED, value == saved);
+    lv_obj_t *selected = st->pills[st->active];
+    if (selected && !m3e_button_get_checked(selected))
+        m3e_connected_group_select(lv_obj_get_parent(selected), lv_obj_get_index(selected), true);
     for (int i = 0; i < 3; i++) {
-        lv_obj_t *pill = st->pills[i];
-        if (!pill)
-            continue;
-        m3e_button_set_checked(pill, i == st->active);
+        selected = st->step_pills[i];
+        if (selected && st->step == STEPS[i] && !m3e_button_get_checked(selected))
+            m3e_connected_group_select(lv_obj_get_parent(selected), (uint32_t)i, true);
     }
-    for (int i = 0; i < 3; i++)
-        if (st->step_pills[i])
-            m3e_style_apply_bg(st->step_pills[i], st->step == STEPS[i]
-                                                      ? M3E_ROLE_SECONDARY_CONTAINER
-                                                      : M3E_ROLE_SURFACE_LOW);
     for (int i = 0; i < 6; i++) {
         if (!st->preset_labels[i])
             continue;
-        m3e_style_apply_bg(st->preset_boxes[i], preset_value(st, i) == value
-                                                    ? M3E_ROLE_PRIMARY_CONTAINER
-                                                    : M3E_ROLE_SURFACE_CONTAINER_HIGH);
+        m3e_button_set_checked(st->preset_boxes[i], preset_value(st, i) == value);
         snprintf(text, sizeof(text), "%s %d°", PS_TEMP_PRESET_NAMES[i], preset_value(st, i));
         lv_label_set_text(st->preset_labels[i], text);
     }
 }
 
 static void set_target(temp_state *st, int value) {
-    int max = heater_max(st->active);
+    int max = ps_temp_heater_max(st->active);
     if (value < 0)
         value = 0;
     if (value > max)
         value = max;
     st->target[st->active] = value;
+    m3e_slider_animate_to(st->slider, value, 240);
+    ps_temp_paint(st);
+}
+
+void ps_temp_slider_changed(lv_event_t *event) {
+    temp_state *st = lv_event_get_user_data(event);
+    if (!st || st->syncing_slider ||
+        (lv_event_get_code(event) != LV_EVENT_READY && m3e_slider_is_animating(st->slider)))
+        return;
+    st->target[st->active] = m3e_slider_get_value(st->slider);
     ps_temp_paint(st);
 }
 
@@ -151,6 +156,10 @@ void ps_temp_pick_heater(lv_event_t *e) {
         return;
     release_hold(st);
     st->active = heater;
+    st->syncing_slider = true;
+    lv_slider_set_range(st->slider, 0, ps_temp_heater_max(heater));
+    m3e_slider_animate_to(st->slider, st->target[heater], 0);
+    st->syncing_slider = false;
     m3e_modal_set_title(st->dialog, ps_temp_heater_name(heater));
     ps_temp_paint(st);
 }
@@ -177,10 +186,12 @@ void ps_temp_close(lv_event_t *e) {
 
 void ps_temp_apply(lv_event_t *e) {
     temp_state *st = lv_event_get_user_data(e);
-    if (!st || st->target[st->active] == heater_saved(st, st->active))
+    if (!st)
         return;
-    (void)ps_ui_intent_submit(
-        ps_intent_heater((ps_heater_target)st->active, (float)st->target[st->active]));
+    int target = m3e_slider_get_target(st->slider);
+    if (target == heater_saved(st, st->active))
+        return;
+    (void)ps_ui_intent_submit(ps_intent_heater((ps_heater_target)st->active, (float)target));
     m3e_modal_close(st->dialog);
 }
 

@@ -140,6 +140,13 @@ static void check_spool(lv_obj_t *screen, lv_display_t *display) {
     m3e_spool_ring_set_active(spool, true);
     lv_refr_now(display);
     PS_CHECK(timers() == idle + 1);
+    m3e_motion_set_decorations_paused(true);
+    tick(48);
+    PS_CHECK(timers() == idle);
+    m3e_motion_set_decorations_paused(false);
+    lv_obj_invalidate(spool);
+    lv_refr_now(display);
+    PS_CHECK(timers() == idle + 1);
     m3e_spool_ring_set_paused(spool, true);
     PS_CHECK(timers() == idle);
     lv_obj_delete(spool);

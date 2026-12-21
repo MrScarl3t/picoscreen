@@ -84,18 +84,28 @@ static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
 static void host_metrics(lv_obj_t *body, const ps_host_metrics *m) {
     char text[64];
-    snprintf(text, sizeof(text), "%u%%", m->cpu_pct);
-    ps_sys_info(body, "CPU", m->valid & PS_HOST_METRIC_CPU ? text : "--");
-    snprintf(text, sizeof(text), "%u/%u MiB", m->ram_used_mib, m->ram_total_mib);
-    ps_sys_info(body, "RAM", m->valid & PS_HOST_METRIC_RAM ? text : "--");
-    if ((m->valid & PS_HOST_METRIC_RAM) && m->ram_total_mib) {
-        lv_obj_t *bar = m3e_bar_create(body);
-        m3e_bar_set_value(bar, (int32_t)((uint64_t)m->ram_used_mib * 100 / m->ram_total_mib));
+    if (m->valid & PS_HOST_METRIC_CPU) {
+        snprintf(text, sizeof(text), "%u%%", m->cpu_pct);
+        ps_ui_stat_bar_row(body, "CPU", text, m->cpu_pct);
+    } else {
+        ps_ui_kv_row(body, "CPU", "--");
     }
-    snprintf(text, sizeof(text), "%u/%u GiB free", m->storage_free_gib, m->storage_total_gib);
-    ps_sys_info(body, "Storage", m->valid & PS_HOST_METRIC_STORAGE ? text : "--");
+    if ((m->valid & PS_HOST_METRIC_RAM) && m->ram_total_mib) {
+        snprintf(text, sizeof(text), "%u/%u MiB", m->ram_used_mib, m->ram_total_mib);
+        int32_t used = (int32_t)((uint64_t)m->ram_used_mib * 100 / m->ram_total_mib);
+        ps_ui_stat_bar_row(body, "RAM", text, used);
+    } else {
+        ps_ui_kv_row(body, "RAM", "--");
+    }
+    if ((m->valid & PS_HOST_METRIC_STORAGE) && m->storage_total_gib) {
+        snprintf(text, sizeof(text), "%u/%u GiB free", m->storage_free_gib, m->storage_total_gib);
+        int32_t used = 100 - (int32_t)((uint64_t)m->storage_free_gib * 100 / m->storage_total_gib);
+        ps_ui_stat_bar_row(body, "Storage", text, used);
+    } else {
+        ps_ui_kv_row(body, "Storage", "--");
+    }
     snprintf(text, sizeof(text), "%uh %um", m->uptime_s / 3600, m->uptime_s / 60 % 60);
-    ps_sys_info(body, "Uptime", m->valid & PS_HOST_METRIC_UPTIME ? text : "--");
+    ps_ui_kv_row(body, "Uptime", m->valid & PS_HOST_METRIC_UPTIME ? text : "--");
 }
 
 static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {

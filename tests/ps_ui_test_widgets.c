@@ -16,8 +16,8 @@ lv_obj_t *find_vertical_scrollable(lv_obj_t *obj) {
 lv_obj_t *find_rainbow_button(lv_obj_t *obj) {
     if (!obj)
         return NULL;
-    if (lv_obj_get_child_count(obj) == 1) {
-        lv_obj_t *pill = lv_obj_get_child(obj, 0);
+    if (lv_obj_check_type(obj, &lv_button_class)) {
+        lv_obj_t *pill = lv_obj_get_child(obj, -1);
         if (pill && lv_obj_get_child_count(pill) == 7)
             return obj;
     }
@@ -31,9 +31,9 @@ lv_obj_t *find_rainbow_button(lv_obj_t *obj) {
 
 lv_obj_t *rainbow_pill(lv_obj_t *content) {
     lv_obj_t *button = find_rainbow_button(content);
-    if (!button || lv_obj_get_child_count(button) != 1)
+    if (!button)
         return NULL;
-    lv_obj_t *pill = lv_obj_get_child(button, 0);
+    lv_obj_t *pill = lv_obj_get_child(button, -1);
     return pill && lv_obj_get_child_count(pill) == 7 ? pill : NULL;
 }
 

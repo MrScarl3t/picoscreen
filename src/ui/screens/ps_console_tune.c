@@ -10,6 +10,7 @@
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_subjects.h"
@@ -113,6 +114,47 @@ static lv_obj_t *card_base(lv_obj_t *parent, int32_t width_pct) {
     return card.card;
 }
 
+static void tune_slider_ready(lv_event_t *event) {
+    int32_t code = (int32_t)(intptr_t)lv_event_get_user_data(event);
+    int32_t value = m3e_slider_get_value(lv_event_get_current_target(event));
+    switch (code) {
+    case 0:
+        if (value != lv_subject_get_int(ps_subj_speed))
+            (void)ps_ui_intent_submit(ps_intent_tune_speed(clamp_percent(value)));
+        break;
+    case 2:
+        if (value != lv_subject_get_int(ps_subj_flow))
+            (void)ps_ui_intent_submit(ps_intent_tune_flow(clamp_percent(value)));
+        break;
+    default:
+        (void)ps_ui_intent_submit(ps_intent_zoffset_abs((float)value / 100.0f));
+        break;
+    }
+}
+
+static void sync_tune_slider(lv_observer_t *observer, lv_subject_t *subject) {
+    lv_obj_t *slider = lv_observer_get_target(observer);
+    if (!m3e_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED))
+        m3e_slider_set_value(slider, lv_subject_get_int(subject));
+}
+
+static void add_tune_slider(lv_obj_t *card, int32_t code, lv_subject_t *subject) {
+    const ps_ui_model *m = ps_ui_model_get();
+    int32_t offset_limit = (int32_t)(PS_INTENT_MAX_ZOFFSET_MM * 100.0f);
+    lv_obj_t *slider;
+    if (code == 4) {
+        slider = m3e_slider_safe_create(card, -offset_limit, offset_limit,
+                                        (int32_t)(m->z_offset * 100.0f));
+    } else {
+        slider =
+            m3e_slider_safe_create(card, 1, PS_INTENT_MAX_PERCENT, lv_subject_get_int(subject));
+        lv_subject_add_observer_obj(subject, sync_tune_slider, slider, NULL);
+    }
+    lv_obj_set_state(slider, LV_STATE_DISABLED,
+                     !m->control_enabled || m->link_state != PS_LINK_LIVE);
+    lv_obj_add_event_cb(slider, tune_slider_ready, LV_EVENT_READY, (void *)(intptr_t)code);
+}
+
 static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *subject,
                            const char *fmt, int32_t down_code) {
     lv_obj_t *card = card_base(parent, 49);
@@ -129,6 +171,8 @@ static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *su
     ps_ui_text_center(value);
     lv_obj_set_width(value, 58);
     step_button(row, "+", down_code + 1);
+    if (down_code <= 4)
+        add_tune_slider(card, down_code, subject);
     return card;
 }
 

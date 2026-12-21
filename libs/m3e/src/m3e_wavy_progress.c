@@ -30,8 +30,8 @@ typedef struct {
 } wavy_state_t;
 
 static bool can_run(const wavy_state_t *state) {
-    return !state->paused && state->active_width > 0 &&
-           m3e_motion_mode() == M3E_MOTION_EXPRESSIVE && lv_obj_is_visible(state->root);
+    return !state->paused && state->active_width > 0 && m3e_motion_decorations_enabled() &&
+           lv_obj_is_visible(state->root);
 }
 
 static void points_update(wavy_state_t *state, bool wave) {

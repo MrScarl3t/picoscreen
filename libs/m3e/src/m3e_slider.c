@@ -25,12 +25,24 @@ static int32_t ease_out(const lv_anim_t *a) {
     return (int32_t)llround(a->start_value + ((double)a->end_value - a->start_value) * fraction);
 }
 
-static void set_value(void *var, int32_t value) {
-    lv_obj_t *slider = var;
+static lv_result_t notify_value(lv_obj_t *slider, int32_t value) {
     if (lv_slider_get_value(slider) == value)
-        return;
+        return LV_RESULT_OK;
     lv_slider_set_value(slider, value, LV_ANIM_OFF);
-    lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, NULL);
+    return lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, NULL);
+}
+
+static void set_value(void *var, int32_t value) {
+    (void)notify_value(var, value);
+}
+
+static void glide_done(lv_anim_t *anim) {
+    lv_obj_send_event(anim->var, LV_EVENT_READY, NULL);
+}
+
+static void finish_value(lv_obj_t *slider, int32_t target) {
+    if (notify_value(slider, target) == LV_RESULT_OK)
+        lv_obj_send_event(slider, LV_EVENT_READY, NULL);
 }
 
 void m3e_slider_animate_to(lv_obj_t *slider, int32_t target, uint32_t duration_ms) {
@@ -39,10 +51,12 @@ void m3e_slider_animate_to(lv_obj_t *slider, int32_t target, uint32_t duration_m
     int32_t start = lv_slider_get_value(slider);
     target = LV_CLAMP(target, lv_slider_get_min_value(slider), lv_slider_get_max_value(slider));
     lv_anim_delete(slider, set_value);
-    if (start == target)
+    if (start == target) {
+        lv_obj_send_event(slider, LV_EVENT_READY, NULL);
         return;
+    }
     if (!duration_ms || m3e_motion_mode() == M3E_MOTION_OFF) {
-        set_value(slider, target);
+        finish_value(slider, target);
         return;
     }
     lv_anim_t a;
@@ -52,13 +66,19 @@ void m3e_slider_animate_to(lv_obj_t *slider, int32_t target, uint32_t duration_m
     lv_anim_set_values(&a, start, target);
     lv_anim_set_duration(&a, duration_ms);
     lv_anim_set_path_cb(&a, ease_out);
+    lv_anim_set_completed_cb(&a, glide_done);
     lv_anim_set_early_apply(&a, false);
     if (!lv_anim_start(&a))
-        set_value(slider, target);
+        finish_value(slider, target);
 }
 
 bool m3e_slider_is_animating(lv_obj_t *slider) {
     return slider && lv_anim_get(slider, set_value);
+}
+
+int32_t m3e_slider_get_target(lv_obj_t *slider) {
+    lv_anim_t *anim = slider ? lv_anim_get(slider, set_value) : NULL;
+    return anim ? anim->end_value : m3e_slider_get_value(slider);
 }
 
 static int32_t from_pointer(lv_obj_t *slider, int32_t x) {
@@ -114,10 +134,16 @@ static void pointer_event(lv_event_t *event) {
         return;
     if (LV_ABS(point.x - gesture->x) > m3e_scale_px(8))
         gesture->dragged = true;
-    if (gesture->dragged)
-        set_value(slider, from_pointer(slider, point.x));
-    else if (terminal)
+    if (gesture->dragged) {
+        lv_obj_set_scroll_chain_ver(slider, false);
+        int32_t value = from_pointer(slider, point.x);
+        if (terminal)
+            finish_value(slider, value);
+        else
+            set_value(slider, value);
+    } else if (terminal) {
         m3e_slider_animate_to(slider, from_pointer(slider, point.x), 240);
+    }
 }
 
 static void delete_cb(lv_event_t *event) {

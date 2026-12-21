@@ -68,10 +68,10 @@ static void preheat_apply(lv_event_t *e) {
     preheat_state *st = lv_event_get_user_data(e);
     if (st->custom) {
         (void)ps_ui_intent_submit(
-            ps_intent_heater(PS_HEATER_TOOLHEAD, (float)m3e_slider_get_value(st->sliders[0])));
+            ps_intent_heater(PS_HEATER_TOOLHEAD, (float)m3e_slider_get_target(st->sliders[0])));
         if (st->sliders[1])
             (void)ps_ui_intent_submit(
-                ps_intent_heater(PS_HEATER_BED, (float)m3e_slider_get_value(st->sliders[1])));
+                ps_intent_heater(PS_HEATER_BED, (float)m3e_slider_get_target(st->sliders[1])));
     } else {
         (void)ps_ui_intent_submit(ps_intent_preheat(st->preset));
     }

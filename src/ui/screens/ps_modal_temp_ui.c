@@ -20,45 +20,36 @@
 #include "ui/ps_ui_util.h"
 
 static void make_pill(lv_obj_t *parent, temp_state *st, int heater, const char *label,
-                      m3e_role_t dot, int32_t height) {
-    lv_obj_t *pill = m3e_chip_bar_add(parent, label, heater == st->active, ps_temp_pick_heater, st);
-    lv_obj_set_checkable(pill, false);
+                      int32_t height) {
+    lv_obj_t *pill =
+        m3e_connected_group_add(parent, label, heater == st->active, ps_temp_pick_heater, st);
     lv_obj_set_flex_grow(pill, 1);
     lv_obj_set_width(pill, 0);
-    ps_ui_min_height(pill, 0);
     lv_obj_set_height(pill, height);
-    ps_ui_pad(pill, 0, 0, 3);
-    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *text = lv_obj_get_child(pill, 0);
-    ps_ui_text_font(text, &lv_font_montserrat_10);
-    ps_ui_dot(pill, dot, 6);
     lv_obj_set_user_data(pill, (void *)(intptr_t)heater);
-    lv_obj_set_ext_click_area(pill, 4);
     st->pills[heater] = pill;
 }
 
 static void make_step(lv_obj_t *parent, temp_state *st, int value, int32_t height) {
-    lv_obj_t *btn = ps_ui_flat_box(parent, height, M3E_ROLE_SURFACE_LOW, false);
-    lv_obj_set_flex_grow(btn, 1);
-    lv_obj_set_width(btn, 0);
     char text[8];
     snprintf(text, sizeof(text), "%d°", value);
-    lv_obj_t *label = m3e_label_create(btn, text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_center(label);
+    lv_obj_t *btn = m3e_connected_group_add(parent, text, value == st->step, ps_temp_pick_step, st);
+    lv_obj_set_flex_grow(btn, 1);
+    lv_obj_set_width(btn, 0);
+    lv_obj_set_height(btn, height);
     lv_obj_set_user_data(btn, (void *)(intptr_t)value);
-    lv_obj_add_event_cb(btn, ps_temp_pick_step, LV_EVENT_CLICKED, st);
     st->step_pills[value == 1 ? 0 : (value == 5 ? 1 : 2)] = btn;
 }
 
 static void make_preset(lv_obj_t *parent, temp_state *st, int index, int32_t height) {
-    lv_obj_t *btn = ps_ui_flat_box(parent, height, M3E_ROLE_SURFACE_CONTAINER_HIGH, false);
+    lv_obj_t *btn = ps_ui_action_button(parent, PS_TEMP_PRESET_NAMES[index], M3E_BUTTON_STANDARD,
+                                        false, ps_temp_pick_preset, st);
+    ps_ui_compact_button(btn, height);
     lv_obj_set_width(btn, LV_PCT(31));
-    lv_obj_t *label =
-        m3e_label_create(btn, PS_TEMP_PRESET_NAMES[index], M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = lv_obj_get_child(btn, 0);
     ps_ui_text_center(label);
+    ps_ui_text_font(label, &lv_font_montserrat_10);
     lv_obj_set_user_data(btn, (void *)(intptr_t)index);
-    lv_obj_add_event_cb(btn, ps_temp_pick_preset, LV_EVENT_CLICKED, st);
     st->preset_boxes[index] = btn;
     st->preset_labels[index] = label;
 }
@@ -82,7 +73,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     bool compact = m3e_tokens_compact();
     int32_t gap = compact ? 4 : 8;
     int32_t pill_h = compact ? 24 : 30;
-    int32_t main_h = compact ? 92 : 124;
+    int32_t main_h = compact ? 82 : 112;
     lv_obj_t *dialog = ps_modal_open(parent, title ? title : "Temperature");
     if (!dialog)
         return;
@@ -119,14 +110,14 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     st->tick = ps_ui_timer_create(ps_temp_chip_tick, 500, st);
     m3e_modal_set_title(dialog, ps_temp_heater_name(st->active));
 
-    lv_obj_t *head = m3e_chip_bar_create(body);
+    lv_obj_t *head = m3e_connected_group_create(body);
     lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
-    make_pill(head, st, 0, "T0", M3E_ROLE_ERROR, pill_h);
+    make_pill(head, st, 0, "T0", pill_h);
     if (ctx->model->caps.flags & PS_CAP_HEATER_BED)
-        make_pill(head, st, 1, "Bed", M3E_ROLE_PRIMARY, pill_h);
+        make_pill(head, st, 1, "Bed", pill_h);
     if (ctx->model->caps.flags & PS_CAP_CHAMBER)
-        make_pill(head, st, 2, "Chm", M3E_ROLE_TERTIARY, pill_h);
+        make_pill(head, st, 2, "Chm", pill_h);
     /* Keep the live Now/Max readout out of the heater selector row so it cannot
      * collide with the Chamber pill on compact displays. */
     lv_obj_t *status = ps_ui_row(body);
@@ -162,7 +153,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     lv_obj_set_width(st->state_label, LV_PCT(100));
     ps_ui_text_center(st->state_label);
 
-    lv_obj_t *steps = ps_ui_row(left);
+    lv_obj_t *steps = m3e_connected_group_create(left);
     lv_obj_set_width(steps, LV_PCT(100));
     ps_ui_pad(steps, 0, 0, gap);
     make_step(steps, st, 1, compact ? 20 : 24);
@@ -177,6 +168,11 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     ps_ui_pad(presets, 0, gap, 0);
     for (int i = 0; i < 6; i++)
         make_preset(presets, st, i, compact ? 32 : 44);
+
+    st->slider =
+        m3e_slider_safe_create(body, 0, ps_temp_heater_max(st->active), st->target[st->active]);
+    lv_obj_add_event_cb(st->slider, ps_temp_slider_changed, LV_EVENT_VALUE_CHANGED, st);
+    lv_obj_add_event_cb(st->slider, ps_temp_slider_changed, LV_EVENT_READY, st);
 
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_set_width(footer, LV_PCT(100));
