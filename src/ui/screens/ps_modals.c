@@ -138,7 +138,7 @@ void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *fw = m3e_button_create(column, PS_UI_TR(firmware_restart), M3E_BUTTON_OUTLINED);
     lv_obj_set_width(fw, LV_PCT(100));
     lv_obj_add_event_cb(fw, firmware_restart, LV_EVENT_CLICKED, dialog);
-    ps_ui_caption(column, PS_UI_TR(destructive_actions), M3E_ROLE_ERROR);
+    ps_ui_caption(column, PS_UI_TR(destructive_actions), M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_t *reboot = m3e_button_create(column, PS_UI_TR(reboot_host), M3E_BUTTON_OUTLINED);
     lv_obj_set_width(reboot, LV_PCT(100));
     lv_obj_add_event_cb(reboot, reboot_confirm, LV_EVENT_CLICKED, dialog);

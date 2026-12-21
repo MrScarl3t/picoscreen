@@ -164,6 +164,7 @@ lv_obj_t *m3e_chip_bar_create(lv_obj_t *parent) {
     lv_obj_set_style_border_opa(bar, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(bar, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
     lv_obj_set_style_radius(bar, 12, 0);
+    lv_obj_set_style_clip_corner(bar, true, 0);
     lv_obj_set_style_pad_all(bar, 3, 0);
     lv_obj_set_style_pad_column(bar, 2, 0);
     lv_obj_set_style_pad_row(bar, 2, 0);
@@ -195,7 +196,9 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
     lv_obj_set_style_pad_hor(chip, m3e_space(3), 0);
     lv_obj_set_style_pad_ver(chip, 2, 0);
     lv_obj_set_style_shadow_width(chip, 0, 0);
-    lv_obj_set_style_radius(chip, 9, 0);
+    int32_t radius = lv_obj_get_style_radius(bar, 0) - lv_obj_get_style_pad_top(bar, 0) -
+                     lv_obj_get_style_border_width(bar, 0);
+    lv_obj_set_style_radius(chip, LV_MAX(0, radius), 0);
     /* Unselected chips are flat: no fill, no border, no ring. The active chip
      * is the only filled pill in the shell. */
     lv_obj_set_style_bg_opa(chip, LV_OPA_TRANSP, 0);

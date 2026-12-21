@@ -6,7 +6,6 @@
  * Related: m3e_tokens, m3e_motion.
  */
 #include "m3e/m3e_button.h"
-
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
 
@@ -104,13 +103,11 @@ static void apply_variant(lv_obj_t *btn, const variant_style_t *st) {
     lv_obj_set_style_shadow_width(btn, 0, LV_STATE_FOCUS_KEY);
 }
 
-static void checked_label_cb(lv_event_t *e) {
+static void button_label_state_cb(lv_event_t *e) {
     lv_obj_t *button = lv_event_get_current_target(e);
     lv_obj_t *label = lv_event_get_user_data(e);
-    if (lv_obj_has_state(button, LV_STATE_CHECKED))
-        lv_obj_add_state(label, LV_STATE_CHECKED);
-    else
-        lv_obj_remove_state(label, LV_STATE_CHECKED);
+    lv_obj_set_state(label, LV_STATE_CHECKED, lv_obj_has_state(button, LV_STATE_CHECKED));
+    lv_obj_set_state(label, LV_STATE_DISABLED, lv_obj_has_state(button, LV_STATE_DISABLED));
 }
 
 static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant) {
@@ -133,18 +130,28 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label, m3e_button_var
     apply_variant(btn, &st);
     if (st.solid)
         lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_STATE_PRESSED);
-
     lv_obj_t *text = m3e_label_create(btn, label, M3E_TEXT_LABEL, st.fg);
     if (compact || st.emphasis)
         lv_obj_set_style_text_font(
             text, m3e_font_resolve(compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16), 0);
     lv_obj_center(text);
     if (!st.danger) {
-        lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
-        lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
-        lv_obj_add_event_cb(btn, checked_label_cb, LV_EVENT_VALUE_CHANGED, text);
-        lv_obj_add_event_cb(btn, checked_label_cb, LV_EVENT_STYLE_CHANGED, text);
+        bool tonal = variant == M3E_BUTTON_TONAL;
+        lv_obj_add_style(btn, m3e_bg_style(tonal ? M3E_ROLE_PRIMARY : M3E_ROLE_PRIMARY_CONTAINER),
+                         LV_STATE_CHECKED);
+        lv_obj_add_style(text,
+                         m3e_fg_style(tonal ? M3E_ROLE_ON_PRIMARY : M3E_ROLE_ON_PRIMARY_CONTAINER),
+                         LV_STATE_CHECKED);
     }
+    lv_obj_set_style_bg_color(btn, m3e_color(M3E_ROLE_ON_SURFACE), LV_STATE_DISABLED);
+    lv_obj_set_style_bg_opa(btn, st.solid ? (LV_OPA_COVER * 12 + 50) / 100 : LV_OPA_TRANSP,
+                            LV_STATE_DISABLED);
+    lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_ON_SURFACE), LV_STATE_DISABLED);
+    lv_obj_set_style_border_opa(btn, LV_OPA_20, LV_STATE_DISABLED);
+    lv_obj_set_style_recolor_opa(btn, LV_OPA_TRANSP, LV_STATE_DISABLED);
+    lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_SURFACE), LV_STATE_DISABLED);
+    lv_obj_set_style_text_opa(text, LV_OPA_40, LV_STATE_DISABLED);
+    lv_obj_add_event_cb(btn, button_label_state_cb, LV_EVENT_STATE_CHANGED, text);
     return btn;
 }
 
@@ -164,15 +171,9 @@ void m3e_button_set_checked(lv_obj_t *button, bool checked) {
     if (!button)
         return;
     lv_obj_t *text = lv_obj_get_child(button, 0);
-    if (checked) {
-        lv_obj_add_state(button, LV_STATE_CHECKED);
-        if (text)
-            lv_obj_add_state(text, LV_STATE_CHECKED);
-    } else {
-        lv_obj_remove_state(button, LV_STATE_CHECKED);
-        if (text)
-            lv_obj_remove_state(text, LV_STATE_CHECKED);
-    }
+    lv_obj_set_state(button, LV_STATE_CHECKED, checked);
+    if (text)
+        lv_obj_set_state(text, LV_STATE_CHECKED, checked);
 }
 
 bool m3e_button_get_checked(const lv_obj_t *button) {

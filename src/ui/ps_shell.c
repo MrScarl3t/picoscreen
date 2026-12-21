@@ -67,20 +67,17 @@ static void paint_nav(lv_obj_t *nav) {
         lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
         if (i != PS_SCREEN_ID_system)
             continue;
-        if (!s_badge) {
-            while (lv_obj_get_child_count(btn) > 2)
-                lv_obj_delete(lv_obj_get_child(btn, 2));
-            break;
-        }
-        if (lv_obj_get_child_count(btn) == 2) {
-            lv_obj_t *icon = lv_obj_get_child(btn, 0);
-            lv_obj_t *dot = ps_ui_dot(btn, M3E_ROLE_WARNING, m3e_scale_px(8));
-            lv_obj_set_clickable(dot, false);
-            lv_obj_set_event_bubble(dot, true);
-            /* Floating keeps the dot out of the button's flex column so it can
-             * sit on the icon's top-right corner instead of pushing the label. */
-            lv_obj_set_floating(dot, true);
-            lv_obj_align_to(dot, icon, LV_ALIGN_TOP_RIGHT, m3e_scale_px(3), -m3e_scale_px(3));
+        lv_obj_t *pill = lv_obj_get_child(btn, 0);
+        lv_obj_t *dot = lv_obj_get_child(pill, 1);
+        if (!s_badge && dot)
+            lv_obj_delete(dot);
+        if (s_badge && !dot) {
+            dot = ps_ui_dot(pill, M3E_ROLE_WARNING, m3e_scale_px(8));
+            lv_obj_set_style_border_width(dot, 1, 0);
+            lv_obj_set_style_border_opa(dot, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(dot, m3e_color(M3E_ROLE_SURFACE), 0);
+            lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -m3e_scale_px(1), m3e_scale_px(1));
+            lv_obj_move_foreground(dot);
         }
         break;
     }

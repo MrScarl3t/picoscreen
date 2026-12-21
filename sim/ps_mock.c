@@ -135,7 +135,7 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     }
 
     m->console_count = 3;
-    set_str(m->console[0], PS_UI_CONSOLE_WIDTH, "PicoScreen M6b UI connected to Moonraker (mock)");
+    set_str(m->console[0], PS_UI_CONSOLE_WIDTH, "Connected to Moonraker");
     set_str(m->console[1], PS_UI_CONSOLE_WIDTH, "Klipper state: Ready");
     set_str(m->console[2], PS_UI_CONSOLE_WIDTH, "echo: Last valid G-code: G28");
 

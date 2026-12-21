@@ -152,7 +152,7 @@ void ps_ui_text_center(lv_obj_t *obj) {
 void ps_ui_dense(lv_obj_t *obj) {
     if (!obj)
         return;
-    lv_obj_set_style_min_height(obj, m3e_scale_px(34), 0);
+    lv_obj_set_style_min_height(obj, 0, 0);
     lv_obj_set_style_min_width(obj, 0, 0);
     lv_obj_set_style_pad_ver(obj, m3e_scale_px(4), 0);
     lv_obj_set_style_pad_hor(obj, m3e_scale_px(8), 0);

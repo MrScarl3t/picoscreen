@@ -56,6 +56,7 @@ static inline lv_obj_t *ps_sys_segment_row(lv_obj_t *body, const char *title,
     (void)ps_sys_heading(body, title);
     lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
     lv_obj_set_width(seg, LV_PCT(100));
+    ps_ui_segment_fill(seg);
     for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
         lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(9));
     return seg;
@@ -79,7 +80,7 @@ static inline ps_card_parts ps_sys_card(lv_obj_t *parent) {
     lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
     if (card.body)
         lv_obj_set_height(card.body, LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, 2, 1, 0);
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
     return card;
 }
 

@@ -240,18 +240,18 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     ps_ui_pad(body, 0, 4, 4);
     ps_ui_scrollbar_gutter(body);
     s_summary = ps_ui_row(body);
+    lv_obj_set_size(s_summary, LV_PCT(100), LV_SIZE_CONTENT);
     ps_ui_pad(s_summary, 0, 4, 4);
     build_materials(body);
     lv_obj_t *filament = ps_ui_row(body);
     lv_obj_set_width(filament, LV_PCT(100));
     lv_obj_set_flex_align(filament, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_pad(filament, 0, 0, 4);
-    lv_obj_t *filament_caption =
-        ps_ui_label(filament, "FILAMENT", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(filament_caption, &lv_font_montserrat_10);
+    ps_ui_text_font(
+        ps_ui_label(filament, "FILAMENT", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT),
+        &lv_font_montserrat_10);
     lv_obj_t *grid_col = ps_ui_col(filament);
     lv_obj_set_flex_grow(grid_col, 1);
-    lv_obj_set_width(grid_col, 0);
     ps_spools_color_grid_build(grid_col, s_rgb, color_picked, NULL);
     build_group(body);
     ps_spools_remaining_build(body, s_material, rem_g, rem_total, remaining_changed, NULL);

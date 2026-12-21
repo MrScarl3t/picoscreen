@@ -74,25 +74,22 @@ static void apply_layout(lv_obj_t *nav) {
         return;
     bool rail = st->layout == M3E_NAV_RAIL;
     lv_obj_set_flex_flow(nav, rail ? LV_FLEX_FLOW_COLUMN : LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(nav, rail ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_SPACE_EVENLY,
-                          LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(nav, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_all(nav, st->compact ? m3e_scale_px(2) : m3e_space(1), 0);
     lv_obj_set_style_pad_gap(nav, st->compact ? 0 : m3e_space(1), 0);
     int32_t item_h =
         st->icon_only ? m3e_scale_px(44) : (st->compact ? m3e_scale_px(40) : m3e_scale_px(56));
-    if (rail) {
-        int32_t available = lv_obj_get_height(nav) - m3e_scale_px(8);
-        while (item_h > m3e_scale_px(36) && item_h * (int32_t)st->count > available)
-            item_h -= m3e_scale_px(4);
-    }
     for (size_t i = 0; i < st->count; i++) {
         lv_obj_t *btn = st->buttons[i];
         if (!btn)
             continue;
         lv_obj_set_height(btn, item_h);
         lv_obj_set_width(btn, rail ? LV_PCT(100) : LV_SIZE_CONTENT);
-        lv_obj_set_flex_grow(btn, rail ? 0 : 1);
+        lv_obj_set_flex_grow(btn, 1);
         lv_obj_set_style_pad_ver(btn, st->compact ? m3e_scale_px(2) : m3e_space(1), 0);
+        if (rail)
+            lv_obj_set_style_pad_top(btn, 0, 0);
         lv_obj_set_style_pad_hor(btn, st->compact ? 0 : m3e_space(1), 0);
         lv_obj_set_style_pad_row(btn, 0, 0);
         apply_item_fonts(st, i, btn);

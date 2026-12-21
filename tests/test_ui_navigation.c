@@ -104,7 +104,7 @@ void check_m17_keyboard(int32_t w, int32_t h) {
         PS_CHECK(pad_before.y1 >= input_before.y2);
         PS_CHECK(pad_before.y2 < sh);
     }
-    label = test_ui_find_label_text(content, "PicoScreen M6b UI connected", true);
+    label = test_ui_find_label_text(content, "Connected to Moonraker", true);
     PS_CHECK(label != NULL && !effectively_visible(label));
 
     test_ui_click_label_button(content, "Shift");
