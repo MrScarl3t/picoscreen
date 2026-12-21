@@ -17,7 +17,7 @@ void check_spools_mmu(int32_t w, int32_t h) {
     test_ui_dump_ppm("m16-spools-mmu", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Toolheads", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Path", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Path", false) == NULL);
 
     layer = ps_ui_layer();
     lv_obj_clean(layer);

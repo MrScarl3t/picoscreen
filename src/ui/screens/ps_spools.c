@@ -1,7 +1,7 @@
 /*
  * Purpose: Composes the Tier 3 Spools screen: toolbar, tool filters, slot grid, editor entry.
  * Ownership: Creates widgets under the shell content parent; no retained widget state.
- * Threading: Single UI thread; density/tab/filter state are static selection indices.
+ * Threading: Single UI thread; tab/filter state are static selection indices.
  * Lifetime: Widgets are LVGL-owned and rebuilt on navigation or selection change.
  * Related: ui/ps_ui.h, core/ps_spools.h, ui/screens/ps_spools_host.h
  */
@@ -13,14 +13,12 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
-#include "ui/screens/ps_modal_mmu_path.h"
+#include "ui/screens/ps_print_layout.h"
 #include "ui/screens/ps_spools_cards.h"
 #include "ui/screens/ps_spools_dryer.h"
 #include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_system_pages.h"
-
-static int32_t s_density = 0; /* 0 Auto-Fit, 1 List, 2 2x2, 3 4x2 */
 
 static int32_t spools_tab(void) {
     return ps_ui_screen_subtab(PS_SCREEN_ID_spools) == 1 ? 1 : 0;
@@ -32,12 +30,6 @@ static void tab_pressed(lv_event_t *e) {
         return;
     ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, index);
     ps_spools_filter_reset();
-    ps_ui_refresh_screen();
-}
-
-static void density_pressed(lv_event_t *e) {
-    (void)e;
-    s_density = (s_density + 1) % 4;
     ps_ui_refresh_screen();
 }
 
@@ -76,38 +68,15 @@ static void mmu_pressed(lv_event_t *e) {
     ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_MMU);
 }
 
-static void path_pressed(lv_event_t *e) {
-    (void)e;
-    ps_modal_mmu_path_open(ps_ui_layer(), ps_ui_ctx_get());
-}
-
 static lv_obj_t *toolbar_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
                                 lv_event_cb_t cb) {
     lv_obj_t *btn = m3e_button_create(parent, label, variant);
+    ps_ui_dense(btn);
     lv_obj_set_height(btn, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     return btn;
-}
-
-static lv_obj_t *segment_box(lv_obj_t *parent, const char *const *labels, uint32_t count,
-                             uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *box = ps_ui_flat_box(parent, 34, M3E_ROLE_SURFACE_LOW, true);
-    lv_obj_set_width(box, LV_SIZE_CONTENT);
-    lv_obj_set_height(box, m3e_scale_px(34));
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, 0, 0, 4);
-    for (uint32_t i = 0; i < count; i++) {
-        lv_obj_t *btn =
-            m3e_button_create(box, labels[i], i == active ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
-        lv_obj_set_height(btn, m3e_scale_px(32));
-        ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(btn, 8);
-        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
-    }
-    return box;
 }
 
 static uint8_t tool_count(const ps_ui_model *model) {
@@ -123,48 +92,35 @@ static uint8_t tool_count(const ps_ui_model *model) {
 
 static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
                           const ps_ui_ctx *ctx) {
-    const ps_ui_model *model = ctx->model;
     static const char *const tabs[] = {"Toolheads", "Spoolman"};
-    const char *const density[] = {PS_UI_TR(auto), PS_UI_TR(list), "2x2", "4x2"};
-    lv_obj_t *bar = ps_ui_col(parent);
-    lv_obj_set_width(bar, LV_PCT(100));
-    ps_ui_pad(bar, 0, 4, 4);
-    lv_obj_t *row1 = ps_ui_row(bar);
-    lv_obj_set_width(row1, LV_PCT(100));
-    lv_obj_set_height(row1, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row1, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row1, 0, 0, 4);
-    (void)segment_box(row1, tabs, 2, (uint32_t)spools_tab(), tab_pressed);
-    (void)toolbar_button(row1, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
-    if ((model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0)
-        (void)toolbar_button(row1, "Path", M3E_BUTTON_STANDARD, path_pressed);
-    (void)ps_spools_dryer_button(row1, ctx);
-    if (slot_total > 1 || tools > 1) {
-        lv_obj_t *row2 = ps_ui_row(bar);
-        lv_obj_set_width(row2, LV_PCT(100));
-        ps_ui_pad(row2, 0, 0, m3e_space(2));
-        if (slot_total > 1)
-            (void)toolbar_button(row2, density[s_density], M3E_BUTTON_OUTLINED, density_pressed);
-        if (tools > 1)
-            ps_spools_filter_build(row2, slot_total, tools);
-    }
+    lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_size(row, LV_PCT(100), m3e_scale_px(34));
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row, 0, 0, m3e_space(1));
+    lv_obj_set_scrollable(row, true);
+    lv_obj_set_scroll_dir(row, LV_DIR_HOR);
+    lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
+    (void)ps_ui_segment_compact(row, tabs, 2, (uint8_t)spools_tab(), tab_pressed);
+    (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
+    (void)ps_spools_dryer_button(row, ctx);
+    if (tools > 1)
+        ps_spools_filter_build(row, slot_total, tools);
 }
 
-static uint32_t grid_cols(uint8_t count) {
-    if (s_density == 1)
+static uint32_t grid_cols(uint8_t count, uint8_t layout) {
+    if (layout == PS_PRINT_LAYOUT_LIST)
         return 1;
-    if (s_density == 2)
+    if (layout == PS_PRINT_LAYOUT_2X2)
         return 2;
-    if (s_density == 3)
+    if (layout == PS_PRINT_LAYOUT_4X2)
         return 4;
     if (count <= 1)
         return 1;
     return count <= 4 ? count : 4;
 }
 
-static int32_t ring_px(uint32_t cols, bool fill) {
-    if (s_density == 1)
+static int32_t ring_px(uint32_t cols, bool fill, uint8_t layout) {
+    if (layout == PS_PRINT_LAYOUT_LIST)
         return 60;
     if (!fill)
         return cols >= 4 ? 68 : 76;
@@ -174,7 +130,7 @@ static int32_t ring_px(uint32_t cols, bool fill) {
 }
 
 static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count,
-                       const char *empty_text) {
+                       const char *empty_text, uint8_t total, uint8_t layout) {
     lv_obj_t *grid = ps_ui_col(parent);
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
@@ -189,22 +145,25 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
         ps_ui_text_center(empty);
         return;
     }
-    uint32_t cols = grid_cols(count);
+    uint32_t cols = grid_cols(count, layout);
     uint32_t rows = (count + cols - 1) / cols;
-    bool fill = s_density == 0 && rows == 1;
-    int32_t ring = ring_px(cols, fill);
+    bool fill = layout == PS_PRINT_LAYOUT_AUTO && rows == 1;
+    uint32_t total_cols = grid_cols(total, layout);
+    int32_t ring =
+        ring_px(total_cols, layout == PS_PRINT_LAYOUT_AUTO && total <= total_cols, layout);
     for (uint32_t r = 0; r < rows; r++) {
         lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_set_height(row, fill ? LV_PCT(100) : m3e_scale_px(s_density == 1 ? 104 : 120));
+        lv_obj_set_height(row, fill ? LV_PCT(100)
+                                    : m3e_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         ps_ui_pad(row, 0, 0, 4);
         for (uint32_t c = 0; c < cols; c++) {
             uint32_t i = r * cols + c;
             if (i >= count)
                 break;
-            (void)ps_spools_card_create(row, slots[i], s_density == 1, fill, spools_tab() == 1,
-                                        ring);
+            (void)ps_spools_card_create(row, slots[i], layout == PS_PRINT_LAYOUT_LIST, fill,
+                                        spools_tab() == 1, ring);
         }
     }
 }
@@ -241,6 +200,6 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (tab == 1 && total == 0)
         empty =
             ps_spools_host_connected(&model->spools) ? "No spools in Spoolman" : "Spoolman offline";
-    build_grid(root, shown, shown_count, empty);
+    build_grid(root, shown, shown_count, empty, total, model->file_layout);
     return root;
 }

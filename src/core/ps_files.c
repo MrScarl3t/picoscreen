@@ -32,6 +32,9 @@ static int compare_entries(const ps_file_entry *left, const ps_file_entry *right
     if (sort == PS_FILE_SORT_NEWEST) {
         result =
             left->modified == right->modified ? 0 : (left->modified > right->modified ? -1 : 1);
+    } else if (sort == PS_FILE_SORT_OLDEST) {
+        result =
+            left->modified == right->modified ? 0 : (left->modified < right->modified ? -1 : 1);
     } else if (sort == PS_FILE_SORT_SIZE) {
         result = left->size == right->size ? 0 : (left->size > right->size ? -1 : 1);
     } else if (sort == PS_FILE_SORT_DURATION) {
@@ -236,6 +239,8 @@ const char *ps_file_sort_name(ps_file_sort sort) {
     switch (sort) {
     case PS_FILE_SORT_NAME:
         return "Name";
+    case PS_FILE_SORT_OLDEST:
+        return "Oldest";
     case PS_FILE_SORT_SIZE:
         return "Size";
     case PS_FILE_SORT_DURATION:

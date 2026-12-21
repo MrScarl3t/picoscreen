@@ -52,6 +52,10 @@ static void test_list_parse_sort(void) {
     PS_CHECK(strcmp(ps_files_at(&list, 0)->name, "Voron_StealthBurner_Main.gcode") == 0);
     PS_CHECK(strcmp(ps_files_at(&list, 3)->name, "Cube.gcode") == 0);
 
+    ps_files_apply(&list, NULL, PS_FILE_SORT_OLDEST);
+    PS_CHECK(strcmp(ps_files_at(&list, 0)->name, "Cube.gcode") == 0);
+    PS_CHECK(strcmp(ps_files_at(&list, 3)->name, "Voron_StealthBurner_Main.gcode") == 0);
+
     ps_files_apply(&list, NULL, PS_FILE_SORT_NAME);
     PS_CHECK(strcmp(ps_files_at(&list, 0)->name, "Benchy_0.2mm_PLA.gcode") == 0);
     PS_CHECK(strcmp(ps_files_at(&list, 1)->name, "Cube.gcode") == 0);

@@ -87,7 +87,7 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
     ps_card_parts tile = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_flex_grow(tile.card, 1);
     lv_obj_set_height(tile.card, 78);
-    ps_ui_pad(tile.card, 3, 0, 0);
+    ps_ui_pad(tile.card, m3e_space(1), m3e_space(1), 0);
     lv_obj_set_flex_align(tile.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     char title[40];
@@ -142,9 +142,9 @@ static void zoffset_row(lv_obj_t *parent) {
     lv_obj_set_width(minus, m3e_scale_px(44));
     ps_ui_text_font(minus, &lv_font_montserrat_10);
     lv_obj_t *value = ps_ui_label(controls, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_label_bind_text(value, ps_subj_zoffset, "%s");
+    lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
     ps_ui_text_center(value);
-    lv_obj_set_width(value, m3e_scale_px(44));
+    lv_obj_set_width(value, m3e_scale_px(52));
     ps_ui_text_font(value, &lv_font_montserrat_10);
     lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
     lv_obj_set_width(plus, m3e_scale_px(44));
@@ -198,7 +198,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *layer = ps_ui_row(ring);
     lv_obj_set_clickable(layer, false);
     lv_obj_align(layer, LV_ALIGN_BOTTOM_MID, 0, compact ? -25 : -29);
-    ps_ui_pad(layer, 0, 0, 1);
+    ps_ui_pad(layer, 0, 0, m3e_space(1));
     (void)ps_ui_bind_int(layer, ps_subj_layer, PS_UI_TR(layer_format), M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
     (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,

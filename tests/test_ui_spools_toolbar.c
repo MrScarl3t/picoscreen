@@ -79,9 +79,9 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     gcode_capture cap;
     lv_obj_t *layer;
     static const char *const toolbar_labels[] = {
-        "Toolheads", "Spoolman", "Auto", "T0", "T1", "Dryer", "Path", "MMU",
+        "Toolheads", "Spoolman", "All (2)", "T0", "T1", "Dryer", "MMU",
     };
-    static const char *const drying_labels[] = {"Drying 55C", "Path", "MMU", "T0"};
+    static const char *const drying_labels[] = {"Drying 55C", "MMU", "T0"};
 
     test_ui_fill_live(&toolbar, false, true);
     toolbar.active_screen = PS_SCREEN_ID_spools;

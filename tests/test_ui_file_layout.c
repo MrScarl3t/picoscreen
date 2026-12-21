@@ -56,7 +56,7 @@ int file_card_rows(lv_obj_t *content, const char *const *names, uint32_t count, 
 
 void check_print_header_row(lv_obj_t *content) {
     lv_obj_t *files = test_ui_find_label_text(content, "Files", false);
-    lv_obj_t *sort = test_ui_find_label_text(content, "Sort", true);
+    lv_obj_t *sort = test_ui_find_label_text(content, "Newest", true);
     lv_obj_t *search = test_ui_find_label_text(content, "Search", false);
     PS_CHECK(files != NULL);
     PS_CHECK(sort != NULL);
@@ -76,7 +76,7 @@ void check_print_header_row(lv_obj_t *content) {
         PS_CHECK(ab <= 6);
         PS_CHECK(ac <= 6);
         const char *sort_text = lv_label_get_text(sort);
-        PS_CHECK(sort_text != NULL && strcmp(sort_text, "Sort " LV_SYMBOL_DOWN) == 0);
+        PS_CHECK(sort_text != NULL && strcmp(sort_text, "Newest " LV_SYMBOL_DOWN) == 0);
         lv_obj_t *sort_btn = lv_obj_get_parent(sort);
         lv_area_t lb;
         lv_area_t bb;

@@ -56,7 +56,11 @@ lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     for (uint8_t i = 0; i < m->queue_count && i < PS_UI_QUEUE_MAX; i++) {
         const ps_ui_queue_item *item = &m->queue[i];
         ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
-        lv_obj_set_width(card.card, LV_PCT(100));
+        lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
+        lv_obj_set_height(card.body, LV_SIZE_CONTENT);
+        lv_obj_set_flex_grow(card.body, 0);
+        lv_obj_set_hidden(card.header, true);
+        lv_obj_set_hidden(card.footer, true);
         ps_ui_pad(card.card, m3e_space(2), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
@@ -68,6 +72,7 @@ lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         (void)badge;
         lv_obj_t *info = ps_ui_col(card.body);
         lv_obj_set_flex_grow(info, 1);
+        lv_obj_set_width(info, 0);
         lv_obj_t *name = ps_ui_label(info, item->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
         lv_obj_set_width(name, LV_PCT(100));
         ps_ui_single_line(name);
@@ -110,7 +115,11 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     for (uint8_t i = 0; i < m->history_count && i < PS_UI_HISTORY_MAX; i++) {
         const ps_ui_history_item *item = &m->history[i];
         ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
-        lv_obj_set_width(card.card, LV_PCT(100));
+        lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
+        lv_obj_set_height(card.body, LV_SIZE_CONTENT);
+        lv_obj_set_flex_grow(card.body, 0);
+        lv_obj_set_hidden(card.header, true);
+        lv_obj_set_hidden(card.footer, true);
         ps_ui_pad(card.card, m3e_space(2), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
@@ -146,8 +155,14 @@ lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     wrap = ps_ui_col(parent);
     lv_obj_set_width(wrap, LV_PCT(100));
     lv_obj_set_flex_grow(wrap, 1);
+    lv_obj_t *header = ps_ui_row(wrap);
+    lv_obj_set_width(header, LV_PCT(100));
+    lv_obj_set_height(header, LV_SIZE_CONTENT);
+    lv_obj_set_flex_align(header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_label(header, "Queue", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     if (ctx->model->queue_count > 0) {
-        lv_obj_t *clear = m3e_button_create(wrap, PS_UI_TR(queue_clear), M3E_BUTTON_OUTLINED);
+        lv_obj_t *clear = m3e_button_create(header, PS_UI_TR(queue_clear), M3E_BUTTON_OUTLINED);
         lv_obj_set_height(clear, m3e_scale_px(28));
         ps_ui_dense(clear);
         lv_obj_set_state(clear, LV_STATE_DISABLED,

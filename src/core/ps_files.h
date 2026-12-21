@@ -37,7 +37,8 @@ typedef enum ps_file_sort {
     PS_FILE_SORT_NEWEST = 0,
     PS_FILE_SORT_NAME = 1,
     PS_FILE_SORT_SIZE = 2,
-    PS_FILE_SORT_DURATION = 3
+    PS_FILE_SORT_DURATION = 3,
+    PS_FILE_SORT_OLDEST = 4
 } ps_file_sort;
 
 typedef struct ps_file_entry {

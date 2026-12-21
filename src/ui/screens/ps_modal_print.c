@@ -182,19 +182,24 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     st->mesh = model && (model->caps.flags & PS_CAP_BED_MESH);
     st->level = model && (model->caps.flags & PS_CAP_GCODE_MOVE);
     st->purge = model && (model->caps.flags & PS_CAP_PURGE_LINE);
-    lv_obj_t *chips = m3e_chip_bar_create(body);
+    lv_obj_t *chips = ps_ui_row(body);
     lv_obj_set_width(chips, LV_PCT(100));
-    lv_obj_t *mesh = m3e_chip_bar_add(chips, PS_UI_TR(bed_mesh), st->mesh, print_toggle, st);
-    lv_obj_t *level = m3e_chip_bar_add(chips, "Level", st->level, print_toggle, st);
-    lv_obj_t *purge = m3e_chip_bar_add(chips, PS_UI_TR(purge_line), st->purge, print_toggle, st);
-    lv_obj_t *toggles[3] = {mesh, level, purge};
+    ps_ui_pad(chips, 0, 0, m3e_space(1));
+    const char *labels[] = {PS_UI_TR(bed_mesh), "Level", PS_UI_TR(purge_line)};
+    bool selected[] = {st->mesh, st->level, st->purge};
+    lv_obj_t *toggles[3] = {NULL};
     for (int i = 0; i < 3; i++) {
-        if (!toggles[i])
+        lv_obj_t *chip = m3e_button_create(chips, labels[i], M3E_BUTTON_OUTLINED);
+        toggles[i] = chip;
+        if (!chip)
             continue;
-        ps_ui_dense(toggles[i]);
-        lv_obj_set_flex_grow(toggles[i], 1);
-        lv_obj_set_width(toggles[i], 0);
-        lv_obj_set_height(toggles[i], compact ? 32 : 36);
+        lv_obj_set_checkable(chip, true);
+        m3e_button_set_checked(chip, selected[i]);
+        lv_obj_add_event_cb(chip, print_toggle, LV_EVENT_VALUE_CHANGED, st);
+        ps_ui_dense(chip);
+        lv_obj_set_flex_grow(chip, 1);
+        lv_obj_set_width(chip, 0);
+        lv_obj_set_height(chip, compact ? 32 : 36);
     }
 
     lv_obj_t *status = NULL;
@@ -207,12 +212,10 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         ps_ui_fit(status);
     }
 
+    lv_obj_t *del = ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), M3E_BUTTON_OUTLINED);
+    lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
-    lv_obj_t *del = m3e_button_create(body, PS_UI_TR(printer_delete), M3E_BUTTON_OUTLINED);
-    ps_ui_dense(del);
-    lv_obj_set_height(del, m3e_scale_px(28));
-    lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
     char delete_path[PS_INTENT_PATH_MAX];
     bool can_delete =
         ps_print_action_can_delete(model) &&

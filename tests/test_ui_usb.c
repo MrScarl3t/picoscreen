@@ -124,7 +124,7 @@ void check_m19_usb(int32_t w, int32_t h) {
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(ps_print_tab() == PS_PRINT_TAB_USB);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "USB drive", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "/media/usb0", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "/media/usb0", false) == NULL);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "USB_Benchy.gcode", false) != NULL);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "USB_Cube.gcode", false) != NULL);
     PS_CHECK(test_ui_count_label_text(ps_shell_content(), "Print", false) == 0);

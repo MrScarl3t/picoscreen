@@ -23,14 +23,11 @@ static void filter_pressed(lv_event_t *e) {
 
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
     lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, 0);
-    lv_obj_set_flex_grow(row, 1);
+    lv_obj_set_width(row, LV_SIZE_CONTENT);
     lv_obj_set_height(row, 32);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, 4);
-    lv_obj_set_scrollable(row, true);
-    lv_obj_set_scroll_dir(row, LV_DIR_HOR);
-    lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scrollable(row, false);
     char label[20];
     snprintf(label, sizeof(label), "All (%u)", (unsigned)total);
     for (uint32_t code = 0; code <= tools; code++) {
@@ -43,7 +40,8 @@ void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
                                   : ps_spools_filter_selected() == (int32_t)(code - 1);
         lv_obj_t *pill =
             m3e_button_create(row, text, selected ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
-        lv_obj_set_height(pill, 32);
+        ps_ui_dense(pill);
+        lv_obj_set_height(pill, 30);
         ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
         lv_obj_set_ext_click_area(pill, 8);
         m3e_button_set_checked(pill, selected);

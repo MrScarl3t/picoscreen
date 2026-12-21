@@ -77,7 +77,20 @@ void ps_print_set_query(const char *query) {
 
 static void sort_pressed(lv_event_t *e) {
     (void)e;
-    s_sort = (ps_file_sort)(((unsigned)s_sort + 1u) % 4u);
+    switch (s_sort) {
+    case PS_FILE_SORT_NEWEST:
+        s_sort = PS_FILE_SORT_OLDEST;
+        break;
+    case PS_FILE_SORT_OLDEST:
+        s_sort = PS_FILE_SORT_NAME;
+        break;
+    case PS_FILE_SORT_NAME:
+        s_sort = PS_FILE_SORT_SIZE;
+        break;
+    default:
+        s_sort = PS_FILE_SORT_NEWEST;
+        break;
+    }
     ps_ui_refresh_screen();
 }
 
@@ -191,8 +204,14 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
         ps_ui_chip(row, count_text, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
     if (count)
         ps_ui_text_font(count, &lv_font_montserrat_10);
-    lv_obj_t *sort = m3e_button_create(row, "Sort " LV_SYMBOL_DOWN, M3E_BUTTON_OUTLINED);
-    tune_button(sort, compact ? 62 : m3e_space(26), compact);
+    static const char *const sort_labels[] = {
+        [PS_FILE_SORT_NEWEST] = "Newest " LV_SYMBOL_DOWN,
+        [PS_FILE_SORT_OLDEST] = "Oldest " LV_SYMBOL_DOWN,
+        [PS_FILE_SORT_NAME] = "A-Z " LV_SYMBOL_DOWN,
+        [PS_FILE_SORT_SIZE] = "Size " LV_SYMBOL_DOWN,
+    };
+    lv_obj_t *sort = m3e_button_create(row, sort_labels[s_sort], M3E_BUTTON_OUTLINED);
+    tune_button(sort, compact ? 72 : m3e_space(26), compact);
     lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
     if (sort_label)
         lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);

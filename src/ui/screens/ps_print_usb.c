@@ -57,18 +57,19 @@ static void header(lv_obj_t *parent, const ps_ui_model *m) {
     ps_ui_pad(row, 0, 0, m3e_space(2));
     lv_obj_t *title = ps_ui_label(row, "USB drive", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
     ps_ui_single_line(title);
-    if (m->usb_mount[0] != '\0') {
-        lv_obj_t *mount = ps_ui_caption(row, m->usb_mount, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_set_flex_grow(mount, 1);
-        lv_obj_set_width(mount, 0);
-        ps_ui_text_font(mount, &lv_font_montserrat_10);
-        ps_ui_single_line(mount);
-    } else {
-        lv_obj_t *spacer = ps_ui_row(row);
-        lv_obj_set_flex_grow(spacer, 1);
-        lv_obj_set_width(spacer, 0);
-        lv_obj_set_height(spacer, 1);
-    }
+    lv_obj_t *status = ps_ui_caption(
+        row,
+        ps_print_action_can_eject(m)
+            ? ""
+            : (!m->control_enabled ? "Read-only"
+               : (m->link_state == PS_LINK_DISCONNECTED || m->link_state == PS_LINK_CONNECTING)
+                   ? "Offline"
+                   : "Busy printing"),
+        M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_flex_grow(status, 1);
+    lv_obj_set_width(status, 0);
+    ps_ui_text_font(status, &lv_font_montserrat_10);
+    ps_ui_text_center(status);
     lv_obj_t *eject = ps_print_action_button(row, "Eject USB", M3E_BUTTON_TONAL);
     lv_obj_set_size(eject, 104, 32);
     lv_obj_set_ext_click_area(eject, 8);
@@ -129,7 +130,7 @@ lv_obj_t *ps_print_usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(body, 0, m3e_space(1), 0);
     lv_obj_set_flex_align(body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     if (!m || !m->usb_present) {
-        ps_ui_empty_state(body, PS_UI_TR(usb_disconnected));
+        ps_ui_text_center(ps_ui_empty_state(body, PS_UI_TR(usb_disconnected)));
         return body;
     }
     header(body, m);
@@ -141,7 +142,7 @@ lv_obj_t *ps_print_usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_text_font(caption, &lv_font_montserrat_10);
     }
     if (m->usb_file_count == 0) {
-        ps_ui_empty_state(body, PS_UI_TR(usb_empty));
+        ps_ui_text_center(ps_ui_empty_state(body, PS_UI_TR(usb_empty)));
         return body;
     }
     lv_obj_t *list = lv_obj_create(body);
