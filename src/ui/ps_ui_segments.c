@@ -8,6 +8,8 @@
 #include "ui/ps_ui_util.h"
 
 #include "m3e/m3e_inputs.h"
+#include "m3e/m3e_motion.h"
+#include "ui/ps_ui.h"
 
 static const lv_style_const_prop_t s_chip_props[] = {
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER),
@@ -87,4 +89,39 @@ lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool o
         m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
     m3e_style_apply_shape(box, M3E_SHAPE_FULL);
     return box;
+}
+
+static uint32_t tab_motion_duration(void) {
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!model || !model->animations || model->motion_level == 0)
+        return 0;
+    return m3e_motion_duration(M3E_SPRING_EFFECTS, 160);
+}
+
+void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active) {
+    m3e_chip_bar_select(bar, previous, active, tab_motion_duration());
+}
+
+static void pane_fade(void *pane, int32_t progress) {
+    lv_obj_set_style_opa(pane, (lv_opa_t)progress, 0);
+    lv_obj_set_style_translate_x(pane, (LV_OPA_COVER - progress) / 32, 0);
+}
+
+void ps_ui_tab_transition(lv_obj_t *pane) {
+    if (!pane)
+        return;
+    lv_anim_delete(pane, pane_fade);
+    uint32_t duration = tab_motion_duration();
+    if (!duration) {
+        pane_fade(pane, LV_OPA_COVER);
+        return;
+    }
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, pane);
+    lv_anim_set_exec_cb(&anim, pane_fade);
+    lv_anim_set_values(&anim, LV_OPA_70, LV_OPA_COVER);
+    lv_anim_set_duration(&anim, duration);
+    lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+    lv_anim_start(&anim);
 }

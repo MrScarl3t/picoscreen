@@ -52,7 +52,11 @@ all five JSON catalogs as described in [I18N.md](I18N.md).
   Give live values and badges their own space inside the card header.
 - Segmented controls are one `m3e_chip_bar`/`ps_ui_segment` shell on
   `SURFACE_LOW` with a 1 px `OUTLINE_VARIANT` hairline and a
-  `PRIMARY_CONTAINER` active chip; never border the active chip.
+  `PRIMARY_CONTAINER` active chip; never border the active chip. For tab
+  changes, call `ps_ui_segment_select()` with the previous and new indices
+  and `ps_ui_tab_transition()` on the newly visible content. The indicator
+  slides and content fades only when the model enables motion; the duration
+  follows the configured motion speed.
 - Compact buttons cap at 30 px. `ps_ui_text_font(button, ...)` does not reach an
   `m3e_button` label, which installs its own local font style; target
   `lv_obj_get_child(button, 0)` instead. The bundled Montserrat has no U+00B7,

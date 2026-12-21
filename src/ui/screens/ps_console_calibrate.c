@@ -19,38 +19,22 @@
 static lv_obj_t *s_panes[4];
 static uint32_t s_sub_tab;
 
-static void exclusive_chip(lv_event_t *e) {
-    lv_obj_t *chip = lv_event_get_current_target(e);
-    lv_obj_t *bar = lv_obj_get_parent(chip);
-    if (!bar)
-        return;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
-        lv_obj_t *child = lv_obj_get_child(bar, (int32_t)i);
-        lv_obj_t *label = lv_obj_get_child(child, 0);
-        if (child == chip) {
-            lv_obj_add_state(child, LV_STATE_CHECKED);
-            if (label)
-                lv_obj_add_state(label, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(child, LV_STATE_CHECKED);
-            if (label)
-                lv_obj_remove_state(label, LV_STATE_CHECKED);
-        }
-    }
-}
-
 static void sub_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    exclusive_chip(e);
     if (index < 0)
         index = 0;
     if (index > 3)
         index = 3;
+    uint32_t previous = s_sub_tab;
     s_sub_tab = (uint32_t)index;
+    lv_obj_t *chip = lv_event_get_current_target(e);
+    ps_ui_segment_select(lv_obj_get_parent(chip), previous, s_sub_tab);
     for (int i = 0; i < 4; i++) {
         if (s_panes[i])
             lv_obj_set_hidden(s_panes[i], i != index);
     }
+    if (previous != s_sub_tab)
+        ps_ui_tab_transition(s_panes[index]);
 }
 
 static void pane_deleted(lv_event_t *e) {

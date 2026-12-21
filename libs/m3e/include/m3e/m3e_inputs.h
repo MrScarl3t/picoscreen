@@ -27,6 +27,9 @@ lv_obj_t *m3e_chip_bar_create(lv_obj_t *parent);
 lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_event_cb_t cb,
                            void *user_data);
 
+/* Select one chip, optionally sliding the pill from the previous index. */
+void m3e_chip_bar_select(lv_obj_t *bar, uint32_t previous, uint32_t active, uint32_t duration);
+
 lv_obj_t *m3e_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea);
 
 #ifdef __cplusplus

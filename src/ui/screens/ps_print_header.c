@@ -12,6 +12,7 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -24,6 +25,7 @@
 static ps_file_sort s_sort = PS_FILE_SORT_NEWEST;
 static char s_query[48];
 static lv_obj_t *s_search_modal;
+static int32_t s_tab_from = -1;
 
 int ps_print_tab(void) {
     const ps_ui_model *m = ps_ui_model_get();
@@ -43,9 +45,18 @@ void ps_print_show_tab(int32_t tab) {
         tab = PS_PRINT_TAB_FILES;
     if (tab == PS_PRINT_TAB_USB && !(m && m->usb_present))
         tab = PS_PRINT_TAB_FILES;
+    int32_t previous = ps_print_tab();
     ps_ui_set_screen_subtab(PS_SCREEN_ID_print, tab);
-    if (m && m->active_screen == PS_SCREEN_ID_print)
+    if (m && m->active_screen == PS_SCREEN_ID_print) {
+        s_tab_from = previous != tab ? previous : -1;
         ps_ui_refresh_screen();
+        if (s_tab_from >= 0 && !ps_print_state_is_active(m->snap.state)) {
+            lv_obj_t *page = lv_obj_get_child(ps_shell_content(), -1);
+            if (page)
+                ps_ui_tab_transition(lv_obj_get_child(page, -1));
+        }
+        s_tab_from = -1;
+    }
 }
 
 int ps_print_layout_mode(void) {
@@ -180,6 +191,8 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
         active = PS_PRINT_TAB_FILES;
     lv_obj_t *tabs = pill_bar(parent, labels, count, active, tab_pressed);
     if (tabs) {
+        if (s_tab_from >= 0)
+            ps_ui_segment_select(tabs, (uint32_t)s_tab_from, active);
         lv_obj_set_height(tabs, m3e_scale_px(30));
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++)
             lv_obj_set_ext_click_area(lv_obj_get_child(tabs, (int32_t)i), 9);

@@ -20,6 +20,8 @@
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_system_pages.h"
 
+static int32_t s_tab_from = -1;
+
 static int32_t spools_tab(void) {
     return ps_ui_screen_subtab(PS_SCREEN_ID_spools) == 1 ? 1 : 0;
 }
@@ -28,9 +30,12 @@ static void tab_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (ps_ui_subtab_pressed(PS_SCREEN_ID_spools, index))
         return;
+    int32_t previous = spools_tab();
+    s_tab_from = previous != index ? previous : -1;
     ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, index);
     ps_spools_filter_reset();
     ps_ui_refresh_screen();
+    s_tab_from = -1;
 }
 
 static void sort_pressed(lv_event_t *e) {
@@ -100,7 +105,9 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    (void)ps_ui_segment_compact(row, tabs, 2, (uint8_t)spools_tab(), tab_pressed);
+    lv_obj_t *bar = ps_ui_segment_compact(row, tabs, 2, (uint8_t)spools_tab(), tab_pressed);
+    if (s_tab_from >= 0)
+        ps_ui_segment_select(bar, (uint32_t)s_tab_from, (uint32_t)spools_tab());
     (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
     (void)ps_spools_dryer_button(row, ctx);
     if (tools > 1)
@@ -201,5 +208,7 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         empty =
             ps_spools_host_connected(&model->spools) ? "No spools in Spoolman" : "Spoolman offline";
     build_grid(root, shown, shown_count, empty, total, model->file_layout);
+    if (s_tab_from >= 0)
+        ps_ui_tab_transition(lv_obj_get_child(root, -1));
     return root;
 }

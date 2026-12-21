@@ -1,3 +1,4 @@
+#include "m3e/m3e_motion.h"
 #include "ps_ui_test_harness.h"
 
 static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
@@ -11,6 +12,34 @@ static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
         if (p == through)
             break;
     }
+}
+
+static void check_tab_transition(ps_ui_model *model) {
+    static const char *labels[] = {"First", "Second"};
+    model->animations = true;
+    model->motion_level = 0;
+    ps_ui_set_model(model);
+    lv_obj_t *bar = ps_ui_segment(lv_screen_active(), labels, 2, 0, NULL);
+    lv_obj_t *first = lv_obj_get_child(bar, 0);
+    lv_obj_t *second = lv_obj_get_child(bar, 1);
+    ps_ui_segment_select(bar, 0, 1);
+    PS_CHECK(!lv_obj_has_state(first, LV_STATE_CHECKED));
+    PS_CHECK(lv_obj_has_state(second, LV_STATE_CHECKED));
+    PS_CHECK(lv_obj_get_style_bg_opa(second, LV_PART_MAIN) == LV_OPA_COVER);
+    model->motion_level = 2;
+    ps_ui_set_model(model);
+    ps_ui_segment_select(bar, 1, 0);
+    bool animated = m3e_motion_mode() != M3E_MOTION_OFF;
+    PS_CHECK(lv_obj_has_state(first, LV_STATE_CHECKED));
+    PS_CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) ==
+             (animated ? LV_OPA_TRANSP : LV_OPA_COVER));
+    test_ui_advance_ms(400);
+    PS_CHECK(lv_obj_get_style_bg_opa(first, LV_PART_MAIN) == LV_OPA_COVER);
+    model->animations = false;
+    ps_ui_set_model(model);
+    ps_ui_segment_select(bar, 0, 1);
+    PS_CHECK(lv_obj_get_style_bg_opa(second, LV_PART_MAIN) == LV_OPA_COVER);
+    lv_obj_delete(bar);
 }
 
 void check_history_and_motion(int32_t w, int32_t h) {
@@ -61,6 +90,8 @@ void check_history_and_motion(int32_t w, int32_t h) {
             check_unclipped(lv_obj_get_parent(label), NULL);
     }
     lv_obj_clean(ps_ui_layer());
+    if (w == 532 && h == 300 && !getenv("PS_UI_CAPTURE_THEME"))
+        check_tab_transition(&model);
 }
 
 void check_shared_styles_reinit(void) {

@@ -6,7 +6,6 @@
  * Related: m3e_tokens.
  */
 #include "m3e/m3e_inputs.h"
-
 #include <stdio.h>
 
 #include "m3e/m3e_button.h"
@@ -153,12 +152,75 @@ void m3e_stepper_set_step(lv_obj_t *stepper, int32_t step) {
         st->step = step;
 }
 
+static void indicator_tick(void *bar, int32_t value) {
+    (void)value;
+    lv_obj_invalidate(bar);
+}
+
+static void indicator_draw(lv_event_t *e) {
+    lv_obj_t *bar = lv_event_get_current_target(e);
+    lv_anim_t *anim = lv_anim_get(bar, indicator_tick);
+    if (!anim)
+        return;
+    lv_obj_t *from = lv_obj_get_child(bar, (int32_t)(uintptr_t)lv_anim_get_user_data(anim));
+    if (!from)
+        return;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *to = lv_obj_get_child(bar, (int32_t)i);
+        if (!lv_obj_has_state(to, LV_STATE_CHECKED))
+            continue;
+        lv_area_t a, b;
+        lv_obj_get_coords(from, &a);
+        lv_obj_get_coords(to, &b);
+        int32_t t = LV_CLAMP(anim->current_value, 0, 1000);
+        lv_area_t pill = {a.x1 + (b.x1 - a.x1) * t / 1000, a.y1 + (b.y1 - a.y1) * t / 1000,
+                          a.x2 + (b.x2 - a.x2) * t / 1000, a.y2 + (b.y2 - a.y2) * t / 1000};
+        lv_draw_rect_dsc_t dsc;
+        lv_draw_rect_dsc_init(&dsc);
+        dsc.bg_color = m3e_color(M3E_ROLE_PRIMARY_CONTAINER);
+        dsc.bg_opa = LV_OPA_COVER;
+        dsc.radius = lv_obj_get_style_radius(to, LV_PART_MAIN);
+        lv_draw_rect(lv_event_get_layer(e), &dsc, &pill);
+        break;
+    }
+}
+
+static void indicator_done(lv_anim_t *anim) {
+    lv_obj_t *bar = anim->var;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++)
+        lv_obj_set_style_bg_opa(lv_obj_get_child(bar, (int32_t)i), LV_OPA_COVER, LV_STATE_CHECKED);
+    lv_obj_invalidate(bar);
+}
+
+void m3e_chip_bar_select(lv_obj_t *bar, uint32_t previous, uint32_t active, uint32_t duration) {
+    if (!bar || active >= lv_obj_get_child_count(bar))
+        return;
+    lv_anim_delete(bar, indicator_tick);
+    bool animate = duration && previous != active && previous < lv_obj_get_child_count(bar);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
+        lv_obj_set_state(chip, LV_STATE_CHECKED, i == active);
+        lv_obj_set_state(lv_obj_get_child(chip, 0), LV_STATE_CHECKED, i == active);
+        lv_obj_set_style_bg_opa(chip, animate ? LV_OPA_TRANSP : LV_OPA_COVER, LV_STATE_CHECKED);
+    }
+    if (!animate)
+        return;
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, bar);
+    lv_anim_set_exec_cb(&anim, indicator_tick);
+    lv_anim_set_values(&anim, 0, 1000);
+    lv_anim_set_duration(&anim, duration);
+    lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+    lv_anim_set_user_data(&anim, (void *)(uintptr_t)previous);
+    lv_anim_set_completed_cb(&anim, indicator_done);
+    if (!lv_anim_start(&anim))
+        indicator_done(&anim);
+}
 lv_obj_t *m3e_chip_bar_create(lv_obj_t *parent) {
     lv_obj_t *bar = lv_obj_create(parent);
     lv_obj_set_scrollable(bar, false);
     lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
-    /* One segmented shell: low surface, 1 px outline-variant hairline, 12 px
-     * corners and a 3 px inset so the chips never look detached. */
     m3e_style_apply_bg(bar, M3E_ROLE_SURFACE_LOW);
     lv_obj_set_style_border_width(bar, 1, 0);
     lv_obj_set_style_border_opa(bar, LV_OPA_COVER, 0);
@@ -170,6 +232,7 @@ lv_obj_t *m3e_chip_bar_create(lv_obj_t *parent) {
     lv_obj_set_style_pad_row(bar, 2, 0);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_add_event_cb(bar, indicator_draw, LV_EVENT_DRAW_MAIN_END, NULL);
     return bar;
 }
 
@@ -199,15 +262,13 @@ lv_obj_t *m3e_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_e
     int32_t radius = lv_obj_get_style_radius(bar, 0) - lv_obj_get_style_pad_top(bar, 0) -
                      lv_obj_get_style_border_width(bar, 0);
     lv_obj_set_style_radius(chip, LV_MAX(0, radius), 0);
-    /* Unselected chips are flat: no fill, no border, no ring. The active chip
-     * is the only filled pill in the shell. */
     lv_obj_set_style_bg_opa(chip, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(chip, 0, 0);
     lv_obj_set_style_outline_width(chip, 0, LV_STATE_FOCUSED);
     lv_obj_set_style_outline_width(chip, 0, LV_STATE_FOCUS_KEY);
     lv_obj_add_style(chip, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
     lv_obj_set_style_bg_opa(chip, LV_OPA_COVER, LV_STATE_CHECKED);
-    lv_obj_set_style_radius(chip, 9, LV_STATE_CHECKED);
+    lv_obj_set_style_radius(chip, LV_MAX(0, radius), LV_STATE_CHECKED);
     lv_obj_t *text =
         m3e_label_create(chip, label ? label : "", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);

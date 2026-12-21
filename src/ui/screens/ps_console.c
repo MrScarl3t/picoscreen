@@ -55,36 +55,19 @@ static void console_deleted(lv_event_t *e) {
     ps_console_autocomplete_reset();
 }
 
-static void exclusive_chip(lv_event_t *e) {
-    lv_obj_t *chip = lv_event_get_current_target(e);
-    lv_obj_t *bar = lv_obj_get_parent(chip);
-    if (!bar)
-        return;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
-        lv_obj_t *child = lv_obj_get_child(bar, (int32_t)i);
-        lv_obj_t *label = lv_obj_get_child(child, 0);
-        if (child == chip) {
-            lv_obj_add_state(child, LV_STATE_CHECKED);
-            if (label)
-                lv_obj_add_state(label, LV_STATE_CHECKED);
-        } else {
-            lv_obj_remove_state(child, LV_STATE_CHECKED);
-            if (label)
-                lv_obj_remove_state(label, LV_STATE_CHECKED);
-        }
-    }
-}
-
 static void tab_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (!ps_policy_allow_terminal() || (index == 2 && !ps_policy_allow_calibration()))
         return;
     if (ps_ui_subtab_pressed(PS_SCREEN_ID_console, index))
         return;
-    exclusive_chip(e);
+    lv_obj_t *chip = lv_event_get_current_target(e);
+    ps_ui_segment_select(lv_obj_get_parent(chip), (uint32_t)console_tab(), (uint32_t)index);
     ps_console_show_tab(index);
-    if (s_root && index != s_pane_tab)
+    if (s_root && index != s_pane_tab) {
         console_mount(s_root, index);
+        ps_ui_tab_transition(s_pane);
+    }
 }
 
 static lv_obj_t *(*const k_console_panes[4])(lv_obj_t *, const ps_ui_ctx *) = {
