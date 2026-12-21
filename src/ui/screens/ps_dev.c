@@ -13,6 +13,7 @@
 #include "config/ps_policy.h"
 #include "core/ps_diag.h"
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
@@ -40,6 +41,8 @@ static void unlock_async(void *unused) {
     (void)unused;
     ps_ui_rebuild();
 }
+
+static void disable_confirmed(void *unused);
 
 void ps_dev_version_tap(void) {
     const ps_ui_model *model = ps_ui_model_get();
@@ -83,6 +86,13 @@ static void disable_async(void *unused) {
 
 static void disable_pressed(lv_event_t *e) {
     (void)e;
+    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(dev_disable_confirm),
+                       PS_UI_TR(dev_disable_confirm_note), PS_UI_TR(disable), PS_UI_TR(cancel),
+                       disable_confirmed, NULL);
+}
+
+static void disable_confirmed(void *unused) {
+    (void)unused;
     s_taps = 0;
     ps_ui_notify_setting(PS_UI_SETTING_DEV_MODE, 0);
     ps_ui_toast_show("Developer Mode Disabled", DEV_TOAST_MS, false);
@@ -124,7 +134,7 @@ static void build_header(lv_obj_t *root) {
     lv_obj_set_width(sub, LV_PCT(100));
     lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
 
-    lv_obj_t *disable = m3e_button_create(head, "Disable Dev Mode", M3E_BUTTON_DANGER);
+    lv_obj_t *disable = m3e_button_create(head, PS_UI_TR(dev_disable), M3E_BUTTON_OUTLINED);
     ps_ui_dense(disable);
     lv_obj_set_height(disable, 40);
     lv_obj_set_ext_click_area(disable, 4);

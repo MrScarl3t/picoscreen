@@ -257,6 +257,7 @@ void test_select_tool_capabilities(void) {
 
 void test_extended_encoding(void) {
     setup();
+    expect_text(ps_intent_make(PS_INTENT_QUEUE_CLEAR), PS_CMD_QUEUE_CLEAR, "{\"all\":true}");
     expect_text(ps_intent_queue_add("part.gcode"), PS_CMD_QUEUE_ADD,
                 "{\"filenames\":[\"part.gcode\"]}");
     expect_text(ps_intent_gcode("M105"), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M105\"}");

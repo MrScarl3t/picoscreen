@@ -12,6 +12,7 @@
 #include "config/ps_policy.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
+#include "ps_build_config.h"
 
 #include "ui/ps_ui_util.h"
 #if !PS_OEM_LOCK_DEV
@@ -60,17 +61,22 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (ps_policy_allow_dev_mode())
         lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
 #endif
-    ps_sys_info(card.body, "Build tier", PS_TIER_NAME);
-    ps_sys_info(card.body, PS_UI_TR(firmware), ps_firmware_name(ctx->model->firmware));
-    snprintf(text, sizeof(text), "%s:%u", ctx->model->snap.printer.host,
-             (unsigned)ctx->model->snap.printer.port);
-    ps_sys_info(card.body, "Moonraker", text);
-    ps_sys_info(card.body, "UI", "LVGL 9.6 / m3e");
+    ps_sys_info(card.body, PS_UI_TR(about_commit),
+                PS_BUILD_COMMIT[0] ? PS_BUILD_COMMIT : PS_UI_TR(unknown));
+    ps_sys_info(card.body, PS_UI_TR(about_tier), PS_TIER_NAME);
+    ps_sys_info(card.body, PS_UI_TR(about_isa), PS_BUILD_ISA);
+    ps_sys_info(card.body, "Moonraker",
+                ctx->model->moonraker_version[0] ? ctx->model->moonraker_version
+                                                 : PS_UI_TR(unknown));
+    ps_sys_info(card.body, ps_firmware_name(ctx->model->firmware),
+                ctx->model->klipper_version[0] ? ctx->model->klipper_version : PS_UI_TR(unknown));
     if (ps_policy_allow_config_ui()) {
-        ps_sys_note(card.body, "Backup picoscreen.cfg and the binary before upgrading.");
-        ps_sys_note(card.body, "Maintenance notes live in docs/ARCHITECTURE.md.");
-        ps_sys_action(card.body, "Backup & Restore", backup_pressed, NULL, M3E_BUTTON_TONAL);
+        ps_card_parts backup = ps_sys_card(parent);
+        ps_sys_note(backup.body, PS_UI_TR(about_backup_note));
+        ps_sys_action(backup.body, PS_UI_TR(backup_restore), backup_pressed, NULL,
+                      M3E_BUTTON_TONAL);
     }
+    ps_sys_info(card.body, "UI", "LVGL 9.6 / m3e");
 }
 
 static bool s_ambient_locked;

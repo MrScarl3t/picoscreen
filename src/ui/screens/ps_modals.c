@@ -11,6 +11,7 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
 lv_obj_t *ps_modal_open(lv_obj_t *parent, const char *title) {
@@ -71,4 +72,86 @@ lv_obj_t *ps_modal_footer_button(lv_obj_t *dialog, const char *label,
     lv_obj_set_width(button, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(button, 0);
     return button;
+}
+
+static void close_dialog(lv_event_t *e) {
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+static void power_reboot(void *user_data) {
+    (void)user_data;
+    ps_command_intent intent = ps_intent_host_reboot();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
+}
+
+static void power_shutdown(void *user_data) {
+    (void)user_data;
+    ps_command_intent intent = ps_intent_host_shutdown();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
+}
+
+static void firmware_confirmed(void *user_data) {
+    (void)user_data;
+    ps_command_intent intent = ps_intent_firmware_restart();
+    intent.confirmed = true;
+    (void)ps_ui_intent_submit(intent);
+}
+
+static void firmware_restart(lv_event_t *e) {
+    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(firmware_restart_confirm),
+                       PS_UI_TR(firmware_restart_note), PS_UI_TR(firmware_restart),
+                       PS_UI_TR(cancel), firmware_confirmed, NULL);
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+static void reboot_confirm(lv_event_t *e) {
+    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(reboot_host_confirm), PS_UI_TR(reboot_host_note),
+                       PS_UI_TR(reboot), PS_UI_TR(cancel), power_reboot, NULL);
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+static void shutdown_confirm(lv_event_t *e) {
+    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(shutdown_host_confirm), PS_UI_TR(shutdown_host_note),
+                       PS_UI_TR(shutdown), PS_UI_TR(cancel), power_shutdown, NULL);
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    (void)ctx;
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(power_host_control));
+    if (!dialog)
+        return;
+    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_set_width(body, LV_PCT(100));
+    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    const ps_ui_model *model = ps_ui_model_get();
+    bool busy = model && ps_print_state_is_active(model->snap.state);
+    if (busy) {
+        lv_obj_t *why =
+            ps_ui_caption(body, PS_UI_TR(host_actions_blocked_printing), M3E_ROLE_ERROR);
+        lv_obj_set_width(why, LV_PCT(100));
+    }
+    lv_obj_t *column = ps_ui_col(body);
+    lv_obj_set_width(column, LV_PCT(100));
+    lv_obj_t *fw = m3e_button_create(column, PS_UI_TR(firmware_restart), M3E_BUTTON_OUTLINED);
+    lv_obj_set_width(fw, LV_PCT(100));
+    lv_obj_add_event_cb(fw, firmware_restart, LV_EVENT_CLICKED, dialog);
+    ps_ui_caption(column, PS_UI_TR(destructive_actions), M3E_ROLE_ERROR);
+    lv_obj_t *reboot = m3e_button_create(column, PS_UI_TR(reboot_host), M3E_BUTTON_OUTLINED);
+    lv_obj_set_width(reboot, LV_PCT(100));
+    lv_obj_add_event_cb(reboot, reboot_confirm, LV_EVENT_CLICKED, dialog);
+    lv_obj_t *off = m3e_button_create(column, PS_UI_TR(shutdown_host), M3E_BUTTON_DANGER);
+    lv_obj_set_width(off, LV_PCT(100));
+    lv_obj_add_event_cb(off, shutdown_confirm, LV_EVENT_CLICKED, dialog);
+    if (busy) {
+        lv_obj_add_state(fw, LV_STATE_DISABLED);
+        lv_obj_add_state(reboot, LV_STATE_DISABLED);
+        lv_obj_add_state(off, LV_STATE_DISABLED);
+    }
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
+    if (close)
+        lv_obj_add_event_cb(close, close_dialog, LV_EVENT_CLICKED, dialog);
+    ps_modal_finish(dialog);
 }

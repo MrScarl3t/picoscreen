@@ -67,10 +67,18 @@ lv_obj_t *ps_system_updates_row(lv_obj_t *parent, const char *name, const char *
     return row;
 }
 
+static bool component_update_ready(const ps_ui_model *model) {
+    return model && model->link_state == PS_LINK_LIVE && !model->link_stale &&
+           model->control_enabled && ps_ui_intent_control() && !model->updates_refreshing &&
+           !model->updates_installing && !model->updates.busy &&
+           !ps_print_state_is_active(model->snap.state);
+}
+
 static void update_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     const ps_ui_model *model = ps_ui_model_get();
-    if (!model || !ps_policy_allow_updates_ui() || index < 0 || index >= model->updates.count) {
+    if (!component_update_ready(model) || !ps_policy_allow_updates_ui() || index < 0 ||
+        index >= model->updates.count) {
         return;
     }
     const ps_update_component *component = &model->updates.components[index];
@@ -102,8 +110,9 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
                  ps_update_state_name(component->state));
     }
     lv_obj_t *row = ps_system_updates_row(parent, component->name, version);
-    ps_system_updates_action(row, "Update", 76, M3E_BUTTON_FILLED, update_pressed,
-                             (void *)(intptr_t)index);
+    lv_obj_t *button = ps_system_updates_action(row, PS_UI_TR(update), 76, M3E_BUTTON_FILLED,
+                                                update_pressed, (void *)(intptr_t)index);
+    lv_obj_set_state(button, LV_STATE_DISABLED, !component_update_ready(ps_ui_model_get()));
 }
 
 void ps_system_updates_status(lv_obj_t *row, const char *label, bool current) {

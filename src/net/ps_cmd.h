@@ -33,7 +33,8 @@ typedef enum ps_cmd_method {
     PS_CMD_FILES_COPY = 12,
     PS_CMD_SPOOLMAN_PROXY = 13,
     PS_CMD_UPDATE_ALL = 14,
-    PS_CMD_UPDATE_REFRESH = 15
+    PS_CMD_UPDATE_REFRESH = 15,
+    PS_CMD_QUEUE_CLEAR = 16
 } ps_cmd_method;
 
 const char *ps_cmd_method_name(ps_cmd_method method);

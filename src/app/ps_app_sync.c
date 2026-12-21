@@ -102,6 +102,13 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         model->snap = *snapshot;
         model->caps = session->capabilities;
         model->firmware = session->server.firmware;
+        memcpy(model->moonraker_version, session->server.moonraker_version,
+               sizeof(model->moonraker_version));
+        memcpy(model->klipper_version, session->server.klippy_version,
+               sizeof(model->klipper_version));
+        if (model->klipper_version[0] == '\0')
+            memcpy(model->klipper_version, session->server.software_version,
+                   sizeof(model->klipper_version));
         model->eta_s = snapshot->estimated_total_s > snapshot->print_duration_s
                            ? snapshot->estimated_total_s - snapshot->print_duration_s
                            : 0;

@@ -73,10 +73,11 @@ void ps_temp_paint(temp_state *st) {
     snprintf(text, sizeof(text), PS_UI_TR(temp_now_max), now, heater_max(st->active));
     lv_label_set_text(st->chip, text);
     if (value == saved)
-        snprintf(text, sizeof(text), "%s", PS_UI_TR(done));
+        snprintf(text, sizeof(text), "%s", PS_UI_TR(apply));
     else
         snprintf(text, sizeof(text), PS_UI_TR(temp_apply_target), value);
     m3e_button_set_label(st->apply, text);
+    lv_obj_set_state(st->apply, LV_STATE_DISABLED, value == saved);
     for (int i = 0; i < 3; i++) {
         lv_obj_t *pill = st->pills[i];
         if (!pill)
@@ -179,7 +180,7 @@ void ps_temp_close(lv_event_t *e) {
 
 void ps_temp_apply(lv_event_t *e) {
     temp_state *st = lv_event_get_user_data(e);
-    if (!st)
+    if (!st || st->target[st->active] == heater_saved(st, st->active))
         return;
     (void)ps_ui_intent_submit(
         ps_intent_heater((ps_heater_target)st->active, (float)st->target[st->active]));

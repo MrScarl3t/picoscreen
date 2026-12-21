@@ -184,7 +184,13 @@ static void tune_button(lv_obj_t *button, int32_t width, bool compact) {
 }
 
 static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
-    (void)m;
+    char count_text[20];
+    snprintf(count_text, sizeof(count_text), PS_UI_TR(print_file_count),
+             (unsigned)(m ? m->file_count : 0));
+    lv_obj_t *count =
+        ps_ui_chip(row, count_text, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
+    if (count)
+        ps_ui_text_font(count, &lv_font_montserrat_10);
     lv_obj_t *sort = m3e_button_create(row, "Sort " LV_SYMBOL_DOWN, M3E_BUTTON_OUTLINED);
     tune_button(sort, compact ? 62 : m3e_space(26), compact);
     lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
@@ -216,7 +222,8 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
 
 static void start_next_pressed(lv_event_t *e) {
     const ps_ui_model *m = lv_event_get_user_data(e);
-    if (m && ps_ui_queue_available(m) && m->queue_count > 0)
+    if (m && ps_ui_queue_available(m) && m->queue_count > 0 &&
+        !ps_print_state_is_active(m->snap.state))
         ps_modal_print(ps_ui_layer(), m->queue[0].name);
 }
 
@@ -230,7 +237,7 @@ static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
         lv_obj_t *start = m3e_button_create(row, PS_UI_TR(start_next), M3E_BUTTON_TONAL);
         tune_button(start, compact ? 82 : 132, compact);
         lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
-        if (m->queue_count == 0)
+        if (m->queue_count == 0 || ps_print_state_is_active(m->snap.state))
             lv_obj_add_state(start, LV_STATE_DISABLED);
     }
     lv_obj_t *stats = m3e_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),

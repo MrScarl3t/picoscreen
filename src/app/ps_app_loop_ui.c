@@ -248,7 +248,10 @@ void ps_app_loop_sync_ui(ps_app *app) {
         ui_changed = true;
         refresh_screen = true;
     }
-    if (ps_app_usb_step(&app->usb, &app->model, live, now)) {
+    bool usb_changed = ps_app_usb_step(&app->usb, &app->model, live, now);
+    bool usb_refreshing = ps_app_usb_fd(&app->usb) >= 0;
+    if (usb_changed || usb_refreshing != app->model.usb_refreshing) {
+        app->model.usb_refreshing = usb_refreshing;
         ui_changed = true;
         refresh_screen = true;
     }

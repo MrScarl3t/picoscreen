@@ -12,6 +12,7 @@
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -28,6 +29,7 @@ static lv_obj_t *s_scan_status;
 static lv_obj_t *s_scan_pct;
 static lv_timer_t *s_timer;
 static int32_t s_step = 1;
+
 static uint8_t s_stage;
 
 static void pulse_exec(void *var, int32_t value) {
@@ -35,7 +37,6 @@ static void pulse_exec(void *var, int32_t value) {
     lv_obj_set_size(dot, value, value);
     lv_obj_center(dot);
 }
-
 static void pulse_deleted(lv_event_t *e) {
     lv_anim_delete(lv_event_get_target(e), pulse_exec);
 }
@@ -55,7 +56,6 @@ static void pulse_start(lv_obj_t *dot) {
     lv_anim_set_path_cb(&anim, lv_anim_path_ease_in_out);
     lv_anim_start(&anim);
 }
-
 static void scanner_dots(bool done) {
     if (!s_scan_dot_amber || !s_scan_dot_green)
         return;
@@ -64,7 +64,6 @@ static void scanner_dots(bool done) {
     if (done)
         lv_anim_delete(s_scan_dot_amber, pulse_exec);
 }
-
 static void scanner_update(void) {
     if (!s_scan_status || !s_scan_pct)
         return;
@@ -96,7 +95,6 @@ static void scanner_update(void) {
     if (s_stage == 4)
         lv_anim_delete(s_scan_dot_amber, pulse_exec);
 }
-
 static void scanner_tick(lv_timer_t *timer) {
     (void)timer;
     const ps_ui_model *m = ps_ui_model_get();
@@ -108,7 +106,6 @@ static void scanner_tick(lv_timer_t *timer) {
         scanner_update();
     }
 }
-
 static void build_scanner(lv_obj_t *bottom) {
     lv_obj_t *strip = ps_ui_flat_box(bottom, m3e_space(8), M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(strip, LV_PCT(100));
@@ -163,14 +160,18 @@ static void step_async(void *arg) {
 
 static void next_pressed(lv_event_t *e) {
     (void)e;
+    if (s_step == 3 && ps_ui_model_get()->link_state != PS_LINK_LIVE) {
+        m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(wizard_offline_title),
+                           PS_UI_TR(wizard_offline_skip), PS_UI_TR(continue_anyway),
+                           PS_UI_TR(cancel), step_async, (void *)(intptr_t)1);
+        return;
+    }
     lv_async_call(step_async, (void *)(intptr_t)1);
 }
-
 static void prev_pressed(lv_event_t *e) {
     (void)e;
     lv_async_call(step_async, (void *)(intptr_t)-1);
 }
-
 static void build_children(void) {
     lv_obj_clean(s_root);
     s_scan_dot_amber = s_scan_dot_green = s_scan_status = s_scan_pct = NULL;
@@ -225,7 +226,6 @@ static void build_children(void) {
     lv_obj_add_event_cb(next, next_pressed, LV_EVENT_CLICKED, NULL);
     build_scanner(bottom);
 }
-
 static void reset_state(void) {
     s_root = NULL;
     s_scan_dot_amber = s_scan_dot_green = s_scan_status = s_scan_pct = NULL;

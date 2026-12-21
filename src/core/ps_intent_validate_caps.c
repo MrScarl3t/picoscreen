@@ -104,6 +104,7 @@ ps_err_t ps_intent_check_capabilities(const ps_command_intent *intent,
         need = PS_CAP_UPDATE;
         break;
     case PS_INTENT_QUEUE_ADD:
+    case PS_INTENT_QUEUE_CLEAR:
         need = PS_CAP_JOB_QUEUE;
         break;
     case PS_INTENT_INPUT_SHAPER:

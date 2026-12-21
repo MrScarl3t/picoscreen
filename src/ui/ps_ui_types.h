@@ -96,6 +96,8 @@ typedef struct ps_ui_model {
     ps_snapshot snap;
     ps_capabilities caps;
     ps_firmware firmware;
+    char moonraker_version[PS_VERSION_MAX];
+    char klipper_version[PS_VERSION_MAX];
     uint8_t toolheads;
     ps_calibration cal;
 
@@ -140,6 +142,7 @@ typedef struct ps_ui_model {
     ps_ui_file files[PS_UI_FILES_MAX];
     uint8_t file_count;
     bool usb_present;
+    bool usb_refreshing;
     char usb_mount[PS_UI_PATH_MAX];
     ps_ui_file usb_files[PS_UI_USB_FILES_MAX];
     uint8_t usb_file_count;

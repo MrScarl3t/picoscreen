@@ -23,7 +23,8 @@ static void filter_pressed(lv_event_t *e) {
 
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
     lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_width(row, 0);
+    lv_obj_set_flex_grow(row, 1);
     lv_obj_set_height(row, 32);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, 4);

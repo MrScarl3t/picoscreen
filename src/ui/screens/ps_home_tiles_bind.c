@@ -6,16 +6,18 @@
 #include "ui/ps_ui.h"
 
 static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h) {
+    bool compact = m3e_tokens_compact();
     if (m->link_state != PS_LINK_LIVE)
-        return "Stale reading";
+        return compact ? PS_UI_TR(home_stale) : "Stale reading";
     if (h->target_c <= 0.0f)
-        return h->current_c > 35.0f ? "Cooling" : "Heater off";
+        return h->current_c > 35.0f ? (compact ? PS_UI_TR(home_cool) : "Cooling")
+                                    : (compact ? PS_UI_TR(off) : "Heater off");
     float diff = h->current_c - h->target_c;
     if (diff < 0.0f)
         diff = -diff;
     if (diff <= 2.0f)
-        return PS_UI_TR(at_target);
-    return h->current_c < h->target_c ? "Heating" : "Cooling";
+        return compact ? PS_UI_TR(home_ready) : PS_UI_TR(at_target);
+    return h->current_c < h->target_c ? "Heating" : (compact ? PS_UI_TR(home_cool) : "Cooling");
 }
 
 static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) {
@@ -26,10 +28,10 @@ static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) 
     const char *status;
     switch (id) {
     case PS_TILE_LIGHT:
-        status = m->light_on ? "On" : "Off";
+        status = m->light_on ? "On" : PS_UI_TR(off);
         break;
     case PS_TILE_FANS:
-        status = m->fans[0] ? "Running" : "All off";
+        status = m->fans[0] ? "Running" : PS_UI_TR(home_all_off);
         break;
     case PS_TILE_ALERTS:
         status = m->alert_count ? (m3e_tokens_compact() ? PS_UI_TR(view_alerts) : m->alerts[0])
@@ -58,6 +60,16 @@ static void alert_count_changed(lv_observer_t *observer, lv_subject_t *subject) 
     lv_label_set_text(label, text);
 }
 
+static void cooldown_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    lv_obj_t *value = lv_observer_get_target(observer);
+    lv_obj_t *subtitle = lv_observer_get_user_data(observer);
+    const ps_ui_model *model = ps_ui_model_get();
+    bool active = heaters_targeted(model);
+    lv_label_set_text(value, active ? PS_UI_TR(on) : PS_UI_TR(off));
+    lv_label_set_text(subtitle, active ? "" : PS_UI_TR(home_all_off));
+}
+
 static void observe_status(lv_obj_t *label, lv_subject_t *subject, int id) {
     lv_subject_add_observer_obj(subject, tile_status_changed, label, (void *)(intptr_t)id);
 }
@@ -76,7 +88,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         int pct = lv_subject_get_int(ps_subj_light_pct);
         snprintf(buf, sizeof(buf), "%d%%", pct);
         lv_label_set_text(t.value, buf);
-        lv_label_set_text(t.sub, m->light_on ? "On" : "Off");
+        lv_label_set_text(t.sub, m->light_on ? "On" : PS_UI_TR(off));
         break;
     }
     case PS_TILE_FANS:
@@ -91,12 +103,12 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
             snprintf(buf, sizeof(buf), "Aux:%d%%", (int)m->fans[1]);
             lv_label_set_text(t.sub, buf);
         } else
-            lv_label_set_text(t.sub, m->fans[0] ? "Running" : "All off");
+            lv_label_set_text(t.sub, m->fans[0] ? "Running" : PS_UI_TR(home_all_off));
         break;
     case PS_TILE_COLORS:
         if (!ready) {
-            lv_label_set_text(t.value, "None");
-            lv_label_set_text(t.sub, "No filament");
+            lv_label_set_text(t.value, m->toolheads <= 1 ? "T0" : "-");
+            lv_label_set_text(t.sub, m->toolheads <= 1 ? PS_UI_TR(toolhead) : "");
             break;
         }
         lv_label_set_text(t.value,
@@ -115,7 +127,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         break;
     case PS_TILE_MOTORS:
         if (motors_tile(m, id)) {
-            lv_label_set_text(t.value, "Off");
+            lv_label_set_text(t.value, PS_UI_TR(off));
             lv_label_set_text(t.sub, "Tap: Disable");
             break;
         }
@@ -125,8 +137,9 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         lv_label_set_text(t.sub, thermal_status(m, heater_state(m, heat)));
         break;
     case PS_TILE_COOLDOWN:
-        lv_label_set_text(t.value, "0°");
-        lv_label_set_text(t.sub, "All off");
+        lv_subject_add_observer_obj(ps_subj_hotend_tgt, cooldown_changed, t.value, t.sub);
+        lv_subject_add_observer_obj(ps_subj_bed_tgt, cooldown_changed, t.value, t.sub);
+        lv_subject_add_observer_obj(ps_subj_chamber_tgt, cooldown_changed, t.value, t.sub);
         break;
     }
 

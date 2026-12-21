@@ -184,14 +184,16 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     st->purge = model && (model->caps.flags & PS_CAP_PURGE_LINE);
     lv_obj_t *chips = m3e_chip_bar_create(body);
     lv_obj_set_width(chips, LV_PCT(100));
-    lv_obj_t *mesh = m3e_chip_bar_add(chips, "Bed Mesh", st->mesh, print_toggle, st);
+    lv_obj_t *mesh = m3e_chip_bar_add(chips, PS_UI_TR(bed_mesh), st->mesh, print_toggle, st);
     lv_obj_t *level = m3e_chip_bar_add(chips, "Level", st->level, print_toggle, st);
-    lv_obj_t *purge = m3e_chip_bar_add(chips, "Purge Line", st->purge, print_toggle, st);
+    lv_obj_t *purge = m3e_chip_bar_add(chips, PS_UI_TR(purge_line), st->purge, print_toggle, st);
     lv_obj_t *toggles[3] = {mesh, level, purge};
     for (int i = 0; i < 3; i++) {
         if (!toggles[i])
             continue;
         ps_ui_dense(toggles[i]);
+        lv_obj_set_flex_grow(toggles[i], 1);
+        lv_obj_set_width(toggles[i], 0);
         lv_obj_set_height(toggles[i], compact ? 32 : 36);
     }
 
@@ -205,9 +207,11 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         ps_ui_fit(status);
     }
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
-    lv_obj_t *del = ps_modal_footer_button(dialog, "Delete", M3E_BUTTON_OUTLINED);
+    lv_obj_t *del = m3e_button_create(body, PS_UI_TR(printer_delete), M3E_BUTTON_OUTLINED);
+    ps_ui_dense(del);
+    lv_obj_set_height(del, m3e_scale_px(28));
     lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
     char delete_path[PS_INTENT_PATH_MAX];
     bool can_delete =

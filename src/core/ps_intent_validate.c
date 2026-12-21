@@ -147,6 +147,7 @@ static ps_err_t check_print_state(const ps_command_intent *intent, const ps_snap
     case PS_INTENT_EXCLUDE_OBJECT:
         return active ? PS_OK : PS_ERR_INVALID;
     case PS_INTENT_QUEUE_ADD:
+    case PS_INTENT_QUEUE_CLEAR:
     case PS_INTENT_SCREEN_LOCK:
     case PS_INTENT_UPDATE_REFRESH:
         return PS_OK;

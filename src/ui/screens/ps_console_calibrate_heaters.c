@@ -83,26 +83,17 @@ static void saved_caption(const ps_ui_model *model, ps_heater_target target, cha
     }
 }
 
-static int32_t heater_min(ps_heater_target target) {
-    return target == PS_HEATER_TOOLHEAD ? TARGET_MIN_TOOLHEAD : 0;
-}
-
-static int32_t heater_max(ps_heater_target target) {
-    if (target == PS_HEATER_BED)
-        return TARGET_MAX_BED;
-    if (target == PS_HEATER_CHAMBER)
-        return TARGET_MAX_CHAMBER;
-    return TARGET_MAX_TOOLHEAD;
-}
-
 static int32_t clamp_target(ps_heater_target target, int32_t value) {
-    int32_t lo = heater_min(target);
-    int32_t hi = heater_max(target);
-    if (value < lo)
-        value = lo;
-    if (value > hi)
-        value = hi;
-    return value;
+    const ps_calibration *cal = &ps_ui_model_get()->cal;
+    int32_t lo = target == PS_HEATER_TOOLHEAD ? TARGET_MIN_TOOLHEAD : 0;
+    int32_t hi = TARGET_MAX_CHAMBER;
+    if (target == PS_HEATER_TOOLHEAD)
+        hi = cal->extruder_max_temp_valid ? LV_MIN(TARGET_MAX_TOOLHEAD, (int)cal->extruder_max_temp)
+                                          : TARGET_MAX_TOOLHEAD;
+    if (target == PS_HEATER_BED)
+        hi = cal->bed_max_temp_valid ? LV_MIN(TARGET_MAX_BED, (int)cal->bed_max_temp)
+                                     : TARGET_MAX_BED;
+    return LV_MIN(hi, LV_MAX(lo, value));
 }
 
 static int32_t default_target(const ps_ui_model *model, ps_heater_target target) {
@@ -200,6 +191,8 @@ static void mode_pressed(lv_event_t *e) {
 }
 
 static void tune_pressed(lv_event_t *e) {
+    if (!ps_calibrate_available())
+        return;
     ps_heater_target target = (ps_heater_target)(intptr_t)lv_event_get_user_data(e);
     const ps_ui_model *model = ps_ui_model_get();
     float target_c = (float)s_target[(int)target];
@@ -293,6 +286,6 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
     s_tune_button[index] =
         small_button(controls, s_mpc[index] ? "Tune MPC" : "Tune PID", M3E_BUTTON_TONAL,
                      tune_pressed, (void *)(intptr_t)target, false);
-    lv_obj_set_flex_grow(s_tune_button[index], 0);
+    ps_calibrate_gate(s_tune_button[index]);
     return card.card;
 }

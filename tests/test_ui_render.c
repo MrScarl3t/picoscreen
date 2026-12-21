@@ -1,4 +1,6 @@
 #include "ps_ui_test_harness.h"
+#include "ui/screens/ps_modals.h"
+#include "ui/screens/ps_system_pages.h"
 
 void render_dev_view(int32_t w, int32_t h) {
 #if !PS_OEM_LOCK_DEV
@@ -118,6 +120,32 @@ void check_print_preview(int32_t w, int32_t h) {
 }
 
 #if PS_TIER_ID >= 3
+static void render_polished_system_views(int32_t w, int32_t h) {
+    static const struct {
+        ps_system_section section;
+        const char *tag;
+    } views[] = {{PS_SYS_DISPLAY, "system-display"},
+                 {PS_SYS_SAFETY, "system-safety"},
+                 {PS_SYS_ABOUT, "system-about"},
+                 {PS_SYS_HEALTH, "system-health"}};
+    for (size_t i = 0; i < sizeof(views) / sizeof(views[0]); ++i) {
+        ps_system_section_set(views[i].section);
+        ps_ui_refresh_screen();
+        lv_refr_now(NULL);
+        test_ui_dump_ppm(views[i].tag, w, h);
+    }
+    lv_obj_t *layer = ps_ui_layer();
+    uint32_t previous_children = lv_obj_get_child_count(layer);
+    ps_modal_power(layer, ps_ui_ctx_get());
+    PS_CHECK(lv_obj_get_child_count(layer) == previous_children + 1);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("power-modal", w, h);
+    if (lv_obj_get_child_count(layer) > previous_children)
+        lv_obj_delete(lv_obj_get_child(layer, -1));
+    ps_system_section_set(PS_SYS_COUNT);
+    ps_ui_refresh_screen();
+}
+
 void render_wave2_views(int32_t w, int32_t h) {
     if (!test_ui_render_enabled() ||
         !((w == 800 && h == 480) || (w == 532 && h == 300) || (w == 480 && h == 320)))
@@ -128,6 +156,7 @@ void render_wave2_views(int32_t w, int32_t h) {
         ps_ui_refresh_screen();
     }
     test_ui_render_system_pages(w, h);
+    render_polished_system_views(w, h);
     ps_wizard_open();
     lv_refr_now(NULL);
     test_ui_dump_ppm("wizard-wave2", w, h);

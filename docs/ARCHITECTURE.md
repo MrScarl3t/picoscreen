@@ -186,6 +186,11 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
 - `src/probe` is a read-only diagnostic binary for `/server/info` and object
   queries.
 
+The USB Refresh action schedules an immediate mount poll and file-list request
+on the runtime poll loop. The UI model carries the request's busy state so the
+toolbar can disable repeated taps. Queue clearing uses a confirmed intent and
+Moonraker's job queue endpoint.
+
 ## Startup HTTP buffers
 
 Console history, kinematics and calibration run in sequence on one startup

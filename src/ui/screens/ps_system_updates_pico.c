@@ -128,6 +128,8 @@ static void install_confirm_unknown(void *user_data) {
 static void install_action_pressed(lv_event_t *event) {
     const ps_ui_model *model = ps_ui_model_get();
     int32_t id = model ? model->self_install_offer_id : 0;
+    if (ps_print_state_is_active(ps_ui_model_get()->snap.state))
+        return;
     if (!model || (!model->self_install_can_request &&
                    model->self_install_phase != PS_UI_INSTALL_CONFIRM_READY))
         return;
@@ -156,7 +158,7 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
     bool unverified = model->self_update_status == PS_OK && !model->self_update_installed_commit[0];
     const char *identity = unverified ? " (unverified)" : "";
     if (available)
-        snprintf(detail, sizeof(detail), "v%s%s -> %s",
+        snprintf(detail, sizeof(detail), "v%s%s -> v%s",
                  installed + (*installed == 'v' || *installed == 'V'), identity,
                  remote + (*remote == 'v' || *remote == 'V'));
     else
@@ -176,10 +178,13 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
         break;
     default:
         if (model->self_install_phase == PS_UI_INSTALL_CONFIRM_READY ||
-            (available && model->self_install_can_request &&
+            (available &&
+             (model->self_install_can_request || ps_print_state_is_active(model->snap.state)) &&
              model->self_install_phase != PS_UI_INSTALL_FAILED)) {
-            ps_system_updates_action(row, "Update", 76, M3E_BUTTON_FILLED, install_action_pressed,
-                                     NULL);
+            lv_obj_t *button = ps_system_updates_action(
+                row, PS_UI_TR(update), 76, M3E_BUTTON_FILLED, install_action_pressed, NULL);
+            lv_obj_set_state(button, LV_STATE_DISABLED,
+                             ps_print_state_is_active(model->snap.state));
             return;
         }
         if (model->self_update_status == PS_ERR_INCOMPLETE)

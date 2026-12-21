@@ -143,27 +143,8 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
                              &s_policy_locked);
 }
 
-static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
+static void build_brightness(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
-    static const char *const angles[] = {"0°", "90°", "180°", "270°"};
-    lv_obj_t *rotation_seg =
-        ps_sys_segment_row(card.body, PS_UI_TR(rotation), angles, 4,
-                           (uint32_t)(ps_system_display_rotation(m) / 90), rotation_selected);
-    ps_sys_policy_segment(rotation_seg, PS_UI_TR(rotation), "ui.display_rotate", &s_policy_locked);
-
-    const char *const diagonals[] = {PS_UI_TR(auto), "3.5\"", "4.3\"", "5.0\"", "7.0\""};
-    lv_obj_t *size_seg =
-        ps_sys_segment_row(card.body, PS_UI_TR(screen_size), diagonals, 5,
-                           (uint32_t)diag_index(m->screen_diagonal_tenths), screen_size_selected);
-    ps_sys_policy_segment(size_seg, PS_UI_TR(screen_size), "display.screen_diagonal_in",
-                          &s_policy_locked);
-
-    uint32_t layout = (m->file_layout <= 3u) ? (uint32_t)m->file_layout : 0u;
-    const char *const layout_modes[] = {PS_UI_TR(auto), PS_UI_TR(list), "2x2", "4x2"};
-    lv_obj_t *layout_seg = ps_sys_segment_row(card.body, PS_UI_TR(file_layout), layout_modes, 4,
-                                              layout, file_layout_selected);
-    ps_sys_policy_segment(layout_seg, PS_UI_TR(file_layout), "ui.file_layout", &s_policy_locked);
-
     int32_t backlight = ps_sys_clamp_range(m->backlight, 10, 100);
     char text[32];
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)backlight);
@@ -174,12 +155,30 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_PRESS_LOST, backlight_label);
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.backlight"),
                              &s_policy_locked);
+}
 
-    (void)ps_sys_heading(card.body, PS_UI_TR(touch));
+static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
+    ps_card_parts card = ps_sys_card(parent);
+    const char *const diagonals[] = {PS_UI_TR(auto), "3.5\"", "4.3\"", "5.0\"", "7.0\""};
+    lv_obj_t *size_seg =
+        ps_sys_segment_row(card.body, PS_UI_TR(screen_size), diagonals, 5,
+                           (uint32_t)diag_index(m->screen_diagonal_tenths), screen_size_selected);
+    ps_sys_policy_segment(size_seg, PS_UI_TR(screen_size), "display.screen_diagonal_in",
+                          &s_policy_locked);
+
+    static const char *const angles[] = {"0°", "90°", "180°", "270°"};
+    lv_obj_t *rotation_seg =
+        ps_sys_segment_row(card.body, PS_UI_TR(rotation), angles, 4,
+                           (uint32_t)(ps_system_display_rotation(m) / 90), rotation_selected);
+    ps_sys_policy_segment(rotation_seg, PS_UI_TR(rotation), "ui.display_rotate", &s_policy_locked);
+
     lv_obj_t *cal = ps_sys_action(card.body, PS_UI_TR(calibrate_touch), calibrate_pressed, NULL,
                                   M3E_BUTTON_TONAL);
     (void)ps_sys_policy_gate(cal, ps_policy_allow_calibration(), &s_policy_locked);
+}
 
+static void build_presentation(lv_obj_t *parent, const ps_ui_model *m) {
+    ps_card_parts card = ps_sys_card(parent);
     int32_t motion = ps_sys_clamp_index(m->motion_level, 0, 2, 2);
     const char *const motion_modes[] = {PS_UI_TR(full), PS_UI_TR(essential), PS_UI_TR(off)};
     lv_obj_t *motion_seg = ps_sys_segment_row(card.body, PS_UI_TR(motion), motion_modes, 3,
@@ -200,6 +199,13 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *font_seg =
         ps_sys_segment_row(card.body, PS_UI_TR(font), fonts, 5, (uint32_t)font, font_selected);
     ps_sys_policy_segment(font_seg, PS_UI_TR(font), "theme.font", &s_policy_locked);
+
+    uint32_t layout = (m->file_layout <= 3u) ? (uint32_t)m->file_layout : 0u;
+    const char *const layout_modes[] = {PS_UI_TR(auto), PS_UI_TR(list), "2x2", "4x2"};
+    lv_obj_t *layout_seg = ps_sys_segment_row(card.body, PS_UI_TR(file_layout), layout_modes, 4,
+                                              layout, file_layout_selected);
+    ps_sys_policy_segment(layout_seg, PS_UI_TR(file_layout), "ui.file_layout", &s_policy_locked);
+
     ps_sys_note(card.body, PS_UI_TR(display_apply));
 }
 
@@ -207,8 +213,10 @@ void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     s_policy_locked = false;
     build_appearance(parent, m);
-    build_screen(parent, m);
+    build_brightness(parent, m);
     ps_system_build_display_ambient_page(parent, ctx);
+    build_screen(parent, m);
+    build_presentation(parent, m);
     if (s_policy_locked)
         ps_sys_note(parent, PS_UI_TR(locked_controls));
 }

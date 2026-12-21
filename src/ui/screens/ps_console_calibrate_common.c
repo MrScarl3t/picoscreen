@@ -11,13 +11,33 @@
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
 static ps_command_intent s_pending;
 
+bool ps_calibrate_available(void) {
+    const ps_ui_model *model = ps_ui_model_get();
+    return ps_policy_allow_calibration() && ps_ui_intent_control() &&
+           model->link_state == PS_LINK_LIVE && !ps_print_state_is_active(model->snap.state);
+}
+
+static void refresh_gate(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    lv_obj_t *button = lv_observer_get_target(observer);
+    lv_obj_set_state(button, LV_STATE_DISABLED, !ps_calibrate_available());
+}
+
+void ps_calibrate_gate(lv_obj_t *button) {
+    lv_subject_add_observer_obj(ps_subj_state, refresh_gate, button, NULL);
+    lv_subject_add_observer_obj(ps_subj_link, refresh_gate, button, NULL);
+}
+
 static void confirm_submit(void *user_data) {
     (void)user_data;
+    if (!ps_calibrate_available())
+        return;
     s_pending.confirmed = true;
     (void)ps_ui_intent_submit(s_pending);
 }
@@ -74,7 +94,8 @@ lv_obj_t *ps_calibrate_suggestion_card(lv_obj_t *parent, const char *message,
         lv_obj_t *row = ps_ui_row(card.body);
         lv_obj_set_width(row, LV_PCT(100));
         ps_ui_pad(row, 0, 0, 0);
-        (void)ps_calibrate_action_button(row, action_label, cb, data, M3E_BUTTON_TONAL);
+        ps_calibrate_gate(
+            ps_calibrate_action_button(row, action_label, cb, data, M3E_BUTTON_TONAL));
     }
     return card.card;
 }

@@ -60,7 +60,7 @@ lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, con
     lv_obj_t *holder;
     lv_obj_t *thumb;
     lv_obj_t *badge;
-    int32_t inset = m3e_scale_px(2);
+    int32_t inset = m3e_scale_px(4);
     (void)thumb_size;
     if (!parent || width <= 0 || height <= 0)
         return NULL;

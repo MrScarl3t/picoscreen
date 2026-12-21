@@ -44,6 +44,7 @@ static const char *const KIND_NAMES[PS_INTENT__COUNT] = {
     [PS_INTENT_POWER_TOGGLE] = "power-toggle",
     [PS_INTENT_UPDATE_COMPONENT] = "update-component",
     [PS_INTENT_QUEUE_ADD] = "queue-add",
+    [PS_INTENT_QUEUE_CLEAR] = "queue-clear",
     [PS_INTENT_INPUT_SHAPER] = "input-shaper",
     [PS_INTENT_PROBE_CALIBRATE] = "probe-calibrate",
     [PS_INTENT_FIRMWARE_RESTART] = "firmware-restart",
@@ -158,6 +159,7 @@ bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state sta
     case PS_INTENT_SCREWS_TILT_CALCULATE:
     case PS_INTENT_TUNE_ALL_HEATERS:
     case PS_INTENT_FILE_DELETE:
+    case PS_INTENT_QUEUE_CLEAR:
         return true;
     case PS_INTENT_QUEUE_ADD:
     case PS_INTENT_SCREEN_LOCK:

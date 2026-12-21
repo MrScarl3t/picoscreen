@@ -102,7 +102,8 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     st->target[0] = (int)ctx->model->snap.hotend.target_c;
     st->target[1] = (int)ctx->model->snap.bed.target_c;
     st->target[2] = (int)ctx->model->snap.chamber.target_c;
-    st->target[st->active] = initial;
+    if (initial >= 0)
+        st->target[st->active] = initial;
     if (!lv_obj_add_event_cb(dialog, ps_temp_free, LV_EVENT_DELETE, st)) {
         lv_free(st);
         m3e_modal_close(dialog);
@@ -175,7 +176,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_set_width(footer, LV_PCT(100));
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_OUTLINED);
-    st->apply = ps_modal_footer_button(dialog, PS_UI_TR(done), M3E_BUTTON_FILLED);
+    st->apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), M3E_BUTTON_FILLED);
     lv_obj_set_height(cancel, compact ? 34 : 40);
     lv_obj_set_height(st->apply, compact ? 34 : 40);
     lv_obj_set_flex_grow(cancel, 1);

@@ -134,7 +134,7 @@ static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
     lv_obj_set_flex_align(plate.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
     ps_ui_pad(plate.body, 0, m3e_space(1), m3e_space(1));
-    uint8_t cols = count <= 1 ? 1 : count <= 4 ? 2 : count <= 9 ? 3 : 4;
+    uint8_t cols = count <= 3 ? count : count == 4 ? 2 : count <= 9 ? 3 : 4;
     int32_t pct = cols == 1 ? 64 : cols == 2 ? 47 : cols == 3 ? 31 : 23;
     for (uint8_t i = 0; i < count; i++)
         map_tile(plate.body, model, i, pct);
@@ -187,10 +187,11 @@ void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         build_map(body, model, count);
         build_list(body, model, count);
     }
-    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TONAL);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TONAL);
     if (close) {
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
+    ps_ui_scrollbar_gutter(body);
     ps_modal_finish(dialog);
 }

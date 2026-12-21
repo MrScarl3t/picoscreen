@@ -214,6 +214,7 @@ static bool apply_device_setting(ps_ui_setting_kind kind, int32_t *input) {
     case PS_UI_SETTING_ACK_EVENTS:
         ps_ui_events_acknowledge_all();
         break;
+    case PS_UI_SETTING_USB_REFRESH:
     case PS_UI_SETTING_RECONNECT:
     case PS_UI_SETTING_EXPORT_CONFIG:
     case PS_UI_SETTING_RESTORE_CONFIG:

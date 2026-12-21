@@ -23,6 +23,7 @@
 
 static lv_obj_t *s_root;
 static lv_obj_t *s_pane;
+static lv_obj_t *s_terminal_tools;
 static int32_t s_pane_tab = -1;
 
 static void console_mount(lv_obj_t *root, int32_t tab);
@@ -47,7 +48,7 @@ void ps_console_show_tab(int32_t index) {
 
 static void console_deleted(lv_event_t *e) {
     (void)e;
-    s_root = NULL;
+    s_root = s_terminal_tools = NULL;
     s_pane = NULL;
     s_pane_tab = -1;
     ps_console_terminal_reset();
@@ -100,6 +101,12 @@ static void console_mount(lv_obj_t *root, int32_t tab) {
     if (s_pane)
         lv_obj_set_flex_grow(s_pane, 1);
     s_pane_tab = tab;
+    if (s_terminal_tools) {
+        lv_obj_clean(s_terminal_tools);
+        lv_obj_set_hidden(s_terminal_tools, tab != 0);
+        if (tab == 0)
+            ps_console_terminal_tools(s_terminal_tools);
+    }
 }
 
 static void tiny(lv_obj_t *obj) {
@@ -138,14 +145,14 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
-    lv_obj_set_height(top, 38);
+    lv_obj_set_height(top, m3e_scale_px(32));
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     const char *tabs[] = {"Terminal", "Tune", "Calibrate", "Macros"};
     int32_t tab = console_tab();
     seg = ps_ui_segment(top, tabs, 4, (uint32_t)tab, tab_selected);
     lv_obj_set_width(seg, LV_SIZE_CONTENT);
-    lv_obj_set_height(seg, 38);
+    lv_obj_set_height(seg, m3e_scale_px(32));
     lv_obj_set_flex_flow(seg, LV_FLEX_FLOW_ROW);
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
         tiny(lv_obj_get_child(seg, (int32_t)i));
@@ -160,6 +167,10 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_chip(right, badge, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
     m3e_style_apply_outline(pill, M3E_ROLE_OUTLINE_VARIANT);
     ps_ui_text_font(pill, &lv_font_montserrat_10);
+
+    s_terminal_tools = ps_ui_row(right);
+    lv_obj_set_width(s_terminal_tools, LV_SIZE_CONTENT);
+    ps_ui_pad(s_terminal_tools, 0, 0, m3e_space(1));
 
     s_root = root;
     s_pane = NULL;

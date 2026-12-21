@@ -15,6 +15,9 @@
 #include "core/ps_intent.h"
 #include "ui/ps_ui.h"
 
+bool ps_calibrate_available(void);
+void ps_calibrate_gate(lv_obj_t *button);
+
 lv_obj_t *ps_calibrate_scroll_col(lv_obj_t *parent);
 lv_obj_t *ps_calibrate_action_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
                                      void *data, m3e_button_variant_t variant);

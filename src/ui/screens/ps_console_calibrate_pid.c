@@ -9,6 +9,8 @@
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
+#include "ui/ps_ui_intent.h"
+#include <stdio.h>
 
 #include "ui/ps_ui_util.h"
 
@@ -92,6 +94,67 @@ static lv_obj_t *mpc_options_row(lv_obj_t *parent, const ps_ui_model *model) {
     return box;
 }
 
+static int32_t s_feed_tool;
+
+static void feed_tool_selected(lv_event_t *event) {
+    s_feed_tool = (int32_t)(intptr_t)lv_event_get_user_data(event);
+    lv_obj_t *selected = lv_event_get_current_target(event);
+    lv_obj_t *bar = lv_obj_get_parent(selected);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); ++i) {
+        lv_obj_t *button = lv_obj_get_child(bar, (int32_t)i);
+        m3e_button_set_checked(button, button == selected);
+    }
+}
+
+static void feed_pressed(lv_event_t *event) {
+    if (!ps_calibrate_available())
+        return;
+    static const char *const capacities[] = {"1.80", "2.20", "2.40"};
+    intptr_t preset = (intptr_t)lv_event_get_user_data(event);
+    char heater[16] = "extruder";
+    char line[80];
+    if (s_feed_tool > 0 && s_feed_tool < 4)
+        snprintf(heater, sizeof(heater), "extruder%d", (int)s_feed_tool);
+    snprintf(line, sizeof(line), "MPC_SET HEATER=%s FILAMENT_HEAT_CAPACITY=%s", heater,
+             capacities[preset]);
+    (void)ps_ui_intent_submit(ps_intent_gcode(line));
+}
+
+static lv_obj_t *feedforward_card(lv_obj_t *parent, uint8_t tools) {
+    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_ELEVATED);
+    lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
+    ps_ui_pad(card.card, m3e_space(1), 2, 0);
+    lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_t *title = ps_ui_label(card.body, PS_UI_TR(calibrate_feedforward), M3E_TEXT_LABEL,
+                                  M3E_ROLE_ON_SURFACE);
+    ps_ui_fit(title);
+    lv_obj_t *caption =
+        ps_ui_caption(card.body, PS_UI_TR(calibrate_feedforward_note), M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    s_feed_tool = 0;
+    if (tools > 1) {
+        const char *const labels[] = {"T0", "T1", "T2", "T3"};
+        lv_obj_t *selector =
+            ps_ui_segment(card.body, labels, tools > 4 ? 4u : tools, 0, feed_tool_selected);
+        lv_obj_set_size(selector, LV_PCT(100), m3e_scale_px(32));
+    }
+    lv_obj_t *row = ps_ui_row(card.body);
+    lv_obj_set_width(row, LV_PCT(100));
+    ps_ui_pad(row, 0, 0, 4);
+    const char *const labels[] = {"PLA (1.80)", "PETG (2.20)", "ABS/ASA (2.40)"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *btn = m3e_button_create(row, labels[i], M3E_BUTTON_TONAL);
+        lv_obj_set_flex_grow(btn, 1);
+        lv_obj_set_height(btn, 32);
+        ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+        lv_obj_set_ext_click_area(btn, 8);
+        ps_calibrate_gate(btn);
+        lv_obj_add_event_cb(btn, feed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    }
+    return card.card;
+}
+
 static void pid_pane_deleted(lv_event_t *e) {
     (void)e;
     for (int i = 0; i < 4; i++)
@@ -112,8 +175,11 @@ lv_obj_t *ps_calibrate_pid_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         if (ps_calibrate_heater_available(model, target))
             (void)ps_calibrate_heater_card(pane, target, model);
     }
-    if (is_kalico(model))
+    if (is_kalico(model)) {
         (void)mpc_options_row(pane, model);
+        if (model->caps.flags & PS_CAP_MPC)
+            (void)feedforward_card(pane, model->toolheads);
+    }
     (void)ps_calibrate_tune_all_card(pane, model);
 
     lv_obj_t *save_row = ps_ui_row(pane);

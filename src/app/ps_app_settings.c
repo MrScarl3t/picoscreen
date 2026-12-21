@@ -50,6 +50,10 @@ void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         ps_app_mark_config_dirty(app);
         break;
     }
+    case PS_UI_SETTING_USB_REFRESH:
+        app->next_usb_poll_ms = 0;
+        app->usb.next_list_ms = 0;
+        break;
     case PS_UI_SETTING_RECONNECT: {
         if (!app->session_ready || !app->session.started) {
             break;

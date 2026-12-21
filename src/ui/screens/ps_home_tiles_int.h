@@ -34,6 +34,11 @@ static inline bool motors_tile(const ps_ui_model *m, int id) {
     return id == PS_TILE_MOTORS && m && (m->caps.flags & PS_CAP_CHAMBER) == 0u;
 }
 
+static inline bool heaters_targeted(const ps_ui_model *m) {
+    return m->snap.hotend.target_c > 0.0f || m->snap.bed.target_c > 0.0f ||
+           m->snap.chamber.target_c > 0.0f;
+}
+
 static inline const ps_heater_state *heater_state(const ps_ui_model *m, int heat) {
     return heat == PS_HEATER_BED       ? &m->snap.bed
            : heat == PS_HEATER_CHAMBER ? &m->snap.chamber

@@ -6,6 +6,7 @@
  * Related: ui/screens/ps_console_mesh.h, ui/ps_subjects.h, libs/m3e/m3e_viz.h
  */
 #include "ui/screens/ps_console_mesh.h"
+#include "ui/screens/ps_console_calibrate_int.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -205,7 +206,7 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_fit(source);
     action_button(info, "Load", mesh_load_pressed, NULL, M3E_BUTTON_TONAL);
     action_button(info, "Clear", mesh_clear_pressed, NULL, M3E_BUTTON_OUTLINED);
-    action_button(info, "Probe", probe_pressed, NULL, M3E_BUTTON_FILLED);
+    ps_calibrate_gate(action_button(info, "Probe", probe_pressed, NULL, M3E_BUTTON_FILLED));
 
     lv_obj_add_event_cb(pane, mesh_pane_deleted, LV_EVENT_DELETE, NULL);
     if (ps_subj_mesh_seq != NULL)

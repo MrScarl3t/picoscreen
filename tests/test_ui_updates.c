@@ -217,7 +217,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
     PS_CHECK(test_ui_find_label_text(content, "3 updates available", false) != NULL);
     lv_obj_t *name = test_ui_find_label_text(content, "picoscreen", false);
-    lv_obj_t *version = test_ui_find_label_text(content, "v0.0.1 (unverified) -> 0.0.2", false);
+    lv_obj_t *version = test_ui_find_label_text(content, "v0.0.1 (unverified) -> v0.0.2", false);
     PS_CHECK(name && version);
     if (name && version) {
         lv_obj_t *info = lv_obj_get_parent(name);
@@ -245,7 +245,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     test_ui_click_label_button(content, "Refresh");
     PS_CHECK(checks == 1 && ps_updates_take_refresh_request());
     ps_ui_set_action_observer(NULL, NULL);
-    static const char restart_note[] = "Restart required to finish update";
+    static const char restart_note[] = "Restart required to finish update.";
     PS_CHECK(!test_ui_find_label_text(content, restart_note, false));
     model.update_restart_required = true;
     model.updates.available = false;

@@ -84,10 +84,7 @@ void check_m17_tune(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "0.04", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "5000", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "300.0", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "Kalico MPC filament feedforward", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "PLA (1.80)", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "PETG (2.20)", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "ABS/ASA (2.40)", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Kalico MPC filament feedforward", false) == NULL);
 
     ps_ui_intent_set_control(true);
     ps_ui_intent_set_sink(sink_capture_gcode, &capture);
@@ -111,7 +108,7 @@ void check_m17_tune(int32_t w, int32_t h) {
         PS_CHECK(capture.calls == 2);
         PS_CHECK(strcmp(capture.text, "SET_PRESSURE_ADVANCE ADVANCE=0.05") == 0);
     }
-    card = find_card_by_title(content, "Max accel");
+    card = find_card_by_title(content, "Max accel (mm/s^2)");
     PS_CHECK(card != NULL);
     if (card) {
         test_ui_click_label_button(card, "-");
@@ -121,7 +118,7 @@ void check_m17_tune(int32_t w, int32_t h) {
         PS_CHECK(capture.calls == 4);
         PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT ACCEL=5100") == 0);
     }
-    card = find_card_by_title(content, "Max velocity");
+    card = find_card_by_title(content, "Max velocity (mm/s)");
     PS_CHECK(card != NULL);
     if (card) {
         test_ui_click_label_button(card, "-");
@@ -131,6 +128,11 @@ void check_m17_tune(int32_t w, int32_t h) {
         PS_CHECK(capture.calls == 6);
         PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT VELOCITY=310.0") == 0);
     }
+    test_ui_click_label_button(content, "Calibrate");
+    test_ui_click_label_button(content, "PID / MPC & Level");
+    lv_obj_update_layout(content);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("console-pid-mpc", w, h);
     card = find_card_by_title(content, "Kalico MPC filament feedforward");
     PS_CHECK(card != NULL);
     if (card) {
@@ -147,7 +149,7 @@ void check_m17_tune(int32_t w, int32_t h) {
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Kalico MPC filament feedforward",
                                      false) == NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "PID", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "PID & Level", false) != NULL);
 
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);

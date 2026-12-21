@@ -237,10 +237,9 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     s_dialog = dialog;
     lv_obj_add_event_cb(dialog, editor_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(body, 0, 4, 4);
+    ps_ui_scrollbar_gutter(body);
     s_summary = ps_ui_row(body);
-    lv_obj_set_width(s_summary, LV_PCT(100));
     ps_ui_pad(s_summary, 0, 4, 4);
     build_materials(body);
     lv_obj_t *filament = ps_ui_row(body);
@@ -261,7 +260,8 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     lv_obj_t *eject = ps_modal_footer_button(dialog, "Eject", M3E_BUTTON_OUTLINED);
     lv_obj_t *swap = ps_modal_footer_button(dialog, "Swap", M3E_BUTTON_TONAL);
     lv_obj_t *load = ps_modal_footer_button(dialog, "Load", M3E_BUTTON_FILLED);
-    lv_obj_t *save = ps_modal_footer_button(dialog, "Save", M3E_BUTTON_PILL);
+    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), M3E_BUTTON_PILL);
+    lv_obj_set_width(save, m3e_scale_px(96));
     lv_obj_set_flex_flow(m3e_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
     style_footer(cancel, M3E_ROLE_PRIMARY);
     style_footer(eject, M3E_ROLE_ON_SURFACE);

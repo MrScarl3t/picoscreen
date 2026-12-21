@@ -177,7 +177,8 @@ static lv_obj_t *thumb_fallback_box(lv_obj_t *parent, int32_t width, int32_t hei
     lv_obj_set_clickable(wrap, false);
     lv_obj_set_event_bubble(wrap, true);
     ps_ui_pad(wrap, 0, 0, 0);
-    ps_ui_transparent(wrap);
+    /* Keep fallback previews legible on dark cards as well as light cards. */
+    m3e_style_apply_bg(wrap, M3E_ROLE_SURFACE_CONTAINER_HIGH);
     side = (width > 0 && height > 0) ? (width < height ? width : height) : 1;
     if (side < 1)
         side = 1;

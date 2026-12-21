@@ -114,6 +114,7 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_SCREEN_DIAGONAL, /* value: tenths of inch; 0=auto, 35,43,50,70 */
     /* action kinds; value ignored unless noted */
     PS_UI_SETTING_RECONNECT,
+    PS_UI_SETTING_USB_REFRESH,
     PS_UI_SETTING_MARK_SERVICED, /* value: 0 carbon, 1 nozzle, 2 lube */
     PS_UI_SETTING_ACK_EVENTS,
     PS_UI_SETTING_EXPORT_CONFIG,

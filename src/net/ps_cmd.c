@@ -86,6 +86,8 @@ const char *ps_cmd_method_name(ps_cmd_method method) {
         return "machine.update.client";
     case PS_CMD_DEVICE_POWER:
         return "machine.device_power.device";
+    case PS_CMD_QUEUE_CLEAR:
+        return "server.job_queue.delete_job";
     case PS_CMD_QUEUE_ADD:
         return "server.job_queue.post_job";
     case PS_CMD_MACHINE_REBOOT:
@@ -153,6 +155,10 @@ ps_err_t ps_cmd_encode(const ps_command_intent *intent, const ps_capabilities *c
         writer_text(&out, "{\"filename\":");
         writer_json_string(&out, intent->data.print_start.filename);
         writer_text(&out, "}");
+        break;
+    case PS_INTENT_QUEUE_CLEAR:
+        *method = PS_CMD_QUEUE_CLEAR;
+        writer_text(&out, "{\"all\":true}");
         break;
     case PS_INTENT_QUEUE_ADD:
         if (intent->data.print_start.truncated) {

@@ -93,7 +93,11 @@ ps_err_t ps_parse_history(char *json, size_t length, ps_history *history) {
             continue;
         }
         memset(&entry, 0, sizeof(entry));
-        ps_copy_text(entry.name, sizeof(entry.name), base_name(name));
+        if (strlen(name) >= sizeof(entry.name)) {
+            history->truncated = true;
+            continue;
+        }
+        ps_copy_text(entry.name, sizeof(entry.name), name);
         ps_copy_text(entry.status, sizeof(entry.status), text_value(item, "status"));
         entry.duration_s = number_u32(item, "print_duration", 0);
         entry.filament_mm = (float)finite_number(item, "filament_used", 0.0);

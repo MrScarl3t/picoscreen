@@ -2,6 +2,21 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.27
+
+- Confirm Reprint Last, show shorter Home statuses, and group saved printer
+  profiles ahead of connection details.
+- Simplify Spools and Print controls with a compact spool view selector,
+  file counts, queue clearing, History reprint, and USB list refresh.
+- Add temperature shortcuts to Active Print and improve thumbnail contrast,
+  compact tuning labels, and locked-control feedback.
+- Add console log controls and macro search, confirm risky macros, and move
+  Kalico MPC presets to Calibrate.
+- Group Display and Safety settings, show build and firmware details in
+  About, and explain when software updates must wait for an idle printer.
+- Improve modal actions, explain offline setup, and confirm disabling
+  Developer Mode.
+
 ## v0.0.26
 
 - Refresh Software Updates automatically when Moonraker finishes checking.

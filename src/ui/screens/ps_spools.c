@@ -36,7 +36,8 @@ static void tab_pressed(lv_event_t *e) {
 }
 
 static void density_pressed(lv_event_t *e) {
-    s_density = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    (void)e;
+    s_density = (s_density + 1) % 4;
     ps_ui_refresh_screen();
 }
 
@@ -120,38 +121,11 @@ static uint8_t tool_count(const ps_ui_model *model) {
     return tools;
 }
 
-static const ps_spool_host_slot *shown_slot(const ps_spool_host_slot *const *slots, uint8_t count) {
-    for (uint8_t i = 0; i < count; i++)
-        if (slots[i]->active)
-            return slots[i];
-    return count > 0 ? slots[0] : NULL;
-}
-
-static void loaded_pill(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count) {
-    const ps_spool_host_slot *slot = shown_slot(slots, count);
-    lv_obj_t *pill = ps_ui_flat_box(parent, 28, M3E_ROLE_SURFACE_CONTAINER, true);
-    lv_obj_set_size(pill, LV_SIZE_CONTENT, m3e_scale_px(28));
-    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(pill, 0, 0, 4);
-    if (slot && slot->present && slot->rgb != 0)
-        (void)ps_ui_color_swatch(pill, slot->rgb, 8);
-    else
-        (void)ps_ui_dot(pill, M3E_ROLE_OUTLINE, 8);
-    char text[40];
-    if (slot == NULL)
-        snprintf(text, sizeof(text), "No slots");
-    else
-        snprintf(text, sizeof(text), "%s", slot->label);
-    lv_obj_t *label = ps_ui_label(pill, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
-    lv_obj_set_height(label, m3e_scale_px(14));
-}
-
-static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count,
-                          uint8_t slot_total, const ps_ui_ctx *ctx) {
+static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
+                          const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
     static const char *const tabs[] = {"Toolheads", "Spoolman"};
-    static const char *const density[] = {"Auto-Fit", "List", "2x2", "4x2"};
+    const char *const density[] = {PS_UI_TR(auto), PS_UI_TR(list), "2x2", "4x2"};
     lv_obj_t *bar = ps_ui_col(parent);
     lv_obj_set_width(bar, LV_PCT(100));
     ps_ui_pad(bar, 0, 4, 4);
@@ -162,21 +136,19 @@ static void build_toolbar(lv_obj_t *parent, const ps_spool_host_slot *const *slo
     lv_obj_set_flex_align(row1, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row1, 0, 0, 4);
     (void)segment_box(row1, tabs, 2, (uint32_t)spools_tab(), tab_pressed);
-    if (slot_total > 1)
-        (void)segment_box(row1, density, 4, (uint32_t)s_density, density_pressed);
     (void)toolbar_button(row1, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
-
-    lv_obj_t *row2 = ps_ui_row(bar);
-    lv_obj_set_width(row2, LV_PCT(100));
-    lv_obj_set_height(row2, LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(row2, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(row2, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row2, 0, 0, 4);
-    loaded_pill(row2, slots, count);
-    (void)ps_spools_dryer_button(row2, ctx);
-    bool mmu_cap = (model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0;
-    if (mmu_cap)
-        (void)toolbar_button(row2, "Path", M3E_BUTTON_STANDARD, path_pressed);
+    if ((model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0)
+        (void)toolbar_button(row1, "Path", M3E_BUTTON_STANDARD, path_pressed);
+    (void)ps_spools_dryer_button(row1, ctx);
+    if (slot_total > 1 || tools > 1) {
+        lv_obj_t *row2 = ps_ui_row(bar);
+        lv_obj_set_width(row2, LV_PCT(100));
+        ps_ui_pad(row2, 0, 0, m3e_space(2));
+        if (slot_total > 1)
+            (void)toolbar_button(row2, density[s_density], M3E_BUTTON_OUTLINED, density_pressed);
+        if (tools > 1)
+            ps_spools_filter_build(row2, slot_total, tools);
+    }
 }
 
 static uint32_t grid_cols(uint8_t count) {
@@ -262,11 +234,9 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         if (filter < 0 || slot->tool == (uint8_t)filter)
             shown[shown_count++] = slot;
     }
-    build_toolbar(root, shown, shown_count, total, ctx);
+    build_toolbar(root, total, tools, ctx);
     if (tab == 1)
         build_inventory_bar(root, model);
-    if (tools > 1)
-        ps_spools_filter_build(root, total, tools);
     const char *empty = "No slots match this tool";
     if (tab == 1 && total == 0)
         empty =

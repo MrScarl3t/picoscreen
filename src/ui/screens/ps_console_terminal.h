@@ -14,5 +14,6 @@
 
 lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx);
 void ps_console_terminal_reset(void);
+void ps_console_terminal_tools(lv_obj_t *parent);
 
 #endif /* PS_CONSOLE_TERMINAL_H */

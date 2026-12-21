@@ -62,6 +62,7 @@ typedef enum ps_intent_kind {
     PS_INTENT_SPOOL_WEIGHT,
     PS_INTENT_UPDATE_ALL,
     PS_INTENT_UPDATE_REFRESH,
+    PS_INTENT_QUEUE_CLEAR,
     PS_INTENT__COUNT
 } ps_intent_kind;
 

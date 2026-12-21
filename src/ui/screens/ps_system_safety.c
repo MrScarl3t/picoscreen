@@ -89,6 +89,7 @@ static lv_obj_t *segment_row(lv_obj_t *body, const char *title, const char *cons
 void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     ps_card_parts card = ps_sys_card(parent);
+    (void)ps_sys_heading(card.body, PS_UI_TR(safety));
     if (ps_policy_setting_key_allowed("ui.estop_mode")) {
         int32_t estop_mode = (m->estop_mode >= 0 && m->estop_mode <= 2) ? m->estop_mode : 0;
         const char *const estop_modes[] = {PS_UI_TR(prompt), PS_UI_TR(safe), PS_UI_TR(hard)};
@@ -115,6 +116,15 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_modal_reset_attach_segment(fault_seg, PS_UI_TR(fault_attention), "ui.fault_attention",
                                       NULL);
     }
+    card = ps_sys_card(parent);
+    (void)ps_sys_heading(card.body, PS_UI_TR(app));
+    if (ps_policy_setting_key_allowed("ui.language")) {
+        int32_t language = (m->language >= 0 && m->language <= 4) ? m->language : 0;
+        static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
+        lv_obj_t *lang_seg = segment_row(card.body, PS_TR(language, language), langs, 5,
+                                         (uint32_t)language, language_selected);
+        ps_modal_reset_attach_segment(lang_seg, PS_UI_TR(language), "ui.language", NULL);
+    }
     if (ps_policy_setting_key_allowed("ui.log_level")) {
         int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
         static const char *const log_modes[] = {"TRACE", "DEBUG", "INFO", "WARN", "ERROR"};
@@ -130,16 +140,11 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             ps_sys_note(card.body, PS_UI_TR(daily_log));
         }
     }
-    if (ps_policy_setting_key_allowed("ui.language")) {
-        int32_t language = (m->language >= 0 && m->language <= 4) ? m->language : 0;
-        static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
-        lv_obj_t *lang_seg = segment_row(card.body, PS_TR(language, language), langs, 5,
-                                         (uint32_t)language, language_selected);
-        ps_modal_reset_attach_segment(lang_seg, PS_UI_TR(language), "ui.language", NULL);
-    }
     if (ps_policy_allow_wizard())
         ps_sys_action(card.body, PS_TR(setup, m->language), wizard_pressed, NULL,
                       M3E_BUTTON_OUTLINED);
+    card = ps_sys_card(parent);
+    (void)ps_sys_heading(card.body, PS_UI_TR(links));
     ps_sys_action(card.body, PS_UI_TR(reliability_recovery), section_pressed,
                   (void *)(intptr_t)PS_SYS_RELIABILITY, M3E_BUTTON_OUTLINED);
 

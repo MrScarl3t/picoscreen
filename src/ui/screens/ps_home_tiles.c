@@ -146,6 +146,8 @@ static void tile_pressed(lv_event_t *e) {
                           (int)m->snap.chamber.target_c);
         break;
     case PS_TILE_COOLDOWN:
+        if (!heaters_targeted(m))
+            break;
         m3e_confirm_dialog(ps_ui_layer(), "Cooldown", "Turns off all heaters.", "Cooldown",
                            "Keep heating", cooldown_confirmed, NULL);
         break;

@@ -159,7 +159,6 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     if (!ps_policy_allow_updates_ui()) {
         ps_card_parts card = ps_sys_card(parent);
-        heading(card.body, "Software Updates");
         ps_sys_note(card.body, "Software updates are disabled by OEM policy.");
         return;
     }
@@ -167,9 +166,14 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     updates = &model->updates;
     available = ps_system_updates_count(model);
     build_toolbar(parent, model, updates, available);
+    ps_ui_pad(parent, 0, m3e_space(2), 0);
     ps_card_parts card = ps_sys_card(parent);
-    if (model->update_restart_required)
-        ps_sys_note(card.body, "Restart required to finish update");
+    if (model->update_restart_required) {
+        lv_obj_t *notice = ps_sys_tile(card.body, M3E_ROLE_SECONDARY_CONTAINER);
+        ps_sys_note(notice, PS_UI_TR(update_restart_notice));
+    }
+    if (ps_print_state_is_active(model->snap.state))
+        ps_sys_note(card.body, PS_UI_TR(update_wait_idle));
     heading(card.body, "Components");
     int managed = ps_system_updates_managed(updates);
     if (managed >= 0 && !ps_system_updates_stable_selected())

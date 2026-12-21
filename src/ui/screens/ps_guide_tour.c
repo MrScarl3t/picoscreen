@@ -50,6 +50,7 @@ static void style_footer_button(lv_obj_t *button) {
     if (!button)
         return;
     lv_obj_set_height(button, 48);
+    lv_obj_set_width(button, 88);
     lv_obj_set_ext_click_area(button, 4);
     ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_12);
 }
@@ -117,8 +118,12 @@ static void refresh_slide(void) {
     lv_obj_clean(body);
     build_slide(body);
     bool last = s_slide >= GUIDE_SLIDES - 1;
-    if (s_next)
-        m3e_button_set_label(s_next, last ? LV_SYMBOL_OK " Get started" : "Next " LV_SYMBOL_RIGHT);
+    if (s_next) {
+        char label[48];
+        snprintf(label, sizeof(label), last ? LV_SYMBOL_OK " %s" : "%s " LV_SYMBOL_RIGHT,
+                 last ? PS_UI_TR(get_started) : PS_UI_TR(next));
+        m3e_button_set_label(s_next, label);
+    }
     if (s_back)
         lv_obj_set_hidden(s_back, s_slide <= 0);
     ps_modal_finish(s_dialog);
@@ -159,13 +164,13 @@ static void build_footer(lv_obj_t *dialog) {
     lv_obj_t *footer = m3e_modal_footer(dialog);
     if (!footer)
         return;
-    s_skip = ps_modal_footer_button(dialog, "Skip", M3E_BUTTON_TEXT);
+    s_skip = ps_modal_footer_button(dialog, PS_UI_TR(skip), M3E_BUTTON_TEXT);
     lv_obj_t *spacer = lv_obj_create(footer);
     lv_obj_set_size(spacer, 0, 1);
     lv_obj_set_flex_grow(spacer, 1);
     ps_ui_transparent(spacer);
-    s_back = ps_modal_footer_button(dialog, "Back", M3E_BUTTON_OUTLINED);
-    s_next = ps_modal_footer_button(dialog, "Next " LV_SYMBOL_RIGHT, M3E_BUTTON_FILLED);
+    s_back = ps_modal_footer_button(dialog, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
+    s_next = ps_modal_footer_button(dialog, PS_UI_TR(next), M3E_BUTTON_FILLED);
     style_footer_button(s_skip);
     style_footer_button(s_back);
     style_footer_button(s_next);

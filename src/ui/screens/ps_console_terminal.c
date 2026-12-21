@@ -7,6 +7,7 @@
  */
 #include "ui/screens/ps_console_terminal.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -27,10 +28,12 @@ static lv_obj_t *s_log;
 static lv_obj_t *s_log_box;
 static lv_obj_t *s_input;
 static lv_obj_t *s_keyboard;
+static lv_obj_t *s_send;
+static bool s_auto_scroll = true;
 static char s_log_buf[PS_CONSOLE_LOG_MAX];
 
 void ps_console_terminal_reset(void) {
-    s_log = s_log_box = s_input = s_keyboard = NULL;
+    s_log = s_log_box = s_input = s_keyboard = s_send = NULL;
     s_log_buf[0] = '\0';
 }
 
@@ -60,9 +63,58 @@ static void log_append(const char *line) {
 static void log_render(void) {
     if (s_log) {
         lv_label_set_text(s_log, s_log_buf);
-        if (s_log_box)
+        if (s_log_box && s_auto_scroll)
             lv_obj_scroll_to_y(s_log_box, LV_COORD_MAX, LV_ANIM_OFF);
     }
+}
+
+static bool send_available(const char *text) {
+    while (text && isspace((unsigned char)*text))
+        text++;
+    return text && *text && ps_policy_allow_terminal() && ps_ui_intent_control() &&
+           ps_ui_model_get()->link_state == PS_LINK_LIVE;
+}
+
+static void sync_send(void) {
+    if (s_send && s_input)
+        lv_obj_set_state(s_send, LV_STATE_DISABLED, !send_available(lv_textarea_get_text(s_input)));
+}
+
+static void input_changed(lv_event_t *e) {
+    (void)e;
+    sync_send();
+}
+
+static void link_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)observer;
+    (void)subject;
+    sync_send();
+}
+
+static void clear_pressed(lv_event_t *e) {
+    (void)e;
+    s_log_buf[0] = '\0';
+    log_render();
+}
+
+static void scroll_pressed(lv_event_t *e) {
+    s_auto_scroll = !s_auto_scroll;
+    m3e_button_set_checked(lv_event_get_current_target(e), s_auto_scroll);
+    log_render();
+}
+
+void ps_console_terminal_tools(lv_obj_t *parent) {
+    lv_obj_t *clear = m3e_button_create(parent, PS_UI_TR(clear), M3E_BUTTON_OUTLINED);
+    lv_obj_t *scroll = m3e_button_create(parent, PS_UI_TR(console_auto_scroll), M3E_BUTTON_TONAL);
+    lv_obj_t *const tools[] = {clear, scroll};
+    for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i) {
+        ps_ui_dense(tools[i]);
+        lv_obj_set_height(tools[i], m3e_scale_px(28));
+        ps_ui_text_font(lv_obj_get_child(tools[i], 0), &lv_font_montserrat_10);
+    }
+    m3e_button_set_checked(scroll, s_auto_scroll);
+    lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(scroll, scroll_pressed, LV_EVENT_CLICKED, NULL);
 }
 
 static void send_pressed(lv_event_t *e) {
@@ -70,7 +122,7 @@ static void send_pressed(lv_event_t *e) {
     const char *text = input ? lv_textarea_get_text(input) : NULL;
     char line[PS_UI_CONSOLE_WIDTH + 4];
     ps_err_t error;
-    if (!ps_policy_allow_terminal() || !input || !text || !text[0])
+    if (!send_available(text))
         return;
     snprintf(line, sizeof(line), "> %s", text);
     log_append(line);
@@ -135,7 +187,7 @@ static void console_changed(lv_observer_t *observer, lv_subject_t *subject) {
 lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = ps_ui_col(parent);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, 0, m3e_space(2), 0);
 
     s_log_box = log_box(pane);
     fill_log(ctx->model);
@@ -175,11 +227,15 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_compact_button(kb, m3e_scale_px(30));
     lv_obj_set_ext_click_area(kb, 8);
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *send = m3e_button_create(row, "Send", M3E_BUTTON_PILL);
+    lv_obj_t *send = m3e_button_create(row, PS_UI_TR(console_send), M3E_BUTTON_PILL);
     lv_obj_set_height(send, m3e_scale_px(30));
     lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
+    s_send = send;
+    lv_obj_add_event_cb(input, input_changed, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_subject_add_observer_obj(ps_subj_link, link_changed, send, NULL);
+    sync_send();
     lv_obj_t *quick = ps_console_quick_row(pane, input);
     lv_obj_move_to_index(quick, 1);
     lv_obj_t *suggest = ps_console_autocomplete_create(pane, input);

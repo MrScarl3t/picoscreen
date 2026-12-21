@@ -91,6 +91,16 @@ void check_temp_apply_toast(void) {
     PS_CHECK(ps_temp_open_dialog != NULL);
     temp_state *st = lv_obj_get_user_data(ps_temp_open_dialog);
     PS_CHECK(st != NULL && st->apply != NULL);
+    PS_CHECK(lv_obj_has_state(st->apply, LV_STATE_DISABLED));
+    lv_obj_send_event(st->apply, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(ps_temp_open_dialog != NULL);
+    lv_obj_t *plus = test_ui_find_label_text(ps_temp_open_dialog, "+", false);
+    PS_CHECK(plus != NULL);
+    if (plus) {
+        lv_obj_send_event(lv_obj_get_parent(plus), LV_EVENT_PRESSED, NULL);
+        lv_obj_send_event(lv_obj_get_parent(plus), LV_EVENT_RELEASED, NULL);
+    }
+    PS_CHECK(!lv_obj_has_state(st->apply, LV_STATE_DISABLED));
     lv_obj_send_event(st->apply, LV_EVENT_CLICKED, NULL);
     PS_CHECK(ps_temp_open_dialog == NULL);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);

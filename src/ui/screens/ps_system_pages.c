@@ -89,6 +89,8 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Host temp", text);
     snprintf(text, sizeof(text), "%u", (unsigned)m->caps.object_count);
     ps_sys_info(card.body, "Objects", text);
+    if (!good)
+        ps_sys_note(card.body, PS_UI_TR(host_health_reason));
     ps_sys_action(card.body, PS_UI_TR(maintenance), section_pressed,
                   (void *)(intptr_t)PS_SYS_MAINTENANCE, M3E_BUTTON_OUTLINED);
 }

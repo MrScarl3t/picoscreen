@@ -10,9 +10,25 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_modals.h"
+
+static void history_reprint(lv_event_t *e) {
+    const ps_ui_history_item *item = lv_event_get_user_data(e);
+    if (item && item->name[0] != '\0')
+        ps_modal_print(ps_ui_layer(), item->name);
+}
+
+static void clear_queue(lv_event_t *event) {
+    (void)event;
+    const ps_ui_model *model = ps_ui_model_get();
+    if (model->queue_count && model->link_state == PS_LINK_LIVE)
+        (void)ps_ui_intent_submit(ps_intent_make(PS_INTENT_QUEUE_CLEAR));
+}
 
 static lv_obj_t *scroll_list(lv_obj_t *parent) {
     lv_obj_t *list = lv_obj_create(parent);
@@ -101,7 +117,10 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                               LV_FLEX_ALIGN_CENTER);
         lv_obj_t *info = ps_ui_col(card.body);
         lv_obj_set_flex_grow(info, 1);
-        lv_obj_t *name = ps_ui_label(info, item->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        lv_obj_set_width(info, 0);
+        const char *leaf = strrchr(item->name, '/');
+        lv_obj_t *name =
+            ps_ui_label(info, leaf ? leaf + 1 : item->name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
         lv_obj_set_width(name, LV_PCT(100));
         ps_ui_single_line(name);
         char meta[64];
@@ -111,6 +130,11 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *chip = ps_ui_chip(card.body, item->status, status_role(item->status),
                                     status_text_role(item->status));
         (void)chip;
+        lv_obj_t *reprint = m3e_button_create(card.body, PS_UI_TR(reprint), M3E_BUTTON_OUTLINED);
+        ps_ui_dense(reprint);
+        lv_obj_set_height(reprint, m3e_scale_px(28));
+        lv_obj_set_width(reprint, LV_SIZE_CONTENT);
+        lv_obj_add_event_cb(reprint, history_reprint, LV_EVENT_CLICKED, (void *)item);
     }
     return list;
 }
@@ -122,6 +146,14 @@ lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     wrap = ps_ui_col(parent);
     lv_obj_set_width(wrap, LV_PCT(100));
     lv_obj_set_flex_grow(wrap, 1);
+    if (ctx->model->queue_count > 0) {
+        lv_obj_t *clear = m3e_button_create(wrap, PS_UI_TR(queue_clear), M3E_BUTTON_OUTLINED);
+        lv_obj_set_height(clear, m3e_scale_px(28));
+        ps_ui_dense(clear);
+        lv_obj_set_state(clear, LV_STATE_DISABLED,
+                         ctx->model->link_state != PS_LINK_LIVE || !ps_ui_intent_control());
+        lv_obj_add_event_cb(clear, clear_queue, LV_EVENT_CLICKED, NULL);
+    }
     lv_obj_t *queue = ps_print_queue_page(wrap, ctx);
     lv_obj_set_width(queue, LV_PCT(100));
     ps_ui_label(wrap, "History", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
