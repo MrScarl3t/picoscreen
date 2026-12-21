@@ -201,7 +201,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(pane, 0, m3e_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(pane);
-    lv_obj_set_size(top, LV_PCT(100), m3e_scale_px(34));
+    lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(top, 0, 0, m3e_space(1));
@@ -211,7 +211,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     s_toggle = m3e_button_create(
         top, s_show_internal ? "Internal macros: On" : "Internal macros: Off", M3E_BUTTON_OUTLINED);
     ps_ui_dense(s_toggle);
-    lv_obj_set_height(s_toggle, 34);
+    lv_obj_set_height(s_toggle, m3e_scale_px(34));
     ps_ui_text_font(lv_obj_get_child(s_toggle, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(s_toggle, 7);
     if (internal_count == 0)

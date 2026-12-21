@@ -117,6 +117,19 @@ void check_m21_calibrate_cfg(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "printer.cfg: pid", true) != NULL);
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m21-calibrate", w, h);
+    if (getenv("PS_UI_CAPTURE_THEME")) {
+        lv_obj_t *chamber = test_ui_find_label_text(content, "Chamber", false);
+        PS_CHECK(chamber != NULL);
+        if (chamber) {
+            lv_obj_t *card = chamber;
+            for (unsigned i = 0; i < 4; i++)
+                card = lv_obj_get_parent(card);
+            lv_obj_scroll_to_view_recursive(card, LV_ANIM_OFF);
+            lv_obj_update_layout(content);
+            lv_refr_now(NULL);
+            test_ui_dump_ppm("m21-calibrate-chamber", w, h);
+        }
+    }
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
     empty = model;

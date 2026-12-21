@@ -139,18 +139,18 @@ static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
 static void zoffset_row(lv_obj_t *parent) {
     lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
     lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
-    lv_obj_set_width(minus, m3e_scale_px(44));
-    ps_ui_text_font(minus, &lv_font_montserrat_10);
+    lv_obj_set_width(minus, m3e_scale_px(38));
+    ps_ui_text_font(lv_obj_get_child(minus, 0), &lv_font_montserrat_10);
     lv_obj_t *value = ps_ui_label(controls, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
+    ps_ui_single_line(value);
     ps_ui_text_center(value);
-    lv_obj_set_width(value, m3e_scale_px(52));
+    lv_obj_set_width(value, m3e_scale_px(64));
     ps_ui_text_font(value, &lv_font_montserrat_10);
     lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
-    lv_obj_set_width(plus, m3e_scale_px(44));
-    ps_ui_text_font(plus, &lv_font_montserrat_10);
+    lv_obj_set_width(plus, m3e_scale_px(38));
+    ps_ui_text_font(lv_obj_get_child(plus, 0), &lv_font_montserrat_10);
 }
-
 static void lock_pressed(lv_event_t *e) {
     bool locked = ps_overlays_locked();
     ps_err_t error = ps_ui_intent_submit(ps_intent_screen_lock(!locked));

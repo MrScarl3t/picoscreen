@@ -57,15 +57,8 @@ static void header(lv_obj_t *parent, const ps_ui_model *m) {
     ps_ui_pad(row, 0, 0, m3e_space(2));
     lv_obj_t *title = ps_ui_label(row, "USB drive", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
     ps_ui_single_line(title);
-    lv_obj_t *status = ps_ui_caption(
-        row,
-        ps_print_action_can_eject(m)
-            ? ""
-            : (!m->control_enabled ? "Read-only"
-               : (m->link_state == PS_LINK_DISCONNECTED || m->link_state == PS_LINK_CONNECTING)
-                   ? "Offline"
-                   : "Busy printing"),
-        M3E_ROLE_ON_SURFACE_VARIANT);
+    const char *busy = !ps_print_action_can_eject(m) && !control_caption(m) ? "Busy printing" : "";
+    lv_obj_t *status = ps_ui_caption(row, busy, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(status, 1);
     lv_obj_set_width(status, 0);
     ps_ui_text_font(status, &lv_font_montserrat_10);

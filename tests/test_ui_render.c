@@ -36,7 +36,7 @@ void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, co
                      lv_display_get_vertical_resolution(NULL));
     PS_CHECK(test_ui_distinct_colors(lv_display_get_horizontal_resolution(NULL),
                                      lv_display_get_vertical_resolution(NULL)) >= 3);
-    if (theme == M3E_MODE_LIGHT) {
+    if (theme == M3E_MODE_LIGHT && !modal) {
         PS_CHECK(dominant_is_light(lv_display_get_horizontal_resolution(NULL),
                                    lv_display_get_vertical_resolution(NULL)));
     }

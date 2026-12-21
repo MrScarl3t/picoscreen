@@ -1,9 +1,159 @@
+#include "platform/ps_net_wifi.h"
 #include "ps_ui_test_harness.h"
+#include "ui/screens/ps_spools_filter.h"
+#include <time.h>
 
 typedef struct size_case {
     int32_t w;
     int32_t h;
 } size_case;
+#if PS_TIER_ID >= 3
+static void capture_frame(const char *tag, int32_t w, int32_t h) {
+    lv_obj_update_layout(lv_screen_active());
+    lv_refr_now(NULL);
+    test_ui_dump_ppm(tag, w, h);
+}
+
+static void capture_spools(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_spools;
+    model.caps.flags |= PS_CAP_MMU | PS_CAP_AFC;
+    model.toolheads = 2;
+    model.spools.lane_count = 2;
+    ps_spools_host_reset();
+    ps_spools_filter_reset();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
+    ps_ui_refresh_screen();
+    capture_frame("spools-all", w, h);
+    ps_spools_filter_select(0);
+    ps_ui_refresh_screen();
+    capture_frame("spools-filtered-t0", w, h);
+    ps_spools_filter_select(1);
+    ps_ui_refresh_screen();
+    capture_frame("spools-filtered-t1", w, h);
+    ps_spools_filter_reset();
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 1);
+    ps_ui_refresh_screen();
+    capture_frame("spools-spoolman", w, h);
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
+    ps_ui_refresh_screen();
+    ps_spool_editor_open(ps_ui_layer(), ps_ui_ctx_get());
+    capture_frame("m16-spool-editor", w, h);
+    lv_obj_clean(ps_ui_layer());
+}
+
+static void capture_system(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_system;
+    model.mock_usb_lan = false;
+    model.caps.flags |= PS_CAP_MMU | PS_CAP_AFC;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    static const struct {
+        ps_system_section section;
+        const char *tag;
+    } pages[] = {
+        {PS_SYS_DISPLAY, "system-display"},
+        {PS_SYS_HEALTH, "system-health"},
+        {PS_SYS_MMU, "system-mmu"},
+        {PS_SYS_GUIDE, "system-guide"},
+    };
+    for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); ++i) {
+        ps_system_section_set(pages[i].section);
+        ps_ui_refresh_screen();
+        capture_frame(pages[i].tag, w, h);
+    }
+    ps_modal_power(ps_ui_layer(), ps_ui_ctx_get());
+    capture_frame("power-modal", w, h);
+    lv_obj_clean(ps_ui_layer());
+    PS_CHECK(setenv("PS_NET_IFACE", "ps-test-missing", 1) == 0);
+    ps_system_network_reset();
+    ps_system_section_set(PS_SYS_NETWORK);
+    ps_ui_refresh_screen();
+    const struct timespec delay = {.tv_nsec = 1000000};
+    for (unsigned i = 0; i < 3000 && ps_wifi_job_busy(); ++i) {
+        nanosleep(&delay, NULL);
+        test_ui_advance_ms(10);
+    }
+    capture_frame("system-network-native", w, h);
+    model.mock_usb_lan = true;
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_system);
+    ps_system_section_set(PS_SYS_NETWORK);
+    ps_ui_refresh_screen();
+    capture_frame("system-network-usb", w, h);
+    PS_CHECK(unsetenv("PS_NET_IFACE") == 0);
+    ps_system_section_set(PS_SYS_COUNT);
+    ps_ui_refresh_screen();
+    if (w == 800) {
+        m3e_tokens_set_scale_pct(124);
+        ps_ui_refresh_screen();
+        capture_frame("system-124", w, h);
+        m3e_tokens_set_scale_pct(100);
+    }
+}
+
+static void capture_wizard(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    PS_CHECK(ps_wizard_open());
+    ps_wizard_show_step(3);
+    capture_frame("wizard-step3", w, h);
+    ps_wizard_show_step(4);
+    capture_frame("wizard-step4", w, h);
+    ps_wizard_close();
+}
+
+static void capture_final_views(m3e_mode_t theme) {
+    static const size_case sizes[] = {{532, 300}, {800, 480}};
+    for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+        int32_t w = sizes[i].w, h = sizes[i].h;
+        PS_CHECK(display_create(w, h));
+        render_view(PS_SCREEN_ID_home, false, false, theme, "home");
+        render_view(PS_SCREEN_ID_home, false, true, theme, "temp-modal");
+        ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
+        render_view(PS_SCREEN_ID_print, false, false, theme, "print-files");
+        lv_obj_t *sort = test_ui_find_label_text(ps_shell_content(), "Newest", true);
+        if (!sort)
+            sort = test_ui_find_label_text(ps_shell_content(), "Oldest", true);
+        PS_CHECK(sort != NULL);
+        if (sort) {
+            lv_obj_send_event(lv_obj_get_parent(sort), LV_EVENT_CLICKED, NULL);
+            capture_frame("print-files-sorted", w, h);
+        }
+        check_history_and_motion(w, h);
+        render_view(PS_SCREEN_ID_print, true, false, theme, "print-active");
+        ps_ui_set_screen_subtab(PS_SCREEN_ID_console, 0);
+        render_view(PS_SCREEN_ID_console, false, false, theme, "console");
+        capture_spools(w, h);
+        capture_system(w, h);
+        capture_wizard(w, h);
+        render_dev_view(w, h);
+        if (w == 532) {
+            check_m17_tune(w, h);
+            check_m21_calibrate_cfg(w, h);
+            check_m21_macros_tab(w, h);
+            check_m19_camera(w, h);
+            check_exclude_modal(w, h);
+            check_m21_guide_tour(w, h);
+            check_m21_file_action_popups(w, h);
+            check_m21_system_updates(w, h);
+            check_m19_usb(w, h);
+        }
+        lv_obj_clean(lv_layer_top());
+    }
+}
+#endif
 int main(void) {
     static const size_case sizes[] = {
         {800, 480}, {532, 300}, {480, 320}, {480, 800}, {720, 720}, {1024, 600},
@@ -12,6 +162,14 @@ int main(void) {
     lv_init();
     test_ui_harness_init();
     ps_ui_init();
+#if PS_TIER_ID >= 3
+    const char *capture = getenv("PS_UI_CAPTURE_THEME");
+    if (capture) {
+        capture_final_views(strcmp(capture, "light") == 0 ? M3E_MODE_LIGHT : M3E_MODE_DARK);
+        test_ui_harness_destroy();
+        return ps_test_report("ui-capture");
+    }
+#endif
     if (getenv("PS_ONLY_MESH")) {
         display_create(800, 480);
         check_m17_mesh(800, 480);

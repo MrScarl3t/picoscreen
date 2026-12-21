@@ -42,9 +42,8 @@ static lv_obj_t *scroll_list(lv_obj_t *parent) {
     return list;
 }
 
-lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+static lv_obj_t *build_queue(lv_obj_t *list, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
-    lv_obj_t *list = scroll_list(parent);
     if (!ps_ui_queue_available(m)) {
         ps_ui_empty_state(list, "Job queue is not available on this printer");
         return list;
@@ -61,7 +60,7 @@ lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_grow(card.body, 0);
         lv_obj_set_hidden(card.header, true);
         lv_obj_set_hidden(card.footer, true);
-        ps_ui_pad(card.card, m3e_space(2), 0, 0);
+        ps_ui_pad(card.card, m3e_space(1), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -101,9 +100,8 @@ static m3e_role_t status_text_role(const char *status) {
     return M3E_ROLE_ON_SURFACE;
 }
 
-lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+static lv_obj_t *build_history(lv_obj_t *list, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
-    lv_obj_t *list = scroll_list(parent);
     if (!ps_ui_history_available(m)) {
         ps_ui_empty_state(list, "Print history is not available on this printer");
         return list;
@@ -120,7 +118,7 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_grow(card.body, 0);
         lv_obj_set_hidden(card.header, true);
         lv_obj_set_hidden(card.footer, true);
-        ps_ui_pad(card.card, m3e_space(2), 0, 0);
+        ps_ui_pad(card.card, m3e_space(1), 0, 0);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -148,13 +146,19 @@ lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     return list;
 }
 
+lv_obj_t *ps_print_queue_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    return build_queue(scroll_list(parent), ctx);
+}
+
+lv_obj_t *ps_print_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    return build_history(scroll_list(parent), ctx);
+}
+
 lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *wrap;
     if (!ps_ui_queue_available(ctx->model))
         return ps_print_history_page(parent, ctx);
-    wrap = ps_ui_col(parent);
-    lv_obj_set_width(wrap, LV_PCT(100));
-    lv_obj_set_flex_grow(wrap, 1);
+    wrap = scroll_list(parent);
     lv_obj_t *header = ps_ui_row(wrap);
     lv_obj_set_width(header, LV_PCT(100));
     lv_obj_set_height(header, LV_SIZE_CONTENT);
@@ -169,10 +173,8 @@ lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                          ctx->model->link_state != PS_LINK_LIVE || !ps_ui_intent_control());
         lv_obj_add_event_cb(clear, clear_queue, LV_EVENT_CLICKED, NULL);
     }
-    lv_obj_t *queue = ps_print_queue_page(wrap, ctx);
-    lv_obj_set_width(queue, LV_PCT(100));
+    (void)build_queue(wrap, ctx);
     ps_ui_label(wrap, "History", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_t *history = ps_print_history_page(wrap, ctx);
-    lv_obj_set_width(history, LV_PCT(100));
+    (void)build_history(wrap, ctx);
     return wrap;
 }

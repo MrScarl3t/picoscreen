@@ -138,6 +138,9 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   framebuffer allocated outside the LVGL heap. String and formatting functions
   use libc. Fully blanked displays pause UI timers. Visible ambient and fault
   overlays keep their timers. Process diagnostics run only on Dev or Host Health.
+  Host Health also launches a bounded-stack background worker for CPU, RAM,
+  storage and uptime every three seconds while visible. The app copies completed
+  samples without waiting, and unavailable measurements show placeholder values.
 - `sim/` provides the SDL2 interactive preview and the headless
   `--snapshot <view> <WxH> <dark|light> <out.png>` RGB565 CLI; both use the same
   UI and deterministic mock model. Interactive mode accepts
@@ -293,7 +296,9 @@ remains unmeasured.
   fallback), and domain operations. `ps_wifi_status_read()` is a non-forking
   cached getter. A single worker handles status refresh, scan, connect, and
   disconnect. The UI polls completion and rebuilds the Network page on the UI
-  thread. The app joins the worker during cleanup. System -> Network shows real
+  thread. The app joins the worker during cleanup. Status refresh also detects
+  wired interfaces with sysfs link state and IPv4 addresses from getifaddrs,
+  and distinguishes native Ethernet from USB adapters. System -> Network shows real
   `wpa_cli`/`ip` status, bounded scan/connect/disconnect, DHCP/Static IP and DNS
   config via `ps_ui_cfg_*`, and explicit unavailable/tool notices. Shared
   `ps_text_keyboard` supplies the full alphanumeric/symbol touch keyboard for

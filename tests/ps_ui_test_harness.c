@@ -6,6 +6,11 @@ static const char *s_render_dir;
 void test_ui_fill_live(ps_ui_model *model, bool printing, bool full_caps) {
     ps_mock_fill(model, printing, full_caps);
     model->link_state = PS_LINK_LIVE;
+    const char *capture = getenv("PS_UI_CAPTURE_THEME");
+    if (capture) {
+        model->theme = strcmp(capture, "light") == 0 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+        model->animations = false;
+    }
 }
 
 void test_ui_dump_ppm(const char *tag, int32_t w, int32_t h) {

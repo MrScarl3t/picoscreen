@@ -102,10 +102,16 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     char text[32];
     ps_card_parts maintenance = ps_sys_card(parent);
-    ps_sys_heading(maintenance.body, PS_UI_TR(maintenance));
+    lv_obj_t *row = ps_ui_row(maintenance.body);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(row, 0, 0, m3e_space(2));
+    lv_obj_t *title = ps_sys_heading(row, PS_UI_TR(maintenance));
+    lv_obj_set_flex_grow(title, 1);
+    lv_obj_set_width(title, 0);
     if (m->maint_carbon_h >= 250 || m->maint_nozzle_h >= 150 || m->maint_lube_h >= 300)
-        ps_ui_chip(maintenance.body, "Service due", M3E_ROLE_WARNING, M3E_ROLE_ON_WARNING);
-    ps_sys_action(maintenance.body, "Open", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
+        ps_ui_chip(row, "Service due", M3E_ROLE_WARNING, M3E_ROLE_ON_WARNING);
+    ps_sys_action(row, "Open", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
                   M3E_BUTTON_OUTLINED);
     ps_card_parts host = ps_sys_card(parent);
     ps_sys_heading(host.body, "Host SBC Health");

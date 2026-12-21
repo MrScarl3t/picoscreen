@@ -224,11 +224,13 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_text_font(input, &lv_font_montserrat_12);
     s_input = input;
     lv_obj_t *kb = m3e_button_create(row, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
+    ps_ui_dense(kb);
     ps_ui_compact_button(kb, m3e_scale_px(30));
     lv_obj_set_width(kb, m3e_scale_px(40));
     lv_obj_set_ext_click_area(kb, 8);
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
     lv_obj_t *send = m3e_button_create(row, PS_UI_TR(console_send), M3E_BUTTON_PILL);
+    ps_ui_dense(send);
     lv_obj_set_height(send, m3e_scale_px(30));
     lv_obj_set_ext_click_area(send, 6);
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);

@@ -121,14 +121,14 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
         if (ps_spools_filter_selected() >= 0)
             snprintf(title_text, sizeof(title_text), "%.*s", (int)(suffix - name), name);
         else
-            snprintf(title_text, sizeof(title_text), "%.*s · T%u", (int)(suffix - name), name,
+            snprintf(title_text, sizeof(title_text), "%.*s - T%u", (int)(suffix - name), name,
                      (unsigned)slot->tool);
         name = title_text;
     }
     lv_obj_t *title = ps_ui_label(card.header, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_center(title);
     ps_ui_text_font(title, &lv_font_montserrat_10);
     ps_ui_single_line(title);
+    ps_ui_text_center(title);
     lv_obj_set_width(title, 0);
     lv_obj_set_flex_grow(title, 1);
     (void)act_pill(card.header, slot->active);
