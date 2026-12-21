@@ -1,7 +1,12 @@
 const status = document.querySelector("#native-status");
 const canvas = document.querySelector("#native-canvas");
+const initialQuery = new URLSearchParams(location.search);
+const initialTheme = initialQuery.get("theme");
+if (initialTheme === "light" || initialTheme === "dark") {
+  document.documentElement.dataset.theme = initialTheme;
+}
 
-if (status && canvas && !canvas.closest("[hidden]")) try {
+try {
   const { default: createPicoScreen } = await import("./picoscreen-web.js");
   const app = await createPicoScreen();
   if (!app.webDisplay) throw new Error("PicoScreen display unavailable");
@@ -39,8 +44,23 @@ if (status && canvas && !canvas.closest("[hidden]")) try {
   let layer = 0;
   let completeTicks = 0;
   const counter = document.querySelector("#native-layer");
-  const query = new URLSearchParams(location.search);
+  const query = initialQuery;
   const looping = query.get("loop") !== "0";
+
+  function applyTheme(mode) {
+    if (mode !== "light" && mode !== "dark") return;
+    document.documentElement.dataset.theme = mode;
+    if (typeof app._ps_web_set_theme === "function") {
+      app._ps_web_set_theme(mode === "light" ? 0 : 1);
+    }
+  }
+  applyTheme(query.get("theme"));
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const data = event.data;
+    if (!data || data.type !== "picoscreen-theme") return;
+    applyTheme(data.theme);
+  });
 
   function showState(active) {
     idle.setAttribute("aria-pressed", String(!active));

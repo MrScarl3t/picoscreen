@@ -92,6 +92,19 @@ EMSCRIPTEN_KEEPALIVE void ps_web_set_printing(int printing) {
     ps_ui_show_screen(printing ? PS_SCREEN_ID_print : PS_SCREEN_ID_home);
 }
 
+EMSCRIPTEN_KEEPALIVE void ps_web_set_theme(int dark) {
+    const ps_ui_model *current = ps_ui_ctx_get()->model;
+    if (!current)
+        return;
+    m3e_mode_t mode = dark ? M3E_MODE_DARK : M3E_MODE_LIGHT;
+    if (current->theme == mode)
+        return;
+    if (current != &s_model)
+        s_model = *current;
+    s_model.theme = mode;
+    ps_ui_set_model(&s_model);
+}
+
 EMSCRIPTEN_KEEPALIVE void ps_web_print_progress(int layer, int layers) {
     if (s_model.snap.state != PS_PRINT_PRINTING || layer < 0 || layers < 1 || layer > layers ||
         layers > UINT16_MAX)
