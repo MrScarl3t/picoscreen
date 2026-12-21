@@ -53,6 +53,12 @@ The Home tile grid builds its widgets in `ps_home_tiles.c`.
 
 ## Binding rules
 
+The active Print preview reads the existing layer, layer count, and progress
+subjects. In Full motion it shades the section above the current layer and
+draws a pulsing highlight at that boundary. It uses the cached thumbnail or
+the standard cube. The preview owns a UI timer that stops with the screen
+and pauses when the display enters dark sleep.
+
 - Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.
   Text uses `m3e_label_create` with `M3E_TEXT_MICRO`/`CAPTION`/`LABEL`/`BODY`/
   `TITLE`; do not hardcode fonts in screens.

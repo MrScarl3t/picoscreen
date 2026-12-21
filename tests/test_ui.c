@@ -38,6 +38,7 @@ int main(void) {
                     (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.total_size,
                     (unsigned)mon.max_used, (unsigned)mon.frag_pct);
             check_m22_home_typography(sizes[i].w, sizes[i].h);
+            check_print_preview(sizes[i].w, sizes[i].h);
             check_wizard_render(sizes[i].w, sizes[i].h);
             check_print_header_sort_layout(sizes[i].w, sizes[i].h);
             lv_mem_monitor(&mon);

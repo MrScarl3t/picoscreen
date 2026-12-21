@@ -166,6 +166,10 @@ void ps_ui_set_model(const ps_ui_model *model) {
     if (active == PS_SCREEN_ID_home || active == PS_SCREEN_ID_print)
         page_reflow =
             page_reflow || model->snap.state != s_model.snap.state || ps_ui_files_differ(model);
+    if (active == PS_SCREEN_ID_print && ps_print_state_is_active(model->snap.state))
+        page_reflow = page_reflow || model->animations != s_model.animations ||
+                      model->motion_level != s_model.motion_level ||
+                      strcmp(model->current_thumbnail, s_model.current_thumbnail) != 0;
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = ps_ui_allowed_screen(active);

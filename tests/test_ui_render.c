@@ -40,6 +40,81 @@ void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, co
     }
 }
 
+static uint32_t preview_pixels(lv_obj_t *preview) {
+    lv_refr_now(NULL);
+    return test_ui_region_hash(preview);
+}
+
+void check_print_preview(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, true, true);
+    model.active_screen = PS_SCREEN_ID_print;
+    model.animations = true;
+    model.motion_level = 2;
+    model.snap.progress = 0;
+    model.layer = 0;
+    model.layers = 200;
+    model.current_thumbnail[0] = '\0';
+#if PS_THUMB_SLOTS > 0
+    char image[8192];
+    size_t length = 0;
+    const char key[] = "test-print-preview";
+    PS_CHECK(ps_fixture_read("thumb_alpha.png", image, sizeof(image), &length));
+    PS_CHECK(ps_thumb_cache_put_png(ps_ui_thumb_cache(), key, (const uint8_t *)image, length) ==
+             PS_OK);
+    memcpy(model.current_thumbnail, key, sizeof(key));
+#endif
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("print-layer-start", w, h);
+    lv_obj_t *preview = ps_ui_print_preview(lv_screen_active(), &model, 54);
+    PS_CHECK(preview != NULL);
+    if (!preview)
+        return;
+    lv_obj_center(preview);
+#if PS_THUMB_SLOTS > 0
+    PS_CHECK(lv_obj_check_type(lv_obj_get_child(preview, 0), &lv_image_class));
+#endif
+    uint32_t start = preview_pixels(preview);
+    lv_subject_set_int(ps_subj_layer, 100);
+    test_ui_advance_ms(950);
+    uint32_t halfway = preview_pixels(preview);
+    ps_ui_set_display_dark(true);
+    lv_subject_set_int(ps_subj_layer, 200);
+    test_ui_advance_ms(950);
+    PS_CHECK(preview_pixels(preview) == halfway);
+    ps_ui_set_display_dark(false);
+    test_ui_advance_ms(950);
+    uint32_t done = preview_pixels(preview);
+#if PS_TIER_ID >= 3
+    PS_CHECK(start != halfway && halfway != done);
+#else
+    PS_CHECK(start == halfway && halfway == done);
+#endif
+    lv_obj_delete(preview);
+
+    for (int level = 0; level <= 2; ++level) {
+        model.motion_level = level;
+        model.animations = level != 2;
+        model.layer = 100;
+        model.current_thumbnail[0] = '\0';
+        ps_ui_set_model(&model);
+        preview = ps_ui_print_preview(lv_screen_active(), &model, 54);
+        PS_CHECK(preview && !lv_obj_check_type(lv_obj_get_child(preview, 0), &lv_image_class));
+        if (!preview)
+            return;
+        lv_obj_center(preview);
+        uint32_t static_hash = preview_pixels(preview);
+        lv_subject_set_int(ps_subj_layer, 200);
+        test_ui_advance_ms(200);
+        PS_CHECK(preview_pixels(preview) == static_hash);
+        lv_obj_delete(preview);
+    }
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("print-layer-static-fallback", w, h);
+}
+
 #if PS_TIER_ID >= 3
 void render_wave2_views(int32_t w, int32_t h) {
     if (!test_ui_render_enabled() ||

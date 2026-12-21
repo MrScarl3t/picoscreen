@@ -1,0 +1,96 @@
+/*
+ * Purpose: Shows the cached finished-part thumbnail and live print-layer reveal.
+ * Ownership: LVGL owns the preview; its delete event releases the timer and state.
+ * Threading: Single UI thread only.
+ * Lifetime: Borrows thumbnail pixels through the shared cache; allocates no image buffers.
+ * Related: ui/ps_subjects.h, ui/ps_ui_thumb.c, ui/ps_ui_timers.c
+ */
+#include "ui/ps_ui_util.h"
+
+#include <stdlib.h>
+
+#include "m3e/m3e_motion.h"
+#include "ui/ps_subjects.h"
+
+typedef struct {
+    lv_timer_t *timer;
+    int32_t revealed;
+    uint8_t pulse;
+} layer_reveal;
+
+static int32_t reveal_target(void) {
+    int32_t total = lv_subject_get_int(ps_subj_layers);
+    int32_t layer = lv_subject_get_int(ps_subj_layer);
+    if (total > 0 && layer > 0)
+        return layer >= total ? 1000 : (int32_t)(((int64_t)layer * 1000) / total);
+    int32_t progress = lv_subject_get_int(ps_subj_progress);
+    return progress < 0 ? 0 : (progress > 100 ? 1000 : progress * 10);
+}
+
+static void reveal_draw(lv_event_t *event) {
+    const layer_reveal *reveal = lv_event_get_user_data(event);
+    if (reveal->revealed >= 1000)
+        return;
+    lv_obj_t *preview = lv_event_get_target(event);
+    lv_layer_t *layer = lv_event_get_layer(event);
+    lv_area_t area;
+    lv_obj_get_coords(preview, &area);
+    int32_t last = area.y2;
+    int32_t shown = (lv_area_get_height(&area) * reveal->revealed) / 1000;
+    area.y2 -= shown;
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    rect.bg_color = m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    rect.bg_opa = LV_OPA_50;
+    lv_draw_rect(layer, &rect, &area);
+
+    /* A one-pixel highlight follows the boundary and pulses without changing layer. */
+    area.y1 = area.y2;
+    if (area.y2 < last)
+        area.y2++;
+    rect.bg_color = m3e_color(M3E_ROLE_PRIMARY);
+    rect.bg_opa = (lv_opa_t)(105 + 7 * reveal->pulse);
+    lv_draw_rect(layer, &rect, &area);
+}
+
+static void scan_tick(lv_timer_t *timer) {
+    lv_obj_t *preview = lv_timer_get_user_data(timer);
+    layer_reveal *reveal = lv_obj_get_user_data(preview);
+    int32_t target = reveal_target();
+    int32_t delta = target - reveal->revealed;
+    if (delta != 0)
+        reveal->revealed += delta / 3 + (delta > 0 ? 1 : -1);
+    else if (target == 1000)
+        return;
+    unsigned phase = (unsigned)(lv_tick_get() % 1600u) / 50u;
+    reveal->pulse = (uint8_t)(phase < 16 ? phase : 31u - phase);
+    lv_obj_invalidate(preview);
+}
+
+static void reveal_delete(lv_event_t *event) {
+    layer_reveal *reveal = lv_event_get_user_data(event);
+    ps_ui_timer_delete(reveal->timer);
+    free(reveal);
+}
+
+lv_obj_t *ps_ui_print_preview(lv_obj_t *parent, const ps_ui_model *model, int32_t size) {
+    lv_obj_t *preview =
+        ps_ui_thumb_box(parent, model->current_thumbnail, m3e_scale_px(size), m3e_scale_px(size));
+    if (!preview || !model->animations || model->motion_level != 2 ||
+        m3e_motion_mode() != M3E_MOTION_EXPRESSIVE || model->snap.state != PS_PRINT_PRINTING)
+        return preview;
+
+    layer_reveal *reveal = calloc(1, sizeof(*reveal));
+    if (!reveal)
+        return preview;
+    if (!lv_obj_add_event_cb(preview, reveal_delete, LV_EVENT_DELETE, reveal)) {
+        free(reveal);
+        return preview;
+    }
+    reveal->revealed = reveal_target();
+    if (lv_obj_add_event_cb(preview, reveal_draw, LV_EVENT_DRAW_POST, reveal)) {
+        lv_obj_set_user_data(preview, reveal);
+        reveal->timer = ps_ui_timer_create(scan_tick, 50, preview);
+    }
+    return preview;
+}

@@ -16,7 +16,8 @@ When embedded from the root build, `M3E_BUILD_GALLERY` and `M3E_BUILD_DUMPER`
 are forced OFF so the application never depends on SDL2.
 
 Transparent preview wrappers use the surface container high role for contrast
-against the surrounding card.
+against the surrounding card. The active print preview uses the same role to
+shade pending layers and the primary role for its animated layer line.
 
 ## Modules
 

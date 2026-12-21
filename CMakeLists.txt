@@ -341,6 +341,7 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_segments.c
   src/ui/ps_ui_cube.c
   src/ui/ps_ui_thumb.c
+  src/ui/ps_ui_print_preview.c
   src/ui/screens/ps_home.c
   src/ui/screens/ps_home_overview.c
   src/ui/screens/ps_home_tiles.c

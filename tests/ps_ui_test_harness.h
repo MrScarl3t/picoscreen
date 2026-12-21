@@ -72,6 +72,8 @@ void mock_flat_files(ps_ui_model *model, uint8_t count);
 void render_dev_view(int32_t w, int32_t h);
 void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, const char *tag);
 void render_wave2_views(int32_t w, int32_t h);
+void check_print_preview(int32_t w, int32_t h);
+uint32_t test_ui_region_hash(lv_obj_t *obj);
 void check_command_feedback_toast(void);
 void check_temp_apply_toast(void);
 void check_temp_stepper(void);

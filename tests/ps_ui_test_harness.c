@@ -133,6 +133,22 @@ void test_ui_advance_ms(uint32_t ms) {
     }
 }
 
+uint32_t test_ui_region_hash(lv_obj_t *obj) {
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    int32_t w = lv_display_get_horizontal_resolution(NULL);
+    int32_t h = lv_display_get_vertical_resolution(NULL);
+    if (area.x1 < 0 || area.y1 < 0 || area.x2 >= w || area.y2 >= h) {
+        PS_CHECK(false);
+        return 0;
+    }
+    uint32_t hash = 2166136261u;
+    for (int32_t y = area.y1; y <= area.y2; ++y)
+        for (int32_t x = area.x1; x <= area.x2; ++x)
+            hash = (hash ^ s_fb[(size_t)y * (size_t)w + (size_t)x]) * 16777619u;
+    return hash;
+}
+
 void test_ui_harness_init(void) {
     s_render_dir = getenv("PS_UI_RENDER_DIR");
 }

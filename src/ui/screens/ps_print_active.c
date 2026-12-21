@@ -175,10 +175,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *head = ps_ui_row(job.body);
     lv_obj_set_width(head, LV_PCT(100));
     ps_ui_pad(head, 0, 0, m3e_space(1));
-    if (model->current_thumbnail[0] != '\0')
-        (void)ps_ui_thumb(head, model->current_thumbnail, 38);
-    else
-        (void)ps_ui_cube(head, 38);
+    (void)ps_ui_print_preview(head, model, compact ? 54 : 70);
     lv_obj_t *info = ps_ui_col(head);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);
@@ -190,14 +187,12 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
 
     lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 128);
     m3e_ring_bind_value(ring, ps_subj_progress);
-    lv_obj_t *center = ps_ui_col(ring);
-    lv_obj_set_clickable(center, false);
-    lv_obj_set_align(center, LV_ALIGN_CENTER);
-    ps_ui_pad(center, 0, 0, 0);
-    lv_obj_t *layer = ps_ui_row(center);
+    lv_obj_t *layer = ps_ui_row(ring);
     lv_obj_set_clickable(layer, false);
+    lv_obj_align(layer, LV_ALIGN_BOTTOM_MID, 0, compact ? -25 : -29);
     ps_ui_pad(layer, 0, 0, 1);
-    (void)ps_ui_bind_int(layer, ps_subj_layer, "L%d", M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    (void)ps_ui_bind_int(layer, ps_subj_layer, "Layer %d", M3E_TEXT_MICRO,
+                         M3E_ROLE_ON_SURFACE_VARIANT);
     (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
 

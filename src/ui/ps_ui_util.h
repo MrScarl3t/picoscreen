@@ -126,6 +126,8 @@ lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool o
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);
 /* Arbitrary width x height centred contain thumbnail; empty key falls back to a cube. */
 lv_obj_t *ps_ui_thumb_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height);
+/* Finished part thumbnail with a tier- and setting-gated active layer reveal. */
+lv_obj_t *ps_ui_print_preview(lv_obj_t *parent, const ps_ui_model *model, int32_t size);
 
 /* Shared M3 accent seed presets mirrored by the reference palette swatches. */
 typedef struct ps_seed_preset {
