@@ -8,6 +8,7 @@
 #include <stdio.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 #include "m3e/m3e_viz.h"
 
@@ -105,9 +106,16 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_t *bar = ps_ui_segment_compact(row, tabs, 2, (uint8_t)spools_tab(), tab_pressed);
+    lv_obj_t *bar = m3e_connected_group_create(row);
+    lv_obj_set_width(bar, LV_SIZE_CONTENT);
+    int32_t initial = s_tab_from >= 0 ? s_tab_from : spools_tab();
+    for (int32_t i = 0; i < 2; ++i) {
+        lv_obj_t *button =
+            m3e_connected_group_add(bar, tabs[i], i == initial, tab_pressed, (void *)(intptr_t)i);
+        lv_obj_set_height(button, m3e_scale_px(30));
+    }
     if (s_tab_from >= 0)
-        ps_ui_segment_select(bar, (uint32_t)s_tab_from, (uint32_t)spools_tab());
+        m3e_connected_group_select(bar, (uint32_t)spools_tab(), true);
     (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
     (void)ps_spools_dryer_button(row, ctx);
     if (tools > 1)
@@ -161,7 +169,7 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
     for (uint32_t r = 0; r < rows; r++) {
         lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_set_height(row, fill ? LV_PCT(100)
+        lv_obj_set_height(row, fill ? ring + m3e_scale_px(64)
                                     : m3e_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         ps_ui_pad(row, 0, 0, 4);

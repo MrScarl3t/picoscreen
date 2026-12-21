@@ -79,6 +79,9 @@ int ps_sim_run_snapshot(int argc, char **argv) {
         return 1;
     }
     ps_mock_fill(&ps_sim_model, printing, true);
+    ps_sim_model.link_state = PS_LINK_LIVE;
+    ps_sim_model.control_enabled = true;
+    ps_sim_model.motion_level = 2;
     ps_sim_model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
     ps_sim_model.active_screen = screen;
     ps_ui_init();

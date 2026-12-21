@@ -57,7 +57,7 @@ static lv_obj_t *quick_button(lv_obj_t *parent, const char *symbol, const char *
 }
 
 static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     lv_display_t *disp = lv_display_get_default();
     int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
     int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));

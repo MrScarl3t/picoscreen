@@ -171,13 +171,13 @@ static void tab_pressed(lv_event_t *e) {
 /* Content-sized pill bar that never wraps; the row owns layout instead. */
 static lv_obj_t *pill_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
                           uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *bar = ps_ui_segment(parent, labels, count, active, cb);
-    if (!bar)
-        return NULL;
+    lv_obj_t *bar = m3e_connected_group_create(parent);
     lv_obj_set_width(bar, LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(bar, 0);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_ext_click_area(bar, 2);
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_obj_t *button =
+            m3e_connected_group_add(bar, labels[i], i == active, cb, (void *)(uintptr_t)i);
+        lv_obj_set_height(button, m3e_scale_px(30));
+    }
     return bar;
 }
 
@@ -189,10 +189,12 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
     uint32_t active = (uint32_t)ps_print_tab();
     if (active >= count)
         active = PS_PRINT_TAB_FILES;
-    lv_obj_t *tabs = pill_bar(parent, labels, count, active, tab_pressed);
+    uint32_t initial =
+        s_tab_from >= 0 && (uint32_t)s_tab_from < count ? (uint32_t)s_tab_from : active;
+    lv_obj_t *tabs = pill_bar(parent, labels, count, initial, tab_pressed);
     if (tabs) {
         if (s_tab_from >= 0)
-            ps_ui_segment_select(tabs, (uint32_t)s_tab_from, active);
+            m3e_connected_group_select(tabs, active, true);
         lv_obj_set_height(tabs, m3e_scale_px(30));
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++)
             lv_obj_set_ext_click_area(lv_obj_get_child(tabs, (int32_t)i), 9);
@@ -223,12 +225,12 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
         [PS_FILE_SORT_NAME] = "A-Z " LV_SYMBOL_DOWN,
         [PS_FILE_SORT_SIZE] = "Size " LV_SYMBOL_DOWN,
     };
-    lv_obj_t *sort = m3e_button_create(row, sort_labels[s_sort], M3E_BUTTON_OUTLINED);
+    lv_obj_t *sort = ps_ui_action_button(row, sort_labels[s_sort], M3E_BUTTON_OUTLINED, false,
+                                         sort_pressed, NULL);
     tune_button(sort, compact ? 72 : m3e_space(26), compact);
     lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
     if (sort_label)
         lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);
-    lv_obj_add_event_cb(sort, sort_pressed, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *search =
         m3e_button_create(row, s_query[0] ? s_query : PS_UI_TR(search), M3E_BUTTON_STANDARD);
@@ -281,8 +283,7 @@ static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
 lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     bool compact = ps_breakpoint_compact(ctx->bp);
     int tab = ps_print_tab();
-    lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_t *row = ps_ui_toolbar_row(parent);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(row, 0, 0, m3e_space(1));
     tab_bar(row, ctx->model);

@@ -134,24 +134,9 @@ static void pill_clicked(lv_event_t *e) {
     m3e_temp_graph_set_auto(p->chart, true);
 }
 
-/* SURFACE_LOW capsule, 1 px OUTLINE_VARIANT, coloured dot + live temp text. */
 static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
-    lv_obj_t *box = ps_ui_flat_box(row, m3e_scale_px(20), M3E_ROLE_SURFACE_LOW, true);
-    lv_obj_t *label;
-    lv_obj_t *dot;
-    lv_obj_set_width(box, LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(box, 0);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, m3e_space(1), 0, m3e_scale_px(3));
-    ps_ui_pad_horizontal(box, m3e_scale_px(5));
-    dot = ps_ui_color_swatch(box, m3e_series_rgb(spec->id), m3e_scale_px(6));
-    lv_obj_set_clickable(dot, false);
-    lv_obj_set_event_bubble(dot, true);
-    label = ps_ui_label(box, spec->name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
-    ps_ui_single_line(label);
-    lv_obj_set_clickable(label, false);
-    lv_obj_set_event_bubble(label, true);
+    lv_obj_t *box = m3e_series_legend_create(row, spec->id, spec->name);
+    lv_obj_t *label = m3e_series_legend_label(box);
     p->box = box;
     p->label = label;
     p->spec = spec;
@@ -245,7 +230,7 @@ static void graph_delete(lv_event_t *e) {
 }
 
 lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     graph_state *st;
     lv_obj_t *legend;
     lv_obj_t *chart;

@@ -9,7 +9,7 @@
 
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
@@ -22,12 +22,9 @@ static void filter_pressed(lv_event_t *e) {
 }
 
 void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
-    lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_SIZE_CONTENT);
-    lv_obj_set_height(row, 32);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, 4);
-    lv_obj_set_scrollable(row, false);
+    lv_obj_t *row = m3e_filter_bar_create(parent);
+    lv_obj_set_width(row, m3e_scale_px(52 * (tools + 1)));
+    ps_ui_pad(row, m3e_scale_px(2), 0, m3e_scale_px(2));
     char label[20];
     snprintf(label, sizeof(label), "All (%u)", (unsigned)total);
     for (uint32_t code = 0; code <= tools; code++) {
@@ -38,13 +35,10 @@ void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
         }
         bool selected = code == 0 ? ps_spools_filter_selected() < 0
                                   : ps_spools_filter_selected() == (int32_t)(code - 1);
-        lv_obj_t *pill =
-            m3e_button_create(row, text, selected ? M3E_BUTTON_TONAL : M3E_BUTTON_TEXT);
-        ps_ui_dense(pill);
-        lv_obj_set_height(pill, 30);
+        lv_obj_t *pill = m3e_filter_bar_add(row, text, selected, NULL, NULL);
+        lv_obj_set_height(pill, m3e_scale_px(26));
+        ps_ui_pad(pill, m3e_scale_px(2), 0, 0);
         ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(pill, 8);
-        m3e_button_set_checked(pill, selected);
         lv_obj_add_event_cb(pill, filter_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)code);
     }
 }

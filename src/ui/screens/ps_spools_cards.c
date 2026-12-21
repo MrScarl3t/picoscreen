@@ -76,15 +76,14 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
         snprintf(buf, cap, "%s • %.0f g", material, (double)slot->grams);
 }
 
-static lv_obj_t *act_pill(lv_obj_t *parent, bool active) {
-    int32_t height = m3e_scale_px(16);
-    lv_obj_t *pill = ps_ui_flat_box(parent, height, M3E_ROLE_PRIMARY, false);
+static void act_pill(lv_obj_t *parent, bool active) {
+    lv_obj_t *pill = ps_ui_chip(parent, active ? "ACT" : "", M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY);
+    lv_obj_set_size(pill, m3e_scale_px(30), m3e_scale_px(16));
+    ps_ui_pad(pill, 0, 0, 0);
+    ps_ui_text_center(pill);
+    ps_ui_text_font(pill, &lv_font_montserrat_10);
     if (!active)
         ps_ui_transparent(pill);
-    lv_obj_set_size(pill, m3e_scale_px(30), height);
-    lv_obj_t *label = ps_ui_label(pill, active ? "ACT" : "", M3E_TEXT_MICRO, M3E_ROLE_ON_PRIMARY);
-    lv_obj_set_clickable(label, false);
-    return pill;
 }
 
 lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot, bool list,
@@ -113,7 +112,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_clickable(card.header, true);
     lv_obj_set_flex_align(card.header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_height(card.header, m3e_scale_px(20));
+    lv_obj_set_height(card.header, m3e_scale_px(22));
     const char *name = card_title(slot, inventory);
     char title_text[32];
     const char *suffix = inventory ? NULL : strstr(name, " (T");
@@ -131,7 +130,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     ps_ui_text_center(title);
     lv_obj_set_width(title, 0);
     lv_obj_set_flex_grow(title, 1);
-    (void)act_pill(card.header, slot->active);
+    act_pill(card.header, slot->active);
 
     lv_obj_set_flex_flow(card.body, list ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -145,6 +144,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_clickable(ring_box, false);
     lv_obj_t *ring = m3e_spool_ring_create(ring_box, ring_px);
     m3e_spool_ring_set_color(ring, slot->present ? slot->rgb : 0);
+    m3e_spool_ring_set_active(ring, slot->active);
     m3e_spool_ring_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
 
     char line[80];

@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_subjects.h"
@@ -167,6 +168,9 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     ps_ui_fit(detail);
     ps_ui_text_font(detail, &lv_font_montserrat_10);
 
+    if (!compact && ps_print_state_is_active(m->snap.state))
+        m3e_wavy_progress_bind_value(m3e_wavy_progress_create(body, 0), ps_subj_progress);
+
     metrics = ps_ui_row(body);
     lv_obj_set_width(metrics, LV_PCT(100));
     lv_obj_set_flex_grow(metrics, 1);
@@ -240,7 +244,7 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
 }
 
 lv_obj_t *ps_home_overview_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     bool compact = ps_breakpoint_compact(ctx->bp);
     int32_t mode = ctx->model->overview_mode;
 

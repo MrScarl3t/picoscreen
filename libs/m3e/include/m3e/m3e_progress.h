@@ -24,6 +24,7 @@ void m3e_bar_set_value(lv_obj_t *bar, int32_t percent);
 int32_t m3e_bar_value(const lv_obj_t *bar);
 
 lv_obj_t *m3e_wavy_progress_create(lv_obj_t *parent, int32_t percent);
+void m3e_wavy_progress_bind_value(lv_obj_t *obj, lv_subject_t *subject);
 void m3e_wavy_progress_set_value(lv_obj_t *obj, int32_t percent);
 void m3e_wavy_progress_set_paused(lv_obj_t *obj, bool paused);
 

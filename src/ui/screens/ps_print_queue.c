@@ -54,7 +54,7 @@ static lv_obj_t *build_queue(lv_obj_t *list, const ps_ui_ctx *ctx) {
     }
     for (uint8_t i = 0; i < m->queue_count && i < PS_UI_QUEUE_MAX; i++) {
         const ps_ui_queue_item *item = &m->queue[i];
-        ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
+        ps_card_parts card = ps_ui_card_std(list, NULL, M3E_CARD_STANDARD);
         lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
         lv_obj_set_height(card.body, LV_SIZE_CONTENT);
         lv_obj_set_flex_grow(card.body, 0);
@@ -112,7 +112,7 @@ static lv_obj_t *build_history(lv_obj_t *list, const ps_ui_ctx *ctx) {
     }
     for (uint8_t i = 0; i < m->history_count && i < PS_UI_HISTORY_MAX; i++) {
         const ps_ui_history_item *item = &m->history[i];
-        ps_card_parts card = ps_ui_card(list, NULL, M3E_CARD_STANDARD);
+        ps_card_parts card = ps_ui_card_std(list, NULL, M3E_CARD_STANDARD);
         lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
         lv_obj_set_height(card.body, LV_SIZE_CONTENT);
         lv_obj_set_flex_grow(card.body, 0);

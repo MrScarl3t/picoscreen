@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_util.h"
@@ -27,6 +28,7 @@ static uint8_t s_unit; /* 0 = g, 1 = m */
 static bool s_touched;
 static bool s_updating;
 static lv_obj_t *s_input;
+static lv_obj_t *s_percent;
 static lv_obj_t *s_unit_btns[2];
 static ps_spools_remaining_cb s_cb;
 static void *s_user;
@@ -87,6 +89,11 @@ static void refresh_unit(void) {
             m3e_button_set_checked(s_unit_btns[i], i == s_unit);
 }
 
+static void sync_percent(void) {
+    if (s_percent && !m3e_slider_is_animating(s_percent))
+        m3e_slider_set_value(s_percent, ps_spools_remaining_pct());
+}
+
 static void refresh_input(void) {
     char text[16];
     if (!s_input)
@@ -99,6 +106,7 @@ static void refresh_input(void) {
     s_updating = true;
     lv_textarea_set_text(s_input, text);
     s_updating = false;
+    sync_percent();
 }
 
 static void notify_changed(void) {
@@ -131,6 +139,15 @@ static void input_changed(lv_event_t *e) {
         value = 0.0f;
     s_grams = clamp_grams(s_unit == 0 ? value : value * s_g_per_m);
     s_touched = true;
+    sync_percent();
+    notify_changed();
+}
+
+static void percent_changed(lv_event_t *event) {
+    lv_obj_t *slider = lv_event_get_current_target(event);
+    s_grams = clamp_grams(s_total_g * (float)m3e_slider_get_value(slider) / 100.0f);
+    s_touched = true;
+    refresh_input();
     notify_changed();
 }
 
@@ -143,6 +160,7 @@ static void unit_pressed(lv_event_t *e) {
 static void remaining_deleted(lv_event_t *e) {
     (void)e;
     s_input = NULL;
+    s_percent = NULL;
     s_unit_btns[0] = NULL;
     s_unit_btns[1] = NULL;
     s_cb = NULL;
@@ -169,6 +187,7 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     s_cb = cb;
     s_user = user;
     s_input = NULL;
+    s_percent = NULL;
     s_unit_btns[0] = NULL;
     s_unit_btns[1] = NULL;
     lv_obj_add_event_cb(parent, remaining_deleted, LV_EVENT_DELETE, NULL);
@@ -200,6 +219,8 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
         s_unit_btns[i] = compact(row, units[i], M3E_BUTTON_TONAL);
         lv_obj_add_event_cb(s_unit_btns[i], unit_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
     }
+    s_percent = m3e_slider_safe_create(parent, 0, 100, ps_spools_remaining_pct());
+    lv_obj_add_event_cb(s_percent, percent_changed, LV_EVENT_VALUE_CHANGED, NULL);
     refresh_unit();
     refresh_input();
 }

@@ -168,7 +168,9 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   M3E gradients use two stops. The bounded ARGB8888 spool raster lives outside
   the LVGL object heap and is released on object deletion. The active halo
   rotates the cached raster, so the renderer does not regenerate the SDF on
-  each frame.
+  each frame. Only active spool cards request halo animation. Print progress
+  tracks the existing progress subject and the floating actions live in the
+  print card body.
 - The self-update check polls the hash and manifest child through the main
   event loop. Missing or invalid `BUILD-INFO` leaves the build unverified and
   requires explicit consent to install. If an expected digest is available,

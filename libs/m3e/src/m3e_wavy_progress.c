@@ -153,3 +153,12 @@ void m3e_wavy_progress_set_paused(lv_obj_t *obj, bool paused) {
     points_update(state, can_run(state));
     lv_obj_invalidate(obj);
 }
+
+static void bound_value(lv_observer_t *observer, lv_subject_t *subject) {
+    m3e_wavy_progress_set_value(lv_observer_get_target(observer), lv_subject_get_int(subject));
+}
+
+void m3e_wavy_progress_bind_value(lv_obj_t *obj, lv_subject_t *subject) {
+    if (obj && subject)
+        lv_subject_add_observer_obj(subject, bound_value, obj, NULL);
+}

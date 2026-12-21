@@ -219,10 +219,7 @@ void ps_print_action_confirm_delete(const char *relative_path, const char *displ
 }
 
 ps_card_parts ps_print_media_card(lv_obj_t *parent) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_remove_local_style_prop(card.card, LV_STYLE_RADIUS, 0);
-    m3e_style_apply_shape(card.card, M3E_SHAPE_LG);
-    return card;
+    return ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
 }
 
 static void bind_tree(lv_obj_t *root) {

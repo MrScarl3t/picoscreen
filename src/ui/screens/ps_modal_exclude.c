@@ -83,34 +83,36 @@ static void object_pressed(lv_event_t *e) {
 static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int32_t width_pct) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *tile =
-        ps_ui_flat_box(map, m3e_tokens_compact() ? 34 : 48,
-                       gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
+    lv_obj_t *tile = ps_ui_action_button(map, name, M3E_BUTTON_STANDARD, false, object_pressed,
+                                         (void *)(uintptr_t)index);
+    ps_ui_compact_button(tile, m3e_tokens_compact() ? 34 : 48);
     lv_obj_set_width(tile, LV_PCT(width_pct));
     lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(tile, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(tile, m3e_space(1), 0, 0);
-    lv_obj_t *label = ps_ui_label(tile, name, M3E_TEXT_MICRO,
-                                  gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = lv_obj_get_child(tile, 0);
+    ps_ui_text_font(label, &lv_font_montserrat_10);
+    if (gone)
+        m3e_style_apply_fg(label, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(label);
     ps_ui_text_center(label);
     lv_obj_t *status = ps_ui_label(tile, gone ? "Excluded" : "Active", M3E_TEXT_MICRO,
                                    gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_PRIMARY);
     ps_ui_text_center(status);
-    lv_obj_add_event_cb(tile, object_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)index);
 }
 
 static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *row =
-        ps_ui_flat_box(list, m3e_tokens_compact() ? 26 : 40,
-                       gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
+    lv_obj_t *row = ps_ui_action_button(list, name, M3E_BUTTON_STANDARD, false, object_pressed,
+                                        (void *)(uintptr_t)index);
+    ps_ui_compact_button(row, m3e_tokens_compact() ? 26 : 40);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, m3e_space(1), 0, m3e_space(2));
-    ps_ui_dot(row, gone ? M3E_ROLE_OUTLINE : M3E_ROLE_PRIMARY, 8);
-    lv_obj_t *label = ps_ui_label(row, name, M3E_TEXT_LABEL,
-                                  gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = lv_obj_get_child(row, 0);
+    lv_obj_t *dot = ps_ui_dot(row, gone ? M3E_ROLE_OUTLINE : M3E_ROLE_PRIMARY, 8);
+    lv_obj_move_to_index(dot, 0);
+    if (gone)
+        m3e_style_apply_fg(label, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(label, 1);
     ps_ui_fit(label);
     lv_obj_set_width(label, 0);
@@ -118,7 +120,6 @@ static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
                                 gone ? M3E_ROLE_SURFACE_CONTAINER : M3E_ROLE_PRIMARY_CONTAINER,
                                 gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_text_font(chip, &lv_font_montserrat_10);
-    lv_obj_add_event_cb(row, object_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)index);
 }
 
 static void section_caption(lv_obj_t *parent, const char *text) {
@@ -129,8 +130,7 @@ static void section_caption(lv_obj_t *parent, const char *text) {
 
 static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
     section_caption(body, "2D BUILD PLATE MAP");
-    ps_card_parts plate = ps_ui_card(body, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_width(plate.card, LV_PCT(100));
+    ps_card_parts plate = ps_ui_card_std(body, NULL, M3E_CARD_STANDARD);
     ps_ui_pad(plate.card, m3e_space(2), 0, 0);
     lv_obj_set_flex_flow(plate.body, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(plate.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,

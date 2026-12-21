@@ -164,17 +164,24 @@ static void exclude_pressed(lv_event_t *e) {
     (void)e;
     ps_modal_exclude(ps_ui_layer(), ps_ui_ctx_get());
 }
+static void switch_screen(void *data) {
+    ps_ui_show_screen((int32_t)(intptr_t)data);
+}
+
+static void toolbar_nav(lv_event_t *event) {
+    lv_async_call(switch_screen, lv_event_get_user_data(event));
+}
+
 static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
     bool stacked = ctx->bp == PS_BP_PORTRAIT;
     bool compact = ps_breakpoint_compact(ctx->bp);
     bool paused = model->snap.state == PS_PRINT_PAUSED;
-    ps_card_parts job = ps_ui_card(root, NULL, M3E_CARD_STANDARD);
+    ps_card_parts job = ps_ui_card_std(root, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(job.card, stacked ? LV_PCT(100) : LV_PCT(compact ? 46 : 44));
-    if (!stacked)
-        lv_obj_set_height(job.card, LV_PCT(100));
-    ps_ui_card_fill(&job);
-    ps_ui_pad(job.card, m3e_space(2), m3e_space(1), 0);
+    lv_obj_set_hidden(job.header, true);
+    lv_obj_set_hidden(job.footer, true);
+    m3e_allow_child_shadows(job.card, m3e_scale_px(18));
     lv_obj_set_flex_align(job.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 
@@ -193,16 +200,11 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_ui_chip(info, paused ? PS_UI_TR(paused_caps) : PS_UI_TR(printing_caps),
                M3E_ROLE_SURFACE_CONTAINER_HIGH, paused ? M3E_ROLE_WARNING : M3E_ROLE_SUCCESS);
 
-    lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 128);
-    m3e_ring_bind_value(ring, ps_subj_progress);
-    lv_obj_t *layer = ps_ui_row(ring);
-    lv_obj_set_clickable(layer, false);
-    lv_obj_align(layer, LV_ALIGN_BOTTOM_MID, 0, compact ? -25 : -29);
-    ps_ui_pad(layer, 0, 0, m3e_space(1));
+    m3e_wavy_progress_bind_value(m3e_wavy_progress_create(job.body, 0), ps_subj_progress);
+    lv_obj_t *layer = ps_ui_toolbar_row(job.body);
     (void)ps_ui_bind_int(layer, ps_subj_layer, PS_UI_TR(layer_format), M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
-    (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,
-                         M3E_ROLE_ON_SURFACE_VARIANT);
+    (void)ps_ui_bind_int(layer, ps_subj_progress, "%d%%", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
 
     lv_obj_t *eta_row = ps_ui_row(job.body);
     lv_obj_set_width(eta_row, LV_PCT(100));
@@ -214,23 +216,15 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_ui_label(eta_row, LV_SYMBOL_BULLET, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_bind_str(eta_row, ps_subj_elapsed_text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
 
-    lv_obj_t *actions = ps_ui_row(job.footer);
-    lv_obj_set_width(actions, LV_PCT(100));
-    lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *pause =
-        m3e_button_create(actions, paused ? PS_UI_TR(resume) : PS_UI_TR(pause), M3E_BUTTON_TONAL);
-    lv_obj_t *cancel = m3e_button_create(actions, PS_UI_TR(cancel), M3E_BUTTON_OUTLINED);
-    lv_obj_set_size(pause, LV_PCT(48), 40);
-    lv_obj_set_size(cancel, LV_PCT(48), 40);
-    ps_ui_dense(pause);
-    ps_ui_dense(cancel);
-    if (!s_can_control) {
-        lv_obj_add_state(pause, LV_STATE_DISABLED);
-        lv_obj_add_state(cancel, LV_STATE_DISABLED);
-    }
-    lv_obj_add_event_cb(pause, pause_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(cancel, cancel_pressed, LV_EVENT_CLICKED, NULL);
+    const m3e_toolbar_action_t actions[] = {
+        {LV_SYMBOL_HOME, toolbar_nav, (void *)(intptr_t)PS_SCREEN_ID_home, false, false},
+        {LV_SYMBOL_PLAY, pause_pressed, NULL, true, !s_can_control || !paused},
+        {LV_SYMBOL_PAUSE, pause_pressed, NULL, false, !s_can_control || paused},
+        {LV_SYMBOL_SETTINGS, toolbar_nav, (void *)(intptr_t)PS_SCREEN_ID_console, false, false},
+    };
+    const m3e_toolbar_action_t cancel = {LV_SYMBOL_CLOSE, cancel_pressed, NULL, false,
+                                         !s_can_control};
+    m3e_floating_toolbar_create(job.body, actions, 4, &cancel);
     return job.card;
 }
 

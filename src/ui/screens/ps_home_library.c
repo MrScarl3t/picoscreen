@@ -197,7 +197,7 @@ static void action_row(lv_obj_t *footer, const ps_ui_model *m) {
 }
 
 lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
     ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
@@ -211,7 +211,7 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
     ps_ui_pad(card.card, m3e_scale_px(4), m3e_scale_px(1), 0);

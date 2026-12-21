@@ -21,17 +21,8 @@ static void close_path(lv_event_t *e) {
 }
 
 static void path_row(lv_obj_t *parent, const char *section, const char *status) {
-    lv_obj_t *row = ps_ui_flat_box(parent, 36, M3E_ROLE_SURFACE_LOW, true);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 1, 0, 2);
-    lv_obj_t *name = ps_ui_label(row, section, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(name, &lv_font_montserrat_12);
-    lv_obj_t *chip =
-        ps_ui_chip(row, status, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(chip, &lv_font_montserrat_10);
+    lv_obj_t *row = ps_ui_kv_row(parent, section, status);
+    lv_obj_set_height(row, m3e_scale_px(32));
 }
 
 void ps_modal_mmu_path_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {

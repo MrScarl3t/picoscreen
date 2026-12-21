@@ -182,25 +182,12 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     st->mesh = model && (model->caps.flags & PS_CAP_BED_MESH);
     st->level = model && (model->caps.flags & PS_CAP_GCODE_MOVE);
     st->purge = model && (model->caps.flags & PS_CAP_PURGE_LINE);
-    lv_obj_t *chips = ps_ui_row(body);
-    lv_obj_set_width(chips, LV_PCT(100));
-    ps_ui_pad(chips, 0, 0, m3e_space(1));
+    lv_obj_t *chips = m3e_filter_bar_create(body);
     const char *labels[] = {PS_UI_TR(bed_mesh), "Level", PS_UI_TR(purge_line)};
     bool selected[] = {st->mesh, st->level, st->purge};
-    lv_obj_t *toggles[3] = {NULL};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *chip = m3e_button_create(chips, labels[i], M3E_BUTTON_OUTLINED);
-        toggles[i] = chip;
-        if (!chip)
-            continue;
-        lv_obj_set_checkable(chip, true);
-        m3e_button_set_checked(chip, selected[i]);
-        lv_obj_add_event_cb(chip, print_toggle, LV_EVENT_VALUE_CHANGED, st);
-        ps_ui_dense(chip);
-        lv_obj_set_flex_grow(chip, 1);
-        lv_obj_set_width(chip, 0);
-        lv_obj_set_height(chip, compact ? 32 : 36);
-    }
+    lv_obj_t *toggles[3];
+    for (int i = 0; i < 3; i++)
+        toggles[i] = m3e_filter_bar_add(chips, labels[i], selected[i], print_toggle, st);
 
     lv_obj_t *status = NULL;
     if (printing) {
