@@ -21,7 +21,6 @@
 #include "ui/screens/ps_wizard_int.h"
 
 #define WIZARD_TIMER_MS 950
-
 static lv_obj_t *s_root;
 static lv_obj_t *s_scan_dot_amber;
 static lv_obj_t *s_scan_dot_green;
@@ -29,9 +28,7 @@ static lv_obj_t *s_scan_status;
 static lv_obj_t *s_scan_pct;
 static lv_timer_t *s_timer;
 static int32_t s_step = 1;
-
 static uint8_t s_stage;
-
 static void pulse_exec(void *var, int32_t value) {
     lv_obj_t *dot = var;
     lv_obj_set_size(dot, value, value);
@@ -72,11 +69,13 @@ static void scanner_update(void) {
     static const char *const pcts[] = {"20%", "45%", "70%", "90%", ""};
     const ps_ui_model *m = ps_ui_model_get();
     if (m && m->link_state == PS_LINK_LIVE) {
+        lv_obj_set_hidden(lv_obj_get_parent(lv_obj_get_parent(s_scan_status)), true);
         lv_label_set_text(s_scan_status, PS_UI_TR(moonraker_ready));
         lv_label_set_text(s_scan_pct, "");
         scanner_dots(true);
         return;
     }
+    lv_obj_set_hidden(lv_obj_get_parent(lv_obj_get_parent(s_scan_status)), false);
     char text[160];
     if (s_stage == 1) {
         bool kalico = m && m->firmware == PS_FIRMWARE_KALICO;
@@ -202,8 +201,8 @@ static void build_children(void) {
     ps_ui_pad(nav, 0, 0, m3e_space(2));
 
     lv_obj_t *prev = m3e_button_create(nav, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
-    lv_obj_set_width(prev, m3e_scale_px(96));
-    lv_obj_set_height(prev, 48);
+    lv_obj_set_width(prev, LV_SIZE_CONTENT);
+    lv_obj_set_height(prev, m3e_scale_px(40));
     ps_ui_text_font(lv_obj_get_child(prev, 0), &lv_font_montserrat_12);
     if (s_step == 1)
         lv_obj_set_hidden(prev, true);
@@ -220,8 +219,8 @@ static void build_children(void) {
     snprintf(next_text, sizeof(next_text), s_step == 5 ? LV_SYMBOL_OK " %s" : "%s " LV_SYMBOL_RIGHT,
              s_step == 5 ? PS_UI_TR(wizard_finish) : PS_UI_TR(wizard_next));
     lv_obj_t *next = m3e_button_create(nav, next_text, M3E_BUTTON_FILLED);
-    lv_obj_set_width(next, m3e_scale_px(96));
-    lv_obj_set_height(next, 48);
+    lv_obj_set_width(next, LV_SIZE_CONTENT);
+    lv_obj_set_height(next, m3e_scale_px(40));
     ps_ui_text_font(lv_obj_get_child(next, 0), &lv_font_montserrat_12);
     lv_obj_add_event_cb(next, next_pressed, LV_EVENT_CLICKED, NULL);
     build_scanner(bottom);

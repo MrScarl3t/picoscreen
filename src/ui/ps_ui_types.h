@@ -24,6 +24,7 @@
 #endif
 #include "core/ps_diag.h"
 #include "net/ps_session_merge.h"
+#include "platform/ps_host_metrics.h"
 
 #define PS_UI_FILES_MAX 16
 #define PS_UI_USB_FILES_MAX 16
@@ -114,6 +115,10 @@ typedef struct ps_ui_model {
     bool mcu_temp_valid;
     float host_temp_c;
     bool host_temp_valid;
+    ps_host_metrics host_metrics;
+    /* Deterministic LAN fixture for simulator captures. */
+    bool mock_host_metrics;
+    bool mock_usb_lan;
 
     bool light_on;
     bool light_valid;

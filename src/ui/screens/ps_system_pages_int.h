@@ -97,11 +97,11 @@ static inline void ps_sys_info(lv_obj_t *body, const char *label, const char *va
     lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
 }
 
-/* Full-width 34 px action button with a 42 px effective touch target. */
+/* Content-width 34 px action button with a 42 px effective touch target. */
 static inline lv_obj_t *ps_sys_action(lv_obj_t *body, const char *label, lv_event_cb_t cb,
                                       void *data, m3e_button_variant_t variant) {
     lv_obj_t *button = m3e_button_create(body, label, variant);
-    lv_obj_set_width(button, LV_PCT(100));
+    lv_obj_set_width(button, LV_SIZE_CONTENT);
     lv_obj_set_height(button, 34);
     ps_ui_dense(button);
     lv_obj_set_ext_click_area(button, 4);

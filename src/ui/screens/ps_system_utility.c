@@ -185,14 +185,9 @@ typedef struct guide_entry {
 } guide_entry;
 
 static const guide_entry s_guide[] = {
-    {"Connect a printer",
-     "Use Scan to discover sample Moonraker servers, or enter a host and port manually. "
-     "Discovery and connection tests are simulated.",
+    {"Connect a printer", "Scan for Moonraker servers or enter a host and port manually.",
      PS_SYS_PRINTERS},
-    {"Configure hardware",
-     "Use the external hardware simulator to set toolheads and heaters; configure filament "
-     "routing only for supported addons.",
-     PS_SYS_MMU},
+    {"Configure hardware", "Review detected toolheads, heaters and filament routing.", PS_SYS_MMU},
     {"Choose a performance profile",
      "Start with Eco on low-memory hardware. Enable graphs and 3D only if needed. Unlock Dev by "
      "tapping the version five times.",
@@ -224,12 +219,12 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
     if (!body)
         return;
     ps_card_parts tips = ps_sys_card(body);
-    add_heading(tips.body, "Tips & Tricks Guide");
+    add_heading(tips.body, "Quick Tour");
     ps_sys_note(tips.body,
                 "Replay the 4-step walkthrough covering quick controls, smart navigation, power "
                 "shortcuts, and safety & sleep.");
-    ps_sys_action(tips.body, "Open Tips & Tricks Guide", tips_open_pressed, NULL,
-                  M3E_BUTTON_FILLED);
+    ps_sys_action(tips.body, "Start tour", tips_open_pressed, NULL, M3E_BUTTON_FILLED);
+    add_heading(body, "Setup Checklist");
     for (size_t i = 0; i < sizeof(s_guide) / sizeof(s_guide[0]); i++) {
         if (s_guide[i].target == PS_SYS_BACKUP && !ps_policy_allow_config_ui())
             continue;
@@ -240,7 +235,7 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
         ps_card_parts card = ps_sys_card(body);
         add_heading(card.body, s_guide[i].title);
         ps_sys_note(card.body, s_guide[i].description);
-        ps_sys_action(card.body, "Open settings", guide_open_pressed,
-                      (void *)(intptr_t)s_guide[i].target, M3E_BUTTON_TONAL);
+        ps_sys_action(card.body, "Open", guide_open_pressed, (void *)(intptr_t)s_guide[i].target,
+                      M3E_BUTTON_TONAL);
     }
 }

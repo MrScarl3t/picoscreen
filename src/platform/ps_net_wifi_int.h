@@ -38,6 +38,10 @@ void ps_wifi_parse_ipv4_inet(const char *text, char *out, size_t cap);
 void ps_wifi_parse_gateway(const char *text, const char *iface, char *out, size_t cap);
 void ps_wifi_parse_proc_gateway(const char *text, const char *iface, char *out, size_t cap);
 void ps_wifi_read_proc_gateway(const char *iface, char *out, size_t cap);
+struct ifaddrs;
+/* Reads LAN candidates from the supplied sysfs root, using caller-provided IPv4 records. */
+void ps_wifi_collect_lan(const char *root, const struct ifaddrs *addresses, ps_wifi_state *out);
+const char *ps_wifi_lan_adapter(const char *device_path);
 int ps_wifi_parse_scan_results(const char *text, ps_wifi_ap *out, size_t max, const char *current);
 bool ps_wifi_valid_text(const char *s, size_t max_len);
 bool ps_wifi_parse_network_id(const char *text, int *out_id);

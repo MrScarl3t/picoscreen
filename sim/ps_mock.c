@@ -23,6 +23,19 @@ static void set_str(char *dst, size_t cap, const char *src) {
 
 void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     memset(m, 0, sizeof(*m));
+    m->mock_host_metrics = true;
+    m->mock_usb_lan = full_caps;
+    m->host_metrics = (ps_host_metrics){
+        .valid = PS_HOST_METRIC_CPU | PS_HOST_METRIC_RAM | PS_HOST_METRIC_STORAGE |
+                 PS_HOST_METRIC_UPTIME,
+        .cpu_pct = 23,
+        .ram_used_mib = 316,
+        .ram_total_mib = 1024,
+        .storage_free_gib = 12,
+        .storage_total_gib = 16,
+        .uptime_s = 14760,
+    };
+    set_str(m->kinematics, sizeof(m->kinematics), "CoreXY");
     set_str(m->snap.printer.host, sizeof(m->snap.printer.host), "192.0.2.10");
     m->snap.printer.port = 7125;
     set_str(m->snap.printer.name, sizeof(m->snap.printer.name), "Voron 2.4");
@@ -249,7 +262,7 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->debug_overlay = false;
     m->touch_targets = true;
     m->network_timeout = 5;
-    m->maint_carbon_h = 148;
+    m->maint_carbon_h = 250;
     m->maint_nozzle_h = 84;
     m->maint_lube_h = 240;
     m->active_screen = 0;

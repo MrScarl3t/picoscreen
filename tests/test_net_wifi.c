@@ -1,9 +1,12 @@
 #include "test_net_wifi_internal.h"
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "platform/ps_net_wifi.h"
@@ -155,7 +158,97 @@ static void test_text_and_network_id(void) {
     PS_CHECK(!ps_wifi_parse_network_id("1000000\n", &id));
 }
 
+static void fixture_lan_value(const char *root, const char *iface, const char *name,
+                              const char *value) {
+    char path[128];
+    snprintf(path, sizeof(path), "%s/%s/%s", root, iface, name);
+    FILE *file = fopen(path, "w");
+    PS_CHECK(file != NULL);
+    if (file) {
+        PS_CHECK(fputs(value, file) >= 0);
+        PS_CHECK(fputc(10, file) == 10);
+        fclose(file);
+    }
+}
+
+static void fixture_lan_link(const char *root, const char *iface, bool connected) {
+    fixture_lan_value(root, iface, "operstate", connected ? "up" : "down");
+    fixture_lan_value(root, iface, "carrier", connected ? "1" : "0");
+}
+
+static void fixture_lan_create(const char *root, const char *iface, const char *device,
+                               bool connected) {
+    char path[128];
+    snprintf(path, sizeof(path), "%s/%s", root, iface);
+    PS_CHECK(mkdir(path, 0700) == 0);
+    snprintf(path, sizeof(path), "%s/%s/device", root, iface);
+    PS_CHECK(symlink(device, path) == 0);
+    fixture_lan_link(root, iface, connected);
+}
+
+static void fixture_lan_remove(const char *root, const char *iface) {
+    char path[128];
+    const char *const files[] = {"device", "carrier", "operstate"};
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        snprintf(path, sizeof(path), "%s/%s/%s", root, iface, files[i]);
+        PS_CHECK(unlink(path) == 0);
+    }
+    snprintf(path, sizeof(path), "%s/%s", root, iface);
+    PS_CHECK(rmdir(path) == 0);
+}
+
+static void test_lan_selection(void) {
+    char root[] = "/tmp/picoscreen-lan-XXXXXX";
+    if (!mkdtemp(root)) {
+        PS_CHECK(false);
+        return;
+    }
+    fixture_lan_create(root, "eth0", "../../pci/ethernet", true);
+    fixture_lan_create(root, "usb0", "../../pci/usb1/1-1", false);
+    fixture_lan_create(root, "wlan0", "../../pci/usb2/2-1", true);
+    char path[128];
+    snprintf(path, sizeof(path), "%s/wlan0/wireless", root);
+    PS_CHECK(mkdir(path, 0700) == 0);
+
+    struct sockaddr_in ipv4 = {.sin_family = AF_INET};
+    PS_CHECK(inet_pton(AF_INET, "192.0.2.42", &ipv4.sin_addr) == 1);
+    struct ifaddrs address = {.ifa_name = "eth0", .ifa_addr = (struct sockaddr *)&ipv4};
+    ps_wifi_state state = {0};
+    /* A configured Ethernet name must not suppress the native adapter. */
+    ps_wifi_copy_str(state.iface, sizeof(state.iface), "eth0");
+    ps_wifi_collect_lan(root, &address, &state);
+    PS_CHECK(state.lan_connected);
+    PS_CHECK(strcmp(state.lan_iface, "eth0") == 0);
+    PS_CHECK(strcmp(state.lan_adapter, "Native LAN") == 0);
+    PS_CHECK(strcmp(state.lan_ip, "192.0.2.42") == 0);
+
+    fixture_lan_link(root, "eth0", false);
+    fixture_lan_link(root, "usb0", true);
+    ps_wifi_collect_lan(root, &address, &state);
+    PS_CHECK(state.lan_connected);
+    PS_CHECK(strcmp(state.lan_iface, "usb0") == 0);
+    PS_CHECK(strcmp(state.lan_adapter, "USB LAN") == 0);
+    PS_CHECK(state.lan_ip[0] == 0);
+    address.ifa_name = "usb0";
+    ps_wifi_collect_lan(root, &address, &state);
+    PS_CHECK(strcmp(state.lan_ip, "192.0.2.42") == 0);
+
+    fixture_lan_link(root, "usb0", false);
+    ps_wifi_collect_lan(root, &address, &state);
+    PS_CHECK(!state.lan_connected);
+    PS_CHECK(strcmp(state.lan_iface, "wlan0") != 0);
+
+    PS_CHECK(rmdir(path) == 0);
+    fixture_lan_remove(root, "wlan0");
+    fixture_lan_remove(root, "usb0");
+    fixture_lan_remove(root, "eth0");
+    PS_CHECK(rmdir(root) == 0);
+}
+
 int main(void) {
+    PS_CHECK(strcmp(ps_wifi_lan_adapter("../../pci/device"), "Native LAN") == 0);
+    PS_CHECK(strcmp(ps_wifi_lan_adapter("../../pci/usb1/1-1"), "USB LAN") == 0);
+    test_lan_selection();
     test_status_and_routes();
     test_scan_results();
     test_text_and_network_id();

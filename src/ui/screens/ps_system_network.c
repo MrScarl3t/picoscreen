@@ -5,28 +5,24 @@
  * Lifetime: Widgets are LVGL-owned; fixed static buffers hold scan/config state.
  * Related: platform/ps_net_wifi.h, ui/screens/ps_system_pages.h, ps_text_keyboard.h
  */
-#include "ui/screens/ps_system_pages.h"
-
-#include <stdio.h>
-#include <string.h>
-
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_icon.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
-
 #include "platform/ps_net_wifi.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_system_network_config.h"
+#include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include <stdio.h>
+#include <string.h>
 
 #define NET_AP_MAX PS_WIFI_JOB_AP_MAX
-
 static ps_wifi_ap s_aps[NET_AP_MAX];
 static ps_wifi_state s_live;
 static int s_ap_count;
@@ -38,20 +34,16 @@ static lv_obj_t *s_scan_dialog;
 static lv_timer_t *s_job_timer;
 static bool s_refresh_pending, s_discard_job;
 static bool s_config_expanded;
-
 static lv_obj_t *network_row(lv_obj_t *parent);
 static void scan_open(lv_event_t *e);
 static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
                            m3e_button_variant_t variant);
-
 static bool network_page_visible(void) {
     const ps_ui_model *model = ps_ui_model_get();
     return model != NULL && model->active_screen == PS_SCREEN_ID_system &&
            ps_system_section_current() == PS_SYS_NETWORK;
 }
-
 static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passphrase);
-
 static void job_completed(lv_timer_t *timer) {
     ps_wifi_job_result result;
     if (!ps_wifi_job_poll(&result))
@@ -78,7 +70,6 @@ static void job_completed(lv_timer_t *timer) {
     if (network_page_visible())
         ps_ui_refresh_screen();
 }
-
 static bool start_job(ps_wifi_job_kind kind, const char *ssid, const char *passphrase) {
     if (s_job_timer)
         return false;
@@ -117,7 +108,6 @@ void ps_system_network_refresh(void) {
     else if (!start_job(PS_WIFI_JOB_REFRESH, NULL, NULL))
         ps_ui_toast_show("Could not check network status", 2200, true);
 }
-
 static void refresh_pressed(lv_event_t *e) {
     (void)e;
     if (s_job_timer)
@@ -230,7 +220,6 @@ static lv_obj_t *network_row(lv_obj_t *parent) {
     ps_ui_pad(row, 0, 0, m3e_space(2));
     return row;
 }
-
 static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
                            m3e_button_variant_t variant) {
     lv_obj_t *action = m3e_button_create(row, label, variant);
@@ -241,15 +230,26 @@ static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, v
     if (s_job_timer)
         lv_obj_add_state(action, LV_STATE_DISABLED);
 }
-
-static void build_status(lv_obj_t *parent) {
+static void build_status(lv_obj_t *parent, const ps_ui_model *model) {
     ps_wifi_status_read(&s_live);
+    ps_card_parts lan = ps_sys_card(parent);
+    ps_sys_info(lan.body, "LAN",
+                (model->mock_host_metrics || s_live.lan_connected) ? "Connected" : "Disconnected");
+    ps_sys_info(lan.body, "Adapter",
+                model->mock_host_metrics ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
+                                         : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
+    ps_sys_info(lan.body, "Interface",
+                model->mock_host_metrics ? "eth0"
+                                         : (s_live.lan_iface[0] ? s_live.lan_iface : "--"));
+    ps_sys_info(lan.body, "IP address",
+                model->mock_host_metrics ? "192.0.2.20"
+                                         : (s_live.lan_ip[0] ? s_live.lan_ip : "--"));
     ps_card_parts card = ps_sys_card(parent);
     bool available = s_live.status != PS_WIFI_UNAVAILABLE;
     lv_obj_t *head = network_row(card.body);
     lv_obj_t *title = ps_sys_heading(head, PS_UI_TR(current_connection));
     lv_obj_set_flex_grow(title, 1);
-    const char *link = !available ? (s_live.ip[0] ? "LAN connected" : "Wi-Fi unavailable")
+    const char *link = !available ? "Wi-Fi unavailable"
                                   : (s_live.connected ? "Wi-Fi connected" : "Wi-Fi disconnected");
     bool connected = available ? s_live.connected : s_live.ip[0] != '\0';
     ps_ui_chip(head, link, connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
@@ -291,7 +291,7 @@ void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         s_status_loaded = true;
         s_status_printer = *printer;
     }
-    build_status(parent);
+    build_status(parent, ctx->model);
     if (!ps_policy_allow_network_edit())
         return;
     ps_sys_action(parent, PS_UI_TR(ip_dns_settings), expand_config, NULL, M3E_BUTTON_TONAL);

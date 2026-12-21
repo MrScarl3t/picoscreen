@@ -154,8 +154,10 @@ static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     int32_t profile = m ? m->profile : 0;
     uint32_t active = (profile >= 0 && profile <= 2) ? (uint32_t)profile : 0u;
     static const char *const labels[] = {"Eco", "Balanced", "Full"};
-    lv_obj_t *seg = ps_ui_segment(card.body, labels, 3, active, profile_selected);
+    lv_obj_t *seg = ps_ui_segment_compact(card.body, labels, 3, active, profile_selected);
     ps_ui_segment_fill(seg);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
+        lv_obj_set_height(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(28));
 }
 
 static void add_metric(lv_obj_t *body, const char *name, const char *value) {
@@ -169,6 +171,15 @@ static void add_metric(lv_obj_t *body, const char *name, const char *value) {
     ps_ui_text_font(right, &lv_font_montserrat_10);
 }
 
+static void memory_metric(char *text, size_t cap, uint64_t kib) {
+    if (!kib)
+        snprintf(text, cap, "--");
+    else if (kib >= 1024)
+        snprintf(text, cap, "%.1f MB", (double)kib / 1024.0);
+    else
+        snprintf(text, cap, "%llu KB", (unsigned long long)kib);
+}
+
 static void build_budget(lv_obj_t *root, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(root);
     ps_dev_heading(card.body, PS_UI_TR(dev_live_resources));
@@ -176,14 +187,8 @@ static void build_budget(lv_obj_t *root, const ps_ui_model *m) {
     char pss[32];
     char cpu[32];
     bool proc_ok = m && m->diag.proc_ok;
-    if (!proc_ok || (m && m->diag.rss_kib == 0))
-        snprintf(rss, sizeof(rss), "--");
-    else
-        snprintf(rss, sizeof(rss), "%llu kB", (unsigned long long)m->diag.rss_kib);
-    if (!proc_ok || (m && m->diag.pss_kib == 0))
-        snprintf(pss, sizeof(pss), "--");
-    else
-        snprintf(pss, sizeof(pss), "%llu kB", (unsigned long long)m->diag.pss_kib);
+    memory_metric(rss, sizeof(rss), proc_ok ? m->diag.rss_kib : 0);
+    memory_metric(pss, sizeof(pss), proc_ok ? m->diag.pss_kib : 0);
     if (!proc_ok)
         snprintf(cpu, sizeof(cpu), "--");
     else
@@ -259,7 +264,7 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scrollable(root, true);
     lv_obj_set_scroll_dir(root, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(root, m3e_space(1), m3e_space(1), 0);
+    ps_ui_pad(root, m3e_space(2), m3e_space(1), 0);
     build_header(root);
 #if PS_TIER_ID >= 3
     if (ps_policy_allow_updates_ui()) {

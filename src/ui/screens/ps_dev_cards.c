@@ -211,6 +211,7 @@ static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_m
     lv_obj_t *seg = ps_ui_segment(card.body, card_def->labels, card_def->count,
                                   card_active(card_def->field, m), card_def->cb);
     lv_obj_set_width(seg, LV_PCT(100));
+    ps_ui_segment_fill(seg);
 }
 
 static const char *field_policy_key(dev_field field) {

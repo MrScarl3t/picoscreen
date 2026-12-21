@@ -84,6 +84,7 @@ void check_m21_guide_tour(int32_t w, int32_t h) {
         PS_CHECK(test_ui_find_label_text(layer, "Tips & Tricks", false) != NULL);
         PS_CHECK(test_ui_find_label_text(layer, progress, false) != NULL);
         PS_CHECK(test_ui_find_label_text(layer, titles[i], false) != NULL);
+        PS_CHECK(test_ui_find_label_text(layer, "rotary dial", true) == NULL);
         lv_refr_now(lv_display_get_default());
         snprintf(tag, sizeof(tag), "m21-guide-tour-%d", (int)i + 1);
         test_ui_dump_ppm(tag, w, h);

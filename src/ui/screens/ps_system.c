@@ -102,7 +102,7 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     if (section != PS_SYS_COUNT) {
         char back_text[64];
         snprintf(back_text, sizeof(back_text), LV_SYMBOL_LEFT "  %s", PS_UI_TR(back));
-        lv_obj_t *back = m3e_button_create(left, back_text, M3E_BUTTON_TONAL);
+        lv_obj_t *back = m3e_button_create(left, back_text, M3E_BUTTON_STANDARD);
         lv_obj_set_height(back, m3e_scale_px(32));
         ps_ui_dense(back);
         lv_obj_set_ext_click_area(back, 8);
@@ -117,7 +117,7 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
 
     lv_obj_t *actions = ps_ui_row(head);
     ps_ui_pad(actions, 0, 0, m3e_space(1));
-    lv_obj_t *help = m3e_button_create(actions, "?", M3E_BUTTON_TONAL);
+    lv_obj_t *help = m3e_button_create(actions, "?", M3E_BUTTON_OUTLINED);
     ps_ui_dense(help);
     ps_ui_compact_button(help, m3e_scale_px(34));
     lv_obj_set_ext_click_area(help, 8);
@@ -278,7 +278,7 @@ lv_obj_t *ps_screen_system(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_size(page, LV_PCT(100), 0);
     lv_obj_set_flex_grow(page, 1);
     ps_ui_min_height(page, 0);
-    ps_ui_pad(page, 0, m3e_space(1), 0);
+    ps_ui_pad(page, m3e_space(2), m3e_space(1), 0);
     lv_obj_set_scrollable(page, true);
     lv_obj_set_scroll_dir(page, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_OFF);

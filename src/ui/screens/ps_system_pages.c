@@ -7,7 +7,9 @@
  */
 #include "ui/screens/ps_system_pages.h"
 
+#include "m3e/m3e_progress.h"
 #include <stdio.h>
+#include <string.h>
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
@@ -68,11 +70,46 @@ static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Lanes", "1");
     ps_sys_info(card.body, "Active spool", "None");
 #endif
+    ps_card_parts path = ps_sys_card(parent);
+    ps_sys_heading(path.body, "Path status");
+    ps_sys_info(path.body, "Prep", "No sensor data");
+    ps_sys_info(path.body, "Hub",
+                mmu ? "MMU detected"
+                    : ((m->caps.flags & PS_CAP_AFC) ? "AFC detected" : "Unavailable"));
+    char tools[32];
+    snprintf(tools, sizeof(tools), "%u configured", (unsigned)(m->toolheads ? m->toolheads : 1));
+    ps_sys_info(path.body, "Tool", tools);
+    ps_sys_info(path.body, "Buffer", "No sensor data");
+}
+
+static void host_metrics(lv_obj_t *body, const ps_host_metrics *m) {
+    char text[64];
+    snprintf(text, sizeof(text), "%u%%", m->cpu_pct);
+    ps_sys_info(body, "CPU", m->valid & PS_HOST_METRIC_CPU ? text : "--");
+    snprintf(text, sizeof(text), "%u/%u MiB", m->ram_used_mib, m->ram_total_mib);
+    ps_sys_info(body, "RAM", m->valid & PS_HOST_METRIC_RAM ? text : "--");
+    if ((m->valid & PS_HOST_METRIC_RAM) && m->ram_total_mib) {
+        lv_obj_t *bar = m3e_bar_create(body);
+        m3e_bar_set_value(bar, (int32_t)((uint64_t)m->ram_used_mib * 100 / m->ram_total_mib));
+    }
+    snprintf(text, sizeof(text), "%u/%u GiB free", m->storage_free_gib, m->storage_total_gib);
+    ps_sys_info(body, "Storage", m->valid & PS_HOST_METRIC_STORAGE ? text : "--");
+    snprintf(text, sizeof(text), "%uh %um", m->uptime_s / 3600, m->uptime_s / 60 % 60);
+    ps_sys_info(body, "Uptime", m->valid & PS_HOST_METRIC_UPTIME ? text : "--");
 }
 
 static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     char text[32];
+    ps_card_parts maintenance = ps_sys_card(parent);
+    ps_sys_heading(maintenance.body, PS_UI_TR(maintenance));
+    if (m->maint_carbon_h >= 250 || m->maint_nozzle_h >= 150 || m->maint_lube_h >= 300)
+        ps_ui_chip(maintenance.body, "Service due", M3E_ROLE_WARNING, M3E_ROLE_ON_WARNING);
+    ps_sys_action(maintenance.body, "Open", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
+                  M3E_BUTTON_OUTLINED);
+    ps_card_parts host = ps_sys_card(parent);
+    ps_sys_heading(host.body, "Host SBC Health");
+    host_metrics(host.body, &m->host_metrics);
     bool good = m->link_state == PS_LINK_LIVE && (m->mcu_temp_valid || m->host_temp_valid);
     ps_card_parts card = ps_sys_card(parent);
     ps_sys_info(card.body, "Status", good ? PS_UI_TR(good) : PS_UI_TR(no_data));
@@ -91,8 +128,6 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Objects", text);
     if (!good)
         ps_sys_note(card.body, PS_UI_TR(host_health_reason));
-    ps_sys_action(card.body, PS_UI_TR(maintenance), section_pressed,
-                  (void *)(intptr_t)PS_SYS_MAINTENANCE, M3E_BUTTON_OUTLINED);
 }
 
 const char *ps_system_section_title(ps_system_section section) {

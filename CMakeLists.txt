@@ -300,6 +300,7 @@ else()
   src/platform/ps_evdev_map.c
   src/platform/ps_backlight.c
   src/platform/ps_backlight_discover.c
+  src/platform/ps_host_metrics.c
   src/platform/ps_net_wifi.c
   src/platform/ps_net_wifi_connect.c
   src/platform/ps_net_wifi_async.c

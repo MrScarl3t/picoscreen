@@ -13,6 +13,7 @@
 #include "app/ps_app_self_update_manifest.h"
 #include "app/ps_app_sync.h"
 #include "core/ps_time.h"
+#include "platform/ps_host_metrics.h"
 #include "ps_build_config.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -226,6 +227,8 @@ void ps_app_loop_sync_ui(ps_app *app) {
                        );
         app->next_diag_ms = now + 3000;
         if (visible) {
+            if (ui_model->active_screen == PS_SCREEN_ID_system)
+                ps_host_metrics_start();
             ps_diag_inputs inputs;
             ps_diag previous = app->model.diag;
             memset(&inputs, 0, sizeof(inputs));
@@ -243,6 +246,12 @@ void ps_app_loop_sync_ui(ps_app *app) {
                 refresh_screen = true;
             }
         }
+    }
+    if (ps_host_metrics_poll(&app->model.host_metrics)) {
+        ui_changed = true;
+        if (ps_ui_model_get()->active_screen == PS_SCREEN_ID_system &&
+            ps_system_section_current() == PS_SYS_HEALTH)
+            refresh_screen = true;
     }
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
         ui_changed = true;

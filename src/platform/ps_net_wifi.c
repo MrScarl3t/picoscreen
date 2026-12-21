@@ -7,8 +7,10 @@
 #include "platform/ps_net_wifi_int.h"
 
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <ifaddrs.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -72,12 +74,82 @@ static void read_dns(char *out, size_t cap) {
     fclose(file);
 }
 
+const char *ps_wifi_lan_adapter(const char *device_path) {
+    return device_path && strstr(device_path, "/usb") ? "USB LAN" : "Native LAN";
+}
+
+static bool sysfs_value(const char *root, const char *iface, const char *name,
+                        const char *expected) {
+    char path[512], value[32];
+    int length = snprintf(path, sizeof(path), "%s/%s/%s", root, iface, name);
+    if (length < 0 || (size_t)length >= sizeof(path))
+        return false;
+    FILE *file = fopen(path, "re");
+    if (!file)
+        return false;
+    bool match =
+        fgets(value, sizeof(value), file) && strncmp(value, expected, strlen(expected)) == 0;
+    fclose(file);
+    return match;
+}
+
+void ps_wifi_collect_lan(const char *root, const struct ifaddrs *addresses, ps_wifi_state *out) {
+    out->lan_connected = false;
+    out->lan_iface[0] = out->lan_ip[0] = out->lan_adapter[0] = 0;
+    DIR *dir = opendir(root);
+    if (!dir)
+        return;
+    struct dirent *entry;
+    while ((entry = readdir(dir)) != NULL) {
+        const char *name = entry->d_name;
+        if (name[0] == '.' || strcmp(name, "lo") == 0 || strlen(name) >= sizeof(out->lan_iface))
+            continue;
+        char path[512], device[512];
+        if (snprintf(path, sizeof(path), "%s/%s/wireless", root, name) >= (int)sizeof(path) ||
+            access(path, F_OK) == 0)
+            continue;
+        if (snprintf(path, sizeof(path), "%s/%s/phy80211", root, name) >= (int)sizeof(path) ||
+            access(path, F_OK) == 0)
+            continue;
+        if (snprintf(path, sizeof(path), "%s/%s/device", root, name) >= (int)sizeof(path))
+            continue;
+        ssize_t length = readlink(path, device, sizeof(device) - 1);
+        if (length < 0 || (size_t)length >= sizeof(device) - 1)
+            continue;
+        device[length] = 0;
+        bool linked =
+            sysfs_value(root, name, "operstate", "up") && sysfs_value(root, name, "carrier", "1");
+        if (out->lan_iface[0] && !linked)
+            continue;
+        ps_wifi_copy_str(out->lan_iface, sizeof(out->lan_iface), name);
+        ps_wifi_copy_str(out->lan_adapter, sizeof(out->lan_adapter), ps_wifi_lan_adapter(device));
+        out->lan_connected = linked;
+        out->lan_ip[0] = 0;
+        for (const struct ifaddrs *address = addresses; address; address = address->ifa_next) {
+            if (address->ifa_addr && address->ifa_addr->sa_family == AF_INET &&
+                strcmp(address->ifa_name, name) == 0) {
+                const struct sockaddr_in *ipv4 = (const struct sockaddr_in *)address->ifa_addr;
+                inet_ntop(AF_INET, &ipv4->sin_addr, out->lan_ip, sizeof(out->lan_ip));
+                break;
+            }
+        }
+        if (linked)
+            break;
+    }
+    closedir(dir);
+}
+
 static void status_collect(ps_wifi_state *out) {
     memset(out, 0, sizeof(*out));
     out->status = PS_WIFI_UNAVAILABLE;
     char iface[24];
     ps_wifi_iface(iface, sizeof(iface));
     ps_wifi_copy_str(out->iface, sizeof(out->iface), iface);
+    struct ifaddrs *addresses = NULL;
+    (void)getifaddrs(&addresses);
+    ps_wifi_collect_lan("/sys/class/net", addresses, out);
+    if (addresses)
+        freeifaddrs(addresses);
     char ip_tool[WIFI_TOOL_PATH_MAX];
     char wpa_tool[WIFI_TOOL_PATH_MAX];
     bool have_ip = ps_wifi_build_ip_tool(ip_tool, sizeof(ip_tool));

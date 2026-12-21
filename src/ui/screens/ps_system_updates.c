@@ -166,7 +166,9 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     updates = &model->updates;
     available = ps_system_updates_count(model);
     build_toolbar(parent, model, updates, available);
-    ps_ui_pad(parent, 0, m3e_space(2), 0);
+    lv_obj_t *gap = ps_ui_flat_box(parent, m3e_space(2), M3E_ROLE_SURFACE, false);
+    ps_ui_transparent(gap);
+    lv_obj_set_clickable(gap, false);
     ps_card_parts card = ps_sys_card(parent);
     if (model->update_restart_required) {
         lv_obj_t *notice = ps_sys_tile(card.body, M3E_ROLE_SECONDARY_CONTAINER);

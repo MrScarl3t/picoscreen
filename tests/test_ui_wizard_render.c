@@ -16,7 +16,8 @@ void check_wizard_render(int32_t w, int32_t h) {
     PS_CHECK(ps_wizard_step() == 1);
     PS_CHECK(lv_obj_get_child_count(lv_layer_top()) > 0);
     ps_wizard_show_step(4);
-    PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Moonraker ready", false) != NULL);
+    lv_obj_t *ready = test_ui_find_label_text(ps_ui_layer(), "Moonraker ready", false);
+    PS_CHECK(ready == NULL || !effectively_visible(ready));
     lv_obj_t *theme_label = test_ui_find_label_text(ps_ui_layer(), "Day (Light)", false);
     PS_CHECK(theme_label != NULL);
     if (theme_label)

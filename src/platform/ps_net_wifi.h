@@ -31,6 +31,10 @@ typedef struct ps_wifi_state {
     int8_t signal_dbm;
     char iface[24];
     char notice[120];
+    bool lan_connected;
+    char lan_iface[24];
+    char lan_ip[48];
+    char lan_adapter[24];
 } ps_wifi_state;
 
 /* Copies cached status without forking/blocking; returns unavailable until refreshed. */

@@ -26,8 +26,8 @@ typedef struct guide_slide {
 
 static const guide_slide s_slides[] = {
     {LV_SYMBOL_IMAGE, "Quick Controls & Graph",
-     "Tap legend pills to toggle individual heaters and sensors. Turn the rotary dial or pick a "
-     "preset for fast adjustments."},
+     "Tap legend pills to toggle individual heaters and sensors. Tap a temperature preset or use "
+     "the on-screen controls for fast adjustments."},
     {LV_SYMBOL_LIST, "Smart Navigation",
      "Back returns to where you came from. Tap the active tab again to jump back to the top."},
     {LV_SYMBOL_POWER, "Power Shortcuts",
@@ -49,8 +49,8 @@ static int32_t s_slide;
 static void style_footer_button(lv_obj_t *button) {
     if (!button)
         return;
-    lv_obj_set_height(button, 48);
-    lv_obj_set_width(button, 88);
+    lv_obj_set_height(button, m3e_scale_px(40));
+    lv_obj_set_flex_grow(button, 1);
     lv_obj_set_ext_click_area(button, 4);
     ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_12);
 }
@@ -165,10 +165,6 @@ static void build_footer(lv_obj_t *dialog) {
     if (!footer)
         return;
     s_skip = ps_modal_footer_button(dialog, PS_UI_TR(skip), M3E_BUTTON_TEXT);
-    lv_obj_t *spacer = lv_obj_create(footer);
-    lv_obj_set_size(spacer, 0, 1);
-    lv_obj_set_flex_grow(spacer, 1);
-    ps_ui_transparent(spacer);
     s_back = ps_modal_footer_button(dialog, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
     s_next = ps_modal_footer_button(dialog, PS_UI_TR(next), M3E_BUTTON_FILLED);
     style_footer_button(s_skip);
