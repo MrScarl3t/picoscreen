@@ -406,7 +406,7 @@ input:where([type='button'], [type='reset'], [type='submit']),
   --color-emerald-300: oklch(84.5% 0.143 164.978);
   --color-emerald-400: oklch(76.5% 0.177 163.223);
   --color-emerald-500: oklch(69.6% 0.17 162.48);
-  --color-emerald-600: oklch(59.6% 0.145 163.225);
+  --color-emerald-600: oklch(59.6% 36.25% 163.225);
   --color-cyan-200: oklch(91.7% 0.08 205.041);
   --color-cyan-300: oklch(86.5% 0.127 207.078);
   --color-cyan-400: oklch(78.9% 0.154 211.53);
@@ -1202,7 +1202,7 @@ input:where([type='button'], [type='reset'], [type='submit']),
   background-color: var(--color-emerald-600);
 }
 .bg-emerald-600\/25 {
-  background-color: color-mix(in srgb, oklch(59.6% 0.145 163.225) 25%, transparent);
+  background-color: color-mix(in srgb, oklch(59.6% 36.25% 163.225) 25%, transparent);
   @supports (color: color-mix(in lab, red, red)) {
     background-color: color-mix(in oklab, var(--color-emerald-600) 25%, transparent);
   }

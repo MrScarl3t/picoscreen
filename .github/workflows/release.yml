@@ -33,6 +33,35 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  web-demo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Build the native browser demo
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git init "$RUNNER_TEMP/emsdk"
+          git -C "$RUNNER_TEMP/emsdk" fetch --depth 1 https://github.com/emscripten-core/emsdk.git c0bb220cb6e6f4e0fabb6f6db9efd53390ef5e56
+          git -C "$RUNNER_TEMP/emsdk" checkout --detach FETCH_HEAD
+          "$RUNNER_TEMP/emsdk/emsdk" install 4.0.23
+          "$RUNNER_TEMP/emsdk/emsdk" activate 4.0.23
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          emcmake cmake -S . -B web-build -G Ninja -DPS_TIER=balanced -DPS_RELEASE_VERSION="$VERSION"
+          cmake --build web-build --target picoscreen-web
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: native-web-demo
+          path: |
+            web-build/picoscreen-web.js
+            web-build/picoscreen-web.wasm
+          if-no-files-found: error
+          retention-days: 7
+
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -117,7 +146,7 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: validate
+    needs: [validate, web-demo]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -136,6 +165,10 @@ jobs:
         with:
           name: validated-release
           path: release
+      - uses: actions/download-artifact@fa0a91b85d4f404e444e00e005971372dc801d16 # v4.1.8
+        with:
+          name: native-web-demo
+          path: web-demo
       - name: Check collision and recover previous Pages state
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,6 +183,7 @@ jobs:
             [[ "$QA_RUN" =~ ^[0-9]+$ ]] || { echo 'A numeric QA run ID is required' >&2; exit 1; }
             gh run download "$QA_RUN" --repo "$REPOSITORY" --name sanitized-qa-report --dir qa
             python3 -c 'from pathlib import Path; p=Path("qa"); files=list(p.rglob("*")); assert len(files)==1 and files[0].name=="qa-report.md" and files[0].is_file() and not files[0].is_symlink() and files[0].stat().st_size<=1000000'
+            python3 scripts/check-source-policy.py --public-text qa/qa-report.md
             cp qa/qa-report.md release/qa-report.md
           fi
           gh api "repos/$REPOSITORY/git/matching-refs/tags/v$VERSION" > refs.json
@@ -177,14 +211,18 @@ jobs:
           set -euo pipefail
           previous=()
           [[ ! -d previous ]] || previous=(--previous previous)
-          python3 scripts/stage-release-pages.py "${previous[@]}" --output pages --channel "$CHANNEL" --manifest release/channel.json --sha256sums release/SHA256SUMS
+          python3 scripts/stage-release-pages.py "${previous[@]}" --output pages --channel "$CHANNEL" --manifest release/channel.json --sha256sums release/SHA256SUMS --web-demo web-demo
           tar -C pages -czf release/picoscreen-pages-state.tar.gz .
           prerelease=()
-          [[ "$CHANNEL" == stable ]] || prerelease=(--prerelease)
+          expected_prerelease=false
+          if [[ "$VERSION" == 0.0.* ]]; then
+            prerelease=(--prerelease)
+            expected_prerelease=true
+          fi
           gh api --method POST "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SHA" > /dev/null
           gh release create "v$VERSION" --verify-tag --draft --title "v$VERSION" --notes "PicoScreen $CHANNEL release $VERSION" "${prerelease[@]}" release/*
           gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > created-releases.json
-          jq -e --arg tag "v$VERSION" '[.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 then .[0] else error("expected one draft release") end' created-releases.json > created-release.json
+          jq -e --arg tag "v$VERSION" --argjson pre "$expected_prerelease" '[.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 and .[0].prerelease == $pre then .[0] else error("expected one draft release with the version-based prerelease status") end' created-releases.json > created-release.json
           python3 -c 'import json,pathlib; expected={p.name for p in pathlib.Path("release").iterdir() if p.is_file()}; data=json.load(open("created-release.json")); assets=data["assets"]; names=[a["name"] for a in assets]; assert data["draft"] and len(names)==len(set(names)) and set(names)==expected and all(a["state"]=="uploaded" and a["size"]==(pathlib.Path("release")/a["name"]).stat().st_size for a in assets)'
           mkdir remote-assets
           python3 -c 'import json,pathlib,subprocess; assets=json.load(open("created-release.json"))["assets"]; out=pathlib.Path("remote-assets"); [(subprocess.run(["gh","api","-H","Accept: application/octet-stream",a["url"]],stdout=(out/a["name"]).open("wb"),check=True)) for a in assets]'

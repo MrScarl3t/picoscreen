@@ -14,8 +14,16 @@ static bool sync_file(int fd, const char *path) {
     struct stat existing;
     mode_t mode = 0644;
     if (lstat(path, &existing) == 0) {
-        if (S_ISREG(existing.st_mode))
+        if (S_ISREG(existing.st_mode)) {
             mode &= existing.st_mode;
+            if (geteuid() == 0) {
+                struct stat staged;
+                if (fstat(fd, &staged) != 0 ||
+                    ((staged.st_uid != existing.st_uid || staged.st_gid != existing.st_gid) &&
+                     fchown(fd, existing.st_uid, existing.st_gid) != 0))
+                    return false;
+            }
+        }
     } else if (errno != ENOENT) {
         return false;
     }

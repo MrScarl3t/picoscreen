@@ -7,10 +7,15 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/stage-release-pages.py"
 
 
-def stage(root, channel, previous=None):
+def stage(root, channel, previous=None, version="0.0.9", release_notes_url=None):
+    root.mkdir(exist_ok=True)
     manifest = root / f"{channel}.json"
-    manifest.write_text(json.dumps({"channel": channel, "sha256sums_url":
-                                    f"https://example.test/channels/{channel}-SHA256SUMS"}))
+    manifest.write_text(json.dumps({
+        "channel": channel,
+        "version": version,
+        "release_notes_url": release_notes_url,
+        "sha256sums_url": f"https://example.test/channels/{channel}-SHA256SUMS",
+    }))
     sums = root / f"{channel}.sums"
     sums.write_text(f"{channel} checksums\n")
     output = root / f"out-{channel}"
@@ -26,13 +31,23 @@ def test_staging():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         first = stage(root, "stable")
+        assert "v0.0.9 · Stable" in (first / "index.html").read_text()
         assert (first / "channels/stable.json").exists()
         assert not (first / "channels/beta.json").exists()
-        second = stage(root, "beta", first)
+        second = stage(root, "beta", first, "0.0.10")
         assert (second / "channels/stable.json").read_bytes() == (first / "channels/stable.json").read_bytes()
         assert (second / "channels/stable-SHA256SUMS").read_bytes() == (first / "channels/stable-SHA256SUMS").read_bytes()
         assert (second / "channels/beta.json").exists()
         assert (second / "get-picoscreen.sh").exists()
+        index = (second / "index.html").read_text()
+        assert "v0.0.10 · Beta" in index
+        assert "/releases/tag/v0.0.10" in index
+        for asset in ("site.js", "site.css", "benchy.json"):
+            assert (second / asset).read_bytes() == (SCRIPT.parents[1] / "site" / asset).read_bytes()
+        layers = json.loads((second / "benchy.json").read_text())
+        assert len(layers) == 200 and layers[0]["z"] == 0.24 and layers[-1]["z"] == 48
+        assert all(layer["paths"] and all(len(p) >= 4 and len(p) % 2 == 0 for p in layer["paths"])
+                   for layer in layers)
         (second / "channels/stable-SHA256SUMS").unlink()
         try:
             stage(root, "nightly", second)
@@ -40,8 +55,23 @@ def test_staging():
             pass
         else:
             raise AssertionError("incomplete previous channel accepted")
+        (second / "channels/stable-SHA256SUMS").write_bytes(
+            (first / "channels/stable-SHA256SUMS").read_bytes()
+        )
+        third = stage(root / "third", "nightly", second, "0.0.8")
+        assert "v0.0.10 · Beta" in (third / "index.html").read_text()
+
+
+def test_legacy_nightly_release():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        url = "https://github.com/MrScarl3t/picoscreen/releases/tag/nightly"
+        release = stage(root, "nightly", version="0.0.1", release_notes_url=url)
+        index = (release / "index.html").read_text()
+        assert "v0.0.1 · Nightly" in index and url in index
 
 
 if __name__ == "__main__":
     test_staging()
+    test_legacy_nightly_release()
     print("ok - initial and sequential Pages staging")

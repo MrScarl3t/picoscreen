@@ -2,6 +2,17 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.24
+
+- Show layer progress and the finished part preview during printing. Full
+  motion adds an animated reveal on supported tiers.
+- Offer Moonraker File Manager access to the user-editable PicoScreen config.
+  Keep OEM-hidden configuration private.
+- Publish versions below 0.1.0 as GitHub prereleases, including Stable channel
+  builds.
+- Add an interactive Pages site with the latest published build and a
+  3DBenchy layer playback demo.
+
 ## v0.0.23
 
 - Show a restart notice in Software Updates when the installed ZIP build
@@ -34,8 +45,8 @@ All notable changes to PicoScreen are documented in this file.
   (91,040 → 84,648 B) and 3.8% at peak (151,936 → 146,160 B). At 800×480,
   it dropped 7.0% in use (91,128 → 84,760 B) and 4.0% at peak
   (139,496 → 133,952 B). On-device RSS and CPU measurements predate Wave 4.
-  The last verified RSS was 1,040 kB on ARMv7 (.145) and 2,256 kB on MIPSLE
-  (.141).
+  The last verified RSS was 1,040 kB on ARMv7 (Elegoo Centauri Carbon 2) and 2,256 kB on MIPSLE
+  (Creality K1 Max).
 - **Smaller ARMv7 binaries.** Compared with `fde3539`, stripped static
   `eco` is 3.2% smaller (1,322,304 → 1,280,400 B, down 41,904 B) and
   `balanced` is 3.3% smaller (1,407,504 → 1,361,360 B, down 46,144 B).

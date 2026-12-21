@@ -351,14 +351,14 @@ Acceptance roofs (device measurements, not host estimates):
   health check, and tested rollback. M1-M7 host evidence never substitutes for
   this qualification.
 
-### M8b - Centauri Carbon 2 (.145) qualification
+### M8b - Elegoo Centauri Carbon 2 qualification
 
 - Deployed `armv7` `balanced` (`sha256 ee317b62...a3c70dc`, 820752 bytes) to
   `/user-resource/picoscreen`; `install.sh --upgrade --yes` and
   `--rollback --yes` were both exercised on the device and the service
   restarted after each.
-- Live Moonraker on `:80`: the app holds an ESTABLISHED socket to
-  `127.0.0.1:80` (`/proc/net/tcp` inode match), `/server/info` reports
+- Live Moonraker: the app holds an ESTABLISHED socket to
+  the local Moonraker endpoint (`/proc/net/tcp` inode match), `/server/info` reports
   `websocket_count` 2, and the Home screen shows tool/bed values that match
   `/printer/objects/query` (TO 24 C, Bed 19 C vs `heater_bed` 19.13 C).
 - Kalico/Cosmos discovery: `mcu.app = Kalico`,
@@ -416,7 +416,7 @@ keys; mutate state during a print.
 
 ## M20 final measured status
 
-- On `.145` armv7/balanced (532x300, live Moonraker `:80`): final idle awake
+- On Elegoo Centauri Carbon 2 armv7/balanced (532x300, live Moonraker): final idle awake
   CPU ~1.2–1.8% (M19 final sample 1.40%, 7 jiffies / 5 s), VmRSS ~2.5 MiB /
   PSS ~2.5 MiB (M19 2544/2532 kB), 1 thread; M10 0-FPS blanked mode remains
   ~0.9% or better with `FBIOBLANK` + framebuffer clear; adaptive touch cadence
@@ -426,8 +426,8 @@ keys; mutate state during a print.
 - `mipsel`, `aarch64`, `armv7` are all built and verified in the 15-bundle
   static musl release matrix (no `DT_NEEDED`, no `INTERP`, stripped).
 - 3D mesh/Input Shaper use bounded 9x9 mesh data with table/2D fallback.
-- Authentication secrets stay outside the repository and logs; `.145` uses a
-  local plaintext Moonraker `:80` connection, while optional mbedTLS HTTPS is
+- Authentication secrets stay outside the repository and logs; Elegoo Centauri Carbon 2 uses a
+  local plaintext Moonraker connection, while optional mbedTLS HTTPS is
   compile-gated for `pro`/`full` and WSS is rejected rather than downgraded.
 
 ## Open decisions

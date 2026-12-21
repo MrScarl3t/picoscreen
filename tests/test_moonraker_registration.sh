@@ -170,6 +170,71 @@ with tempfile.TemporaryDirectory() as work:
     assert refused.returncode != 0 and "Moonraker-managed" in refused.stderr, refused
     assert config.read_bytes() == registered
 
+    exposed = config.with_name("picoscreen.cfg")
+    assert not exposed.exists()
+    exposed.write_bytes(b"existing file")
+    refused = install("--expose-moonraker-config")
+    assert refused.returncode != 0 and "already contains picoscreen.cfg" in refused.stderr, refused
+    assert exposed.read_bytes() == b"existing file" and config.read_bytes() == registered
+    exposed.unlink()
+    exposed.symlink_to(config)
+    refused = install("--expose-moonraker-config")
+    assert refused.returncode != 0 and "already contains picoscreen.cfg" in refused.stderr, refused
+    exposed.unlink()
+    assert install("--expose-moonraker-config").returncode == 0
+    assert exposed.is_file() and not exposed.is_symlink()
+    assert installed_config.is_symlink() and installed_config.resolve() == exposed
+    upload = tree / "upload.cfg"
+    upload.write_bytes(b"preferences edited in File Manager\n")
+    upload.replace(exposed)
+    assert installed_config.is_symlink() and installed_config.read_bytes() == exposed.read_bytes()
+    assert install("--expose-moonraker-config").returncode == 0
+    assert config.read_bytes() == registered and backup.read_bytes() == initial
+    preferences = exposed.read_bytes()
+    exposed.unlink()
+    installed_config.unlink()
+    installed_config.write_bytes(preferences)
+
+    plain = tree / "plain"
+    (bundle / "bin").mkdir()
+    shutil.copyfile(root / "packaging/picoscreen-launch", bundle / "bin/picoscreen-launch")
+    args = ["sh", str(bundle / "install.sh"), "--prefix", str(plain), "--upgrade", "--yes",
+            "--expose-moonraker-config", "--moonraker-config", str(config)]
+    result = subprocess.run(args, text=True, capture_output=True, timeout=15)
+    assert result.returncode == 0, result
+    assert exposed.is_file() and not exposed.is_symlink()
+    old_user_cfg = exposed.read_bytes()
+    assert subprocess.run(args, capture_output=True, timeout=15).returncode == 0
+    exposed.write_bytes(b"later editor save\n")
+    rollback = ["sh", str(bundle / "install.sh"), "--prefix", str(plain), "--rollback", "--yes"]
+    result = subprocess.run(rollback, text=True, capture_output=True, timeout=15)
+    assert result.returncode == 0, result
+    assert exposed.read_bytes() == old_user_cfg
+    assert (plain / "etc/picoscreen/picoscreen.cfg").is_symlink()
+    without_root = ["sh", str(bundle / "install.sh"), "--prefix", str(plain),
+                    "--upgrade", "--oem-hide-cfg", "--yes"]
+    result = subprocess.run(without_root, text=True, capture_output=True, timeout=15)
+    assert result.returncode != 0 and "hiding an exposed config requires" in result.stderr, result
+    assert exposed.read_bytes() == old_user_cfg
+    registrar_original = registrar.read_text()
+    registrar.write_text(registrar_original.replace(
+        "                    public.unlink()",
+        "                    raise OSError('simulated File Manager removal failure')", 1))
+    result = subprocess.run(args + ["--oem-hide-cfg"], text=True, capture_output=True, timeout=15)
+    assert result.returncode != 0 and "simulated File Manager removal failure" in result.stderr
+    assert exposed.read_bytes() == old_user_cfg
+    assert (plain / "etc/picoscreen/picoscreen.cfg").is_symlink()
+    assert not (plain / "var/.picoscreen.cfg").exists()
+    registrar.write_text(registrar_original)
+    result = subprocess.run(args + ["--oem-hide-cfg"], text=True, capture_output=True, timeout=15)
+    assert result.returncode == 0, result
+    assert not exposed.exists() and not exposed.is_symlink()
+    assert (plain / "var/.picoscreen.cfg").read_bytes() == old_user_cfg
+    assert not (plain / "etc/picoscreen/picoscreen.cfg").exists()
+    assert (plain / "etc/picoscreen/layout.toml").read_bytes() == b"layout"
+    assert b"allow_config_ui = false" in (plain / "etc/picoscreen/policy.cfg").read_bytes()
+    assert config.read_bytes() == registered
+
     failed_prefix = tree / "failed/picoscreen"
     failed_config = tree / "moonraker/moonraker-failed.conf"
     failed_config.write_bytes(initial)

@@ -231,6 +231,50 @@ static void test_invalid(void) {
     expect_invalid("[ui]\nlanguage: bad\rvalue\n", "language");
 }
 
+static void test_save_moonraker_config(void) {
+    char directory[] = "/tmp/pscfg-link-XXXXXX";
+    if (mkdtemp(directory) == NULL) {
+        PS_CHECK(false);
+        return;
+    }
+    char alias[128], root[128], target[160];
+    snprintf(alias, sizeof(alias), "%s/picoscreen.cfg", directory);
+    snprintf(root, sizeof(root), "%s/config", directory);
+    snprintf(target, sizeof(target), "%s/picoscreen.cfg", root);
+    PS_CHECK(mkdir(root, 0700) == 0);
+    PS_CHECK(symlink(target, alias) == 0);
+
+    ps_settings settings;
+    ps_settings_defaults(&settings);
+    PS_CHECK(ps_cfg_save(alias, &settings) == PS_ERR_IO);
+    PS_CHECK(ps_cfg_save(target, &settings) == PS_OK);
+    PS_CHECK(chmod(target, 0600) == 0);
+    if (geteuid() == 0)
+        PS_CHECK(chown(target, 65534, 65534) == 0);
+    struct stat original = {0}, current = {0};
+    PS_CHECK(stat(target, &original) == 0);
+    PS_CHECK(ps_setting_set_int(&settings, PS_SET_BACKLIGHT, 42) == PS_OK);
+    PS_CHECK(ps_cfg_save(alias, &settings) == PS_OK);
+    PS_CHECK(lstat(alias, &current) == 0 && S_ISLNK(current.st_mode));
+    PS_CHECK(stat(target, &current) == 0 && S_ISREG(current.st_mode) &&
+             (current.st_mode & 0777) == 0600 && current.st_uid == original.st_uid &&
+             current.st_gid == original.st_gid);
+    FILE *file = fopen(target, "rb");
+    PS_CHECK(file != NULL);
+    if (file) {
+        char text[8192];
+        size_t length = fread(text, 1, sizeof(text), file);
+        fclose(file);
+        ps_settings loaded;
+        PS_CHECK(ps_cfg_parse(text, length, &loaded, NULL) == PS_OK);
+        PS_CHECK(ps_setting_get_int(&loaded, PS_SET_BACKLIGHT) == 42);
+    }
+    PS_CHECK(unlink(alias) == 0);
+    PS_CHECK(unlink(target) == 0);
+    PS_CHECK(rmdir(root) == 0);
+    PS_CHECK(rmdir(directory) == 0);
+}
+
 int main(void) {
     test_registry();
     test_defaults();
@@ -239,6 +283,7 @@ int main(void) {
     test_roundtrip();
     test_invalid_reason();
     test_save();
+    test_save_moonraker_config();
     test_invalid();
     test_new_settings_defaults();
     test_new_setting_aliases();

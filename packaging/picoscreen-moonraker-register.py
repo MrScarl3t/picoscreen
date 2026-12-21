@@ -17,6 +17,7 @@ END = b"# END PICOSCREEN MANAGED UPDATE"
 MAX_CONFIG = 1024 * 1024
 SECTION = re.compile(rb"^\s*\[([^]]+)\]\s*(?:[#;].*)?$")
 MANAGED = b"update_manager picoscreen"
+EXPOSED_CFG = "picoscreen.cfg"
 
 
 def require(condition, message):
@@ -234,6 +235,79 @@ def verify_managed_tree(prefix, bundle, install_lock_fd):
                     "Moonraker ZIP prefix contains unmanaged files")
 
 
+def expose_active_config(config, prefix, hide, check):
+    """Keep the editor's file in Moonraker's root and link PicoScreen to it."""
+    require(config.is_absolute() and config == config.resolve(strict=True),
+            "Moonraker config path must be absolute and contain no symlinks")
+    require(re.fullmatch(r"moonraker(?:[-_][A-Za-z0-9._-]+)?[.]conf", config.name),
+            "--moonraker-config must identify Moonraker's config file")
+    _, moonraker_meta = read_config(config)
+    require(prefix.is_absolute() and prefix == prefix.resolve() and prefix != Path("/"),
+            "PicoScreen prefix must be absolute and contain no symlinks")
+
+    active = prefix / "etc/picoscreen/picoscreen.cfg"
+    public = config.with_name(EXPOSED_CFG)
+    hidden = prefix / "var/.picoscreen.cfg"
+    require(active.parent == active.parent.resolve() and
+            prefix not in public.parents and config.parent not in active.parents,
+            "PicoScreen settings directory must be outside the Moonraker root and contain no symlinks")
+    owned_link = active.is_symlink() and os.readlink(active) == str(public)
+    require(not active.is_symlink() or owned_link,
+            "PicoScreen user config points to a different location")
+
+    if hide or hidden.exists() or hidden.is_symlink():
+        if owned_link and not check:
+            private_data, _ = read_config(hidden)
+            public_meta = None
+            if public.exists() or public.is_symlink():
+                public_data, public_meta = read_config(public)
+                require(public_data == private_data, "File Manager config changed during OEM migration; retry")
+            active.unlink()
+            try:
+                if public_meta is not None:
+                    require(snapshot(public.lstat()) == snapshot(public_meta),
+                            "File Manager config changed during OEM migration; retry")
+                    public.unlink()
+            except (OSError, ValueError):
+                active.symlink_to(public)
+                raise
+        return
+
+    if owned_link:
+        read_config(public)
+        return
+    require(not public.exists() and not public.is_symlink(),
+            "Moonraker config root already contains picoscreen.cfg")
+    if check:
+        return
+
+    data, original = read_config(active)
+    staged = save_staged(config.parent, data, moonraker_meta,
+                         (stat.S_IMODE(original.st_mode) & 0o666) | 0o600)
+    published = False
+    try:
+        # link() atomically claims the filename and fails if a file appeared.
+        os.link(staged, public, follow_symlinks=False)
+        published = True
+        with tempfile.TemporaryDirectory(prefix=".picoscreen-link-", dir=active.parent) as temp:
+            alias = Path(temp) / EXPOSED_CFG
+            alias.symlink_to(public)
+            require(snapshot(active.lstat()) == snapshot(original),
+                    "PicoScreen user config changed during exposure; retry")
+            os.replace(alias, active)
+            published = False
+    finally:
+        if published:
+            try:
+                current = public.lstat()
+                saved = staged.lstat()
+                if (current.st_dev, current.st_ino) == (saved.st_dev, saved.st_ino):
+                    public.unlink()
+            except FileNotFoundError:
+                pass
+        staged.unlink(missing_ok=True)
+
+
 def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
     require(channel == "stable", "Moonraker ZIP registration supports only the stable channel")
     require(config.is_absolute() and re.fullmatch(r"moonraker(?:[-_][A-Za-z0-9._-]+)?\.conf",
@@ -293,9 +367,11 @@ def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
+    parser.add_argument("--expose-config", action="store_true")
+    parser.add_argument("--oem-hide-cfg", action="store_true")
     parser.add_argument("--install-lock-fd", type=int, help=argparse.SUPPRESS)
-    parser.add_argument("--release-info", type=Path, required=True)
-    parser.add_argument("--build-info", type=Path, required=True)
+    parser.add_argument("--release-info", type=Path)
+    parser.add_argument("--build-info", type=Path)
     parser.add_argument("config", type=Path)
     parser.add_argument("prefix", type=Path)
     parser.add_argument("channel", choices=("stable", "beta"))
@@ -303,8 +379,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         require(args.channel == "stable", "Moonraker ZIP registration supports only the stable channel")
-        validate_release(args.release_info, args.build_info)
-        register(args.config, args.prefix, args.channel, args.restart, args.check,
-                 args.build_info.parent, args.install_lock_fd)
+        if args.expose_config:
+            expose_active_config(args.config, args.prefix, args.oem_hide_cfg, args.check)
+        else:
+            require(args.release_info and args.build_info and not args.oem_hide_cfg,
+                    "registration requires --release-info and --build-info")
+            validate_release(args.release_info, args.build_info)
+            register(args.config, args.prefix, args.channel, args.restart, args.check,
+                     args.build_info.parent, args.install_lock_fd)
     except (OSError, ValueError) as error:
         parser.exit(1, "Moonraker updater registration: {}\n".format(error))

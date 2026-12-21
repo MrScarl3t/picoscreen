@@ -116,7 +116,7 @@ and stops the stock printer UI before starting so PicoScreen owns `/dev/fb0` and
 stock printer UI again for a clean rollback. The GUI process is identified by
 `/var/run/gui.pid`, the same pidfile `gui-switcher` uses.
 
-### Reboot persistence hook (verified on `.145`)
+### Reboot persistence hook (verified on Elegoo Centauri Carbon 2)
 
 Cosmos boots into runlevel 5 (`/etc/inittab` -> `/etc/init.d/rc 5`). The vendor
 GUI launcher is `/etc/rc5.d/S96gui-switcher`. Add one later symlink in the
@@ -131,7 +131,7 @@ This does not change `config-manager ui screen_ui`; the vendor UI still starts
 first and PicoScreen's stock-UI handoff cleans it up. It requires the init
 script to be installed at `/etc/init.d/picoscreen`. Verify with
 `ls -l /etc/rc5.d/S9*` and `/etc/init.d/picoscreen status` after a power cycle.
-Note: the symlink was installed on `.145` and service health verified, but an
+Note: the symlink was installed on Elegoo Centauri Carbon 2 and service health verified, but an
 actual reboot was not exercised during release validation.
 
 ## gui-switcher coordination
@@ -161,7 +161,7 @@ mutation; do it only with deploy authorization.
 3. Stage the bundle under `/user-resource`, verify SHA-256, then install.
 4. Install/refresh `/etc/init.d/picoscreen`, start it, and confirm the display
    paints at 532x300 with no stride artifacts.
-5. Confirm the WebSocket to Moonraker `:80` is live and Kalico/Cosmos are
+5. Confirm the WebSocket to Moonraker is live and Kalico/Cosmos are
    detected.
 6. Record `VmRSS`, `Pss`, and CPU from `/proc/<pid>/status` and
    `/proc/<pid>/smaps_rollup`.

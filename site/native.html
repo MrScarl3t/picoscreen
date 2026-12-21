@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6fb">
+  <title>PicoScreen · Native browser demo</title>
+  <link rel="stylesheet" href="site.css">
+  <script type="module" src="native.js"></script>
+</head>
+<body>
+  <header class="masthead wrap">
+    <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>PicoScreen</a>
+    <nav aria-label="Main navigation">
+      <a href="./#simulator">Print simulator</a>
+      <a href="./#releases">Releases</a>
+    </nav>
+  </header>
+  <main class="wrap native-page">
+    <h1>Native UI demo</h1>
+    <p>Explore the PicoScreen interface running in WebAssembly with offline, read-only printer data.</p>
+    <section class="simulator native-display" aria-label="PicoScreen interface">
+      <header class="sim-header">
+        <span class="signal" aria-hidden="true"></span>
+        <h2>PicoScreen</h2>
+        <span class="sim-mode">Offline</span>
+      </header>
+      <div class="native-screen">
+        <canvas id="native-canvas" width="800" height="480" aria-label="Native PicoScreen touch panel"></canvas>
+        <p id="native-status" role="status">Loading the PicoScreen panel…</p>
+      </div>
+      <div class="native-controls" hidden>
+        <span>Mock printer state</span>
+        <button class="button secondary" type="button" id="idle-state" aria-pressed="true">Idle</button>
+        <button class="button secondary" type="button" id="print-state" aria-pressed="false">Run 3DBenchy</button>
+      </div>
+      <noscript><p>Enable JavaScript to run the native demo.</p></noscript>
+    </section>
+  </main>
+</body>
+</html>

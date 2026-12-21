@@ -140,7 +140,7 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     fb->mem_size = length;
     fb->mem_owned = false;
     /* Unrotated 32bpp fbdev avoids a resident mapping by writing rows via pwrite.
-     * Rotated/slow jzfb (.141) mappings already report 0 Rss and keep mmap. */
+     * Rotated/slow jzfb (Creality K1 Max) mappings already report 0 Rss and keep mmap. */
     if (rotation == 0 && var.bits_per_pixel == 32) {
         fb->row_buf = malloc((size_t)var.xres * 4u);
         if (fb->row_buf != NULL) {

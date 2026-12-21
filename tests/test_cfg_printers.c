@@ -74,7 +74,7 @@ void test_printer_caps(void) {
     file = fopen(store_path, "wb");
     PS_CHECK(file != NULL);
     if (file != NULL) {
-        (void)fputs("version: 1\nactive: 0\nprinter: Old|127.0.0.9|7125\n", file);
+        (void)fputs("version: 1\nactive: 0\nprinter: Old|192.0.2.9|7125\n", file);
         fclose(file);
     }
     PS_CHECK(ps_printers_init(config_path, "http://127.0.0.1:7125", "Moonraker") == PS_OK);
@@ -140,17 +140,17 @@ void test_printers_store(void) {
     PS_CHECK(ps_printers_add("Duplicate", "10.0.0.5", 7126) == PS_ERR_INVALID);
     PS_CHECK(ps_printers_add("Bad port", "10.0.0.5", 0) == PS_ERR_INVALID);
     PS_CHECK(ps_printers_add("Bad host", "10.0.0.5/evil", 7126) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_update(1, "Workshop 2", "127.0.0.2", 80) == PS_OK);
+    PS_CHECK(ps_printers_update(1, "Workshop 2", "192.0.2.2", 80) == PS_OK);
     profile = ps_printers_at(1);
     PS_CHECK(profile != NULL);
     if (profile != NULL) {
         PS_CHECK(strcmp(profile->name, "Workshop 2") == 0);
-        PS_CHECK(strcmp(profile->host, "127.0.0.2") == 0);
+        PS_CHECK(strcmp(profile->host, "192.0.2.2") == 0);
         PS_CHECK(profile->port == 80);
     }
-    PS_CHECK(ps_printers_update(2, "Missing", "127.0.0.3", 80) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_update(0, "", "127.0.0.3", 80) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.9:9999", "Other") == PS_OK);
+    PS_CHECK(ps_printers_update(2, "Missing", "192.0.2.3", 80) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_update(0, "", "192.0.2.3", 80) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_init(config_path, "http://192.0.2.9:9999", "Other") == PS_OK);
     PS_CHECK(ps_printers_count() == 2);
     PS_CHECK(ps_printers_active() == 0);
     profile = ps_printers_at(0);
@@ -158,13 +158,13 @@ void test_printers_store(void) {
     profile = ps_printers_at(1);
     PS_CHECK(profile != NULL && strcmp(profile->name, "Workshop 2") == 0);
     PS_CHECK(ps_printers_url(1, url, sizeof(url)));
-    PS_CHECK(strcmp(url, "http://127.0.0.2:80") == 0);
+    PS_CHECK(strcmp(url, "http://192.0.2.2:80") == 0);
     PS_CHECK(ps_printers_activate(1, url, sizeof(url)) == PS_OK);
-    PS_CHECK(strcmp(url, "http://127.0.0.2:80") == 0);
+    PS_CHECK(strcmp(url, "http://192.0.2.2:80") == 0);
     PS_CHECK(ps_printers_active() == 1);
     PS_CHECK(ps_printers_activate(2, url, sizeof(url)) == PS_ERR_INVALID);
     PS_CHECK(ps_printers_activate(0, url, 4) == PS_ERR_TOO_LARGE);
-    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.9:9999", "Other") == PS_OK);
+    PS_CHECK(ps_printers_init(config_path, "http://192.0.2.9:9999", "Other") == PS_OK);
     PS_CHECK(ps_printers_count() == 2);
     PS_CHECK(ps_printers_active() == 1);
     PS_CHECK(ps_printers_remove(1) == PS_OK);
@@ -188,7 +188,7 @@ void test_printers_store(void) {
         (void)fputs("version: 1\nactive: 9\n", file);
         fclose(file);
     }
-    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.3", "Seed") == PS_ERR_IO);
+    PS_CHECK(ps_printers_init(config_path, "http://192.0.2.3", "Seed") == PS_ERR_IO);
     PS_CHECK(ps_printers_count() == 0);
     file = fopen(store_path, "rb");
     PS_CHECK(file != NULL);
@@ -200,23 +200,23 @@ void test_printers_store(void) {
         fclose(file);
     }
     PS_CHECK(unlink(store_path) == 0);
-    PS_CHECK(ps_printers_init(config_path, "http://127.0.0.3", "Seed") == PS_OK);
+    PS_CHECK(ps_printers_init(config_path, "http://192.0.2.3", "Seed") == PS_OK);
     PS_CHECK(ps_printers_count() == 1);
     PS_CHECK(ps_printers_active() == 0);
     profile = ps_printers_at(0);
     PS_CHECK(profile != NULL);
     if (profile != NULL) {
         PS_CHECK(strcmp(profile->name, "Seed") == 0);
-        PS_CHECK(strcmp(profile->host, "127.0.0.3") == 0);
+        PS_CHECK(strcmp(profile->host, "192.0.2.3") == 0);
         PS_CHECK(profile->port == 80);
     }
     PS_CHECK(unlink(store_path) == 0);
-    PS_CHECK(ps_printers_init(config_path, "https://127.0.0.3", "Secure") == PS_OK);
+    PS_CHECK(ps_printers_init(config_path, "https://192.0.2.3", "Secure") == PS_OK);
     PS_CHECK(ps_printers_url(0, url, sizeof(url)));
-    PS_CHECK(strcmp(url, "https://127.0.0.3:443") == 0);
+    PS_CHECK(strcmp(url, "https://192.0.2.3:443") == 0);
     PS_CHECK(ps_printers_init(config_path, "http://127.0.0.1", "Other") == PS_OK);
     PS_CHECK(ps_printers_url(0, url, sizeof(url)));
-    PS_CHECK(strcmp(url, "https://127.0.0.3:443") == 0);
+    PS_CHECK(strcmp(url, "https://192.0.2.3:443") == 0);
     PS_CHECK(ps_printers_init(NULL, "http://127.0.0.1:7125", "Moonraker") == PS_ERR_INVALID);
     PS_CHECK(ps_printers_count() == 0);
     (void)unlink(temporary);

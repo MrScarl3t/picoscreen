@@ -3,6 +3,7 @@
 import io
 import os
 from pathlib import Path
+import runpy
 import subprocess
 import tarfile
 import tempfile
@@ -46,6 +47,19 @@ class WorkflowChecks(unittest.TestCase):
         for guard in ("merge-base --is-ancestor", "sha256sum --check --status",
                       'sort_by(.published_at, .id)', 'd.get("channel")==c'):
             self.assertIn(guard, RECOVER)
+
+    def test_public_printer_endpoints(self):
+        violates = runpy.run_path(str(ROOT / "scripts/check-source-policy.py"))[
+            "public_endpoint_violations"
+        ]
+        subnet = ".".join(("192", "168", "4"))
+        for value in (subnet + ".12", "." + str(145), "printer" + ":7125",
+                      "lab-printer" + ".local:8080", "10.1.2.3" + ":7125"):
+            self.assertTrue(violates(f"'{value}'"))
+        for value in ("127.0.0.1:7125", ".".join(("192", "0", "2", "141")) + ":7125",
+                      "198.51.100.10:7125", "203.0.113.17:7125", "v0.0.145",
+                      "oklch(59.6% 0.145 163.225)", "Creality K1 Max"):
+            self.assertFalse(violates(f"'{value}'"))
 
     def test_recovery_extraction_rejects_bad_entries(self):
         command = next(line.strip() for line in RECOVER.splitlines()

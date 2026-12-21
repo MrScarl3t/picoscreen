@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PicoScreen is a native touchscreen control panel for Klipper and Kalico printers running Moonraker.">
+  <meta name="theme-color" content="#f7f6fb">
+  <title>PicoScreen · Native touchscreen controls for 3D printers</title>
+  <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
+</head>
+<body>
+  <header class="masthead wrap">
+    <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>PicoScreen</a>
+    <nav aria-label="Main navigation">
+      <a href="#simulator">Simulator</a>
+      <a href="#releases">Releases</a>
+      <a href="https://github.com/MrScarl3t/picoscreen">GitHub&nbsp;↗</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero">
+      <canvas id="backdrop" aria-hidden="true"></canvas>
+      <div class="wrap hero-grid">
+        <div class="intro">
+          <a class="current-release" href="{{latest_url}}"><span>Latest release</span><strong>{{latest_label}}&nbsp;↗</strong></a>
+          <h1>Small screen.<br><em>Full control.</em></h1>
+          <p>PicoScreen puts native touchscreen controls on your 3D printer. Browse files, monitor a print, and tune your machine with an interface built for small displays.</p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/MrScarl3t/picoscreen/blob/main/docs/INSTALL.md">Installation guide&nbsp;↗</a>
+            <a class="button secondary" href="#simulator">Try the simulator&nbsp;↓</a>
+          </div>
+          <ul class="compatibility" aria-label="Compatibility"><li>Klipper</li><li>Kalico</li><li>Moonraker</li></ul>
+          <p class="native-link" {{native_hidden}}><a href="native.html">Open the native PicoScreen demo&nbsp;↗</a></p>
+        </div>
+        <section class="simulator" id="simulator" aria-labelledby="sim-title">
+          <header class="sim-header">
+            <span class="signal" aria-hidden="true"></span>
+            <h2 id="sim-title">Print simulator</h2>
+            <span class="sim-mode">Offline</span>
+          </header>
+          <div class="preview">
+            <canvas id="toolpath" aria-label="Isometric view of the 3DBenchy outer-wall toolpaths" role="img"></canvas>
+            <p id="sim-status" role="status">Loading 3DBenchy toolpaths…</p>
+          </div>
+          <div class="sim-controls" hidden>
+            <div class="sim-file">
+              <div><strong>3DBenchy</strong><small>Outer-wall toolpaths</small></div>
+              <output id="layer-readout" for="layer"></output>
+            </div>
+            <div class="scrub">
+              <button id="play" type="button">Play</button>
+              <label class="sr-only" for="layer">Print layer</label>
+              <input id="layer" type="range" min="1" value="1">
+            </div>
+          </div>
+          <noscript><p>Enable JavaScript to use the toolpath viewer.</p></noscript>
+        </section>
+      </div>
+    </section>
+    <section class="wrap release-section" id="releases" aria-labelledby="release-title">
+      <div>
+        <h2 id="release-title">Find your build</h2>
+        <p>Use the installation guide to choose a build for your printer host.</p>
+      </div>
+      <div class="release-links">
+        <a href="{{latest_url}}"><span>Latest published version</span><strong>{{latest_label}}&nbsp;↗</strong></a>
+        <a href="https://github.com/MrScarl3t/picoscreen/releases"><span>Release notes and downloads</span><strong>All releases&nbsp;↗</strong></a>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer">
+    <span>PicoScreen</span>
+    <a href="https://www.3dbenchy.com/license/">3DBenchy by Creative Tools · CC0</a>
+  </footer>
+</body>
+</html>

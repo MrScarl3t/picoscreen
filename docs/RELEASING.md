@@ -1,14 +1,20 @@
 # Release operations
 
-Release workflows are manual and have not yet been exercised against GitHub.
-Do not publish until the complete offline matrix, updater review, and device
-gates have passed.
+Dispatch the release workflow manually after the complete offline build and
+test matrix and updater review pass. Verify the published artifacts before
+installing them on printers.
 
 For GitHub Pages, set Settings → Pages → Source to GitHub Actions. Restrict the
 `github-pages` environment to `main`. Protect `main` with the passing Offline
 CI checks and disable force pushes and branch deletion. The manual release
 workflow accepts a numeric version, channel, and optional sanitized QA report;
 its first-publication option is only for an empty Pages installation.
+
+GitHub marks every numeric version below `0.1.0` as a prerelease, even for
+the Stable update channel. GitHub publishes `0.1.0` and later numeric versions
+as regular releases. Both the workflow and local uploader apply this rule.
+Use device names in public release notes and QA reports. Keep private printer
+addresses, port numbers, and address suffixes in local records.
 
 The release workflow verifies the archive matrix before creating a draft and
 checks uploaded assets before publication. If Pages deployment fails after a

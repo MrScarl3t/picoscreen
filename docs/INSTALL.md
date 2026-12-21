@@ -105,6 +105,30 @@ On systemd, pass `--moonraker-restart systemd` to the installer, or
 replace `is_system_service: False` with `managed_services: picoscreen` in a
 manual block. Allow Moonraker to manage the service on that host.
 
+## Edit PicoScreen settings in Moonraker
+
+Pass `--expose-moonraker-config` with the explicit install prefix and the real
+path to `moonraker.conf` in Moonraker's config root:
+
+```sh
+sh install.sh --prefix /user-resource/picoscreen --upgrade --expose-moonraker-config --moonraker-config "$HOME/printer_data/config/moonraker.conf" --yes
+```
+
+For a registered installation, add `--with-moonraker-updater` and use the
+bundle matching the installed build. The installer puts the real
+`picoscreen.cfg` in Moonraker's config directory and links the path in the
+PicoScreen prefix to it. Moonraker treats file symlinks as read-only, so the
+File Manager entry must be the real file. PicoScreen saves settings to that
+same file. The installer refuses to overwrite an existing File Manager
+entry that belongs to another installation. Restart PicoScreen to load an
+edit made in File Manager.
+
+Hardware (`device.cfg`), layout (`layout.toml`), and OEM policy
+(`policy.cfg`) stay in the install prefix. `--oem-hide-cfg` keeps the
+hidden user config outside File Manager. When hiding a previously exposed
+config, pass the same exposure options so the installer can remove the
+public file after preserving its settings.
+
 ## Channel downloads
 
 Moonraker registration is Stable-only. If PicoScreen was set to Beta or Nightly,
@@ -115,6 +139,10 @@ combines Beta and Nightly. Use the native updater for Beta or Nightly after
 removing the PicoScreen section and reloading Moonraker. Then move
 `release_info.json` out of the installation prefix to clear the native
 installer guard. Restore a Stable release before registering again.
+
+GitHub excludes releases below `0.1.0` from its latest stable release
+endpoint. Moonraker's Stable ZIP updater uses that endpoint, so use the
+verified Stable channel bundle for manual updates during the prerelease period.
 
 The universal installer requires `curl` and Python 3.8 or later. Upgrades
 from an unknown or mismatched installed build require the explicit

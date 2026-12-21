@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Check PicoScreen's bounded-source and header contract conventions."""
 
+import argparse
+import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,6 +15,48 @@ NON_CODE = re.compile(r'''//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'
 CONTRACT_FIELDS = ("Purpose", "Ownership", r"Thread(?:ing|/reentrancy)", r"(?:Allocation/)?[Ll]ifetime", "Related")
 # Any future exception must name the exact file and document its reason here.
 LINE_LIMIT_WAIVERS = {}
+
+
+# Address examples use loopback or one of the three documentation subnets.
+DOCUMENTATION_NETS = {"192.0.2", "198.51.100", "203.0.113"}
+LAN_ADDRESS = re.compile(r"(?<![\w.])192[.]168[.](?:\*|\d{1,3}[.](?:\*|\d{1,3}))(?!\w|[.]\d)")
+PRINTER_OCTET = re.compile(r"(?<![\d.])[.](?:141|145|181)(?!\w|[.]\d)")
+IPV4 = re.compile(r"(?<![\w.])((?:\d{1,3}[.]){3}\d{1,3})(?::(\d{1,5})(?!\d))?(?![\w.])")
+LOCAL_ENDPOINT = re.compile(
+    r"(?<![\w.-])(?:[\w-]+(?:[.][\w-]+)*[.](?:local|lan|home(?:[.]arpa)?)|"
+    r"(?:printer|moonraker|k1[-_]?max|centauri(?:[-_]carbon)?|flashforge)[\w-]*)"
+    r":\d{1,5}(?!\d)", re.IGNORECASE,
+)
+LOCAL_NUMBERS = {"141", "145", "181"}
+
+
+def public_endpoint_violations(line):
+    if LAN_ADDRESS.search(line) or PRINTER_OCTET.search(line):
+        return True
+    if LOCAL_ENDPOINT.search(line):
+        return True
+    for match in IPV4.finditer(line):
+        address, port = match.groups()
+        network, octet = address.rsplit(".", 1)
+        if network in DOCUMENTATION_NETS or address == "127.0.0.1":
+            continue
+        if octet in LOCAL_NUMBERS:
+            return True
+        if port and (network.startswith(("10.", "169.254.", "127.")) or
+                     (network.startswith("172.") and 16 <= int(network.split(".")[1]) <= 31)):
+            return True
+    return False
+
+
+def tracked_public_files():
+    raw_paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
+    for raw in raw_paths.split(b"\0"):
+        if not raw:
+            continue
+        path = ROOT / os.fsdecode(raw)
+        if path.is_file() and not path.is_symlink() and path.suffix.lower() not in {
+                ".png", ".jpg", ".jpeg", ".gif", ".pdf", ".zip", ".wasm"}:
+            yield path
 
 
 def files(directories, suffixes):
@@ -39,8 +84,24 @@ def has_contract(text):
     return True
 
 
-def main():
+def check_public_text(paths):
     failures = []
+    for path in paths:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        if "\0" in text:
+            continue
+        for line_num, line in enumerate(text.splitlines(), 1):
+            if public_endpoint_violations(line):
+                label = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path.name
+                failures.append(f"{label}:{line_num}: private printer address or endpoint")
+    return failures
+
+
+def check_source():
+    failures = check_public_text(tracked_public_files())
     for path in files(("src",), (".c", ".h", ".def")):
         text = NON_CODE.sub(mask, path.read_text(encoding="utf-8"))
         for match in BANNED.finditer(text):
@@ -54,6 +115,14 @@ def main():
         lines = len(path.read_text(encoding="utf-8").splitlines())
         if lines > 300 and relative not in LINE_LIMIT_WAIVERS:
             failures.append(f"{relative}: {lines} lines exceed 300-line limit")
+    return failures
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--public-text", type=Path, nargs="+", help="check release notes or QA reports")
+    args = parser.parse_args()
+    failures = check_public_text(args.public_text) if args.public_text else check_source()
     for failure in failures:
         print(failure, file=sys.stderr)
     if failures:

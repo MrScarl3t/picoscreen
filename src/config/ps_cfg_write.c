@@ -12,10 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #define PS_CFG_SAVE_BUFFER_MAX (PS_CFG_MAX_BYTES + 1)
-#define PS_CFG_SAVE_TMP_MAX 272
 
 static const char *WRITE_SECTIONS[] = {
     "theme",  "home",    "ui",    "features", "performance", "connection", "display",
@@ -110,6 +110,26 @@ ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity
     return PS_OK;
 }
 
+static bool is_user_config(const char *path) {
+    const char *name = strrchr(path, '/');
+    return strcmp(name ? name + 1 : path, "picoscreen.cfg") == 0;
+}
+
+static ps_err_t save_user_config(const char *path, const char *buffer, size_t length) {
+    struct stat status;
+    if (!is_user_config(path) || lstat(path, &status) != 0 || !S_ISLNK(status.st_mode))
+        return ps_file_atomic_write(path, buffer, length);
+
+    /* A Moonraker-managed user config is a regular file in its config root.
+     * The link in the install prefix must outlive atomic saves on either side. */
+    char *target = realpath(path, NULL);
+    ps_err_t result = PS_ERR_IO;
+    if (target && is_user_config(target) && lstat(target, &status) == 0 && S_ISREG(status.st_mode))
+        result = ps_file_atomic_write(target, buffer, length);
+    free(target);
+    return result;
+}
+
 ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
     char *buffer;
     size_t length = 0;
@@ -125,7 +145,7 @@ ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
         free(buffer);
         return result;
     }
-    result = ps_file_atomic_write(path, buffer, length);
+    result = save_user_config(path, buffer, length);
     free(buffer);
     return result;
 }

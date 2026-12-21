@@ -1,6 +1,6 @@
 #!/bin/sh
 # Purpose: Install, upgrade, or roll back a packaged PicoScreen binary and config.
-# Ownership: Writes only below --prefix; never executes the installed binary.
+# Ownership: Updates --prefix and explicitly selected Moonraker integrations.
 # Threading: Single-shot script; not reentrant, relies on unique temp suffixes.
 # Lifetime: Creates temp files beside their targets and removes them on exit.
 # Related: scripts/package-releases.sh, config/picoscreen.cfg.example.
@@ -16,12 +16,14 @@ PREFIX=
 MODE=install
 ASSUME_YES=0
 MOONRAKER_UPDATER=0
+EXPOSE_MOONRAKER_CONFIG=0
 MOONRAKER_CONFIG=
 MOONRAKER_CHANNEL=stable
 MOONRAKER_RESTART=manual
 SWITCH_MOONRAKER_CHANNEL=0
 LOCK_DIR=
 CFG_TXN_DIR=
+CFG_BAK_TXN_DIR=
 REPLACING=0
 EXPECT_BINARY=
 EXPECT_INFO=
@@ -69,6 +71,9 @@ Usage: install.sh [--prefix DIR] [--upgrade | --rollback] [OEM FLAGS] --yes
   --oem-policy FILE   Install FILE as DIR/etc/picoscreen/policy.cfg (0644).
   --with-moonraker-updater --moonraker-config FILE
                       Register GitHub ZIP updates for a dedicated --prefix.
+  --expose-moonraker-config --moonraker-config FILE
+                      Show the user config in Moonraker File Manager.
+                      Requires explicit --prefix. OEM hidden configs stay private.
   --moonraker-channel stable
   --switch-moonraker-channel  Set PicoScreen [updates] channel to stable (0).
   --moonraker-restart manual|systemd (default: manual)
@@ -190,6 +195,10 @@ while [ $# -gt 0 ]; do
         MOONRAKER_UPDATER=1
         shift
         ;;
+    --expose-moonraker-config)
+        EXPOSE_MOONRAKER_CONFIG=1
+        shift
+        ;;
     --moonraker-config)
         [ "$#" -ge 2 ] || die "--moonraker-config requires a path"
         MOONRAKER_CONFIG=$2
@@ -222,6 +231,13 @@ done
 register_moonraker() {
     python3 -I "$BUNDLE_DIR/picoscreen-moonraker-register.py" "$@" \
         --release-info "$BUNDLE_DIR/release_info.json" --build-info "$BUNDLE_DIR/BUILD-INFO" \
+        "$MOONRAKER_CONFIG" "$PREFIX" "$MOONRAKER_CHANNEL" "$MOONRAKER_RESTART"
+}
+expose_moonraker_config() {
+    if [ "$OEM_HIDE_CFG" -eq 1 ]; then
+        set -- "$@" --oem-hide-cfg
+    fi
+    python3 -I "$BUNDLE_DIR/picoscreen-moonraker-register.py" --expose-config "$@" \
         "$MOONRAKER_CONFIG" "$PREFIX" "$MOONRAKER_CHANNEL" "$MOONRAKER_RESTART"
 }
 publish_moonraker_registration() {
@@ -258,8 +274,13 @@ stage_moonraker_release_info() {
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     [ -n "$PREFIX" ] && [ -n "$MOONRAKER_CONFIG" ] && [ "$MODE" != rollback ] &&
         [ -z "$GUARD" ] || die "Moonraker ZIP setup requires explicit --prefix and --moonraker-config"
-elif [ -n "$MOONRAKER_CONFIG" ] || [ "$MOONRAKER_CHANNEL" != stable ] || [ "$MOONRAKER_RESTART" != manual ] || [ "$SWITCH_MOONRAKER_CHANNEL" -ne 0 ]; then
+elif { [ -n "$MOONRAKER_CONFIG" ] && [ "$EXPOSE_MOONRAKER_CONFIG" -ne 1 ]; } ||
+    [ "$MOONRAKER_CHANNEL" != stable ] || [ "$MOONRAKER_RESTART" != manual ] || [ "$SWITCH_MOONRAKER_CHANNEL" -ne 0 ]; then
     die "Moonraker configuration options require --with-moonraker-updater"
+fi
+if [ "$EXPOSE_MOONRAKER_CONFIG" -eq 1 ]; then
+    [ -n "$PREFIX" ] && [ -n "$MOONRAKER_CONFIG" ] && [ "$MODE" != rollback ] &&
+        [ -z "$GUARD" ] || die "Moonraker config exposure requires explicit --prefix and --moonraker-config"
 fi
 
 stage_moonraker_channel() {
@@ -342,14 +363,30 @@ POLICY=$ETC_DIR/policy.cfg
 CFG_DEFAULT=$ETC_DIR/picoscreen.cfg
 HIDDEN_DIR=$PREFIX/var
 CFG_HIDDEN=$HIDDEN_DIR/.picoscreen.cfg
+CFG_EXPOSED=0
+if [ -L "$CFG_DEFAULT" ]; then
+    CFG_EXPOSED=1
+fi
 if [ "$OEM_HIDE_CFG" -eq 1 ]; then
+    if [ "$CFG_EXPOSED" -eq 1 ] && [ "$EXPOSE_MOONRAKER_CONFIG" -ne 1 ]; then
+        die "hiding an exposed config requires --expose-moonraker-config and --moonraker-config"
+    fi
     CFG=$CFG_HIDDEN
     CFG_DIR=$HIDDEN_DIR
+    CFG_BAK_DIR=$HIDDEN_DIR
+    CFG_BAK=$CFG_HIDDEN.bak
 else
     CFG=$CFG_DEFAULT
     CFG_DIR=$ETC_DIR
+    CFG_BAK_DIR=$ETC_DIR
+    CFG_BAK=$CFG_DEFAULT.bak
+    if [ "$CFG_EXPOSED" -eq 1 ]; then
+        CFG=$(readlink -f "$CFG_DEFAULT") || die "cannot resolve the linked user config"
+        [ "${CFG##*/}" = picoscreen.cfg ] && [ -f "$CFG" ] && [ ! -L "$CFG" ] ||
+            die "linked user config must point to a regular picoscreen.cfg"
+        CFG_DIR=${CFG%/*}
+    fi
 fi
-CFG_BAK=$CFG.bak
 LAYOUT=$ETC_DIR/layout.toml
 DEVICE_CFG=$ETC_DIR/device.cfg
 LAUNCHER=$BIN_DIR/picoscreen-launch
@@ -439,7 +476,9 @@ restore_replacements() {
     _recovered=0
     if [ -n "$CFG_TXN_DIR" ]; then
         restore_file "$CFG" "$CFG_TXN_DIR" || _recovered=1
-        restore_file "$CFG_BAK" "$CFG_TXN_DIR" || _recovered=1
+    fi
+    if [ -n "$CFG_BAK_TXN_DIR" ]; then
+        restore_file "$CFG_BAK" "$CFG_BAK_TXN_DIR" || _recovered=1
     fi
     restore_file "$INFO" "$LOCK_DIR" || _recovered=1
     restore_file "$DEST" "$LOCK_DIR" || _recovered=1
@@ -455,9 +494,15 @@ clear_replacements() {
     rm -f "$LOCK_DIR/"*.previous "$LOCK_DIR/"*.previous.pending
     if [ -n "$CFG_TXN_DIR" ]; then
         _cfg_snapshot=$CFG_TXN_DIR/${CFG##*/}.previous
-        _bak_snapshot=$CFG_TXN_DIR/${CFG_BAK##*/}.previous
-        rm -f "$_cfg_snapshot" "$_cfg_snapshot.pending" \
-            "$_bak_snapshot" "$_bak_snapshot.pending"
+        rm -f "$_cfg_snapshot" "$_cfg_snapshot.pending"
+    fi
+    if [ -n "$CFG_BAK_TXN_DIR" ]; then
+        _bak_snapshot=$CFG_BAK_TXN_DIR/${CFG_BAK##*/}.previous
+        rm -f "$_bak_snapshot" "$_bak_snapshot.pending"
+        [ "$CFG_BAK_TXN_DIR" = "$CFG_TXN_DIR" ] || rmdir "$CFG_BAK_TXN_DIR"
+        CFG_BAK_TXN_DIR=
+    fi
+    if [ -n "$CFG_TXN_DIR" ]; then
         rmdir "$CFG_TXN_DIR"
         CFG_TXN_DIR=
     fi
@@ -466,6 +511,11 @@ clear_replacements() {
 begin_config_replacements() {
     CFG_TXN_DIR=$(mktemp -d "$CFG_DIR/.picoscreen-install.XXXXXX") ||
         die "cannot create configuration recovery directory"
+    CFG_BAK_TXN_DIR=$CFG_TXN_DIR
+    if [ "$CFG_DIR" != "$CFG_BAK_DIR" ]; then
+        CFG_BAK_TXN_DIR=$(mktemp -d "$CFG_BAK_DIR/.picoscreen-install.XXXXXX") ||
+            die "cannot create configuration backup recovery directory"
+    fi
 }
 
 commit_replacements() {
@@ -735,7 +785,7 @@ restore_backup() {
         say "restored $CFG"
     fi
     if [ -n "$CFG_TXN_DIR" ]; then
-        replace_file "" "$CFG_BAK" "$CFG_TXN_DIR"
+        replace_file "" "$CFG_BAK" "$CFG_BAK_TXN_DIR"
     fi
     replace_file "" "$INFO_BAK" "$LOCK_DIR"
     replace_file "" "$BAK_SUM" "$LOCK_DIR"
@@ -765,6 +815,9 @@ if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     register_moonraker --check || die "Moonraker ZIP registration preflight failed"
 fi
 acquire_install_lock
+if [ "$EXPOSE_MOONRAKER_CONFIG" -eq 1 ]; then
+    expose_moonraker_config --check || die "Moonraker config exposure preflight failed"
+fi
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     stage_moonraker_channel
 fi
@@ -784,6 +837,9 @@ if [ "$MOONRAKER_UPDATER" -eq 1 ] && [ -f "$DEST" ]; then
         TMP_RELEASE_INFO=
     fi
     publish_moonraker_registration
+    if [ "$EXPOSE_MOONRAKER_CONFIG" -eq 1 ]; then
+        expose_moonraker_config || die "Moonraker config exposure failed"
+    fi
     exit 0
 fi
 
@@ -850,12 +906,12 @@ fi
 
 if [ "$backup_current" -eq 1 ]; then
     if [ -f "$cfg_backup_source" ]; then
-        TMP_CFG=$(mktemp "$CFG_DIR/picoscreen.cfg.bak.XXXXXX") ||
+        TMP_CFG=$(mktemp "$CFG_BAK_DIR/picoscreen.cfg.bak.XXXXXX") ||
             die "cannot create config backup temp file"
         cp -p "$cfg_backup_source" "$TMP_CFG" || die "failed to copy current config for backup"
         sync || die "sync failed"
     fi
-    replace_file "$TMP_CFG" "$CFG_BAK" "$CFG_TXN_DIR"
+    replace_file "$TMP_CFG" "$CFG_BAK" "$CFG_BAK_TXN_DIR"
     [ -z "$TMP_CFG" ] || say "backed up $CFG -> $CFG_BAK"
     TMP_CFG=
 fi
@@ -911,6 +967,9 @@ if [ -n "$TMP_MIGRATE" ]; then
     replace_file "$TMP_MIGRATE" "$CFG_HIDDEN" "$CFG_TXN_DIR"
 fi
 publish_updaters
+if [ "$OEM_HIDE_CFG" -eq 1 ] && [ "$CFG_EXPOSED" -eq 1 ]; then
+    expose_moonraker_config || die "failed to remove the exposed config during OEM migration"
+fi
 commit_replacements
 if [ -n "$TMP_MIGRATE" ]; then
     TMP_MIGRATE=
@@ -1013,6 +1072,9 @@ fi
 
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     publish_moonraker_registration
+fi
+if [ "$EXPOSE_MOONRAKER_CONFIG" -eq 1 ]; then
+    expose_moonraker_config || die "Moonraker config exposure failed"
 fi
 
 exit 0

@@ -180,6 +180,11 @@ hidden user configuration under `var`. Moonraker's update access is governed
 by its own authorization settings. On BusyBox/init.d, restart the display
 service after the ZIP update. See [INSTALL.md](INSTALL.md) for systemd.
 
+`--expose-moonraker-config` shares the visible user config with File
+Manager. With `--oem-hide-cfg`, the installer skips exposure and removes a
+previously exposed PicoScreen user config from the supplied Moonraker
+config root after migrating it to the hidden path.
+
 ## Init and Service Hooks
 
 ### BusyBox init

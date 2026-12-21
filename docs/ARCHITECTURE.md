@@ -397,6 +397,10 @@ archives. Git checkout builds default to the current commit.
 
 ## Release packaging
 
+The browser demo builds the same LVGL UI with Emscripten and uses simulator
+state. The browser build omits the Linux framebuffer, input, and Wi-Fi
+backends. The Pages 3DBenchy viewer plays sliced outer-wall geometry.
+
 - `scripts/package-releases.sh` builds all validated ISAs (`armv7`, `aarch64`,
   `mipsel`, `x86_64`) x tiers from one commit with `zig cc`, Release LTO, stripping, and
   zero `DT_NEEDED`. Output stays under

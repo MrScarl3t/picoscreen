@@ -41,7 +41,7 @@ typedef struct ps_fbdev {
     int32_t width;
     int32_t height;
     /* Unrotated real 32bpp fbdev uses pwrite rows instead of a resident mapping.
-     * Rotated jzfb panels (.141, rotation 90) have Rss 0 mappings and keep mmap. */
+     * Rotated jzfb panels (Creality K1 Max, rotation 90) have Rss 0 mappings and keep mmap. */
     bool pwrite_mode;
     uint8_t *row_buf;
     size_t smem_len;

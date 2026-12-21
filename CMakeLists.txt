@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(picoscreen VERSION 0.0.23 LANGUAGES C CXX ASM)
+project(picoscreen VERSION 0.0.24 LANGUAGES C CXX ASM)
 
 set(PS_RELEASE_VERSION "" CACHE STRING "Packaged release version (defaults to the project version)")
 set(PS_BUILD_VERSION "${PROJECT_VERSION}")
@@ -202,7 +202,6 @@ add_library(ps_core STATIC
   src/config/ps_cfg.c
   src/config/ps_cfg_write.c
   src/config/ps_device_cfg.c
-  src/config/ps_device_cfg_detect.c
   src/config/ps_device_cfg_format.c
   src/config/ps_device_cfg_parse.c
   src/config/ps_printers.c
@@ -216,6 +215,9 @@ add_library(ps_core STATIC
   src/layout/ps_layout_write.c
   src/layout/ps_metrics.c
   ${PS_TIER_CORE_SOURCES})
+if(NOT EMSCRIPTEN)
+  target_sources(ps_core PRIVATE src/config/ps_device_cfg_detect.c)
+endif()
 target_include_directories(ps_core PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 
 add_library(ps_yyjson STATIC third_party/yyjson/yyjson.c)
@@ -273,9 +275,12 @@ if(PS_HAVE_MBEDTLS)
   target_link_libraries(ps_net PRIVATE ${PS_MBEDTLS_LIBS})
 endif()
 
-find_package(Threads REQUIRED)
-
-add_library(ps_platform STATIC
+if(EMSCRIPTEN)
+  add_library(ps_platform STATIC sim/ps_web_platform.c)
+  target_link_libraries(ps_platform PUBLIC ps_core)
+else()
+  find_package(Threads REQUIRED)
+  add_library(ps_platform STATIC
   src/platform/ps_fbdev.c
   src/platform/ps_fbdev_surface.c
   src/platform/ps_fbdev_present.c
@@ -289,15 +294,19 @@ add_library(ps_platform STATIC
   src/platform/ps_net_wifi_cmd.c
   src/platform/ps_net_wifi_parse.c
   src/platform/ps_net_wifi_scan_parse.c
-  src/platform/ps_usb_mount.c)
+    src/platform/ps_usb_mount.c)
+  target_link_libraries(ps_platform PUBLIC ps_core Threads::Threads)
+endif()
 target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_platform PUBLIC ps_core Threads::Threads)
 
 add_executable(ps-probe src/probe/ps_probe.c)
 target_link_libraries(ps-probe PRIVATE ps_net)
 
-# Vendored LVGL 9.6: configured by third_party/lvgl/lv_conf.h.
-set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/third_party/lvgl/lv_conf.h"
+set(_ps_lv_conf third_party/lvgl/lv_conf.h)
+if(EMSCRIPTEN)
+  set(_ps_lv_conf cmake/ps_web_lv_conf.h)
+endif()
+set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/${_ps_lv_conf}"
     CACHE FILEPATH "LVGL configuration header" FORCE)
 set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
 set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -418,6 +427,15 @@ add_library(ps_ui STATIC
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
+
+if(EMSCRIPTEN)
+  add_executable(picoscreen-web sim/ps_web.c sim/ps_mock.c)
+  set_target_properties(picoscreen-web PROPERTIES SUFFIX ".js")
+  target_link_libraries(picoscreen-web PRIVATE ps_ui m)
+  target_link_options(picoscreen-web PRIVATE -sMODULARIZE=1 -sEXPORT_ES6=1
+    -sENVIRONMENT=web -sALLOW_MEMORY_GROWTH=1 -sFILESYSTEM=0)
+  return()
+endif()
 
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC

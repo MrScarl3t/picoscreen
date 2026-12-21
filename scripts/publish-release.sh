@@ -18,6 +18,7 @@ case "$action" in
     [[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && $dir == /* && -f $report ]] || usage
     case $channel in stable|beta|nightly) ;; *) usage ;; esac
     [[ $base == https://* ]] || usage
+    python3 "$root/scripts/check-source-policy.py" --public-text "$report"
     python3 "$root/scripts/generate-release-manifest.py" --release-root "$dir" --channel "$channel" --output "$dir/$channel.json" --published-utc "$published" --release-notes-url "$base/tag/v$version" --installer-url "$base/download/v$version/get-picoscreen.sh" --asset-base-url "$base/download/v$version" --sha256sums-url "$base/download/v$version/SHA256SUMS"
     python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["version"] == sys.argv[2], "version mismatch"' "$dir/$channel.json" "$version"
     cp "$root/packaging/get-picoscreen.sh" "$dir/get-picoscreen.sh"
@@ -29,7 +30,12 @@ case "$action" in
     [[ $# == 3 ]] || usage
     version=$1; channel=$2; dir=$3
     [[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ && $dir == /* && -f $dir/$channel.json && -f $dir/release-notes.md ]] || usage
-    case $channel in stable) extra=() ;; beta|nightly) extra=(--prerelease) ;; *) usage ;; esac
+    case $channel in stable|beta|nightly) ;; *) usage ;; esac
+    python3 "$root/scripts/check-source-policy.py" --public-text "$dir/release-notes.md"
+    extra=()
+    if [[ $version == 0.0.* ]]; then
+      extra=(--prerelease)
+    fi
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["version"] == sys.argv[2] and d["channel"] == sys.argv[3]' "$dir/$channel.json" "$version" "$channel"
     (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
     python3 "$root/scripts/generate-sbom.py" --version "$version" | cmp - "$dir/sbom.json" || { echo 'SBOM mismatch' >&2; exit 1; }
