@@ -12,44 +12,55 @@ function resizeCanvas(canvas, context) {
 }
 
 function startBackdrop(canvas) {
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const hero = canvas.parentElement;
   const pointer = { x: -1000, y: -1000 };
   let size;
   let frame;
-  let visible = false;
+  let visible = true;
 
   function draw(time) {
     const { width, height } = size;
     const t = reducedMotion.matches ? 0 : time / 1000;
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = "#6757ab26";
+    const active = [];
+    ctx.fillStyle = "#5545a659";
     ctx.beginPath();
     for (let y = 16; y < height; y += 24) {
       for (let x = 16; x < width; x += 24) {
-        const px = x + Math.sin(y * .025 + t * .6) * 2;
-        const py = y + Math.sin(x * .018 + y * .025 - t * .7) * 3;
+        const px = x + Math.sin(y * .025 + t * .75) * 2.5;
+        const py = y + Math.sin(x * .018 + y * .025 - t * .85) * 3.5;
         const dx = px - pointer.x;
         const dy = py - pointer.y;
         const distance = Math.hypot(dx, dy);
-        const push = reducedMotion.matches ? 0 : Math.max(0, 1 - distance / 95) ** 2 * 22;
-        const dotX = px + dx / (distance || 1) * push;
-        const dotY = py + dy / (distance || 1) * push;
-        ctx.moveTo(dotX + 1.15, dotY);
-        ctx.arc(dotX, dotY, 1.15, 0, Math.PI * 2);
+        if (!reducedMotion.matches && distance < 110) {
+          const strength = (1 - distance / 110) ** 2;
+          const push = strength * 22;
+          active.push([px + dx / (distance || 1) * push, py + dy / (distance || 1) * push, strength]);
+          continue;
+        }
+        ctx.moveTo(px + 1.7, py);
+        ctx.arc(px, py, 1.7, 0, Math.PI * 2);
       }
     }
     ctx.fill();
+    for (const [dotX, dotY, strength] of active) {
+      ctx.fillStyle = `rgba(85, 69, 166, ${(0.35 + strength * 0.45).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 1.7 + strength * 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
     for (let band = 0; band < 3; band++) {
       ctx.beginPath();
       ctx.moveTo(0, height);
       for (let x = 0; x <= width + 15; x += 15) {
-        const y = height * (.9 - band * .08) + Math.sin(x * .005 + band * .73 + t * .24) * 33;
+        const y = height * (.9 - band * .08) + Math.sin(x * .005 + band * .73 + t * .28) * 33;
         ctx.lineTo(x, y);
       }
       ctx.lineTo(width + 15, height);
-      ctx.fillStyle = "#8b79c00c";
+      ctx.fillStyle = "#8b79c014";
       ctx.fill();
     }
   }
@@ -156,6 +167,7 @@ function makeToolpathRenderer(canvas, ctx, layers) {
 async function startSimulator() {
   const status = document.querySelector("#sim-status");
   const canvas = document.querySelector("#toolpath");
+  if (!status || !canvas) return;
   try {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Canvas unavailable");

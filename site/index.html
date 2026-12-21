@@ -8,12 +8,14 @@
   <title>PicoScreen · Native touchscreen controls for 3D printers</title>
   <link rel="stylesheet" href="site.css">
   <script src="site.js" defer></script>
+  <script type="module" src="native.js"></script>
 </head>
 <body>
   <header class="masthead wrap">
     <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>PicoScreen</a>
     <nav aria-label="Main navigation">
-      <a href="#simulator">Simulator</a>
+      <a href="#simulator">Demo</a>
+      <a href="#toolpath-preview">Toolpaths</a>
       <a href="#releases">Releases</a>
       <a href="https://github.com/MrScarl3t/picoscreen">GitHub&nbsp;↗</a>
     </nav>
@@ -28,35 +30,60 @@
           <p>PicoScreen puts native touchscreen controls on your 3D printer. Browse files, monitor a print, and tune your machine with an interface built for small displays.</p>
           <div class="actions">
             <a class="button primary" href="https://github.com/MrScarl3t/picoscreen/blob/main/docs/INSTALL.md">Installation guide&nbsp;↗</a>
-            <a class="button secondary" href="#simulator">Try the simulator&nbsp;↓</a>
+            <a class="button secondary" href="#simulator">Try the demo&nbsp;↓</a>
           </div>
           <ul class="compatibility" aria-label="Compatibility"><li>Klipper</li><li>Kalico</li><li>Moonraker</li></ul>
-          <p class="native-link" {{native_hidden}}><a href="native.html">Open the native PicoScreen demo&nbsp;↗</a></p>
         </div>
-        <section class="simulator" id="simulator" aria-labelledby="sim-title">
+        <section class="simulator native-display" id="simulator" aria-labelledby="sim-title" {{native_hidden}}>
           <header class="sim-header">
             <span class="signal" aria-hidden="true"></span>
-            <h2 id="sim-title">Print simulator</h2>
-            <span class="sim-mode">Offline</span>
+            <h2 id="sim-title">PicoScreen live preview</h2>
+            <span class="sim-mode">5.8″ · Offline</span>
           </header>
-          <div class="preview">
-            <canvas id="toolpath" aria-label="Isometric view of the 3DBenchy outer-wall toolpaths" role="img"></canvas>
-            <p id="sim-status" role="status">Loading 3DBenchy toolpaths…</p>
-          </div>
-          <div class="sim-controls" hidden>
-            <div class="sim-file">
-              <div><strong>3DBenchy</strong><small>Outer-wall toolpaths</small></div>
-              <output id="layer-readout" for="layer"></output>
-            </div>
-            <div class="scrub">
-              <button id="play" type="button">Play</button>
-              <label class="sr-only" for="layer">Print layer</label>
-              <input id="layer" type="range" min="1" value="1">
+          <div class="native-screen-frame">
+            <div class="native-screen">
+              <canvas id="native-canvas" width="800" height="480" aria-label="Native PicoScreen touch panel"></canvas>
+              <p id="native-status" role="status">Loading the PicoScreen panel…</p>
             </div>
           </div>
-          <noscript><p>Enable JavaScript to use the toolpath viewer.</p></noscript>
+          <div class="native-controls" hidden>
+            <span>Mock printer</span>
+            <button class="button secondary" type="button" id="idle-state" aria-pressed="true">Idle</button>
+            <button class="button secondary" type="button" id="print-state" aria-pressed="false">Run 3DBenchy</button>
+            <span id="native-layer" hidden></span>
+          </div>
+          <noscript><p>Enable JavaScript to run the native demo.</p></noscript>
         </section>
       </div>
+    </section>
+    <section class="wrap toolpath-section" id="toolpath-preview" aria-labelledby="toolpath-title">
+      <div>
+        <h2 id="toolpath-title">3DBenchy layer preview</h2>
+        <p>Current outer-wall isometric preview from <code>benchy.json</code> (200 sliced layers).</p>
+      </div>
+      <section class="simulator toolpath-card" aria-labelledby="toolpath-title">
+        <header class="sim-header">
+          <span class="signal" aria-hidden="true"></span>
+          <h3>Print simulator</h3>
+          <span class="sim-mode">2D Isometric</span>
+        </header>
+        <div class="preview">
+          <canvas id="toolpath" aria-label="Isometric view of the 3DBenchy outer-wall toolpaths" role="img"></canvas>
+          <p id="sim-status" role="status">Loading 3DBenchy toolpaths…</p>
+        </div>
+        <div class="sim-controls" hidden>
+          <div class="sim-file">
+            <div><strong>3DBenchy</strong><small>Outer-wall toolpaths</small></div>
+            <output id="layer-readout" for="layer"></output>
+          </div>
+          <div class="scrub">
+            <button id="play" type="button">Play</button>
+            <label class="sr-only" for="layer">Print layer</label>
+            <input id="layer" type="range" min="1" value="1">
+          </div>
+        </div>
+        <noscript><p>Enable JavaScript to use the toolpath viewer.</p></noscript>
+      </section>
     </section>
     <section class="wrap release-section" id="releases" aria-labelledby="release-title">
       <div>

@@ -6,28 +6,34 @@
   <meta name="theme-color" content="#f7f6fb">
   <title>PicoScreen · Native browser demo</title>
   <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
   <script type="module" src="native.js"></script>
 </head>
 <body>
   <header class="masthead wrap">
     <a class="wordmark" href="./"><span class="mark" aria-hidden="true"></span>PicoScreen</a>
     <nav aria-label="Main navigation">
-      <a href="./#simulator">Print simulator</a>
+      <a href="./#simulator">Demo</a>
+      <a href="./#toolpath-preview">Toolpaths</a>
       <a href="./#releases">Releases</a>
     </nav>
   </header>
-  <main class="wrap native-page">
+  <main class="hero">
+    <canvas id="backdrop" aria-hidden="true"></canvas>
+    <div class="wrap native-page">
     <h1>Native UI demo</h1>
     <p>Explore the PicoScreen interface running in WebAssembly with offline, read-only printer data.</p>
     <section class="simulator native-display" aria-label="PicoScreen interface">
       <header class="sim-header">
         <span class="signal" aria-hidden="true"></span>
         <h2>PicoScreen</h2>
-        <span class="sim-mode">Offline</span>
+        <span class="sim-mode">5.8″ · Offline</span>
       </header>
-      <div class="native-screen">
-        <canvas id="native-canvas" width="800" height="480" aria-label="Native PicoScreen touch panel"></canvas>
-        <p id="native-status" role="status">Loading the PicoScreen panel…</p>
+      <div class="native-screen-frame">
+        <div class="native-screen">
+          <canvas id="native-canvas" width="800" height="480" aria-label="Native PicoScreen touch panel"></canvas>
+          <p id="native-status" role="status">Loading the PicoScreen panel…</p>
+        </div>
       </div>
       <div class="native-controls" hidden>
         <span>Mock printer state</span>
@@ -37,6 +43,7 @@
       </div>
       <noscript><p>Enable JavaScript to run the native demo.</p></noscript>
     </section>
+    </div>
   </main>
 </body>
 </html>

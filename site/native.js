@@ -1,7 +1,7 @@
 const status = document.querySelector("#native-status");
 const canvas = document.querySelector("#native-canvas");
 
-try {
+if (status && canvas && !canvas.closest("[hidden]")) try {
   const { default: createPicoScreen } = await import("./picoscreen-web.js");
   const app = await createPicoScreen();
   if (!app.webDisplay) throw new Error("PicoScreen display unavailable");
