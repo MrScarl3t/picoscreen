@@ -232,7 +232,6 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
     if (!ps_policy_allow_network_edit())
         return;
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_heading(card.body, "IP and DNS settings");
     static const char *const ip_modes[] = {"DHCP", "Static"};
     static const char *const dns_modes[] = {"DNS Auto", "DNS Custom"};
     bool edit_ip = ps_policy_setting_key_allowed("network.net_ip_mode");

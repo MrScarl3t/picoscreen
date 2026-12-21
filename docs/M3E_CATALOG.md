@@ -16,8 +16,9 @@ When embedded from the root build, `M3E_BUILD_GALLERY` and `M3E_BUILD_DUMPER`
 are forced OFF so the application never depends on SDL2.
 
 Transparent preview wrappers use the surface container high role for contrast
-against the surrounding card. The active print preview uses the same role to
-shade pending layers and the primary role for its animated layer line.
+against the surrounding card. The active print preview fades the thumbnail or
+fallback cube at zero progress, then uses a rounded tonal shade and a primary
+line while revealing layers.
 
 PicoScreen resolves translated captions before passing them to m3e primitives.
 The standalone library accepts ordinary UTF-8 strings and remains independent
@@ -30,12 +31,12 @@ of PicoScreen's language catalogs.
 | `m3e_tokens` | Seed -> dark/light tonal roles through the reference HSL tone curve (`m3e_palette`), WCAG contrast checks, text roles (`MICRO` 10 px, `CAPTION` 12 px, `LABEL`, `BODY`, `TITLE`, `HEADLINE`), shape radii `0/4/8/12/16/20/28/full`, compact card/modal radii (12/18 vs 16/22), 4 px spacing grid, single live-retheme `lv_style_t` table, fill-only shared token styles and role-surface binding | `m3e_tokens_init()`, `m3e_tokens_retheme()`, `m3e_tokens_set_seed()`, `m3e_tokens_set_mode()`, `m3e_tokens_set_compact()`, `m3e_color()`/`m3e_color_hex()`, `m3e_role_contrast()`, `m3e_bg_style()`/`m3e_fg_style()`/`m3e_outline_style()`/`m3e_shape_style()`/`m3e_text_style()`, `m3e_shape_radius()`, `m3e_shape_card_radius()`, `m3e_shape_modal_radius()`, `m3e_space()`, `m3e_style_apply_*()`, `m3e_style_apply_fill()`, `m3e_label_create()` |
 | `m3e_motion` | Spatial (underdamped) and Effects (critically damped) spring solvers as `lv_anim_path_cb_t`; `off`/`essential`/`expressive` policies; speed multiplier; wobble | `m3e_motion_set_mode()`, `m3e_motion_mode()`, `m3e_motion_set_speed()/get_speed()`, `m3e_motion_path(M3E_SPRING_SPATIAL\|M3E_SPRING_EFFECTS)`, `m3e_motion_duration()`, `m3e_motion_wobble_start()/stop()` |
 | `m3e_button` | Filled, Tonal, Outlined, Text, Danger/E-Stop variants; button groups; split button; hold-to-wobble | `m3e_button_create(parent,label,variant)`, `m3e_button_set_label()`, `m3e_button_set_checked()/get_checked()`, `m3e_button_group_create()/add()`, `m3e_split_button_create()`, `m3e_hold_button_create()`, `m3e_hold_button_set_cb()` |
-| `m3e_card` | Standard, Elevated, Outlined surfaces with header/body/footer slots | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
-| `m3e_nav` | Adaptive rail/bar (max 6 items), drawn icon + optional 10 px label, selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_compact(nav,labels_visible)`, `m3e_nav_set_icon_only()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
+| `m3e_card` | Borderless tonal Standard and Elevated surfaces, 1 px Outlined variant, header/body/footer slots, 8 dp compact or 12 dp regular inset | `m3e_card_create(parent,variant)`, `m3e_card_header()`, `m3e_card_body()`, `m3e_card_footer()`, `m3e_card_set_title()` |
+| `m3e_nav` | Adaptive rail/bar (max 6 items), borderless selected pill behind the icon, optional label, selection subject, change callback | `m3e_nav_create(parent,items,count)`, `m3e_nav_set_layout()`, `m3e_nav_layout()`, `m3e_nav_set_adaptive()`, `m3e_nav_set_compact(nav,labels_visible)`, `m3e_nav_set_icon_only()`, `m3e_nav_set_selected()/selected()`, `m3e_nav_refresh()`, `m3e_nav_set_change_cb()` |
 | `m3e_icon_badge` | Tonal icon badge: 26-32 px squircle/circle in `PRIMARY_CONTAINER` with `ON_PRIMARY_CONTAINER` glyph, RGB swatch, or custom icon; never clickable, bubbles events to the card | `m3e_icon_badge_create()`, `m3e_icon_badge_glyph()`, `m3e_icon_badge_icon()`, `m3e_icon_badge_swatch()`, `m3e_icon_badge_set_shape()` |
-| `m3e_icon` | Monochrome 24-grid vector icons (home, spool, print, terminal, gear) drawn with LVGL draw primitives at any pixel size | `m3e_icon_create(parent,id,size,role)` |
+| `m3e_icon` | Monochrome 24-grid vector icons including printer, pulse, info, lock and chamber | `m3e_icon_create(parent,id,size,role)` |
 | `m3e_progress` | Passive circular ring and linear bar with bounded percentages | `m3e_ring_create()`, `m3e_ring_set_value()/value()`, `m3e_ring_bind_value()`, `m3e_bar_create()`, `m3e_bar_set_value()/value()` |
-| `m3e_modal` | Dialog shell with a 28 px close button and a horizontal footer shared by extrusion and motor controls on short Move / Home displays, confirm dialog, toast; legacy keypad temperature dialog kept for the standalone gallery | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
+| `m3e_modal` | Dialog shell with a viewport scrim, circular 32 dp tonal close button and horizontal footer, confirm dialog, toast, standalone temperature keypad | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
 | `m3e_inputs` | Slider, stepper, chip bar, compact keyboard | `m3e_slider_create()`, `m3e_slider_set_value()/get_value()`, `m3e_stepper_create()`, `m3e_stepper_set_value()/set_step()`, `m3e_chip_bar_create()/add()`, `m3e_keyboard_create()` |
 | `m3e_viz` | 128-point rolling temperature graph with dashed grid lines and left-gutter degree labels (fixed 20-230 C by default, optional range/auto), palette or exact-RGB series with per-series visibility toggles, rotary temperature dial, 2D iso bed mesh, spool ring | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_graph_add_series()`, `m3e_graph_add_series_rgb()`, `m3e_graph_set_series_visible()`, `m3e_graph_visible_count()`, `m3e_series_rgb()`, `m3e_temp_graph_set_range()`, `m3e_temp_graph_set_auto()`, `m3e_temp_dial_create()/set_value()/set_range()/step()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()` |
 
@@ -56,6 +57,8 @@ of PicoScreen's language catalogs.
   same family so repeated live updates keep style storage bounded.
 - Motion policy: `off` (`ultra-eco`), `essential` (`eco`), `expressive`
   (`balanced`-`full`); reduced-motion wins.
+- The isometric mesh limits vertical exaggeration when steep rises would fold
+  projected cells. The color ramp still uses the measured height range.
 - Public headers carry a 5-line contract. `.c` files stay <= 300 lines where
   practical, with a source policy check for the production library. Hold
   behavior for the temperature dialog lives in `m3e_modal_temp_hold.c`;

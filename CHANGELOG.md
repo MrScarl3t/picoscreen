@@ -2,6 +2,20 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.26
+
+- Refresh Software Updates automatically when Moonraker finishes checking.
+  Show the busy state and offer Update All when multiple updates are pending.
+- Put connection details and Wi-Fi actions first on the Network page. Move
+  address and DNS configuration into a separate expandable section.
+- Group the System hub by task and use distinct icons for Printers, Host
+  Health, About and Help.
+- Use tonal cards, an icon-only active navigation highlight and full-screen
+  modal scrims. Improve light-theme card contrast and dialog close controls.
+- Improve compact Home labels, temperature legends, spool badges and print
+  toolbar spacing. Fix fault-message dashes, the initial layer preview, the
+  lock overlay and bed mesh rendering.
+
 ## v0.0.25
 
 - Add five languages for setup, navigation, display and safety settings, and

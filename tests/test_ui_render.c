@@ -62,12 +62,14 @@ void check_print_preview(int32_t w, int32_t h) {
     PS_CHECK(ps_fixture_read("thumb_alpha.png", image, sizeof(image), &length));
     PS_CHECK(ps_thumb_cache_put_png(ps_ui_thumb_cache(), key, (const uint8_t *)image, length) ==
              PS_OK);
-    memcpy(model.current_thumbnail, key, sizeof(key));
 #endif
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_print);
     lv_refr_now(NULL);
     test_ui_dump_ppm("print-layer-start", w, h);
+#if PS_THUMB_SLOTS > 0
+    memcpy(model.current_thumbnail, key, sizeof(key));
+#endif
     lv_obj_t *preview = ps_ui_print_preview(lv_screen_active(), &model, 54);
     PS_CHECK(preview != NULL);
     if (!preview)

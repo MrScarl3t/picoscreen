@@ -85,6 +85,8 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
                 : 0;
         (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, badge)
                    : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, badge));
+    } else if (id == PS_TILE_MOTORS && !motors) {
+        m3e_icon_badge_icon(t.card.body, M3E_ICON_CHAMBER, badge);
     } else
         m3e_icon_badge_glyph(t.card.body, glyph, badge);
     t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);

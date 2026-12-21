@@ -135,6 +135,10 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
         snprintf(title, title_cap, "Firmware restart?");
         snprintf(message, message_cap, "Restart printer firmware? Active prints will stop.");
         break;
+    case PS_INTENT_UPDATE_ALL:
+        snprintf(title, title_cap, "%s", PS_UI_TR(update_all_confirm));
+        snprintf(message, message_cap, "%s", PS_UI_TR(update_all_managed));
+        break;
     default:
         snprintf(title, title_cap, "Confirm command?");
         snprintf(message, message_cap, "%s will be sent to the printer.",

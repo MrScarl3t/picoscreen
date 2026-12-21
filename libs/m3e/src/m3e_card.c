@@ -29,11 +29,9 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
     lv_obj_set_scrollable(card, false);
     lv_obj_set_size(card, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_all(card, m3e_space(4), 0);
+    lv_obj_set_style_pad_all(card, m3e_space(m3e_tokens_compact() ? 2 : 3), 0);
     lv_obj_set_style_pad_row(card, m3e_space(2), 0);
-    /* Every surface carries a 1 px outline-variant hairline and a 16 px
-     * (compact 12 px) M3 Expressive corner. The shape style is applied last so
-     * the outline style's own radius never wins. */
+    /* Tonal surfaces use the shared card corner radius. */
     if (variant == M3E_CARD_OUTLINED) {
         m3e_style_apply_bg(card, M3E_ROLE_SURFACE);
     } else if (variant == M3E_CARD_ELEVATED) {
@@ -47,10 +45,14 @@ lv_obj_t *m3e_card_create(lv_obj_t *parent, m3e_card_variant_t variant) {
     }
     if (variant != M3E_CARD_ELEVATED)
         lv_obj_set_style_shadow_width(card, 0, 0);
-    m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(card, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
+    if (variant == M3E_CARD_OUTLINED) {
+        m3e_style_apply_outline(card, M3E_ROLE_OUTLINE_VARIANT);
+        lv_obj_set_style_border_width(card, 1, 0);
+        lv_obj_set_style_border_opa(card, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(card, m3e_color(M3E_ROLE_OUTLINE_VARIANT), 0);
+    } else {
+        lv_obj_set_style_border_width(card, 0, 0);
+    }
     lv_obj_set_style_radius(card, m3e_shape_card_radius(), 0);
     slot_create(card, LV_SIZE_CONTENT, false);
     slot_create(card, LV_SIZE_CONTENT, true);

@@ -46,6 +46,10 @@ all five JSON catalogs as described in [I18N.md](I18N.md).
 - Cards and tiles lead with `m3e_icon_badge_*` (26-32 px tonal squircle); the
   badge is never clickable and bubbles events so the whole card stays the hit
   target. Bind clicks with `bind_clickable_tree()` in tiles.
+- Standard cards use `SURFACE_CONTAINER` with 8 dp compact or 12 dp regular
+  padding. Use the Outlined variant where the card needs an explicit boundary.
+- Keep action and tab groups in flex rows that can wrap on narrow displays.
+  Give live values and badges their own space inside the card header.
 - Segmented controls are one `m3e_chip_bar`/`ps_ui_segment` shell on
   `SURFACE_LOW` with a 1 px `OUTLINE_VARIANT` hairline and a
   `PRIMARY_CONTAINER` active chip; never border the active chip.
@@ -57,9 +61,10 @@ all five JSON catalogs as described in [I18N.md](I18N.md).
 ## Binding rules
 
 The active Print preview reads the existing layer, layer count, and progress
-subjects. In Full motion it shades the section above the current layer and
-draws a pulsing highlight at that boundary. It uses the cached thumbnail or
-the standard cube. The preview owns a UI timer that stops with the screen
+subjects. In Full motion it dims the silhouette before the first layer, then
+shades the section above the current layer and draws a pulsing highlight at
+that boundary. It uses the cached thumbnail or the standard cube. The preview
+owns a UI timer that stops with the screen
 and pauses when the display enters dark sleep.
 
 - Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.

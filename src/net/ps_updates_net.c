@@ -134,6 +134,7 @@ ps_err_t ps_parse_update_status(char *json, size_t length, ps_update_status *upd
     }
     updates->enabled = true;
     updates->available = true;
+    updates->busy = bool_value(result, "busy", false);
     iterator = yyjson_obj_iter_with(info);
     while ((key = yyjson_obj_iter_next(&iterator)) != NULL &&
            updates->count < PS_UPDATE_COMPONENT_MAX) {

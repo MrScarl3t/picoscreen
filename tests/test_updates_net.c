@@ -110,7 +110,7 @@ static void test_parse_component_states(void) {
 
 static void test_parse_mixed_status(void) {
     static char json[] =
-        "{\"result\":{\"version_info\":{"
+        "{\"result\":{\"busy\":true,\"version_info\":{"
         "\"klipper\":{\"version\":\"v0.12.0-86-gabc123\","
         "\"remote_version\":\"v0.12.0-95-gdef456\",\"commits_behind\":[\"a\",\"b\",\"c\"]},"
         "\"moonraker\":{\"version\":\"v0.9.3\",\"remote_version\":\"v0.9.3\"},"
@@ -131,7 +131,7 @@ static void test_parse_mixed_status(void) {
     ps_update_status updates;
     const ps_update_component *component;
     PS_CHECK(ps_parse_update_status(json, strlen(json), &updates) == PS_OK);
-    PS_CHECK(updates.enabled && updates.available && updates.truncated);
+    PS_CHECK(updates.enabled && updates.available && updates.truncated && updates.busy);
     PS_CHECK(updates.count == 7);
     PS_CHECK(ps_updates_pending(&updates) == 4);
     component = find_component(&updates, "klipper");

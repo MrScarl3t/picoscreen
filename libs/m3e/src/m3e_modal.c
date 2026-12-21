@@ -46,11 +46,16 @@ static void apply_compact(lv_obj_t *dialog, bool compact) {
         lv_obj_add_style(title, m3e_text_style(compact ? M3E_TEXT_CAPTION : M3E_TEXT_TITLE), 0);
     }
     if (close) {
-        int32_t size = 32;
+        int32_t size = m3e_scale_px(32);
         lv_obj_set_size(close, size, size);
         lv_obj_set_style_min_width(close, 0, 0);
         lv_obj_set_style_min_height(close, 0, 0);
         lv_obj_set_style_pad_all(close, 0, 0);
+        lv_obj_set_style_radius(close, LV_RADIUS_CIRCLE, 0);
+        m3e_style_apply_bg(close, M3E_ROLE_SECONDARY_CONTAINER);
+        m3e_style_apply_fg(lv_obj_get_child(close, 0), M3E_ROLE_ON_SECONDARY_CONTAINER);
+        lv_obj_set_style_bg_opa(close, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(close, 0, 0);
         lv_obj_set_ext_click_area(close, compact ? 10 : 8);
     }
 }

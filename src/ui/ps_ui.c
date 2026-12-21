@@ -171,6 +171,13 @@ void ps_ui_set_model(const ps_ui_model *model) {
         page_reflow = page_reflow || model->animations != s_model.animations ||
                       model->motion_level != s_model.motion_level ||
                       strcmp(model->current_thumbnail, s_model.current_thumbnail) != 0;
+#if PS_TIER_ID >= 3
+    if (active == PS_SCREEN_ID_system && ps_system_section_current() == PS_SYS_UPDATES)
+        page_reflow = page_reflow || model->link_state != s_model.link_state ||
+                      model->link_stale != s_model.link_stale ||
+                      model->control_enabled != s_model.control_enabled ||
+                      model->snap.state != s_model.snap.state;
+#endif
     s_model = *model;
     s_model.dev_mode = effective_dev;
     active = ps_ui_allowed_screen(active);

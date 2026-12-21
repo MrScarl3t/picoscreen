@@ -35,20 +35,18 @@ static void apply_item_fg(nav_state_t *st, size_t index, lv_obj_t *btn, bool sel
     m3e_role_t old = st->fg_applied[index];
     if (role == old)
         return;
-    for (uint32_t c = 0; c < lv_obj_get_child_count(btn); c++) {
-        lv_obj_t *child = lv_obj_get_child(btn, (int32_t)c);
-        if (!child)
-            continue;
-        lv_obj_remove_style(child, m3e_fg_style(old), 0);
-        lv_obj_add_style(child, m3e_fg_style(role), 0);
-    }
+    lv_obj_t *icon = lv_obj_get_child(lv_obj_get_child(btn, 0), 0);
+    lv_obj_remove_style(icon, m3e_fg_style(old), 0);
+    lv_obj_add_style(icon, m3e_fg_style(role), 0);
     st->fg_applied[index] = role;
 }
 
 static void apply_item_fonts(nav_state_t *st, size_t index, lv_obj_t *btn) {
-    lv_obj_t *sym = lv_obj_get_child(btn, 0);
+    lv_obj_t *pill = lv_obj_get_child(btn, 0);
+    lv_obj_t *sym = lv_obj_get_child(pill, 0);
     lv_obj_t *txt = lv_obj_get_child(btn, 1);
     bool labels = !st->icon_only && (!st->compact || st->labels_visible);
+    lv_obj_set_size(pill, m3e_scale_px(st->compact ? 38 : 52), m3e_scale_px(labels ? 26 : 30));
     if (sym && lv_obj_check_type(sym, &lv_label_class))
         lv_obj_set_style_text_font(sym, m3e_font_resolve(&lv_font_montserrat_20), 0);
     if (txt) {
@@ -65,19 +63,8 @@ static void style_item(nav_state_t *st, size_t i, bool selected) {
     lv_obj_t *btn = st->buttons[i];
     if (!btn)
         return;
-    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
-    lv_obj_remove_style(btn, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), 0);
-    /* Unselected items are pure rail: no fill and no outline box at all.
-     * Selected items are the only filled pill in the rail. */
-    if (selected)
-        lv_obj_add_style(btn, m3e_bg_style(M3E_ROLE_PRIMARY_CONTAINER), 0);
-    lv_obj_set_style_bg_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(btn, selected ? 1 : 0, 0);
-    lv_obj_set_style_border_opa(btn, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_color(btn, m3e_color(M3E_ROLE_PRIMARY), 0);
-    lv_obj_set_style_outline_width(btn, 0, 0);
-    lv_obj_set_style_shadow_width(btn, 0, 0);
-    lv_obj_set_style_radius(btn, m3e_scale_px(12), 0);
+    lv_obj_t *pill = lv_obj_get_child(btn, 0);
+    lv_obj_set_style_bg_opa(pill, selected ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
     apply_item_fg(st, i, btn, selected);
 }
 
@@ -183,18 +170,28 @@ lv_obj_t *m3e_nav_create(lv_obj_t *parent, const m3e_nav_item_t *items, size_t c
                               LV_FLEX_ALIGN_CENTER);
         lv_obj_set_style_pad_all(btn, m3e_space(1), 0);
         lv_obj_set_style_pad_row(btn, 0, 0);
-        lv_obj_set_style_radius(btn, m3e_scale_px(12), 0);
+        lv_obj_set_style_bg_opa(btn, LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(btn, 0, 0);
         lv_obj_set_style_shadow_width(btn, 0, 0);
         lv_obj_set_style_outline_width(btn, 0, 0);
         lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUSED);
         lv_obj_set_style_outline_width(btn, 0, LV_STATE_FOCUS_KEY);
         lv_obj_set_style_outline_opa(btn, LV_OPA_TRANSP, LV_STATE_FOCUSED);
         lv_obj_set_ext_click_area(btn, m3e_scale_px(8));
-        if (st->items[i].icon != M3E_ICON_NONE)
-            m3e_icon_create(btn, st->items[i].icon, m3e_scale_px(20), M3E_ROLE_ON_SURFACE_VARIANT);
-        else
-            m3e_label_create(btn, st->items[i].symbol ? st->items[i].symbol : "", M3E_TEXT_LABEL,
-                             M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *pill = lv_obj_create(btn);
+        lv_obj_set_scrollable(pill, false);
+        lv_obj_set_clickable(pill, false);
+        lv_obj_set_style_pad_all(pill, 0, 0);
+        lv_obj_set_style_border_width(pill, 0, 0);
+        m3e_style_apply_bg(pill, M3E_ROLE_PRIMARY_CONTAINER);
+        m3e_style_apply_shape(pill, M3E_SHAPE_FULL);
+        lv_obj_t *icon =
+            st->items[i].icon != M3E_ICON_NONE
+                ? m3e_icon_create(pill, st->items[i].icon, m3e_scale_px(20),
+                                  M3E_ROLE_ON_SURFACE_VARIANT)
+                : m3e_label_create(pill, st->items[i].symbol ? st->items[i].symbol : "",
+                                   M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_center(icon);
         m3e_label_create(btn, st->items[i].label ? st->items[i].label : "", M3E_TEXT_LABEL,
                          M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_add_event_cb(btn, select_event, LV_EVENT_CLICKED, NULL);

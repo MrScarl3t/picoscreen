@@ -189,11 +189,21 @@ void ps_app_loop_sync_ui(ps_app *app) {
         refresh_screen = true;
     }
     sync_install(app, now);
-    if (app->session_ready &&
-        ps_app_updates_step(&app->updates, live, now, &app->model.updates, &app->model.power)) {
-        app->model.update_pending = ps_updates_pending(&app->model.updates);
-        ui_changed = true;
-        refresh_screen = true;
+    if (app->session_ready) {
+        bool rpc_pending = ps_session_intent_pending(&app->session, PS_INTENT_UPDATE_REFRESH);
+        bool changed = ps_app_updates_step(&app->updates, live, rpc_pending, now,
+                                           &app->model.updates, &app->model.power);
+        bool refreshing = live && (rpc_pending || ps_app_updates_refreshing(&app->updates));
+        bool installing = ps_session_intent_pending(&app->session, PS_INTENT_UPDATE_ALL) ||
+                          ps_session_intent_pending(&app->session, PS_INTENT_UPDATE_COMPONENT);
+        if (changed || refreshing != app->model.updates_refreshing ||
+            installing != app->model.updates_installing) {
+            app->model.update_pending = ps_updates_pending(&app->model.updates);
+            app->model.updates_refreshing = refreshing;
+            app->model.updates_installing = installing;
+            ui_changed = true;
+            refresh_screen = true;
+        }
     }
 #endif
     if (now >= app->next_diag_ms) {

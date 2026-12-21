@@ -214,6 +214,8 @@ typedef struct ps_ui_model {
 #endif
 #if PS_TIER_ID >= 3
     ps_update_status updates;
+    bool updates_refreshing;
+    bool updates_installing;
     ps_power_devices power;
     ps_err_t self_update_status;
     char self_update_installed_version[21];

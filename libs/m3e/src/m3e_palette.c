@@ -170,8 +170,9 @@ void m3e__palette_build(uint32_t seed_rgb, bool dark, uint32_t out[M3E_ROLE_COUN
     out[M3E_ROLE_ON_TERTIARY_CONTAINER] = TONE_H(th, 60, dark ? 90 : 16);
 
     out[M3E_ROLE_SURFACE] = TONE(18, dark ? 7 : 97);
-    out[M3E_ROLE_SURFACE_LOW] = TONE(17, dark ? 10 : 93);
-    out[M3E_ROLE_SURFACE_CONTAINER] = TONE(16, dark ? 14 : 89);
+    out[M3E_ROLE_SURFACE_LOW] = TONE(17, dark ? 10 : 95);
+    /* Keep light cards visibly separated from the near-white page surface. */
+    out[M3E_ROLE_SURFACE_CONTAINER] = TONE(16, dark ? 14 : 91);
     out[M3E_ROLE_SURFACE_CONTAINER_HIGH] = TONE(15, dark ? 19 : 84);
     out[M3E_ROLE_ON_SURFACE] = TONE(14, dark ? 93 : 12);
     out[M3E_ROLE_ON_SURFACE_VARIANT] = TONE(12, dark ? 72 : 32);

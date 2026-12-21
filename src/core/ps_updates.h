@@ -39,6 +39,7 @@ typedef struct ps_update_status {
     bool enabled;
     bool available;
     bool truncated;
+    bool busy;
     uint8_t count;
     ps_update_component components[PS_UPDATE_COMPONENT_MAX];
 } ps_update_status;

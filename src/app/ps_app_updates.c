@@ -21,7 +21,8 @@
 
 static bool updates_differ(const ps_update_status *a, const ps_update_status *b) {
     uint8_t index;
-    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated) {
+    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated ||
+        a->busy != b->busy) {
         return true;
     }
     for (index = 0; index < a->count && index < PS_UPDATE_COMPONENT_MAX; index++) {
@@ -69,6 +70,7 @@ void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options,
     updates->next_ms = 0;
     updates->stage = 0;
     updates->busy = false;
+    updates->refreshing = false;
     updates->enabled = false;
     updates->check_enabled = allow;
     updates->check_requested = false;
@@ -109,23 +111,32 @@ static void start_stage(ps_app_updates *updates, int64_t now) {
     if (ps_http_async_begin(&updates->job, &updates->url, path, updates->token, &timeouts) !=
         PS_OK) {
         updates->busy = false;
+        updates->refreshing = false;
         updates->next_ms = now + PS_UPDATES_RETRY_MS;
     }
 }
 
-bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
+bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pending, int64_t now,
                          ps_update_status *out_updates, ps_power_devices *out_power) {
     bool changed = false;
     if (updates == NULL || out_updates == NULL || out_power == NULL) {
         return false;
     }
-    if (ps_updates_take_refresh_request() && updates->enabled) {
+    if (!live) {
+        ps_http_async_abort(&updates->job);
+        updates->busy = false;
+        updates->refreshing = false;
+        updates->next_ms = 0;
+        return false;
+    }
+    if (!refresh_rpc_pending && ps_updates_take_refresh_request() && updates->enabled) {
         if (ps_http_async_active(&updates->job)) {
             ps_http_async_abort(&updates->job);
         }
         updates->busy = false;
         updates->stage = 0;
         updates->next_ms = 0;
+        updates->refreshing = true;
     }
     if (!updates->enabled) {
         return false;
@@ -136,6 +147,8 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
             return false;
         }
         error = ps_http_async_error(&updates->job);
+        if (updates->stage == 0)
+            updates->refreshing = false;
         if (error == PS_OK && updates->stage == 0) {
             ps_update_status parsed;
             ps_updates_init(&parsed);
@@ -179,7 +192,7 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
         updates->stage = 0;
         return changed;
     }
-    if (!live || updates->busy || now < updates->next_ms) {
+    if (refresh_rpc_pending || updates->busy || now < updates->next_ms) {
         return false;
     }
     updates->stage = 0;
@@ -187,9 +200,15 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
     return false;
 }
 
+bool ps_app_updates_refreshing(const ps_app_updates *updates) {
+    return updates != NULL && updates->refreshing;
+}
+
 void ps_app_updates_close(ps_app_updates *updates) {
     if (updates != NULL) {
         ps_http_async_abort(&updates->job);
+        updates->busy = false;
+        updates->refreshing = false;
         ps_app_self_update_cancel(&updates->check);
     }
 }

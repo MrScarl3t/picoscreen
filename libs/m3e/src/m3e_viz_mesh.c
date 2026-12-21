@@ -50,6 +50,24 @@ static void mesh_point(const mesh_state_t *st, int32_t c, int32_t r, int32_t ox,
     p->y = oy + (c + r) * ch - (int32_t)(t * zh);
 }
 
+static int32_t mesh_height_scale(const mesh_state_t *st, int32_t rise, int32_t max_height) {
+    float steepest = 0.0f;
+    for (int32_t r = 0; r < st->rows; r++) {
+        for (int32_t c = 0; c < st->cols; c++) {
+            float z = mesh_norm(st, st->z[r][c]);
+            if (c + 1 < st->cols)
+                steepest = fmaxf(steepest, mesh_norm(st, st->z[r][c + 1]) - z);
+            if (r + 1 < st->rows)
+                steepest = fmaxf(steepest, mesh_norm(st, st->z[r + 1][c]) - z);
+        }
+    }
+    /* Leave a visible projected gap between neighboring rows even at steep peaks. */
+    int32_t max_step = rise - (rise + 2) / 3;
+    if (steepest * (float)max_height > (float)max_step)
+        return (int32_t)((float)max_step / steepest);
+    return max_height;
+}
+
 static void mesh_draw(lv_event_t *e) {
     lv_obj_t *obj = lv_event_get_target(e);
     mesh_state_t *st = lv_obj_get_user_data(obj);
@@ -70,7 +88,7 @@ static void mesh_draw(lv_event_t *e) {
     int32_t ch = cw / 2;
     if (ch < 3)
         ch = 3;
-    int32_t zh = h / 3;
+    int32_t zh = mesh_height_scale(st, ch, h / 3);
     lv_area_t coords;
     lv_obj_get_content_coords(obj, &coords);
     int32_t ox = coords.x1 + w / 2;
@@ -93,6 +111,7 @@ static void mesh_draw(lv_event_t *e) {
 
             lv_draw_triangle_dsc_t tri;
             lv_draw_triangle_dsc_init(&tri);
+            tri.base.obj = obj;
             tri.color = color;
             tri.opa = LV_OPA_COVER;
             tri.p[0] = p00;

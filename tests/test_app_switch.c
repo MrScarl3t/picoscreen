@@ -35,6 +35,28 @@ static int attach_job(ps_http_async *job) {
     return pair[0];
 }
 
+#if PS_TIER_ID >= 3
+static void test_refresh_timeout(void) {
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (!app)
+        return;
+    init_app(app);
+    int fd = attach_job(&app->updates.job);
+    PS_CHECK(fd >= 0);
+    app->updates.enabled = app->updates.busy = app->updates.refreshing = true;
+    int64_t now = ps_now_ms();
+    app->updates.job.deadline_ms = now - 1;
+    PS_CHECK(ps_app_updates_refreshing(&app->updates));
+    PS_CHECK(!ps_app_updates_step(&app->updates, true, false, now, &app->model.updates,
+                                  &app->model.power));
+    PS_CHECK(!ps_app_updates_refreshing(&app->updates));
+    PS_CHECK(ps_app_updates_fd(&app->updates) < 0);
+    ps_app_updates_close(&app->updates);
+    free(app);
+}
+#endif
+
 static void test_job_descriptors(void) {
     ps_app *app = calloc(1, sizeof(*app));
     int fds[4];
@@ -120,6 +142,9 @@ static void test_failed_targets(void) {
 }
 
 int main(void) {
+#if PS_TIER_ID >= 3
+    test_refresh_timeout();
+#endif
     test_job_descriptors();
     test_failed_targets();
     test_loopback_switch();

@@ -14,7 +14,7 @@ static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h
     if (diff < 0.0f)
         diff = -diff;
     if (diff <= 2.0f)
-        return "Target reached";
+        return PS_UI_TR(at_target);
     return h->current_c < h->target_c ? "Heating" : "Cooling";
 }
 
@@ -32,7 +32,8 @@ static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) 
         status = m->fans[0] ? "Running" : "All off";
         break;
     case PS_TILE_ALERTS:
-        status = m->alert_count ? m->alerts[0] : "No alerts";
+        status = m->alert_count ? (m3e_tokens_compact() ? PS_UI_TR(view_alerts) : m->alerts[0])
+                                : PS_UI_TR(no_alerts);
         break;
     default:
         status = thermal_status(m, heater_state(m, id == PS_TILE_BED      ? PS_HEATER_BED

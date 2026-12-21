@@ -13,6 +13,7 @@
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
+#include "m3e/m3e_viz.h"
 #include "ps_test_util.h"
 #include "src/core/lv_obj_private.h"
 
@@ -222,9 +223,40 @@ static void check_style_count(void) {
     lv_display_delete(display);
 }
 
+static void check_mesh_triangle(lv_event_t *event) {
+    lv_draw_triangle_dsc_t *triangle = lv_draw_task_get_triangle_dsc(lv_event_get_param(event));
+    if (!triangle)
+        return;
+    lv_point_precise_t *p = triangle->p;
+    float cross = (p[1].x - p[0].x) * (p[2].y - p[0].y) - (p[1].y - p[0].y) * (p[2].x - p[0].x);
+    PS_CHECK(cross > 0);
+    (*(unsigned *)lv_event_get_user_data(event))++;
+}
+
+static void check_mesh_projection(void) {
+    static uint16_t draw[160 * 160];
+    unsigned triangles = 0;
+    lv_display_t *display = lv_display_create(160, 160);
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_FULL);
+    lv_display_set_flush_cb(display, toast_flush_cb);
+    lv_obj_t *mesh = m3e_mesh_create(lv_screen_active(), 2, 2);
+    lv_obj_set_size(mesh, 150, 150);
+    lv_obj_set_send_draw_task_events(mesh, true);
+    lv_obj_add_event_cb(mesh, check_mesh_triangle, LV_EVENT_DRAW_TASK_ADDED, &triangles);
+    m3e_mesh_set_point(mesh, 0, 0, -0.5f);
+    m3e_mesh_set_point(mesh, 1, 0, 0.5f);
+    m3e_mesh_set_point(mesh, 0, 1, -0.5f);
+    m3e_mesh_set_point(mesh, 1, 1, 0.5f);
+    lv_refr_now(display);
+    PS_CHECK(triangles == 2);
+    lv_display_delete(display);
+}
+
 void test_m3e_interactions(void) {
     check_toast();
     check_hold();
     check_temp_stepper();
     check_style_count();
+    check_mesh_projection();
 }

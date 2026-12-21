@@ -25,17 +25,18 @@ typedef struct hub_entry {
     const char *glyph;
     ps_tr_key title;
     ps_system_section section;
+    m3e_icon_id_t icon;
 } hub_entry;
 
 static const hub_entry s_entries[8] = {
-    {LV_SYMBOL_FILE, PS_TR_printers, PS_SYS_PRINTERS},
-    {LV_SYMBOL_WIFI, PS_TR_network, PS_SYS_NETWORK},
-    {LV_SYMBOL_IMAGE, PS_TR_display_theme, PS_SYS_DISPLAY},
-    {LV_SYMBOL_WARNING, PS_TR_safety_ui, PS_SYS_SAFETY},
-    {LV_SYMBOL_DRIVE, PS_TR_afc_mmu, PS_SYS_MMU},
-    {LV_SYMBOL_LOOP, PS_TR_host_health, PS_SYS_HEALTH},
-    {LV_SYMBOL_DOWNLOAD, PS_TR_updates, PS_SYS_UPDATES},
-    {LV_SYMBOL_SETTINGS, PS_TR_about, PS_SYS_ABOUT},
+    {NULL, PS_TR_printers, PS_SYS_PRINTERS, M3E_ICON_PRINT},
+    {LV_SYMBOL_WIFI, PS_TR_network, PS_SYS_NETWORK, M3E_ICON_NONE},
+    {LV_SYMBOL_IMAGE, PS_TR_display_theme, PS_SYS_DISPLAY, M3E_ICON_NONE},
+    {LV_SYMBOL_DOWNLOAD, PS_TR_updates, PS_SYS_UPDATES, M3E_ICON_NONE},
+    {LV_SYMBOL_WARNING, PS_TR_safety_ui, PS_SYS_SAFETY, M3E_ICON_NONE},
+    {LV_SYMBOL_DRIVE, PS_TR_afc_mmu, PS_SYS_MMU, M3E_ICON_NONE},
+    {NULL, PS_TR_host_health, PS_SYS_HEALTH, M3E_ICON_PULSE},
+    {NULL, PS_TR_about, PS_SYS_ABOUT, M3E_ICON_INFO},
 };
 
 static void open_section(lv_event_t *e) {
@@ -116,16 +117,17 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
 
     lv_obj_t *actions = ps_ui_row(head);
     ps_ui_pad(actions, 0, 0, m3e_space(1));
-    lv_obj_t *help = m3e_button_create(actions, LV_SYMBOL_LIST, M3E_BUTTON_TONAL);
+    lv_obj_t *help = m3e_button_create(actions, "?", M3E_BUTTON_TONAL);
     ps_ui_dense(help);
     ps_ui_compact_button(help, m3e_scale_px(34));
     lv_obj_set_ext_click_area(help, 8);
     lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *power = ps_ui_flat_box(actions, m3e_scale_px(34), M3E_ROLE_ERROR_CONTAINER, false);
+    lv_obj_t *power = ps_ui_flat_box(actions, m3e_scale_px(34), M3E_ROLE_SURFACE_HIGH, false);
     ps_ui_pad(power, 1, 0, 0);
-    lv_obj_t *plabel =
-        ps_ui_label(power, LV_SYMBOL_POWER " Power", M3E_TEXT_CAPTION, M3E_ROLE_ON_ERROR_CONTAINER);
+    char power_text[48];
+    snprintf(power_text, sizeof(power_text), LV_SYMBOL_POWER " %s", PS_UI_TR(power));
+    lv_obj_t *plabel = ps_ui_label(power, power_text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(plabel, &lv_font_montserrat_12);
     lv_obj_set_ext_click_area(power, 7);
     lv_obj_add_event_cb(power, power_pressed, LV_EVENT_CLICKED, (void *)ctx);
@@ -148,11 +150,16 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e
     ps_ui_pad(card.body, 0, m3e_scale_px(3), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    m3e_icon_badge_glyph(card.body, entry->glyph, badge);
+    if (entry->icon != M3E_ICON_NONE)
+        m3e_icon_badge_icon(card.body, entry->icon, badge);
+    else
+        m3e_icon_badge_glyph(card.body, entry->glyph, badge);
+    if (entry->section == PS_SYS_MMU && !(ps_ui_model_get()->caps.flags & PS_CAP_MMU))
+        m3e_style_apply_bg(card.card, M3E_ROLE_SURFACE_LOW);
 
     lv_obj_t *title = ps_ui_label(card.body, ps_tr(entry->title, ps_ui_model_get()->language),
                                   M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_14);
+    ps_ui_text_font(title, m3e_tokens_compact() ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
     ps_ui_fit(title);
     ps_ui_text_center(title);
 
@@ -210,17 +217,21 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
         snprintf(updates, sizeof(updates), "%s", PS_UI_TR(up_to_date));
     const char *about = ps_policy_allow_config_ui() ? "Info • Backup" : PS_UI_TR(info);
 
-    const char *subs[8] = {host,    "Wi-Fi / LAN",
-                           display, m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",
-                           lanes,   health,
-                           updates, about};
+    const char *subs[8] = {host,
+                           "Wi-Fi / LAN",
+                           display,
+                           updates,
+                           m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",
+                           lanes,
+                           health,
+                           about};
     m3e_role_t tones[8] = {M3E_ROLE_COUNT,
                            M3E_ROLE_COUNT,
                            M3E_ROLE_COUNT,
+                           pending > 0 ? M3E_ROLE_WARNING : M3E_ROLE_COUNT,
                            M3E_ROLE_COUNT,
                            M3E_ROLE_COUNT,
                            health_good(m) ? M3E_ROLE_SUCCESS : M3E_ROLE_COUNT,
-                           pending > 0 ? M3E_ROLE_WARNING : M3E_ROLE_COUNT,
                            M3E_ROLE_COUNT};
 
     lv_obj_t *grid = ps_ui_col(root);

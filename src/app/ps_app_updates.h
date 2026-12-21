@@ -30,6 +30,7 @@ typedef struct ps_app_updates {
     int64_t next_ms;
     uint8_t stage;
     bool busy;
+    bool refreshing;
     bool enabled;
     bool check_enabled;
     bool check_requested;
@@ -49,8 +50,10 @@ int ps_app_updates_fd(const ps_app_updates *updates);
 short ps_app_updates_events(const ps_app_updates *updates);
 int64_t ps_app_updates_deadline(const ps_app_updates *updates);
 /* Advances status then power; true when either result changed. */
-bool ps_app_updates_step(ps_app_updates *updates, bool live, int64_t now,
+bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pending, int64_t now,
                          ps_update_status *out_updates, ps_power_devices *out_power);
+/* True while fetching status in response to an explicit refresh request. */
+bool ps_app_updates_refreshing(const ps_app_updates *updates);
 void ps_app_updates_close(ps_app_updates *updates);
 
 /* The check is read-only and can run without a Moonraker session. */

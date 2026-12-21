@@ -126,6 +126,7 @@ typedef struct ps_session {
     bool control_enabled;
     uint32_t dirty;
     ps_cmd_state cmd_state;
+    ps_intent_kind cmd_kind;
     uint32_t cmd_id;
     int64_t cmd_deadline_ms;
     ps_err_t cmd_result;
@@ -168,5 +169,7 @@ uint32_t ps_session_take_dirty(ps_session *session);
 /* Validates, encodes, and transmits at most once; never retries after a drop. */
 ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *intent,
                                   int64_t now);
+/* True when an intent of this kind is queued or awaiting its response. */
+bool ps_session_intent_pending(const ps_session *session, ps_intent_kind kind);
 
 #endif /* PS_SESSION_H */

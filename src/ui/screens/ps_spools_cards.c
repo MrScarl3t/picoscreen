@@ -75,8 +75,9 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
 }
 
 static lv_obj_t *act_pill(lv_obj_t *parent) {
-    lv_obj_t *pill = ps_ui_flat_box(parent, 16, M3E_ROLE_PRIMARY, false);
-    lv_obj_set_size(pill, LV_SIZE_CONTENT, 16);
+    int32_t height = m3e_scale_px(16);
+    lv_obj_t *pill = ps_ui_flat_box(parent, height, M3E_ROLE_PRIMARY, false);
+    lv_obj_set_size(pill, m3e_scale_px(30), height);
     lv_obj_t *label = ps_ui_label(pill, "ACT", M3E_TEXT_MICRO, M3E_ROLE_ON_PRIMARY);
     lv_obj_set_clickable(label, false);
     return pill;
@@ -88,7 +89,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_flex_grow(card.card, 1);
     lv_obj_set_height(card.card, fill ? LV_PCT(100) : (list ? 104 : 120));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, 1, 0, 0);
+    ps_ui_pad(card.card, m3e_space(1), m3e_scale_px(1), 0);
     lv_event_cb_t tap = open_editor;
     void *target = (void *)(uintptr_t)slot->index;
     if (inventory && slot->source_spool_id != 0) {
@@ -112,6 +113,8 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
         ps_ui_label(card.header, card_title(slot, inventory), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_10);
     ps_ui_single_line(title);
+    lv_obj_set_width(title, 0);
+    lv_obj_set_flex_grow(title, 1);
     if (slot->active)
         (void)act_pill(card.header);
 

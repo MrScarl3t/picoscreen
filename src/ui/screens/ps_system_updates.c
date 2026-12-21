@@ -23,6 +23,23 @@
 #include "ui/screens/ps_system_updates.h"
 #include "ui/screens/ps_system_updates_pico.h"
 
+static bool bulk_update_allowed(const ps_ui_model *model) {
+    return model && ps_policy_allow_updates_ui() && model->link_state == PS_LINK_LIVE &&
+           model->control_enabled && ps_ui_intent_control() &&
+           (model->caps.flags & PS_CAP_UPDATE) != 0 && !model->link_stale &&
+           !model->updates_refreshing && !model->updates_installing && !model->updates.busy &&
+           !ps_print_state_is_active(model->snap.state) &&
+           !(model->self_install_phase >= PS_UI_INSTALL_PREPARING &&
+             model->self_install_phase <= PS_UI_INSTALL_ACCEPTED);
+}
+
+static void update_all_pressed(lv_event_t *e) {
+    const ps_ui_model *model = ps_ui_model_get();
+    (void)e;
+    if (bulk_update_allowed(model) && ps_updates_pending(&model->updates) > 0)
+        (void)ps_ui_intent_submit(ps_intent_update_all());
+}
+
 static void heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(label, &lv_font_montserrat_12);
@@ -31,7 +48,7 @@ static void heading(lv_obj_t *body, const char *text) {
 static void refresh_pressed(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     (void)e;
-    if (!ps_policy_allow_updates_ui())
+    if (!ps_policy_allow_updates_ui() || (model && model->updates_refreshing))
         return;
     ps_updates_request_refresh();
     bool checking = ps_ui_request_action(PS_UI_ACTION_UPDATE_CHECK, 0);
@@ -77,7 +94,7 @@ static const char *state_summary(const ps_ui_model *model, const ps_update_statu
 
 static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
                           const ps_update_status *updates, uint8_t pending) {
-    char summary[64];
+    char summary[80];
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -86,15 +103,25 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
     lv_obj_t *info = ps_ui_col(row);
     lv_obj_set_flex_grow(info, 1);
     ps_ui_pad(info, 0, 0, 0);
-    lv_obj_t *title = ps_ui_label(info, "Software Updates", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
-    ps_ui_fit(title);
     lv_obj_t *status =
-        ps_ui_caption(info, state_summary(model, updates, pending, summary, sizeof(summary)),
+        ps_ui_caption(info,
+                      model->updates_refreshing
+                          ? PS_UI_TR(network_checking)
+                          : state_summary(model, updates, pending, summary, sizeof(summary)),
                       M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(status, &lv_font_montserrat_10);
     ps_ui_fit(status);
-    ps_system_updates_action(row, "Refresh", 80, M3E_BUTTON_TONAL, refresh_pressed, NULL);
+    lv_obj_t *refresh = ps_system_updates_action(
+        row, model->updates_refreshing ? PS_UI_TR(refreshing) : PS_UI_TR(refresh), 80,
+        M3E_BUTTON_TONAL, refresh_pressed, NULL);
+    if (model->updates_refreshing)
+        lv_obj_add_state(refresh, LV_STATE_DISABLED);
+    if (pending >= 2) {
+        lv_obj_t *all = ps_system_updates_action(row, PS_UI_TR(update_all), 92, M3E_BUTTON_FILLED,
+                                                 update_all_pressed, NULL);
+        if (!bulk_update_allowed(model) || ps_updates_pending(updates) == 0)
+            lv_obj_add_state(all, LV_STATE_DISABLED);
+    }
 }
 
 static void build_state_note(lv_obj_t *parent, const ps_ui_model *model,

@@ -146,10 +146,10 @@ static void check_network(int32_t w, int32_t h) {
     PS_CHECK(!ps_wifi_job_busy());
     lv_obj_t *content = ps_shell_content();
     lv_obj_update_layout(content);
-    PS_CHECK(test_ui_count_label_text(content, "Network status", false) == 1);
+    PS_CHECK(test_ui_count_label_text(content, "Current connection", false) == 1);
     PS_CHECK(test_ui_count_label_text(content, "Wi-Fi unavailable", false) == 1);
     PS_CHECK(test_ui_count_label_text(content, "Scan Wi-Fi", false) == 0);
-    PS_CHECK(test_ui_count_label_text(content, "-", false) == 0);
+    PS_CHECK(test_ui_count_label_text(content, "IP & DNS settings", false) == 1);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("system-network", w, h);
@@ -238,7 +238,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     PS_CHECK(check_update_button_labels(content, "Update") == 3);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
-    PS_CHECK(!test_ui_find_label_text(content, "Check", false));
+    PS_CHECK(test_ui_count_label_text(content, "Update All", false) == 1);
     int checks = 0;
     (void)ps_updates_take_refresh_request();
     ps_ui_set_action_observer(capture_check, &checks);

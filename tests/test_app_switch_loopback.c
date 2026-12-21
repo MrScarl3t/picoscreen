@@ -18,6 +18,7 @@
 
 #include "app/ps_app_internal.h"
 #include "core/ps_time.h"
+#include "net/ps_updates_net.h"
 #include "ps_test_util.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -35,7 +36,6 @@ typedef enum client_kind {
 #endif
     CLIENT_COUNT
 } client_kind;
-
 static void step_client(ps_app *app, client_kind client, int64_t now) {
     switch (client) {
     case FILES:
@@ -49,7 +49,8 @@ static void step_client(ps_app *app, client_kind client, int64_t now) {
         (void)ps_app_spools_step(&app->spools, true, now, &app->model.spools);
         break;
     case UPDATES:
-        (void)ps_app_updates_step(&app->updates, true, now, &app->model.updates, &app->model.power);
+        (void)ps_app_updates_step(&app->updates, true, false, now, &app->model.updates,
+                                  &app->model.power);
         break;
 #endif
     case CLIENT_COUNT:
@@ -102,6 +103,10 @@ static bool reply(int peer, const char *body, size_t length) {
 
 static void exchange(ps_app *app, client_kind kind, int server, int64_t now,
                      const char *request_line, const char *body, size_t length) {
+#if PS_TIER_ID >= 3
+    if (kind == UPDATES && strstr(request_line, "/machine/update/status"))
+        ps_updates_request_refresh();
+#endif
     int peer = receive_request(app, kind, server, now, request_line);
     PS_CHECK(peer >= 0);
     if (peer < 0)
@@ -109,6 +114,10 @@ static void exchange(ps_app *app, client_kind kind, int server, int64_t now,
     PS_CHECK(reply(peer, body, length));
     close(peer);
     step_client(app, kind, now);
+#if PS_TIER_ID >= 3
+    if (kind == UPDATES)
+        PS_CHECK(!ps_app_updates_refreshing(&app->updates));
+#endif
 }
 
 static const char *const initial_requests[CLIENT_COUNT] = {
@@ -161,7 +170,6 @@ void test_loopback_switch(void) {
     PS_CHECK(server_a >= 0 && server_b >= 0 && app != NULL);
     if (server_a < 0 || server_b < 0 || app == NULL)
         goto cleanup;
-
     init_app(app);
     unsigned baseline = descriptor_count();
     for (unsigned cycle = 0; cycle < 3; ++cycle) {
@@ -185,7 +193,6 @@ void test_loopback_switch(void) {
             held[kind] = receive_request(app, kind, server_a, now, initial_requests[kind]);
             PS_CHECK(held[kind] >= 0);
         }
-
 #if PS_TIER_ID >= 3
         int install_peer = -1;
         if (cycle == 0) {

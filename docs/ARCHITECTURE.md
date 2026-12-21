@@ -99,6 +99,7 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   only `m3e_*` primitives. The shell uses a 74 px rail (44 px icon-only when
   both dimensions are <= 480x320) with drawn `m3e_icon` glyphs, labels only
   when `min(w,h) > 360 px`, and a red octagon-style E-STOP at the rail foot.
+  A tonal pill marks the selected icon within the rail.
 - Home is composed from `ps_home`, `ps_home_tiles`, `ps_home_graph`, and
   `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
   second, skips unset leading samples, and selects exact reference series colours.
@@ -107,9 +108,12 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   `ps_console_tune` (live PA/accel/velocity steppers + Kalico MPC feedforward),
   `ps_console_autocomplete` (reserved suggestion row), `ps_console_calibrate`,
   `ps_console_mesh` (live Bed Mesh pane), and `ps_console_keyboard`; System
-  opens `ps_system_pages` sections (Printers, Network, Display & Theme, Safety &
-  UI, AFC/MMU, Host Health, Updates, About) plus nested Recovery, Maintenance,
-  Backup, and Guide pages (`ps_system_recovery`, `ps_system_utility`). Shared
+  opens `ps_system_pages` sections (Printers, Network, Display & Theme, Updates,
+  Safety & UI, AFC/MMU, Host Health, About) plus nested Recovery, Maintenance,
+  Backup, and Guide pages (`ps_system_recovery`, `ps_system_utility`). Network
+  actions use the asynchronous Wi-Fi worker and render scan results in a modal.
+  The Updates UI stays busy while its refresh command and status request are
+  pending. The poll loop publishes the updated model when the request ends. Shared
   canonical 100-entry UI event ring lives in `ps_ui_events` and is observed by
   `ps_ui`; settings notify a single observer and app actions dispatch through
   `ps_ui_request_action`. Modal actions live in

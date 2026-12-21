@@ -6,6 +6,7 @@
  */
 #include "platform/ps_net_wifi_int.h"
 
+#include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -52,6 +53,25 @@ void ps_wifi_read_proc_gateway(const char *iface, char *out, size_t cap) {
     fclose(file);
 }
 
+static void read_dns(char *out, size_t cap) {
+    FILE *file = fopen("/etc/resolv.conf", "re");
+    if (!file)
+        return;
+    char line[256];
+    unsigned found = 0;
+    for (unsigned i = 0; i < 32 && found < 2 && fgets(line, sizeof(line), file); i++) {
+        char address[INET6_ADDRSTRLEN];
+        unsigned char binary[16];
+        if (sscanf(line, " nameserver %45s", address) != 1 ||
+            (inet_pton(AF_INET, address, binary) != 1 && inet_pton(AF_INET6, address, binary) != 1))
+            continue;
+        size_t used = strlen(out);
+        snprintf(out + used, cap - used, "%s%s", found ? ", " : "", address);
+        found++;
+    }
+    fclose(file);
+}
+
 static void status_collect(ps_wifi_state *out) {
     memset(out, 0, sizeof(*out));
     out->status = PS_WIFI_UNAVAILABLE;
@@ -73,11 +93,13 @@ static void status_collect(ps_wifi_state *out) {
     bool iface_found = rc == 0 && buf[0] != '\0';
     if (iface_found)
         ps_wifi_parse_ipv4_inet(buf, out->ip, sizeof(out->ip));
-    ps_wifi_read_proc_gateway(iface, out->gateway, sizeof(out->gateway));
     if (!iface_found) {
         ps_wifi_set_notice(out->notice, sizeof(out->notice), "Network interface not found");
         return;
     }
+    ps_wifi_read_proc_gateway(iface, out->gateway, sizeof(out->gateway));
+    if (out->ip[0])
+        read_dns(out->dns, sizeof(out->dns));
     if (!have_wpa) {
         ps_wifi_set_notice(out->notice, sizeof(out->notice), "wpa_cli not found");
         return;
@@ -95,6 +117,16 @@ static void status_collect(ps_wifi_state *out) {
         return;
     }
     out->status = PS_WIFI_READY;
+    if (out->connected) {
+        const char *signal_args[] = {"signal_poll"};
+        if (ps_wifi_wpa_run(wpa_tool, iface, signal_args, 1, buf, sizeof(buf),
+                            WIFI_CMD_TIMEOUT_MS) == 0) {
+            int signal;
+            const char *rssi = strstr(buf, "RSSI=");
+            if (rssi && sscanf(rssi, "RSSI=%d", &signal) == 1 && signal >= -127 && signal < 0)
+                out->signal_dbm = (int8_t)signal;
+        }
+    }
 }
 
 void ps_wifi_status_refresh(void) {

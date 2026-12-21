@@ -27,6 +27,7 @@ static lv_obj_t *s_root;
 static lv_obj_t *s_label;
 static lv_timer_t *s_timer;
 static bool s_active;
+static void copy_ascii_reason(char *dst, size_t capacity, const char *source);
 static int32_t s_attention = 1;
 static int32_t s_pulse_step;
 static char s_reason[FAULT_REASON_MAX];
@@ -131,9 +132,9 @@ static void create_root(void) {
 static void raise_internal(const char *reason) {
     if (!reason || !reason[0] || s_active)
         return;
-    if (s_suppressed[0] && strcmp(s_suppressed, reason) == 0)
+    copy_ascii_reason(s_reason, sizeof(s_reason), reason);
+    if (s_suppressed[0] && strcmp(s_suppressed, s_reason) == 0)
         return;
-    snprintf(s_reason, sizeof(s_reason), "%s", reason);
     s_active = true;
     if (s_layer && !s_root)
         create_root();
@@ -155,6 +156,24 @@ static bool contains_ci(const char *hay, const char *needle) {
             return true;
     }
     return false;
+}
+
+static void copy_ascii_reason(char *dst, size_t capacity, const char *source) {
+    size_t out = 0;
+    if (!dst || capacity == 0)
+        return;
+    if (!source)
+        source = "";
+    while (*source && out + 1 < capacity) {
+        if ((unsigned char)source[0] == 0xe2 && (unsigned char)source[1] == 0x80 &&
+            ((unsigned char)source[2] == 0x93 || (unsigned char)source[2] == 0x94)) {
+            dst[out++] = '-';
+            source += 3;
+        } else {
+            dst[out++] = *source++;
+        }
+    }
+    dst[out] = '\0';
 }
 
 static bool runout_condition(const ps_ui_model *model) {

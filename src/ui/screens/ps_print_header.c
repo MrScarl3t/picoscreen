@@ -228,14 +228,14 @@ static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     const ps_ui_model *m = ctx->model;
     if (ps_ui_queue_available(m)) {
         lv_obj_t *start = m3e_button_create(row, PS_UI_TR(start_next), M3E_BUTTON_TONAL);
-        tune_button(start, compact ? 88 : 140, compact);
+        tune_button(start, compact ? 82 : 132, compact);
         lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
         if (m->queue_count == 0)
             lv_obj_add_state(start, LV_STATE_DISABLED);
     }
     lv_obj_t *stats = m3e_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),
                                         M3E_BUTTON_OUTLINED);
-    tune_button(stats, compact ? 56 : 104, compact);
+    tune_button(stats, compact ? 52 : 96, compact);
     lv_obj_add_event_cb(stats, stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
 
@@ -244,8 +244,7 @@ lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     int tab = ps_print_tab();
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    if (tab == PS_PRINT_TAB_FILES)
-        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(row, 0, 0, m3e_space(1));
     tab_bar(row, ctx->model);
     if (tab == PS_PRINT_TAB_QUEUE)

@@ -184,6 +184,32 @@ static void icon_draw(lv_event_t *e) {
     case M3E_ICON_CODE:
         draw_code(layer, color, opa, stroke, &g);
         break;
+    case M3E_ICON_PULSE: {
+        static const int32_t pulse[] = {2, 12, 7, 12, 10, 5, 14, 19, 17, 12, 22, 12};
+        draw_path(layer, color, opa, stroke, &g, pulse, 6, false);
+        break;
+    }
+    case M3E_ICON_INFO:
+        ring(layer, color, opa, stroke, gx(&g, 12), gy(&g, 12), 9 * g.scale);
+        dot(layer, color, opa, gx(&g, 12), gy(&g, 8), g.scale);
+        seg(layer, color, opa, stroke, gx(&g, 12), gy(&g, 12), gx(&g, 12), gy(&g, 17));
+        break;
+    case M3E_ICON_LOCK: {
+        static const int32_t body[] = {5, 11, 19, 11, 19, 21, 5, 21};
+        static const int32_t shackle[] = {8, 11, 8, 6, 10, 4, 14, 4, 16, 6, 16, 11};
+        draw_path(layer, color, opa, stroke, &g, body, 4, true);
+        draw_path(layer, color, opa, stroke, &g, shackle, 6, false);
+        dot(layer, color, opa, gx(&g, 12), gy(&g, 16), g.scale);
+        break;
+    }
+    case M3E_ICON_CHAMBER: {
+        static const int32_t enclosure[] = {4, 4, 20, 4, 20, 20, 4, 20};
+        static const int32_t thermometer[] = {12, 8, 12, 15};
+        draw_path(layer, color, opa, stroke, &g, enclosure, 4, true);
+        draw_path(layer, color, opa, stroke, &g, thermometer, 2, false);
+        dot(layer, color, opa, gx(&g, 12), gy(&g, 15), 2 * g.scale);
+        break;
+    }
     default:
         break;
     }

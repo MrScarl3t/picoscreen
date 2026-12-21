@@ -29,7 +29,7 @@ static int32_t reveal_target(void) {
 
 static void reveal_draw(lv_event_t *event) {
     const layer_reveal *reveal = lv_event_get_user_data(event);
-    if (reveal->revealed >= 1000)
+    if (reveal->revealed == 0 || reveal->revealed >= 1000)
         return;
     lv_obj_t *preview = lv_event_get_target(event);
     lv_layer_t *layer = lv_event_get_layer(event);
@@ -41,7 +41,8 @@ static void reveal_draw(lv_event_t *event) {
     lv_draw_rect_dsc_t rect;
     lv_draw_rect_dsc_init(&rect);
     rect.bg_color = m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH);
-    rect.bg_opa = LV_OPA_50;
+    rect.bg_opa = LV_OPA_30;
+    rect.radius = m3e_shape_card_radius();
     lv_draw_rect(layer, &rect, &area);
 
     /* A one-pixel highlight follows the boundary and pulses without changing layer. */
@@ -49,8 +50,15 @@ static void reveal_draw(lv_event_t *event) {
     if (area.y2 < last)
         area.y2++;
     rect.bg_color = m3e_color(M3E_ROLE_PRIMARY);
+    rect.radius = 0;
     rect.bg_opa = (lv_opa_t)(105 + 7 * reveal->pulse);
     lv_draw_rect(layer, &rect, &area);
+}
+
+static void paint_initial_shade(lv_obj_t *preview, int32_t revealed) {
+    lv_obj_t *image = lv_obj_get_child(preview, 0);
+    if (image)
+        lv_obj_set_style_opa(image, revealed == 0 ? LV_OPA_70 : LV_OPA_COVER, 0);
 }
 
 static void scan_tick(lv_timer_t *timer) {
@@ -58,9 +66,10 @@ static void scan_tick(lv_timer_t *timer) {
     layer_reveal *reveal = lv_obj_get_user_data(preview);
     int32_t target = reveal_target();
     int32_t delta = target - reveal->revealed;
-    if (delta != 0)
+    if (delta != 0) {
         reveal->revealed += delta / 3 + (delta > 0 ? 1 : -1);
-    else if (target == 1000)
+        paint_initial_shade(preview, reveal->revealed);
+    } else if (target == 1000)
         return;
     unsigned phase = (unsigned)(lv_tick_get() % 1600u) / 50u;
     reveal->pulse = (uint8_t)(phase < 16 ? phase : 31u - phase);
@@ -89,6 +98,7 @@ lv_obj_t *ps_ui_print_preview(lv_obj_t *parent, const ps_ui_model *model, int32_
     }
     reveal->revealed = reveal_target();
     if (lv_obj_add_event_cb(preview, reveal_draw, LV_EVENT_DRAW_POST, reveal)) {
+        paint_initial_shade(preview, reveal->revealed);
         lv_obj_set_user_data(preview, reveal);
         reveal->timer = ps_ui_timer_create(scan_tick, 50, preview);
     }

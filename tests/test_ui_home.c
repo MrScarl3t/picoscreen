@@ -109,7 +109,8 @@ void check_home_alerts_tile_800x480(void) {
     PS_CHECK(caption != NULL);
     body = caption ? lv_obj_get_parent(caption) : NULL;
     value = body ? test_ui_find_label_text(body, "2 Active", false) : NULL;
-    sub = body ? test_ui_find_label_text(body, "Nevermore", true) : NULL;
+    const char *alert_subtitle = m3e_tokens_compact() ? "View alerts" : "Nevermore";
+    sub = body ? test_ui_find_label_text(body, alert_subtitle, true) : NULL;
     PS_CHECK(value != NULL);
     PS_CHECK(sub != NULL);
     if (value)

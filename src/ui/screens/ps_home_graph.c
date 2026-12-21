@@ -143,7 +143,7 @@ static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
     lv_obj_set_flex_grow(box, 0);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(box, 0, 0, m3e_scale_px(3));
-    ps_ui_pad_horizontal(box, m3e_scale_px(3));
+    ps_ui_pad_horizontal(box, m3e_scale_px(5));
     dot = ps_ui_color_swatch(box, m3e_series_rgb(spec->id), m3e_scale_px(6));
     lv_obj_set_clickable(dot, false);
     lv_obj_set_event_bubble(dot, true);

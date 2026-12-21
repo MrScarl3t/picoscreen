@@ -27,6 +27,8 @@ typedef struct ps_wifi_state {
     char ssid[65];
     char ip[48];
     char gateway[48];
+    char dns[96];
+    int8_t signal_dbm;
     char iface[24];
     char notice[120];
 } ps_wifi_state;

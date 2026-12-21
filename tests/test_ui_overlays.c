@@ -168,6 +168,7 @@ void check_fault_overlay(int32_t w, int32_t h) {
 
     ps_overlays_raise_fault("Emergency stop — restart required");
     PS_CHECK(ps_overlays_fault_active());
+    PS_CHECK(test_ui_find_label_text(layer, "Emergency stop - restart required", true) != NULL);
     lv_obj_t *lbl = test_ui_find_label_text(layer, "Emergency stop", true);
     PS_CHECK(lbl != NULL);
     lv_refr_now(lv_display_get_default());

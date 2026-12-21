@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_icon.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
@@ -182,9 +183,15 @@ static void create_root(void) {
     s_button = m3e_button_create(center, "LOCK", M3E_BUTTON_FILLED);
     lv_obj_set_size(s_button, 104, 104);
     lv_obj_center(s_button);
-    m3e_style_apply_shape(s_button, M3E_SHAPE_FULL);
-    label = lv_obj_get_child(s_button, 0);
+    lv_obj_set_style_radius(s_button, LV_RADIUS_CIRCLE, 0);
+    m3e_style_apply_bg(s_button, M3E_ROLE_SECONDARY_CONTAINER);
+    lv_obj_set_style_border_width(s_button, 0, 0);
+    lv_obj_set_flex_flow(s_button, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *icon = m3e_icon_create(s_button, M3E_ICON_LOCK, 24, M3E_ROLE_ON_SECONDARY_CONTAINER);
+    lv_obj_move_to_index(icon, 0);
+    label = lv_obj_get_child(s_button, 1);
     if (label) {
+        m3e_style_apply_fg(label, M3E_ROLE_ON_SECONDARY_CONTAINER);
         ps_ui_text_font(label, &lv_font_montserrat_16);
         lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
     }

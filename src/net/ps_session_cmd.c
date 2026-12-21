@@ -71,6 +71,7 @@ static ps_err_t send_now(ps_session *session, const ps_command_intent *intent, p
     ps_err_t error = ps_session_send_request_id(session, ps_cmd_method_name(method), params, &id);
     if (error == PS_OK) {
         session->cmd_id = id;
+        session->cmd_kind = intent->kind;
         session->cmd_deadline_ms = now + (int64_t)PS_CMD_TIMEOUT_MS;
         session->cmd_result = PS_OK;
         session->status.command_result = PS_OK;
@@ -110,6 +111,18 @@ uint32_t ps_session_take_dirty(ps_session *session) {
     dirty = session->dirty;
     session->dirty = 0;
     return dirty;
+}
+
+bool ps_session_intent_pending(const ps_session *session, ps_intent_kind kind) {
+    if (session == NULL)
+        return false;
+    if (session->cmd_state == PS_CMD_INFLIGHT && session->cmd_kind == kind)
+        return true;
+    for (uint8_t i = 0; i < session->cmd_queue_count; i++) {
+        if (session->cmd_queue[i].intent.kind == kind)
+            return true;
+    }
+    return false;
 }
 
 ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *intent,

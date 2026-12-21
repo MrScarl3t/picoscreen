@@ -15,6 +15,7 @@ void ps_updates_init(ps_update_status *updates) {
         updates->enabled = false;
         updates->available = false;
         updates->truncated = false;
+        updates->busy = false;
         updates->count = 0;
     }
 }
