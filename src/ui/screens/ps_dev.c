@@ -118,9 +118,8 @@ static void build_header(lv_obj_t *root) {
     ps_ui_text_font(title, &lv_font_montserrat_14);
     lv_obj_set_width(title, LV_PCT(100));
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
-    lv_obj_t *sub =
-        ps_ui_label(left, "Qualitative CPU/RAM impact • enable only the features you need",
-                    M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *sub = ps_ui_label(left, PS_UI_TR(dev_illustrative_cost), M3E_TEXT_MICRO,
+                                M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(sub, &lv_font_montserrat_10);
     lv_obj_set_width(sub, LV_PCT(100));
     lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
@@ -134,7 +133,7 @@ static void build_header(lv_obj_t *root) {
 
 static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(root);
-    ps_dev_heading(card.body, "Memory & performance profile");
+    ps_dev_heading(card.body, PS_UI_TR(dev_profile));
     ps_dev_note(card.body,
                 "Eco reduces redraws and disables expensive features. Balanced keeps normal "
                 "controls. Full enables richer graphics. Estimates are illustrative.");
@@ -146,7 +145,7 @@ static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     uint32_t active = (profile >= 0 && profile <= 2) ? (uint32_t)profile : 0u;
     static const char *const labels[] = {"Eco", "Balanced", "Full"};
     lv_obj_t *seg = ps_ui_segment(card.body, labels, 3, active, profile_selected);
-    lv_obj_set_width(seg, LV_PCT(100));
+    ps_ui_segment_fill(seg);
 }
 
 static void add_metric(lv_obj_t *body, const char *name, const char *value) {
@@ -162,10 +161,7 @@ static void add_metric(lv_obj_t *body, const char *name, const char *value) {
 
 static void build_budget(lv_obj_t *root, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(root);
-    ps_dev_heading(card.body, "Static resource impact");
-    ps_dev_note(card.body,
-                "None • Low • Medium • High. Qualitative relative cost when enabled or in use, "
-                "not measured CPU/RAM. No monitoring is started.");
+    ps_dev_heading(card.body, PS_UI_TR(dev_live_resources));
     char rss[32];
     char pss[32];
     char cpu[32];
@@ -183,9 +179,9 @@ static void build_budget(lv_obj_t *root, const ps_ui_model *m) {
     else
         snprintf(cpu, sizeof(cpu), "%u.%u%%", (unsigned)(m->diag.cpu_pct_x10 / 10u),
                  (unsigned)(m->diag.cpu_pct_x10 % 10u));
-    add_metric(card.body, "RSS", rss);
-    add_metric(card.body, "PSS", pss);
-    add_metric(card.body, "CPU", cpu);
+    add_metric(card.body, PS_UI_TR(dev_rss), rss);
+    add_metric(card.body, PS_UI_TR(dev_pss), pss);
+    add_metric(card.body, PS_UI_TR(dev_cpu), cpu);
 }
 
 static void export_cfg_pressed(lv_event_t *e) {
@@ -253,12 +249,12 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scrollable(root, true);
     lv_obj_set_scroll_dir(root, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(root, 0, m3e_space(1), 0);
+    ps_ui_pad(root, m3e_space(1), m3e_space(1), 0);
     build_header(root);
 #if PS_TIER_ID >= 3
     if (ps_policy_allow_updates_ui()) {
         ps_card_parts card = ps_dev_card_new(root);
-        ps_dev_heading(card.body, "Update channel");
+        ps_dev_heading(card.body, PS_UI_TR(dev_update_channel));
         ps_updates_build_channel_control(card.body);
     }
 #endif

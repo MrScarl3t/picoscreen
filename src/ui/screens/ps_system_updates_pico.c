@@ -48,6 +48,7 @@ void ps_updates_build_channel_control(lv_obj_t *parent) {
     lv_obj_t *segment = ps_ui_segment_compact(parent, channels, 3, selected, channel_pressed);
     if (!segment)
         return;
+    ps_ui_segment_fill(segment);
     for (uint32_t i = 0; i < lv_obj_get_child_count(segment); i++) {
         lv_obj_t *choice = lv_obj_get_child(segment, (int32_t)i);
         lv_obj_set_height(choice, m3e_scale_px(28));

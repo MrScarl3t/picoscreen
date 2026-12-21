@@ -45,6 +45,18 @@ lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t co
     return bar;
 }
 
+void ps_ui_segment_fill(lv_obj_t *bar) {
+    if (!bar)
+        return;
+    lv_obj_set_width(bar, LV_PCT(100));
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
+        lv_obj_set_width(chip, 0);
+        lv_obj_set_flex_grow(chip, 1);
+    }
+}
+
 lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uint8_t count,
                                 uint8_t selected, lv_event_cb_t cb) {
     lv_obj_t *bar = ps_ui_segment(parent, labels, count, selected, cb);

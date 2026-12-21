@@ -102,6 +102,8 @@ lv_obj_t *ps_ui_cube(lv_obj_t *parent, int32_t size);
 /* Segmented pill row (30 px) with exactly one active chip; callback user_data is the index. */
 lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t cb);
+/* Distribute the available width equally across the segment's choices. */
+void ps_ui_segment_fill(lv_obj_t *bar);
 
 /* Content-width toolbar variant: 26 px pills, 10 px labels, 6 px ext click.
  * Two fit on one 438 px line; callback user_data is the index. */

@@ -171,12 +171,6 @@ static void switch_pressed(lv_event_t *e) {
         ps_policy_allow_printers_edit() && ps_ui_request_action(PS_UI_ACTION_PRINTER_SWITCH, index);
     ps_ui_toast_show(ok ? "Switching printer..." : "Printer switch unavailable", 2200, !ok);
 }
-static void restart_pressed(lv_event_t *e) {
-    (void)e;
-    if (!ps_policy_allow_printers_edit())
-        return;
-    (void)ps_ui_intent_submit(ps_intent_firmware_restart());
-}
 static const char *link_name(const ps_ui_model *m) {
     switch (m->link_state) {
     case PS_LINK_LIVE:
@@ -199,11 +193,6 @@ static void build_summary(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(card.body, "Name", m->snap.printer.name[0] ? m->snap.printer.name : "Moonraker");
     ps_sys_info(card.body, "Link", link_name(m));
     ps_sys_info(card.body, "Firmware", ps_firmware_name(m->firmware));
-    if (ps_policy_allow_printers_edit()) {
-        lv_obj_t *restart = ps_sys_action(card.body, "Restart firmware", restart_pressed, NULL,
-                                          M3E_BUTTON_OUTLINED);
-        lv_obj_set_ext_click_area(restart, 7);
-    }
 }
 static lv_obj_t *row_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
                             m3e_button_variant_t variant) {
@@ -217,59 +206,82 @@ static lv_obj_t *row_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, 
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
     return button;
 }
+static void build_profile_head(lv_obj_t *body, const char *name, bool active) {
+    lv_obj_t *head = ps_ui_row(body);
+    lv_obj_set_width(head, LV_PCT(100));
+    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *title = ps_ui_label(head, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_flex_grow(title, 1);
+    ps_ui_fit(title);
+    if (active)
+        (void)ps_ui_chip(head, PS_UI_TR(printer_active), M3E_ROLE_PRIMARY_CONTAINER,
+                         M3E_ROLE_ON_PRIMARY_CONTAINER);
+}
+
 static void build_profile_card(lv_obj_t *parent, size_t index, size_t active) {
     const ps_printer_profile *profile = ps_printers_at(index);
     if (!profile)
         return;
     ps_card_parts card = ps_sys_card(parent);
-    lv_obj_t *head = ps_ui_row(card.body);
-    lv_obj_set_width(head, LV_PCT(100));
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *name = ps_ui_label(head, profile->name[0] ? profile->name : "Printer", M3E_TEXT_LABEL,
-                                 M3E_ROLE_ON_SURFACE);
-    lv_obj_set_flex_grow(name, 1);
-    ps_ui_fit(name);
-    if (index == active)
-        (void)ps_ui_chip(head, "Active", M3E_ROLE_PRIMARY_CONTAINER, M3E_ROLE_ON_PRIMARY_CONTAINER);
+    build_profile_head(card.body, profile->name[0] ? profile->name : PS_UI_TR(printer),
+                       index == active);
     char host[128];
     snprintf(host, sizeof(host), "%s:%d", profile->host, (int)profile->port);
-    ps_sys_info(card.body, "Host", host);
+    ps_sys_info(card.body, PS_UI_TR(host), host);
     if (!ps_policy_allow_printers_edit())
         return;
     lv_obj_t *actions = ps_ui_row(card.body);
     lv_obj_set_width(actions, LV_PCT(100));
     ps_ui_pad(actions, 0, 0, m3e_space(1));
     if (index != active)
-        (void)row_action(actions, "Switch", switch_pressed, (void *)(intptr_t)index,
+        (void)row_action(actions, PS_UI_TR(printer_switch), switch_pressed, (void *)(intptr_t)index,
                          M3E_BUTTON_TONAL);
-    (void)row_action(actions, "Edit", edit_pressed, (void *)(intptr_t)index, M3E_BUTTON_OUTLINED);
-    (void)row_action(actions, "Delete", delete_pressed, (void *)(intptr_t)index, M3E_BUTTON_TEXT);
+    (void)row_action(actions, PS_UI_TR(printer_edit), edit_pressed, (void *)(intptr_t)index,
+                     M3E_BUTTON_OUTLINED);
+    (void)row_action(actions, PS_UI_TR(printer_delete), delete_pressed, (void *)(intptr_t)index,
+                     M3E_BUTTON_TEXT);
 }
 static void build_profiles(lv_obj_t *parent) {
     size_t count = ps_printers_count();
     size_t active = ps_printers_active();
+    if (active < count)
+        build_profile_card(parent, active, active);
     for (size_t i = 0; i < count && i < PS_PRINTERS_MAX; i++)
-        build_profile_card(parent, i, active);
+        if (i != active)
+            build_profile_card(parent, i, active);
 }
 void ps_system_build_printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!parent || !ctx || !ctx->model)
         return;
-    build_summary(parent, ctx);
+    const ps_ui_model *m = ctx->model;
+    bool current_only = ps_printers_count() == 0 && m->link_state == PS_LINK_LIVE;
+    if (current_only) {
+        ps_card_parts current = ps_sys_card(parent);
+        build_profile_head(
+            current.body, m->snap.printer.name[0] ? m->snap.printer.name : PS_UI_TR(printer), true);
+        ps_sys_note(current.body, PS_UI_TR(printer_current_only));
+    }
+    build_profiles(parent);
     if (!ps_policy_allow_printers_edit()) {
+        build_summary(parent, ctx);
         ps_card_parts card = ps_sys_card(parent);
         ps_sys_note(card.body, "Printer editing is disabled by OEM policy.");
         return;
     }
     ps_card_parts add_card = ps_sys_card(parent);
+    ps_ui_pad(add_card.body, m3e_space(1), m3e_space(1), 0);
     lv_obj_t *add =
-        ps_sys_action(add_card.body, "Add Printer", add_pressed, NULL, M3E_BUTTON_FILLED);
+        ps_sys_action(add_card.body, PS_UI_TR(printer_add), add_pressed, NULL, M3E_BUTTON_FILLED);
+    lv_obj_set_width(add, LV_SIZE_CONTENT);
     lv_obj_set_ext_click_area(add, 7);
+    build_summary(parent, ctx);
+    if (current_only)
+        return;
     char note[64];
-    snprintf(note, sizeof(note), "%u of %u saved printers", (unsigned)ps_printers_count(),
+    snprintf(note, sizeof(note), PS_UI_TR(printer_saved_count), (unsigned)ps_printers_count(),
              (unsigned)PS_PRINTERS_MAX);
     ps_sys_note(add_card.body, note);
-    build_profiles(parent);
     if (ps_printers_count() == 0) {
         ps_card_parts empty = ps_sys_card(parent);
         ps_sys_note(empty.body, "No saved printers. Add a Moonraker host to connect.");

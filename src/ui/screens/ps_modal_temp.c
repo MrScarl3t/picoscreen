@@ -70,9 +70,12 @@ void ps_temp_paint(temp_state *st) {
             snprintf(text, sizeof(text), "At target - now %d °C", now);
         lv_label_set_text(st->state_label, text);
     }
-    snprintf(text, sizeof(text), "Now %d° / Max %d°", now, heater_max(st->active));
+    snprintf(text, sizeof(text), PS_UI_TR(temp_now_max), now, heater_max(st->active));
     lv_label_set_text(st->chip, text);
-    snprintf(text, sizeof(text), value == saved ? "Done" : "Apply %d°C", value);
+    if (value == saved)
+        snprintf(text, sizeof(text), "%s", PS_UI_TR(done));
+    else
+        snprintf(text, sizeof(text), PS_UI_TR(temp_apply_target), value);
     m3e_button_set_label(st->apply, text);
     for (int i = 0; i < 3; i++) {
         lv_obj_t *pill = st->pills[i];

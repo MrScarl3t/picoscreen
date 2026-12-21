@@ -125,6 +125,7 @@ static void alerts_section_caption(lv_obj_t *body, const char *text) {
 static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
     lv_obj_t *head = ps_ui_row(body);
     lv_obj_set_width(head, LV_PCT(100));
+    ps_ui_pad_horizontal(head, m3e_space(2));
     lv_obj_t *cap = ps_ui_caption(head, "ACTIVE ALERTS", M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(cap, 1);
     ps_ui_text_font(cap, &lv_font_montserrat_10);
@@ -189,8 +190,11 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(dialog, alerts_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, compact ? m3e_space(1) : m3e_space(2),
-              compact ? m3e_space(1) : m3e_space(2));
+    lv_obj_set_scrollable(body, true);
+    lv_obj_set_scroll_dir(body, LV_DIR_VER);
+    /* Reserve a small gutter so the scrollbar cannot cover the alert-count chip. */
+    ps_ui_pad(body, m3e_space(2), compact ? m3e_space(2) : m3e_space(3), 0);
+    ps_ui_scrollbar_gutter(body);
 
     alerts_active_section(body, ctx->model);
     alerts_section_caption(body, "RECENT EVENTS");

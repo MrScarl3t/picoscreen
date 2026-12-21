@@ -42,8 +42,7 @@ static void greeting_add(lv_obj_t *parent) {
 static lv_obj_t *card_start(lv_obj_t *body, const char *title) {
     ps_card_parts card = ps_ui_card(body, title, M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
-    int32_t pad = m3e_tokens_compact() ? 2 : m3e_space(2);
-    ps_ui_pad(card.card, pad, m3e_space(1), m3e_space(1));
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
     ps_ui_text_font(lv_obj_get_child(card.header, 0), &lv_font_montserrat_14);
     return card.body;
 }
@@ -86,9 +85,7 @@ static void build_welcome(lv_obj_t *body) {
     lv_obj_set_width(wrap, LV_PCT(100));
     lv_obj_set_flex_align(wrap, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(wrap, 0, m3e_space(1), 0);
-    lv_obj_t *brand = ps_ui_row(wrap);
-    (void)ps_ui_label(brand, "Pico", M3E_TEXT_HEADLINE, M3E_ROLE_WARNING);
-    (void)ps_ui_label(brand, "Screen", M3E_TEXT_HEADLINE, M3E_ROLE_PRIMARY);
+    (void)ps_ui_label(wrap, PS_UI_TR(picoscreen_brand), M3E_TEXT_HEADLINE, M3E_ROLE_PRIMARY);
     greeting_add(wrap);
     lv_obj_t *copy = ps_ui_label(wrap, PS_TR(choose_language, language), M3E_TEXT_CAPTION,
                                  M3E_ROLE_ON_SURFACE_VARIANT);
@@ -110,7 +107,7 @@ static void build_welcome(lv_obj_t *body) {
 }
 
 static const char *link_name(const ps_ui_model *model) {
-    const char *const names[] = {PS_UI_TR(offline), PS_UI_TR(connecting), PS_UI_TR(connected),
+    const char *const names[] = {PS_UI_TR(offline), PS_UI_TR(connecting), PS_UI_TR(moonraker_ready),
                                  PS_UI_TR(stale)};
     int32_t link = model->link_state;
     return (link >= PS_LINK_DISCONNECTED && link <= PS_LINK_STALE) ? names[link]

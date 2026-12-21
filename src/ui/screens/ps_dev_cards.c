@@ -193,7 +193,7 @@ static const dev_card k_cards[] = {
 
 static void add_chip(lv_obj_t *row, const char *prefix, const char *level) {
     char text[32];
-    snprintf(text, sizeof(text), "%s • %s", prefix, level);
+    snprintf(text, sizeof(text), "%s %s", prefix, level);
     lv_obj_t *chip = ps_ui_chip(row, text, impact_bg(level), impact_fg(level));
     ps_ui_text_font(chip, &lv_font_montserrat_10);
 }
@@ -206,8 +206,8 @@ static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_m
     lv_obj_set_width(chips, LV_PCT(100));
     lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(chips, 0, m3e_space(1), m3e_space(1));
-    add_chip(chips, "CPU", card_def->cpu);
-    add_chip(chips, "RAM", card_def->ram);
+    add_chip(chips, PS_UI_TR(dev_cpu), card_def->cpu);
+    add_chip(chips, PS_UI_TR(dev_ram), card_def->ram);
     lv_obj_t *seg = ps_ui_segment(card.body, card_def->labels, card_def->count,
                                   card_active(card_def->field, m), card_def->cb);
     lv_obj_set_width(seg, LV_PCT(100));

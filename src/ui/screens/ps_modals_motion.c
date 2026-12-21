@@ -91,10 +91,18 @@ static void axis_row(lv_obj_t *body, int axis) {
     char name[2] = {AXES[axis], '\0'};
     lv_obj_t *label = ps_ui_label(row, name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(label, m3e_scale_px(16));
-    ps_modal_action_button(row, "-", motion_jog, (uintptr_t)((axis << 8) | 1), M3E_BUTTON_TONAL);
-    ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), M3E_BUTTON_TONAL);
-    ps_modal_action_button(row, LV_SYMBOL_HOME, motion_home, (uintptr_t)(PS_HOME_X + axis),
-                           M3E_BUTTON_TEXT);
+    lv_obj_t *minus = ps_modal_action_button(row, "-", motion_jog, (uintptr_t)((axis << 8) | 1),
+                                             M3E_BUTTON_TONAL);
+    lv_obj_t *plus =
+        ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), M3E_BUTTON_TONAL);
+    lv_obj_set_width(minus, m3e_scale_px(40));
+    lv_obj_set_width(plus, m3e_scale_px(40));
+    lv_obj_t *home = ps_modal_action_button(row, LV_SYMBOL_HOME, motion_home,
+                                            (uintptr_t)(PS_HOME_X + axis), M3E_BUTTON_TEXT);
+    lv_obj_set_width(home, m3e_scale_px(40));
+    lv_obj_set_flex_grow(minus, 0);
+    lv_obj_set_flex_grow(plus, 0);
+    lv_obj_set_flex_grow(home, 0);
 }
 
 void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -146,6 +154,7 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                            M3E_BUTTON_OUTLINED);
 
     lv_obj_t *motors = ps_modal_footer_button(dialog, "Motors off", M3E_BUTTON_DANGER);
+    lv_obj_set_height(motors, ps_modal_action_height());
     lv_obj_add_event_cb(motors, motion_motors_off, LV_EVENT_CLICKED, NULL);
     ps_modal_finish(dialog);
 }

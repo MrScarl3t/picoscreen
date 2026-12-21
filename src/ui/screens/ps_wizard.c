@@ -8,11 +8,11 @@
 #include "ui/screens/ps_wizard.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -68,42 +68,44 @@ static void scanner_dots(bool done) {
 static void scanner_update(void) {
     if (!s_scan_status || !s_scan_pct)
         return;
-    const char *const fixed[] = {
-        PS_UI_TR(scan_api), NULL, NULL, PS_UI_TR(scan_hardware), PS_UI_TR(scan_done),
-    };
-    static const int32_t pcts[5] = {20, 45, 70, 90, 100};
+    const char *const fixed[] = {PS_UI_TR(scan_api), NULL, NULL, PS_UI_TR(scan_hardware),
+                                 PS_UI_TR(offline)};
+    static const char *const pcts[] = {"20%", "45%", "70%", "90%", ""};
     const ps_ui_model *m = ps_ui_model_get();
+    if (m && m->link_state == PS_LINK_LIVE) {
+        lv_label_set_text(s_scan_status, PS_UI_TR(moonraker_ready));
+        lv_label_set_text(s_scan_pct, "");
+        scanner_dots(true);
+        return;
+    }
     char text[160];
-    char pct[8];
     if (s_stage == 1) {
         bool kalico = m && m->firmware == PS_FIRMWARE_KALICO;
         const char *tool = (kalico || (m && (m->caps.flags & PS_CAP_MPC))) ? PS_UI_TR(mpc) : "PID";
-        const char *bed = "PID";
         snprintf(text, sizeof(text), PS_UI_TR(scan_heaters),
                  ps_firmware_name(m ? m->firmware : PS_FIRMWARE_UNKNOWN),
-                 (m && m->kinematics[0]) ? m->kinematics : PS_UI_TR(unknown), tool, bed);
+                 (m && m->kinematics[0]) ? m->kinematics : PS_UI_TR(unknown), tool, "PID");
     } else if (s_stage == 2)
         snprintf(text, sizeof(text), PS_UI_TR(scan_toolheads),
                  (unsigned)((m && m->toolheads) ? m->toolheads : 1));
     else
-        snprintf(text, sizeof(text), "%s", fixed[s_stage > 4 ? 4 : s_stage]);
-    snprintf(pct, sizeof(pct), "%d%%", (int)pcts[s_stage > 4 ? 4 : s_stage]);
+        snprintf(text, sizeof(text), "%s", fixed[s_stage]);
     lv_label_set_text(s_scan_status, text);
-    lv_label_set_text(s_scan_pct, pct);
-    scanner_dots(s_stage >= 4);
+    lv_label_set_text(s_scan_pct, pcts[s_stage]);
+    scanner_dots(false);
+    if (s_stage == 4)
+        lv_anim_delete(s_scan_dot_amber, pulse_exec);
 }
 
 static void scanner_tick(lv_timer_t *timer) {
     (void)timer;
-    if (!s_root)
-        return;
-    if (s_stage < 4) {
-        s_stage++;
+    const ps_ui_model *m = ps_ui_model_get();
+    const char *status =
+        m && m->link_state == PS_LINK_LIVE ? PS_UI_TR(moonraker_ready) : PS_UI_TR(offline);
+    if (s_stage < 4 || strcmp(lv_label_get_text(s_scan_status), status) != 0) {
+        if (s_stage < 4)
+            s_stage++;
         scanner_update();
-    }
-    if (s_stage >= 4 && s_timer) {
-        ps_ui_timer_delete(s_timer);
-        s_timer = NULL;
     }
 }
 
@@ -199,6 +201,7 @@ static void build_children(void) {
     ps_ui_pad(nav, 0, 0, m3e_space(2));
 
     lv_obj_t *prev = m3e_button_create(nav, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
+    lv_obj_set_width(prev, m3e_scale_px(96));
     lv_obj_set_height(prev, 48);
     ps_ui_text_font(lv_obj_get_child(prev, 0), &lv_font_montserrat_12);
     if (s_step == 1)
@@ -216,7 +219,7 @@ static void build_children(void) {
     snprintf(next_text, sizeof(next_text), s_step == 5 ? LV_SYMBOL_OK " %s" : "%s " LV_SYMBOL_RIGHT,
              s_step == 5 ? PS_UI_TR(wizard_finish) : PS_UI_TR(wizard_next));
     lv_obj_t *next = m3e_button_create(nav, next_text, M3E_BUTTON_FILLED);
-    lv_obj_set_width(next, LV_SIZE_CONTENT);
+    lv_obj_set_width(next, m3e_scale_px(96));
     lv_obj_set_height(next, 48);
     ps_ui_text_font(lv_obj_get_child(next, 0), &lv_font_montserrat_12);
     lv_obj_add_event_cb(next, next_pressed, LV_EVENT_CLICKED, NULL);
@@ -258,8 +261,6 @@ bool ps_wizard_open(void) {
     s_root = lv_obj_create(ps_ui_layer());
     if (!s_root)
         return false;
-    s_step = 1;
-    s_stage = 0;
     lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
     lv_obj_set_scrollable(s_root, false);
     lv_obj_set_clickable(s_root, true);

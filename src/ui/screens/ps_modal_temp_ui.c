@@ -77,7 +77,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     bool compact = m3e_tokens_compact();
     int32_t gap = compact ? 4 : 8;
     int32_t pill_h = compact ? 24 : 30;
-    int32_t main_h = compact ? 84 : 112;
+    int32_t main_h = compact ? 92 : 124;
     lv_obj_t *dialog = ps_modal_open(parent, title ? title : "Temperature");
     if (!dialog)
         return;
@@ -121,7 +121,13 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
         make_pill(head, st, 1, "Bed", M3E_ROLE_PRIMARY, pill_h);
     if (ctx->model->caps.flags & PS_CAP_CHAMBER)
         make_pill(head, st, 2, "Chm", M3E_ROLE_TERTIARY, pill_h);
-    st->chip = ps_ui_chip(head, "", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
+    /* Keep the live Now/Max readout out of the heater selector row so it cannot
+     * collide with the Chamber pill on compact displays. */
+    lv_obj_t *status = ps_ui_row(body);
+    lv_obj_set_width(status, LV_PCT(100));
+    ps_ui_pad(status, 0, 0, gap);
+    st->chip =
+        ps_ui_chip(status, "", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
     ps_ui_text_font(st->chip, &lv_font_montserrat_10);
 
     lv_obj_t *main_row = ps_ui_row(body);
@@ -131,8 +137,8 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
 
     lv_obj_t *left = ps_ui_col(main_row);
     lv_obj_set_size(left, LV_PCT(47), main_h);
-    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(left, 0, gap, 0);
 
     lv_obj_t *readout_row = ps_ui_row(left);
     lv_obj_set_width(readout_row, LV_PCT(100));
@@ -168,8 +174,11 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
 
     lv_obj_t *footer = m3e_modal_footer(dialog);
     lv_obj_set_width(footer, LV_PCT(100));
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
-    st->apply = ps_modal_footer_button(dialog, "Done", M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_OUTLINED);
+    st->apply = ps_modal_footer_button(dialog, PS_UI_TR(done), M3E_BUTTON_FILLED);
+    lv_obj_set_height(cancel, compact ? 34 : 40);
+    lv_obj_set_height(st->apply, compact ? 34 : 40);
+    lv_obj_set_flex_grow(cancel, 1);
     lv_obj_set_flex_grow(st->apply, 1);
     lv_obj_add_event_cb(cancel, ps_temp_close, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(st->apply, ps_temp_apply, LV_EVENT_CLICKED, st);
