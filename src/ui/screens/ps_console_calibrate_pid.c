@@ -123,7 +123,7 @@ static void feed_pressed(lv_event_t *event) {
 static lv_obj_t *feedforward_card(lv_obj_t *parent, uint8_t tools) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_ELEVATED);
     lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, m3e_space(1), 2, 0);
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_t *title = ps_ui_label(card.body, PS_UI_TR(calibrate_feedforward), M3E_TEXT_LABEL,

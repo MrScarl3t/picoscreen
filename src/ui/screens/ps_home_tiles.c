@@ -26,8 +26,8 @@
 static const char *const s_captions[PS_TILE_COUNT] = {"LIGHT",    "FANS", "COLORS",  "ALERTS",
                                                       "TOOLHEAD", "BED",  "CHAMBER", "COOLDOWN"};
 static const char *const s_glyphs[PS_TILE_COUNT] = {
-    LV_SYMBOL_EYE_OPEN, LV_SYMBOL_REFRESH, LV_SYMBOL_LIST, LV_SYMBOL_BELL,
-    LV_SYMBOL_TINT,     LV_SYMBOL_DRIVE,   LV_SYMBOL_HOME, LV_SYMBOL_MINUS,
+    LV_SYMBOL_CHARGE, LV_SYMBOL_SETTINGS, LV_SYMBOL_LIST, LV_SYMBOL_BELL,
+    LV_SYMBOL_GPS,    LV_SYMBOL_DRIVE,    LV_SYMBOL_HOME, LV_SYMBOL_DOWN,
 };
 
 static uint32_t parse_rgb(const char *text) {

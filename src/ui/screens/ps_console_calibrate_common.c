@@ -62,7 +62,7 @@ lv_obj_t *ps_calibrate_scroll_col(lv_obj_t *parent) {
     lv_obj_set_scrollable(pane, true);
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(pane, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, m3e_space(3), m3e_space(1), 0);
     return pane;
 }
 
@@ -83,7 +83,7 @@ lv_obj_t *ps_calibrate_suggestion_card(lv_obj_t *parent, const char *message,
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_OUTLINED);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, m3e_space(1), m3e_space(1), m3e_space(1));
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(card.body, 0, m3e_space(1), 0);
     lv_obj_t *label = ps_ui_label(card.body, message, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
@@ -104,7 +104,7 @@ lv_obj_t *ps_calibrate_info_card(lv_obj_t *parent, const char *caption, const ch
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_OUTLINED);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, m3e_space(1), m3e_space(1), m3e_space(1));
+    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(card.body, 0, m3e_space(1), 0);
     lv_obj_t *cap = ps_ui_label(card.body, caption, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);

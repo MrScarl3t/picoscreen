@@ -161,7 +161,7 @@ static lv_obj_t *log_box(lv_obj_t *parent) {
     m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
     m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
     m3e_style_apply_shape(box, M3E_SHAPE_MD);
-    ps_ui_pad(box, m3e_space(2), 0, 0);
+    ps_ui_pad(box, m3e_space(3), 0, 0);
     return box;
 }
 
@@ -225,6 +225,7 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     s_input = input;
     lv_obj_t *kb = m3e_button_create(row, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
     ps_ui_compact_button(kb, m3e_scale_px(30));
+    lv_obj_set_width(kb, m3e_scale_px(40));
     lv_obj_set_ext_click_area(kb, 8);
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
     lv_obj_t *send = m3e_button_create(row, PS_UI_TR(console_send), M3E_BUTTON_PILL);

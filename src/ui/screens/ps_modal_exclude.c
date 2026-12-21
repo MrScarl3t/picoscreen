@@ -83,8 +83,9 @@ static void object_pressed(lv_event_t *e) {
 static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int32_t width_pct) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *tile = ps_ui_flat_box(
-        map, 48, gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
+    lv_obj_t *tile =
+        ps_ui_flat_box(map, m3e_tokens_compact() ? 34 : 48,
+                       gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
     lv_obj_set_width(tile, LV_PCT(width_pct));
     lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(tile, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -102,10 +103,11 @@ static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int
 static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *row = ps_ui_flat_box(
-        list, 48, gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
+    lv_obj_t *row =
+        ps_ui_flat_box(list, m3e_tokens_compact() ? 26 : 40,
+                       gone ? M3E_ROLE_SURFACE_LOW : M3E_ROLE_SURFACE_CONTAINER_HIGH, true);
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(2));
+    ps_ui_pad(row, m3e_space(1), 0, m3e_space(2));
     ps_ui_dot(row, gone ? M3E_ROLE_OUTLINE : M3E_ROLE_PRIMARY, 8);
     lv_obj_t *label = ps_ui_label(row, name, M3E_TEXT_LABEL,
                                   gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_ON_SURFACE);
@@ -141,7 +143,9 @@ static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
 }
 
 static void build_list(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
-    section_caption(body, "OBJECT LIST");
+    char title[32];
+    snprintf(title, sizeof(title), "OBJECT LIST (%u)", (unsigned)count);
+    section_caption(body, title);
     for (uint8_t i = 0; i < count; i++)
         list_row(body, model, i);
 }
@@ -189,9 +193,10 @@ void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TONAL);
     if (close) {
+        lv_obj_set_width(close, LV_PCT(30));
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
-    ps_ui_scrollbar_gutter(body);
+    ps_ui_pad_horizontal(body, lv_obj_get_style_width(body, LV_PART_SCROLLBAR) + m3e_space(1));
     ps_modal_finish(dialog);
 }

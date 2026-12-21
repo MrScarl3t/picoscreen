@@ -12,6 +12,7 @@
 #include <string.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 
@@ -20,16 +21,20 @@
 
 static void make_pill(lv_obj_t *parent, temp_state *st, int heater, const char *label,
                       m3e_role_t dot, int32_t height) {
-    lv_obj_t *pill = ps_ui_flat_box(parent, height, M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *pill = m3e_chip_bar_add(parent, label, heater == st->active, ps_temp_pick_heater, st);
+    lv_obj_set_checkable(pill, false);
     lv_obj_set_flex_grow(pill, 1);
     lv_obj_set_width(pill, 0);
+    ps_ui_min_height(pill, 0);
+    lv_obj_set_height(pill, height);
     ps_ui_pad(pill, 0, 0, 3);
-    ps_ui_dot(pill, dot, 6);
-    lv_obj_t *text = m3e_label_create(pill, label, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_flex_flow(pill, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(pill, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *text = lv_obj_get_child(pill, 0);
     ps_ui_text_font(text, &lv_font_montserrat_10);
+    ps_ui_dot(pill, dot, 6);
     lv_obj_set_user_data(pill, (void *)(intptr_t)heater);
     lv_obj_set_ext_click_area(pill, 4);
-    lv_obj_add_event_cb(pill, ps_temp_pick_heater, LV_EVENT_CLICKED, st);
     st->pills[heater] = pill;
 }
 
@@ -114,9 +119,9 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     st->tick = ps_ui_timer_create(ps_temp_chip_tick, 500, st);
     m3e_modal_set_title(dialog, ps_temp_heater_name(st->active));
 
-    lv_obj_t *head = ps_ui_row(body);
-    lv_obj_set_size(head, LV_PCT(100), pill_h);
-    ps_ui_pad(head, 0, 0, 3);
+    lv_obj_t *head = m3e_chip_bar_create(body);
+    lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
+    lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
     make_pill(head, st, 0, "T0", M3E_ROLE_ERROR, pill_h);
     if (ctx->model->caps.flags & PS_CAP_HEATER_BED)
         make_pill(head, st, 1, "Bed", M3E_ROLE_PRIMARY, pill_h);

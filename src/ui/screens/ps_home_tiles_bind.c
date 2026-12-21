@@ -46,6 +46,16 @@ static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) 
     lv_label_set_text(label, status);
 }
 
+static void light_value_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    lv_obj_t *label = lv_observer_get_target(observer);
+    int pct = lv_subject_get_int(ps_subj_light_pct);
+    if (ps_ui_model_get()->light_on && pct == 0)
+        lv_label_set_text(label, "--");
+    else
+        lv_label_set_text_fmt(label, "%d%%", pct);
+}
+
 static void alert_count_changed(lv_observer_t *observer, lv_subject_t *subject) {
     lv_obj_t *label = lv_observer_get_target(observer);
     int count = lv_subject_get_int(subject);
@@ -87,7 +97,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
     case PS_TILE_LIGHT: {
         int pct = lv_subject_get_int(ps_subj_light_pct);
         snprintf(buf, sizeof(buf), "%d%%", pct);
-        lv_label_set_text(t.value, buf);
+        lv_label_set_text(t.value, m->light_on && pct == 0 ? "--" : buf);
         lv_label_set_text(t.sub, m->light_on ? "On" : PS_UI_TR(off));
         break;
     }
@@ -151,7 +161,8 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
     if (ready) {
         switch (id) {
         case PS_TILE_LIGHT:
-            lv_label_bind_text(t.value, ps_subj_light_pct, "%d%%");
+            lv_subject_add_observer_obj(ps_subj_light_pct, light_value_changed, t.value, NULL);
+            lv_subject_add_observer_obj(ps_subj_light, light_value_changed, t.value, NULL);
             observe_status(t.sub, ps_subj_light, id);
             break;
         case PS_TILE_FANS:

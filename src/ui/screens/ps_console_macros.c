@@ -115,7 +115,7 @@ static void macro_button_deleted(lv_event_t *e) {
 
 static void macro_add_button(lv_obj_t *grid, const char *name) {
     lv_obj_t *button = m3e_button_create(grid, name, M3E_BUTTON_TONAL);
-    lv_obj_set_size(button, LV_PCT(48), 48);
+    lv_obj_set_size(button, LV_PCT(48), m3e_scale_px(40));
     lv_obj_t *label = lv_obj_get_child(button, 0);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
@@ -201,7 +201,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(pane, 0, m3e_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(pane);
-    lv_obj_set_width(top, LV_PCT(100));
+    lv_obj_set_size(top, LV_PCT(100), m3e_scale_px(34));
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(top, 0, 0, m3e_space(1));
@@ -240,8 +240,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_height(s_grid, LV_SIZE_CONTENT);
     lv_obj_set_scrollable(s_grid, false);
     lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_START);
+    lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_transparent(s_grid);
     ps_ui_pad(s_grid, 0, m3e_space(1), m3e_space(1));
     rebuild_grid(model);

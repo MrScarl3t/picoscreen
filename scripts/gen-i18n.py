@@ -6,7 +6,8 @@ import re
 from pathlib import Path
 
 LANGS = ("en_us", "nl_nl", "de_de", "fr_fr", "es_es")
-SAFE = re.compile(r"^[\x20-\x7e\n]*$")
+# The baked Montserrat subsets include ASCII and the degree symbol.
+SAFE = re.compile(r"^[ -~°\n]*$")
 PLACEHOLDER = re.compile(
     r"%(?:\d+\$)?[-+#0 ']*(?:\d+|\*)?(?:\.(?:\d+|\*))?"
     r"(?:hh|ll|[hljztL])?[diouxXeEfFgGaAcspn%]|\{[a-zA-Z_][a-zA-Z_0-9]*\}"
@@ -33,7 +34,7 @@ def load(root):
         if any(not re.fullmatch(r"[a-z][a-z0-9_]*", k) for k in value):
             raise ValueError(f"{path}: keys must be snake_case")
         if any(not SAFE.fullmatch(v) for v in value.values()):
-            raise ValueError(f"{path}: unsupported glyph, use ASCII Montserrat-safe text")
+            raise ValueError(f"{path}: unsupported glyph, use Montserrat-safe text")
         if any(re.search(r"[%{}]", PLACEHOLDER.sub("", v)) for v in value.values()):
             raise ValueError(f"{path}: malformed placeholder")
         data[lang] = value
@@ -51,7 +52,7 @@ def load(root):
             if data[lang][key] and PLACEHOLDER.findall(data[lang][key]) != placeholders:
                 raise ValueError(f"{lang}.{key}: placeholder mismatch")
     unique = {value for catalog in data.values() for value in catalog.values()} | {""}
-    if sum(len(value) + 1 for value in unique) > 65535:
+    if sum(len(value.encode("utf-8")) + 1 for value in unique) > 65535:
         raise ValueError("translation pool exceeds 16-bit offsets")
     return data
 
@@ -76,10 +77,10 @@ def emit(root, data, output_dir=None):
             value = data[lang][key]
             if value not in offsets:
                 offsets[value] = size
-                size += len(value.encode("ascii")) + 1
+                size += len(value.encode("utf-8")) + 1
     if size > 65535:
         raise ValueError("translation pool exceeds 16-bit offsets")
-    pool = b"".join(value.encode("ascii") + b"\0" for value in offsets)
+    pool = b"".join(value.encode("utf-8") + b"\0" for value in offsets)
     body.append("const char ps_i18n_pool[] = {")
     for start in range(0, len(pool), 16):
         body.append("    " + ", ".join(str(byte) for byte in pool[start:start + 16]) + ",")

@@ -170,7 +170,7 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     s_terminal_tools = ps_ui_row(right);
     lv_obj_set_width(s_terminal_tools, LV_SIZE_CONTENT);
-    ps_ui_pad(s_terminal_tools, 0, 0, m3e_space(1));
+    ps_ui_pad(s_terminal_tools, 0, 0, m3e_space(2));
 
     s_root = root;
     s_pane = NULL;

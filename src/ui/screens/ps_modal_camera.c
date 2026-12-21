@@ -178,12 +178,13 @@ static lv_obj_t *button_row(lv_obj_t *body) {
 }
 
 static void build_tabs(lv_obj_t *body) {
-    lv_obj_t *row = ps_ui_row(body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 30);
-    ps_ui_pad(row, 0, 0, 2);
-    s_cam.tab_toolhead = row_button(row, "Toolhead", tab_pressed, 0, M3E_BUTTON_TONAL);
-    s_cam.tab_overview = row_button(row, "Overview", tab_pressed, 1, M3E_BUTTON_TONAL);
+    const char *labels[] = {"Toolhead", "Overview"};
+    lv_obj_t *bar = ps_ui_segment(body, labels, 2, (uint32_t)s_cam.mode, tab_pressed);
+    ps_ui_segment_fill(bar);
+    s_cam.tab_toolhead = lv_obj_get_child(bar, 0);
+    s_cam.tab_overview = lv_obj_get_child(bar, 1);
+    lv_obj_set_checkable(s_cam.tab_toolhead, false);
+    lv_obj_set_checkable(s_cam.tab_overview, false);
 }
 
 static void build_preview(lv_obj_t *body, bool small) {
@@ -248,8 +249,7 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     build_controls(body);
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TONAL);
     if (close) {
-        lv_obj_set_width(close, 88);
-        lv_obj_set_height(close, 48);
+        lv_obj_set_width(close, LV_PCT(30));
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }

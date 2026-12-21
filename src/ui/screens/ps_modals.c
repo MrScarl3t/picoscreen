@@ -150,7 +150,7 @@ void ps_modal_power(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_add_state(reboot, LV_STATE_DISABLED);
         lv_obj_add_state(off, LV_STATE_DISABLED);
     }
-    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_OUTLINED);
     if (close)
         lv_obj_add_event_cb(close, close_dialog, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);

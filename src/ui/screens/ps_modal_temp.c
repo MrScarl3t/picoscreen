@@ -82,10 +82,7 @@ void ps_temp_paint(temp_state *st) {
         lv_obj_t *pill = st->pills[i];
         if (!pill)
             continue;
-        m3e_style_apply_bg(pill,
-                           i == st->active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW);
-        m3e_style_apply_outline(pill,
-                                i == st->active ? M3E_ROLE_PRIMARY : M3E_ROLE_OUTLINE_VARIANT);
+        m3e_button_set_checked(pill, i == st->active);
     }
     for (int i = 0; i < 3; i++)
         if (st->step_pills[i])

@@ -114,7 +114,13 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const char *pills_classic[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets", "PID & Level"};
     lv_obj_t *seg =
         ps_ui_segment(root, kalico ? pills_kalico : pills_classic, 4, s_sub_tab, sub_selected);
-    lv_obj_set_width(seg, LV_PCT(100));
+    ps_ui_segment_fill(seg);
+    lv_obj_set_height(seg, m3e_scale_px(32));
+    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
+        lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
+        lv_obj_set_height(chip, m3e_scale_px(24));
+        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+    }
 
     s_panes[0] = bed_mesh_tab(root, ctx);
     s_panes[1] = ps_calibrate_shaper_pane(root, ctx);

@@ -226,7 +226,7 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
     ps_ui_pad(card.card, m3e_space(2), 0, m3e_space(1));
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
-    ps_ui_pad(card.body, 0, m3e_space(1), 0);
+    ps_ui_pad(card.body, 0, m3e_space(2), 0);
 
     lv_obj_t *top = ps_ui_row(card.body);
     lv_obj_set_width(top, LV_PCT(100));
