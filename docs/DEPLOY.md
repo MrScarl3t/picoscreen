@@ -137,12 +137,15 @@ actual reboot was not exercised during release validation.
 ## gui-switcher coordination
 
 `gui-switcher` starts whichever UI is configured in
-`config-manager ui screen_ui`. Use the helper to switch atomically:
+`config-manager ui screen_ui`. Use the helper to switch atomically. Moonraker ZIPs ship
+it at `bin/picoscreen-switch.sh`. With a tarball install, copy the bundled
+helper to `$PREFIX/bin/picoscreen-switch.sh` if you use it. The init.d service and
+its boot symlink have no dependency on the helper.
 
 ```sh
-picoscreen-switch.sh enable    # remember current UI, select picoscreen, start
-picoscreen-switch.sh disable   # restore previous UI and start it
-picoscreen-switch.sh status
+"$PREFIX/bin/picoscreen-switch.sh" enable
+"$PREFIX/bin/picoscreen-switch.sh" disable
+"$PREFIX/bin/picoscreen-switch.sh" status
 ```
 
 `enable` records the previous value in `/etc/picoscreen/previous-ui`, sets

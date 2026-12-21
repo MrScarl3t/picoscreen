@@ -19,6 +19,7 @@ MOONRAKER_UPDATER=0
 MOONRAKER_CONFIG=
 MOONRAKER_CHANNEL=stable
 MOONRAKER_RESTART=manual
+SWITCH_MOONRAKER_CHANNEL=0
 LOCK_DIR=
 CFG_TXN_DIR=
 REPLACING=0
@@ -35,6 +36,7 @@ TMP_INFO=
 TMP_GET=
 TMP_HELPER=
 TMP_RELEASE_INFO=
+TMP_CHANNEL=
 TMP_MIGRATE=
 GUARD=
 GUARD_ACTIVATING=0
@@ -68,6 +70,7 @@ Usage: install.sh [--prefix DIR] [--upgrade | --rollback] [OEM FLAGS] --yes
   --with-moonraker-updater --moonraker-config FILE
                       Register GitHub ZIP updates for a dedicated --prefix.
   --moonraker-channel stable
+  --switch-moonraker-channel  Set PicoScreen [updates] channel to stable (0).
   --moonraker-restart manual|systemd (default: manual)
   --yes               Required before any file is written.
   -h, --help          Show this help.
@@ -109,6 +112,7 @@ cleanup() {
     [ -z "$TMP_GET" ] || rm -f "$TMP_GET"
     [ -z "$TMP_HELPER" ] || rm -f "$TMP_HELPER"
     [ -z "$TMP_RELEASE_INFO" ] || rm -f "$TMP_RELEASE_INFO"
+    [ -z "$TMP_CHANNEL" ] || rm -f "$TMP_CHANNEL"
     [ -z "$TMP_MIGRATE" ] || rm -f "$TMP_MIGRATE"
     if [ -n "$LOCK_DIR" ]; then
         clear_replacements
@@ -196,6 +200,10 @@ while [ $# -gt 0 ]; do
         MOONRAKER_CHANNEL=$2
         shift 2
         ;;
+    --switch-moonraker-channel)
+        SWITCH_MOONRAKER_CHANNEL=1
+        shift
+        ;;
     --moonraker-restart)
         [ "$#" -ge 2 ] || die "--moonraker-restart requires manual or systemd"
         MOONRAKER_RESTART=$2
@@ -233,6 +241,12 @@ publish_moonraker_registration() {
         fi
         die "Moonraker ZIP registration failed; PicoScreen remains available"
     fi
+    if [ -n "$TMP_CHANNEL" ]; then
+        mv -f "$TMP_CHANNEL" "$channel_config" ||
+            die "Moonraker ZIP updater registered, but PicoScreen channel could not be changed"
+        TMP_CHANNEL=
+        say "set PicoScreen [updates] channel = 0 (stable)"
+    fi
     say "Moonraker ZIP updater registered; reload Moonraker when safe"
 }
 stage_moonraker_release_info() {
@@ -244,9 +258,50 @@ stage_moonraker_release_info() {
 if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     [ -n "$PREFIX" ] && [ -n "$MOONRAKER_CONFIG" ] && [ "$MODE" != rollback ] &&
         [ -z "$GUARD" ] || die "Moonraker ZIP setup requires explicit --prefix and --moonraker-config"
-elif [ -n "$MOONRAKER_CONFIG" ] || [ "$MOONRAKER_CHANNEL" != stable ] || [ "$MOONRAKER_RESTART" != manual ]; then
+elif [ -n "$MOONRAKER_CONFIG" ] || [ "$MOONRAKER_CHANNEL" != stable ] || [ "$MOONRAKER_RESTART" != manual ] || [ "$SWITCH_MOONRAKER_CHANNEL" -ne 0 ]; then
     die "Moonraker configuration options require --with-moonraker-updater"
 fi
+
+stage_moonraker_channel() {
+    channel_config=$CFG
+    if [ -f "$CFG_HIDDEN" ]; then
+        channel_config=$CFG_HIDDEN
+    fi
+    [ -f "$channel_config" ] || return 0
+    existing=$(awk '
+        /^[[:space:]]*\[/ { updates = ($0 ~ /^[[:space:]]*\[updates\][[:space:]]*([#;].*)?$/) }
+        updates && /^[[:space:]]*channel[[:space:]]*[:=]/ {
+            value = $0
+            sub(/^[^:=]*[:=][[:space:]]*/, "", value)
+            sub(/[[:space:]]*([#;].*)?$/, "", value)
+            if (value ~ /^[+-]?0*[012]$/ && value + 0 >= 0) channel = value + 0
+        }
+        END { print channel }
+    ' "$channel_config") || die "cannot read PicoScreen update channel"
+    case $existing in
+        1|2) ;;
+        *) return 0 ;;
+    esac
+    if [ "$SWITCH_MOONRAKER_CHANNEL" -eq 0 ]; then
+        printf '%s\n' "install.sh: warning: Moonraker ZIP updater manages stable (channel = 0); keeping PicoScreen channel = $existing. Use --switch-moonraker-channel to switch." >&2
+        return 0
+    fi
+    [ ! -L "$channel_config" ] || die "cannot switch channel in a symbolic link"
+    TMP_CHANNEL=$(mktemp "$channel_config.channel.XXXXXX") || die "cannot stage PicoScreen channel"
+    cp -p "$channel_config" "$TMP_CHANNEL" || die "cannot preserve PicoScreen config mode"
+    awk '
+        /^[[:space:]]*\[/ { updates = ($0 ~ /^[[:space:]]*\[updates\][[:space:]]*([#;].*)?$/) }
+        updates && /^[[:space:]]*channel[[:space:]]*[:=][[:space:]]*[+-]?0*[012][[:space:]]*([#;].*)?$/ {
+            match($0, /^[^:=]*[:=][[:space:]]*/)
+            key = substr($0, 1, RLENGTH)
+            value = substr($0, RLENGTH + 1)
+            sub(/^[+-]?0*[012]/, "0", value)
+            $0 = key value
+        }
+        { print }
+    ' "$channel_config" >"$TMP_CHANNEL" || die "cannot stage stable PicoScreen channel"
+    sync || die "sync failed"
+}
 
 if [ -z "$PREFIX" ]; then
     [ -n "${HOME:-}" ] || die "--prefix is required when HOME is unset"
@@ -710,6 +765,9 @@ if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
     register_moonraker --check || die "Moonraker ZIP registration preflight failed"
 fi
 acquire_install_lock
+if [ "$MOONRAKER_UPDATER" -eq 1 ]; then
+    stage_moonraker_channel
+fi
 if [ -n "$EXPECT_BINARY" ] || [ -n "$EXPECT_INFO" ]; then
     verify_installed_snapshot "$DEST" "$EXPECT_BINARY"
     verify_installed_snapshot "$INFO" "$EXPECT_INFO"

@@ -5,6 +5,7 @@
  * Lifetime: Zero pixel copy; retained cache slot is released in LV_EVENT_DELETE.
  * Related: ui/ps_ui_util.h, core/ps_thumb_cache.c
  */
+#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui_util.h"
 
 #include <stdlib.h>
@@ -107,7 +108,8 @@ static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32
     lv_obj_set_clickable(wrap, false);
     lv_obj_set_event_bubble(wrap, true);
     ps_ui_pad(wrap, 0, 0, 0);
-    ps_ui_transparent(wrap);
+    /* A light tonal scrim keeps dark transparent previews readable on dark cards. */
+    m3e_style_apply_bg(wrap, M3E_ROLE_SURFACE_CONTAINER_HIGH);
 
     obj = lv_image_create(wrap);
     if (obj == NULL) {

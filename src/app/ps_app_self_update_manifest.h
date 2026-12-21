@@ -30,6 +30,8 @@ bool ps_app_update_identity_parse(const char *info, size_t length, const char *i
 /* True when a digest is available. The commit is empty for an unverified identity. */
 bool ps_app_update_identity_read(const char *isa, const char *build_tier,
                                  ps_app_update_identity *out);
+/* True when valid disk metadata differs from the running executable. */
+bool ps_app_update_identity_restart_required(const char *isa, const char *build_tier);
 bool ps_app_update_identity_matches(const ps_app_update_identity *identity, const char *hash_output,
                                     size_t length);
 

@@ -93,14 +93,24 @@ and replace the rest of the prefix. Keep any native rollback copies or logs
 you need outside the prefix.
 Registration keeps the previous configuration as
 `moonraker.conf.picoscreen.bak` next to the root config.
-After an update on BusyBox/init.d, restart PicoScreen using its installed init
-script. On systemd, pass `--moonraker-restart systemd` to the installer, or
+On Balanced and higher tiers, **System > Software Updates** shows
+**Restart required to finish update** when the installed build differs from the
+running executable. After an update on BusyBox/init.d, restart PicoScreen using
+its installed init script when safe. Keep `is_system_service: False` on these
+hosts. A host-specific `supervisord_cli` or `sysvinit` setup could manage restarts
+only if it actually controls PicoScreen and Moonraker is authorized to restart
+that service. The installer configures manual restart on those providers.
+
+On systemd, pass `--moonraker-restart systemd` to the installer, or
 replace `is_system_service: False` with `managed_services: picoscreen` in a
 manual block. Allow Moonraker to manage the service on that host.
 
 ## Channel downloads
 
-Moonraker registration is Stable-only. Moonraker's prerelease selection
+Moonraker registration is Stable-only. If PicoScreen was set to Beta or Nightly,
+the installer warns and preserves the existing setting. Add
+`--switch-moonraker-channel` to the registration command to set PicoScreen's
+`[updates] channel` to `0` (Stable). Moonraker's prerelease selection
 combines Beta and Nightly. Use the native updater for Beta or Nightly after
 removing the PicoScreen section and reloading Moonraker. Then move
 `release_info.json` out of the installation prefix to clear the native

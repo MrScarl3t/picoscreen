@@ -101,7 +101,8 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   when `min(w,h) > 360 px`, and a red octagon-style E-STOP at the rail foot.
 - Home is composed from `ps_home`, `ps_home_tiles`, `ps_home_graph`, and
   `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
-  second and selects exact reference series colours. Print splits into
+  second, skips unset leading samples, and selects exact reference series colours.
+  Print splits into
   `ps_print_files`, `ps_print_active`, and queue/history views. Console adds
   `ps_console_tune` (live PA/accel/velocity steppers + Kalico MPC feedforward),
   `ps_console_autocomplete` (reserved suggestion row), `ps_console_calibrate`,

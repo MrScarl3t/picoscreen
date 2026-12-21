@@ -241,7 +241,7 @@ def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
             "--moonraker-config must be an absolute path to the Moonraker configuration")
     require(not config.is_symlink(), "Moonraker config is a symbolic link")
     require(not prefix.is_symlink(), "Moonraker ZIP prefix is a symbolic link")
-    config = Path(os.path.abspath(config))
+    config = config.resolve()
     prefix = prefix.resolve()
     require(re.fullmatch(r"/[A-Za-z0-9._/-]+", str(prefix))
             and prefix.name.lower() == "picoscreen"
@@ -255,7 +255,9 @@ def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
     replacement = registered_text(raw, prefix, channel, restart, has_manager)
     if check or raw == replacement:
         return
-    lock = config.with_name(config.name + ".picoscreen.lock")
+    # Serialize writers for the same config directory without creating an
+    # entry for Moonraker's file manager to discover inside that directory.
+    lock = config.parent.with_name(config.parent.name + ".picoscreen-moonraker.lock")
     lock.mkdir(mode=0o700)
     staged = backup = None
     committed = False

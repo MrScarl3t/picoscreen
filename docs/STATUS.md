@@ -50,7 +50,8 @@ is_system_service: False
 Restart Moonraker to load the configuration, then verify the component in
 PicoScreen, Mainsail and Fluidd. Restart the display service manually after
 the ZIP update on BusyBox/init.d. See [INSTALL.md](INSTALL.md) for systemd
-and channel handling. Live verification on .145 and .141 is pending.
+and channel handling. Stable v0.0.22 registration was verified on .145 and .141.
+The live ZIP upgrade to v0.0.23 requires separate approval.
 
 ## Latest Verified Pass (2026-12-17)
 

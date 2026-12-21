@@ -43,6 +43,7 @@ void ps_ui_label_set_if_changed(lv_obj_t *label, const char *text);
 
 void ps_ui_transparent(lv_obj_t *obj);
 void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap);
+void ps_ui_pad_horizontal(lv_obj_t *obj, int32_t padding);
 
 /* Reserves the active vertical scrollbar's track before child geometry is measured. */
 void ps_ui_scrollbar_gutter(lv_obj_t *obj);

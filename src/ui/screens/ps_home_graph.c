@@ -143,6 +143,7 @@ static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
     lv_obj_set_flex_grow(box, 0);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(box, 0, 0, m3e_scale_px(3));
+    ps_ui_pad_horizontal(box, m3e_scale_px(3));
     dot = ps_ui_color_swatch(box, m3e_series_rgb(spec->id), m3e_scale_px(6));
     lv_obj_set_clickable(dot, false);
     lv_obj_set_event_bubble(dot, true);
@@ -186,7 +187,8 @@ static void push_history(graph_state *st) {
             if (!pill->series || !pill->spec->sample)
                 continue;
             float value = pill->spec->sample(&samples[i]);
-            if (value >= 0.0f && (!pill->have_value || (int32_t)value != (int32_t)pill->last_value))
+            if (value >= 0.0f && !(value == 0.0f && !pill->have_value) &&
+                (!pill->have_value || (int32_t)value != (int32_t)pill->last_value))
                 changed = true;
         }
     }
@@ -197,7 +199,7 @@ static void push_history(graph_state *st) {
                 if (!pill->series || !pill->spec->sample)
                     continue;
                 float value = pill->spec->sample(&samples[i]);
-                if (value < 0.0f)
+                if (value < 0.0f || (value == 0.0f && !pill->have_value))
                     continue; /* Sensor absent: skip rather than plotting -1. */
                 /* Hidden series keep accumulating so re-enabling shows continuity. */
                 m3e_graph_push_series(pill->series, (int32_t)value);
@@ -214,7 +216,6 @@ static void graph_tick(lv_timer_t *timer) {
     if (st)
         push_history(st);
 }
-
 void ps_home_graph_set_paused(bool paused) {
     s_paused = paused;
     if (!s_active)
@@ -227,7 +228,6 @@ void ps_home_graph_set_paused(bool paused) {
     else
         lv_timer_resume(s_active->timer);
 }
-
 void ps_home_graph_tick(void) {
     if (s_active && !s_active->paused)
         push_history(s_active);

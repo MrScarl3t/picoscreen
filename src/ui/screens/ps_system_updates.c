@@ -141,6 +141,8 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     available = ps_system_updates_count(model);
     build_toolbar(parent, model, updates, available);
     ps_card_parts card = ps_sys_card(parent);
+    if (model->update_restart_required)
+        ps_sys_note(card.body, "Restart required to finish update");
     heading(card.body, "Components");
     int managed = ps_system_updates_managed(updates);
     if (managed >= 0 && !ps_system_updates_stable_selected())

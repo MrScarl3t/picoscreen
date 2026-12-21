@@ -209,7 +209,8 @@ Related: module or catalog entry.
   `E-STOP` label; it is never reduced to an unlabeled round icon.
 - Snapshot or device evidence exists before visual acceptance.
 - Graph legends are individual toggles: each visible series label toggles only
-  its own line (`m3e_graph_set_series_visible()`); series colors come from
+  its own line (`m3e_graph_set_series_visible()`) and has horizontal padding
+  around the temperature label. Series colors come from
   `m3e_series_rgb()`, never hex literals in screens.
 - Temperature dials use `m3e_temp_dial_*` inside a dialog; the dial is the
   single source of truth and presets/steps mutate it, Apply submits the value.

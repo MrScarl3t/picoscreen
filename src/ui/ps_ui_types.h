@@ -206,6 +206,7 @@ typedef struct ps_ui_model {
     uint64_t generation;
     bool control_enabled;
     uint32_t update_pending;
+    bool update_restart_required;
     int32_t host_pressure;
 
 #if PS_TIER_ID >= 3

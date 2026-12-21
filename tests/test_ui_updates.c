@@ -22,21 +22,18 @@ static void seed_update_component(ps_update_component *component, const char *na
     component->state = state;
     component->commits_behind = state == PS_UPDATE_AVAILABLE ? 4u : 0u;
 }
-
 static bool update_cfg_get(const char *key, char *out, size_t cap, void *user) {
     if (strcmp(key, "updates.channel") != 0)
         return false;
     snprintf(out, cap, "%s", (const char *)user);
     return true;
 }
-
 static bool update_cfg_set(const char *key, const char *value, void *user) {
     if (strcmp(key, "updates.channel") != 0)
         return false;
     snprintf((char *)user, 16, "%s", value);
     return true;
 }
-
 static int check_update_button_labels(lv_obj_t *obj, const char *text) {
     int count = 0;
     if (!obj)
@@ -76,13 +73,11 @@ static int check_update_button_labels(lv_obj_t *obj, const char *text) {
         count += check_update_button_labels(lv_obj_get_child(obj, (int32_t)i), text);
     return count;
 }
-
 static void capture_check(ps_ui_action action, int32_t arg, void *user) {
     (void)arg;
     if (action == PS_UI_ACTION_UPDATE_CHECK)
         ++*(int *)user;
 }
-
 #if !PS_OEM_LOCK_DEV
 static void check_channel(lv_obj_t *content, const char *selected) {
     static const char *const labels[] = {"Stable", "Beta", "Nightly"};
@@ -98,7 +93,6 @@ static void check_channel(lv_obj_t *content, const char *selected) {
                  (active ? LV_OPA_COVER : LV_OPA_TRANSP));
     }
 }
-
 static void check_managed_channel_note(void) {
     lv_timer_handler();
     ps_system_section_set(PS_SYS_UPDATES);
@@ -110,7 +104,6 @@ static void check_managed_channel_note(void) {
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
     ps_ui_show_screen(PS_SCREEN_ID_dev);
 }
-
 static void check_dev_channel(char *channel) {
     ps_ui_show_screen(PS_SCREEN_ID_dev);
     lv_obj_t *content = ps_shell_content();
@@ -140,7 +133,6 @@ static void check_dev_channel(char *channel) {
     ps_policy_reset();
 }
 #endif
-
 static void check_network(int32_t w, int32_t h) {
     ps_system_network_reset();
     PS_CHECK(setenv("PS_NET_IFACE", "ps-test-missing", 1) == 0);
@@ -163,7 +155,6 @@ static void check_network(int32_t w, int32_t h) {
     test_ui_dump_ppm("system-network", w, h);
     PS_CHECK(unsetenv("PS_NET_IFACE") == 0);
 }
-
 void test_ui_render_system_pages(int32_t w, int32_t h) {
     check_network(w, h);
     ps_system_section_set(PS_SYS_PRINTERS);
@@ -180,7 +171,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     lv_obj_t *content;
     char channel[16] = "0";
     ps_ui_set_cfg_io(update_cfg_get, update_cfg_set, channel);
-
     test_ui_fill_live(&model, false, true);
     memset(&model.updates, 0, sizeof(model.updates));
     model.updates.enabled = true;
@@ -221,7 +211,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_refresh_screen();
     lv_obj_update_layout(ps_shell_content());
     content = ps_shell_content();
-
     PS_CHECK(test_ui_find_label_text(content, "Components", false) != NULL);
     PS_CHECK(!test_ui_find_label_text(content, "Channel", false));
     PS_CHECK(!test_ui_find_label_text(content, "Stable", false));
@@ -247,7 +236,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m21-updates", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
-
     PS_CHECK(check_update_button_labels(content, "Update") == 3);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
     PS_CHECK(!test_ui_find_label_text(content, "Check", false));
@@ -257,6 +245,15 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     test_ui_click_label_button(content, "Refresh");
     PS_CHECK(checks == 1 && ps_updates_take_refresh_request());
     ps_ui_set_action_observer(NULL, NULL);
+    static const char restart_note[] = "Restart required to finish update";
+    PS_CHECK(!test_ui_find_label_text(content, restart_note, false));
+    model.update_restart_required = true;
+    model.updates.available = false;
+    ps_ui_set_model(&model);
+    ps_ui_refresh_screen();
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), restart_note, false) != NULL);
+    model.updates.available = true;
+    model.update_restart_required = false;
 
     /* A stable managed component replaces the self-update offer and its count. */
     seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",

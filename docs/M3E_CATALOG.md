@@ -15,6 +15,9 @@ cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
 When embedded from the root build, `M3E_BUILD_GALLERY` and `M3E_BUILD_DUMPER`
 are forced OFF so the application never depends on SDL2.
 
+Transparent preview wrappers use the surface container high role for contrast
+against the surrounding card.
+
 ## Modules
 
 | Module | Scope | Public API surface |

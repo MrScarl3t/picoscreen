@@ -2,6 +2,16 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.23
+
+- Show a restart notice in Software Updates when the installed ZIP build
+  differs from the running PicoScreen build.
+- Move the registration lock outside Moonraker's watched config directory,
+  detect both GrumpyScreen init paths, and warn when the selected PicoScreen
+  channel differs from the Stable ZIP channel. Allow switching explicitly.
+- Give Home graph labels more room, suppress startup zero samples, improve
+  dark thumbnail contrast, and give Chamber its own enclosure icon.
+
 ## v0.0.22
 
 - Register PicoScreen's Stable ZIP updater in Moonraker configs that use

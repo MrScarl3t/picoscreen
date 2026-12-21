@@ -148,6 +148,21 @@ with tempfile.TemporaryDirectory() as work:
     assert install().returncode == 0
     assert config.read_bytes() == registered and backup.read_bytes() == initial
     assert installed_config.read_bytes() == b"local preferences\n"
+    nightly = b"[updates]\n  channel : 2 # Nightly\n[connection]\nport = 7125\n"
+    installed_config.write_bytes(nightly)
+    installed_config.chmod(0o640)
+    result = install()
+    assert result.returncode == 0 and "stable (channel = 0)" in result.stderr, result
+    assert installed_config.read_bytes() == nightly
+    result = install("--switch-moonraker-channel")
+    assert result.returncode == 0, result
+    assert installed_config.read_bytes() == nightly.replace(b": 2", b": 0")
+    assert stat.S_IMODE(installed_config.stat().st_mode) == 0o640
+    assert config.read_bytes() == registered
+    installed_config.write_bytes(nightly.replace(b": 2", b": +02"))
+    result = install("--switch-moonraker-channel")
+    assert result.returncode == 0, result
+    assert installed_config.read_bytes() == nightly.replace(b": 2", b": 0")
     result = install("--moonraker-channel", "beta", "--moonraker-restart", "systemd")
     assert result.returncode != 0 and "only the stable channel" in result.stderr, result
     assert config.read_bytes() == registered and backup.read_bytes() == initial

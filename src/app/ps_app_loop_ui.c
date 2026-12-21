@@ -10,8 +10,10 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "app/ps_app_self_update_manifest.h"
 #include "app/ps_app_sync.h"
 #include "core/ps_time.h"
+#include "ps_build_config.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_system_pages.h"
@@ -195,6 +197,15 @@ void ps_app_loop_sync_ui(ps_app *app) {
     }
 #endif
     if (now >= app->next_diag_ms) {
+#if PS_TIER_ID >= 3
+        bool restart_required =
+            ps_app_update_identity_restart_required(PS_BUILD_ISA, PS_BUILD_TIER);
+        if (restart_required != app->model.update_restart_required) {
+            app->model.update_restart_required = restart_required;
+            refresh_screen = true;
+            ui_changed = true;
+        }
+#endif
         const ps_ui_model *ui_model = ps_ui_model_get();
         bool visible = ui_model != NULL && !app->display_dark &&
                        ((ui_model->active_screen == PS_SCREEN_ID_system &&

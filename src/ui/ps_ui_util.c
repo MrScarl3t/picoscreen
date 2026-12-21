@@ -69,6 +69,13 @@ void ps_ui_pad(lv_obj_t *obj, int32_t all, int32_t row_gap, int32_t col_gap) {
     lv_obj_set_style_pad_column(obj, col_gap, 0);
 }
 
+void ps_ui_pad_horizontal(lv_obj_t *obj, int32_t padding) {
+    if (!obj)
+        return;
+    lv_obj_set_style_pad_left(obj, padding, 0);
+    lv_obj_set_style_pad_right(obj, padding, 0);
+}
+
 void ps_ui_scrollbar_gutter(lv_obj_t *obj) {
     int32_t gutter;
     if (!obj)

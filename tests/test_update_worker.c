@@ -160,9 +160,27 @@ static int test_worker_fixture(void) {
     REQUIRE(run_check(&release, 0, false) == PS_OK);
     REQUIRE(!strcmp(release.installed_version, PS_VERSION) && !release.installed_commit[0]);
     REQUIRE(unlink(info) == 0 && unlink(linked_info) == 0);
+    REQUIRE(!ps_app_update_identity_restart_required("armv7", "balanced"));
+    static const char identity_template[] =
+        "version=%s\nisa=armv7\ntier=balanced\ncommit=%s\n"
+        "binary_sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n";
+    if (strlen(PS_BUILD_COMMIT) == 40) {
+        file = fopen(info, "w");
+        REQUIRE(file && fprintf(file, identity_template, PS_VERSION, PS_BUILD_COMMIT) > 0 &&
+                fclose(file) == 0);
+        REQUIRE(!ps_app_update_identity_restart_required("armv7", "balanced"));
+        file = fopen(info, "w");
+        REQUIRE(file && fprintf(file, identity_template, "255.255.255", PS_BUILD_COMMIT) > 0 &&
+                fclose(file) == 0);
+        REQUIRE(ps_app_update_identity_restart_required("armv7", "balanced"));
+    }
+    file = fopen(info, "w");
+    REQUIRE(file && fputs(installed_info, file) >= 0 && fclose(file) == 0);
+    REQUIRE(ps_app_update_identity_restart_required("armv7", "balanced"));
     hash_mode = REAL_HASH;
     file = fopen(info, "w");
     REQUIRE(file && fputs("invalid metadata\n", file) >= 0 && fclose(file) == 0);
+    REQUIRE(!ps_app_update_identity_restart_required("armv7", "balanced"));
     REQUIRE(run_check(&release, 0, false) == PS_OK);
     REQUIRE(!strcmp(release.installed_version, PS_VERSION) && !release.installed_commit[0]);
 

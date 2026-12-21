@@ -98,6 +98,10 @@ static bool read_build_info(const char *isa, const char *build_tier, ps_app_upda
     return false;
 }
 
+static bool differs_from_running(const ps_app_update_identity *disk) {
+    return strcmp(disk->version, PS_VERSION) != 0 || strcmp(disk->commit, PS_BUILD_COMMIT) != 0;
+}
+
 bool ps_app_update_identity_read(const char *isa, const char *build_tier,
                                  ps_app_update_identity *out) {
     if (!out)
@@ -105,7 +109,7 @@ bool ps_app_update_identity_read(const char *isa, const char *build_tier,
     if (read_build_info(isa, build_tier, out)) {
         /* Verify any available digest, but expose a known identity only when
          * both metadata fields agree with the executable's compiled identity. */
-        if (strcmp(out->version, PS_VERSION) || strcmp(out->commit, PS_BUILD_COMMIT)) {
+        if (differs_from_running(out)) {
             memset(out->version, 0, sizeof(out->version));
             memcpy(out->version, PS_VERSION, sizeof(PS_VERSION));
             memset(out->commit, 0, sizeof(out->commit));
@@ -115,6 +119,11 @@ bool ps_app_update_identity_read(const char *isa, const char *build_tier,
     }
     *out = (ps_app_update_identity){.version = PS_VERSION, .isa = isa, .tier = build_tier};
     return false;
+}
+
+bool ps_app_update_identity_restart_required(const char *isa, const char *build_tier) {
+    ps_app_update_identity disk;
+    return read_build_info(isa, build_tier, &disk) && differs_from_running(&disk);
 }
 
 bool ps_app_update_identity_matches(const ps_app_update_identity *identity, const char *hash_output,
