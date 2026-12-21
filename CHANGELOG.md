@@ -2,6 +2,13 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.25
+
+- Add five languages for setup, navigation, display and safety settings, and
+  print controls, using translations compiled into the executable.
+- Show a 3DBenchy thumbnail in the native browser demo and add an inline
+  display with repeating simulated print progress.
+
 ## v0.0.24
 
 - Show layer progress and the finished part preview during printing. Full

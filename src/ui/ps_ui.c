@@ -158,7 +158,8 @@ void ps_ui_set_model(const ps_ui_model *model) {
     bool font_changed = model->font != s_model.font;
     bool effective_dev = ps_ui_effective_dev_mode(model->dev_mode);
     bool dev_changed = effective_dev != s_model.dev_mode || effective_dev != s_built_dev_mode;
-    bool shell_reflow = theme_changed || seed_changed || font_changed || dev_changed;
+    bool shell_reflow = theme_changed || seed_changed || font_changed || dev_changed ||
+                        model->language != s_model.language;
     bool page_reflow = ps_ui_history_take_reset_pending() ||
                        model->caps.flags != s_model.caps.flags ||
                        model->firmware != s_model.firmware ||

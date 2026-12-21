@@ -383,6 +383,9 @@ archives. Git checkout builds default to the current commit.
   auto-reconnect/retry, and maintenance hour counters. Export/import/reset use
   `.export`/`.pre-reset` sibling files with confirmations. Import allocates its
   bounded file buffer only for the read and parse.
+- UI language strings are generated from the five JSON catalogs at build time.
+  The selected language index resolves immutable strings without runtime JSON
+  parsing or translation heap allocations. See [I18N.md](I18N.md).
 - `printers.cfg`: versioned printer profile store beside `picoscreen.cfg`, max
   8 profiles seeded from `moonraker_url`, written atomically via temp + fsync +
   rename; switching profiles persists `moonraker_url`.

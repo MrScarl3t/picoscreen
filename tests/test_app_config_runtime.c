@@ -113,6 +113,35 @@ void test_profile_child_locks(void) {
     free(app);
 }
 
+void test_language_config(void) {
+    static const char *const legacy[] = {"en", "nl", "de", "fr", "es"};
+    static const char *const locales[] = {"en_us", "nl_nl", "de_de", "fr_fr", "es_es"};
+    ps_app *app = calloc(1, sizeof(*app));
+    char *config = malloc(PS_CFG_MAX_BYTES);
+    PS_CHECK(app != NULL && config != NULL);
+    if (app && config) {
+        ps_settings_defaults(&app->options.settings);
+        for (int32_t i = 0; i < 5; i++) {
+            PS_CHECK(ps_setting_set_string(&app->options.settings, PS_SET_LANGUAGE, legacy[i]) ==
+                     PS_OK);
+            ps_app_model_apply_settings(app);
+            PS_CHECK(app->model.language == i);
+            PS_CHECK(ps_app_settings_display(app, PS_UI_SETTING_LANGUAGE, i));
+            PS_CHECK(strcmp(ps_setting_get_string(&app->options.settings, PS_SET_LANGUAGE),
+                            locales[i]) == 0);
+            size_t length = 0;
+            PS_CHECK(ps_cfg_write(&app->options.settings, config, PS_CFG_MAX_BYTES, &length) ==
+                     PS_OK);
+            ps_settings_defaults(&app->options.settings);
+            PS_CHECK(ps_cfg_parse(config, length, &app->options.settings, NULL) == PS_OK);
+            ps_app_model_apply_settings(app);
+            PS_CHECK(app->model.language == i);
+        }
+    }
+    free(config);
+    free(app);
+}
+
 void test_config_backup(void) {
     char directory[] = "/tmp/ps-app-backup-XXXXXX";
     char backup[256], previous[256], reset[256], target[128];

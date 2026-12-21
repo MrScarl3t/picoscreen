@@ -68,12 +68,8 @@ static void scanner_dots(bool done) {
 static void scanner_update(void) {
     if (!s_scan_status || !s_scan_pct)
         return;
-    static const char *const fixed[] = {
-        "Scanning Moonraker API (127.0.0.1:7125)...",
-        NULL,
-        NULL,
-        "Checking Case Light PWM, Part/Aux Fans & Display Touch...",
-        "Auto-Scan Complete: All hardware & Moonraker services ready!",
+    const char *const fixed[] = {
+        PS_UI_TR(scan_api), NULL, NULL, PS_UI_TR(scan_hardware), PS_UI_TR(scan_done),
     };
     static const int32_t pcts[5] = {20, 45, 70, 90, 100};
     const ps_ui_model *m = ps_ui_model_get();
@@ -81,13 +77,13 @@ static void scanner_update(void) {
     char pct[8];
     if (s_stage == 1) {
         bool kalico = m && m->firmware == PS_FIRMWARE_KALICO;
-        const char *tool = (kalico || (m && (m->caps.flags & PS_CAP_MPC))) ? "MPC" : "PID";
+        const char *tool = (kalico || (m && (m->caps.flags & PS_CAP_MPC))) ? PS_UI_TR(mpc) : "PID";
         const char *bed = "PID";
-        snprintf(text, sizeof(text), "Detected %s (%s) + %s/%s heaters...",
+        snprintf(text, sizeof(text), PS_UI_TR(scan_heaters),
                  ps_firmware_name(m ? m->firmware : PS_FIRMWARE_UNKNOWN),
-                 (m && m->kinematics[0]) ? m->kinematics : "Unknown", tool, bed);
+                 (m && m->kinematics[0]) ? m->kinematics : PS_UI_TR(unknown), tool, bed);
     } else if (s_stage == 2)
-        snprintf(text, sizeof(text), "Probing %u toolhead(s), Spoolman & AFC/MMU bus...",
+        snprintf(text, sizeof(text), PS_UI_TR(scan_toolheads),
                  (unsigned)((m && m->toolheads) ? m->toolheads : 1));
     else
         snprintf(text, sizeof(text), "%s", fixed[s_stage > 4 ? 4 : s_stage]);
@@ -152,9 +148,10 @@ static void step_async(void *arg) {
         ps_ui_notify_setting(PS_UI_SETTING_FIRST_RUN_COMPLETE, 1);
         bool guide = ps_wizard_guide_enabled();
         ps_wizard_close();
+        ps_ui_rebuild();
         if (guide)
             ps_guide_tour_open(ps_ui_layer());
-        ps_ui_toast_show("PicoScreen Setup Complete!", 3000, false);
+        ps_ui_toast_show(PS_UI_TR(setup_complete), 3000, false);
         return;
     }
     int32_t next = s_step + (int32_t)delta;
@@ -201,7 +198,7 @@ static void build_children(void) {
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(nav, 0, 0, m3e_space(2));
 
-    lv_obj_t *prev = m3e_button_create(nav, "Back", M3E_BUTTON_OUTLINED);
+    lv_obj_t *prev = m3e_button_create(nav, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
     lv_obj_set_height(prev, 48);
     ps_ui_text_font(lv_obj_get_child(prev, 0), &lv_font_montserrat_12);
     if (s_step == 1)
@@ -215,7 +212,9 @@ static void build_children(void) {
             lv_obj_set_flex_grow(guide, 1);
     }
 
-    const char *next_text = s_step == 5 ? LV_SYMBOL_OK " Finish & Save" : "Next " LV_SYMBOL_RIGHT;
+    char next_text[80];
+    snprintf(next_text, sizeof(next_text), s_step == 5 ? LV_SYMBOL_OK " %s" : "%s " LV_SYMBOL_RIGHT,
+             s_step == 5 ? PS_UI_TR(wizard_finish) : PS_UI_TR(wizard_next));
     lv_obj_t *next = m3e_button_create(nav, next_text, M3E_BUTTON_FILLED);
     lv_obj_set_width(next, LV_SIZE_CONTENT);
     lv_obj_set_height(next, 48);

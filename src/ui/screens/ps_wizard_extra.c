@@ -9,6 +9,7 @@
 
 #include <stdio.h>
 
+#include "core/ps_i18n.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
 
@@ -17,50 +18,51 @@
 
 typedef struct wizard_cap {
     uint32_t flag;
-    const char *label;
+    ps_tr_key label;
 } wizard_cap;
 
 static const wizard_cap s_caps[] = {
-    {PS_CAP_EXTRUDER, "Extruder"},
-    {PS_CAP_HEATER_BED, "Bed Heater"},
-    {PS_CAP_CHAMBER, "Chamber"},
-    {PS_CAP_PROBE, "Probe"},
-    {PS_CAP_BED_MESH, "Bed Mesh"},
-    {PS_CAP_INPUT_SHAPER, "Input Shaper"},
-    {PS_CAP_MPC, "MPC"},
-    {PS_CAP_FILAMENT_SENSOR, "Filament Sensor"},
-    {PS_CAP_MMU, "MMU"},
-    {PS_CAP_AFC, "AFC"},
-    {PS_CAP_CAMERA, "Camera"},
-    {PS_CAP_SPOOLMAN, "Spoolman"},
-    {PS_CAP_TOOLHEAD, "Toolhead"},
-    {PS_CAP_GCODE_MOVE, "G-code Move"},
-    {PS_CAP_PRINT_STATS, "Print Stats"},
-    {PS_CAP_VIRTUAL_SDCARD, "Virtual SD"},
-    {PS_CAP_EXCLUDE_OBJECT, "Exclude Object"},
-    {PS_CAP_FAN, "Fans"},
-    {PS_CAP_LIGHT, "Light"},
-    {PS_CAP_JOB_QUEUE, "Job Queue"},
-    {PS_CAP_HISTORY, "History"},
-    {PS_CAP_POWER, "Power"},
-    {PS_CAP_UPDATE, "Update"},
-    {PS_CAP_TEMP_SENSOR, "Temp Sensors"},
-    {PS_CAP_PURGE_LINE, "Purge Line"},
-    {PS_CAP_FILAMENT_MACROS, "Filament Macros"},
-    {PS_CAP_DRYER, "Dryer"},
+    {PS_CAP_EXTRUDER, PS_TR_extruder},
+    {PS_CAP_HEATER_BED, PS_TR_bed_heater},
+    {PS_CAP_CHAMBER, PS_TR_chamber},
+    {PS_CAP_PROBE, PS_TR_probe},
+    {PS_CAP_BED_MESH, PS_TR_bed_mesh},
+    {PS_CAP_INPUT_SHAPER, PS_TR_input_shaper},
+    {PS_CAP_MPC, PS_TR_mpc},
+    {PS_CAP_FILAMENT_SENSOR, PS_TR_filament_sensor},
+    {PS_CAP_MMU, PS_TR_mmu},
+    {PS_CAP_AFC, PS_TR_afc},
+    {PS_CAP_CAMERA, PS_TR_camera},
+    {PS_CAP_SPOOLMAN, PS_TR_spoolman},
+    {PS_CAP_TOOLHEAD, PS_TR_toolhead},
+    {PS_CAP_GCODE_MOVE, PS_TR_gcode_move},
+    {PS_CAP_PRINT_STATS, PS_TR_print_stats},
+    {PS_CAP_VIRTUAL_SDCARD, PS_TR_virtual_sd},
+    {PS_CAP_EXCLUDE_OBJECT, PS_TR_exclude_object},
+    {PS_CAP_FAN, PS_TR_fans},
+    {PS_CAP_LIGHT, PS_TR_light},
+    {PS_CAP_JOB_QUEUE, PS_TR_job_queue},
+    {PS_CAP_HISTORY, PS_TR_history},
+    {PS_CAP_POWER, PS_TR_power},
+    {PS_CAP_UPDATE, PS_TR_update},
+    {PS_CAP_TEMP_SENSOR, PS_TR_temp_sensors},
+    {PS_CAP_PURGE_LINE, PS_TR_purge_line},
+    {PS_CAP_FILAMENT_MACROS, PS_TR_filament_macros},
+    {PS_CAP_DRYER, PS_TR_dryer},
 };
 
 static bool s_guide_enabled = true;
 
-static const char *guide_label(bool enabled) {
-    return enabled ? LV_SYMBOL_OK " Guide me with tips & tricks after setup"
-                   : "  Guide me with tips & tricks after setup";
+static void guide_label(bool enabled, char *text, size_t size) {
+    snprintf(text, size, "%s%s", enabled ? LV_SYMBOL_OK " " : "  ", PS_UI_TR(guide_tips));
 }
 
 static void guide_toggle_cb(lv_event_t *e) {
     lv_obj_t *btn = lv_event_get_target(e);
     s_guide_enabled = !s_guide_enabled;
-    m3e_button_set_label(btn, guide_label(s_guide_enabled));
+    char text[128];
+    guide_label(s_guide_enabled, text, sizeof(text));
+    m3e_button_set_label(btn, text);
     m3e_button_set_checked(btn, s_guide_enabled);
 }
 
@@ -73,7 +75,9 @@ void ps_wizard_guide_reset(void) {
 }
 
 lv_obj_t *ps_wizard_build_guide_toggle(lv_obj_t *parent) {
-    lv_obj_t *btn = m3e_button_create(parent, guide_label(s_guide_enabled), M3E_BUTTON_OUTLINED);
+    char text[128];
+    guide_label(s_guide_enabled, text, sizeof(text));
+    lv_obj_t *btn = m3e_button_create(parent, text, M3E_BUTTON_OUTLINED);
     if (!btn)
         return NULL;
     lv_obj_set_height(btn, 48);
@@ -101,7 +105,10 @@ void ps_wizard_build_header(lv_obj_t *parent, int32_t step) {
         }
     }
     char step_text[32];
-    snprintf(step_text, sizeof(step_text), "Step %d of 5", (int)step);
+    const ps_ui_model *model = ps_ui_model_get();
+    const int32_t language = model != NULL ? model->language : 0;
+    snprintf(step_text, sizeof(step_text), "%s %d %s 5", PS_TR(step, language), (int)step,
+             PS_TR(of, language));
     lv_obj_t *label = ps_ui_label(parent, step_text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(label, &lv_font_montserrat_12);
 }
@@ -116,13 +123,13 @@ static void build_caps_row(lv_obj_t *parent, uint32_t flags) {
     for (size_t i = 0; i < sizeof(s_caps) / sizeof(s_caps[0]); i++) {
         if ((flags & s_caps[i].flag) == 0u)
             continue;
-        lv_obj_t *chip = ps_ui_chip(row, s_caps[i].label, M3E_ROLE_SURFACE_CONTAINER_HIGH,
-                                    M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *chip = ps_ui_chip(row, ps_tr(s_caps[i].label, ps_ui_model_get()->language),
+                                    M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
         ps_ui_text_font(chip, &lv_font_montserrat_10);
         shown++;
     }
     if (shown == 0) {
-        lv_obj_t *chip = ps_ui_chip(row, "None reported", M3E_ROLE_SURFACE_CONTAINER_HIGH,
+        lv_obj_t *chip = ps_ui_chip(row, PS_UI_TR(none_reported), M3E_ROLE_SURFACE_CONTAINER_HIGH,
                                     M3E_ROLE_ON_SURFACE_VARIANT);
         ps_ui_text_font(chip, &lv_font_montserrat_10);
     }
@@ -141,11 +148,8 @@ static void build_job_queue_notice(lv_obj_t *parent) {
 
     lv_obj_t *icon = ps_ui_label(notice, LV_SYMBOL_WARNING, M3E_TEXT_CAPTION, M3E_ROLE_ON_WARNING);
     ps_ui_text_font(icon, &lv_font_montserrat_12);
-    lv_obj_t *msg = ps_ui_label(
-        notice,
-        "Job Queue disabled in moonraker.conf - add [job_queue] to enable print queueing, "
-        "otherwise History-only mode will be used",
-        M3E_TEXT_CAPTION, M3E_ROLE_ON_WARNING);
+    lv_obj_t *msg =
+        ps_ui_label(notice, PS_UI_TR(queue_disabled), M3E_TEXT_CAPTION, M3E_ROLE_ON_WARNING);
     lv_obj_set_flex_grow(msg, 1);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(msg, &lv_font_montserrat_10);
@@ -156,7 +160,7 @@ void ps_wizard_build_finish_details(lv_obj_t *parent) {
         return;
     const ps_ui_model *model = ps_ui_model_get();
     lv_obj_t *title =
-        ps_ui_label(parent, "Detected capabilities:", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+        ps_ui_label(parent, PS_UI_TR(detected_capabilities), M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_10);
     build_caps_row(parent, model ? model->caps.flags : 0u);
     if (!ps_ui_queue_available(model))

@@ -9,6 +9,11 @@
 #include "lvgl.h"
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_util.h"
+
+static const uint8_t s_benchy_png[] = {
+#include "ps_web_benchy.inc"
+};
 
 enum { WEB_WIDTH = 800, WEB_HEIGHT = 480 };
 
@@ -22,11 +27,17 @@ static void fill_mock(bool printing) {
     ps_mock_fill(&s_model, printing, true);
     s_model.link_state = PS_LINK_LIVE;
     s_model.link_stale = false;
+    s_model.motion_level = 2;
+    s_model.first_run_complete = true;
     s_model.snap.printer.host[0] = '\0';
     s_model.snap.printer.port = 0;
     memcpy(s_model.snap.printer.name, "PicoScreen Demo", sizeof("PicoScreen Demo"));
+    memcpy(s_model.snap.filename, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
+    memcpy(s_model.current_thumbnail, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
+    memcpy(s_model.files[1].name, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
+    memcpy(s_model.files[1].path, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
+    memcpy(s_model.files[1].thumbnail, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
     if (printing) {
-        memcpy(s_model.snap.filename, "3DBenchy.gcode", sizeof("3DBenchy.gcode"));
         s_model.snap.progress = 0;
         s_model.snap.print_duration_s = 0;
         s_model.snap.estimated_total_s = 0;
@@ -72,9 +83,11 @@ EMSCRIPTEN_KEEPALIVE void ps_web_set_printing(int printing) {
     const ps_ui_model *current = ps_ui_ctx_get()->model;
     m3e_mode_t theme = current->theme;
     uint32_t seed = current->seed;
+    int32_t language = current->language;
     fill_mock(printing != 0);
     s_model.theme = theme;
     s_model.seed = seed;
+    s_model.language = language;
     ps_ui_set_model(&s_model);
     ps_ui_show_screen(printing ? PS_SCREEN_ID_print : PS_SCREEN_ID_home);
 }
@@ -88,6 +101,9 @@ EMSCRIPTEN_KEEPALIVE void ps_web_print_progress(int layer, int layers) {
     s_model.layer = layer;
     s_model.layers = layers;
     s_model.snap.progress = (float)layer / (float)layers;
+    s_model.snap.estimated_total_s = 3600;
+    s_model.snap.print_duration_s = (uint32_t)(3600u * (uint32_t)layer / (uint32_t)layers);
+    s_model.eta_s = 3600u - s_model.snap.print_duration_s;
     if (layer == layers)
         s_model.snap.state = PS_PRINT_COMPLETE;
     ps_ui_set_model(&s_model);
@@ -131,6 +147,9 @@ int main(void) {
 
     fill_mock(false);
     ps_ui_init();
+    if (ps_thumb_cache_put_png(ps_ui_thumb_cache(), "3DBenchy.gcode", s_benchy_png,
+                               sizeof(s_benchy_png)) != PS_OK)
+        return 1;
     ps_ui_build(lv_screen_active(), &s_model);
     lv_refr_now(display);
     emscripten_set_main_loop(frame, 0, false);

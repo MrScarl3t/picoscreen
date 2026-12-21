@@ -112,7 +112,7 @@ static void search_pressed(lv_event_t *e) {
     (void)e;
     if (s_search_modal != NULL)
         return;
-    s_search_modal = m3e_modal_create(ps_ui_layer(), "Search files");
+    s_search_modal = m3e_modal_create(ps_ui_layer(), PS_UI_TR(search_files));
     if (!s_search_modal)
         return;
     lv_obj_add_event_cb(s_search_modal, search_deleted, LV_EVENT_DELETE, NULL);
@@ -121,16 +121,16 @@ static void search_pressed(lv_event_t *e) {
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_t *textarea = lv_textarea_create(body);
     lv_textarea_set_one_line(textarea, true);
-    lv_textarea_set_placeholder_text(textarea, "Name or folder");
+    lv_textarea_set_placeholder_text(textarea, PS_UI_TR(name_or_folder));
     lv_textarea_set_text(textarea, s_query);
     lv_obj_set_width(textarea, LV_PCT(100));
     ps_ui_input_style(textarea);
     lv_obj_t *kb = m3e_keyboard_create(body, textarea);
     lv_obj_set_width(kb, LV_PCT(100));
     lv_obj_t *footer = m3e_modal_footer(s_search_modal);
-    lv_obj_t *clear = m3e_button_create(footer, "Clear", M3E_BUTTON_TEXT);
-    lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *apply = m3e_button_create(footer, "Apply", M3E_BUTTON_FILLED);
+    lv_obj_t *clear = m3e_button_create(footer, PS_UI_TR(clear), M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = m3e_button_create(footer, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
+    lv_obj_t *apply = m3e_button_create(footer, PS_UI_TR(apply), M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(clear, search_clear, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(cancel, close_search, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(apply, search_apply, LV_EVENT_CLICKED, textarea);
@@ -158,7 +158,8 @@ static lv_obj_t *pill_bar(lv_obj_t *parent, const char *const *labels, uint32_t 
 }
 
 static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
-    const char *labels[] = {"Files", ps_ui_queue_available(m) ? "Queue & History" : "History",
+    const char *labels[] = {PS_UI_TR(files),
+                            ps_ui_queue_available(m) ? PS_UI_TR(queue_history) : PS_UI_TR(history),
                             "USB"};
     uint32_t count = (m && m->usb_present) ? 3u : 2u;
     uint32_t active = (uint32_t)ps_print_tab();
@@ -191,7 +192,8 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
         lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);
     lv_obj_add_event_cb(sort, sort_pressed, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *search = m3e_button_create(row, s_query[0] ? s_query : "Search", M3E_BUTTON_STANDARD);
+    lv_obj_t *search =
+        m3e_button_create(row, s_query[0] ? s_query : PS_UI_TR(search), M3E_BUTTON_STANDARD);
     lv_obj_set_flex_grow(search, 1);
     lv_obj_set_width(search, 0);
     lv_obj_set_height(search, compact ? 30 : m3e_space(9));
@@ -225,13 +227,14 @@ static void stats_pressed(lv_event_t *e) {
 static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     const ps_ui_model *m = ctx->model;
     if (ps_ui_queue_available(m)) {
-        lv_obj_t *start = m3e_button_create(row, "Start Next", M3E_BUTTON_TONAL);
+        lv_obj_t *start = m3e_button_create(row, PS_UI_TR(start_next), M3E_BUTTON_TONAL);
         tune_button(start, compact ? 88 : 140, compact);
         lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
         if (m->queue_count == 0)
             lv_obj_add_state(start, LV_STATE_DISABLED);
     }
-    lv_obj_t *stats = m3e_button_create(row, compact ? "Stats" : "Statistics", M3E_BUTTON_OUTLINED);
+    lv_obj_t *stats = m3e_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),
+                                        M3E_BUTTON_OUTLINED);
     tune_button(stats, compact ? 56 : 104, compact);
     lv_obj_add_event_cb(stats, stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }

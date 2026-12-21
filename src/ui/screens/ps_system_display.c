@@ -82,7 +82,7 @@ static void backlight_changed(lv_event_t *e) {
     lv_obj_t *label = lv_event_get_user_data(e);
     char text[32];
     int32_t value = m3e_slider_get_value(lv_event_get_target(e));
-    snprintf(text, sizeof(text), "Backlight (%d%%)", (int)value);
+    snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)value);
     if (label)
         lv_label_set_text(label, text);
     if (!lv_slider_is_dragged(lv_event_get_target(e)) && value != ps_ui_model_get()->backlight)
@@ -128,12 +128,12 @@ static bool s_policy_locked;
 static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     bool dark = m->theme == M3E_MODE_DARK;
-    static const char *const modes[] = {"Dark", "Light"};
-    lv_obj_t *appearance =
-        ps_sys_segment_row(card.body, "Appearance", modes, 2, dark ? 0u : 1u, theme_selected);
-    ps_sys_policy_segment(appearance, "Appearance", "theme.theme_mode", &s_policy_locked);
+    const char *const modes[] = {PS_UI_TR(dark), PS_UI_TR(light)};
+    lv_obj_t *appearance = ps_sys_segment_row(card.body, PS_UI_TR(appearance), modes, 2,
+                                              dark ? 0u : 1u, theme_selected);
+    ps_sys_policy_segment(appearance, PS_UI_TR(appearance), "theme.theme_mode", &s_policy_locked);
 
-    (void)ps_sys_heading(card.body, "M3 seed color");
+    (void)ps_sys_heading(card.body, PS_UI_TR(m3_seed));
     lv_obj_t *seeds = ps_ui_row(card.body);
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
@@ -147,25 +147,26 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     static const char *const angles[] = {"0°", "90°", "180°", "270°"};
     lv_obj_t *rotation_seg =
-        ps_sys_segment_row(card.body, "Rotation", angles, 4,
+        ps_sys_segment_row(card.body, PS_UI_TR(rotation), angles, 4,
                            (uint32_t)(ps_system_display_rotation(m) / 90), rotation_selected);
-    ps_sys_policy_segment(rotation_seg, "Rotation", "ui.display_rotate", &s_policy_locked);
+    ps_sys_policy_segment(rotation_seg, PS_UI_TR(rotation), "ui.display_rotate", &s_policy_locked);
 
-    static const char *const diagonals[] = {"Auto", "3.5\"", "4.3\"", "5.0\"", "7.0\""};
+    const char *const diagonals[] = {PS_UI_TR(auto), "3.5\"", "4.3\"", "5.0\"", "7.0\""};
     lv_obj_t *size_seg =
-        ps_sys_segment_row(card.body, "Screen Size", diagonals, 5,
+        ps_sys_segment_row(card.body, PS_UI_TR(screen_size), diagonals, 5,
                            (uint32_t)diag_index(m->screen_diagonal_tenths), screen_size_selected);
-    ps_sys_policy_segment(size_seg, "Screen Size", "display.screen_diagonal_in", &s_policy_locked);
+    ps_sys_policy_segment(size_seg, PS_UI_TR(screen_size), "display.screen_diagonal_in",
+                          &s_policy_locked);
 
     uint32_t layout = (m->file_layout <= 3u) ? (uint32_t)m->file_layout : 0u;
-    static const char *const layout_modes[] = {"Auto", "List", "2x2", "4x2"};
-    lv_obj_t *layout_seg = ps_sys_segment_row(card.body, "File Browser Layout", layout_modes, 4,
+    const char *const layout_modes[] = {PS_UI_TR(auto), PS_UI_TR(list), "2x2", "4x2"};
+    lv_obj_t *layout_seg = ps_sys_segment_row(card.body, PS_UI_TR(file_layout), layout_modes, 4,
                                               layout, file_layout_selected);
-    ps_sys_policy_segment(layout_seg, "File Browser Layout", "ui.file_layout", &s_policy_locked);
+    ps_sys_policy_segment(layout_seg, PS_UI_TR(file_layout), "ui.file_layout", &s_policy_locked);
 
     int32_t backlight = ps_sys_clamp_range(m->backlight, 10, 100);
     char text[32];
-    snprintf(text, sizeof(text), "Backlight (%d%%)", (int)backlight);
+    snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)backlight);
     lv_obj_t *backlight_label = ps_sys_heading(card.body, text);
     lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
@@ -174,31 +175,32 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.backlight"),
                              &s_policy_locked);
 
-    (void)ps_sys_heading(card.body, "Touch");
-    lv_obj_t *cal =
-        ps_sys_action(card.body, "Calibrate touch", calibrate_pressed, NULL, M3E_BUTTON_TONAL);
+    (void)ps_sys_heading(card.body, PS_UI_TR(touch));
+    lv_obj_t *cal = ps_sys_action(card.body, PS_UI_TR(calibrate_touch), calibrate_pressed, NULL,
+                                  M3E_BUTTON_TONAL);
     (void)ps_sys_policy_gate(cal, ps_policy_allow_calibration(), &s_policy_locked);
 
     int32_t motion = ps_sys_clamp_index(m->motion_level, 0, 2, 2);
-    static const char *const motion_modes[] = {"Full", "Essential", "Off"};
-    lv_obj_t *motion_seg = ps_sys_segment_row(card.body, "Motion", motion_modes, 3,
+    const char *const motion_modes[] = {PS_UI_TR(full), PS_UI_TR(essential), PS_UI_TR(off)};
+    lv_obj_t *motion_seg = ps_sys_segment_row(card.body, PS_UI_TR(motion), motion_modes, 3,
                                               (uint32_t)(2 - motion), motion_selected);
-    ps_sys_policy_segment(motion_seg, "Motion", "theme.motion_level", &s_policy_locked);
+    ps_sys_policy_segment(motion_seg, PS_UI_TR(motion), "theme.motion_level", &s_policy_locked);
 
     int32_t speed = m->motion_speed;
     uint32_t speed_active = speed == 150 ? 0u : speed == 70 ? 2u : 1u;
-    static const char *const speed_modes[] = {"Fast", "Normal", "Relaxed"};
-    lv_obj_t *speed_seg =
-        ps_sys_segment_row(card.body, "Motion speed", speed_modes, 3, speed_active, speed_selected);
-    ps_sys_policy_segment(speed_seg, "Motion speed", "theme.motion_speed", &s_policy_locked);
+    const char *const speed_modes[] = {PS_UI_TR(fast), PS_UI_TR(normal), PS_UI_TR(relaxed)};
+    lv_obj_t *speed_seg = ps_sys_segment_row(card.body, PS_UI_TR(motion_speed), speed_modes, 3,
+                                             speed_active, speed_selected);
+    ps_sys_policy_segment(speed_seg, PS_UI_TR(motion_speed), "theme.motion_speed",
+                          &s_policy_locked);
 
     int32_t font = ps_sys_clamp_index(m->font, 0, 4, 0);
-    static const char *const fonts[] = {"Geometric", "Sans", "Mono", "Material", "Condensed"};
+    const char *const fonts[] = {PS_UI_TR(geometric), "Sans", "Mono", PS_UI_TR(material),
+                                 PS_UI_TR(condensed)};
     lv_obj_t *font_seg =
-        ps_sys_segment_row(card.body, "Font", fonts, 5, (uint32_t)font, font_selected);
-    ps_sys_policy_segment(font_seg, "Font", "theme.font", &s_policy_locked);
-    ps_sys_note(card.body, "Rotation, screen size, backlight, motion, file layout and font apply "
-                           "immediately and save to picoscreen.cfg.");
+        ps_sys_segment_row(card.body, PS_UI_TR(font), fonts, 5, (uint32_t)font, font_selected);
+    ps_sys_policy_segment(font_seg, PS_UI_TR(font), "theme.font", &s_policy_locked);
+    ps_sys_note(card.body, PS_UI_TR(display_apply));
 }
 
 void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -208,5 +210,5 @@ void ps_system_build_display_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     build_screen(parent, m);
     ps_system_build_display_ambient_page(parent, ctx);
     if (s_policy_locked)
-        ps_sys_note(parent, "Locked controls are managed by OEM policy.");
+        ps_sys_note(parent, PS_UI_TR(locked_controls));
 }

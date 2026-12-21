@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(picoscreen VERSION 0.0.24 LANGUAGES C CXX ASM)
+project(picoscreen VERSION 0.0.25 LANGUAGES C CXX ASM)
 
 set(PS_RELEASE_VERSION "" CACHE STRING "Packaged release version (defaults to the project version)")
 set(PS_BUILD_VERSION "${PROJECT_VERSION}")
@@ -174,7 +174,19 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_APP_SOURCES src/app/ps_app_self_update_flow.c)
 endif()
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(GLOB PS_I18N_JSON CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/i18n/*.json")
+add_custom_command(
+  OUTPUT "${CMAKE_BINARY_DIR}/generated/ps_i18n_generated.h"
+         "${CMAKE_BINARY_DIR}/generated/ps_i18n_generated.c"
+  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen-i18n.py"
+          --output-dir "${CMAKE_BINARY_DIR}/generated"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/scripts/gen-i18n.py" ${PS_I18N_JSON}
+  VERBATIM)
 add_library(ps_core STATIC
+  "${CMAKE_BINARY_DIR}/generated/ps_i18n_generated.h"
+  "${CMAKE_BINARY_DIR}/generated/ps_i18n_generated.c"
+  src/core/ps_i18n.c
   src/core/ps_err.c
   src/core/ps_str.c
   src/core/ps_file_atomic.c
@@ -429,7 +441,15 @@ target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
 
 if(EMSCRIPTEN)
-  add_executable(picoscreen-web sim/ps_web.c sim/ps_mock.c)
+  add_custom_command(
+    OUTPUT "${CMAKE_BINARY_DIR}/generated/ps_web_benchy.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/site/render-benchy-thumb.py"
+            "${CMAKE_CURRENT_SOURCE_DIR}/site/benchy.json"
+            "${CMAKE_BINARY_DIR}/generated/ps_web_benchy.inc"
+    DEPENDS site/render-benchy-thumb.py site/benchy.json
+    VERBATIM)
+  add_executable(picoscreen-web sim/ps_web.c sim/ps_mock.c
+    "${CMAKE_BINARY_DIR}/generated/ps_web_benchy.inc")
   set_target_properties(picoscreen-web PROPERTIES SUFFIX ".js")
   target_link_libraries(picoscreen-web PRIVATE ps_ui m)
   target_link_options(picoscreen-web PRIVATE -sMODULARIZE=1 -sEXPORT_ES6=1

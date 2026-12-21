@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <time.h>
 
+#include "core/ps_i18n.h"
 #include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
 
@@ -94,9 +95,9 @@ static void update_content(const ps_ui_model *m) {
     if (offline)
         status = "Offline";
     else if (m->snap.state == PS_PRINT_PRINTING)
-        status = "Printing";
+        status = PS_TR(printing, m->language);
     else if (m->snap.state == PS_PRINT_PAUSED)
-        status = "Paused";
+        status = PS_TR(paused, m->language);
     else if (m->snap.state == PS_PRINT_ERROR)
         status = "Error";
     ps_ui_label_set_if_changed(s_status, status);

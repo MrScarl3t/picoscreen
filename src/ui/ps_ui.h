@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "core/ps_i18n.h"
 #include "layout/ps_breakpoint.h"
 #include "layout/ps_hw_guard.h"
 #include "layout/ps_layout.h"
@@ -168,6 +169,7 @@ bool ps_ui_request_action(ps_ui_action action, int32_t arg);
 int32_t ps_ui_screen_count(void);
 bool ps_ui_screen_eligible(int32_t index);
 const ps_ui_model *ps_ui_model_get(void);
+#define PS_UI_TR(key) PS_TR(key, ps_ui_model_get()->language)
 lv_obj_t *ps_ui_layer(void);
 const ps_ui_ctx *ps_ui_ctx_get(void);
 

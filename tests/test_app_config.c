@@ -252,6 +252,7 @@ int main(void) {
     test_config_read();
     test_update_channel_policy();
     test_profile_child_locks();
+    test_language_config();
     test_display_ready_full_refresh();
     test_config_backup();
 #if PS_TIER_ID >= 3

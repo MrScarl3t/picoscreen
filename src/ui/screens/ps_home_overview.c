@@ -6,6 +6,7 @@
  * Related: ui/screens/ps_home.c, ui/ps_subjects.h, ui/screens/ps_system_pages.h
  */
 #include "ui/screens/ps_home_overview.h"
+#include "core/ps_i18n.h"
 
 #include <stdio.h>
 
@@ -25,18 +26,18 @@ static const char *state_text(ps_print_state state) {
     case PS_PRINT_STANDBY:
         return "Ready";
     case PS_PRINT_PRINTING:
-        return "Printing";
+        return PS_TR(printing, ps_ui_model_get()->language);
     case PS_PRINT_PAUSED:
-        return "Paused";
+        return PS_TR(paused, ps_ui_model_get()->language);
     case PS_PRINT_COMPLETE:
-        return "Complete";
+        return PS_TR(complete, ps_ui_model_get()->language);
     case PS_PRINT_ERROR:
-        return "Error";
+        return PS_UI_TR(error);
     case PS_PRINT_CANCELLED:
         return "Cancelled";
     case PS_PRINT_UNKNOWN:
     default:
-        return "Unknown";
+        return PS_UI_TR(unknown);
     }
 }
 
@@ -156,7 +157,7 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     if (m->snap.filename[0] != '\0') {
         snprintf(text, sizeof(text), "%s", m->snap.filename);
     } else {
-        const char *kin = m->kinematics[0] ? m->kinematics : "Printer";
+        const char *kin = m->kinematics[0] ? m->kinematics : PS_UI_TR(printer);
         unsigned tools = m->toolheads ? m->toolheads : 1u;
         snprintf(text, sizeof(text), "%s%s%u toolhead%s", kin, OVERVIEW_DOT, tools,
                  tools == 1u ? "" : "s");
@@ -171,9 +172,9 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_set_flex_grow(metrics, 1);
     ps_ui_pad(metrics, 0, 0, m3e_space(1));
     metric_add(metrics, "Progress", ps_subj_progress, "%d%%", compact);
-    metric_add(metrics, "Toolhead", ps_subj_hotend, "%d°", compact);
+    metric_add(metrics, PS_UI_TR(toolhead), ps_subj_hotend, "%d°", compact);
     metric_add(metrics, "ETA", ps_subj_eta_min, "%dm", compact);
-    metric_add(metrics, "Host", ps_subj_host_temp, "%d°", compact);
+    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact);
     metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
 }
 
@@ -197,7 +198,7 @@ static void actions_card(lv_obj_t *body, bool compact) {
     ps_ui_pad(row1, 0, 0, m3e_space(1));
     ps_ui_pad(row2, 0, 0, m3e_space(1));
     (void)action_button(row1, "Print files", open_print, NULL, compact);
-    (void)action_button(row1, "Console", open_console, NULL, compact);
+    (void)action_button(row1, PS_UI_TR(nav_console), open_console, NULL, compact);
     (void)action_button(row2, "Motors off", motors_off, NULL, compact);
     (void)action_button(row2, "Lock screen", lock_screen, NULL, compact);
 }
@@ -222,7 +223,7 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_set_width(metrics, LV_PCT(100));
     lv_obj_set_flex_grow(metrics, 1);
     ps_ui_pad(metrics, 0, 0, m3e_space(1));
-    metric_add(metrics, "Host", ps_subj_host_temp, "%d°", compact);
+    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact);
     metric_add(metrics, "MCU", ps_subj_mcu_temp, "%d°", compact);
     metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
 

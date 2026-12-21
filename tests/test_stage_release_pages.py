@@ -7,7 +7,7 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/stage-release-pages.py"
 
 
-def stage(root, channel, previous=None, version="0.0.9", release_notes_url=None):
+def stage(root, channel, previous=None, version="0.0.9", release_notes_url=None, web_demo=None):
     root.mkdir(exist_ok=True)
     manifest = root / f"{channel}.json"
     manifest.write_text(json.dumps({
@@ -23,6 +23,8 @@ def stage(root, channel, previous=None, version="0.0.9", release_notes_url=None)
            "--manifest", str(manifest), "--sha256sums", str(sums)]
     if previous:
         cmd += ["--previous", str(previous)]
+    if web_demo:
+        cmd += ["--web-demo", str(web_demo)]
     subprocess.run(cmd, check=True)
     return output
 
@@ -71,7 +73,26 @@ def test_legacy_nightly_release():
         assert "v0.0.1 · Nightly" in index and url in index
 
 
+def test_web_embed():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        build = root / "web"
+        build.mkdir()
+        for filename in ("picoscreen-web.js", "picoscreen-web.wasm"):
+            (build / filename).write_bytes(b"demo")
+        stable = stage(root, "stable", web_demo=build)
+        embed = stable / "embed.html"
+        assert embed.read_bytes() == (SCRIPT.parents[1] / "site/embed.html").read_bytes()
+        nightly = stage(root, "nightly", stable)
+        assert (nightly / "embed.html").read_bytes() == embed.read_bytes()
+        embed.unlink()
+        beta = stage(root, "beta", stable)
+        assert (beta / "native.html").exists()
+        assert not (beta / "embed.html").exists()
+
+
 if __name__ == "__main__":
     test_staging()
     test_legacy_nightly_release()
+    test_web_embed()
     print("ok - initial and sequential Pages staging")

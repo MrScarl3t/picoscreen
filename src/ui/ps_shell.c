@@ -35,19 +35,12 @@ static bool s_labels;
 static bool s_badge;
 static bool s_tiny;
 
-static const m3e_nav_item_t k_items[] = {
-#define X(id, icon, title, symbol, guard, tier) {symbol, title, icon},
-#include "ui/screens.def"
-#undef X
-};
-
-#define PS_SCREEN_COUNT ((int32_t)(sizeof(k_items) / sizeof(k_items[0])))
 static void apply_policy_visibility(lv_obj_t *nav) {
     if (!nav)
         return;
     uint32_t count = lv_obj_get_child_count(nav);
-    if (count > PS_SCREEN_COUNT)
-        count = PS_SCREEN_COUNT;
+    if (count > PS_SCREEN_ID_COUNT)
+        count = PS_SCREEN_ID_COUNT;
     for (uint32_t i = 0; i < count; i++) {
         lv_obj_set_hidden(lv_obj_get_child(nav, (int32_t)i), !ps_ui_screen_eligible((int32_t)i));
     }
@@ -132,6 +125,12 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     s_labels = !narrow;
     s_tiny = narrow;
     s_badge = model && model->alert_count > 0;
+    const m3e_nav_item_t items[] = {
+#define X(id, icon, title, symbol, guard, tier) \
+    {symbol, PS_TR(nav_##id, model ? model->language : 0), icon},
+#include "ui/screens.def"
+#undef X
+    };
 
     lv_obj_t *root = lv_obj_create(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
@@ -162,7 +161,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_style_radius(side, 0, 0);
         ps_ui_pad(side, m3e_scale_px(3), m3e_scale_px(2), 0);
 
-        s_nav = m3e_nav_create(side, k_items, PS_SCREEN_COUNT);
+        s_nav = m3e_nav_create(side, items, PS_SCREEN_ID_COUNT);
         if (s_nav) {
             m3e_nav_set_adaptive(s_nav, false);
             m3e_nav_set_layout(s_nav, M3E_NAV_RAIL);
@@ -200,7 +199,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_set_height(bottom_row, m3e_scale_px(60));
         lv_obj_set_flex_align(bottom_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        s_nav = m3e_nav_create(bottom_row, k_items, PS_SCREEN_COUNT);
+        s_nav = m3e_nav_create(bottom_row, items, PS_SCREEN_ID_COUNT);
         if (s_nav) {
             m3e_nav_set_adaptive(s_nav, false);
             m3e_nav_set_layout(s_nav, M3E_NAV_BAR);

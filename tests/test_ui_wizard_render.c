@@ -38,4 +38,22 @@ void check_wizard_render(int32_t w, int32_t h) {
     ps_wizard_close();
     PS_CHECK(!ps_wizard_active());
     PS_CHECK(lv_obj_get_child_count(lv_layer_top()) == 0);
+
+    PS_CHECK(ps_wizard_open());
+    PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Welcome", false) != NULL);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("wizard-en-us", w, h);
+    test_ui_click_label_button(ps_ui_layer(), "NL");
+    test_ui_advance_ms(10);
+    PS_CHECK(ps_ui_model_get()->language == 1);
+    PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Welkom", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Volgende", true) != NULL);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("wizard-nl-nl", w, h);
+    PS_CHECK(strcmp(PS_TR(nav_home, 99), "Home") == 0);
+    test_ui_click_label_button(ps_ui_layer(), "EN");
+    test_ui_advance_ms(10);
+    PS_CHECK(ps_ui_model_get()->language == 0);
+    PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Welcome", false) != NULL);
+    ps_wizard_close();
 }

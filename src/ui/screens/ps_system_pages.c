@@ -31,13 +31,13 @@ static void section_pressed(lv_event_t *e) {
 static const char *link_name(const ps_ui_model *m) {
     switch (m->link_state) {
     case PS_LINK_LIVE:
-        return "Connected";
+        return PS_UI_TR(connected);
     case PS_LINK_CONNECTING:
-        return "Connecting";
+        return PS_UI_TR(connecting);
     case PS_LINK_STALE:
-        return "Stale";
+        return PS_UI_TR(stale);
     default:
-        return "Offline";
+        return PS_UI_TR(offline);
     }
 }
 static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -75,52 +75,52 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     char text[32];
     bool good = m->link_state == PS_LINK_LIVE && (m->mcu_temp_valid || m->host_temp_valid);
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Status", good ? "Good" : "No data");
-    ps_sys_info(card.body, "Link", link_name(m));
+    ps_sys_info(card.body, "Status", good ? PS_UI_TR(good) : PS_UI_TR(no_data));
+    ps_sys_info(card.body, PS_UI_TR(link), link_name(m));
     if (m->mcu_temp_valid)
         snprintf(text, sizeof(text), "%.0f°C", (double)m->mcu_temp_c);
     else
-        snprintf(text, sizeof(text), "No data");
+        snprintf(text, sizeof(text), "%s", PS_UI_TR(no_data));
     ps_sys_info(card.body, "MCU temp", text);
     if (m->host_temp_valid)
         snprintf(text, sizeof(text), "%.0f°C", (double)m->host_temp_c);
     else
-        snprintf(text, sizeof(text), "No data");
+        snprintf(text, sizeof(text), "%s", PS_UI_TR(no_data));
     ps_sys_info(card.body, "Host temp", text);
     snprintf(text, sizeof(text), "%u", (unsigned)m->caps.object_count);
     ps_sys_info(card.body, "Objects", text);
-    ps_sys_action(card.body, "Maintenance", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
-                  M3E_BUTTON_OUTLINED);
+    ps_sys_action(card.body, PS_UI_TR(maintenance), section_pressed,
+                  (void *)(intptr_t)PS_SYS_MAINTENANCE, M3E_BUTTON_OUTLINED);
 }
 
 const char *ps_system_section_title(ps_system_section section) {
     switch (section) {
     case PS_SYS_PRINTERS:
-        return "Printers";
+        return PS_UI_TR(printers);
     case PS_SYS_NETWORK:
-        return "Network";
+        return PS_UI_TR(network);
     case PS_SYS_DISPLAY:
-        return "Display & Theme";
+        return PS_UI_TR(display_theme);
     case PS_SYS_SAFETY:
-        return "Safety & UI Behavior";
+        return PS_UI_TR(safety_behavior);
     case PS_SYS_MMU:
-        return "AFC / MMU Settings";
+        return PS_UI_TR(mmu_settings);
     case PS_SYS_HEALTH:
-        return "Host SBC Health";
+        return PS_UI_TR(host_sbc_health);
     case PS_SYS_RELIABILITY:
-        return "Reliability & recovery";
+        return PS_UI_TR(recovery_lower);
     case PS_SYS_MAINTENANCE:
-        return "Maintenance";
+        return PS_UI_TR(maintenance);
     case PS_SYS_BACKUP:
-        return "Backup & restore";
+        return PS_UI_TR(backup_restore);
     case PS_SYS_GUIDE:
-        return "Help & setup guide";
+        return PS_UI_TR(help_setup);
     case PS_SYS_UPDATES:
-        return "Software Updates";
+        return PS_UI_TR(software_updates);
     case PS_SYS_ABOUT:
-        return "About PicoScreen";
+        return PS_UI_TR(about_picoscreen);
     default:
-        return "System Settings";
+        return PS_UI_TR(system_settings);
     }
 }
 

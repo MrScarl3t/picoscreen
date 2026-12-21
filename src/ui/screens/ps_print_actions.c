@@ -198,7 +198,7 @@ void ps_print_action_confirm_delete(const char *relative_path, const char *displ
     const char *name;
     lv_obj_t *layer;
     if (!ps_print_action_path(path, sizeof(path), "gcodes", relative_path)) {
-        ps_ui_toast_show("Invalid file path", 2400, true);
+        ps_ui_toast_show(PS_UI_TR(invalid_file_path), 2400, true);
         return;
     }
     layer = ps_ui_layer();
@@ -206,9 +206,10 @@ void ps_print_action_confirm_delete(const char *relative_path, const char *displ
         return;
     snprintf(s_delete_path, sizeof(s_delete_path), "%s", path);
     name = (display_name && display_name[0] != '\0') ? display_name : path;
-    snprintf(message, sizeof(message), "Delete %s? This cannot be undone.", name);
-    s_delete_dialog = m3e_confirm_dialog(layer, "Delete file?", message, "Delete", "Cancel",
-                                         delete_confirmed, NULL);
+    snprintf(message, sizeof(message), PS_UI_TR(delete_file_format), name);
+    s_delete_dialog =
+        m3e_confirm_dialog(layer, PS_UI_TR(delete_file_question), message, PS_UI_TR(delete),
+                           PS_UI_TR(cancel), delete_confirmed, NULL);
     if (!s_delete_dialog) {
         s_delete_path[0] = '\0';
         return;
@@ -256,7 +257,7 @@ void ps_print_action_meta_text(const ps_ui_file *file, char *out, size_t cap) {
         return;
     out[0] = '\0';
     if (!file) {
-        snprintf(out, cap, "Ready to print");
+        snprintf(out, cap, "%s", PS_UI_TR(ready_to_print));
         return;
     }
     if (file->minutes > 0) {
@@ -283,5 +284,5 @@ void ps_print_action_meta_text(const ps_ui_file *file, char *out, size_t cap) {
         append_meta(out, cap, part);
     }
     if (out[0] == '\0')
-        snprintf(out, cap, "Ready to print");
+        snprintf(out, cap, "%s", PS_UI_TR(ready_to_print));
 }

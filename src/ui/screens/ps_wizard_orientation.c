@@ -95,12 +95,13 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
     const ps_ui_model *m = ps_ui_model_get();
     bool rotation_ok = ps_policy_setting_key_allowed("ui.display_rotate");
     bool size_ok = ps_policy_setting_key_allowed("display.screen_diagonal_in");
-    lv_obj_t *title = ps_ui_label(body, "Screen Orientation", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title =
+        ps_ui_label(body, PS_UI_TR(screen_orientation), M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_16);
     lv_obj_set_width(title, LV_PCT(100));
     ps_ui_text_center(title);
     if (!rotation_ok) {
-        (void)ps_ui_label(body, "Orientation is locked by OEM policy.", M3E_TEXT_CAPTION,
+        (void)ps_ui_label(body, PS_UI_TR(orientation_locked), M3E_TEXT_CAPTION,
                           M3E_ROLE_ON_SURFACE_VARIANT);
     } else {
         lv_obj_t *row = ps_ui_row(body);
@@ -112,16 +113,18 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
         if (rotation != 90 && rotation != 180 && rotation != 270)
             rotation = 0;
         static const int32_t degrees[4] = {0, 90, 180, 270};
-        static const char *const names[4] = {"Standard", "Portrait", "Inverted", "Portrait"};
+        const char *const names[4] = {PS_UI_TR(standard), PS_UI_TR(portrait), PS_UI_TR(inverted),
+                                      PS_UI_TR(portrait)};
         for (int i = 0; i < 4; i++)
             rotation_card(row, degrees[i], names[i], rotation == degrees[i]);
     }
 
-    lv_obj_t *size_title = ps_ui_label(body, "Screen Size", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *size_title =
+        ps_ui_label(body, PS_UI_TR(screen_size), M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(size_title, &lv_font_montserrat_16);
     lv_obj_set_width(size_title, LV_PCT(100));
     ps_ui_text_center(size_title);
-    static const char *const sizes[] = {"Auto", "3.5\"", "4.3\"", "5.0\"", "7.0\""};
+    const char *const sizes[] = {PS_UI_TR(auto), "3.5\"", "4.3\"", "5.0\"", "7.0\""};
     lv_obj_t *seg = ps_ui_segment(body, sizes, 5, (uint32_t)diag_index(m->screen_diagonal_tenths),
                                   screen_size_selected);
     lv_obj_set_width(seg, LV_PCT(100));
@@ -129,7 +132,7 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
         lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(9));
     if (!size_ok) {
         disable_tree(seg);
-        (void)ps_ui_label(body, "Screen size is locked by OEM policy.", M3E_TEXT_CAPTION,
+        (void)ps_ui_label(body, PS_UI_TR(screen_size_locked), M3E_TEXT_CAPTION,
                           M3E_ROLE_ON_SURFACE_VARIANT);
     }
 }

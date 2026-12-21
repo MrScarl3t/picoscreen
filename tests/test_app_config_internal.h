@@ -9,5 +9,6 @@
 void test_display_ready_full_refresh(void);
 void test_update_channel_policy(void);
 void test_profile_child_locks(void);
+void test_language_config(void);
 void test_config_backup(void);
 #endif

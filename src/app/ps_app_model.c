@@ -11,11 +11,13 @@
 
 #include "config/ps_policy.h"
 static const char *const k_language_codes[] = {"en", "nl", "de", "fr", "es"};
+static const char *const k_locale_codes[] = {"en_us", "nl_nl", "de_de", "fr_fr", "es_es"};
 
 static int32_t language_index(const char *code) {
     size_t index;
     for (index = 0; index < sizeof(k_language_codes) / sizeof(k_language_codes[0]); index++) {
-        if (code != NULL && strcmp(code, k_language_codes[index]) == 0) {
+        if (code != NULL && (strcmp(code, k_language_codes[index]) == 0 ||
+                             strcmp(code, k_locale_codes[index]) == 0)) {
             return (int32_t)index;
         }
     }
@@ -24,7 +26,7 @@ static int32_t language_index(const char *code) {
 
 const char *ps_app_language_code(int32_t index) {
     index = ps_app_clamp_i32(index, 0, 4);
-    return k_language_codes[index];
+    return k_locale_codes[index];
 }
 
 void ps_app_model_apply_settings(ps_app *app) {

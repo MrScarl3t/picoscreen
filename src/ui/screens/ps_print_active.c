@@ -51,8 +51,8 @@ static void cancel_confirmed(void *user_data) {
 static void cancel_pressed(lv_event_t *e) {
     (void)e;
     s_cancel_intent = ps_intent_print(PS_INTENT_PRINT_CANCEL);
-    m3e_confirm_dialog(ps_ui_layer(), "Cancel print", "This stops the job and parks the head.",
-                       "Cancel print", "Keep printing", cancel_confirmed, NULL);
+    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(cancel_print), PS_UI_TR(cancel_print_note),
+                       PS_UI_TR(cancel_print), PS_UI_TR(keep_printing), cancel_confirmed, NULL);
 }
 
 /* code = kind << 1 | direction; kind selects the tune intent. */
@@ -132,7 +132,7 @@ static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
     step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u));
 }
 static void zoffset_row(lv_obj_t *parent) {
-    lv_obj_t *controls = step_row(parent, "Z-Offset");
+    lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
     lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
     lv_obj_set_width(minus, m3e_scale_px(44));
     ps_ui_text_font(minus, &lv_font_montserrat_10);
@@ -151,7 +151,8 @@ static void lock_pressed(lv_event_t *e) {
     ps_err_t error = ps_ui_intent_submit(ps_intent_screen_lock(!locked));
     if (error != PS_OK)
         return;
-    m3e_button_set_label(lv_event_get_target(e), ps_overlays_locked() ? "Unlock" : "Lock");
+    m3e_button_set_label(lv_event_get_target(e),
+                         ps_overlays_locked() ? PS_UI_TR(unlock) : PS_UI_TR(lock));
 }
 
 static void exclude_pressed(lv_event_t *e) {
@@ -182,8 +183,8 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *name = ps_ui_bind_str(info, ps_subj_filename, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_fit(name);
     ps_ui_text_font(name, &lv_font_montserrat_12);
-    ps_ui_chip(info, paused ? "PAUSED" : "PRINTING", M3E_ROLE_SURFACE_CONTAINER_HIGH,
-               paused ? M3E_ROLE_WARNING : M3E_ROLE_SUCCESS);
+    ps_ui_chip(info, paused ? PS_UI_TR(paused_caps) : PS_UI_TR(printing_caps),
+               M3E_ROLE_SURFACE_CONTAINER_HIGH, paused ? M3E_ROLE_WARNING : M3E_ROLE_SUCCESS);
 
     lv_obj_t *ring = m3e_ring_create(job.body, compact ? 104 : 128);
     m3e_ring_bind_value(ring, ps_subj_progress);
@@ -191,7 +192,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_clickable(layer, false);
     lv_obj_align(layer, LV_ALIGN_BOTTOM_MID, 0, compact ? -25 : -29);
     ps_ui_pad(layer, 0, 0, 1);
-    (void)ps_ui_bind_int(layer, ps_subj_layer, "Layer %d", M3E_TEXT_MICRO,
+    (void)ps_ui_bind_int(layer, ps_subj_layer, PS_UI_TR(layer_format), M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
     (void)ps_ui_bind_int(layer, ps_subj_layers, "/ %d", M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
@@ -201,7 +202,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(eta_row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(eta_row, 0, 0, 2);
-    (void)ps_ui_bind_int(eta_row, ps_subj_eta_min, "Remaining %dm", M3E_TEXT_MICRO,
+    (void)ps_ui_bind_int(eta_row, ps_subj_eta_min, PS_UI_TR(remaining_format), M3E_TEXT_MICRO,
                          M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_label(eta_row, LV_SYMBOL_BULLET, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_bind_str(eta_row, ps_subj_elapsed_text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
@@ -210,8 +211,9 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_width(actions, LV_PCT(100));
     lv_obj_set_flex_align(actions, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *pause = m3e_button_create(actions, paused ? "Resume" : "Pause", M3E_BUTTON_TONAL);
-    lv_obj_t *cancel = m3e_button_create(actions, "Cancel", M3E_BUTTON_OUTLINED);
+    lv_obj_t *pause =
+        m3e_button_create(actions, paused ? PS_UI_TR(resume) : PS_UI_TR(pause), M3E_BUTTON_TONAL);
+    lv_obj_t *cancel = m3e_button_create(actions, PS_UI_TR(cancel), M3E_BUTTON_OUTLINED);
     lv_obj_set_size(pause, LV_PCT(48), 40);
     lv_obj_set_size(cancel, LV_PCT(48), 40);
     ps_ui_dense(pause);
@@ -219,8 +221,8 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     if (!s_can_control) {
         lv_obj_add_state(pause, LV_STATE_DISABLED);
         lv_obj_add_state(cancel, LV_STATE_DISABLED);
-        lv_obj_t *why = ps_ui_caption(job.footer, "Controls locked: printer offline or read-only",
-                                      M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *why =
+            ps_ui_caption(job.footer, PS_UI_TR(controls_locked), M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(why, LV_PCT(100));
     }
     lv_obj_add_event_cb(pause, pause_pressed, LV_EVENT_CLICKED, NULL);
@@ -258,13 +260,14 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *temps = ps_ui_row(side);
     lv_obj_set_width(temps, LV_PCT(100));
     ps_ui_pad(temps, 0, 0, m3e_space(1));
-    (void)temp_tile(temps, "Nozzle", ps_subj_hotend, ps_subj_hotend_tgt);
-    (void)temp_tile(temps, "Bed", ps_subj_bed, ps_subj_bed_tgt);
-    (void)temp_tile(temps, ps_breakpoint_compact(ctx->bp) ? "Cham" : "Chamber", ps_subj_chamber,
-                    ps_subj_chamber_tgt);
+    (void)temp_tile(temps, PS_UI_TR(nozzle), ps_subj_hotend, ps_subj_hotend_tgt);
+    (void)temp_tile(temps, PS_UI_TR(bed), ps_subj_bed, ps_subj_bed_tgt);
+    (void)temp_tile(temps,
+                    ps_breakpoint_compact(ctx->bp) ? PS_UI_TR(chamber_short) : PS_UI_TR(chamber),
+                    ps_subj_chamber, ps_subj_chamber_tgt);
 
-    (void)tune_row(side, "Speed\nFactor", ps_subj_speed, "%d%%", PS_INTENT_TUNE_SPEED);
-    (void)tune_row(side, "Flow\nRate", ps_subj_flow, "%d%%", PS_INTENT_TUNE_FLOW);
+    (void)tune_row(side, PS_UI_TR(speed_factor), ps_subj_speed, "%d%%", PS_INTENT_TUNE_SPEED);
+    (void)tune_row(side, PS_UI_TR(flow_rate), ps_subj_flow, "%d%%", PS_INTENT_TUNE_FLOW);
     (void)zoffset_row(side);
 
     lv_obj_t *extra = ps_ui_row(side);
@@ -272,15 +275,15 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(extra, 0, 0, m3e_space(1));
     bool can_exclude = s_can_control && ps_print_state_is_active(model->snap.state) &&
                        (model->caps.flags & PS_CAP_EXCLUDE_OBJECT) != 0u && model->object_count > 0;
-    lv_obj_t *exclude = m3e_button_create(extra, "Exclude", M3E_BUTTON_OUTLINED);
+    lv_obj_t *exclude = m3e_button_create(extra, PS_UI_TR(exclude), M3E_BUTTON_OUTLINED);
     lv_obj_set_flex_grow(exclude, 1);
     lv_obj_set_height(exclude, 38);
     ps_ui_dense(exclude);
     if (!can_exclude)
         lv_obj_add_state(exclude, LV_STATE_DISABLED);
     lv_obj_add_event_cb(exclude, exclude_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *lock =
-        m3e_button_create(extra, ps_overlays_locked() ? "Unlock" : "Lock", M3E_BUTTON_TONAL);
+    lv_obj_t *lock = m3e_button_create(
+        extra, ps_overlays_locked() ? PS_UI_TR(unlock) : PS_UI_TR(lock), M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);
     lv_obj_set_height(lock, 38);
     ps_ui_dense(lock);

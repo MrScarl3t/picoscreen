@@ -36,9 +36,20 @@ try {
   if (!response.ok) throw new Error("3DBenchy layers unavailable");
   const { length: layers } = await response.json();
   let printTimer;
+  let layer = 0;
+  let completeTicks = 0;
+  const counter = document.querySelector("#native-layer");
+  const query = new URLSearchParams(location.search);
+  const looping = query.get("loop") !== "0";
+
   function showState(active) {
     idle.setAttribute("aria-pressed", String(!active));
     printing.setAttribute("aria-pressed", String(active));
+    counter.hidden = !active;
+  }
+  function showLayer() {
+    app._ps_web_print_progress(layer, layers);
+    counter.textContent = "Layer " + layer + " / " + layers;
   }
   idle.addEventListener("click", () => {
     clearInterval(printTimer);
@@ -46,21 +57,33 @@ try {
     app._ps_web_set_printing(0);
     showState(false);
   });
-  printing.addEventListener("click", () => {
-    if (printTimer !== undefined) return;
+  function startPrint(initial = 0) {
+    clearInterval(printTimer);
     app._ps_web_set_printing(1);
     showState(true);
-    let layer = 0;
-    app._ps_web_print_progress(layer, layers);
+    layer = Math.max(0, Math.min(initial, layers));
+    completeTicks = 0;
+    showLayer();
     printTimer = setInterval(() => {
       if (document.hidden) return;
-      app._ps_web_print_progress(++layer, layers);
-      if (layer === layers) {
+      if (layer < layers) {
+        layer++;
+        showLayer();
+      } else if (!looping) {
         clearInterval(printTimer);
-        printTimer = undefined;
+      } else if (++completeTicks >= 18) {
+        app._ps_web_set_printing(1);
+        layer = 0;
+        completeTicks = 0;
+        showLayer();
       }
     }, 105);
-  });
+  }
+  printing.addEventListener("click", () => startPrint());
+  const requestedLayer = Number.parseInt(query.get("layer") || "0", 10);
+  if (query.get("mode") === "print") {
+    startPrint(Number.isFinite(requestedLayer) ? requestedLayer : 0);
+  }
   document.querySelector(".native-controls").hidden = false;
   status.hidden = true;
 } catch (error) {

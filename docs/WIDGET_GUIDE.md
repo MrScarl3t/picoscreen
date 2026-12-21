@@ -34,6 +34,9 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 The Home tile grid builds its widgets in `ps_home_tiles.c`.
 `ps_home_tiles_bind.c` binds live values and status to those widgets.
 
+Use `PS_UI_TR(key)` for localized captions and buttons. Add the key to
+all five JSON catalogs as described in [I18N.md](I18N.md).
+
 ## Tonal badges and segments
 
 - Let two-line queue and history cards size to their contents. Use

@@ -8,6 +8,7 @@
 #include "ui/screens/ps_system_safety.h"
 
 #include "config/ps_policy.h"
+#include "core/ps_i18n.h"
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui_intent.h"
@@ -48,12 +49,16 @@ static void log_selected(lv_event_t *e) {
     ps_ui_notify_setting(PS_UI_SETTING_LOG_LEVEL, index);
     lv_async_call(refresh_async, NULL);
 }
+static void rebuild_language_async(void *unused) {
+    (void)unused;
+    ps_ui_rebuild();
+}
 static void language_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index > 4)
         index = 0;
     ps_ui_notify_setting(PS_UI_SETTING_LANGUAGE, index);
-    lv_async_call(refresh_async, NULL);
+    lv_async_call(rebuild_language_async, NULL);
 }
 static void sleep_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
@@ -65,7 +70,7 @@ static void wizard_pressed(lv_event_t *e) {
     if (!ps_policy_allow_wizard())
         return;
     if (!ps_ui_request_action(PS_UI_ACTION_OPEN_SETUP_WIZARD, 0))
-        ps_ui_toast_show("Setup wizard could not be opened.", 2500, false);
+        ps_ui_toast_show(PS_UI_TR(setup_failed), 2500, false);
 }
 static void section_pressed(lv_event_t *e) {
     ps_system_section section = (ps_system_section)(intptr_t)lv_event_get_user_data(e);
@@ -86,67 +91,66 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_sys_card(parent);
     if (ps_policy_setting_key_allowed("ui.estop_mode")) {
         int32_t estop_mode = (m->estop_mode >= 0 && m->estop_mode <= 2) ? m->estop_mode : 0;
-        static const char *const estop_modes[] = {"Prompt", "Safe", "Hard"};
-        lv_obj_t *estop_seg = segment_row(card.body, "E-Stop behavior", estop_modes, 3,
+        const char *const estop_modes[] = {PS_UI_TR(prompt), PS_UI_TR(safe), PS_UI_TR(hard)};
+        lv_obj_t *estop_seg = segment_row(card.body, PS_UI_TR(estop_behavior), estop_modes, 3,
                                           (uint32_t)estop_mode, estop_selected);
-        ps_modal_reset_attach_segment(estop_seg, "E-Stop behavior", "ui.estop_mode", NULL);
-        ps_sys_note(card.body, "Prompt confirms first; Safe pauses and cools down; Hard disables "
-                               "instantly.");
+        ps_modal_reset_attach_segment(estop_seg, PS_UI_TR(estop_behavior), "ui.estop_mode", NULL);
+        ps_sys_note(card.body, PS_UI_TR(estop_explanation));
     }
     if (ps_policy_setting_key_allowed("ui.touch_lock_hold_ms")) {
         int32_t hold = m->touch_lock_hold_ms == 3000 ? 1 : 0;
         static const char *const hold_modes[] = {"2s", "3s"};
-        lv_obj_t *hold_seg = segment_row(card.body, "Touch lock hold time", hold_modes, 2,
+        lv_obj_t *hold_seg = segment_row(card.body, PS_UI_TR(touch_lock_hold), hold_modes, 2,
                                          (uint32_t)hold, touch_lock_selected);
-        ps_modal_reset_attach_segment(hold_seg, "Touch lock hold time", "ui.touch_lock_hold_ms",
+        ps_modal_reset_attach_segment(hold_seg, PS_UI_TR(touch_lock_hold), "ui.touch_lock_hold_ms",
                                       NULL);
     }
     if (ps_policy_setting_key_allowed("ui.fault_attention")) {
         int32_t fault =
             (m->fault_attention >= 0 && m->fault_attention <= 3) ? m->fault_attention : 1;
-        static const char *const fault_modes[] = {"Off", "Steady", "3 pulses", "Glow"};
-        lv_obj_t *fault_seg = segment_row(card.body, "Fault attention", fault_modes, 4,
+        const char *const fault_modes[] = {PS_UI_TR(off), PS_UI_TR(steady), PS_UI_TR(three_pulses),
+                                           PS_UI_TR(glow)};
+        lv_obj_t *fault_seg = segment_row(card.body, PS_UI_TR(fault_attention), fault_modes, 4,
                                           (uint32_t)fault, fault_selected);
-        ps_modal_reset_attach_segment(fault_seg, "Fault attention", "ui.fault_attention", NULL);
+        ps_modal_reset_attach_segment(fault_seg, PS_UI_TR(fault_attention), "ui.fault_attention",
+                                      NULL);
     }
     if (ps_policy_setting_key_allowed("ui.log_level")) {
         int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
         static const char *const log_modes[] = {"TRACE", "DEBUG", "INFO", "WARN", "ERROR"};
-        lv_obj_t *log_seg = segment_row(card.body, "Log verbosity", log_modes, 5,
+        lv_obj_t *log_seg = segment_row(card.body, PS_UI_TR(log_verbosity), log_modes, 5,
                                         (uint32_t)log_level, log_selected);
-        ps_modal_reset_attach_segment(log_seg, "Log verbosity", "ui.log_level", NULL);
+        ps_modal_reset_attach_segment(log_seg, PS_UI_TR(log_verbosity), "ui.log_level", NULL);
         if (log_level <= 1) {
-            lv_obj_t *note = ps_ui_caption(
-                card.body, "TRACE/DEBUG is verbose; enable only while troubleshooting.",
-                M3E_ROLE_WARNING);
+            lv_obj_t *note = ps_ui_caption(card.body, PS_UI_TR(verbose_log), M3E_ROLE_WARNING);
             lv_obj_set_width(note, LV_PCT(100));
             lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
             ps_ui_text_font(note, &lv_font_montserrat_10);
         } else {
-            ps_sys_note(card.body, "WARN/ERROR keep logs small; INFO is recommended daily.");
+            ps_sys_note(card.body, PS_UI_TR(daily_log));
         }
     }
     if (ps_policy_setting_key_allowed("ui.language")) {
         int32_t language = (m->language >= 0 && m->language <= 4) ? m->language : 0;
         static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
-        lv_obj_t *lang_seg =
-            segment_row(card.body, "Language", langs, 5, (uint32_t)language, language_selected);
-        ps_modal_reset_attach_segment(lang_seg, "Language", "ui.language", NULL);
+        lv_obj_t *lang_seg = segment_row(card.body, PS_TR(language, language), langs, 5,
+                                         (uint32_t)language, language_selected);
+        ps_modal_reset_attach_segment(lang_seg, PS_UI_TR(language), "ui.language", NULL);
     }
     if (ps_policy_allow_wizard())
-        ps_sys_action(card.body, "Launch Setup Wizard", wizard_pressed, NULL, M3E_BUTTON_OUTLINED);
-    ps_sys_action(card.body, "Reliability & Recovery", section_pressed,
+        ps_sys_action(card.body, PS_TR(setup, m->language), wizard_pressed, NULL,
+                      M3E_BUTTON_OUTLINED);
+    ps_sys_action(card.body, PS_UI_TR(reliability_recovery), section_pressed,
                   (void *)(intptr_t)PS_SYS_RELIABILITY, M3E_BUTTON_OUTLINED);
 
     if (ps_policy_setting_key_allowed("display.auto_sleep")) {
         ps_card_parts sleep_card = ps_sys_card(parent);
-        static const char *const delays[] = {"Never", "5m", "10m", "30m"};
+        const char *const delays[] = {PS_UI_TR(never), "5m", "10m", "30m"};
         uint32_t sleep_active = (uint32_t)ps_sys_sleep_index(m->auto_sleep);
-        lv_obj_t *sleep_seg =
-            segment_row(sleep_card.body, "Auto-sleep", delays, 4, sleep_active, sleep_selected);
-        ps_modal_reset_attach_segment(sleep_seg, "Auto-sleep", "display.auto_sleep", NULL);
-        ps_sys_note(sleep_card.body, ps_policy_allow_config_ui()
-                                         ? "Applies immediately and saves to picoscreen.cfg."
-                                         : "Applies immediately.");
+        lv_obj_t *sleep_seg = segment_row(sleep_card.body, PS_UI_TR(auto_sleep), delays, 4,
+                                          sleep_active, sleep_selected);
+        ps_modal_reset_attach_segment(sleep_seg, PS_UI_TR(auto_sleep), "display.auto_sleep", NULL);
+        ps_sys_note(sleep_card.body,
+                    ps_policy_allow_config_ui() ? PS_UI_TR(applies_saves) : PS_UI_TR(applies));
     }
 }

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE_ASSETS = ("site.css", "site.js", "benchy.json")
 WEB_BUILD = ("picoscreen-web.js", "picoscreen-web.wasm")
 WEB_SHELL = ("native.html", "native.js")
+WEB_EMBED = ("embed.html",)
 
 
 def stage_web_demo(output, build, previous):
@@ -21,12 +22,15 @@ def stage_web_demo(output, build, previous):
             if not path.is_file() or path.is_symlink() or path.stat().st_size == 0:
                 raise ValueError(f"missing browser build artifact: {filename}")
             shutil.copyfile(path, output / filename)
-        for filename in WEB_SHELL:
+        for filename in WEB_SHELL + WEB_EMBED:
             shutil.copyfile(ROOT / "site" / filename, output / filename)
         return True
     if previous and all((previous / filename).is_file() for filename in WEB_BUILD + WEB_SHELL):
         for filename in WEB_BUILD + WEB_SHELL:
             shutil.copyfile(previous / filename, output / filename)
+        for filename in WEB_EMBED:
+            if (previous / filename).is_file():
+                shutil.copyfile(previous / filename, output / filename)
         return True
     return False
 

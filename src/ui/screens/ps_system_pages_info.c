@@ -42,7 +42,7 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_sys_note(card.body, "Software updates are disabled by OEM policy.");
         return;
     }
-    ps_sys_info(card.body, "Status", "Up to date");
+    ps_sys_info(card.body, "Status", PS_UI_TR(up_to_date));
     ps_sys_note(card.body, "The Moonraker update manager is not part of this build.");
 }
 #endif
@@ -61,7 +61,7 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
 #endif
     ps_sys_info(card.body, "Build tier", PS_TIER_NAME);
-    ps_sys_info(card.body, "Firmware", ps_firmware_name(ctx->model->firmware));
+    ps_sys_info(card.body, PS_UI_TR(firmware), ps_firmware_name(ctx->model->firmware));
     snprintf(text, sizeof(text), "%s:%u", ctx->model->snap.printer.host,
              (unsigned)ctx->model->snap.printer.port);
     ps_sys_info(card.body, "Moonraker", text);
@@ -107,7 +107,7 @@ static void ambient_brightness_changed(lv_event_t *e) {
     lv_obj_t *label = lv_event_get_user_data(e);
     char text[40];
     int32_t value = m3e_slider_get_value(lv_event_get_target(e));
-    snprintf(text, sizeof(text), "Ambient brightness %d%%", (int)value);
+    snprintf(text, sizeof(text), PS_UI_TR(ambient_brightness), (int)value);
     if (label)
         lv_label_set_text(label, text);
     ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_BRIGHTNESS, value);
@@ -136,30 +136,30 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
     ps_card_parts card = ps_sys_card(parent);
     s_ambient_locked = false;
     int32_t ambient_mode = ps_sys_clamp_index(m->ambient_mode, 0, 2, 1);
-    static const char *const modes[] = {"Always awake", "Black screen", "Always-on info"};
-    lv_obj_t *ambient_seg = ps_sys_segment_row(card.body, "Always-on / sleep mode", modes, 3,
+    const char *const modes[] = {PS_UI_TR(always_awake), PS_UI_TR(black_screen),
+                                 PS_UI_TR(always_on_info)};
+    lv_obj_t *ambient_seg = ps_sys_segment_row(card.body, PS_UI_TR(sleep_mode), modes, 3,
                                                (uint32_t)ambient_mode, ambient_mode_selected);
-    ps_sys_policy_segment(ambient_seg, "Always-on / sleep mode", "display.ambient_mode",
+    ps_sys_policy_segment(ambient_seg, PS_UI_TR(sleep_mode), "display.ambient_mode",
                           &s_ambient_locked);
-    ps_sys_note(card.body,
-                "Black screen turns the panel off; Always-on info dims to ambient brightness.");
+    ps_sys_note(card.body, PS_UI_TR(sleep_explanation));
 
-    static const char *const delays[] = {"Never", "5m", "10m", "30m"};
+    const char *const delays[] = {PS_UI_TR(never), "5m", "10m", "30m"};
     lv_obj_t *timeout_seg =
-        ps_sys_segment_row(card.body, "Inactive display timeout", delays, 4,
+        ps_sys_segment_row(card.body, PS_UI_TR(display_timeout), delays, 4,
                            (uint32_t)ps_sys_sleep_index(m->auto_sleep), sleep_timeout_selected);
-    ps_sys_policy_segment(timeout_seg, "Inactive display timeout", "display.auto_sleep",
+    ps_sys_policy_segment(timeout_seg, PS_UI_TR(display_timeout), "display.auto_sleep",
                           &s_ambient_locked);
 
-    static const char *const off_on[] = {"Off", "On"};
-    lv_obj_t *sleep_seg = ps_sys_segment_row(card.body, "Sleep during print", off_on, 2,
+    const char *const off_on[] = {PS_UI_TR(off), PS_UI_TR(on)};
+    lv_obj_t *sleep_seg = ps_sys_segment_row(card.body, PS_UI_TR(sleep_during_print), off_on, 2,
                                              m->sleep_during_print ? 1u : 0u, sleep_print_selected);
-    ps_sys_policy_segment(sleep_seg, "Sleep during print", "display.sleep_during_print",
+    ps_sys_policy_segment(sleep_seg, PS_UI_TR(sleep_during_print), "display.sleep_during_print",
                           &s_ambient_locked);
 
     int32_t brightness = ps_sys_clamp_range(m->ambient_brightness, 10, 100);
     char text[40];
-    snprintf(text, sizeof(text), "Ambient brightness %d%%", (int)brightness);
+    snprintf(text, sizeof(text), PS_UI_TR(ambient_brightness), (int)brightness);
     lv_obj_t *brightness_label = ps_sys_heading(card.body, text);
     lv_obj_t *slider = m3e_slider_create(card.body, 10, 100, brightness);
     lv_obj_add_event_cb(slider, ambient_brightness_changed, LV_EVENT_VALUE_CHANGED,
@@ -167,18 +167,18 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.ambient_brightness"),
                              &s_ambient_locked);
 
-    static const char *const density[] = {"Full info", "Minimal"};
+    const char *const density[] = {PS_UI_TR(full_info), PS_UI_TR(minimal)};
     lv_obj_t *density_seg = ps_sys_segment_row(
-        card.body, "Information density", density, 2,
+        card.body, PS_UI_TR(info_density), density, 2,
         (uint32_t)ps_sys_clamp_index(m->ambient_content, 0, 1, 0), ambient_content_selected);
-    ps_sys_policy_segment(density_seg, "Information density", "display.ambient_content",
+    ps_sys_policy_segment(density_seg, PS_UI_TR(info_density), "display.ambient_content",
                           &s_ambient_locked);
     lv_obj_t *shift_seg =
-        ps_sys_segment_row(card.body, "Ambient pixel shift", off_on, 2,
+        ps_sys_segment_row(card.body, PS_UI_TR(pixel_shift), off_on, 2,
                            m->ambient_pixel_shift ? 1u : 0u, pixel_shift_selected);
-    ps_sys_policy_segment(shift_seg, "Ambient pixel shift", "display.ambient_pixel_shift",
+    ps_sys_policy_segment(shift_seg, PS_UI_TR(pixel_shift), "display.ambient_pixel_shift",
                           &s_ambient_locked);
-    ps_sys_note(card.body, "Changes apply live and save to picoscreen.cfg.");
+    ps_sys_note(card.body, PS_UI_TR(changes_live));
     if (s_ambient_locked)
-        ps_sys_note(parent, "Locked controls are managed by OEM policy.");
+        ps_sys_note(parent, PS_UI_TR(locked_controls));
 }

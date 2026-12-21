@@ -23,19 +23,19 @@
 
 typedef struct hub_entry {
     const char *glyph;
-    const char *title;
+    ps_tr_key title;
     ps_system_section section;
 } hub_entry;
 
 static const hub_entry s_entries[8] = {
-    {LV_SYMBOL_FILE, "Printers", PS_SYS_PRINTERS},
-    {LV_SYMBOL_WIFI, "Network", PS_SYS_NETWORK},
-    {LV_SYMBOL_IMAGE, "Display & Theme", PS_SYS_DISPLAY},
-    {LV_SYMBOL_WARNING, "Safety & UI", PS_SYS_SAFETY},
-    {LV_SYMBOL_DRIVE, "AFC / MMU", PS_SYS_MMU},
-    {LV_SYMBOL_LOOP, "Host Health", PS_SYS_HEALTH},
-    {LV_SYMBOL_DOWNLOAD, "Updates", PS_SYS_UPDATES},
-    {LV_SYMBOL_SETTINGS, "About", PS_SYS_ABOUT},
+    {LV_SYMBOL_FILE, PS_TR_printers, PS_SYS_PRINTERS},
+    {LV_SYMBOL_WIFI, PS_TR_network, PS_SYS_NETWORK},
+    {LV_SYMBOL_IMAGE, PS_TR_display_theme, PS_SYS_DISPLAY},
+    {LV_SYMBOL_WARNING, PS_TR_safety_ui, PS_SYS_SAFETY},
+    {LV_SYMBOL_DRIVE, PS_TR_afc_mmu, PS_SYS_MMU},
+    {LV_SYMBOL_LOOP, PS_TR_host_health, PS_SYS_HEALTH},
+    {LV_SYMBOL_DOWNLOAD, PS_TR_updates, PS_SYS_UPDATES},
+    {LV_SYMBOL_SETTINGS, PS_TR_about, PS_SYS_ABOUT},
 };
 
 static void open_section(lv_event_t *e) {
@@ -99,14 +99,16 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(left, 0, 0, m3e_space(1));
     if (section != PS_SYS_COUNT) {
-        lv_obj_t *back = m3e_button_create(left, LV_SYMBOL_LEFT "  Back", M3E_BUTTON_TONAL);
+        char back_text[64];
+        snprintf(back_text, sizeof(back_text), LV_SYMBOL_LEFT "  %s", PS_UI_TR(back));
+        lv_obj_t *back = m3e_button_create(left, back_text, M3E_BUTTON_TONAL);
         lv_obj_set_height(back, m3e_scale_px(32));
         ps_ui_dense(back);
         lv_obj_set_ext_click_area(back, 8);
         lv_obj_add_event_cb(back, back_pressed, LV_EVENT_CLICKED, NULL);
     }
     const char *title =
-        section == PS_SYS_COUNT ? "System Settings" : ps_system_section_title(section);
+        section == PS_SYS_COUNT ? PS_UI_TR(system_settings) : ps_system_section_title(section);
     lv_obj_t *label = ps_ui_label(left, title, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(label, 1);
     ps_ui_single_line(label);
@@ -148,7 +150,8 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e
                           LV_FLEX_ALIGN_CENTER);
     m3e_icon_badge_glyph(card.body, entry->glyph, badge);
 
-    lv_obj_t *title = ps_ui_label(card.body, entry->title, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(card.body, ps_tr(entry->title, ps_ui_model_get()->language),
+                                  M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_14);
     ps_ui_fit(title);
     ps_ui_text_center(title);
@@ -172,9 +175,10 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     if (m->snap.printer.host[0])
         snprintf(host, sizeof(host), "%s:%u", m->snap.printer.host, (unsigned)m->snap.printer.port);
     else
-        snprintf(host, sizeof(host), "Not configured");
+        snprintf(host, sizeof(host), "%s", PS_UI_TR(not_configured));
     char display[32];
-    snprintf(display, sizeof(display), "%s • %d°", m->theme == M3E_MODE_DARK ? "Dark" : "Light",
+    snprintf(display, sizeof(display), "%s • %d°",
+             m->theme == M3E_MODE_DARK ? PS_UI_TR(dark) : PS_UI_TR(light),
              (int)ps_system_display_rotation(m));
     char lanes[32];
 #if PS_TIER_ID >= 3
@@ -190,10 +194,11 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     char health[40];
     const char *maintenance = m3e_tokens_compact() ? "" : " • Maintenance";
     if (temp_valid)
-        snprintf(health, sizeof(health), "%s %.0f°C%s", health_good(m) ? "Good" : "Check",
-                 (double)temp, maintenance);
+        snprintf(health, sizeof(health), "%s %.0f°C%s",
+                 health_good(m) ? PS_UI_TR(good) : PS_UI_TR(check), (double)temp, maintenance);
     else
-        snprintf(health, sizeof(health), "%s%s", health_good(m) ? "Good" : "No data", maintenance);
+        snprintf(health, sizeof(health), "%s%s",
+                 health_good(m) ? PS_UI_TR(good) : PS_UI_TR(no_data), maintenance);
     char updates[32];
     uint8_t pending = 0;
 #if PS_TIER_ID >= 3
@@ -202,8 +207,8 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     if (pending > 0)
         snprintf(updates, sizeof(updates), "%u available", (unsigned)pending);
     else
-        snprintf(updates, sizeof(updates), "Up to date");
-    const char *about = ps_policy_allow_config_ui() ? "Info • Backup" : "Info";
+        snprintf(updates, sizeof(updates), "%s", PS_UI_TR(up_to_date));
+    const char *about = ps_policy_allow_config_ui() ? "Info • Backup" : PS_UI_TR(info);
 
     const char *subs[8] = {host,    "Wi-Fi / LAN",
                            display, m->control_enabled ? "Safety • Recovery" : "Locked • Recovery",

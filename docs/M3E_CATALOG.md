@@ -19,6 +19,10 @@ Transparent preview wrappers use the surface container high role for contrast
 against the surrounding card. The active print preview uses the same role to
 shade pending layers and the primary role for its animated layer line.
 
+PicoScreen resolves translated captions before passing them to m3e primitives.
+The standalone library accepts ordinary UTF-8 strings and remains independent
+of PicoScreen's language catalogs.
+
 ## Modules
 
 | Module | Scope | Public API surface |
