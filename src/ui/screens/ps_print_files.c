@@ -116,10 +116,9 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     bool compact = m3e_tokens_compact();
     char title[PS_FILENAME_MAX];
     lv_obj_t *scrim;
-    ps_card_parts card = ps_print_media_card(parent);
+    ps_card_parts card = ps_print_media_card(parent, geom->pad);
     lv_obj_set_size(card.card, geom->tile_w, geom->tile_h);
     ps_ui_min_height(card.card, 48);
-    ps_ui_pad(card.card, geom->pad, 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);
@@ -165,11 +164,10 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     int32_t thumb = compact ? 52 : 64;
     char meta[128];
     char title[PS_FILENAME_MAX];
-    ps_card_parts card = ps_print_media_card(parent);
+    ps_card_parts card = ps_print_media_card(parent, m3e_space(1));
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, thumb + m3e_space(4));
     ps_ui_min_height(card.card, 48);
-    ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);

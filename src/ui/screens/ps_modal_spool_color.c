@@ -170,7 +170,7 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     lv_obj_set_width(preview, LV_PCT(100));
     lv_obj_set_flex_align(preview, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(preview, 0, 0, m3e_space(2));
-    st->swatch_box = ps_ui_flat_box(preview, 36, M3E_ROLE_SURFACE_LOW, true);
+    st->swatch_box = ps_ui_surface_box(preview, 36, M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_size(st->swatch_box, 44, 36);
     lv_obj_set_clickable(st->swatch_box, false);
     st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);

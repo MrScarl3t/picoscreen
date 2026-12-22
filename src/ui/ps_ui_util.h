@@ -56,6 +56,17 @@ void ps_ui_min_height(lv_obj_t *obj, int32_t height);
 ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
 
 /* Lets the body expand inside cards with a fixed or growing height. */
+typedef enum {
+    PS_UI_CARD_COMPACT,
+    PS_UI_CARD_TIGHT,
+    PS_UI_CARD_TILE,
+    PS_UI_CARD_HOME,
+    PS_UI_CARD_WIDE,
+    PS_UI_CARD_FLUSH,
+} ps_ui_card_insets;
+
+void ps_ui_pad_media_card(const ps_card_parts *card, int32_t inset);
+void ps_ui_card_inset(const ps_card_parts *card, ps_ui_card_insets insets);
 ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
 lv_obj_t *ps_ui_tab_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t clicked);
@@ -138,6 +149,7 @@ bool ps_ui_history_available(const ps_ui_model *model);
 ps_thumb_cache *ps_ui_thumb_cache(void);
 
 /* Rounded single-row box with role background and optional outline. */
+lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline);
 lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline);
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */

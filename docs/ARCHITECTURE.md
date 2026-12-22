@@ -165,7 +165,8 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   in-memory framebuffer and offline mock data. UI refresh intervals are 16 ms
   on Balanced, Pro and Full, and 33 ms on Eco and Ultra-Eco. SDL2 and Web
   previews use direct RGB565 rendering into their existing full-size buffers.
-  M3E gradients use two stops. The bounded ARGB8888 spool raster lives outside
+  M3E gradients use two stops. Screen source checks enforce shared card,
+  action, and filter primitives and the LVGL 9.6 flag setters. The bounded ARGB8888 spool raster lives outside
   the LVGL object heap and is released on object deletion. The active halo
   rotates the cached raster, so the renderer does not regenerate the SDF on
   each frame. Only active spool cards request halo animation. Print progress

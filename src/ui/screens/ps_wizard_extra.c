@@ -97,7 +97,7 @@ void ps_wizard_build_header(lv_obj_t *parent, int32_t step) {
     ps_ui_pad(dots, 0, 0, m3e_space(1));
     for (int32_t i = 1; i <= 5; i++) {
         if (i == step) {
-            lv_obj_t *active = ps_ui_flat_box(dots, 8, M3E_ROLE_PRIMARY, false);
+            lv_obj_t *active = ps_ui_surface_box(dots, 8, M3E_ROLE_PRIMARY, false);
             lv_obj_set_width(active, 28);
             lv_obj_set_clickable(active, false);
         } else {

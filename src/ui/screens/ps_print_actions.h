@@ -35,7 +35,7 @@ lv_obj_t *ps_print_action_sized_button(lv_obj_t *parent, const char *label,
 /* Shows the "Delete file?" confirmation and submits a pre-confirmed delete intent. */
 void ps_print_action_confirm_delete(const char *relative_path, const char *display_name);
 /* Creates the shared M3 media card: surface-container, outline hairline, 16 px radius. */
-ps_card_parts ps_print_media_card(lv_obj_t *parent);
+ps_card_parts ps_print_media_card(lv_obj_t *parent, int32_t inset);
 /* Makes every descendant non-clickable and bubble taps to the enclosing tile card. */
 void ps_print_media_bind(lv_obj_t *root);
 /* Formats duration, grams, material, and size (or "Ready to print") for a UI file. */

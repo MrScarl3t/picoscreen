@@ -200,7 +200,7 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -214,7 +214,7 @@ lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_scale_px(4), m3e_scale_px(1), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_TILE);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

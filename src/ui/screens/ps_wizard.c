@@ -106,7 +106,7 @@ static void scanner_tick(lv_timer_t *timer) {
     }
 }
 static void build_scanner(lv_obj_t *bottom) {
-    lv_obj_t *strip = ps_ui_flat_box(bottom, m3e_space(8), M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *strip = ps_ui_surface_box(bottom, m3e_space(8), M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(strip, LV_PCT(100));
     lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

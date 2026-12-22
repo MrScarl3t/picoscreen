@@ -141,7 +141,7 @@ static void build_presets(lv_obj_t *body) {
 }
 
 static void build_drying(lv_obj_t *body) {
-    lv_obj_t *card = ps_ui_flat_box(body, 72, M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *card = ps_ui_surface_box(body, 72, M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(card, LV_PCT(100));
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(card, 4, 2, 2);

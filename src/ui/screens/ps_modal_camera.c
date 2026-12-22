@@ -188,7 +188,7 @@ static void build_tabs(lv_obj_t *body) {
 }
 
 static void build_preview(lv_obj_t *body, bool small) {
-    lv_obj_t *frame = ps_ui_flat_box(body, small ? 60 : 96, M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *frame = ps_ui_surface_box(body, small ? 60 : 96, M3E_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(frame, LV_PCT(100));
     lv_obj_set_flex_flow(frame, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(frame, 0, 1, 1);

@@ -92,7 +92,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_flex_grow(card.card, 1);
     lv_obj_set_height(card.card, fill ? LV_PCT(100) : (list ? 104 : 120));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_space(1), m3e_scale_px(1), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_TIGHT);
     lv_event_cb_t tap = open_editor;
     void *target = (void *)(uintptr_t)slot->index;
     if (inventory && slot->source_spool_id != 0) {

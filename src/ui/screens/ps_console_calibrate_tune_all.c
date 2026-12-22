@@ -69,7 +69,7 @@ static void tune_all_open(lv_event_t *e) {
         snprintf(line, sizeof(line), "%s • %s • %d°C", HEATER_LABELS[i],
                  ps_calibrate_heater_use_mpc(model, target) ? "MPC" : "PID",
                  (int)ps_calibrate_heater_target_value(target));
-        lv_obj_t *row = ps_ui_flat_box(body, 28, M3E_ROLE_SURFACE_LOW, true);
+        lv_obj_t *row = ps_ui_surface_box(body, 28, M3E_ROLE_SURFACE_LOW, true);
         lv_obj_set_width(row, LV_PCT(100));
         lv_obj_t *label = ps_ui_label(row, line, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
         ps_ui_text_font(label, &lv_font_montserrat_12);
@@ -93,7 +93,7 @@ lv_obj_t *ps_calibrate_tune_all_card(lv_obj_t *parent, const ps_ui_model *model)
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, m3e_space(2), 0, 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

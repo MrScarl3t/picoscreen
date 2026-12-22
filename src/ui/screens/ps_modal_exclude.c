@@ -131,7 +131,7 @@ static void section_caption(lv_obj_t *parent, const char *text) {
 static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
     section_caption(body, "2D BUILD PLATE MAP");
     ps_card_parts plate = ps_ui_card_std(body, NULL, M3E_CARD_STANDARD);
-    ps_ui_pad(plate.card, m3e_space(2), 0, 0);
+    ps_ui_card_inset(&plate, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_flow(plate.body, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(plate.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);

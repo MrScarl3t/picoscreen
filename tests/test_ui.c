@@ -13,7 +13,6 @@ static void capture_frame(const char *tag, int32_t w, int32_t h) {
     lv_refr_now(NULL);
     test_ui_dump_ppm(tag, w, h);
 }
-
 static void capture_spools(int32_t w, int32_t h) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
@@ -115,9 +114,12 @@ static void capture_wizard(int32_t w, int32_t h) {
 }
 
 static void capture_final_views(m3e_mode_t theme) {
-    static const size_case sizes[] = {{532, 300}, {800, 480}};
+    static const size_case sizes[] = {{532, 300}, {800, 480}, {1024, 600}};
+    bool scaled = getenv("PS_UI_CAPTURE_124") != NULL;
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         int32_t w = sizes[i].w, h = sizes[i].h;
+        if (scaled && w != 800)
+            continue;
         PS_CHECK(display_create(w, h));
         render_view(PS_SCREEN_ID_home, false, false, theme, "home");
         render_view(PS_SCREEN_ID_home, false, true, theme, "temp-modal");
@@ -139,17 +141,15 @@ static void capture_final_views(m3e_mode_t theme) {
         capture_system(w, h);
         capture_wizard(w, h);
         render_dev_view(w, h);
-        if (w == 532) {
-            check_m17_tune(w, h);
-            check_m21_calibrate_cfg(w, h);
-            check_m21_macros_tab(w, h);
-            check_m19_camera(w, h);
-            check_exclude_modal(w, h);
-            check_m21_guide_tour(w, h);
-            check_m21_file_action_popups(w, h);
-            check_m21_system_updates(w, h);
-            check_m19_usb(w, h);
-        }
+        check_m17_tune(w, h);
+        check_m21_calibrate_cfg(w, h);
+        check_m21_macros_tab(w, h);
+        check_m19_camera(w, h);
+        check_exclude_modal(w, h);
+        check_m21_guide_tour(w, h);
+        check_m21_file_action_popups(w, h);
+        check_m21_system_updates(w, h);
+        check_m19_usb(w, h);
         lv_obj_clean(lv_layer_top());
     }
 }

@@ -42,7 +42,7 @@ static void greeting_add(lv_obj_t *parent) {
 static lv_obj_t *card_start(lv_obj_t *body, const char *title) {
     ps_card_parts card = ps_ui_card(body, title, M3E_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     ps_ui_text_font(lv_obj_get_child(card.header, 0), &lv_font_montserrat_14);
     return card.body;
 }

@@ -22,7 +22,7 @@ static inline ps_card_parts ps_dev_card_new(lv_obj_t *parent) {
     lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
     if (card.body)
         lv_obj_set_height(card.body, LV_SIZE_CONTENT);
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     return card;
 }
 

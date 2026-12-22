@@ -10,6 +10,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 BANNED = re.compile(r"\b(strcpy|strcat|sprintf|strncpy|system|popen)\s*\(")
+DEPRECATED_LVGL = re.compile(r"\blv_obj_add_flag\s*\(")
+SCREEN_STYLE_RULES = (
+    (re.compile(r"\blv_obj_set_style_\w+\s*\("), "use a shared UI style helper"),
+    (re.compile(r"\bps_ui_pad\s*\([^,;]+(?:\.|->)\s*card\s*,"),
+     "use a standard card inset or the shared media card factory"),
+    (re.compile(r"\bps_ui_flat_box\s*\("), "use a shared action, tab, or passive surface"),
+)
 # Mask C comments and literals while preserving diagnostic line numbers.
 NON_CODE = re.compile(r'''//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.S | re.X)
 CONTRACT_FIELDS = ("Purpose", "Ownership", r"Thread(?:ing|/reentrancy)", r"(?:Allocation/)?[Ll]ifetime", "Related")
@@ -102,11 +109,21 @@ def check_public_text(paths):
 
 def check_source():
     failures = check_public_text(tracked_public_files())
-    for path in files(("src",), (".c", ".h", ".def")):
+    for path in files(("src", "libs/m3e/src"), (".c", ".h", ".def")):
         text = NON_CODE.sub(mask, path.read_text(encoding="utf-8"))
-        for match in BANNED.finditer(text):
+        relative = path.relative_to(ROOT).as_posix()
+        if relative.startswith("src/"):
+            for match in BANNED.finditer(text):
+                line = text.count("\n", 0, match.start()) + 1
+                failures.append(f"{relative}:{line}: banned function {match.group(1)}")
+        for match in DEPRECATED_LVGL.finditer(text):
             line = text.count("\n", 0, match.start()) + 1
-            failures.append(f"{path.relative_to(ROOT)}:{line}: banned function {match.group(1)}")
+            failures.append(f"{relative}:{line}: use the dedicated LVGL flag setter")
+        if relative.startswith("src/ui/screens/"):
+            for pattern, message in SCREEN_STYLE_RULES:
+                for match in pattern.finditer(text):
+                    line = text.count("\n", 0, match.start()) + 1
+                    failures.append(f"{relative}:{line}: {message}")
     for path in files(("src", "libs/m3e/include"), (".h",)):
         if not has_contract(path.read_text(encoding="utf-8")):
             failures.append(f"{path.relative_to(ROOT)}:1: missing five-line header contract")

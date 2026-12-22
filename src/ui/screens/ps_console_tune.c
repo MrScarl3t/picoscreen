@@ -108,7 +108,7 @@ static lv_obj_t *card_base(lv_obj_t *parent, int32_t width_pct) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(width_pct), LV_SIZE_CONTENT);
     ps_ui_min_height(card.card, 62);
-    ps_ui_pad(card.card, m3e_space(2), m3e_space(1), m3e_space(1));
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
     return card.card;

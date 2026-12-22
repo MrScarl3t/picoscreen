@@ -66,7 +66,7 @@ static lv_obj_t *stat_tile(lv_obj_t *parent, const char *caption, const char *va
     lv_obj_set_width(tile.card, 0);
     lv_obj_set_flex_grow(tile.card, 1);
     lv_obj_set_height(tile.card, compact ? 44 : 52);
-    ps_ui_pad(tile.card, 2, 0, 0);
+    ps_ui_card_inset(&tile, PS_UI_CARD_HOME);
     lv_obj_set_flex_align(tile.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     name = ps_ui_caption(tile.body, caption, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(name, LV_PCT(100));

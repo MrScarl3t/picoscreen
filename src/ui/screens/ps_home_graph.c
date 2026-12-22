@@ -237,7 +237,7 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_scale_px(3), m3e_scale_px(2), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_HOME);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
     st = lv_malloc(sizeof(*st));

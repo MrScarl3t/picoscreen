@@ -10,6 +10,31 @@
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_progress.h"
 
+void ps_ui_pad_media_card(const ps_card_parts *card, int32_t inset) {
+    ps_ui_pad(card->card, inset, 0, 0);
+}
+
+void ps_ui_card_inset(const ps_card_parts *card, ps_ui_card_insets insets) {
+    /* Compact Home panels have less height than the regular card grid. */
+    static const struct {
+        int32_t pad;
+        int32_t row;
+        int32_t column;
+    } metrics[] = {
+        [PS_UI_CARD_COMPACT] = {8, 4, 4}, [PS_UI_CARD_TIGHT] = {4, 0, 0},
+        [PS_UI_CARD_TILE] = {4, 4, 0},    [PS_UI_CARD_HOME] = {3, 2, 0},
+        [PS_UI_CARD_WIDE] = {16, 4, 0},   [PS_UI_CARD_FLUSH] = {0, 2, 0},
+    };
+    ps_ui_pad(card->card, m3e_scale_px(metrics[insets].pad), m3e_scale_px(metrics[insets].row),
+              m3e_scale_px(metrics[insets].column));
+}
+
+lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline) {
+    lv_obj_t *box = ps_ui_flat_box(parent, height, bg, outline);
+    lv_obj_set_clickable(box, false);
+    return box;
+}
+
 ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, m3e_card_variant_t variant) {
     ps_card_parts card = ps_ui_card(parent, title, variant);
     lv_obj_set_width(card.card, LV_PCT(100));

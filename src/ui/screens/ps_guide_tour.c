@@ -60,7 +60,7 @@ static void build_dots(lv_obj_t *parent) {
     ps_ui_pad(dots, 0, 0, m3e_space(1));
     for (int32_t i = 0; i < GUIDE_SLIDES; i++) {
         if (i == s_slide) {
-            lv_obj_t *active = ps_ui_flat_box(dots, 8, M3E_ROLE_PRIMARY, false);
+            lv_obj_t *active = ps_ui_surface_box(dots, 8, M3E_ROLE_PRIMARY, false);
             lv_obj_set_width(active, 22);
             lv_obj_set_clickable(active, false);
         } else {

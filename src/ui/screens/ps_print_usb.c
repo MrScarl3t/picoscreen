@@ -80,10 +80,9 @@ static void header(lv_obj_t *parent, const ps_ui_model *m) {
 static lv_obj_t *file_row(lv_obj_t *parent, const ps_ui_file *file, bool compact) {
     int32_t thumb = compact ? 52 : 64;
     char meta[160];
-    ps_card_parts card = ps_print_media_card(parent);
+    ps_card_parts card = ps_print_media_card(parent, m3e_space(1));
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, thumb + m3e_space(4));
-    ps_ui_pad(card.card, m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);

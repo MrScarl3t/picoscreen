@@ -166,7 +166,7 @@ void ps_system_build_updates_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     updates = &model->updates;
     available = ps_system_updates_count(model);
     build_toolbar(parent, model, updates, available);
-    lv_obj_t *gap = ps_ui_flat_box(parent, m3e_space(2), M3E_ROLE_SURFACE, false);
+    lv_obj_t *gap = ps_ui_surface_box(parent, m3e_space(2), M3E_ROLE_SURFACE, false);
     ps_ui_transparent(gap);
     lv_obj_set_clickable(gap, false);
     ps_card_parts card = ps_sys_card(parent);

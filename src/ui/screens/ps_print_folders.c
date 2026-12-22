@@ -161,7 +161,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
     bool four = grid && grid->cols >= 4;
     bool compact = m3e_tokens_compact();
     char counts[48];
-    ps_card_parts card = ps_print_media_card(parent);
+    ps_card_parts card = ps_print_media_card(parent, (geom && !list) ? geom->pad : m3e_space(1));
     lv_obj_t *info;
     lv_obj_t *name;
     lv_obj_t *meta;
@@ -172,7 +172,6 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
         lv_obj_set_size(card.card, geom->tile_w, geom->tile_h);
     }
     ps_ui_min_height(card.card, 48);
-    ps_ui_pad(card.card, (geom && !list) ? geom->pad : m3e_space(1), 0, 0);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     ps_ui_card_fill(&card);

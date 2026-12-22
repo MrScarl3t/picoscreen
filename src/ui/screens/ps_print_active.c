@@ -87,7 +87,7 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
     ps_card_parts tile = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_flex_grow(tile.card, 1);
     lv_obj_set_height(tile.card, 78);
-    ps_ui_pad(tile.card, m3e_space(1), m3e_space(1), 0);
+    ps_ui_card_inset(&tile, PS_UI_CARD_TILE);
     lv_obj_set_flex_align(tile.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     char title[40];
@@ -112,7 +112,7 @@ static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     ps_card_parts row = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(row.card, LV_PCT(100));
     lv_obj_set_height(row.card, m3e_scale_px(40));
-    ps_ui_pad(row.card, m3e_space(1), 0, 0);
+    ps_ui_card_inset(&row, PS_UI_CARD_TIGHT);
     lv_obj_set_flex_flow(row.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

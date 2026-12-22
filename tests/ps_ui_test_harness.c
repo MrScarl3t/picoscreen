@@ -10,6 +10,8 @@ void test_ui_fill_live(ps_ui_model *model, bool printing, bool full_caps) {
     if (capture) {
         model->theme = strcmp(capture, "light") == 0 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
         model->animations = false;
+        if (getenv("PS_UI_CAPTURE_124"))
+            model->screen_diagonal_tenths = 35;
     }
 }
 

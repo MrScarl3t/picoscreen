@@ -83,7 +83,10 @@ and pauses when the display enters dark sleep.
   dismissal timer and slides on expressive and essential motion settings.
 - Use the shared `ps_ui_card_std()`, `ps_ui_tab_bar()`, `ps_ui_toolbar_row()`,
   `ps_ui_section_header()`, `ps_ui_kv_row()`, `ps_ui_action_button()`, and
-  `ps_ui_stat_bar_row()` layout helpers.
+  `ps_ui_stat_bar_row()` layout helpers. Use `ps_ui_card_inset()` for shared
+  compact profiles and the Print media card factory for computed file grids.
+  Use `ps_ui_surface_box()` for passive surfaces and `ps_ui_action_button()`
+  for pressable controls.
 - `m3e_slider_safe_create()` returns the slider inside its padded touch wrapper.
   Bind or listen on the slider. Use `m3e_slider_animate_to()` for preset changes
   and `m3e_slider_is_animating()` to defer rebuilds until the glide completes.

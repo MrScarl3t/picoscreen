@@ -70,7 +70,7 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
 
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_scale_px(expanded ? 2 : 3), m3e_scale_px(2), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_HOME);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
 

@@ -60,7 +60,7 @@ static lv_obj_t *build_queue(lv_obj_t *list, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_grow(card.body, 0);
         lv_obj_set_hidden(card.header, true);
         lv_obj_set_hidden(card.footer, true);
-        ps_ui_pad(card.card, m3e_space(1), 0, 0);
+        ps_ui_card_inset(&card, PS_UI_CARD_TIGHT);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
@@ -118,7 +118,7 @@ static lv_obj_t *build_history(lv_obj_t *list, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_grow(card.body, 0);
         lv_obj_set_hidden(card.header, true);
         lv_obj_set_hidden(card.footer, true);
-        ps_ui_pad(card.card, m3e_space(1), 0, 0);
+        ps_ui_card_inset(&card, PS_UI_CARD_TIGHT);
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);

@@ -73,7 +73,7 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(t.card.card, 1);
     lv_obj_set_height(t.card.card, LV_PCT(100));
     ps_ui_card_fill(&t.card);
-    ps_ui_pad(t.card.card, compact ? 0 : m3e_scale_px(2), m3e_scale_px(2), 0);
+    ps_ui_card_inset(&t.card, compact ? PS_UI_CARD_FLUSH : PS_UI_CARD_HOME);
     lv_obj_set_clickable(t.card.card, true);
     lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

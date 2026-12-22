@@ -123,14 +123,14 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_ext_click_area(help, 8);
     lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t *power = ps_ui_flat_box(actions, m3e_scale_px(34), M3E_ROLE_SURFACE_HIGH, false);
-    ps_ui_pad(power, 1, 0, 0);
     char power_text[48];
     snprintf(power_text, sizeof(power_text), LV_SYMBOL_POWER " %s", PS_UI_TR(power));
-    lv_obj_t *plabel = ps_ui_label(power, power_text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
-    ps_ui_text_font(plabel, &lv_font_montserrat_12);
+    lv_obj_t *power = ps_ui_action_button(actions, power_text, M3E_BUTTON_TONAL, false,
+                                          power_pressed, (void *)ctx);
+    ps_ui_dense(power);
+    lv_obj_set_size(power, LV_SIZE_CONTENT, m3e_scale_px(34));
+    ps_ui_text_font(lv_obj_get_child(power, 0), &lv_font_montserrat_12);
     lv_obj_set_ext_click_area(power, 7);
-    lv_obj_add_event_cb(power, power_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
 
 static bool health_good(const ps_ui_model *m) {
@@ -146,7 +146,7 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e
     lv_obj_set_height(card.card, LV_PCT(100));
     lv_obj_set_flex_grow(card.card, 1);
     ps_ui_card_fill(&card);
-    ps_ui_pad(card.card, m3e_scale_px(2), m3e_scale_px(1), 0);
+    ps_ui_card_inset(&card, PS_UI_CARD_HOME);
     ps_ui_pad(card.body, 0, m3e_scale_px(3), 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

@@ -218,8 +218,10 @@ void ps_print_action_confirm_delete(const char *relative_path, const char *displ
     lv_obj_add_event_cb(s_delete_dialog, delete_dialog_deleted, LV_EVENT_DELETE, NULL);
 }
 
-ps_card_parts ps_print_media_card(lv_obj_t *parent) {
-    return ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+ps_card_parts ps_print_media_card(lv_obj_t *parent, int32_t inset) {
+    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+    ps_ui_pad_media_card(&card, inset);
+    return card;
 }
 
 static void bind_tree(lv_obj_t *root) {
