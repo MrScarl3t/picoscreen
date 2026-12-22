@@ -30,6 +30,12 @@ void ps_wifi_read_proc_gateway(const char *iface, char *out, size_t cap) {
         return;
     char fallback[48] = {0};
     while (fgets(line, sizeof(line), file) != NULL) {
+        if (strlen(line) == sizeof(line) - 1 && strchr(line, '\n') == NULL) {
+            int byte;
+            while ((byte = fgetc(file)) != '\n' && byte != EOF) {
+            }
+            continue;
+        }
         char gateway[48];
         char name[24];
         ps_wifi_parse_proc_gateway(line, iface, gateway, sizeof(gateway));

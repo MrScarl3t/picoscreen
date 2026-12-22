@@ -9,6 +9,7 @@
 
 #include <inttypes.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "net/ps_files_net.h"
@@ -139,13 +140,18 @@ bool ps_app_files_start_next_meta(ps_app_files *files, int64_t now) {
 }
 
 void ps_app_files_list_done(ps_app_files *files, int64_t now) {
-    ps_file_entry old[PS_UI_FILES_MAX];
     uint16_t old_count = ps_app_files_visible_count(files);
     uint16_t old_done = files->meta_done;
+    ps_file_entry *old = old_count ? malloc(old_count * sizeof(*old)) : NULL;
+    if (old_count && !old) {
+        files->next_list_ms = now + PS_FILES_RETRY_MS;
+        return;
+    }
     for (uint16_t i = 0; i < old_count; i++)
         old[i] = *ps_files_at(&files->list, i);
     if (ps_parse_file_list(files->response->body, files->response->body_length, &files->list) !=
         PS_OK) {
+        free(old);
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
     }
@@ -168,6 +174,7 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
             break;
         }
     }
+    free(old);
     files->have_list = true;
     files->next_list_ms = now + PS_FILES_REFRESH_MS;
 }
@@ -219,30 +226,35 @@ bool ps_app_files_finish_meta(ps_app_files *files, int64_t now) {
 }
 
 bool ps_app_files_finish_history(ps_app_files *files, int64_t now) {
-    ps_history parsed;
-    if (ps_parse_history(files->response->body, files->response->body_length, &parsed) != PS_OK) {
+    ps_history *parsed = malloc(sizeof(*parsed));
+    if (!parsed ||
+        ps_parse_history(files->response->body, files->response->body_length, parsed) != PS_OK) {
+        free(parsed);
         files->next_history_ms = now + PS_FILES_HISTORY_RETRY_MS;
         return false;
     }
-    files->history = parsed;
-    files->have_history = parsed.available;
+    files->history = *parsed;
+    free(parsed);
+    files->have_history = files->history.available;
     files->next_history_ms = now + PS_FILES_HISTORY_REFRESH_MS;
-    return parsed.available;
+    return files->have_history;
 }
 
 bool ps_app_files_finish_queue(ps_app_files *files, ps_ui_model *model, int64_t now) {
-    ps_job_queue parsed;
-    bool changed;
-    if (ps_parse_job_queue(files->response->body, files->response->body_length, &parsed) != PS_OK) {
+    ps_job_queue *parsed = malloc(sizeof(*parsed));
+    if (!parsed ||
+        ps_parse_job_queue(files->response->body, files->response->body_length, parsed) != PS_OK) {
+        free(parsed);
         files->next_queue_ms = now + PS_FILES_QUEUE_RETRY_MS;
         return false;
     }
-    changed = !ps_app_files_same_queue(&parsed, model);
-    files->queue = parsed;
+    bool changed = !ps_app_files_same_queue(parsed, model);
+    files->queue = *parsed;
     files->have_queue = true;
     files->next_queue_ms = now + PS_FILES_QUEUE_REFRESH_MS;
     if (changed)
-        ps_app_files_copy_queue(&parsed, model);
+        ps_app_files_copy_queue(parsed, model);
+    free(parsed);
     return changed;
 }
 

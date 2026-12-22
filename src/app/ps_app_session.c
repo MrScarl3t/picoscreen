@@ -16,6 +16,7 @@
 #include "net/ps_http.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/screens/ps_modal_dryer.h"
 
 bool ps_app_loopback_url(const char *url) {
     return url != NULL &&
@@ -45,6 +46,7 @@ static ps_err_t session_start(ps_app *app, const char *url) {
     ps_session_set_auto_reconnect(
         &app->session, ps_setting_get_bool(&app->options.settings, PS_SET_AUTO_RECONNECT));
     ps_app_caps_seed_session(app);
+    app->session.command_completed = ps_modal_dryer_command_completed;
     ps_session_start(&app->session, ps_now_ms());
     app->session_ready = true;
     ps_ui_intent_set_sink(session_sink, app);
@@ -72,6 +74,7 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
         memcpy(selected_url, url, strlen(url) + 1);
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
+    ps_modal_dryer_reset();
     if (app->session_ready) {
         ps_session_shutdown(&app->session);
         app->session_ready = false;

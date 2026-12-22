@@ -78,7 +78,6 @@ static ps_scroll_snapshot capture_active_scroll(void) {
     lv_obj_t *content = ps_shell_content();
     if (!content)
         return snap;
-    lv_obj_update_layout(content);
     capture_scrolls(content, &snap);
     return snap;
 }
@@ -251,13 +250,15 @@ static void show_screen_internal(int32_t index, bool from_back) {
         lv_obj_set_width(page, LV_PCT(100));
         lv_obj_set_flex_grow(page, 1);
     }
-    if (saved.count > 0) {
-        lv_obj_update_layout(content);
-        int32_t scroll_index = 0;
-        restore_scrolls(content, &saved, &scroll_index);
+    for (int32_t i = 0; i < saved.count; i++) {
+        if (saved.y[i] != 0) {
+            lv_obj_update_layout(content);
+            int32_t scroll_index = 0;
+            restore_scrolls(content, &saved, &scroll_index);
+            break;
+        }
     }
 }
-
 void ps_ui_show_screen(int32_t index) {
     show_screen_internal(index, false);
 }

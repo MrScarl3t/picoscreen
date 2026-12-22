@@ -14,6 +14,7 @@
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_history.h"
 #include "ui/ps_ui_util.h"
 
 #define GRAPH_MAX_SERIES 5
@@ -152,26 +153,26 @@ static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
 }
 
 static void push_history(graph_state *st) {
-    ps_temp_sample_t samples[PS_UI_TEMP_HISTORY_MAX];
-    size_t count = ps_ui_temp_history(samples, PS_UI_TEMP_HISTORY_MAX);
+    size_t count = ps_ui_history_count();
     size_t first = 0;
     if (count == 0)
         return;
     if (st->last_ms == 0)
         first = count > GRAPH_POINTS ? count - GRAPH_POINTS : 0;
     else {
-        while (first < count && samples[first].at_ms <= st->last_ms)
+        while (first < count && ps_ui_history_at(first)->at_ms <= st->last_ms)
             first++;
     }
     if (first >= count)
         return;
     bool changed = false;
     for (size_t i = first; i < count && !changed; i++) {
+        const ps_temp_sample_t *sample = ps_ui_history_at(i);
         for (int p = 0; p < st->count; p++) {
             const graph_pill *pill = &st->pills[p];
             if (!pill->series || !pill->spec->sample)
                 continue;
-            float value = pill->spec->sample(&samples[i]);
+            float value = pill->spec->sample(sample);
             if (value >= 0.0f && !(value == 0.0f && !pill->have_value) &&
                 (!pill->have_value || (int32_t)value != (int32_t)pill->last_value))
                 changed = true;
@@ -179,11 +180,12 @@ static void push_history(graph_state *st) {
     }
     if (changed) {
         for (size_t i = first; i < count; i++) {
+            const ps_temp_sample_t *sample = ps_ui_history_at(i);
             for (int p = 0; p < st->count; p++) {
                 graph_pill *pill = &st->pills[p];
                 if (!pill->series || !pill->spec->sample)
                     continue;
-                float value = pill->spec->sample(&samples[i]);
+                float value = pill->spec->sample(sample);
                 if (value < 0.0f || (value == 0.0f && !pill->have_value))
                     continue; /* Sensor absent: skip rather than plotting -1. */
                 /* Hidden series keep accumulating so re-enabling shows continuity. */
@@ -193,7 +195,7 @@ static void push_history(graph_state *st) {
             }
         }
     }
-    st->last_ms = samples[count - 1].at_ms;
+    st->last_ms = ps_ui_history_at(count - 1)->at_ms;
 }
 
 static void graph_tick(lv_timer_t *timer) {

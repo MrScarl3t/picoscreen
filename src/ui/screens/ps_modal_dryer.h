@@ -12,11 +12,13 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "core/ps_err.h"
 #include "lvgl.h"
 
 void ps_modal_dryer_open(lv_obj_t *parent);
 bool ps_modal_dryer_is_drying(void);
 int32_t ps_modal_dryer_temp_c(void);
 void ps_modal_dryer_reset(void);
+void ps_modal_dryer_command_completed(uint32_t tag, ps_err_t error);
 
 #endif /* PS_MODAL_DRYER_H */

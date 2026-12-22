@@ -20,6 +20,7 @@
 static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
 static bool s_control;
+static uint64_t s_sink_generation;
 static lv_obj_t *s_toast;
 
 #define TOAST_SUCCESS_MS 2400
@@ -135,6 +136,10 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
         snprintf(title, title_cap, "Firmware restart?");
         snprintf(message, message_cap, "Restart printer firmware? Active prints will stop.");
         break;
+    case PS_INTENT_GCODE:
+        snprintf(title, title_cap, "Run G-code?");
+        snprintf(message, message_cap, "Send the entered command to the printer?");
+        break;
     case PS_INTENT_QUEUE_CLEAR:
         snprintf(title, title_cap, "%s", PS_UI_TR(queue_clear_confirm));
         snprintf(message, message_cap, "%s", PS_UI_TR(queue_clear_note));
@@ -151,19 +156,28 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
     }
 }
 
+typedef struct pending_confirmation {
+    ps_command_intent intent;
+    uint64_t sink_generation;
+} pending_confirmation;
+
 static void confirmed(void *user_data) {
-    ps_command_intent *pending = user_data;
+    pending_confirmation *pending = user_data;
     if (!pending)
         return;
-    if (s_control) {
-        pending->confirmed = true;
-        (void)deliver(pending);
+    if (pending->sink_generation != s_sink_generation) {
+        feedback("Printer session changed - submit the command again", true);
+    } else if (s_control) {
+        pending->intent.confirmed = true;
+        (void)deliver(&pending->intent);
     } else {
         feedback("Session is read-only; control is disabled", true);
     }
 }
 
 void ps_ui_intent_set_sink(ps_intent_sink_fn sink, void *user_data) {
+    if (s_sink != sink || s_sink_user != user_data)
+        s_sink_generation++;
     s_sink = sink;
     s_sink_user = user_data;
 }
@@ -176,7 +190,7 @@ bool ps_ui_intent_control(void) {
     return s_control;
 }
 
-ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
+static ps_err_t submit(ps_command_intent intent, bool confirm) {
     const ps_ui_model *model = ps_ui_model_get();
     char title[64];
     char message[192];
@@ -196,11 +210,12 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
     }
     intent.snapshot_gen = model == NULL ? 0 : model->generation;
     if (!intent.confirmed &&
-        ps_intent_needs_confirm(&intent, model == NULL ? PS_PRINT_UNKNOWN : model->snap.state)) {
-        ps_command_intent *pending = lv_malloc(sizeof(*pending));
+        (confirm ||
+         ps_intent_needs_confirm(&intent, model == NULL ? PS_PRINT_UNKNOWN : model->snap.state))) {
+        pending_confirmation *pending = lv_malloc(sizeof(*pending));
         if (!pending)
             return PS_ERR_NOMEM;
-        *pending = intent;
+        *pending = (pending_confirmation){.intent = intent, .sink_generation = s_sink_generation};
         confirm_message(&intent, title, sizeof(title), message, sizeof(message));
         if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed,
                                       pending, lv_free))
@@ -208,4 +223,13 @@ ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
         return PS_ERR_CONFIRM_REQUIRED;
     }
     return deliver(&intent);
+}
+
+ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
+    return submit(intent, false);
+}
+
+ps_err_t ps_ui_intent_submit_with_confirmation(ps_command_intent intent) {
+    intent.confirmed = false;
+    return submit(intent, true);
 }

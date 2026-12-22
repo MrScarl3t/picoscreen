@@ -19,19 +19,34 @@
 #include "net/ps_session_internal.h"
 #include "ps_ws_test_support.h"
 
+static uint32_t completed_tag;
+static ps_err_t completed_error;
+
+static void record_completion(uint32_t tag, ps_err_t error) {
+    completed_tag = tag;
+    completed_error = error;
+}
+
 static void check_command_result(char *json_text, uint32_t id, ps_err_t expected) {
     ps_session session;
     ps_json_doc document;
     ps_session_init(&session);
     session.cmd_state = PS_CMD_INFLIGHT;
     session.cmd_id = id;
+    session.cmd_completion_tag = id + 100;
+    session.command_completed = record_completion;
+    completed_tag = 0;
     session.cmd_deadline_ms = 1234;
     session.cmd_result = PS_ERR_IO;
     session.status.command_state = PS_CMD_INFLIGHT;
     session.status.command_result = PS_ERR_IO;
     PS_CHECK(ps_json_parse(json_text, strlen(json_text), session.arena, sizeof(session.arena),
                            &document) == PS_OK);
+    PS_CHECK(!ps_session_cmd_handle_result(&session, id + 1, document.root));
+    PS_CHECK(completed_tag == 0);
     PS_CHECK(ps_session_cmd_handle_result(&session, id, document.root));
+    PS_CHECK(completed_tag == id + 100 && completed_error == expected);
+    PS_CHECK(session.cmd_completion_tag == 0);
     PS_CHECK(session.cmd_result == expected);
     PS_CHECK(session.status.command_result == expected);
     PS_CHECK(session.cmd_state == PS_CMD_IDLE);

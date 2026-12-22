@@ -42,6 +42,10 @@ static int32_t s_selected;
 static bool s_drying;
 static int32_t s_temp_c;
 static int32_t s_preset_idx = -1;
+static int32_t s_pending_preset = -1;
+static uint32_t s_next_tag;
+static uint32_t s_pending_tag;
+static bool s_refresh_pending;
 
 static void preset_update(void) {
     for (int32_t i = 0; i < DRYER_PRESET_COUNT; i++)
@@ -51,6 +55,7 @@ static void preset_update(void) {
 
 static void refresh_async(void *unused) {
     (void)unused;
+    s_refresh_pending = false;
     ps_ui_refresh_screen();
 }
 
@@ -73,6 +78,48 @@ static void preset_pressed(lv_event_t *e) {
     preset_update();
 }
 
+void ps_modal_dryer_command_completed(uint32_t tag, ps_err_t error) {
+    if (tag == 0 || tag != s_pending_tag)
+        return;
+    s_pending_tag = 0;
+    if (error != PS_OK) {
+        ps_ui_toast_show(error == PS_ERR_UNCERTAIN ? "Dryer outcome uncertain - check the printer"
+                                                   : "Filament dryer command failed",
+                         2600, true);
+        return;
+    }
+    s_preset_idx = s_pending_preset;
+    s_drying = s_preset_idx >= 0;
+    s_temp_c = s_drying ? s_presets[s_preset_idx].temp_c : 0;
+    if (s_drying) {
+        const dryer_preset *preset = &s_presets[s_preset_idx];
+        char toast[96];
+        snprintf(toast, sizeof(toast), "Filament Dryer started: %s (%dC - %dh)", preset->name,
+                 (int)preset->temp_c, (int)preset->hours);
+        ps_ui_toast_show(toast, 2600, false);
+    } else {
+        ps_ui_toast_show("Filament Dryer stopped", 2400, false);
+    }
+    if (!s_refresh_pending)
+        s_refresh_pending = lv_async_call(refresh_async, NULL) == LV_RESULT_OK;
+}
+
+static void submit_dryer(const char *gcode, int32_t preset) {
+    if (s_pending_tag != 0)
+        return;
+    if (++s_next_tag == 0)
+        ++s_next_tag;
+    ps_command_intent intent = ps_intent_gcode(gcode);
+    intent.completion_tag = s_next_tag;
+    if (ps_ui_intent_submit(intent) != PS_OK)
+        return;
+    s_pending_tag = intent.completion_tag;
+    s_pending_preset = preset;
+    if (s_dialog)
+        m3e_modal_close(s_dialog);
+    ps_ui_toast_show("Waiting for Moonraker to confirm the dryer command", 2600, false);
+}
+
 static void start_pressed(lv_event_t *e) {
     (void)e;
     if (s_selected < 0 || s_selected >= DRYER_PRESET_COUNT)
@@ -81,35 +128,12 @@ static void start_pressed(lv_event_t *e) {
     char gcode[PS_GCODE_MAX];
     snprintf(gcode, sizeof(gcode), "DRYER_START TEMP=%d DURATION=%d", (int)preset->temp_c,
              (int)preset->duration_min);
-    if (ps_ui_intent_submit(ps_intent_gcode(gcode)) != PS_OK) {
-        ps_ui_toast_show("Filament dryer command failed", 2400, true);
-        return;
-    }
-    s_drying = true;
-    s_temp_c = preset->temp_c;
-    s_preset_idx = s_selected;
-    if (s_dialog)
-        m3e_modal_close(s_dialog);
-    char toast[96];
-    snprintf(toast, sizeof(toast), "Filament Dryer started: %s (%dC - %dh)", preset->name,
-             (int)preset->temp_c, (int)preset->hours);
-    ps_ui_toast_show(toast, 2600, false);
-    lv_async_call(refresh_async, NULL);
+    submit_dryer(gcode, s_selected);
 }
 
 static void stop_pressed(lv_event_t *e) {
     (void)e;
-    if (ps_ui_intent_submit(ps_intent_gcode("DRYER_STOP")) != PS_OK) {
-        ps_ui_toast_show("Filament dryer command failed", 2400, true);
-        return;
-    }
-    s_drying = false;
-    s_temp_c = 0;
-    s_preset_idx = -1;
-    if (s_dialog)
-        m3e_modal_close(s_dialog);
-    ps_ui_toast_show("Filament Dryer stopped", 2400, false);
-    lv_async_call(refresh_async, NULL);
+    submit_dryer("DRYER_STOP", -1);
 }
 
 static void build_presets(lv_obj_t *body) {
@@ -174,6 +198,10 @@ void ps_modal_dryer_open(lv_obj_t *parent) {
         ps_ui_toast_show("No filament dryer configured", 2400, false);
         return;
     }
+    if (s_pending_tag != 0) {
+        ps_ui_toast_show("Waiting for Moonraker to confirm the dryer command", 2600, false);
+        return;
+    }
     if (!parent || s_dialog)
         return;
     lv_obj_t *dialog = ps_modal_open(parent, "Filament Dryer");
@@ -221,6 +249,11 @@ int32_t ps_modal_dryer_temp_c(void) {
 }
 
 void ps_modal_dryer_reset(void) {
+    s_pending_tag = 0;
+    if (s_refresh_pending) {
+        lv_async_call_cancel(refresh_async, NULL);
+        s_refresh_pending = false;
+    }
     if (s_dialog) {
         lv_obj_t *dialog = s_dialog;
         s_dialog = NULL;

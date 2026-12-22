@@ -62,6 +62,20 @@ void ps_wifi_parse_ipv4_inet(const char *text, char *out, size_t cap) {
         }
     }
 }
+static bool route_uses_iface(const char *cursor, const char *iface) {
+    size_t iface_length = strlen(iface);
+    bool device_next = false;
+    while (*cursor) {
+        cursor += strspn(cursor, " 	");
+        size_t length = strcspn(cursor, " 	");
+        if (device_next && length == iface_length && strncmp(cursor, iface, length) == 0)
+            return true;
+        device_next = length == 3 && strncmp(cursor, "dev", length) == 0;
+        cursor += length;
+    }
+    return false;
+}
+
 void ps_wifi_parse_gateway(const char *text, const char *iface, char *out, size_t cap) {
     const char *p = text;
     char fallback[48] = {0};
@@ -80,12 +94,7 @@ void ps_wifi_parse_gateway(const char *text, const char *iface, char *out, size_
             ps_wifi_copy_line(line, sizeof(line), p, len);
             const char *cursor = line + 12;
             if (next_token(&cursor, gw, sizeof(gw)) && gw[0]) {
-                char dev_match[64];
-                snprintf(dev_match, sizeof(dev_match), " dev %s", iface);
-                const char *match = strstr(line, dev_match);
-                if (!iface[0] ||
-                    (match != NULL && (match[sizeof(" dev ") - 1 + strlen(iface)] == '\0' ||
-                                       match[sizeof(" dev ") - 1 + strlen(iface)] == ' '))) {
+                if (!iface[0] || route_uses_iface(cursor, iface)) {
                     ps_wifi_copy_str(out, cap, gw);
                     return;
                 }

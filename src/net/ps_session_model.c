@@ -100,6 +100,8 @@ void ps_session_init(ps_session *session) {
     session->dirty = 0;
     session->cmd_state = PS_CMD_IDLE;
     session->cmd_id = 0;
+    session->cmd_completion_tag = 0;
+    session->command_completed = NULL;
     session->cmd_deadline_ms = 0;
     session->cmd_result = PS_OK;
     session->gate.session_gen = 0;
@@ -202,7 +204,10 @@ void ps_session_set_kinematics(ps_session *session, const char *cfg, size_t len)
     static const char *const names[] = {"CoreXY", "CoreXZ", "Cartesian", "Delta", "Polar"};
     const char *line = cfg;
     const char *end = cfg ? cfg + len : NULL;
-    if (!session || !cfg || len == 0)
+    if (!session)
+        return;
+    session->kinematics[0] = '\0';
+    if (!cfg || len == 0)
         return;
     while (line && line < end) {
         const char *eol = memchr(line, '\n', (size_t)(end - line));

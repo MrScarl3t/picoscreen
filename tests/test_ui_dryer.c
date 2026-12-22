@@ -102,6 +102,10 @@ void check_m19_dryer(int32_t w, int32_t h) {
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
     PS_CHECK(strcmp(cap.text, "DRYER_START TEMP=55 DURATION=360") == 0);
+    PS_CHECK(cap.completion_tag != 0 && !ps_modal_dryer_is_drying());
+    ps_modal_dryer_command_completed(cap.completion_tag + 1, PS_OK);
+    PS_CHECK(!ps_modal_dryer_is_drying());
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PETG/TPU (55C - 6h)", false) !=
              NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer", false) == NULL);
@@ -126,6 +130,13 @@ void check_m19_dryer(int32_t w, int32_t h) {
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 2 && cap.kind == PS_INTENT_GCODE);
     PS_CHECK(strcmp(cap.text, "DRYER_STOP") == 0);
+    PS_CHECK(ps_modal_dryer_is_drying());
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_ERR_PROTOCOL);
+    PS_CHECK(ps_modal_dryer_is_drying());
+    ps_modal_dryer_open(layer);
+    test_ui_click_label_button(layer, "Stop dryer");
+    PS_CHECK(cap.calls == 3 && strcmp(cap.text, "DRYER_STOP") == 0);
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer stopped", false) != NULL);
     PS_CHECK(!ps_modal_dryer_is_drying());
     PS_CHECK(ps_modal_dryer_temp_c() == 0);
@@ -160,6 +171,7 @@ void check_m19_dryer(int32_t w, int32_t h) {
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
     PS_CHECK(strcmp(cap.text, "DRYER_START TEMP=45 DURATION=240") == 0);
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PLA (45C - 4h)", false) !=
              NULL);
     test_ui_advance_ms(20);
@@ -172,6 +184,7 @@ void check_m19_dryer(int32_t w, int32_t h) {
     test_ui_click_label_button(layer, "Stop dryer");
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 2 && strcmp(cap.text, "DRYER_STOP") == 0);
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     test_ui_advance_ms(20);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Dryer", false) != NULL);

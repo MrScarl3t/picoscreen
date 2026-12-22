@@ -204,7 +204,7 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
 }
 
 bool ps_layout_load(ps_layout *layout, const char *path) {
-    char buffer[4096];
+    const long max_bytes = 4096;
     int fd = open(path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
     struct stat state;
     if (fd < 0 || fstat(fd, &state) != 0 || !S_ISREG(state.st_mode)) {
@@ -225,7 +225,13 @@ bool ps_layout_load(ps_layout *layout, const char *path) {
         return false;
     }
     long size = ftell(f);
-    if (size < 0 || size >= (long)sizeof(buffer)) {
+    if (size < 0 || size >= max_bytes) {
+        fclose(f);
+        ps_layout_default(layout);
+        return false;
+    }
+    char *buffer = malloc((size_t)size + 1);
+    if (!buffer) {
         fclose(f);
         ps_layout_default(layout);
         return false;
@@ -234,16 +240,12 @@ bool ps_layout_load(ps_layout *layout, const char *path) {
     size_t n = fread(buffer, 1, (size_t)size, f);
     bool read_ok = n == (size_t)size && ferror(f) == 0;
     fclose(f);
-    if (!read_ok) {
-        ps_layout_default(layout);
-        return false;
-    }
     buffer[n] = '\0';
-    if (!ps_layout_parse(layout, buffer)) {
+    bool valid = read_ok && ps_layout_parse(layout, buffer);
+    free(buffer);
+    if (!valid)
         ps_layout_default(layout);
-        return false;
-    }
-    return true;
+    return valid;
 }
 
 bool ps_layout_tile_active(const ps_layout_tile *tile, const ps_guard_ctx *ctx) {

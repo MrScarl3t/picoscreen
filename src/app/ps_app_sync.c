@@ -10,9 +10,9 @@
 #include <ctype.h>
 #include <math.h>
 #include <stddef.h>
-#include <stdio.h>
 #include <string.h>
 
+#include "core/ps_str.h"
 #include "core/ps_time.h"
 #include "core/ps_types.h"
 
@@ -137,15 +137,15 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         if (model->excluded_count > PS_UI_EXCLUDED_MAX)
             model->excluded_count = PS_UI_EXCLUDED_MAX;
         for (uint8_t index = 0; index < model->excluded_count; index++) {
-            snprintf(model->excluded[index], sizeof(model->excluded[index]), "%s",
-                     snapshot->excluded[index]);
+            ps_copy_text(model->excluded[index], sizeof(model->excluded[index]),
+                         snapshot->excluded[index]);
         }
         model->object_count = snapshot->object_count;
         if (model->object_count > PS_UI_OBJECTS_MAX)
             model->object_count = PS_UI_OBJECTS_MAX;
         for (uint8_t index = 0; index < model->object_count; index++) {
-            snprintf(model->objects[index], sizeof(model->objects[index]), "%s",
-                     snapshot->objects[index]);
+            ps_copy_text(model->objects[index], sizeof(model->objects[index]),
+                         snapshot->objects[index]);
         }
     }
     if (console_changed || snapshot->sequence != *sequence) {
@@ -157,19 +157,19 @@ bool ps_app_model_sync(ps_ui_model *model, ps_session *session, int64_t now, uin
         start =
             (session->console_head + PS_SESSION_CONSOLE_LINES - count) % PS_SESSION_CONSOLE_LINES;
         for (uint32_t index = 0; index < count; index++) {
-            snprintf(model->console[index], sizeof(model->console[index]), "%s",
-                     session->console[start]);
+            ps_copy_text(model->console[index], sizeof(model->console[index]),
+                         session->console[start]);
             start = (start + 1u) % PS_SESSION_CONSOLE_LINES;
         }
         model->console_count = (uint8_t)count;
         model->console_seq = session->console_seq;
     }
     model->generation = session->generation;
-    snprintf(model->kinematics, sizeof(model->kinematics), "%s", session->kinematics);
+    ps_copy_text(model->kinematics, sizeof(model->kinematics), session->kinematics);
     model->control_enabled = session->control_enabled;
     if (session->server.klippy_state[0] != '\0') {
-        snprintf(model->klippy_state, sizeof(model->klippy_state), "%s",
-                 session->server.klippy_state);
+        ps_copy_text(model->klippy_state, sizeof(model->klippy_state),
+                     session->server.klippy_state);
         model->klippy_shutdown = klippy_shutdown_now;
     }
     model->link_state = link;

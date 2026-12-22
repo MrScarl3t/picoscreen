@@ -143,21 +143,9 @@ void ps_console_terminal_tools(lv_obj_t *parent) {
 static void send_pressed(lv_event_t *e) {
     lv_obj_t *input = lv_event_get_user_data(e);
     const char *text = input ? lv_textarea_get_text(input) : NULL;
-    char line[PS_UI_CONSOLE_WIDTH + 4];
-    ps_err_t error;
     if (!send_available(text))
         return;
-    snprintf(line, sizeof(line), "> %s", text);
-    log_append(line);
-    error = ps_ui_intent_submit(ps_intent_gcode(text));
-    if (error == PS_OK) {
-        lv_textarea_set_text(input, "");
-        log_append("queued to Moonraker");
-    } else {
-        snprintf(line, sizeof(line), "blocked: %s", ps_err_name(error));
-        log_append(line);
-    }
-    log_render();
+    (void)ps_ui_intent_submit_with_confirmation(ps_intent_gcode(text));
 }
 
 static void keyboard_toggled(lv_event_t *e) {

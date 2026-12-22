@@ -122,6 +122,7 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     test_ui_click_label_button(layer, "Start");
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     test_ui_advance_ms(20);
     lv_obj_update_layout(ps_shell_content());
     for (size_t i = 0; i < sizeof(drying_labels) / sizeof(drying_labels[0]); i++)
@@ -131,6 +132,8 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     lv_obj_update_layout(layer);
     test_ui_click_label_button(layer, "Stop dryer");
     lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 2 && cap.kind == PS_INTENT_GCODE);
+    ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
     test_ui_advance_ms(20);
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);

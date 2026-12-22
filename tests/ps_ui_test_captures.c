@@ -32,6 +32,7 @@ ps_err_t sink_capture_gcode(const ps_command_intent *intent, void *user_data) {
         return PS_OK;
     capture->calls++;
     capture->kind = intent ? intent->kind : PS_INTENT_NONE;
+    capture->completion_tag = intent ? intent->completion_tag : 0;
     capture->text[0] = '\0';
     if (intent && intent->kind == PS_INTENT_GCODE)
         snprintf(capture->text, sizeof(capture->text), "%s", intent->data.gcode.text);

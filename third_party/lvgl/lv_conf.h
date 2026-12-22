@@ -56,7 +56,8 @@
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
 /** Size of the pool `lv_malloc()` allocates from. Needs to be at least 2kB (2048). */
-#define LV_MEM_SIZE (256 * 1024)
+/** Leave headroom above the observed 146,160-byte UI allocation peak. */
+#define LV_MEM_SIZE (224 * 1024)
 
 /** Place the pool at a fixed address instead of allocating it as a normal array.
  *  0: unused.
@@ -179,7 +180,7 @@
  *  buffered into a "simple" layer in chunks of this size.
  *  "Transformed layers" (if `transform_angle/zoom` are set) use larger buffers and can't be chunked.
  */
-#define LV_DRAW_LAYER_SIMPLE_BUF_SIZE 24576
+#define LV_DRAW_LAYER_SIMPLE_BUF_SIZE (16 * 1024)
 
 /** Limit for simple and transformed layers together; 0 means no limit.
  *  Must be at least `LV_DRAW_LAYER_SIMPLE_BUF_SIZE`, and with transformed layers large enough

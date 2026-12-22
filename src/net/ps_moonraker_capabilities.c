@@ -33,22 +33,22 @@ static uint32_t capability_for(const char *name) {
         flags |= PS_CAP_CHAMBER;
     }
     if (contains_ci(name, "webcam") || contains_ci(name, "camera")) {
-        return PS_CAP_CAMERA;
+        flags |= PS_CAP_CAMERA;
     }
     if (contains_ci(name, "dryer") || contains_ci(name, "filament_dryer")) {
-        return PS_CAP_DRYER;
+        return flags | PS_CAP_DRYER;
     }
     if (strcmp(name, "probe") == 0 || strcmp(name, "probe_eddy_current") == 0) {
-        return PS_CAP_PROBE;
+        return flags | PS_CAP_PROBE;
     }
     if (strcmp(name, "bed_mesh") == 0) {
-        return PS_CAP_BED_MESH;
+        return flags | PS_CAP_BED_MESH;
     }
     if (strcmp(name, "input_shaper") == 0) {
-        return PS_CAP_INPUT_SHAPER;
+        return flags | PS_CAP_INPUT_SHAPER;
     }
     if (strcmp(name, "mpc") == 0) {
-        return PS_CAP_MPC;
+        return flags | PS_CAP_MPC;
     }
     if (strncmp(name, "temperature_sensor", 18) == 0 || is_temperature_host(name) ||
         strncmp(name, "temperature_fan", 15) == 0) {
@@ -56,28 +56,28 @@ static uint32_t capability_for(const char *name) {
     }
     if (strstr(name, "filament_switch_sensor") != NULL ||
         strstr(name, "filament_motion_sensor") != NULL) {
-        return PS_CAP_FILAMENT_SENSOR;
+        return flags | PS_CAP_FILAMENT_SENSOR;
     }
     if (strstr(name, "mmu") != NULL) {
-        return PS_CAP_MMU;
+        return flags | PS_CAP_MMU;
     }
     if (strncmp(name, "AFC", 3) == 0) {
-        return PS_CAP_AFC;
+        return flags | PS_CAP_AFC;
     }
     if (strcmp(name, "toolhead") == 0) {
-        return PS_CAP_TOOLHEAD;
+        return flags | PS_CAP_TOOLHEAD;
     }
     if (strcmp(name, "gcode_move") == 0) {
-        return PS_CAP_GCODE_MOVE;
+        return flags | PS_CAP_GCODE_MOVE;
     }
     if (strcmp(name, "print_stats") == 0) {
-        return PS_CAP_PRINT_STATS;
+        return flags | PS_CAP_PRINT_STATS;
     }
     if (strcmp(name, "virtual_sdcard") == 0) {
-        return PS_CAP_VIRTUAL_SDCARD;
+        return flags | PS_CAP_VIRTUAL_SDCARD;
     }
     if (strcmp(name, "exclude_object") == 0) {
-        return PS_CAP_EXCLUDE_OBJECT;
+        return flags | PS_CAP_EXCLUDE_OBJECT;
     }
     if (strcmp(name, "fan") == 0 || strstr(name, "fan_generic") != NULL ||
         strcmp(name, "heater_fan") == 0 || strcmp(name, "controller_fan") == 0 ||

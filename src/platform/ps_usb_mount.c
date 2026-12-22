@@ -140,7 +140,6 @@ static int mount_source_rank(const char *line) {
 
 static void query_mount(bool *present, char *path, size_t capacity) {
     const char *override = getenv("PICOSCREEN_USB_MOUNT");
-    char text[PS_USB_MOUNTS_BUFFER];
     *present = false;
     if (capacity > 0) {
         path[0] = '\0';
@@ -157,10 +156,15 @@ static void query_mount(bool *present, char *path, size_t capacity) {
     FILE *file = fopen("/proc/self/mounts", "re");
     if (file == NULL)
         return;
+    char *text = malloc(PS_USB_MOUNTS_BUFFER);
+    if (!text) {
+        fclose(file);
+        return;
+    }
     int best_rank = -1;
-    while (fgets(text, sizeof(text), file)) {
+    while (fgets(text, PS_USB_MOUNTS_BUFFER, file)) {
         size_t length = strlen(text);
-        if (length == sizeof(text) - 1 && text[length - 1] != '\n') {
+        if (length == PS_USB_MOUNTS_BUFFER - 1 && text[length - 1] != '\n') {
             int c;
             while ((c = fgetc(file)) != '\n' && c != EOF) {
             }
@@ -178,6 +182,7 @@ static void query_mount(bool *present, char *path, size_t capacity) {
             }
         }
     }
+    free(text);
     fclose(file);
 }
 

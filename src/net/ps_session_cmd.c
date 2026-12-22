@@ -15,8 +15,22 @@ static void set_cmd_state(ps_session *session, ps_cmd_state state) {
     session->status.command_state = state;
 }
 
+static void notify_completed(ps_session *session, uint32_t tag, ps_err_t error) {
+    if (tag != 0 && session->command_completed)
+        session->command_completed(tag, error);
+}
+
+static void complete_inflight(ps_session *session, ps_err_t error) {
+    uint32_t tag = session->cmd_completion_tag;
+    session->cmd_completion_tag = 0;
+    notify_completed(session, tag, error);
+}
+
 static void clear_queue(ps_session *session) {
+    uint8_t count = session->cmd_queue_count;
     session->cmd_queue_count = 0;
+    for (uint8_t i = 0; i < count; i++)
+        notify_completed(session, session->cmd_queue[i].intent.completion_tag, PS_ERR_IO);
 }
 
 static void mark_uncertain(ps_session *session) {
@@ -26,6 +40,7 @@ static void mark_uncertain(ps_session *session) {
     session->cmd_result = PS_ERR_UNCERTAIN;
     session->status.command_result = PS_ERR_UNCERTAIN;
     set_cmd_state(session, PS_CMD_UNCERTAIN);
+    complete_inflight(session, PS_ERR_UNCERTAIN);
 }
 
 static ps_err_t queue_insert(ps_session *session, uint8_t index, const ps_command_intent *intent) {
@@ -72,6 +87,7 @@ static ps_err_t send_now(ps_session *session, const ps_command_intent *intent, p
     if (error == PS_OK) {
         session->cmd_id = id;
         session->cmd_kind = intent->kind;
+        session->cmd_completion_tag = intent->completion_tag;
         session->cmd_deadline_ms = now + (int64_t)PS_CMD_TIMEOUT_MS;
         session->cmd_result = PS_OK;
         session->status.command_result = PS_OK;
@@ -203,11 +219,14 @@ void ps_session_cmd_step(ps_session *session, int64_t now) {
     if (error != PS_OK) {
         session->status.command_result = error;
         set_cmd_state(session, PS_CMD_IDLE);
+        notify_completed(session, entry.intent.completion_tag, error);
         return;
     }
     error = send_now(session, &entry.intent, method, params, now);
     if (error == PS_OK)
         session->gate = gate;
+    else
+        notify_completed(session, entry.intent.completion_tag, error);
 }
 
 void ps_session_cmd_fail(ps_session *session) {
@@ -234,5 +253,6 @@ bool ps_session_cmd_handle_result(ps_session *session, uint32_t id, yyjson_val *
     session->cmd_id = 0;
     session->cmd_deadline_ms = 0;
     set_cmd_state(session, PS_CMD_IDLE);
+    complete_inflight(session, session->cmd_result);
     return true;
 }

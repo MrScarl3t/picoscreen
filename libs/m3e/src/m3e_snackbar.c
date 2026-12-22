@@ -35,7 +35,6 @@ static void slide(lv_obj_t *bar, int32_t from, int32_t to, uint32_t ms) {
 }
 
 static int32_t slide_distance(lv_obj_t *bar) {
-    lv_obj_update_layout(bar);
     return lv_obj_get_height(bar) + m3e_scale_px(16);
 }
 
@@ -147,8 +146,10 @@ lv_obj_t *m3e_snackbar_create(lv_obj_t *parent, const char *text, uint32_t durat
         return NULL;
     }
     lv_timer_set_repeat_count(state->timer, 1);
-    if (enter_ms)
+    if (enter_ms) {
+        lv_obj_update_layout(bar);
         slide(bar, slide_distance(bar), 0, enter_ms);
+    }
     return bar;
 }
 

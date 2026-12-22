@@ -42,14 +42,23 @@ bool ps_ui_history_take_reset_pending(void) {
     return pending;
 }
 
+const ps_temp_sample_t *ps_ui_history_at(size_t index) {
+    if (index >= s_history_count)
+        return NULL;
+    size_t oldest =
+        (s_history_head + PS_UI_TEMP_HISTORY_MAX - s_history_count) % PS_UI_TEMP_HISTORY_MAX;
+    return &s_history[(oldest + index) % PS_UI_TEMP_HISTORY_MAX];
+}
+
+size_t ps_ui_history_count(void) {
+    return s_history_count;
+}
+
 size_t ps_ui_temp_history(ps_temp_sample_t *out, size_t max) {
     size_t count = (s_history_count < max) ? s_history_count : max;
     if (!out || !max)
         return 0;
-    for (size_t i = 0; i < count; i++) {
-        size_t slot = (s_history_head + PS_UI_TEMP_HISTORY_MAX - s_history_count + i) %
-                      PS_UI_TEMP_HISTORY_MAX;
-        out[i] = s_history[slot];
-    }
+    for (size_t i = 0; i < count; i++)
+        out[i] = *ps_ui_history_at(i);
     return count;
 }

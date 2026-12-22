@@ -9,6 +9,7 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "config/ps_policy.h"
 #include "core/ps_diag.h"
@@ -224,14 +225,14 @@ static void build_cfg_preview(lv_obj_t *root) {
     lv_obj_set_ext_click_area(export_btn, 4);
     lv_obj_add_event_cb(export_btn, export_cfg_pressed, LV_EVENT_CLICKED, NULL);
 
-    char buf[2048];
-    buf[0] = '\0';
-    size_t n = ps_ui_cfg_preview(buf, sizeof(buf));
-    if (n >= sizeof(buf))
-        n = sizeof(buf) - 1;
-    buf[n] = '\0';
-    if (n == 0)
-        snprintf(buf, sizeof(buf), "Configuration preview unavailable");
+    const size_t capacity = 2048;
+    char *buf = malloc(capacity);
+    size_t n = 0;
+    if (buf) {
+        buf[0] = '\0';
+        n = ps_ui_cfg_preview(buf, capacity);
+        buf[n < capacity ? n : capacity - 1] = '\0';
+    }
 
     lv_obj_t *box = lv_obj_create(card.body);
     lv_obj_set_width(box, LV_PCT(100));
@@ -243,7 +244,9 @@ static void build_cfg_preview(lv_obj_t *root) {
     m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
     m3e_style_apply_shape(box, M3E_SHAPE_MD);
     ps_ui_pad(box, m3e_space(1), 0, 0);
-    lv_obj_t *text = ps_ui_label(box, buf, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *text = ps_ui_label(box, n ? buf : "Configuration preview unavailable", M3E_TEXT_MICRO,
+                                 M3E_ROLE_ON_SURFACE);
+    free(buf);
     ps_ui_text_font(text, &lv_font_montserrat_10);
     lv_obj_set_width(text, LV_PCT(100));
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);

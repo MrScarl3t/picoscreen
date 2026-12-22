@@ -61,6 +61,10 @@ static void test_status_and_routes(void) {
                           "default via 10.0.0.1 dev wlan0 metric 200\n",
                           "wlan0", out, sizeof(out));
     PS_CHECK(strcmp(out, "10.0.0.1") == 0);
+    ps_wifi_parse_gateway("default via 192.0.2.1 dev eth0\n"
+                          "default via 192.0.2.2 nexthop dev wlan00 nexthop dev wlan0\n",
+                          "wlan0", out, sizeof(out));
+    PS_CHECK(strcmp(out, "192.0.2.2") == 0);
     PS_CHECK(fixture_text("wifi_proc_route.txt", text, sizeof(text)));
     out[0] = '\0';
     ps_wifi_parse_proc_gateway(text, "wlan0", out, sizeof(out));

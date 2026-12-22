@@ -28,6 +28,7 @@ void check_alerts_modal(int32_t, int32_t);
 typedef struct gcode_capture {
     int calls;
     ps_intent_kind kind;
+    uint32_t completion_tag;
     char text[PS_GCODE_MAX];
 } gcode_capture;
 

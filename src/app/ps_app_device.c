@@ -2,7 +2,7 @@
  * Purpose: Applies and persists the discovered device profile around hardware open.
  * Ownership: Mutates only the caller-owned ps_app profile and path buffers.
  * Threading: Single-threaded startup/UI thread; file saves are atomic and bounded.
- * Lifetime: Fixed stack text buffers only; profile data lives in ps_app.
+ * Lifetime: Profile data lives in ps_app.
  * Related: app/ps_app_device.h, config/ps_device_cfg.h, layout/ps_layout.h.
  */
 #include "app/ps_app_device.h"
@@ -90,19 +90,19 @@ bool ps_app_device_prepare(ps_app *app) {
     return config_changed;
 }
 
-static bool formatted_differs(const ps_device_cfg *before, const ps_device_cfg *after) {
-    char before_text[PS_DEVICE_CFG_MAX_BYTES];
-    char after_text[PS_DEVICE_CFG_MAX_BYTES];
-    size_t before_length = 0;
-    size_t after_length = 0;
-    ps_err_t before_result =
-        ps_device_cfg_format(before, before_text, sizeof(before_text), &before_length);
-    ps_err_t after_result =
-        ps_device_cfg_format(after, after_text, sizeof(after_text), &after_length);
-    if (before_result != PS_OK || after_result != PS_OK) {
-        return true;
-    }
-    return before_length != after_length || memcmp(before_text, after_text, before_length) != 0;
+static bool profile_differs(const ps_device_cfg *before, const ps_device_cfg *after) {
+    int32_t before_diagonal = before->screen_diagonal_tenths;
+    int32_t after_diagonal = after->screen_diagonal_tenths;
+    /* Compare the fields written by ps_device_cfg_format, including its auto value. */
+    return strcmp(before->fb_path, after->fb_path) != 0 ||
+           before->native_width != after->native_width ||
+           before->native_height != after->native_height ||
+           before->display_rotate != after->display_rotate ||
+           (before_diagonal != after_diagonal && (before_diagonal > 0 || after_diagonal > 0)) ||
+           strcmp(before->present_mode, after->present_mode) != 0 ||
+           strcmp(before->evdev_path, after->evdev_path) != 0 ||
+           strcmp(before->backlight_path, after->backlight_path) != 0 ||
+           strcmp(before->board_id, after->board_id) != 0;
 }
 
 void ps_app_device_save(ps_app *app) {
@@ -143,7 +143,7 @@ void ps_app_device_sync(ps_app *app) {
     next.screen_diagonal_tenths = resolved_diagonal(
         app, ps_setting_get_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN));
     next.valid = true;
-    changed = formatted_differs(&app->device_cfg, &next);
+    changed = profile_differs(&app->device_cfg, &next);
     app->device_cfg = next;
     app->device_cfg_ready = true;
     if (changed) {

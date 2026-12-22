@@ -58,6 +58,9 @@ typedef enum ps_cmd_state {
     PS_CMD_UNCERTAIN = 2
 } ps_cmd_state;
 
+/* The session owner receives completions for nonzero tags on accepted commands. */
+typedef void (*ps_session_command_completed_fn)(uint32_t tag, ps_err_t error);
+
 typedef struct ps_session_queue_entry {
     ps_command_intent intent;
 } ps_session_queue_entry;
@@ -127,6 +130,8 @@ typedef struct ps_session {
     uint32_t dirty;
     ps_cmd_state cmd_state;
     ps_intent_kind cmd_kind;
+    uint32_t cmd_completion_tag;
+    ps_session_command_completed_fn command_completed;
     uint32_t cmd_id;
     int64_t cmd_deadline_ms;
     ps_err_t cmd_result;

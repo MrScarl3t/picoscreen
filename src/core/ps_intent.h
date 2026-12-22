@@ -96,6 +96,7 @@ typedef struct ps_command_intent {
     ps_intent_kind kind;
     uint64_t snapshot_gen;
     bool confirmed;
+    uint32_t completion_tag;
     union {
         struct {
             ps_home_axes axes;
