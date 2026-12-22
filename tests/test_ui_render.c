@@ -91,11 +91,7 @@ void check_print_preview(int32_t w, int32_t h) {
     ps_ui_set_display_dark(false);
     test_ui_advance_ms(950);
     uint32_t done = preview_pixels(preview);
-#if PS_TIER_ID >= 3
     PS_CHECK(start != halfway && halfway != done);
-#else
-    PS_CHECK(start == halfway && halfway == done);
-#endif
     lv_obj_delete(preview);
 
     for (int level = 0; level <= 2; ++level) {
