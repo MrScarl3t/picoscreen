@@ -270,5 +270,7 @@ Related: module or catalog entry.
 
 Pass reference-size Montserrat faces to the font resolver once. Use scaled pixel metrics for fixed control dimensions and percentages for a share of the available content width. Compare layout thresholds in reference units and keep measured viewport geometry in pixels. Keep font and control sizing on the shared token scale so the viewport cap applies consistently. For a card grid with a vertical scrollbar, reserve its gutter before measuring the content width.
 
+For ordered settings, place Off or the minimum on the left and On or the maximum on the right. Keep persisted configuration values stable through the selection callback. Both auto-sleep selectors share the same seven timeout presets in seconds.
+
 The Spoolman item dialog can set the active spool. Lane-specific assignments
 require a backend operation that takes a lane.

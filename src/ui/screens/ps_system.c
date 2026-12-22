@@ -154,7 +154,8 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, m3e
         m3e_icon_badge_icon(card.body, entry->icon, badge);
     else
         m3e_icon_badge_glyph(card.body, entry->glyph, badge);
-    if (entry->section == PS_SYS_MMU && !(ps_ui_model_get()->caps.flags & PS_CAP_MMU))
+    if (entry->section == PS_SYS_MMU &&
+        !(ps_ui_model_get()->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)))
         m3e_style_apply_bg(card.card, M3E_ROLE_SURFACE_LOW);
 
     lv_obj_t *title = ps_ui_label(card.body, ps_tr(entry->title, ps_ui_model_get()->language),

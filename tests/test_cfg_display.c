@@ -112,6 +112,14 @@ void test_screen_diagonal_setting(void) {
     PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
     PS_CHECK(strstr(output, "screen_diagonal_in: 0\n") != NULL);
 
+    const int32_t sleep_seconds[] = {0, 60, 180, 300, 600, 900, 1800};
+    for (size_t i = 0; i < sizeof(sleep_seconds) / sizeof(sleep_seconds[0]); i++) {
+        PS_CHECK(ps_setting_set_int(&settings, PS_SET_AUTO_SLEEP, sleep_seconds[i]) == PS_OK);
+        PS_CHECK(ps_cfg_write(&settings, output, sizeof(output), &output_length) == PS_OK);
+        PS_CHECK(ps_cfg_parse(output, output_length, &reparsed, &error) == PS_OK);
+        PS_CHECK(ps_setting_get_int(&reparsed, PS_SET_AUTO_SLEEP) == sleep_seconds[i]);
+    }
+
     {
         const char *bad[] = {"3.6", "4.2", "8.0", "abc", "4.35", "-1"};
         for (size_t i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {

@@ -128,7 +128,7 @@ static void ambient_content_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index > 1)
         index = 0;
-    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_CONTENT, index);
+    ps_ui_notify_setting(PS_UI_SETTING_AMBIENT_CONTENT, 1 - index);
     ps_sys_refresh_async();
 }
 
@@ -153,9 +153,9 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
                           &s_ambient_locked);
     ps_sys_note(card.body, PS_UI_TR(sleep_explanation));
 
-    const char *const delays[] = {PS_UI_TR(never), "5m", "10m", "30m"};
+    const char *const delays[] = {PS_UI_TR(off), "1m", "3m", "5m", "10m", "15m", "30m"};
     lv_obj_t *timeout_seg =
-        ps_sys_segment_row(card.body, PS_UI_TR(display_timeout), delays, 4,
+        ps_sys_segment_row(card.body, PS_UI_TR(display_timeout), delays, 7,
                            (uint32_t)ps_sys_sleep_index(m->auto_sleep), sleep_timeout_selected);
     ps_sys_policy_segment(timeout_seg, PS_UI_TR(display_timeout), "display.auto_sleep",
                           &s_ambient_locked);
@@ -177,10 +177,10 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.ambient_brightness"),
                              &s_ambient_locked);
 
-    const char *const density[] = {PS_UI_TR(full_info), PS_UI_TR(minimal)};
+    const char *const density[] = {PS_UI_TR(minimal), PS_UI_TR(full_info)};
     lv_obj_t *density_seg = ps_sys_segment_row(
         card.body, PS_UI_TR(info_density), density, 2,
-        (uint32_t)ps_sys_clamp_index(m->ambient_content, 0, 1, 0), ambient_content_selected);
+        (uint32_t)(1 - ps_sys_clamp_index(m->ambient_content, 0, 1, 0)), ambient_content_selected);
     ps_sys_policy_segment(density_seg, PS_UI_TR(info_density), "display.ambient_content",
                           &s_ambient_locked);
     lv_obj_t *shift_seg =

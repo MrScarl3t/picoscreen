@@ -154,8 +154,6 @@ static void keyboard_toggled(lv_event_t *e) {
         return;
     bool visible = lv_obj_is_visible(s_keyboard);
     lv_obj_set_hidden(s_keyboard, visible);
-    if (s_log_box)
-        lv_obj_set_hidden(s_log_box, !visible);
     if (!visible && s_input)
         lv_textarea_set_cursor_pos(s_input, LV_TEXTAREA_CURSOR_LAST);
 }
@@ -198,9 +196,13 @@ static void console_changed(lv_observer_t *observer, lv_subject_t *subject) {
 lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = ps_ui_col(parent);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_grow(pane, 1);
+    lv_obj_set_height(pane, 0);
     ps_ui_pad(pane, 0, m3e_space(2), 0);
 
     s_log_box = log_box(pane);
+    lv_obj_set_height(s_log_box, 0);
+    ps_ui_min_height(s_log_box, 0);
     fill_log(ctx->model);
     s_log = ps_ui_label(s_log_box, s_log_buf, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(s_log, LV_LABEL_LONG_WRAP);

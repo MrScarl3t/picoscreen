@@ -66,6 +66,21 @@ static void check_empty_inventory_after_loaded_lanes(void) {
     ps_spools_host_reset();
 }
 
+static void check_direct_tool_slot(void) {
+    ps_spools spools = {.spool_count = 2, .active_id = 2, .spools = {{.id = 1}, {.id = 2}}};
+    ps_spools_host_sync(&spools, 1, false);
+    PS_CHECK(ps_spools_host_count() == 1);
+    const ps_spool_host_slot *slot = ps_spools_host_at(0);
+    PS_CHECK(slot && slot->tool == 0 && slot->source_spool_id == 2 && slot->active);
+    ps_spools_host_sync(&spools, 1, true);
+    PS_CHECK(ps_spools_host_count() == 2);
+    spools.active_id = 0;
+    ps_spools_host_sync(&spools, 1, false);
+    slot = ps_spools_host_at(0);
+    PS_CHECK(ps_spools_host_count() == 1 && slot && !slot->present);
+    ps_spools_host_reset();
+}
+
 void check_m21_spools_remaining(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_spool_host_slot slot;
@@ -83,6 +98,7 @@ void check_m21_spools_remaining(int32_t w, int32_t h) {
     lv_obj_t *input;
 
     check_empty_inventory_after_loaded_lanes();
+    check_direct_tool_slot();
     g_per_m = ps_spools_remaining_grams_per_m("PLA");
     PS_CHECK(float_near(g_per_m, 100.0f * 0.0240528f * 1.24f, 0.001f));
     PS_CHECK(float_near(g_per_m, 2.9825f, 0.01f));

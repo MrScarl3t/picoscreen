@@ -23,8 +23,12 @@ void ps_ui_refresh_styles(void) {
 }
 
 void ps_ui_apply_font_family(const ps_ui_model *m) {
-    bool mono = m && m->font == 2;
-    m3e_tokens_set_font_family(mono ? M3E_FONT_MONO : M3E_FONT_SANS);
+    m3e_font_family_t family = M3E_FONT_SANS;
+    if (m && m->font == 2)
+        family = M3E_FONT_MONO;
+    else if (m && m->font == 4)
+        family = M3E_FONT_COMPACT;
+    m3e_tokens_set_font_family(family);
 }
 
 void ps_ui_set_panel_diagonal(int32_t tenths) {

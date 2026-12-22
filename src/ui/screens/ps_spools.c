@@ -116,7 +116,8 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
     }
     if (s_tab_from >= 0)
         m3e_connected_group_select(bar, (uint32_t)spools_tab(), true);
-    (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
+    if ((ctx->model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0u)
+        (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
     (void)ps_spools_dryer_button(row, ctx);
     if (tools > 1)
         ps_spools_filter_build(row, slot_total, tools);

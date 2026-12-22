@@ -139,13 +139,11 @@ void ps_session_merge_light(yyjson_val *status, ps_snapshot *snapshot) {
         const char *name = yyjson_get_str(key);
         yyjson_val *object = yyjson_obj_iter_get_val(key);
         yyjson_val *color_data;
-        double value;
         if (name == NULL || !yyjson_is_obj(object)) {
             continue;
         }
-        if (strncmp(name, "led ", 4) != 0 && strcmp(name, "led") != 0 &&
-            strncmp(name, "neopixel ", 9) != 0 && strncmp(name, "dotstar ", 8) != 0 &&
-            !(strncmp(name, "output_pin ", 11) == 0 && ps_contains_ci(name + 11, "light"))) {
+        if (strcmp(name, "led light0") != 0 && strcmp(name, "neopixel light0") != 0 &&
+            strcmp(name, "dotstar light0") != 0) {
             continue;
         }
         color_data = yyjson_obj_get(object, "color_data");
@@ -153,12 +151,6 @@ void ps_session_merge_light(yyjson_val *status, ps_snapshot *snapshot) {
             snapshot->light_present = true;
             snapshot->light_on = any_nonzero_color(color_data);
             snapshot->light_percent = snapshot->light_on ? 100u : 0u;
-            return;
-        }
-        if (number_present(object, "value", &value) && value >= 0.0 && value <= 1.0) {
-            snapshot->light_present = true;
-            snapshot->light_percent = (uint8_t)(value * 100.0 + 0.5);
-            snapshot->light_on = snapshot->light_percent > 0;
             return;
         }
     }

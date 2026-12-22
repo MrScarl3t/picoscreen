@@ -87,11 +87,15 @@ static const lv_font_t *family_font(const lv_font_t *font) {
     return font;
 }
 
+static int32_t font_scale_pct(void) {
+    return s_font_family == M3E_FONT_COMPACT ? s_scale_pct * 85 / 100 : s_scale_pct;
+}
+
 const lv_font_t *m3e_font_resolve(const lv_font_t *font) {
     int32_t base = m3e__font_base_px(font);
     if (base <= 0)
         return font;
-    return family_font(m3e__font_for_scaled_base(base, s_scale_pct));
+    return family_font(m3e__font_for_scaled_base(base, font_scale_pct()));
 }
 
 static void apply_metrics(void) {
@@ -103,7 +107,7 @@ static void apply_metrics(void) {
         lv_style_set_radius(&s_outline[i], radius);
     }
     for (int32_t i = 0; i < M3E_TEXT_COUNT; i++) {
-        const lv_font_t *font = m3e__font_for_text_role((m3e_text_role_t)i, s_scale_pct);
+        const lv_font_t *font = m3e__font_for_text_role((m3e_text_role_t)i, font_scale_pct());
         lv_style_set_text_font(&s_text[i], family_font(font));
     }
     for (int32_t i = 0; i < M3E_SHAPE_COUNT; i++)
@@ -113,9 +117,11 @@ static void apply_metrics(void) {
 }
 
 void m3e_tokens_set_font_family(m3e_font_family_t family) {
+    if (family != M3E_FONT_MONO && family != M3E_FONT_COMPACT)
+        family = M3E_FONT_SANS;
     if (s_font_family == family)
         return;
-    s_font_family = family == M3E_FONT_MONO ? M3E_FONT_MONO : M3E_FONT_SANS;
+    s_font_family = family;
     if (!s_style_ready)
         return;
     apply_metrics();

@@ -94,7 +94,7 @@ static void backlight_changed(lv_event_t *e) {
 static void motion_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.motion_level"))
         return;
-    int32_t level = 2 - (int32_t)(intptr_t)lv_event_get_user_data(e);
+    int32_t level = (int32_t)(intptr_t)lv_event_get_user_data(e);
     ps_ui_notify_setting(PS_UI_SETTING_MOTION_LEVEL, level);
 }
 
@@ -126,7 +126,7 @@ static void overview_selected(lv_event_t *e) {
 static void speed_selected(lv_event_t *e) {
     if (!ps_policy_setting_key_allowed("theme.motion_speed"))
         return;
-    static const int32_t speeds[] = {150, 100, 70};
+    static const int32_t speeds[] = {70, 100, 150};
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index > 2)
         index = 1;
@@ -200,14 +200,14 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
 static void build_presentation(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
     int32_t motion = ps_sys_clamp_index(m->motion_level, 0, 2, 2);
-    const char *const motion_modes[] = {PS_UI_TR(full), PS_UI_TR(essential), PS_UI_TR(off)};
+    const char *const motion_modes[] = {PS_UI_TR(off), PS_UI_TR(essential), PS_UI_TR(full)};
     lv_obj_t *motion_seg = ps_sys_segment_row(card.body, PS_UI_TR(motion), motion_modes, 3,
-                                              (uint32_t)(2 - motion), motion_selected);
+                                              (uint32_t)motion, motion_selected);
     ps_sys_policy_segment(motion_seg, PS_UI_TR(motion), "theme.motion_level", &s_policy_locked);
 
     int32_t speed = m->motion_speed;
-    uint32_t speed_active = speed == 150 ? 0u : speed == 70 ? 2u : 1u;
-    const char *const speed_modes[] = {PS_UI_TR(fast), PS_UI_TR(normal), PS_UI_TR(relaxed)};
+    uint32_t speed_active = speed == 150 ? 2u : speed == 70 ? 0u : 1u;
+    const char *const speed_modes[] = {PS_UI_TR(relaxed), PS_UI_TR(normal), PS_UI_TR(fast)};
     lv_obj_t *speed_seg = ps_sys_segment_row(card.body, PS_UI_TR(motion_speed), speed_modes, 3,
                                              speed_active, speed_selected);
     ps_sys_policy_segment(speed_seg, PS_UI_TR(motion_speed), "theme.motion_speed",

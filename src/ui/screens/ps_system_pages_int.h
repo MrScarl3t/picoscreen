@@ -132,18 +132,18 @@ static inline lv_obj_t *ps_sys_tile(lv_obj_t *parent, m3e_role_t bg) {
     return box;
 }
 
-/* Shared auto-sleep choice mapping (Never/5m/10m/30m) for Display and Safety cards. */
+/* Shared auto-sleep choice mapping for Display and Safety cards. */
 static inline int32_t ps_sys_sleep_index(int32_t seconds) {
-    static const int32_t values[4] = {0, 300, 600, 1800};
-    for (int32_t i = 0; i < 4; i++)
+    static const int32_t values[7] = {0, 60, 180, 300, 600, 900, 1800};
+    for (int32_t i = 0; i < 7; i++)
         if (values[i] == seconds)
             return i;
-    return 2;
+    return 4;
 }
 static inline int32_t ps_sys_sleep_seconds(int32_t index) {
-    static const int32_t values[4] = {0, 300, 600, 1800};
-    if (index < 0 || index > 3)
-        index = 2;
+    static const int32_t values[7] = {0, 60, 180, 300, 600, 900, 1800};
+    if (index < 0 || index > 6)
+        index = 4;
     return values[index];
 }
 

@@ -29,6 +29,14 @@ void test_m19_capabilities(void) {
     PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
     PS_CHECK((capabilities.flags & PS_CAP_PURGE_LINE) != 0);
 
+    char status_lights[] = "{\"result\":{\"objects\":[\"neopixel status\",\"output_pin light\"]}}";
+    PS_CHECK(ps_parse_objects_list(status_lights, strlen(status_lights), &capabilities) == PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_LIGHT) == 0);
+    char controllable_light[] = "{\"result\":{\"objects\":[\"led light0\"]}}";
+    PS_CHECK(ps_parse_objects_list(controllable_light, strlen(controllable_light), &capabilities) ==
+             PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_LIGHT) != 0);
+
     {
         char afc_lane[] = "{\"result\":{\"objects\":[\"AFC_lane\"]}}";
         PS_CHECK(ps_parse_objects_list(afc_lane, strlen(afc_lane), &capabilities) == PS_OK);

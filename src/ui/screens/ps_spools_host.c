@@ -162,15 +162,29 @@ static uint8_t spool_order(const ps_spools *spools, const ps_spool *out[PS_SPOOL
     }
     return count;
 }
-static void init_from_spools(const ps_spools *spools, uint8_t toolheads) {
+static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool inventory) {
     const ps_spool *ordered[PS_SPOOL_MAX];
     uint8_t count = spool_order(spools, ordered);
-    for (uint8_t i = 0; i < count && s_count < PS_SPOOLS_HOST_MAX; i++) {
+    /* A direct printer exposes one tool slot and keeps inventory complete. */
+    bool direct = !inventory && toolheads <= 1 && spools->lane_count == 0;
+    uint8_t visible = direct ? 1 : count;
+    if (direct) {
+        uint8_t i = 0;
+        while (i < count && !ordered[i]->active &&
+               (!spools->active_id || ordered[i]->id != spools->active_id))
+            i++;
+        if (i == count) {
+            (void)new_slot("T0", 0);
+            return;
+        }
+        ordered[0] = ordered[i];
+    }
+    for (uint8_t i = 0; i < visible && s_count < PS_SPOOLS_HOST_MAX; i++) {
         const ps_spool *s = ordered[i];
         uint8_t tool = toolheads ? (uint8_t)(i % toolheads) : 0;
         char label[16];
         label_for(label, sizeof(label), (uint32_t)i + 1u, tool);
-        ps_spool_host_slot *slot = new_slot(label, tool);
+        ps_spool_host_slot *slot = new_slot(direct ? "T0" : label, tool);
         if (!slot)
             return;
         slot->present = true;
@@ -191,7 +205,7 @@ static void init_empty(uint8_t toolheads) {
     for (uint8_t i = 0; i < tools && s_count < PS_SPOOLS_HOST_MAX; i++) {
         char label[16];
         label_for(label, sizeof(label), (uint32_t)i + 1u, i);
-        (void)new_slot(label, i);
+        (void)new_slot(tools == 1 ? "T0" : label, i);
     }
 }
 void ps_spools_host_reset(void) {
@@ -230,7 +244,7 @@ void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool invent
         return;
     bool use_spools = spools->spool_count > 0 && (inventory || spools->lane_count == 0);
     if (use_spools)
-        init_from_spools(spools, toolheads);
+        init_from_spools(spools, toolheads, inventory);
     else if (spools->lane_count > 0)
         init_from_lanes(spools);
     else

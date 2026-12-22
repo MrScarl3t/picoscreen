@@ -105,7 +105,15 @@ void check_m17_keyboard(int32_t w, int32_t h) {
         PS_CHECK(pad_before.y2 < sh);
     }
     label = test_ui_find_label_text(content, "Connected to Moonraker", true);
-    PS_CHECK(label != NULL && !effectively_visible(label));
+    PS_CHECK(label != NULL && effectively_visible(label));
+    if (label) {
+        lv_obj_t *log = lv_obj_get_parent(label);
+        lv_area_t log_area, input_area;
+        lv_obj_get_coords(log, &log_area);
+        lv_obj_get_coords(input, &input_area);
+        PS_CHECK(log_area.y1 >= 0 && log_area.y2 < input_area.y1);
+        PS_CHECK(lv_obj_get_height(log) > 0);
+    }
 
     test_ui_click_label_button(content, "Shift");
     fprintf(stderr, "kb shift\n");

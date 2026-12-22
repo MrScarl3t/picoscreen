@@ -61,7 +61,7 @@ static uint32_t capability_for(const char *name) {
     if (strstr(name, "mmu") != NULL) {
         return flags | PS_CAP_MMU;
     }
-    if (strncmp(name, "AFC", 3) == 0) {
+    if (strncasecmp(name, "AFC", 3) == 0) {
         return flags | PS_CAP_AFC;
     }
     if (strcmp(name, "toolhead") == 0) {
@@ -84,9 +84,10 @@ static uint32_t capability_for(const char *name) {
         strstr(name, "fan") != NULL) {
         flags |= PS_CAP_FAN;
     }
-    if (strncmp(name, "led ", 4) == 0 || strncmp(name, "neopixel ", 9) == 0 ||
-        strncmp(name, "dotstar ", 8) == 0 || strcmp(name, "led") == 0 ||
-        (strncmp(name, "output_pin ", 11) == 0 && contains_ci(name + 11, "light"))) {
+    /* Home sends SET_LED LED=light0; unrelated status LEDs and output pins
+     * cannot receive that command. */
+    if (strcmp(name, "led light0") == 0 || strcmp(name, "neopixel light0") == 0 ||
+        strcmp(name, "dotstar light0") == 0) {
         flags |= PS_CAP_LIGHT;
     }
     return flags;

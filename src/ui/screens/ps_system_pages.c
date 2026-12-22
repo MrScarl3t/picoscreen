@@ -45,8 +45,11 @@ static const char *link_name(const ps_ui_model *m) {
 static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     bool mmu = (m->caps.flags & PS_CAP_MMU) != 0;
+    bool afc = (m->caps.flags & PS_CAP_AFC) != 0;
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Mode", mmu ? "MMU changer" : "Direct (1:1)");
+    ps_sys_info(card.body, "Mode", mmu ? "MMU changer" : afc ? "AFC changer" : "Direct (1:1)");
+    if (!mmu && !afc)
+        return;
 #if PS_TIER_ID >= 3
     char text[64];
     snprintf(text, sizeof(text), "%u", (unsigned)m->spools.lane_count);

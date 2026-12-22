@@ -122,6 +122,10 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   (state, paint, callbacks) and `ps_modal_temp_ui` (layout). Spools adds
   `ps_spools_editor`; shared segment/flat-box helpers live in
   `src/ui/ps_ui_segments.c`.
+- Home selects the light or motion tile from the discovered controllable light
+  capability. Direct single-tool Spools presents one T0 slot while inventory
+  retains every spool. AFC/MMU lane and path controls require a detected changer.
+  The terminal log uses remaining flex space while the keyboard is open or closed.
 - UI intents cover heaters, preheat/cooldown, fans, light, motion, extrusion,
   print start (with mesh/level/purge), queue add, pause/resume/cancel, speed,
   flow, Z-offset, exclude object, calibrations (mesh, shaper, probe, PID, MPC),

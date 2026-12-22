@@ -86,6 +86,11 @@ static void observe_status(lv_obj_t *label, lv_subject_t *subject, int id) {
 
 void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
     char buf[48];
+    if (id == PS_TILE_LIGHT && !(m->caps.flags & PS_CAP_LIGHT)) {
+        lv_label_set_text(t.value, "XYZ");
+        lv_label_set_text(t.sub, PS_UI_TR(home));
+        return;
+    }
     int heat = id == PS_TILE_BED ? PS_HEATER_BED : PS_HEATER_TOOLHEAD;
     bool ready = id == PS_TILE_LIGHT    ? m->light_valid || m->snap.light_present || m->light_on
                  : id == PS_TILE_FANS   ? m->fan_count > 0 || (m->caps.flags & PS_CAP_FAN) != 0u

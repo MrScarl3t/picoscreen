@@ -229,20 +229,21 @@ static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, v
 }
 static void build_status(lv_obj_t *parent, const ps_ui_model *model) {
     ps_wifi_status_read(&s_live);
-    ps_card_parts lan = ps_sys_card(parent);
-    bool lan_connected = model->mock_host_metrics || s_live.lan_connected;
-    ps_ui_chip(lan.body, lan_connected ? "LAN connected" : "LAN disconnected",
-               lan_connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_CONTAINER_HIGH,
-               lan_connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_kv_row(lan.body, "Adapter",
-                 model->mock_host_metrics ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
-                                          : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
-    ps_sys_info(lan.body, "Interface",
-                model->mock_host_metrics ? "eth0"
-                                         : (s_live.lan_iface[0] ? s_live.lan_iface : "--"));
-    ps_sys_info(lan.body, "IP address",
-                model->mock_host_metrics ? "192.0.2.20"
-                                         : (s_live.lan_ip[0] ? s_live.lan_ip : "--"));
+    bool lan_active = model->mock_host_metrics || s_live.lan_connected || s_live.lan_ip[0];
+    if (lan_active) {
+        ps_card_parts lan = ps_sys_card(parent);
+        ps_ui_chip(lan.body, "LAN connected", M3E_ROLE_SUCCESS, M3E_ROLE_ON_SUCCESS);
+        ps_ui_kv_row(lan.body, "Adapter",
+                     model->mock_host_metrics
+                         ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
+                         : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
+        ps_sys_info(lan.body, "Interface",
+                    model->mock_host_metrics ? "eth0"
+                                             : (s_live.lan_iface[0] ? s_live.lan_iface : "--"));
+        ps_sys_info(lan.body, "IP address",
+                    model->mock_host_metrics ? "192.0.2.20"
+                                             : (s_live.lan_ip[0] ? s_live.lan_ip : "--"));
+    }
     ps_card_parts card = ps_sys_card(parent);
     bool available = s_live.status != PS_WIFI_UNAVAILABLE;
     lv_obj_t *head = network_row(card.body);
