@@ -165,6 +165,9 @@ builds are for development and Pull Request testing only.
 
 ## Build Tiers
 
+For a plain-language guide to choosing a package, see
+[Choose a PicoScreen package](docs/PACKAGES.md).
+
 Exactly one tier is selected per build; the default is `eco`. Tiers 1-2 compile
 with `zig cc -Oz`, tiers 3-5 with `-Os`; all production builds use static musl,
 LTO, stripping, and zero `DT_NEEDED` entries.
