@@ -1,12 +1,21 @@
 # PicoScreen Status
 
+Packet 06 and Packet 11 follow-up (2026-12-22). Balanced Release passed
+42/42 tests including package verification, and Debug ASan/UBSan passed 41/41
+with leak detection. The UI test was rerun on each build following fixture
+corrections. Source policy and i18n checks passed, and UI references passed
+all 31 checks. The SHA-verified armv7 and mipsel Balanced build was installed
+and the Home, Updates and Print Active framebuffers were checked on both
+devices. See [Packet 06 device verification](BENCHMARKS.md#packet-06-device-verification-2026-12-22).
+
 Structural overhaul (2026-12-20): The production UI facade, configuration
 parsers, HTTP/WebSocket helpers, Wi-Fi, M3E, and simulator modules have been
 split into bounded components. The configuration and layout writers share one
 atomic replacement implementation. The offline source policy check passes,
-and the first integration run passed all 39 functional tests. Final release,
-sanitizer, snapshot, and package verification is in progress. Hardware QA and
-the previously reported manifest check failure remain open.
+and the first integration run passed all 39 functional tests. Release,
+sanitizer, snapshot, package, and hardware checks were still pending at
+that milestone. The previously reported live manifest check failure
+remains open.
 
 M22 updater verification (2026-12-19): Release and ASan/UBSan each passed 38/38
 tests excluding the separate package test. The armv7/mipsel/x86_64 balanced and
@@ -17,7 +26,7 @@ The unified Updates view and channel selector rendered without label wrapping
 or clipping on both displays. The manifest update check reported a failure on
 both devices during this verification.
 
-Updated: 2026-12-20
+Updated: 2026-12-22
 Branch: `main`
 Hardware: Elegoo Centauri Carbon 2 (armv7l, 532×300) and Creality K1 Max (mips, 480×800 raw, 800×480 with rotation).
 

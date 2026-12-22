@@ -4,7 +4,32 @@ Status: M7 host evidence plus on-device qualification of the armv7 and mipsel
 `balanced` bundles. Reproduce with `scripts/package-releases.sh` and
 `scripts/bench-tiers.sh`.
 
-## Latest verified build (2026-12-17)
+## Packet 06 device verification (2026-12-22)
+
+Balanced Release `cb99431`, built with Zig 0.17.1 and verified by SHA-256
+on both devices. CPU is the PicoScreen process over separate 10-second
+samples on active Home and in display sleep.
+
+| Printer | Architecture and display | Startup (ms) | VmRSS (KiB) | PSS (KiB) | Private_Dirty (KiB) | Active CPU | Blanked CPU |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Elegoo Centauri Carbon 2 | armv7l, 532×300 | 170 | 1800 | 1788 | 676 | 1.20% | 0.40% |
+| Creality K1 Max | mips, 800×480 rotated | 130 | 2256 | 2252 | 744 | 0.60% | 0.40% |
+
+Startup was timed from service launch to the first complete framebuffer
+refresh marker using device uptime with 10 ms resolution. Memory was read
+from `/proc` during the active sample. For the blanked measurement, a
+read-only PicoScreen instance used a temporary five-second sleep setting
+and Blank mode with the same local Moonraker endpoint. The original
+configurations select the always-on display. Both backlights read zero
+before and after the blanked samples.
+
+Home was captured from the running service. Updates and Print Active were
+rendered on each physical framebuffer with a temporary offline fixture
+linked against the Balanced build, using synthetic update and print data.
+The captures are stored locally under `/tmp/picoscreen-qa/p06-final/`.
+Both services were restored to active Home with their existing configuration.
+
+## Verified build (2026-12-17)
 
 Current build with the 3×2 file grid and full physical `dp` scaling:
 

@@ -166,7 +166,6 @@ void test_ui_render_system_pages(int32_t w, int32_t h) {
     ps_system_section_set(PS_SYS_COUNT);
     ps_ui_refresh_screen();
 }
-
 void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_model model;
     lv_obj_t *content;
@@ -255,7 +254,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), restart_note, false) != NULL);
     model.updates.available = true;
     model.update_restart_required = false;
-
     /* A stable managed component replaces the self-update offer and its count. */
     seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",
                           PS_UPDATE_UP_TO_DATE);
