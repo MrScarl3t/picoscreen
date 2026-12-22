@@ -23,28 +23,33 @@ static size_t header_end(const char *raw, size_t length) {
     }
     return 0;
 }
-static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, bool eof) {
-    const char *body = job->raw + job->header_length;
+static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, char *raw, size_t limit,
+                            bool eof) {
+    char *body = raw + job->header_length;
+    char *output = raw == job->raw ? response->body : body;
     size_t available = job->raw_length - job->header_length;
-    size_t length;
     if (job->chunked) {
-        ps_err_t result = ps_http_read_chunks(&job->chunks, body, available, NULL);
+        bool buffered = output == body;
+        ps_err_t result =
+            ps_http_read_chunks(&job->chunks, body, available, buffered ? output : NULL, limit);
         if (result != PS_OK)
             return eof && result == PS_ERR_INCOMPLETE ? PS_ERR_IO : result;
-        result = ps_http_decode_chunked(body, available, response);
-        if (result != PS_OK)
+        if (buffered)
+            response->body_length = job->chunks.output_length;
+        else if ((result = ps_http_decode_chunked(body, available, response)) != PS_OK)
             return result;
     } else {
         /* EOF delimits responses without either framing header. */
+        size_t length = response->has_content_length ? response->content_length : available;
+        if (length > limit)
+            return PS_ERR_TOO_LARGE;
         if (!response->has_content_length && !eof)
             return PS_ERR_INCOMPLETE;
-        length = response->has_content_length ? response->content_length : available;
-        if (length > PS_HTTP_MAX_BODY)
-            return PS_ERR_TOO_LARGE;
         if (available < length)
             return eof ? PS_ERR_IO : PS_ERR_INCOMPLETE;
-        memcpy(response->body, body, length);
-        response->body[length] = '\0';
+        if (output != body)
+            memcpy(output, body, length);
+        output[length] = '\0';
         response->body_length = length;
     }
     if (response->status == 401 || response->status == 403)
@@ -64,21 +69,22 @@ static bool finish(ps_http_async *job, ps_err_t error) {
     memset(job->request, 0, sizeof(job->request));
     return true;
 }
-static bool receive_ready(ps_http_async *job, ps_http_response *response) {
+static bool receive_ready(ps_http_async *job, ps_http_response *response, char *raw,
+                          size_t capacity) {
+    size_t limit = capacity - PS_HTTP_MAX_HEADER - 2u;
     if (job->header_ready)
         memcpy(response, job->response_header, sizeof(job->response_header));
     for (;;) {
         ssize_t received;
         ps_err_t parsed;
-        if (job->raw_length >= sizeof(job->raw))
+        if (job->raw_length >= capacity)
             return finish(job, PS_ERR_TOO_LARGE);
-        received = job->tls.active ? ps_tls_read(&job->tls, job->raw + job->raw_length,
-                                                 sizeof(job->raw) - job->raw_length)
-                                   : recv(job->fd, job->raw + job->raw_length,
-                                          sizeof(job->raw) - job->raw_length, 0);
+        received = job->tls.active
+                       ? ps_tls_read(&job->tls, raw + job->raw_length, capacity - job->raw_length)
+                       : recv(job->fd, raw + job->raw_length, capacity - job->raw_length, 0);
         if (received == 0)
-            return finish(job,
-                          job->header_ready ? finish_body(job, response, true) : PS_ERR_PROTOCOL);
+            return finish(job, job->header_ready ? finish_body(job, response, raw, limit, true)
+                                                 : PS_ERR_PROTOCOL);
         if (received < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)
                 return false;
@@ -86,14 +92,14 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
         }
         job->raw_length += (size_t)received;
         if (!job->header_ready) {
-            job->header_length = header_end(job->raw, job->raw_length);
+            job->header_length = header_end(raw, job->raw_length);
             if (job->header_length > PS_HTTP_MAX_HEADER ||
                 (job->header_length == 0 && job->raw_length >= PS_HTTP_MAX_HEADER))
                 return finish(job, PS_ERR_TOO_LARGE);
             if (job->header_length == 0)
                 continue;
             ps_http_response_reset(response);
-            parsed = ps_http_parse_headers(job->raw, job->header_length, response, &job->chunked);
+            parsed = ps_http_parse_headers(raw, job->header_length, response, &job->chunked, limit);
             if (parsed != PS_OK)
                 return finish(job, parsed);
             memcpy(job->response_header, response, sizeof(job->response_header));
@@ -101,7 +107,7 @@ static bool receive_ready(ps_http_async *job, ps_http_response *response) {
             if (response->status == 401 || response->status == 403)
                 return finish(job, PS_ERR_AUTH);
         }
-        parsed = finish_body(job, response, false);
+        parsed = finish_body(job, response, raw, limit, false);
         if (parsed != PS_ERR_INCOMPLETE)
             return finish(job, parsed);
     }
@@ -128,7 +134,7 @@ bool ps_http_async_active(const ps_http_async *job) {
 ps_err_t ps_http_async_error(const ps_http_async *job) {
     return job != NULL ? job->error : PS_ERR_INVALID;
 }
-bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
+static bool step(ps_http_async *job, ps_http_response *response, char *raw, size_t capacity) {
     if (job == NULL || response == NULL)
         return true;
     if (!ps_http_async_active(job))
@@ -183,6 +189,24 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
             return false;
     }
     if (job->state == PS_HTTP_ASYNC_RECEIVING)
-        return receive_ready(job, response);
+        return receive_ready(job, response, raw, capacity);
     return false;
+}
+
+bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
+    return job == NULL || step(job, response, job->raw, sizeof(job->raw));
+}
+
+bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response, char *buffer,
+                                 size_t capacity, const char **body) {
+    *body = NULL;
+    if (!job || !ps_http_async_active(job))
+        return true;
+    if (!buffer || capacity <= PS_HTTP_MAX_HEADER + 2u)
+        return finish(job, PS_ERR_INVALID);
+    if (!step(job, response, buffer, capacity))
+        return false;
+    if (job->error == PS_OK)
+        *body = buffer + job->header_length;
+    return true;
 }

@@ -17,6 +17,7 @@ void ps_camera_fetch_destroy(ps_camera_fetch *camera);
 bool ps_camera_fetch_start(ps_camera_fetch *camera, unsigned index);
 /* Returns true when the current request completes. Pixels remain valid until next request. */
 bool ps_camera_fetch_step(ps_camera_fetch *camera);
+const char *ps_camera_fetch_status(const ps_camera_fetch *camera);
 const lv_image_dsc_t *ps_camera_fetch_image(const ps_camera_fetch *camera);
 bool ps_camera_snapshot_path(const char *json, size_t length, unsigned index, char *path,
                              size_t capacity);

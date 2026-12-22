@@ -15,56 +15,17 @@
 
 #include "lvgl.h"
 
-#include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
-#include "ps_mock.h"
+#include "config/ps_settings.h"
+#include "core/ps_budget.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
-#include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
-#include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
-#include "ui/ps_ui_events.h"
-#include "ui/ps_ui_intent.h"
-#include "ui/ps_ui_util.h"
-#include "ui/ps_usb_banner.h"
-#include "ui/screens/ps_calibration.h"
+#include "ui/screens/ps_camera_decode.h"
 #include "ui/screens/ps_camera_fetch.h"
-#include "ui/screens/ps_console_autocomplete.h"
-#include "ui/screens/ps_guide_tour.h"
-#include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_modal_camera.h"
-#include "ui/screens/ps_modal_color.h"
-#include "ui/screens/ps_modal_dryer.h"
-#include "ui/screens/ps_modal_exclude.h"
-#include "ui/screens/ps_modal_file.h"
-#include "ui/screens/ps_modal_mmu_path.h"
-#include "ui/screens/ps_modal_stats.h"
-#include "ui/screens/ps_modal_temp_internal.h"
-#include "ui/screens/ps_modals.h"
-#include "ui/screens/ps_print_badge.h"
-#include "ui/screens/ps_print_folders.h"
-#include "ui/screens/ps_print_layout.h"
-#include "ui/screens/ps_print_screens.h"
-#include "ui/screens/ps_print_titles.h"
-#include "ui/screens/ps_spools_editor.h"
-#include "ui/screens/ps_spools_host.h"
-#include "ui/screens/ps_spools_pick.h"
-#include "ui/screens/ps_spools_remaining.h"
-#include "ui/screens/ps_system_pages.h"
-#include "ui/screens/ps_wizard.h"
-#include "ui/screens/ps_wizard_int.h"
 
-static void check_camera_loopback(void) {
-    static bool tested;
-    if (tested)
-        return;
-    tested = true;
-    static const char *list =
-        "{\"result\":{\"webcams\":[{\"enabled\":false,\"snapshot_url\":\"/skip\"},"
-        "{\"enabled\":true,\"snapshot_url\":\"/snapshot\"}]}}";
+static void check_camera_loopback(bool absolute) {
     /* Baseline grayscale 8x8 JPEG with one zero DC coefficient and EOB. */
     static const unsigned char jpeg[] = {
         0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 1,    1,    1, 1,    1, 1,    1,    1, 1,
@@ -88,7 +49,15 @@ static void check_camera_loopback(void) {
         close(listener);
         return;
     }
-    ps_url printer = {.host = "127.0.0.1", .port = ntohs(address.sin_port)};
+    char route[80] = "/snapshot";
+    if (absolute)
+        snprintf(route, sizeof(route), "http://127.0.0.1:%u/snapshot", ntohs(address.sin_port));
+    char list[320];
+    snprintf(list, sizeof(list),
+             "{\"result\":{\"webcams\":[{\"enabled\":false,\"snapshot_url\":\"/skip\"},"
+             "{\"snapshot_url\":\"http://192.0.2.1/skip\"},{\"snapshot_url\":\"%s\"}]}}",
+             route);
+    ps_url printer = {.host = "localhost", .port = ntohs(address.sin_port)};
     ps_camera_fetch *cam = ps_camera_fetch_create(&printer);
     PS_CHECK(cam && ps_camera_fetch_start(cam, 0));
     int served = 0;
@@ -109,24 +78,69 @@ static void check_camera_loopback(void) {
             ssize_t n = recv(peer, query, sizeof(query) - 1, 0);
             PS_CHECK(n > 0 &&
                      strstr(query, served ? "GET /snapshot " : "GET /server/webcams/list "));
-            const void *body = served ? (const void *)jpeg : (const void *)list;
-            size_t length = served ? sizeof(jpeg) : strlen(list);
             char header[100];
-            int header_length = snprintf(header, sizeof(header),
-                                         "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n", length);
-            PS_CHECK(send(peer, header, (size_t)header_length, MSG_NOSIGNAL) == header_length);
-            PS_CHECK(send(peer, body, length, MSG_NOSIGNAL) == (ssize_t)length);
+            if (served) {
+                /* A 36 KiB JPEG comment between SOI and the first table crosses the old cap. */
+                static const unsigned char marker[] = {255, 254, 144, 2};
+                static const unsigned char comment[36 * 1024];
+                int n = snprintf(header, sizeof(header),
+                                 "HTTP/1.1 200 OK\r\nContent-Type: image/jpeg\r\n"
+                                 "Transfer-Encoding: chunked\r\n\r\n%zx\r\n",
+                                 2 + sizeof(marker) + sizeof(comment));
+                PS_CHECK(send(peer, header, (size_t)n, MSG_NOSIGNAL) == n);
+                PS_CHECK(send(peer, jpeg, 2, MSG_NOSIGNAL) == 2);
+                PS_CHECK(send(peer, marker, sizeof(marker), MSG_NOSIGNAL) == sizeof(marker));
+                PS_CHECK(send(peer, comment, sizeof(comment), MSG_NOSIGNAL) == sizeof(comment));
+                PS_CHECK(send(peer, "\r\n", 2, MSG_NOSIGNAL) == 2);
+                PS_CHECK(!ps_camera_fetch_step(cam));
+                n = snprintf(header, sizeof(header), "%zx\r\n", sizeof(jpeg) - 2);
+                PS_CHECK(send(peer, header, (size_t)n, MSG_NOSIGNAL) == n);
+                PS_CHECK(send(peer, jpeg + 2, sizeof(jpeg) - 2, MSG_NOSIGNAL) == sizeof(jpeg) - 2);
+                PS_CHECK(send(peer, "\r\n0\r\n\r\n", 7, MSG_NOSIGNAL) == 7);
+            } else {
+                size_t length = strlen(list);
+                int n = snprintf(header, sizeof(header),
+                                 "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n", length);
+                PS_CHECK(send(peer, header, (size_t)n, MSG_NOSIGNAL) == n);
+                PS_CHECK(send(peer, list, length, MSG_NOSIGNAL) == (ssize_t)length);
+            }
             served++;
         }
         close(peer);
     }
-    PS_CHECK(served == 2 && done && ps_camera_fetch_image(cam) != NULL);
+    const lv_image_dsc_t *frame = ps_camera_fetch_image(cam);
+    PS_CHECK(served == 2 && done && frame);
+    if (frame) {
+        PS_CHECK(frame->header.cf == LV_COLOR_FORMAT_RGB565 && frame->header.w == PS_CAMERA_TILE);
+        PS_CHECK(((const uint16_t *)frame->data)[PS_CAMERA_TILE * PS_CAMERA_TILE - 1] == 0x8410);
+    }
     ps_camera_fetch_destroy(cam);
     close(listener);
 }
 
+static void check_camera_decode(void) {
+#if PS_TIER_ID >= 2
+    static const uint8_t png[] = {137, 80, 78,  71,  13,  10,  26, 10, 0,  0,  0,   13,  73,  72,
+                                  68,  82, 0,   0,   0,   1,   0,  0,  0,  1,  8,   6,   0,   0,
+                                  0,   31, 21,  196, 137, 0,   0,  0,  13, 73, 68,  65,  84,  120,
+                                  156, 99, 248, 207, 192, 240, 31, 0,  5,  0,  1,   255, 137, 153,
+                                  61,  29, 0,   0,   0,   0,   73, 69, 78, 68, 174, 66,  96,  130};
+    uint16_t pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
+    lv_image_dsc_t image;
+    PS_CHECK(ps_camera_decode(png, sizeof(png), pixels, &image) == PS_OK);
+    PS_CHECK(image.header.cf == LV_COLOR_FORMAT_RGB565A8 && image.data[1] == 248);
+    PS_CHECK(ps_camera_decode(png, sizeof(png) - 1, pixels, &image) == PS_ERR_PROTOCOL);
+#endif
+}
+
 void check_m19_camera(int32_t w, int32_t h) {
-    check_camera_loopback();
+    static bool tested;
+    if (!tested) {
+        check_camera_loopback(false);
+        check_camera_loopback(true);
+        check_camera_decode();
+        tested = true;
+    }
     ps_ui_model model;
     lv_obj_t *layer;
 

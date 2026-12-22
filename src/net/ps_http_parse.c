@@ -64,7 +64,7 @@ static bool valid_header_name(const char *start, const char *end) {
 }
 
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
-                               bool *chunked) {
+                               bool *chunked, size_t body_limit) {
     const char *cursor = raw;
     const char *end = raw + header_length;
     char line[256];
@@ -143,7 +143,7 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             if (number_end == value || *number_end != '\0') {
                 return PS_ERR_PROTOCOL;
             }
-            if (parsed > PS_HTTP_MAX_BODY) {
+            if (parsed > body_limit) {
                 return PS_ERR_TOO_LARGE;
             }
             if (response->has_content_length && response->content_length != (size_t)parsed)
@@ -175,7 +175,7 @@ static int hex_digit(char character) {
 }
 
 ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
-                             ps_http_response *response) {
+                             char *output, size_t body_limit) {
     while (cursor->phase != PS_HTTP_CHUNK_DONE && cursor->cursor < length) {
         size_t offset = cursor->cursor;
         if (cursor->phase == PS_HTTP_CHUNK_DATA) {
@@ -184,8 +184,8 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
             size_t end = offset + cursor->chunk_size;
             if (body[end] != '\r' || body[end + 1] != '\n')
                 return PS_ERR_PROTOCOL;
-            if (response != NULL)
-                memcpy(response->body + cursor->output_length, body + offset, cursor->chunk_size);
+            if (output != NULL)
+                memmove(output + cursor->output_length, body + offset, cursor->chunk_size);
             cursor->output_length += cursor->chunk_size;
             cursor->cursor = end + 2u;
             cursor->chunk_size = 0;
@@ -207,7 +207,7 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
             } else {
                 if (!cursor->has_digit)
                     return PS_ERR_PROTOCOL;
-                if (cursor->chunk_size > PS_HTTP_MAX_BODY - cursor->output_length)
+                if (cursor->chunk_size > body_limit - cursor->output_length)
                     return PS_ERR_TOO_LARGE;
                 cursor->phase = cursor->chunk_size ? PS_HTTP_CHUNK_DATA : PS_HTTP_CHUNK_TRAILER;
             }
@@ -222,9 +222,10 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
                     int digit = hex_digit(character);
                     if (digit < 0)
                         return PS_ERR_PROTOCOL;
-                    cursor->chunk_size = cursor->chunk_size * 16u + (size_t)digit;
-                    if (cursor->chunk_size > PS_HTTP_MAX_BODY)
+                    if ((size_t)digit > body_limit ||
+                        cursor->chunk_size > (body_limit - (size_t)digit) / 16u)
                         return PS_ERR_TOO_LARGE;
+                    cursor->chunk_size = cursor->chunk_size * 16u + (size_t)digit;
                     cursor->has_digit = true;
                 }
             }
@@ -232,14 +233,15 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
     }
     if (cursor->phase != PS_HTTP_CHUNK_DONE)
         return PS_ERR_INCOMPLETE;
-    if (response != NULL) {
-        response->body[cursor->output_length] = '\0';
-        response->body_length = cursor->output_length;
-    }
+    if (output != NULL)
+        output[cursor->output_length] = 0;
     return PS_OK;
 }
 
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response) {
     ps_http_chunk_cursor cursor = {0};
-    return ps_http_read_chunks(&cursor, body, length, response);
+    ps_err_t result = ps_http_read_chunks(&cursor, body, length, response->body, PS_HTTP_MAX_BODY);
+    if (result == PS_OK)
+        response->body_length = cursor.output_length;
+    return result;
 }

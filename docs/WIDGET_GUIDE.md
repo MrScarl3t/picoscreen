@@ -187,9 +187,9 @@ and pauses when the display enters dark sleep.
   assume hardware is present.
 - Camera: the Home Camera action opens `ps_modal_camera` only with
   `PS_CAP_CAMERA` and `PS_MODULE_CAMERA`; otherwise it toasts. The modal uses
-  `Toolhead`/`Overview` source tabs, a dark `No live stream configured`
-  placeholder preview (never a fake stream image), local Zoom
-  `1x/2x/4x/8x`, Rotate/Flip/Mirror toggles, Refresh, Timelapse On/Off,
+  Toolhead and Overview source tabs show a decoded snapshot or a short failure
+  reason. Refresh requests another snapshot. The modal also provides
+  Zoom 1x/2x/4x/8x, Rotate/Flip/Mirror toggles, Timelapse On/Off,
   Capture frame/Reset frames, and Close. State is bounded static module state
   and clears on dialog delete.
 - Filament dryer: `ps_spools_dryer` adds a compact Spools toolbar
@@ -218,8 +218,9 @@ and pauses when the display enters dark sleep.
 ### Software Updates rows
 
 The Software Updates screen renders one PicoScreen row. A detected Moonraker
-component supplies its version and update action across channel selections.
-The native updater supplies the row when no managed component is available.
+component supplies the Stable update action across channel selections. The
+installed version comes from the running executable. The native updater
+supplies the row when no managed component is available.
 
 ## Public header contract (5 lines)
 

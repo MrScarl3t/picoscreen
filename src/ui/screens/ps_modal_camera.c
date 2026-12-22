@@ -9,12 +9,10 @@
 #include "ui/screens/ps_camera_fetch.h"
 
 #include <stdio.h>
-#include <string.h>
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
@@ -44,8 +42,7 @@ typedef struct camera_state {
 static camera_state s_cam;
 
 static void camera_reset(void) {
-    memset(&s_cam, 0, sizeof(s_cam));
-    s_cam.timelapse_on = true;
+    s_cam = (camera_state){.timelapse_on = true};
 }
 
 static void camera_update_labels(void) {
@@ -73,15 +70,19 @@ static void close_pressed(lv_event_t *e) {
 }
 
 static void dialog_deleted(lv_event_t *e) {
-    if (lv_event_get_target(e) == s_cam.dialog) {
-        ps_overlay_stop_timer(&s_cam.poll);
-        if (s_cam.preview)
-            lv_image_set_src(s_cam.preview, NULL);
-        ps_camera_fetch_destroy(s_cam.fetch);
-        camera_reset();
-    }
+    if (lv_event_get_target(e) != s_cam.dialog)
+        return;
+#ifndef __EMSCRIPTEN__
+    ps_overlay_stop_timer(&s_cam.poll);
+    if (s_cam.preview)
+        lv_image_set_src(s_cam.preview, NULL);
+    ps_camera_fetch_destroy(s_cam.fetch);
+#endif
+    camera_reset();
 }
 
+/* The browser demo uses mock data and has no native camera transport. */
+#ifndef __EMSCRIPTEN__
 static void camera_poll(lv_timer_t *timer) {
     (void)timer;
     if (!ps_camera_fetch_step(s_cam.fetch))
@@ -93,10 +94,12 @@ static void camera_poll(lv_timer_t *timer) {
         lv_obj_set_hidden(s_cam.preview, false);
         lv_obj_set_hidden(s_cam.stream_label, true);
     } else
-        lv_label_set_text(s_cam.stream_label, "Snapshot unavailable");
+        lv_label_set_text(s_cam.stream_label, ps_camera_fetch_status(s_cam.fetch));
 }
 
+#endif
 static void camera_request(void) {
+#ifndef __EMSCRIPTEN__
     if (!s_cam.fetch)
         return;
     ps_overlay_stop_timer(&s_cam.poll);
@@ -107,7 +110,8 @@ static void camera_request(void) {
     if (ps_camera_fetch_start(s_cam.fetch, (unsigned)s_cam.mode))
         s_cam.poll = ps_ui_timer_create(camera_poll, 50, NULL);
     else
-        lv_label_set_text(s_cam.stream_label, "Snapshot unavailable");
+        lv_label_set_text(s_cam.stream_label, ps_camera_fetch_status(s_cam.fetch));
+#endif
 }
 
 static void tab_pressed(lv_event_t *e) {
@@ -188,7 +192,7 @@ static void reset_frames_pressed(lv_event_t *e) {
     ps_ui_toast_show("Frames reset", 1800, false);
 }
 
-static lv_obj_t *row_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb, uintptr_t code,
+static lv_obj_t *row_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
                             m3e_button_variant_t variant) {
     lv_obj_t *btn = m3e_button_create(parent, label, variant);
     lv_obj_t *text = lv_obj_get_child(btn, 0);
@@ -200,8 +204,7 @@ static lv_obj_t *row_button(lv_obj_t *parent, const char *label, lv_event_cb_t c
         ps_ui_text_font(text, &lv_font_montserrat_10);
         ps_ui_button_fit(btn);
     }
-    if (cb)
-        lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, (void *)code);
+    lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     return btn;
 }
 
@@ -215,8 +218,7 @@ static lv_obj_t *button_row(lv_obj_t *body) {
 
 static void build_tabs(lv_obj_t *body) {
     const char *labels[] = {"Toolhead", "Overview"};
-    lv_obj_t *bar = ps_ui_segment(body, labels, 2, (uint32_t)s_cam.mode, tab_pressed);
-    ps_ui_segment_fill(bar);
+    ps_ui_segment_fill(ps_ui_segment(body, labels, 2, (uint32_t)s_cam.mode, tab_pressed));
 }
 
 static void build_preview(lv_obj_t *body, bool small) {
@@ -239,14 +241,14 @@ static void build_preview(lv_obj_t *body, bool small) {
 static void build_controls(lv_obj_t *body) {
     lv_obj_t *row1 = button_row(body);
     lv_obj_t *row2 = button_row(body);
-    s_cam.zoom_btn = row_button(row1, "Zoom 1x", zoom_pressed, 0, M3E_BUTTON_STANDARD);
-    s_cam.rotate_btn = row_button(row1, "Rotate: Off", rotate_pressed, 0, M3E_BUTTON_STANDARD);
-    s_cam.flip_btn = row_button(row1, "Flip: Off", flip_pressed, 0, M3E_BUTTON_STANDARD);
-    s_cam.mirror_btn = row_button(row1, "Mirror: Off", mirror_pressed, 0, M3E_BUTTON_STANDARD);
-    (void)row_button(row2, "Refresh", refresh_pressed, 0, M3E_BUTTON_STANDARD);
-    s_cam.timelapse_btn = row_button(row2, "Timelapse: On", timelapse_pressed, 0, M3E_BUTTON_TONAL);
-    (void)row_button(row2, "Capture frame", capture_pressed, 0, M3E_BUTTON_TONAL);
-    (void)row_button(row2, "Reset frames", reset_frames_pressed, 0, M3E_BUTTON_STANDARD);
+    s_cam.zoom_btn = row_button(row1, "Zoom 1x", zoom_pressed, M3E_BUTTON_STANDARD);
+    s_cam.rotate_btn = row_button(row1, "Rotate: Off", rotate_pressed, M3E_BUTTON_STANDARD);
+    s_cam.flip_btn = row_button(row1, "Flip: Off", flip_pressed, M3E_BUTTON_STANDARD);
+    s_cam.mirror_btn = row_button(row1, "Mirror: Off", mirror_pressed, M3E_BUTTON_STANDARD);
+    (void)row_button(row2, "Refresh", refresh_pressed, M3E_BUTTON_STANDARD);
+    s_cam.timelapse_btn = row_button(row2, "Timelapse: On", timelapse_pressed, M3E_BUTTON_TONAL);
+    (void)row_button(row2, "Capture frame", capture_pressed, M3E_BUTTON_TONAL);
+    (void)row_button(row2, "Reset frames", reset_frames_pressed, M3E_BUTTON_STANDARD);
 }
 
 void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -261,8 +263,7 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_toast_show("Camera disabled", 2400, false);
         return;
     }
-    if (!parent)
-        parent = ps_ui_layer();
+    parent = parent ? parent : ps_ui_layer();
     if (!parent || s_cam.dialog)
         return;
     camera_reset();
@@ -288,10 +289,12 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     camera_update_labels();
     ps_modal_finish(dialog);
+#ifndef __EMSCRIPTEN__
     if (model->link_state == PS_LINK_LIVE && !model->mock_host_metrics) {
         ps_url printer = {.port = model->snap.printer.port};
         snprintf(printer.host, sizeof(printer.host), "%s", model->snap.printer.host);
         s_cam.fetch = ps_camera_fetch_create(&printer);
         camera_request();
     }
+#endif
 }

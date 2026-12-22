@@ -163,15 +163,16 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
                 break;
             }
             header_length = found;
-            result = ps_http_parse_headers(raw, header_length, response, &chunked);
+            result =
+                ps_http_parse_headers(raw, header_length, response, &chunked, PS_HTTP_MAX_BODY);
             header_parsed = result == PS_OK;
             if (result != PS_OK) {
                 break;
             }
         }
         if (header_parsed && chunked) {
-            ps_err_t decoded =
-                ps_http_read_chunks(&chunks, raw + header_length, raw_length - header_length, NULL);
+            ps_err_t decoded = ps_http_read_chunks(
+                &chunks, raw + header_length, raw_length - header_length, NULL, PS_HTTP_MAX_BODY);
             if (decoded == PS_OK) {
                 complete = true;
             } else if (decoded != PS_ERR_INCOMPLETE) {

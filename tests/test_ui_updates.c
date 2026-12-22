@@ -3,6 +3,7 @@
 #include "m3e/m3e_tokens.h"
 #include "net/ps_updates_net.h"
 #include "platform/ps_net_wifi.h"
+#include "ps_build_config.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
 #include "ui/ps_shell.h"
@@ -255,33 +256,32 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     model.updates.available = true;
     model.update_restart_required = false;
     /* A stable managed component replaces the self-update offer and its count. */
-    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.29", "v0.0.29",
                           PS_UPDATE_UP_TO_DATE);
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);
     content = ps_shell_content();
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
-    PS_CHECK(test_ui_find_label_text(content, "v0.0.1 (stable)", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "v" PS_VERSION " (stable)", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "2 updates available", false) != NULL);
     lv_obj_t *managed_name = test_ui_find_label_text(content, "picoscreen", false);
     PS_CHECK(managed_name != NULL);
     if (managed_name)
         PS_CHECK(test_ui_find_label_text(lv_obj_get_parent(lv_obj_get_parent(managed_name)),
                                          "Up to date", false) != NULL);
-    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.2",
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.29", "v99.0.0",
                           PS_UPDATE_AVAILABLE);
     ps_ui_set_model(&model);
     ps_ui_refresh_screen();
     content = ps_shell_content();
     PS_CHECK(test_ui_count_label_text(content, "picoscreen", false) == 1);
-    PS_CHECK(test_ui_find_label_text(content, "v0.0.1 -> v0.0.2", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "v" PS_VERSION " -> v99.0.0", false) != NULL);
     managed_name = test_ui_find_label_text(content, "picoscreen", false);
-    PS_CHECK(managed_name != NULL);
     lv_obj_update_layout(content);
     if (managed_name)
         PS_CHECK(check_update_button_labels(lv_obj_get_parent(lv_obj_get_parent(managed_name)),
                                             "Update") == 1);
-    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.1", "v0.0.1",
+    seed_update_component(&model.updates.components[4], "picoscreen", "v0.0.29", "v0.0.29",
                           PS_UPDATE_UP_TO_DATE);
     ps_ui_set_model(&model);
 #if !PS_OEM_LOCK_DEV

@@ -64,6 +64,11 @@ bool ps_http_async_active(const ps_http_async *job);
 /* Advances after poll readiness; true once finished (check ps_http_async_error).
  * Serial calls can share a response buffer. Consume each result before the next call. */
 bool ps_http_async_step(ps_http_async *job, ps_http_response *response);
+/* Use the same caller-owned buffer on every tick of a large GET. Capacity includes
+ * PS_HTTP_MAX_HEADER + 2 bytes of framing space. On success body points into this buffer
+ * for response->body_length bytes. The fixed response->body is unused. */
+bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response, char *buffer,
+                                 size_t capacity, const char **body);
 ps_err_t ps_http_async_error(const ps_http_async *job);
 /* Closes the descriptor and returns the state to IDLE. */
 void ps_http_async_abort(ps_http_async *job);

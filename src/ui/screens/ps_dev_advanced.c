@@ -26,8 +26,9 @@ typedef struct {
 } advanced_entry;
 
 #define SETTING(group, key, label, setting, step) \
-    {key, PS_TR_##label, PS_SET_##setting, group, step}
-#define MODULE(key, label) {"modules." key, PS_TR_##label, PS_SET_COUNT, 2, 1}
+    { key, PS_TR_##label, PS_SET_##setting, group, step }
+#define MODULE(key, label) \
+    { "modules." key, PS_TR_##label, PS_SET_COUNT, 2, 1 }
 static const advanced_entry k_entries[] = {
     SETTING(0, "theme.motion_speed", motion_speed, MOTION_SPEED, 10),
     SETTING(0, "features.bed_mesh_3d", dev_mesh_3d, BED_MESH_3D, 1),

@@ -98,11 +98,15 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
     }
     current = component->current[0] ? component->current : "installed";
     remote = component->remote[0] ? component->remote : "unknown";
-    if (component->state == PS_UPDATE_AVAILABLE && strcmp(component->name, "picoscreen") == 0) {
-        current = component->current[0] ? component->current : PS_VERSION;
-        snprintf(version, sizeof(version), "v%s -> v%s",
-                 current + (*current == 'v' || *current == 'V'),
-                 remote + (*remote == 'v' || *remote == 'V'));
+    if (strcmp(component->name, "picoscreen") == 0) {
+        const char *running = "v" PS_VERSION;
+        if (component->state == PS_UPDATE_AVAILABLE) {
+            snprintf(version, sizeof(version), "%s -> v%s", running,
+                     remote + (*remote == 'v' || *remote == 'V'));
+        } else {
+            snprintf(version, sizeof(version), "%s -> %s • %s", running, remote,
+                     ps_update_state_name(component->state));
+        }
     } else if (component->state == PS_UPDATE_AVAILABLE) {
         snprintf(version, sizeof(version), "%s -> %s", current, remote);
     } else {
@@ -126,10 +130,8 @@ void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component 
         return;
     char installed[64];
     if (strcmp(component->name, "picoscreen") == 0) {
-        const char *version = component->current[0] ? component->current : PS_VERSION;
         /* PicoScreen registers its Moonraker component on Stable. */
-        snprintf(installed, sizeof(installed), "v%s (stable)",
-                 version + (*version == 'v' || *version == 'V'));
+        snprintf(installed, sizeof(installed), "%s", "v" PS_VERSION " (stable)");
     } else {
         snprintf(installed, sizeof(installed), "%s",
                  component->current[0] ? component->current : "installed");

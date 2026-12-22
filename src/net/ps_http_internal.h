@@ -28,10 +28,10 @@ ps_err_t ps_http_build_request(const ps_url *url, const char *path, const char *
 ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
                          int64_t total_deadline, int *out_fd, ps_tls_conn *tls);
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
-                               bool *chunked);
-/* Progress through an append-only body. A NULL response checks framing without copying. */
+                               bool *chunked, size_t body_limit);
+/* Progress through an append-only body. Output may alias body, or be NULL to check framing only. */
 ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
-                             ps_http_response *response);
+                             char *output, size_t body_limit);
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response);
 
 #endif

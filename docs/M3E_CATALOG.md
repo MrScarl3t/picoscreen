@@ -111,7 +111,8 @@ of PicoScreen's language catalogs.
   not add dependencies to standalone `libs/m3e`.
 
 The Software Updates screen uses the shared M3E component rows for
-Moonraker-managed PicoScreen and neighboring applications. A note below the
+Moonraker-managed PicoScreen and other managed components. PicoScreen appears
+once and displays the running binary's installed version. A note below the
 Components heading explains the Stable channel when Beta or Nightly is selected.
 
 ## Gallery and snapshots

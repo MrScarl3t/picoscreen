@@ -365,8 +365,13 @@ remains unmeasured.
   an honest unavailable state.
 - Camera: `ps_modal_camera.c/.h` implements the Home Camera button path, gated
   on `PS_CAP_CAMERA` plus `PS_MODULE_CAMERA`. It provides Toolhead/Overview
-  source tabs, a dark placeholder preview with `No live stream configured`
-  (never a fake stream), local Zoom 1x/2x/4x/8x, Rotate/Flip/Mirror toggles,
+  source tabs. It discovers snapshot URLs through Moonraker and requests them
+  on the configured printer host. For loopback Moonraker, a snapshot may also
+  use an address assigned to a local interface. Relative HTTP routes retry on
+  port 80 after a 404 on the Moonraker port. JPEG previews use TJpgDec with a 1280-pixel
+  dimension limit. PNG previews reuse the bounded thumbnail decoder on Eco and
+  higher tiers. The 128 KiB HTTP body limit applies only to camera snapshots.
+  The modal also offers local Zoom 1x/2x/4x/8x, Rotate/Flip/Mirror toggles,
   Refresh, Timelapse On/Off, capture-frame counting/reset, and Close. Missing
   capability/module shows a toast instead of opening the modal.
 - Filament dryer: `ps_modal_dryer.c/.h` provides gated PLA, PETG/TPU, ABS/ASA,
