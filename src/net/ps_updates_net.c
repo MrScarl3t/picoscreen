@@ -8,11 +8,10 @@
 #include "net/ps_updates_net.h"
 #include "core/ps_str.h"
 
+#include "net/ps_json_access.h"
 #include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
-
-#include "net/ps_json_access.h"
 
 static bool s_refresh_requested;
 
@@ -25,33 +24,65 @@ static const char *normalized_version(const char *version) {
     return (version[0] == 'v' || version[0] == 'V') ? version + 1 : version;
 }
 
-static bool numeric_version(const char *text, unsigned long parts[3]) {
-    const char *cursor = normalized_version(text);
-    for (size_t i = 0; i < 3; i++) {
+typedef struct {
+    unsigned long parts[4];
+    size_t stage;
+    unsigned long revision;
+} ps_component_version;
+
+static bool version_suffix(const char *suffix, ps_component_version *version) {
+    static const char *const stages[] = {"alpha", "beta", "rc"};
+    version->stage = sizeof(stages) / sizeof(*stages);
+    if (*suffix == '\0')
+        return true;
+    if (*suffix++ != '-')
+        return false;
+    for (size_t i = 0; i < version->stage; i++) {
+        size_t length = strlen(stages[i]);
+        if (strncmp(suffix, stages[i], length) != 0)
+            continue;
+        version->stage = i;
+        suffix += length;
+        if (*suffix == '\0')
+            return true;
+        if (*suffix == '.')
+            suffix++;
+        if (!isdigit((unsigned char)*suffix))
+            return false;
+        char *end;
+        version->revision = strtoul(suffix, &end, 10);
+        return *end == '\0' && version->revision <= 999999u;
+    }
+    return false;
+}
+
+static bool numeric_version(const char *cursor, ps_component_version *version) {
+    for (size_t i = 0; i < sizeof(version->parts) / sizeof(*version->parts); i++) {
         char *end;
         if (!isdigit((unsigned char)*cursor))
             return false;
-        parts[i] = strtoul(cursor, &end, 10);
-        if (parts[i] > 999999u)
+        version->parts[i] = strtoul(cursor, &end, 10);
+        if (version->parts[i] > 999999u)
             return false;
-        if (*end == '\0')
-            return true;
         if (*end != '.')
-            return false;
+            return version_suffix(end, version);
         cursor = end + 1;
     }
     return false;
 }
 
 static bool newer_version(const char *current, const char *remote) {
-    unsigned long installed[3] = {0}, available[3] = {0};
-    if (numeric_version(current, installed) && numeric_version(remote, available)) {
-        for (size_t i = 0; i < 3; i++)
-            if (installed[i] != available[i])
-                return available[i] > installed[i];
-        return false;
-    }
-    return strcmp(normalized_version(current), normalized_version(remote)) != 0;
+    ps_component_version installed = {0}, available = {0};
+    current = normalized_version(current);
+    remote = normalized_version(remote);
+    if (!numeric_version(current, &installed) || !numeric_version(remote, &available))
+        return strcmp(current, remote) != 0;
+    for (size_t i = 0; i < sizeof(installed.parts) / sizeof(*installed.parts); i++)
+        if (installed.parts[i] != available.parts[i])
+            return available.parts[i] > installed.parts[i];
+    if (installed.stage != available.stage)
+        return available.stage > installed.stage;
+    return available.revision > installed.revision;
 }
 
 static ps_update_state derive_state(const ps_update_component *component, bool invalid,

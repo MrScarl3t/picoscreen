@@ -392,6 +392,20 @@ def require_init_policy_support():
             "PicoScreen init service does not support an explicit OEM policy")
 
 
+def display_ready(lock_fd, pid):
+    try:
+        fd = os.open("display-ready", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                     dir_fd=lock_fd)
+        try:
+            marker = os.fstat(fd)
+            return (stat.S_ISREG(marker.st_mode) and marker.st_size <= 32
+                    and os.read(fd, 33) == f"{pid}\n".encode("ascii"))
+        finally:
+            os.close(fd)
+    except OSError:
+        return False
+
+
 def service_action(mode, request, old_sha, new_sha):
     prefix, policy, port, confirmed, *_ = request
     require(all(re.fullmatch(r"[0-9a-f]{64}", digest) for digest in (old_sha, new_sha)),
@@ -471,18 +485,14 @@ def service_action(mode, request, old_sha, new_sha):
             if previous != identity or live_since is None:
                 live_since = now
             elif now - live_since >= 1:
+                lock_fd = os.open(lock, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
                 try:
-                    if (not ready.is_symlink() and ready.is_file() and ready.stat().st_size <= 32
-                            and ready.read_text() == str(current) + "\n"):
-                        lock_fd = os.open(lock, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-                        try:
-                            os.fsync(lock_fd)
-                            if ready.read_text() == str(current) + "\n":
-                                return
-                        finally:
-                            os.close(lock_fd)
-                except FileNotFoundError:
-                    pass
+                    if display_ready(lock_fd, current):
+                        os.fsync(lock_fd)
+                        if display_ready(lock_fd, current):
+                            return
+                finally:
+                    os.close(lock_fd)
         else:
             live_since = None
         previous = identity

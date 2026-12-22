@@ -167,10 +167,14 @@ static void test_version_prefix_normalization(void) {
     static char json[] =
         "{\"result\":{\"version_info\":{"
         "\"fluidd\":{\"version\":\"v1.38.1\",\"remote_version\":\"1.38.1\"},"
-        "\"mixed_case\":{\"version\":\"v1\",\"remote_version\":\"V1\"},"
-        "\"remote_prefixed\":{\"version\":\"1.2.3\",\"remote_version\":\"v1.2.3\"},"
-        "\"both_prefixed\":{\"version\":\"v1.0\",\"remote_version\":\"V1.0\"},"
+        "\"remote_prefixed\":{\"version\":\"1.2.3\",\"remote_version\":\"V1.2.3\"},"
         "\"different\":{\"version\":\"v1.2.3\",\"remote_version\":\"1.2.4\"},"
+        "\"older_rc\":{\"version\":\"1.2.3-rc10\",\"remote_version\":\"v1.2.3-rc2\"},"
+        "\"newer_rc\":{\"version\":\"1.2.3-rc.2\",\"remote_version\":\"1.2.3-rc.10\"},"
+        "\"stable_to_rc\":{\"version\":\"1.2.3\",\"remote_version\":\"1.2.3-rc1\"},"
+        "\"rc_to_stable\":{\"version\":\"1.2.3-rc1\",\"remote_version\":\"1.2.3\"},"
+        "\"older_build\":{\"version\":\"1.2.3.10\",\"remote_version\":\"1.2.3.2\"},"
+        "\"newer_build\":{\"version\":\"1.2.3.2\",\"remote_version\":\"1.2.3.10\"},"
         "\"behind\":{\"version\":\"v1\",\"remote_version\":\"1\",\"commits_behind\":2},"
         "\"dirty\":{\"version\":\"v1\",\"remote_version\":\"1\",\"dirty\":true},"
         "\"no_remote\":{\"version\":\"v1\"}"
@@ -178,27 +182,26 @@ static void test_version_prefix_normalization(void) {
     ps_update_status updates;
     const ps_update_component *component;
     PS_CHECK(ps_parse_update_status(json, strlen(json), &updates) == PS_OK);
-    PS_CHECK(updates.count == 8);
+    PS_CHECK(updates.count == 12);
     component = find_component(&updates, "fluidd");
     PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
     PS_CHECK(component != NULL && strcmp(component->current, "v1.38.1") == 0);
     PS_CHECK(component != NULL && strcmp(component->remote, "1.38.1") == 0);
-    component = find_component(&updates, "mixed_case");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
-    component = find_component(&updates, "remote_prefixed");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
-    component = find_component(&updates, "both_prefixed");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
-    component = find_component(&updates, "different");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
-    component = find_component(&updates, "behind");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    static const char *const current[] = {"remote_prefixed", "older_rc", "stable_to_rc",
+                                          "older_build", "no_remote"};
+    static const char *const newer[] = {"different", "behind", "newer_rc", "rc_to_stable",
+                                        "newer_build"};
+    for (size_t i = 0; i < sizeof(current) / sizeof(*current); i++) {
+        component = find_component(&updates, current[i]);
+        PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
+    }
+    for (size_t i = 0; i < sizeof(newer) / sizeof(*newer); i++) {
+        component = find_component(&updates, newer[i]);
+        PS_CHECK(component != NULL && component->state == PS_UPDATE_AVAILABLE);
+    }
     component = find_component(&updates, "dirty");
     PS_CHECK(component != NULL && component->state == PS_UPDATE_DIRTY);
-    component = find_component(&updates, "no_remote");
-    PS_CHECK(component != NULL && component->state == PS_UPDATE_UP_TO_DATE);
-    /* Pending counts every non-up-to-date component: available + behind + dirty. */
-    PS_CHECK(ps_updates_pending(&updates) == 3);
+    PS_CHECK(ps_updates_pending(&updates) == 6);
 }
 
 static void test_refresh_request_flag(void) {

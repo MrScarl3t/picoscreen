@@ -14,8 +14,10 @@ split into bounded components. The configuration and layout writers share one
 atomic replacement implementation. The offline source policy check passes,
 and the first integration run passed all 39 functional tests. Release,
 sanitizer, snapshot, package, and hardware checks were still pending at
-that milestone. The previously reported live manifest check failure
-remains open.
+that milestone. The current Stable and Beta manifests are reachable and pass
+PicoScreen's parser for all 24 architecture and tier combinations. The
+previously reported in-app manifest check failure still needs an on-device
+recheck.
 
 M22 updater verification (2026-12-19): Release and ASan/UBSan each passed 38/38
 tests excluding the separate package test. The armv7/mipsel/x86_64 balanced and
