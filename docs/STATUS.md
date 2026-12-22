@@ -1,5 +1,18 @@
 # PicoScreen Status
 
+Hardware pass (2026-12-22): `0.0.30` Full builds for Elegoo Centauri Carbon 2
+and Creality K1 Max were installed with matching executable and build-info
+hashes. The K1 Max boot handoff was started successfully, but reboot
+persistence has not been exercised. The printer configurations and Moonraker
+registration were retained. Moonraker's cached managed-component version
+still displays `v0.0.29` on both devices; the installed executables and
+adjacent build identities are `0.0.30`. The camera modal reported snapshots
+unavailable on both devices; Moonraker reported two configured webcams on the
+Centauri Carbon 2 and one on the K1 Max. On the Centauri Carbon 2, requested
+and actual brightness both tracked 10 and 100 with backlight power on, but
+PWM duty was unavailable because the channel was not exported and debugfs was
+not mounted. Visible panel dimming remains unverified.
+
 Packet 06 and Packet 11 follow-up (2026-12-22). Balanced Release passed
 42/42 tests including package verification, and Debug ASan/UBSan passed 41/41
 with leak detection. The UI test was rerun on each build following fixture

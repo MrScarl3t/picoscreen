@@ -1,0 +1,37 @@
+#!/bin/sh
+# K1 Max boot handoff; install as /etc/init.d/S99picoscreen.
+set -eu
+
+previous=/etc/init.d/S99grumpyscreen
+picoscreen=/etc/init.d/picoscreen
+
+case "${1:-}" in
+start)
+    "$previous" stop
+    sleep 1
+    if pidof grumpyscreen >/dev/null; then
+        echo 'Previous screen service did not stop' >&2
+        exit 1
+    fi
+    if ! "$picoscreen" start; then
+        "$previous" start
+        exit 1
+    fi
+    sleep 2
+    if ! "$picoscreen" status; then
+        "$previous" start
+        exit 1
+    fi
+    ;;
+stop)
+    "$picoscreen" stop
+    ;;
+disable)
+    "$picoscreen" stop
+    "$previous" start
+    ;;
+*)
+    echo "Usage: $0 {start|stop|disable}" >&2
+    exit 1
+    ;;
+esac

@@ -116,6 +116,28 @@ and stops the stock printer UI before starting so PicoScreen owns `/dev/fb0` and
 stock printer UI again for a clean rollback. The GUI process is identified by
 `/var/run/gui.pid`, the same pidfile `gui-switcher` uses.
 
+### Creality K1 Max boot handoff
+
+With `/etc/init.d/picoscreen` installed, copy the K1 Max handoff from a
+checkout to the printer. The boot sequence runs it after the existing screen
+service. From the checkout on the printer, enable it with:
+
+```sh
+cp packaging/picoscreen-k1m.initd /etc/init.d/S99picoscreen
+chmod 755 /etc/init.d/S99picoscreen
+/etc/init.d/S99picoscreen start
+```
+
+To stop PicoScreen, restore the previous screen service, and disable the
+handoff on subsequent boots:
+
+```sh
+/etc/init.d/S99picoscreen disable && rm /etc/init.d/S99picoscreen
+```
+
+The handoff does not delete the previous service. Verify automatic startup
+after a separately authorized reboot.
+
 ### Reboot persistence hook (verified on Elegoo Centauri Carbon 2)
 
 Cosmos boots into runlevel 5 (`/etc/inittab` -> `/etc/init.d/rc 5`). The vendor
