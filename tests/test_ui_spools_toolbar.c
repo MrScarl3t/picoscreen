@@ -91,6 +91,73 @@ void capture_spools(int32_t w, int32_t h) {
     lv_obj_clean(ps_ui_layer());
 }
 
+void check_task6_group_padding(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_spools;
+    model.toolheads = 1;
+    model.spools.lane_count = 0;
+    model.spools.enabled = true;
+    model.spools.available = true;
+    model.spools.spool_count = 1;
+    model.spools.spools[0].id = 1;
+    model.spools.active_id = 1;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    ps_spools_host_reset();
+    ps_spools_host_sync(&model.spools, model.toolheads, true);
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_spool_editor_open_slot(layer, ps_ui_ctx_get(), 0);
+    lv_obj_update_layout(layer);
+    lv_obj_t *caption = test_ui_find_label_text(layer, "INFINITE GROUP", false);
+    lv_obj_t *adjacent = test_ui_find_label_text(layer, "REMAINING", false);
+    PS_CHECK(caption && adjacent);
+    if (!caption || !adjacent)
+        return;
+    lv_obj_t *row = lv_obj_get_parent(caption);
+    lv_obj_t *button = lv_obj_get_child(row, 1);
+    PS_CHECK(button != NULL);
+    if (!button)
+        return;
+    lv_area_t row_bounds, caption_bounds, adjacent_bounds, off_bounds, on_bounds;
+    lv_obj_get_coords(row, &row_bounds);
+    lv_obj_get_coords(caption, &caption_bounds);
+    lv_obj_get_coords(adjacent, &adjacent_bounds);
+    lv_obj_get_coords(button, &off_bounds);
+    PS_CHECK(caption_bounds.x1 - adjacent_bounds.x1 == m3e_space(2));
+    PS_CHECK(caption_bounds.x1 - row_bounds.x1 == m3e_space(2));
+    PS_CHECK(row_bounds.x2 - off_bounds.x2 == m3e_space(2));
+    PS_CHECK(off_bounds.x1 > caption_bounds.x2);
+    PS_CHECK(off_bounds.x1 >= 0 && off_bounds.x2 < w);
+    PS_CHECK(lv_display_get_horizontal_resolution(lv_display_get_default()) == w);
+    PS_CHECK(lv_display_get_vertical_resolution(lv_display_get_default()) == h);
+    lv_obj_t *label = lv_obj_get_child(button, 0);
+    PS_CHECK(strcmp(lv_label_get_text(label), "Off") == 0);
+    lv_area_t label_bounds;
+    lv_obj_get_coords(label, &label_bounds);
+    PS_CHECK(abs(label_bounds.x1 + label_bounds.x2 - off_bounds.x1 - off_bounds.x2) <= 2);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(strcmp(lv_label_get_text(label), "Group A") == 0);
+    lv_obj_get_coords(button, &on_bounds);
+    PS_CHECK(row_bounds.x2 - on_bounds.x2 == m3e_space(2));
+    PS_CHECK(on_bounds.x1 > caption_bounds.x2 && on_bounds.x2 < w);
+    lv_obj_get_coords(label, &label_bounds);
+    PS_CHECK(abs(label_bounds.x1 + label_bounds.x2 - on_bounds.x1 - on_bounds.x2) <= 2);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(strcmp(lv_label_get_text(label), "Off") == 0);
+    lv_obj_get_coords(button, &on_bounds);
+    PS_CHECK(on_bounds.x1 == off_bounds.x1 && on_bounds.x2 == off_bounds.x2);
+    lv_obj_clean(layer);
+    lv_obj_clean(lv_layer_top());
+    ps_spools_host_reset();
+}
+
 static void check_spools_toolbar_label_inside(lv_obj_t *content, const char *text) {
     lv_obj_t *label = test_ui_find_label_text(content, text, false);
     PS_CHECK(label != NULL);

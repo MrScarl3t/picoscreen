@@ -140,6 +140,14 @@ int main(void) {
     }
 #endif
 #if PS_TIER_ID >= 3
+    if (getenv("PS_ONLY_SPOOL_GROUP")) {
+        PS_CHECK(display_create(532, 300));
+        check_task6_group_padding(532, 300);
+        PS_CHECK(display_create(800, 480));
+        check_task6_group_padding(800, 480);
+        test_ui_harness_destroy();
+        return ps_test_report("spool-group");
+    }
     if (getenv("PS_ONLY_SPOOL_COLORS")) {
         static const size_case targets[] = {{532, 300}, {800, 480}, {1024, 600}};
         for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); i++) {

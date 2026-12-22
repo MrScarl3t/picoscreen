@@ -20,6 +20,7 @@ void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_
                                   lv_obj_t **button_out) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
+    ps_ui_pad_horizontal(row, m3e_space(2));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *caption =
