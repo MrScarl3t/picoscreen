@@ -194,6 +194,9 @@ int main(void) {
             fprintf(stderr, "MEM start %u/%u max=%u frag=%u\n",
                     (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.total_size,
                     (unsigned)mon.max_used, (unsigned)mon.frag_pct);
+#if PS_TIER_ID >= 3
+            check_task9_spool_layout(sizes[i].w, sizes[i].h);
+#endif
             check_m22_home_typography(sizes[i].w, sizes[i].h);
             check_print_preview(sizes[i].w, sizes[i].h);
             check_wizard_render(sizes[i].w, sizes[i].h);

@@ -163,15 +163,21 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
     }
     uint32_t cols = grid_cols(count, layout);
     uint32_t rows = (count + cols - 1) / cols;
-    bool fill = layout == PS_PRINT_LAYOUT_AUTO && rows == 1;
+    bool single_tool = spools_tab() == 0 && total == 1 && count == 1;
+    bool fill = single_tool || (layout == PS_PRINT_LAYOUT_AUTO && rows == 1);
     uint32_t total_cols = grid_cols(total, layout);
     int32_t ring =
         ring_px(total_cols, layout == PS_PRINT_LAYOUT_AUTO && total <= total_cols, layout);
     for (uint32_t r = 0; r < rows; r++) {
         lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
-        lv_obj_set_height(row, fill ? ring + m3e_scale_px(64)
-                                    : m3e_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
+        if (single_tool) {
+            lv_obj_set_height(row, 0);
+            lv_obj_set_flex_grow(row, 1);
+        } else {
+            lv_obj_set_height(row, fill ? ring + m3e_scale_px(64)
+                                        : m3e_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
+        }
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         ps_ui_pad(row, 0, 0, 4);
         for (uint32_t c = 0; c < cols; c++) {

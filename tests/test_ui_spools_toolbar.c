@@ -91,6 +91,51 @@ void capture_spools(int32_t w, int32_t h) {
     lv_obj_clean(ps_ui_layer());
 }
 
+void check_task9_spool_layout(int32_t w, int32_t h) {
+    static const uint8_t counts[] = {1, 2, 5};
+    static const char *const tags[] = {"task9-one", "task9-two", "task9-many"};
+    for (size_t n = 0; n < sizeof(counts) / sizeof(counts[0]); n++) {
+        ps_ui_model model;
+        test_ui_fill_live(&model, false, true);
+        model.active_screen = PS_SCREEN_ID_spools;
+        model.file_layout = PS_PRINT_LAYOUT_AUTO;
+        model.toolheads = 1;
+        memset(&model.spools, 0, sizeof(model.spools));
+        model.spools.lane_count = counts[n];
+        for (uint8_t i = 0; i < counts[n]; i++) {
+            model.spools.lanes[i].index = i;
+            model.spools.lanes[i].present = true;
+        }
+        ps_spools_host_reset();
+        ps_spools_filter_reset();
+        lv_obj_clean(lv_layer_top());
+        ps_ui_build(lv_screen_active(), &model);
+        ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
+        ps_ui_show_screen(PS_SCREEN_ID_spools);
+        lv_obj_update_layout(lv_screen_active());
+        lv_obj_t *title = test_ui_find_label_text(ps_shell_content(), "S1 - T0", false);
+        PS_CHECK(title != NULL);
+        if (!title)
+            continue;
+        lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(title));
+        lv_obj_t *row = lv_obj_get_parent(card);
+        lv_obj_t *grid = lv_obj_get_parent(row);
+        PS_CHECK(lv_obj_get_child_count(grid) == (counts[n] + 3u) / 4u);
+        PS_CHECK(lv_obj_get_child_count(row) == (counts[n] < 4 ? counts[n] : 4));
+        PS_CHECK(lv_obj_get_width(card) > 0 && lv_obj_get_height(card) > 0);
+        if (counts[n] == 1) {
+            PS_CHECK(lv_obj_get_width(card) == lv_obj_get_content_width(row));
+            PS_CHECK(lv_obj_get_height(card) == lv_obj_get_content_height(grid));
+        } else {
+            PS_CHECK(lv_obj_get_width(card) < lv_obj_get_content_width(row));
+        }
+        capture_spools_frame(tags[n], w, h);
+    }
+    ps_spools_filter_reset();
+    ps_spools_host_reset();
+    lv_obj_clean(lv_layer_top());
+}
+
 void check_task6_group_padding(int32_t w, int32_t h) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
