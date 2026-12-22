@@ -62,7 +62,7 @@ def emit(root, data, output_dir=None):
     out.append("typedef enum {" + "\n" + "".join(f"    PS_TR_{k},\n" for k in keys) + f"    PS_TR_COUNT = {len(keys)}\n}} ps_tr_key;\n")
     out.append(f"enum {{ PS_I18N_LANGUAGES = {len(LANGS)} }};")
     out.append("extern const uint16_t ps_i18n_offsets[PS_I18N_LANGUAGES][PS_TR_COUNT];")
-    out.append("extern const char ps_i18n_pool[];")
+    out.append("extern const unsigned char ps_i18n_pool[];")
     out.append("#endif\n")
     target = Path(output_dir) / "ps_i18n_generated.h"
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -81,7 +81,7 @@ def emit(root, data, output_dir=None):
     if size > 65535:
         raise ValueError("translation pool exceeds 16-bit offsets")
     pool = b"".join(value.encode("utf-8") + b"\0" for value in offsets)
-    body.append("const char ps_i18n_pool[] = {")
+    body.append("const unsigned char ps_i18n_pool[] = {")
     for start in range(0, len(pool), 16):
         body.append("    " + ", ".join(str(byte) for byte in pool[start:start + 16]) + ",")
     body.append("};")

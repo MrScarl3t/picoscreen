@@ -13,5 +13,5 @@ const char *ps_tr(ps_tr_key key, int32_t language) {
     uint16_t offset = ps_i18n_offsets[language][key];
     if (!offset)
         offset = ps_i18n_offsets[0][key];
-    return ps_i18n_pool + offset;
+    return (const char *)(ps_i18n_pool + offset);
 }
