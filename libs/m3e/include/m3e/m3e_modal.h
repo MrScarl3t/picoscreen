@@ -18,6 +18,8 @@ typedef void (*m3e_confirm_cb_t)(void *user_data);
 typedef void (*m3e_temp_apply_cb_t)(float value, void *user_data);
 
 lv_obj_t *m3e_modal_create(lv_obj_t *parent, const char *title);
+/* Set an explicit dialog width, including its maximum-width constraint. */
+void m3e_modal_set_width(lv_obj_t *dialog, int32_t width);
 void m3e_modal_set_title(lv_obj_t *dialog, const char *title);
 /* Force compact (18 px radius, 12 px padding, 28x28 close) or desktop metrics. */
 void m3e_modal_set_compact(lv_obj_t *dialog, bool compact);

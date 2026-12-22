@@ -113,18 +113,21 @@ void ps_spools_color_grid_build(lv_obj_t *parent, lv_obj_t *custom_parent, uint3
             ps_ui_pad(row, 0, 1, 1);
         }
         lv_obj_t *btn = m3e_button_create(row, "", M3E_BUTTON_TEXT);
-        ps_ui_compact_button(btn, 30);
+        ps_ui_compact_button(btn, m3e_scale_px(32));
+        ps_ui_min_height(btn, 0);
+        ps_ui_pad(btn, 0, 0, 0);
         lv_obj_set_ext_click_area(btn, 9);
         lv_obj_t *label = lv_obj_get_child(btn, 0);
         if (label)
             lv_obj_set_hidden(label, true);
-        lv_obj_t *swatch = ps_ui_color_swatch(btn, k_presets[i], 20);
+        lv_obj_t *swatch = ps_ui_color_swatch(btn, k_presets[i], m3e_scale_px(20));
         lv_obj_set_clickable(swatch, false);
         lv_obj_add_event_cb(btn, swatch_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)k_presets[i]);
         s_swatches[i] = btn;
     }
     s_custom_btn = m3e_button_create(custom_parent, "Custom", M3E_BUTTON_OUTLINED);
-    lv_obj_set_height(s_custom_btn, 30);
+    ps_ui_dense(s_custom_btn);
+    lv_obj_set_height(s_custom_btn, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(s_custom_btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(s_custom_btn, 9);
     lv_obj_add_event_cb(s_custom_btn, custom_pressed, LV_EVENT_CLICKED, NULL);

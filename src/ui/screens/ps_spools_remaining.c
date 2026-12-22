@@ -194,9 +194,9 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
 
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, 40);
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, 4);
+    ps_ui_pad(row, 0, 0, m3e_space(1));
     lv_obj_t *caption =
         ps_ui_label(row, "REMAINING", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
@@ -220,7 +220,15 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
         s_unit_btns[i] = compact(row, units[i], M3E_BUTTON_TONAL);
         lv_obj_add_event_cb(s_unit_btns[i], unit_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
     }
-    s_percent = m3e_slider_safe_create(parent, 0, 100, ps_spools_remaining_pct());
+    lv_obj_update_layout(parent);
+    bool inline_slider = lv_obj_get_content_width(parent) >= m3e_scale_px(400);
+    s_percent =
+        m3e_slider_safe_create(inline_slider ? row : parent, 0, 100, ps_spools_remaining_pct());
+    if (inline_slider) {
+        lv_obj_t *wrapper = lv_obj_get_parent(s_percent);
+        lv_obj_set_width(wrapper, 0);
+        lv_obj_set_flex_grow(wrapper, 1);
+    }
     lv_obj_add_event_cb(s_percent, percent_changed, LV_EVENT_VALUE_CHANGED, NULL);
     refresh_unit();
     refresh_input();

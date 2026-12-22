@@ -146,6 +146,7 @@ if(_ps_tier_id GREATER_EQUAL 3)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor_layout.c)
+  list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor_materials.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_editor_open.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_host.c)
   list(APPEND PS_TIER_UI_SOURCES src/ui/screens/ps_spools_cards.c)
@@ -633,6 +634,7 @@ if(PS_BUILD_TESTS)
     tests/test_ui_camera_fetch.c
     tests/test_ui_spools_pick.c
     tests/test_ui_spools_remaining.c
+    tests/test_ui_spools_editor_fit.c
     tests/test_ui_home_files.c
     tests/test_ui_navigation.c
     tests/test_ui_chamber.c

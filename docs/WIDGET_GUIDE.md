@@ -279,5 +279,10 @@ Setting headings can show a localized description through the existing toast lay
 on a long press. Attach the event to the heading and keep the existing control's
 hold-to-reset behavior available.
 
+The spool editor fits its material choices, color grid, group, remaining amount
+and action footer without vertical scrolling at 532x300, 800x480 and 1024x600,
+including 800x480 at 124% scale. Use the viewport width and scaled spacing to
+reflow controls. The headless UI test checks the expanded material choices too.
+
 The Spoolman item dialog can set the active spool. Lane-specific assignments
 require a backend operation that takes a lane.

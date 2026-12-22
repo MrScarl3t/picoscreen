@@ -36,7 +36,7 @@ of PicoScreen's language catalogs.
 | `m3e_icon_badge` | Tonal icon badge: 26-32 px squircle/circle in `PRIMARY_CONTAINER` with `ON_PRIMARY_CONTAINER` glyph, RGB swatch, or custom icon; never clickable, bubbles events to the card | `m3e_icon_badge_create()`, `m3e_icon_badge_glyph()`, `m3e_icon_badge_icon()`, `m3e_icon_badge_swatch()`, `m3e_icon_badge_set_shape()` |
 | `m3e_icon` | Monochrome 24-grid vector icons including printer, pulse, info, lock and chamber | `m3e_icon_create(parent,id,size,role)` |
 | `m3e_progress` | Circular ring, flat linear bar, and wavy progress with a flat fallback | `m3e_ring_create()`, `m3e_ring_set_value()/value()`, `m3e_ring_bind_value()`, `m3e_bar_create()`, `m3e_bar_set_value()/value()`, `m3e_wavy_progress_create()/bind_value()/set_value()/set_paused()` |
-| `m3e_modal` | Dialog shell with a viewport scrim, circular 32 dp tonal close button and horizontal footer, confirm dialog, Snackbar, standalone temperature keypad | `m3e_modal_create()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_snackbar_create()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
+| `m3e_modal` | Dialog shell with a viewport scrim, circular 32 dp tonal close button and horizontal footer, confirm dialog, Snackbar, standalone temperature keypad | `m3e_modal_create()`, `m3e_modal_set_width()`, `m3e_modal_set_title()`, `m3e_modal_body()/footer()`, `m3e_modal_close()`, `m3e_confirm_dialog()`, `m3e_snackbar_create()`, `m3e_toast_create()`, `m3e_modal_set_compact()`, `m3e_temp_dialog_create()`, `m3e_temp_dialog_set_value()/get_value()/close()` |
 | `m3e_inputs` | Safe slider, stepper, connected group, filter bar, compact keyboard | `m3e_slider_create()`, `m3e_slider_set_value()/get_value()`, `m3e_stepper_create()`, `m3e_stepper_set_value()/set_step()`, `m3e_chip_bar_create()/add()/select()`, `m3e_keyboard_create()`, `m3e_slider_safe_create()/animate_to()/is_animating()`, `m3e_connected_group_create()/add()/select()`, `m3e_filter_bar_create()/add()` |
 | `m3e_viz` | 128-point rolling temperature graph with dashed grid lines and left-gutter degree labels (fixed 20-230 C by default, optional range/auto), palette or exact-RGB series with per-series visibility toggles, rotary temperature dial, 2D iso bed mesh, three-sector SDF spool and series legend | `m3e_temp_graph_create()`, `m3e_temp_graph_push()`, `m3e_graph_add_series()`, `m3e_graph_add_series_rgb()`, `m3e_graph_set_series_visible()`, `m3e_graph_visible_count()`, `m3e_series_rgb()`, `m3e_temp_graph_set_range()`, `m3e_temp_graph_set_auto()`, `m3e_temp_dial_create()/set_value()/set_range()/step()`, `m3e_mesh_create()`, `m3e_mesh_set_point()/clear()`, `m3e_spool_ring_create()`, `m3e_spool_ring_set_value()/set_color()/set_active()/set_paused()`, `m3e_series_legend_create()` |
 
@@ -141,7 +141,9 @@ reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.
 - Print file options share the available track width. The modal separates
   confirmed deletion from the print and queue footer controls.
 - Spools uses a connected Toolheads/Spoolman selector and a fixed-slot tool filter. Thumbnails use
-  an elevated tonal backing to keep dark previews visible.
+  an elevated tonal backing to keep dark previews visible. The spool editor uses
+  a viewport-width modal with compact material and filament controls. The remaining
+  slider shares its numeric input row when the available width permits.
 - Terminal log actions share the firmware badge row, and Active Print uses
   a tonal status chip when controls are locked.
 - Display Motion uses Off, Essential, Full in ascending order. The Condensed

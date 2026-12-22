@@ -99,6 +99,7 @@ void check_task5_color_grid(int32_t, int32_t);
 void check_task6_group_padding(int32_t, int32_t);
 void capture_spools(int32_t, int32_t);
 void check_m21_spools_remaining(int32_t, int32_t);
+void check_task8_editor_fit(void);
 void check_m21_system_updates(int32_t, int32_t);
 #endif
 #endif

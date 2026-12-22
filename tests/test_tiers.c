@@ -28,7 +28,7 @@ static void test_motion_defaults(void) {
     const int32_t expected = PS_TIER_ID <= 2 ? 0 : PS_TIER_ID == 3 ? 1 : 2;
     ps_settings settings;
     ps_settings_defaults(&settings);
-    PS_CHECK(ps_tier_current()->motion == expected);
+    PS_CHECK(ps_tier_current()->motion == (ps_motion_policy)expected);
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == expected);
     PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS) == (expected != 0));
     PS_CHECK(ps_cfg_parse("", 0, &settings, NULL) == PS_OK);

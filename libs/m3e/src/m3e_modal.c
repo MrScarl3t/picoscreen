@@ -125,6 +125,11 @@ void m3e_modal_set_compact(lv_obj_t *dialog, bool compact) {
         apply_compact(dialog, compact);
 }
 
+void m3e_modal_set_width(lv_obj_t *dialog, int32_t width) {
+    lv_obj_set_style_max_width(dialog, width, 0);
+    lv_obj_set_width(dialog, width);
+}
+
 void m3e_modal_set_title(lv_obj_t *dialog, const char *title) {
     if (!dialog)
         return;

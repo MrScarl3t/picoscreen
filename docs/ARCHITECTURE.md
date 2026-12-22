@@ -120,7 +120,8 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   `ps_modals_actions`/`ps_modals_motion`/`ps_modals_preheat`/
   `ps_modals_light_fans`; the temperature dialog splits into `ps_modal_temp`
   (state, paint, callbacks) and `ps_modal_temp_ui` (layout). Spools adds
-  `ps_spools_editor`; shared segment/flat-box helpers live in
+  `ps_spools_editor` (draft and actions), `ps_spools_editor_layout` (modal sizing),
+  and `ps_spools_editor_materials` (material choices); shared segment/flat-box helpers live in
   `src/ui/ps_ui_segments.c`.
 - Home selects the light or motion tile from the discovered controllable light
   capability. Direct single-tool Spools presents one T0 slot while inventory

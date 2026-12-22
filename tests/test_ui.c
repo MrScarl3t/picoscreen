@@ -140,6 +140,11 @@ int main(void) {
     }
 #endif
 #if PS_TIER_ID >= 3
+    check_task8_editor_fit();
+    if (getenv("PS_ONLY_SPOOL_EDITOR_FIT")) {
+        test_ui_harness_destroy();
+        return ps_test_report("spool-editor-fit");
+    }
     if (getenv("PS_ONLY_SPOOL_GROUP")) {
         PS_CHECK(display_create(532, 300));
         check_task6_group_padding(532, 300);

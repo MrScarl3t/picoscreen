@@ -5,6 +5,7 @@
  * Lifetime: No retained allocations beyond LVGL children.
  * Related: ui/screens/ps_spools_editor.c, m3e button and token APIs.
  */
+#include "ui/screens/ps_spools_editor_layout.h"
 #include "core/ps_spools.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
@@ -15,6 +16,17 @@
 #include "ui/screens/ps_spools_color_grid.h"
 #include "ui/screens/ps_text_keyboard.h"
 #include <stdio.h>
+
+void ps_spools_editor_prepare(lv_obj_t *dialog) {
+    lv_obj_t *scrim = lv_obj_get_parent(dialog);
+    lv_obj_update_layout(scrim);
+    int32_t width = lv_obj_get_width(scrim) - m3e_space(2) * 2;
+    m3e_modal_set_width(dialog, LV_MIN(width, m3e_scale_px(720)));
+    m3e_modal_set_compact(dialog, true);
+    ps_ui_pad(dialog, m3e_space(2), m3e_space(1), m3e_space(1));
+    ps_ui_pad(m3e_modal_body(dialog), 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(m3e_modal_footer(dialog), 0, m3e_space(1), m3e_space(1));
+}
 
 void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
                                   lv_obj_t **button_out) {
@@ -27,6 +39,7 @@ void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_
         ps_ui_label(row, "INFINITE GROUP", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     lv_obj_t *button = m3e_button_create(row, label, M3E_BUTTON_TONAL);
+    ps_ui_dense(button);
     lv_obj_set_height(button, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(button, 8);
@@ -108,7 +121,7 @@ void ps_spools_editor_color_grid(lv_obj_t *body, uint32_t rgb, ps_spool_color_pi
     lv_obj_t *filament = ps_ui_row(body);
     lv_obj_set_width(filament, LV_PCT(100));
     lv_obj_set_flex_align(filament, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(filament, 0, 0, 4);
+    ps_ui_pad(filament, 0, 0, m3e_space(1));
     lv_obj_t *caption_col = ps_ui_col(filament);
     lv_obj_set_flex_align(caption_col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -121,5 +134,6 @@ void ps_spools_editor_color_grid(lv_obj_t *body, uint32_t rgb, ps_spool_color_pi
     ps_spools_color_grid_build(grid_col, caption_col, rgb, cb, NULL);
     lv_obj_t *first_row = lv_obj_get_child(grid_col, 0);
     lv_obj_t *first_swatch = lv_obj_get_child(first_row, 0);
-    lv_obj_set_height(caption_row, LV_MAX(30, lv_obj_get_style_min_height(first_swatch, 0)));
+    lv_obj_update_layout(first_row);
+    lv_obj_set_height(caption_row, lv_obj_get_height(first_swatch));
 }
