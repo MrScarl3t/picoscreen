@@ -170,6 +170,14 @@ int main(void) {
         return ps_test_report("ui-capture");
     }
 #endif
+#if PS_TIER_ID >= 3
+    if (getenv("PS_ONLY_SPOOL_MATERIALS")) {
+        PS_CHECK(display_create(532, 300));
+        check_task4_materials(532, 300);
+        test_ui_harness_destroy();
+        return ps_test_report("spool-materials");
+    }
+#endif
     if (getenv("PS_ONLY_MESH")) {
         display_create(800, 480);
         check_m17_mesh(800, 480);
@@ -251,6 +259,7 @@ int main(void) {
             check_print_titles_and_badges(sizes[i].w, sizes[i].h);
             check_m21_file_action_popups(sizes[i].w, sizes[i].h);
 #if PS_TIER_ID >= 3
+            check_task4_materials(sizes[i].w, sizes[i].h);
             check_m21_spools_pick(sizes[i].w, sizes[i].h);
             check_m21_spools_remaining(sizes[i].w, sizes[i].h);
             check_m21_system_updates(sizes[i].w, sizes[i].h);

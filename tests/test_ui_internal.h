@@ -94,6 +94,7 @@ void check_dev_settings(void);
 void check_m19_spools_toolbar(int32_t, int32_t);
 bool float_near(float, float, float);
 void check_m21_spools_pick(int32_t, int32_t);
+void check_task4_materials(int32_t, int32_t);
 void check_m21_spools_remaining(int32_t, int32_t);
 void check_m21_system_updates(int32_t, int32_t);
 #endif

@@ -155,4 +155,98 @@ void check_m21_spools_pick(int32_t w, int32_t h) {
     lv_obj_clean(lv_layer_top());
 }
 
+static void check_material_quick_pick(const char *material) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_spools;
+    model.toolheads = 1;
+    model.spools.lane_count = 0;
+    model.spools.enabled = true;
+    model.spools.available = true;
+    model.spools.spool_count = 2;
+    snprintf(model.spools.spools[1].material, sizeof(model.spools.spools[1].material), "%s",
+             material);
+    snprintf(model.spools.spools[1].name, sizeof(model.spools.spools[1].name), "%s", "Pick test");
+    model.spools.spools[1].id = 2;
+    model.spools.active_id = 1;
+    ps_spools_host_reset();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    ps_spools_host_reset();
+    ps_spools_host_sync(&model.spools, model.toolheads, false);
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_spool_editor_open_slot(layer, ps_ui_ctx_get(), 0);
+    lv_obj_update_layout(layer);
+    static const char *const common[] = {"PLA", "PETG", "ABS", "ASA", "TPU", "More"};
+    for (size_t i = 0; i < sizeof(common) / sizeof(common[0]); i++) {
+        lv_obj_t *label = test_ui_find_label_text(layer, common[i], false);
+        PS_CHECK(label != NULL);
+        if (label) {
+            lv_area_t bounds;
+            lv_obj_get_coords(lv_obj_get_parent(label), &bounds);
+            PS_CHECK(bounds.x1 >= 0 &&
+                     bounds.x2 < lv_display_get_horizontal_resolution(lv_display_get_default()));
+        }
+    }
+    lv_obj_t *more = test_ui_find_label_text(layer, "More", false);
+    lv_obj_t *extended = test_ui_find_label_text(layer, "PC", false);
+    PS_CHECK(more && extended);
+    if (extended)
+        PS_CHECK(lv_obj_is_hidden(lv_obj_get_parent(extended)));
+    test_ui_click_label_button(layer, "More");
+    lv_obj_update_layout(layer);
+    if (extended)
+        PS_CHECK(!lv_obj_is_hidden(lv_obj_get_parent(extended)));
+    test_ui_click_label_button(layer, "PC");
+    PS_CHECK(test_ui_find_label_text(layer, "PC •", true) != NULL);
+    test_ui_click_label_button(layer, "Custom");
+    lv_obj_update_layout(layer);
+    lv_obj_t *custom_title = test_ui_find_label_text(layer, "Custom material", false);
+    PS_CHECK(custom_title != NULL);
+    lv_obj_t *custom_dialog = custom_title ? lv_obj_get_parent(custom_title) : NULL;
+    while (custom_dialog && lv_obj_get_parent(custom_dialog) != layer)
+        custom_dialog = lv_obj_get_parent(custom_dialog);
+    lv_obj_t *custom_input = custom_dialog ? test_ui_find_textarea(custom_dialog) : NULL;
+    PS_CHECK(custom_input != NULL);
+    if (custom_input)
+        lv_textarea_set_text(custom_input, "Custom blend");
+    if (custom_dialog)
+        test_ui_click_label_button(custom_dialog, "Done");
+    PS_CHECK(test_ui_find_label_text(layer, "Custom blend •", true) != NULL);
+    test_ui_click_label_button(layer, "Save");
+    const ps_spool_host_slot *slot = ps_spools_host_at(0);
+    PS_CHECK(slot && strcmp(slot->material, "Custom blend") == 0);
+    ps_spool_editor_open_slot(layer, ps_ui_ctx_get(), 0);
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Custom blend •", true) != NULL);
+    test_ui_click_label_button(layer, "Spoolman Pick");
+    lv_obj_update_layout(layer);
+    lv_obj_t *title = test_ui_find_label_text(layer, "#2 Pick test", false);
+    PS_CHECK(title != NULL);
+    if (title)
+        lv_obj_send_event(lv_obj_get_parent(title), LV_EVENT_CLICKED, NULL);
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, material, true) != NULL);
+    test_ui_click_label_button(layer, "Save");
+    slot = ps_spools_host_at(0);
+    PS_CHECK(slot && strcmp(slot->material, material) == 0);
+    ps_spool_editor_open_slot(layer, ps_ui_ctx_get(), 0);
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, material, true) != NULL);
+    test_ui_click_label_button(layer, "Save");
+    slot = ps_spools_host_at(0);
+    PS_CHECK(slot && strcmp(slot->material, material) == 0);
+    lv_obj_clean(lv_layer_top());
+    ps_spools_host_reset();
+}
+
+void check_task4_materials(int32_t w, int32_t h) {
+    (void)w;
+    (void)h;
+    check_material_quick_pick("PC");
+    check_material_quick_pick("Mystery blend");
+}
+
 #endif
