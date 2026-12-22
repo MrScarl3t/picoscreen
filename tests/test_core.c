@@ -70,7 +70,7 @@ static void test_tiers(void) {
     PS_CHECK(tier->tier == (ps_tier_t)PS_TIER_ID);
     PS_CHECK(strcmp(tier->name, PS_TIER_NAME) == 0);
     PS_CHECK(ultra != NULL && ultra->motion == PS_MOTION_OFF);
-    PS_CHECK(eco != NULL && eco->motion == PS_MOTION_ESSENTIAL);
+    PS_CHECK(eco != NULL && eco->motion == PS_MOTION_OFF);
     PS_CHECK(pro != NULL && pro->tls_allowed);
     PS_CHECK(balanced != NULL && balanced->target_rss_kib == 10239u);
     PS_CHECK(ps_tier_lookup_name("missing") == NULL);

@@ -122,7 +122,7 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     const ps_tier_budget *tier = ps_tier_current();
     lv_display_t *display = parent ? lv_obj_get_display(parent) : lv_display_get_default();
     lv_timer_t *refresh = display ? lv_display_get_refr_timer(display) : NULL;
-    uint32_t period = tier && tier->motion != PS_MOTION_EXPRESSIVE ? 33U : 16U;
+    uint32_t period = tier && tier->tier < PS_TIER_BALANCED ? 33U : 16U;
     if (refresh)
         lv_timer_set_period(refresh, period);
     lv_timer_t *animation = lv_anim_get_timer();

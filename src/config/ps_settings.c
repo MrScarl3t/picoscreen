@@ -1,13 +1,31 @@
 #include "config/ps_settings.h"
 
+#include "ps_build_config.h"
+
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
+#if PS_TIER_ID <= 2
+#define TIER_MOTION_DEFAULT "0"
+#define TIER_ANIMATIONS_DEFAULT "false"
+#elif PS_TIER_ID == 3
+#define TIER_MOTION_DEFAULT "1"
+#define TIER_ANIMATIONS_DEFAULT "true"
+#else
+#define TIER_MOTION_DEFAULT "2"
+#define TIER_ANIMATIONS_DEFAULT "true"
+#endif
+
+#define DEFAULT_TEXT(id, def)                                     \
+    (PS_SET_##id == PS_SET_MOTION_LEVEL ? TIER_MOTION_DEFAULT     \
+     : PS_SET_##id == PS_SET_ANIMATIONS ? TIER_ANIMATIONS_DEFAULT \
+                                        : def)
 #define X(id, key, type, def, min, max, section, alias) \
-    {PS_SET_##id, key, type, def, min, max, section, alias},
+    {PS_SET_##id, key, type, DEFAULT_TEXT(id, def), min, max, section, alias},
 static const ps_setting_meta SETTINGS[] = {PS_SETTINGS(X)};
 #undef X
+#undef DEFAULT_TEXT
 
 #define X(id, key, section, def) {PS_MODULE_##id, key, section, def},
 static const ps_module_meta MODULES[] = {PS_MODULES(X)};

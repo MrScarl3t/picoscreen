@@ -4,8 +4,8 @@
 
 static const ps_tier_budget TIERS[] = {
     {PS_TIER_ULTRA_ECO, "ultra-eco", PS_MOTION_OFF, false, 3584u, 0u},
-    {PS_TIER_ECO, "eco", PS_MOTION_ESSENTIAL, false, 5120u, 0u},
-    {PS_TIER_BALANCED, "balanced", PS_MOTION_EXPRESSIVE, false, 10239u, 0u},
+    {PS_TIER_ECO, "eco", PS_MOTION_OFF, false, 5120u, 0u},
+    {PS_TIER_BALANCED, "balanced", PS_MOTION_ESSENTIAL, false, 10239u, 0u},
     {PS_TIER_PRO, "pro", PS_MOTION_EXPRESSIVE, true, 0u, 0u},
     {PS_TIER_FULL, "full", PS_MOTION_EXPRESSIVE, true, 0u, 0u},
 };

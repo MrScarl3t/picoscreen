@@ -10,6 +10,7 @@
 #include <string.h>
 
 #include "config/ps_settings.h"
+#include "core/ps_budget.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 
@@ -255,7 +256,8 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->overview_mode = 0;
     m->graph_history_pts = 60;
     m->thumbnails = true;
-    m->animations = true;
+    m->motion_level = ps_tier_current()->motion;
+    m->animations = m->motion_level != PS_MOTION_OFF;
     m->poll_rate_hz = 4;
     m->changed_only = true;
     m->console_limit = 200;

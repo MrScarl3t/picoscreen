@@ -13,6 +13,7 @@
 
 #include "lvgl.h"
 
+#include "core/ps_budget.h"
 #include "core/ps_time.h"
 #include "net/ps_session.h"
 
@@ -119,6 +120,8 @@ static int run_interactive(const char *url, bool allow_control) {
     if (live) {
         memset(&ps_sim_model, 0, sizeof(ps_sim_model));
         ps_sim_model.theme = M3E_MODE_DARK;
+        ps_sim_model.motion_level = ps_tier_current()->motion;
+        ps_sim_model.animations = ps_sim_model.motion_level != PS_MOTION_OFF;
     } else {
         ps_mock_fill(&ps_sim_model, false, true);
     }

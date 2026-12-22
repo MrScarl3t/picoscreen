@@ -27,7 +27,6 @@ static void fill_mock(bool printing) {
     ps_mock_fill(&s_model, printing, true);
     s_model.link_state = PS_LINK_LIVE;
     s_model.link_stale = false;
-    s_model.motion_level = 2;
     s_model.first_run_complete = true;
     s_model.snap.printer.host[0] = '\0';
     s_model.snap.printer.port = 0;

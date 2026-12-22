@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_cfg.h"
 #include "core/ps_budget.h"
 #include "core/ps_files.h"
 #include "core/ps_thumb_cache.h"
@@ -23,6 +24,26 @@
 #endif
 #include "core/ps_diag.h"
 
+static void test_motion_defaults(void) {
+    const int32_t expected = PS_TIER_ID <= 2 ? 0 : PS_TIER_ID == 3 ? 1 : 2;
+    ps_settings settings;
+    ps_settings_defaults(&settings);
+    PS_CHECK(ps_tier_current()->motion == expected);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == expected);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS) == (expected != 0));
+    PS_CHECK(ps_cfg_parse("", 0, &settings, NULL) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == expected);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS) == (expected != 0));
+    const char *enabled = "[theme]\nmotion_level: full\n[ui]\nanimations: true\n";
+    PS_CHECK(ps_cfg_parse(enabled, strlen(enabled), &settings, NULL) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == 2);
+    PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS));
+    const char *disabled = "[theme]\nmotion_level: off\n[ui]\nanimations: false\n";
+    PS_CHECK(ps_cfg_parse(disabled, strlen(disabled), &settings, NULL) == PS_OK);
+    PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == 0);
+    PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_ANIMATIONS));
+}
+
 static void test_tier_shape(void) {
     const ps_tier_budget *tier = ps_tier_current();
     PS_CHECK(PS_TIER_ID >= 1 && PS_TIER_ID <= 5);
@@ -37,12 +58,12 @@ static void test_tier_shape(void) {
     PS_CHECK(PS_THUMB_SLOTS == 12);
     PS_CHECK(PS_THUMB_TILE == 64);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 200u * 1024u);
-    PS_CHECK(tier->motion == PS_MOTION_ESSENTIAL);
+    PS_CHECK(tier->motion == PS_MOTION_OFF);
 #elif PS_TIER_ID == 3
     PS_CHECK(PS_THUMB_SLOTS == 12);
     PS_CHECK(PS_THUMB_TILE == 80);
     PS_CHECK(PS_THUMB_BUDGET_BYTES == 240u * 1024u);
-    PS_CHECK(tier->motion == PS_MOTION_EXPRESSIVE);
+    PS_CHECK(tier->motion == PS_MOTION_ESSENTIAL);
 #elif PS_TIER_ID == 4
     PS_CHECK(PS_THUMB_SLOTS == 31);
     PS_CHECK(PS_THUMB_TILE == 96);
@@ -204,6 +225,7 @@ static void test_server_capabilities(void) {
 
 int main(void) {
     test_tier_shape();
+    test_motion_defaults();
     test_server_capabilities();
 #if PS_TIER_ID >= 3
     test_spool_parse();

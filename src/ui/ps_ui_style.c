@@ -1,5 +1,4 @@
 #include "config/ps_policy.h"
-#include "core/ps_budget.h"
 #include "m3e/m3e_motion.h"
 #include "m3e/m3e_tokens.h"
 #include "ui/ps_overlays.h"
@@ -49,15 +48,11 @@ bool ps_ui_apply_scale(const ps_ui_model *m) {
 
 void ps_ui_apply_motion(const ps_ui_model *m) {
     int32_t level = m && m->animations ? m->motion_level : 0;
-    const ps_tier_budget *tier = ps_tier_current();
-    int32_t cap = tier ? (int32_t)tier->motion : (int32_t)PS_MOTION_EXPRESSIVE;
     int32_t speed = m ? m->motion_speed : 0;
     if (level < 0)
         level = 0;
     if (level > 2)
         level = 2;
-    if (level > cap)
-        level = cap;
     if (speed <= 0)
         speed = 100;
     m3e_motion_set_speed((uint32_t)speed);
