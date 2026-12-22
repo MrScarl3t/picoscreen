@@ -239,6 +239,18 @@ void check_m21_spools_remaining(int32_t w, int32_t h) {
     if (!row || !minus || !plus || !g_button || !m_button || !input)
         return;
     PS_CHECK(strcmp(lv_textarea_get_text(input), "742") == 0);
+    PS_CHECK(lv_obj_get_scrollbar_mode(input) == LV_SCROLLBAR_MODE_OFF);
+    PS_CHECK(lv_obj_is_scrollable(input));
+    lv_obj_send_event(input, LV_EVENT_FOCUSED, NULL);
+    lv_textarea_set_text(input, "123456");
+    lv_textarea_add_char(input, '7');
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "1234567") == 0);
+    PS_CHECK(float_near(ps_spools_remaining_grams(), 100000.0f, 0.01f));
+    lv_obj_update_layout(layer);
+    lv_obj_scroll_to_view_recursive(input, LV_ANIM_OFF);
+    lv_refr_now(lv_display_get_default());
+    test_ui_dump_ppm("m21-spools-remaining-editable", w, h);
+    ps_spools_remaining_set_values(742.0f, 1000.0f);
 
     lv_obj_send_event(lv_obj_get_parent(plus), LV_EVENT_CLICKED, NULL);
     PS_CHECK(float_near(ps_spools_remaining_grams(), 752.0f, 0.01f));

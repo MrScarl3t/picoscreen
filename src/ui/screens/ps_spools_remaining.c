@@ -205,6 +205,7 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     lv_obj_add_event_cb(minus, step_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
     s_input = lv_textarea_create(row);
     lv_textarea_set_one_line(s_input, true);
+    lv_obj_set_scrollbar_mode(s_input, LV_SCROLLBAR_MODE_OFF);
     lv_textarea_set_accepted_chars(s_input, "0123456789.");
     lv_textarea_set_max_length(s_input, 7);
     ps_ui_input_style(s_input);
