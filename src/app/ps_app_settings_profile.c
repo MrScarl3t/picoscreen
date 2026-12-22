@@ -68,7 +68,8 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
             app->model.modules = settings->modules | PS_MODULE_CONFIGURED;
         }
         ps_app_mark_config_dirty(app);
-        ps_ui_set_model(&app->model);
+        if (lv_is_initialized())
+            ps_ui_set_model(&app->model);
         app->ui_refresh_pending = true;
         return true;
     }
