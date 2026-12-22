@@ -124,8 +124,8 @@ static void open_editor(int32_t index) {
     lv_obj_set_width(s_kb_box, LV_PCT(100));
     ps_text_keyboard(s_kb_box, s_name);
     s_kb_target = s_name;
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *save = ps_modal_footer_button(dialog, "Save", M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
+    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(save, editor_save, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
@@ -162,8 +162,8 @@ static void delete_pressed(lv_event_t *e) {
     char message[160];
     snprintf(message, sizeof(message), "Remove %s (%s)?",
              profile && profile->name[0] ? profile->name : "printer", profile ? profile->host : "");
-    m3e_confirm_dialog(ps_ui_layer(), "Delete printer?", message, "Delete", "Cancel",
-                       delete_confirm, (void *)(intptr_t)index);
+    m3e_confirm_dialog(ps_ui_layer(), "Delete printer?", message, PS_UI_TR(delete),
+                       PS_UI_TR(cancel), delete_confirm, (void *)(intptr_t)index);
 }
 static void switch_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);

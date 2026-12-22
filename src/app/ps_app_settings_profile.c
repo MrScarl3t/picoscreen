@@ -65,6 +65,7 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
             (void)preset_bool(settings, PS_SET_LOW_POWER_POLL, low_power);
             if (ps_policy_setting_key_allowed("features.camera"))
                 (void)ps_module_set(settings, PS_MODULE_CAMERA, camera);
+            app->model.modules = settings->modules | PS_MODULE_CONFIGURED;
         }
         ps_app_mark_config_dirty(app);
         ps_ui_set_model(&app->model);

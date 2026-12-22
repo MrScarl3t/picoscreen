@@ -162,9 +162,11 @@ static void update_mode_widgets(int index) {
     if (s_mode_mpc[index])
         m3e_button_set_checked(s_mode_mpc[index], s_mpc[index]);
     if (s_algo_label[index])
-        lv_label_set_text(s_algo_label[index], s_mpc[index] ? "Algorithm: MPC" : "Algorithm: PID");
+        lv_label_set_text(s_algo_label[index],
+                          (s_mpc[index] ? PS_UI_TR(algorithm_mpc) : PS_UI_TR(algorithm_pid)));
     if (s_tune_button[index])
-        m3e_button_set_label(s_tune_button[index], s_mpc[index] ? "Tune MPC" : "Tune PID");
+        m3e_button_set_label(s_tune_button[index],
+                             (s_mpc[index] ? PS_UI_TR(tune_mpc) : PS_UI_TR(tune_pid)));
 }
 
 static void step_pressed(lv_event_t *e) {
@@ -239,8 +241,9 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
     ps_ui_pad(info, 0, 0, 0);
     lv_obj_t *title = ps_ui_label(info, HEATER_LABELS[index], M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
-    s_algo_label[index] = ps_ui_label(info, s_mpc[index] ? "Algorithm: MPC" : "Algorithm: PID",
-                                      M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    s_algo_label[index] =
+        ps_ui_label(info, (s_mpc[index] ? PS_UI_TR(algorithm_mpc) : PS_UI_TR(algorithm_pid)),
+                    M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(s_algo_label[index], &lv_font_montserrat_10);
     {
         char saved[96];
@@ -284,8 +287,8 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
                  (void *)(intptr_t)((index << 1) | 1), true);
 
     s_tune_button[index] =
-        small_button(controls, s_mpc[index] ? "Tune MPC" : "Tune PID", M3E_BUTTON_TONAL,
-                     tune_pressed, (void *)(intptr_t)target, false);
+        small_button(controls, (s_mpc[index] ? PS_UI_TR(tune_mpc) : PS_UI_TR(tune_pid)),
+                     M3E_BUTTON_TONAL, tune_pressed, (void *)(intptr_t)target, false);
     ps_calibrate_gate(s_tune_button[index]);
     return card.card;
 }

@@ -46,7 +46,7 @@ static void motors_off_confirmed(void *user_data) {
 
 static void motion_motors_off(lv_event_t *e) {
     m3e_confirm_dialog(ps_ui_layer(), "Motors off", "Disable stepper motors?", "Motors off",
-                       "Cancel", motors_off_confirmed, NULL);
+                       PS_UI_TR(cancel), motors_off_confirmed, NULL);
     (void)e;
 }
 
@@ -77,7 +77,7 @@ static void motion_extrude(lv_event_t *e) {
         *owned_delta = delta;
         (void)m3e_confirm_dialog_owned(ps_ui_layer(), "Cold extrude",
                                        "Nozzle is below 170 C. Extrude anyway?", "Extrude",
-                                       "Cancel", extrude_confirmed, owned_delta, lv_free);
+                                       PS_UI_TR(cancel), extrude_confirmed, owned_delta, lv_free);
         return;
     }
     (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)delta, 5.0f));

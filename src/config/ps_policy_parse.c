@@ -55,8 +55,10 @@ ps_module_id ps_policy_resolve_module(const char *token) {
         if (dot == NULL) {
             if (strcmp(meta->key, token) == 0)
                 return id;
-        } else if ((size_t)(dot - token) == strlen(meta->section) &&
-                   strncmp(meta->section, token, (size_t)(dot - token)) == 0 &&
+        } else if ((((size_t)(dot - token) == strlen(meta->section) &&
+                     strncmp(meta->section, token, (size_t)(dot - token)) == 0) ||
+                    ((size_t)(dot - token) == strlen("modules") &&
+                     strncmp(token, "modules", strlen("modules")) == 0)) &&
                    strcmp(meta->key, dot + 1) == 0) {
             return id;
         }

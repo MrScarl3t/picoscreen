@@ -110,7 +110,7 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     lv_obj_add_event_cb(dialog, free_usb_state, LV_EVENT_DELETE, st);
     (void)ps_modal_file_head_create(body, file, st->display, ps_modal_file_preview_size());
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     lv_obj_add_event_cb(cancel, close_usb, LV_EVENT_CLICKED, dialog);
     char source[PS_INTENT_PATH_MAX];
     char dest[PS_INTENT_PATH_MAX];

@@ -143,8 +143,8 @@ static void field_clicked(lv_event_t *e) {
         m3e_modal_close(dialog);
         return;
     }
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *done = ps_modal_footer_button(dialog, "Done", M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
+    lv_obj_t *done = ps_modal_footer_button(dialog, PS_UI_TR(done), M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(done, kb_done, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);

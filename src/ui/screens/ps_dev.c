@@ -279,6 +279,7 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx ? ctx->model : ps_ui_model_get();
     build_profile(root, model);
     build_budget(root, model);
+    ps_dev_build_advanced(root);
     ps_dev_build_cards(root, ctx);
     build_cfg_preview(root);
     return root;

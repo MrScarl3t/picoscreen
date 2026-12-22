@@ -137,13 +137,13 @@ static void install_action_pressed(lv_event_t *event) {
         m3e_confirm_dialog(ps_ui_layer(), "Unknown installed build",
                            "The installed identity cannot be verified. Continue only if you "
                            "explicitly trust this build.",
-                           "Trust and install", "Cancel", install_confirm_unknown,
+                           "Trust and install", PS_UI_TR(cancel), install_confirm_unknown,
                            (void *)(intptr_t)id);
     } else if (model->self_install_phase == PS_UI_INSTALL_CONFIRM_READY) {
         m3e_confirm_dialog(
             ps_ui_layer(), "Install PicoScreen update?",
             "The printer must be idle. PicoScreen will verify the release again before installing.",
-            "Install", "Cancel", install_confirm, (void *)(intptr_t)id);
+            "Install", PS_UI_TR(cancel), install_confirm, (void *)(intptr_t)id);
     } else {
         install_prepare_pressed(event);
     }
@@ -197,8 +197,8 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
             status = unverified ? "Unverified" : "Up to date";
             current = !unverified;
         } else if (model->self_update_status != PS_OK && model->self_update_status != PS_ERR_STALE)
-            status =
-                model->self_update_status == PS_ERR_UNSUPPORTED ? "Unavailable" : "Check failed";
+            status = model->self_update_status == PS_ERR_UNSUPPORTED ? PS_UI_TR(unavailable)
+                                                                     : "Check failed";
         break;
     }
     ps_system_updates_status(row, status, current);

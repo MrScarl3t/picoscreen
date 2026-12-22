@@ -186,7 +186,7 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     (void)color_slider(body, 0, 100, sat, st, &st->sat_label, &st->sat_slider);
     (void)color_slider(body, 0, 100, light, st, &st->light_label, &st->light_slider);
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);
     if (cancel) {
         lv_obj_set_ext_click_area(cancel, 8);

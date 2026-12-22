@@ -78,7 +78,7 @@ static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_info(path.body, "Prep", "No sensor data");
     ps_sys_info(path.body, "Hub",
                 mmu ? "MMU detected"
-                    : ((m->caps.flags & PS_CAP_AFC) ? "AFC detected" : "Unavailable"));
+                    : ((m->caps.flags & PS_CAP_AFC) ? "AFC detected" : PS_UI_TR(unavailable)));
     char tools[32];
     snprintf(tools, sizeof(tools), "%u configured", (unsigned)(m->toolheads ? m->toolheads : 1));
     ps_sys_info(path.body, "Tool", tools);

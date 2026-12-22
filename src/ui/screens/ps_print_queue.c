@@ -194,7 +194,7 @@ lv_obj_t *ps_print_queue_history_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_add_event_cb(clear, clear_queue, LV_EVENT_CLICKED, NULL);
     }
     (void)build_queue(wrap, ctx);
-    ps_ui_label(wrap, "History", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_label(wrap, PS_UI_TR(history), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     (void)build_history(wrap, ctx);
     return wrap;
 }

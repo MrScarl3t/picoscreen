@@ -121,7 +121,7 @@ static void progress_update(void) {
         lv_label_set_text(s_progress, text);
     }
     if (s_hint)
-        lv_label_set_text(s_hint, "Tap the target");
+        lv_label_set_text(s_hint, PS_UI_TR(tap_the_target));
     marker_update(s_count);
 }
 
@@ -180,11 +180,11 @@ void ps_calibration_open(void) {
     lv_obj_add_event_cb(root, calibration_deleted, LV_EVENT_DELETE, NULL);
 
     s_progress = label_top(root, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE, m3e_space(2));
-    s_hint = label_top(root, "Tap the target", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT,
+    s_hint = label_top(root, PS_UI_TR(tap_the_target), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT,
                        m3e_space(9));
     ps_ui_text_font(s_hint, &lv_font_montserrat_12);
 
-    lv_obj_t *cancel = m3e_button_create(root, "Cancel", M3E_BUTTON_TONAL);
+    lv_obj_t *cancel = m3e_button_create(root, PS_UI_TR(cancel), M3E_BUTTON_TONAL);
     lv_obj_set_size(cancel, 120, CAL_TARGET_SIZE);
     ps_ui_button_fit(cancel);
     lv_obj_add_event_cb(cancel, cancel_clicked, LV_EVENT_CLICKED, NULL);
@@ -263,13 +263,13 @@ static void finish_calibration(void) {
         char value[16];
         snprintf(value, sizeof(value), "%d", (int)bounds[i]);
         if (!ps_ui_cfg_set(keys[i], value)) {
-            ps_ui_toast_show("Could not save touch calibration", 2400, true);
+            ps_ui_toast_show(PS_UI_TR(touch_calibration_save_failed), 2400, true);
             ps_calibration_close();
             return;
         }
     }
     (void)ps_ui_request_action(PS_UI_ACTION_SAVE_CONFIG, 0);
-    ps_ui_toast_show("Touch calibration saved", 2400, false);
+    ps_ui_toast_show(PS_UI_TR(touch_calibration_saved), 2400, false);
     ps_calibration_close();
 }
 

@@ -429,6 +429,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_guide_tour.c
   src/ui/screens/ps_dev.c
   src/ui/screens/ps_dev_cards.c
+  src/ui/screens/ps_dev_advanced.c
   src/ui/screens/ps_modal_color.c
   src/ui/screens/ps_system_network.c
   src/ui/screens/ps_system_network_config.c

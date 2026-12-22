@@ -209,7 +209,7 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *ack = ps_modal_footer_button(dialog, "Acknowledge", M3E_BUTTON_TONAL);
     lv_obj_t *history = ps_modal_footer_button(dialog, "Event history", M3E_BUTTON_OUTLINED);
-    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
     if (ack) {
         lv_obj_set_ext_click_area(ack, 8);
         lv_obj_add_event_cb(ack, alerts_ack, LV_EVENT_CLICKED, NULL);
@@ -270,7 +270,7 @@ void ps_modal_estop_offline(lv_obj_t *parent) {
         lv_label_set_long_mode(message, LV_LABEL_LONG_WRAP);
     }
 
-    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_FILLED);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_FILLED);
     if (close) {
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);

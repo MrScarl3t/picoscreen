@@ -66,8 +66,8 @@ static void mark_pressed(lv_event_t *e) {
         return;
     char message[160];
     snprintf(message, sizeof(message), "%s\n%s", s_maint[index].name, s_maint[index].description);
-    m3e_confirm_dialog(ps_ui_layer(), "Confirm service completed?", message, "Confirm", "Cancel",
-                       mark_confirm, (void *)(intptr_t)index);
+    m3e_confirm_dialog(ps_ui_layer(), "Confirm service completed?", message, "Confirm",
+                       PS_UI_TR(cancel), mark_confirm, (void *)(intptr_t)index);
 }
 
 void ps_system_build_maintenance_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
@@ -124,7 +124,7 @@ static void import_pressed(lv_event_t *e) {
     m3e_confirm_dialog(ps_ui_layer(), "Restore preferences?",
                        "Replace UI preferences from picoscreen.cfg.export? A pre-restore "
                        "backup is saved first. Printer firmware and printer.cfg are not modified.",
-                       "Restore preferences", "Cancel", import_confirm, NULL);
+                       "Restore preferences", PS_UI_TR(cancel), import_confirm, NULL);
 }
 
 static void reset_confirm(void *user_data) {
@@ -143,7 +143,7 @@ static void reset_pressed(lv_event_t *e) {
     m3e_confirm_dialog(ps_ui_layer(), "Reset UI preferences?",
                        "Restores default display and simulator settings. Does not change "
                        "printer firmware or clear active faults.",
-                       "Reset preferences", "Cancel", reset_confirm, NULL);
+                       "Reset preferences", PS_UI_TR(cancel), reset_confirm, NULL);
 }
 
 void ps_system_build_backup_page(lv_obj_t *body, const ps_ui_ctx *ctx) {

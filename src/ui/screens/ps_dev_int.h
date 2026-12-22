@@ -16,6 +16,7 @@
 
 /* Appends the 11 Dev impact-control cards to `parent` using ctx->model values. */
 void ps_dev_build_cards(lv_obj_t *parent, const ps_ui_ctx *ctx);
+void ps_dev_build_advanced(lv_obj_t *parent);
 
 /* Full-width standard card with a content-height body; padded to the 4 px grid. */
 static inline ps_card_parts ps_dev_card_new(lv_obj_t *parent) {

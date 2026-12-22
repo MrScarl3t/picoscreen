@@ -41,6 +41,9 @@ typedef enum ps_module_id {
         PS_MODULE_COUNT
 } ps_module_id;
 
+/* UI model sentinel distinguishes explicit all-off settings from legacy mock models. */
+#define PS_MODULE_CONFIGURED (1u << PS_MODULE_COUNT)
+
 typedef union ps_setting_storage {
     bool boolean;
     int32_t integer;

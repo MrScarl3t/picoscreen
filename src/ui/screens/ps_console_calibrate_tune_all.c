@@ -75,7 +75,7 @@ static void tune_all_open(lv_event_t *e) {
         ps_ui_text_font(label, &lv_font_montserrat_12);
     }
     lv_obj_t *footer = m3e_modal_footer(dialog);
-    lv_obj_t *cancel = m3e_button_create(footer, "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = m3e_button_create(footer, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     ps_ui_dense(cancel);
     lv_obj_set_height(cancel, 34);
     lv_obj_set_ext_click_area(cancel, 7);

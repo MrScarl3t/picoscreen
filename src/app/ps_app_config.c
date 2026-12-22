@@ -94,7 +94,12 @@ bool ps_app_cfg_get_cb(const char *key, char *out, size_t cap, void *user) {
     }
     id = ps_setting_find(section, name);
     if (id >= PS_SET_COUNT) {
-        return false;
+        ps_module_id module = ps_module_find(section, name);
+        if (module >= PS_MODULE_COUNT)
+            return false;
+        written = snprintf(out, cap, "%s",
+                           ps_module_enabled(&app->options.settings, module) ? "true" : "false");
+        return written >= 0 && (size_t)written < cap;
     }
     meta = ps_setting_meta_at(id);
     if (meta == NULL) {
@@ -141,8 +146,20 @@ bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
         return false;
     }
     id = ps_setting_find(section, name);
-    if (id >= PS_SET_COUNT || !ps_policy_setting_key_allowed(key) ||
-        ((id == PS_SET_UPDATE_CHANNEL || id == PS_SET_UPDATE_MANIFEST_URL) &&
+    if (!ps_policy_setting_key_allowed(key))
+        return false;
+    if (id >= PS_SET_COUNT) {
+        ps_module_id module = ps_module_find(section, name);
+        if (module >= PS_MODULE_COUNT ||
+            (strcmp(value, "true") != 0 && strcmp(value, "false") != 0) ||
+            ps_module_set(&app->options.settings, module, strcmp(value, "true") == 0) != PS_OK)
+            return false;
+        ps_app_mark_config_dirty(app);
+        ps_app_model_apply_settings(app);
+        app->ui_refresh_pending = true;
+        return true;
+    }
+    if (((id == PS_SET_UPDATE_CHANNEL || id == PS_SET_UPDATE_MANIFEST_URL) &&
          !ps_policy_allow_updates_ui())) {
         return false;
     }

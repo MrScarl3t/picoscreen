@@ -47,7 +47,7 @@ void ps_calibrate_ask(const char *title, const char *message, const char *action
     if (!ps_policy_allow_calibration())
         return;
     s_pending = intent;
-    m3e_confirm_dialog(ps_ui_layer(), title, message, action, "Back", confirm_submit, NULL);
+    m3e_confirm_dialog(ps_ui_layer(), title, message, action, PS_UI_TR(back), confirm_submit, NULL);
 }
 
 void ps_calibrate_save_clicked(lv_event_t *e) {

@@ -219,7 +219,7 @@ void ps_modal_dryer_open(lv_obj_t *parent) {
     else
         build_presets(body);
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
     if (cancel) {
         lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, close_pressed, LV_EVENT_CLICKED, dialog);

@@ -76,7 +76,7 @@ static void object_pressed(lv_event_t *e) {
     snprintf(message, sizeof(message),
              "Exclude %s from this print? Excluded objects stay skipped until the print ends.",
              name);
-    m3e_confirm_dialog(ps_ui_layer(), "Exclude object?", message, "Exclude", "Cancel",
+    m3e_confirm_dialog(ps_ui_layer(), "Exclude object?", message, "Exclude", PS_UI_TR(cancel),
                        exclude_confirmed, NULL);
 }
 

@@ -28,10 +28,10 @@ static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) 
     const char *status;
     switch (id) {
     case PS_TILE_LIGHT:
-        status = m->light_on ? "On" : PS_UI_TR(off);
+        status = m->light_on ? PS_UI_TR(on) : PS_UI_TR(off);
         break;
     case PS_TILE_FANS:
-        status = m->fans[0] ? "Running" : PS_UI_TR(home_all_off);
+        status = m->fans[0] ? PS_UI_TR(running) : PS_UI_TR(home_all_off);
         break;
     case PS_TILE_ALERTS:
         status = m->alert_count ? (m3e_tokens_compact() ? PS_UI_TR(view_alerts) : m->alerts[0])
@@ -103,13 +103,13 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         int pct = lv_subject_get_int(ps_subj_light_pct);
         snprintf(buf, sizeof(buf), "%d%%", pct);
         lv_label_set_text(t.value, m->light_on && pct == 0 ? "--" : buf);
-        lv_label_set_text(t.sub, m->light_on ? "On" : PS_UI_TR(off));
+        lv_label_set_text(t.sub, m->light_on ? PS_UI_TR(on) : PS_UI_TR(off));
         break;
     }
     case PS_TILE_FANS:
         if (!ready) {
             lv_label_set_text(t.value, "--");
-            lv_label_set_text(t.sub, "Unavailable");
+            lv_label_set_text(t.sub, PS_UI_TR(unavailable));
             break;
         }
         snprintf(buf, sizeof(buf), "P:%d%%", (int)m->fans[0]);
@@ -118,7 +118,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
             snprintf(buf, sizeof(buf), "Aux:%d%%", (int)m->fans[1]);
             lv_label_set_text(t.sub, buf);
         } else
-            lv_label_set_text(t.sub, m->fans[0] ? "Running" : PS_UI_TR(home_all_off));
+            lv_label_set_text(t.sub, m->fans[0] ? PS_UI_TR(running) : PS_UI_TR(home_all_off));
         break;
     case PS_TILE_COLORS:
         if (!ready) {
