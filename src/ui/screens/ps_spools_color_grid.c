@@ -94,20 +94,24 @@ uint32_t ps_spools_color_grid_default(void) {
     return k_presets[0];
 }
 
-void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
+void ps_spools_color_grid_build(lv_obj_t *parent, lv_obj_t *custom_parent, uint32_t initial_rgb,
                                 ps_spool_color_pick_cb on_pick, void *user) {
-    if (!parent)
+    if (!parent || !custom_parent)
         return;
     s_rgb = initial_rgb;
     s_cb = on_pick;
     s_user = user;
     s_custom_btn = NULL;
     lv_obj_add_event_cb(parent, color_grid_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(row, 0, 1, 1);
+    lv_obj_t *row = NULL;
     for (uint8_t i = 0; i < COLOR_GRID_COUNT; i++) {
+        if (i % 7 == 0) {
+            row = ps_ui_row(parent);
+            lv_obj_set_width(row, LV_PCT(100));
+            lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            ps_ui_pad(row, 0, 1, 1);
+        }
         lv_obj_t *btn = m3e_button_create(row, "", M3E_BUTTON_TEXT);
         ps_ui_compact_button(btn, 30);
         lv_obj_set_ext_click_area(btn, 9);
@@ -119,7 +123,7 @@ void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
         lv_obj_add_event_cb(btn, swatch_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)k_presets[i]);
         s_swatches[i] = btn;
     }
-    s_custom_btn = m3e_button_create(row, "Custom", M3E_BUTTON_OUTLINED);
+    s_custom_btn = m3e_button_create(custom_parent, "Custom", M3E_BUTTON_OUTLINED);
     lv_obj_set_height(s_custom_btn, 30);
     ps_ui_text_font(lv_obj_get_child(s_custom_btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(s_custom_btn, 9);

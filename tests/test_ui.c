@@ -13,37 +13,6 @@ static void capture_frame(const char *tag, int32_t w, int32_t h) {
     lv_refr_now(NULL);
     test_ui_dump_ppm(tag, w, h);
 }
-static void capture_spools(int32_t w, int32_t h) {
-    ps_ui_model model;
-    test_ui_fill_live(&model, false, true);
-    model.active_screen = PS_SCREEN_ID_spools;
-    model.caps.flags |= PS_CAP_MMU | PS_CAP_AFC;
-    model.toolheads = 2;
-    model.spools.lane_count = 2;
-    ps_spools_host_reset();
-    ps_spools_filter_reset();
-    lv_obj_clean(lv_layer_top());
-    ps_ui_build(lv_screen_active(), &model);
-    ps_ui_show_screen(PS_SCREEN_ID_spools);
-    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
-    ps_ui_refresh_screen();
-    capture_frame("spools-all", w, h);
-    ps_spools_filter_select(0);
-    ps_ui_refresh_screen();
-    capture_frame("spools-filtered-t0", w, h);
-    ps_spools_filter_select(1);
-    ps_ui_refresh_screen();
-    capture_frame("spools-filtered-t1", w, h);
-    ps_spools_filter_reset();
-    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 1);
-    ps_ui_refresh_screen();
-    capture_frame("spools-spoolman", w, h);
-    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
-    ps_ui_refresh_screen();
-    ps_spool_editor_open(ps_ui_layer(), ps_ui_ctx_get());
-    capture_frame("m16-spool-editor", w, h);
-    lv_obj_clean(ps_ui_layer());
-}
 
 static void capture_system(int32_t w, int32_t h) {
     ps_ui_model model;
@@ -171,6 +140,15 @@ int main(void) {
     }
 #endif
 #if PS_TIER_ID >= 3
+    if (getenv("PS_ONLY_SPOOL_COLORS")) {
+        static const size_case targets[] = {{532, 300}, {800, 480}, {1024, 600}};
+        for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); i++) {
+            PS_CHECK(display_create(targets[i].w, targets[i].h));
+            check_task5_color_grid(targets[i].w, targets[i].h);
+        }
+        test_ui_harness_destroy();
+        return ps_test_report("spool-colors");
+    }
     if (getenv("PS_ONLY_SPOOL_MATERIALS")) {
         PS_CHECK(display_create(532, 300));
         check_task4_materials(532, 300);

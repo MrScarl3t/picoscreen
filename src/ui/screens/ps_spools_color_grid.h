@@ -17,7 +17,7 @@ typedef void (*ps_spool_color_pick_cb)(uint32_t rgb, void *user);
 /* First preset RGB used when an empty slot opens the editor. */
 uint32_t ps_spools_color_grid_default(void);
 /* Builds the 13 presets and Custom pill; invokes cb on every preset/custom pick. */
-void ps_spools_color_grid_build(lv_obj_t *parent, uint32_t initial_rgb,
+void ps_spools_color_grid_build(lv_obj_t *parent, lv_obj_t *custom_parent, uint32_t initial_rgb,
                                 ps_spool_color_pick_cb on_pick, void *user);
 /* Syncs swatch checkmarks after an external draft colour change (e.g. quick pick). */
 void ps_spools_color_grid_select(uint32_t rgb);

@@ -108,10 +108,17 @@ void ps_spools_editor_color_grid(lv_obj_t *body, uint32_t rgb, ps_spool_color_pi
     lv_obj_set_width(filament, LV_PCT(100));
     lv_obj_set_flex_align(filament, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_pad(filament, 0, 0, 4);
+    lv_obj_t *caption_col = ps_ui_col(filament);
+    lv_obj_set_flex_align(caption_col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    lv_obj_t *caption_row = ps_ui_row(caption_col);
     ps_ui_text_font(
-        ps_ui_label(filament, "FILAMENT", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT),
+        ps_ui_label(caption_row, "FILAMENT", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT),
         &lv_font_montserrat_10);
     lv_obj_t *grid_col = ps_ui_col(filament);
     lv_obj_set_flex_grow(grid_col, 1);
-    ps_spools_color_grid_build(grid_col, rgb, cb, NULL);
+    ps_spools_color_grid_build(grid_col, caption_col, rgb, cb, NULL);
+    lv_obj_t *first_row = lv_obj_get_child(grid_col, 0);
+    lv_obj_t *first_swatch = lv_obj_get_child(first_row, 0);
+    lv_obj_set_height(caption_row, LV_MAX(30, lv_obj_get_style_min_height(first_swatch, 0)));
 }

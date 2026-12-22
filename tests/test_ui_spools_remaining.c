@@ -53,6 +53,76 @@
 #include "ui/screens/ps_wizard_int.h"
 
 #if PS_TIER_ID >= 3
+void ps_spools_editor_color_grid(lv_obj_t *, uint32_t, void (*)(uint32_t, void *));
+
+static int32_t center_x(lv_obj_t *obj) {
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    return a.x1 + a.x2;
+}
+
+void check_task5_color_grid(int32_t w, int32_t h) {
+    lv_obj_t *screen = lv_screen_active();
+    lv_obj_t *body = ps_ui_col(screen);
+    lv_obj_set_size(body, w, h);
+    ps_spools_editor_color_grid(body, 0, NULL);
+    lv_obj_update_layout(screen);
+    lv_obj_t *caption = test_ui_find_label_text(body, "FILAMENT", false);
+    lv_obj_t *custom_label = test_ui_find_label_text(body, "Custom", false);
+    PS_CHECK(caption && custom_label);
+    if (!caption || !custom_label)
+        return;
+    lv_obj_t *custom = lv_obj_get_parent(custom_label);
+    PS_CHECK(abs(center_x(caption) - center_x(custom)) <= 2);
+    PS_CHECK(abs(center_x(custom_label) - center_x(custom)) <= 2);
+    lv_area_t caption_bounds, custom_bounds;
+    lv_obj_get_coords(caption, &caption_bounds);
+    lv_obj_get_coords(custom, &custom_bounds);
+    PS_CHECK(custom_bounds.y1 > caption_bounds.y2);
+    lv_obj_t *filament = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(caption)));
+    lv_obj_t *grid = lv_obj_get_child(filament, 1);
+    uint32_t rows = lv_obj_get_child_count(grid), count = 0;
+    PS_CHECK(rows > 0);
+    for (uint32_t r = 0; r < rows; r++) {
+        lv_obj_t *row = lv_obj_get_child(grid, (int32_t)r);
+        uint32_t n = lv_obj_get_child_count(row);
+        PS_CHECK(n > 0 && n <= 7);
+        if (r + 1 < rows)
+            PS_CHECK(n == 7);
+        lv_obj_t *first = lv_obj_get_child(row, 0);
+        lv_obj_t *last = lv_obj_get_child(row, (int32_t)n - 1);
+        lv_area_t a, b, bounds;
+        lv_obj_get_coords(first, &a);
+        if (r == 0) {
+            PS_CHECK(abs((caption_bounds.y1 + caption_bounds.y2) - (a.y1 + a.y2)) <= 2);
+        }
+        lv_obj_get_coords(last, &b);
+        lv_obj_get_coords(grid, &bounds);
+        PS_CHECK(abs((a.x1 + b.x2) - (bounds.x1 + bounds.x2)) <= 2);
+        PS_CHECK(a.x1 >= bounds.x1 && b.x2 <= bounds.x2);
+        for (uint32_t i = 0; i < n; i++) {
+            lv_obj_t *button = lv_obj_get_child(row, (int32_t)i);
+            lv_obj_t *swatch = lv_obj_get_child(button, 1);
+            PS_CHECK(swatch != NULL);
+            if (swatch) {
+                lv_area_t button_bounds, swatch_bounds;
+                lv_obj_get_coords(button, &button_bounds);
+                lv_obj_get_coords(swatch, &swatch_bounds);
+                PS_CHECK(abs(center_x(swatch) - center_x(button)) <= 2);
+                PS_CHECK(abs((swatch_bounds.y1 + swatch_bounds.y2) -
+                             (button_bounds.y1 + button_bounds.y2)) <= 2);
+                PS_CHECK(button_bounds.x1 >= 0 && button_bounds.x2 < w);
+                PS_CHECK(button_bounds.y1 >= 0 && button_bounds.y2 < h);
+            }
+        }
+        count += n;
+    }
+    PS_CHECK(count == 13);
+    PS_CHECK(lv_obj_get_child_count(lv_obj_get_child(grid, (int32_t)rows - 1)) ==
+             (count - 1) % 7 + 1);
+    lv_obj_delete(body);
+}
+
 static void check_empty_inventory_after_loaded_lanes(void) {
     ps_spools spools = {.lane_count = 1, .lanes = {{.present = true, .material = "PLA"}}};
 

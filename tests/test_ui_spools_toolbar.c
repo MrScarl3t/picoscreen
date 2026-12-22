@@ -45,6 +45,7 @@
 #include "ui/screens/ps_print_screens.h"
 #include "ui/screens/ps_print_titles.h"
 #include "ui/screens/ps_spools_editor.h"
+#include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_spools_pick.h"
 #include "ui/screens/ps_spools_remaining.h"
@@ -53,6 +54,43 @@
 #include "ui/screens/ps_wizard_int.h"
 
 #if PS_TIER_ID >= 3
+static void capture_spools_frame(const char *tag, int32_t w, int32_t h) {
+    lv_obj_update_layout(lv_screen_active());
+    lv_refr_now(NULL);
+    test_ui_dump_ppm(tag, w, h);
+}
+void capture_spools(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_spools;
+    model.caps.flags |= PS_CAP_MMU | PS_CAP_AFC;
+    model.toolheads = 2;
+    model.spools.lane_count = 2;
+    ps_spools_host_reset();
+    ps_spools_filter_reset();
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_spools);
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
+    ps_ui_refresh_screen();
+    capture_spools_frame("spools-all", w, h);
+    ps_spools_filter_select(0);
+    ps_ui_refresh_screen();
+    capture_spools_frame("spools-filtered-t0", w, h);
+    ps_spools_filter_select(1);
+    ps_ui_refresh_screen();
+    capture_spools_frame("spools-filtered-t1", w, h);
+    ps_spools_filter_reset();
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 1);
+    ps_ui_refresh_screen();
+    capture_spools_frame("spools-spoolman", w, h);
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_spools, 0);
+    ps_ui_refresh_screen();
+    ps_spool_editor_open(ps_ui_layer(), ps_ui_ctx_get());
+    capture_spools_frame("m16-spool-editor", w, h);
+    lv_obj_clean(ps_ui_layer());
+}
+
 static void check_spools_toolbar_label_inside(lv_obj_t *content, const char *text) {
     lv_obj_t *label = test_ui_find_label_text(content, text, false);
     PS_CHECK(label != NULL);
