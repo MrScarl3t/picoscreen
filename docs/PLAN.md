@@ -13,8 +13,9 @@ per-printer or per-board application builds, with runtime hardware and firmware
 discovery. It targets small kiosk displays from 480x320 upward, runs
 offline-first, and never requires a browser or cloud service.
 
-Visual and interaction authority:
-`docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`.
+Visual and interaction specifications are documented in
+[M3E Catalog](M3E_CATALOG.md) and [Widget Guide](WIDGET_GUIDE.md). The historical
+HTML prototype and captures are archived from the tree at `05f1d3b`.
 
 ## Non-negotiable constraints
 
@@ -236,10 +237,9 @@ only after `/check` passes.
 
 #### M2a - Foundation
 
-- Capture HTML reference screenshots from the visual-authority template into
-  `docs/reference/screenshots/` (home, temp-modal, print-files, print-active,
-  console, system; `800x480` dark/light plus `532x300`, `480x320`, `480x800`,
-  `720x720` dark).
+- Capture HTML reference screenshots from the prototype (home, temp-modal,
+  print-files, print-active, console, system) at `800x480` dark/light plus
+  `532x300`, `480x320`, `480x800`, and `720x720` dark.
 - Vendor and configure LVGL 9.6 with `LV_COLOR_DEPTH 16`, 1/10-screen partial
   draw buffer, `lv_subject`/`lv_observer`, no FreeType/SVG/blur.
 - Build `libs/m3e` standalone (zero imports from `src/`) with `m3e_tokens`,

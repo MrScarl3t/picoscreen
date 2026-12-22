@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Capture cropped reference PNGs from the PicoScreen HTML prototype.
 
-Renders ``docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`` in
-headless Chromium through Playwright, drives the prototype's dev hooks and
+Renders the prototype from the local Packet 07 archive or ``--html`` in
+headless Chromium through Playwright, drives its dev hooks and
 crops ``#picoscreen-root`` for every view/size/theme in the reference matrix.
 Each crop is written as ``<view>-<w>x<h>-<mode>.png`` into
-``docs/reference/screenshots/``.
+``.local/html-reference-captures/`` unless ``--out`` is set.
 
 Usage (WSL, from the repo root)::
 
@@ -44,8 +44,9 @@ except ImportError as exc:
     sys.exit(2)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-HTML_PATH = REPO_ROOT / "docs" / "reference" / "html" / "PicoScreen_V1_Pre20_simple_temp-v2.html"
-OUT_DIR = REPO_ROOT / "docs" / "reference" / "screenshots"
+ARCHIVE = REPO_ROOT / ".local" / "archive" / "packet-07" / "reference"
+HTML_PATH = ARCHIVE / "html" / "PicoScreen_V1_Pre20_simple_temp-v2.html"
+OUT_DIR = REPO_ROOT / ".local" / "html-reference-captures"
 CHROME_ENV = "PICOSCREEN_CHROME"
 CHROME_ENV_HINT = "source ~/.local/bin/picoscreen-capture-env"
 

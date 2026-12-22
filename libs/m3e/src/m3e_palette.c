@@ -106,8 +106,8 @@ uint32_t m3e__palette_tone(const m3e_palette_seed_t *seed, double sat, double li
     return m3e__palette_hue_tone(seed->hue, sat, light, seed->chroma);
 }
 
-/* Exact reference dark roles for the shipped default seed (the :root block in
- * docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html). Only the roles
+/* Exact reference dark roles for the shipped default seed (the archived HTML
+ * prototype's :root block). Only the roles
  * pinned here differ from the generated HSL path; every other seed, and light
  * mode, keeps the computed palette. Screens read these through m3e_color() and
  * never repeat the hexes. */

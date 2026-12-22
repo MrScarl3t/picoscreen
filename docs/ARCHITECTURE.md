@@ -484,16 +484,18 @@ backends. The Pages 3DBenchy viewer plays sliced outer-wall geometry.
   `m19-chamber`, and `m19-chamber-modal`.
 - Wi-Fi command/parser and printer profile store tests run offline alongside
   configuration tests.
-- `scripts/check-ui-refs.py` compares HTML reference tokens/sections and
-  rendered PPM captures (`PS_UI_RENDER_DIR`) against the palette, nav, E-STOP,
-  modal geometry, edge bounds, and source rules; run it after UI render changes.
+- `scripts/check-ui-refs.py` checks the palette, nav, E-STOP, modal geometry,
+  and edge bounds in rendered PPM captures (`PS_UI_RENDER_DIR`) and checks the
+  screen source rules. Pass `--html PATH` for the additional prototype checks.
 
 ## Documentation map
 
 - `docs/PLAN.md`: milestones and acceptance criteria.
 - `docs/M3E_CATALOG.md`: m3e module and API catalog.
 - `docs/WIDGET_GUIDE.md`: adding screens/widgets/settings.
-- `docs/reference/html/`: visual authority only, never runtime code.
+- The historical HTML prototype and screenshots are in
+  `.local/archive/packet-07/reference/` on the archive owner's checkout and
+  in `docs/reference/` at Git commit `05f1d3b`.
 
 ## Display metrics
 

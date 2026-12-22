@@ -1,20 +1,17 @@
 #!/usr/bin/env python3
-"""Automated HTML-reference vs rendered-UI checks for PicoScreen.
+"""Offline rendered-UI checks for PicoScreen.
 
-Runs offline against docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html,
-the m3e palette implementation, and PPM captures produced by tests/test_ui with
-PS_UI_RENDER_DIR. Verifies palette tokens, screen sections, nav items, modal
-geometry, clipping bounds, and the screen-source rules.
-
-Exits non-zero on the first failed group; prints one line per check.
+Checks palette colors, navigation, modal geometry, and clipping in the
+test_ui PPM captures from PS_UI_RENDER_DIR, plus the screen-source rules.
+Pass --html PATH to also check an archived HTML prototype.
 """
 
+import argparse
 import os
 import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HTML = os.path.join(ROOT, "docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html")
 RENDER = os.environ.get("PS_UI_RENDER_DIR", "/tmp/picoscreen-uiref")
 
 DARK = {
@@ -114,8 +111,8 @@ def palette_checks():
     check("palette.error_estop", err > 0)
 
 
-def html_checks():
-    with open(HTML, encoding="utf-8") as fh:
+def html_checks(path):
+    with open(path, encoding="utf-8") as fh:
         html = fh.read()
     for token in ("3b82f6", "hsl(", "surfacecontainer", "surfacehigh", "#ef4444"):
         check("html.token " + token, token in html.lower())
@@ -202,10 +199,17 @@ def source_rules():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--html", help="also check an archived HTML prototype")
+    args = parser.parse_args()
     if not os.path.isdir(RENDER):
         print("FAIL render.dir missing " + RENDER)
         return 1
-    html_checks()
+    if args.html:
+        try:
+            html_checks(args.html)
+        except (OSError, UnicodeError) as exc:
+            check("html.file", False, str(exc))
     palette_checks()
     nav_checks()
     bounds_checks()

@@ -42,7 +42,7 @@ of PicoScreen's language catalogs.
 
 ## Rules
 
-- Palette matches `docs/reference/html/PicoScreen_V1_Pre20_simple_temp-v2.html`.
+- The default palette uses the historical HTML prototype's role values.
   Seeds other than `#3B82F6` follow `hexToHsl` + chroma-clamped HSL tones; the
   `#3B82F6` dark theme applies the exact reference table from
   `ps_ui`/`m3e_palette` (surface `#0F1218`, surface-low `#151922`, container
@@ -120,14 +120,14 @@ Components heading explains the Stable channel when Beta or Nightly is selected.
   (`controls`, `data`, `overlays`, `confirm`), keys `Right`/`Space`/`Left` page,
   `T` toggles theme, `Esc` quits.
 - `m3e_dump`: headless RGB565 -> PNG dumper, no display/Xvfb needed.
-- Evidence committed in `docs/reference/visual-diff/gallery/`:
+- Historical gallery captures are in Git at `05f1d3b`:
   `controls|data|overlays|confirm` x `dark|light`, 800x480 RGB565.
 
 ```sh
 source ~/.local/bin/picoscreen-sdl2-env
 cmake -S libs/m3e -B "$HOME/.cache/picoscreen-m3e-build" -G Ninja
 cmake --build "$HOME/.cache/picoscreen-m3e-build" --parallel
-"$HOME/.cache/picoscreen-m3e-build/m3e_dump" docs/reference/visual-diff/gallery
+"$HOME/.cache/picoscreen-m3e-build/m3e_dump" .local/m3e-gallery
 ```
 
 Visual acceptance for M2b compares LVGL RGB565 renders against the HTML
