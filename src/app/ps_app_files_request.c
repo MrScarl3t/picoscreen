@@ -86,9 +86,17 @@ static bool start_thumb(ps_app_files *files, const char *relative, bool is_curre
         return false;
     }
     files->meta_current = is_current;
-    snprintf(files->thumb_key, sizeof(files->thumb_key), "file-thumb-%" PRIu64, ++thumb_serial);
+    if (!is_current && files->meta_index == UINT16_MAX)
+        ps_ui_job_thumb_key(files->thumb_key, sizeof(files->thumb_key), files->url.host,
+                            files->url.port, files->meta_path);
+    else
+        snprintf(files->thumb_key, sizeof(files->thumb_key), "file-thumb-%" PRIu64, ++thumb_serial);
     files->kind = PS_APP_FILES_THUMB;
     return true;
+}
+
+bool ps_app_files_start_job_meta(ps_app_files *files, const char *path, int64_t now) {
+    return start_meta(files, path, UINT16_MAX, false, now);
 }
 
 bool ps_app_files_start_current(ps_app_files *files, int64_t now) {

@@ -187,7 +187,7 @@ static void add_chip(lv_obj_t *row, const char *prefix, const char *level) {
 
 static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(parent);
-    ps_dev_heading(card.body, card_def->title);
+    ps_sys_describe(ps_dev_heading(card.body, card_def->title), card_def->desc);
     ps_dev_note(card.body, card_def->desc);
     lv_obj_t *chips = ps_ui_row(card.body);
     lv_obj_set_width(chips, LV_PCT(100));

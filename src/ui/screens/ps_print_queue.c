@@ -17,6 +17,24 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
+static void row_thumbnail(lv_obj_t *parent, const ps_ui_model *m, const char *filename) {
+    if (!m->thumbnails)
+        return;
+    char key[PS_THUMB_KEY_MAX];
+    ps_thumb_view view;
+    ps_ui_job_thumb_key(key, sizeof(key), m->snap.printer.host, m->snap.printer.port, filename);
+    const char *source = key;
+    if (!ps_thumb_cache_get(ps_ui_thumb_cache(), key, &view)) {
+        source = strcmp(m->snap.filename, filename) == 0 ? m->current_thumbnail : "";
+        for (uint8_t i = 0; i < m->file_count && i < PS_UI_FILES_MAX; i++)
+            if (strcmp(m->files[i].path, filename) == 0 && m->files[i].thumbnail[0]) {
+                source = m->files[i].thumbnail;
+                break;
+            }
+    }
+    (void)ps_ui_thumb(parent, source, m3e_scale_px(40));
+}
+
 static void history_reprint(lv_event_t *e) {
     const ps_ui_history_item *item = lv_event_get_user_data(e);
     if (item && item->name[0] != '\0')
@@ -69,6 +87,7 @@ static lv_obj_t *build_queue(lv_obj_t *list, const ps_ui_ctx *ctx) {
         lv_obj_t *badge = ps_ui_chip(card.body, pos, M3E_ROLE_SECONDARY_CONTAINER,
                                      M3E_ROLE_ON_SECONDARY_CONTAINER);
         (void)badge;
+        row_thumbnail(card.body, m, item->name);
         lv_obj_t *info = ps_ui_col(card.body);
         lv_obj_set_flex_grow(info, 1);
         lv_obj_set_width(info, 0);
@@ -122,6 +141,7 @@ static lv_obj_t *build_history(lv_obj_t *list, const ps_ui_ctx *ctx) {
         lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
+        row_thumbnail(card.body, m, item->name);
         lv_obj_t *info = ps_ui_col(card.body);
         lv_obj_set_flex_grow(info, 1);
         lv_obj_set_width(info, 0);

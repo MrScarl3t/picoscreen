@@ -272,5 +272,9 @@ Pass reference-size Montserrat faces to the font resolver once. Use scaled pixel
 
 For ordered settings, place Off or the minimum on the left and On or the maximum on the right. Keep persisted configuration values stable through the selection callback. Both auto-sleep selectors share the same seven timeout presets in seconds.
 
+Setting headings can show a localized description through the existing toast layer
+on a long press. Attach the event to the heading and keep the existing control's
+hold-to-reset behavior available.
+
 The Spoolman item dialog can set the active spool. Lane-specific assignments
 require a backend operation that takes a lane.

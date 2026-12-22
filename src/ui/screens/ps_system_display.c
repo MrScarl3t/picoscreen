@@ -144,7 +144,7 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
                                               dark ? 0u : 1u, theme_selected);
     ps_sys_policy_segment(appearance, PS_UI_TR(appearance), "theme.theme_mode", &s_policy_locked);
 
-    (void)ps_sys_heading(card.body, PS_UI_TR(m3_seed));
+    ps_sys_describe(ps_sys_heading(card.body, PS_UI_TR(m3_seed)), PS_UI_TR(help_seed));
     lv_obj_t *seeds = ps_ui_row(card.body);
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
@@ -170,6 +170,7 @@ static void build_brightness(lv_obj_t *parent, const ps_ui_model *m) {
     char text[32];
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)backlight);
     lv_obj_t *backlight_label = ps_sys_heading(card.body, text);
+    ps_sys_describe(backlight_label, PS_UI_TR(help_backlight));
     lv_obj_t *slider = m3e_slider_safe_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_READY, backlight_label);

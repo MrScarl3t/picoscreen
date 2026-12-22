@@ -147,6 +147,14 @@ static void apply_clicked(lv_event_t *e) {
     apply_color(st);
 }
 
+static void advanced_clicked(lv_event_t *e) {
+    lv_obj_t *controls = lv_event_get_user_data(e);
+    bool visible = lv_obj_is_visible(controls);
+    lv_obj_set_hidden(controls, visible);
+    if (!visible)
+        ps_modal_finish(s_color_dialog);
+}
+
 static lv_obj_t *color_label(lv_obj_t *parent) {
     lv_obj_t *label = ps_ui_label(parent, "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
@@ -203,8 +211,18 @@ void ps_modal_color_open(lv_obj_t *parent) {
     rgb_to_hsl(seed & 16777215u, &hue, &sat, &light);
 
     (void)color_slider(body, 0, 360, hue, st, &st->hue_label, &st->hue_slider);
-    (void)color_slider(body, 0, 100, sat, st, &st->sat_label, &st->sat_slider);
-    (void)color_slider(body, 0, 100, light, st, &st->light_label, &st->light_slider);
+    lv_obj_t *advanced = body;
+    if (lv_display_get_vertical_resolution(lv_obj_get_display(parent)) <= 320) {
+        lv_obj_t *toggle = m3e_button_create(body, PS_UI_TR(color_details), M3E_BUTTON_OUTLINED);
+        lv_obj_set_width(toggle, LV_PCT(100));
+        advanced = ps_ui_col(body);
+        lv_obj_set_width(advanced, LV_PCT(100));
+        ps_ui_pad(advanced, 0, m3e_space(1), 0);
+        lv_obj_set_hidden(advanced, true);
+        lv_obj_add_event_cb(toggle, advanced_clicked, LV_EVENT_CLICKED, advanced);
+    }
+    (void)color_slider(advanced, 0, 100, sat, st, &st->sat_label, &st->sat_slider);
+    (void)color_slider(advanced, 0, 100, light, st, &st->light_label, &st->light_slider);
 
     lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
     lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);

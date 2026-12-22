@@ -151,6 +151,15 @@ void check_color_modal(void) {
     ps_ui_show_screen(PS_SCREEN_ID_system);
     lv_obj_update_layout(ps_shell_content());
 
+    lv_obj_t *view_mode = test_ui_find_label_text(ps_shell_content(), "View Mode", false);
+    PS_CHECK(view_mode != NULL);
+    if (view_mode) {
+        lv_obj_send_event(view_mode, LV_EVENT_LONG_PRESSED, NULL);
+        PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Choose the Home overview panel", true) !=
+                 NULL);
+        lv_obj_clean(ps_ui_layer());
+    }
+
     lv_obj_t *rainbow = find_rainbow_button(ps_shell_content());
     PS_CHECK(rainbow != NULL);
     if (!rainbow)
@@ -158,6 +167,13 @@ void check_color_modal(void) {
     lv_obj_send_event(rainbow, LV_EVENT_CLICKED, NULL);
     lv_obj_update_layout(ps_ui_layer());
     PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 1);
+
+    if (lv_display_get_vertical_resolution(NULL) <= 320) {
+        lv_obj_t *details = test_ui_find_label_text(ps_ui_layer(), "Color details", false);
+        PS_CHECK(details != NULL);
+        if (details)
+            lv_obj_send_event(lv_obj_get_parent(details), LV_EVENT_CLICKED, NULL);
+    }
 
     lv_obj_t *sliders[3] = {NULL, NULL, NULL};
     int slider_count = 0;

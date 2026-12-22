@@ -144,7 +144,7 @@ static void build_header(lv_obj_t *root) {
 
 static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(root);
-    ps_dev_heading(card.body, PS_UI_TR(dev_profile));
+    ps_sys_describe(ps_dev_heading(card.body, PS_UI_TR(dev_profile)), PS_UI_TR(help_dev_profile));
     ps_dev_note(card.body,
                 "Eco reduces redraws and disables expensive features. Balanced keeps normal "
                 "controls. Full enables richer graphics. Estimates are illustrative.");

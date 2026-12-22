@@ -146,6 +146,7 @@ typedef struct ps_ui_model {
 
     ps_ui_file files[PS_UI_FILES_MAX];
     uint8_t file_count;
+    uint32_t job_thumb_revision;
     bool usb_present;
     bool usb_refreshing;
     char usb_mount[PS_UI_PATH_MAX];

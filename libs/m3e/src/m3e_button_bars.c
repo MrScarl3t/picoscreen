@@ -43,9 +43,84 @@ static lv_obj_t *bar_create(lv_obj_t *parent) {
     return bar;
 }
 
+static lv_obj_t *connected_selected(lv_obj_t *bar) {
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *button = lv_obj_get_child(bar, (int32_t)i);
+        if (lv_obj_has_state(button, LV_STATE_CHECKED))
+            return button;
+    }
+    return NULL;
+}
+
+static int32_t indicator_center(lv_obj_t *bar, lv_obj_t *button) {
+    lv_area_t bounds, track;
+    lv_obj_get_coords(button, &bounds);
+    lv_obj_get_coords(bar, &track);
+    return (bounds.x1 + bounds.x2) / 2 - track.x1;
+}
+
+static void indicator_tick(void *bar, int32_t value) {
+    (void)value;
+    lv_obj_invalidate(bar);
+}
+
+static void indicator_draw(lv_event_t *event) {
+    lv_obj_t *bar = lv_event_get_current_target(event);
+    lv_obj_t *button = connected_selected(bar);
+    if (!button || !lv_obj_is_visible(button))
+        return;
+    lv_area_t bounds, track;
+    lv_obj_get_coords(button, &bounds);
+    lv_obj_get_coords(bar, &track);
+    lv_anim_t *anim = lv_anim_get(bar, indicator_tick);
+    int32_t center = indicator_center(bar, button);
+    if (anim && m3e_motion_mode() != M3E_MOTION_OFF)
+        center = anim->current_value;
+    center += track.x1;
+    int32_t width = LV_MIN(lv_area_get_width(&bounds) / 3, m3e_scale_px(24));
+    int32_t height = LV_MAX(2, m3e_scale_px(3));
+    int32_t bottom = bounds.y2 - m3e_scale_px(2);
+    lv_area_t area = {center - width / 2, bottom - height + 1, center + width / 2, bottom};
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = m3e_color(M3E_ROLE_ON_PRIMARY);
+    dsc.bg_opa = LV_OPA_COVER;
+    dsc.border_color = m3e_color(M3E_ROLE_PRIMARY);
+    dsc.border_width = 1;
+    dsc.border_opa = LV_OPA_COVER;
+    dsc.radius = LV_RADIUS_CIRCLE;
+    lv_draw_rect(lv_event_get_layer(event), &dsc, &area);
+}
+
+static void indicator_slide(lv_obj_t *bar, lv_obj_t *previous, lv_obj_t *next, bool animate) {
+    if (previous == next && animate && m3e_motion_mode() != M3E_MOTION_OFF)
+        return;
+    uint32_t duration = animate ? m3e_motion_duration(M3E_SPRING_SPATIAL, 200) : 0;
+    lv_obj_update_layout(bar);
+    lv_anim_t *running = lv_anim_get(bar, indicator_tick);
+    int32_t from =
+        running ? running->current_value : (previous ? indicator_center(bar, previous) : 0);
+    lv_anim_delete(bar, indicator_tick);
+    lv_obj_invalidate(bar);
+    if (!duration || !previous || previous == next)
+        return;
+    int32_t to = indicator_center(bar, next);
+    if (from == to)
+        return;
+    lv_anim_t anim;
+    lv_anim_init(&anim);
+    lv_anim_set_var(&anim, bar);
+    lv_anim_set_exec_cb(&anim, indicator_tick);
+    lv_anim_set_values(&anim, from, to);
+    lv_anim_set_duration(&anim, duration);
+    lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
+    lv_anim_start(&anim);
+}
+
 lv_obj_t *m3e_connected_group_create(lv_obj_t *parent) {
     lv_obj_t *bar = bar_create(parent);
     lv_obj_set_style_pad_column(bar, m3e_scale_px(3), 0);
+    lv_obj_add_event_cb(bar, indicator_draw, LV_EVENT_DRAW_POST_END, NULL);
     return bar;
 }
 
@@ -101,6 +176,9 @@ lv_obj_t *m3e_connected_group_add(lv_obj_t *bar, const char *label, bool selecte
 void m3e_connected_group_select(lv_obj_t *bar, uint32_t active, bool animate) {
     if (!bar || active >= lv_obj_get_child_count(bar))
         return;
+    lv_obj_t *previous = connected_selected(bar);
+    lv_obj_t *next = lv_obj_get_child(bar, (int32_t)active);
+    indicator_slide(bar, previous, next, animate);
     for (uint32_t i = 0; i < lv_obj_get_child_count(bar); ++i) {
         lv_obj_t *button = lv_obj_get_child(bar, (int32_t)i);
         bool selected = i == active;

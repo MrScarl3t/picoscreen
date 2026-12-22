@@ -414,6 +414,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_temp.c
   src/ui/screens/ps_modal_temp_ui.c
   src/ui/screens/ps_modal_camera.c
+  src/ui/screens/ps_camera_fetch.c
   src/ui/screens/ps_modal_dryer.c
   src/ui/screens/ps_modal_print.c
   src/ui/screens/ps_modal_usb.c

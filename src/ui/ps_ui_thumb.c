@@ -8,11 +8,21 @@
 #include "m3e/m3e_tokens.h"
 #include "ui/ps_ui_util.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 static ps_thumb_cache s_thumbs;
 static bool s_thumbs_ready;
+
+void ps_ui_job_thumb_key(char *key, size_t capacity, const char *host, uint16_t port,
+                         const char *filename) {
+    uint32_t hash = 2166136261u;
+    for (const unsigned char *p = (const unsigned char *)host; *p; p++)
+        hash = (hash ^ *p) * 16777619u;
+    hash = (hash ^ port) * 16777619u;
+    snprintf(key, capacity, "job-%08x-%s", (unsigned)hash, filename);
+}
 
 ps_thumb_cache *ps_ui_thumb_cache(void) {
     if (!s_thumbs_ready) {

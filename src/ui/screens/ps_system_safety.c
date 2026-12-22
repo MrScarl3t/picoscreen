@@ -96,6 +96,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *estop_seg = segment_row(card.body, PS_UI_TR(estop_behavior), estop_modes, 3,
                                           (uint32_t)estop_mode, estop_selected);
         ps_modal_reset_attach_segment(estop_seg, PS_UI_TR(estop_behavior), "ui.estop_mode", NULL);
+        ps_sys_describe_segment(estop_seg, "ui.estop_mode");
         ps_sys_note(card.body, PS_UI_TR(estop_explanation));
     }
     if (ps_policy_setting_key_allowed("ui.touch_lock_hold_ms")) {
@@ -105,6 +106,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                                          (uint32_t)hold, touch_lock_selected);
         ps_modal_reset_attach_segment(hold_seg, PS_UI_TR(touch_lock_hold), "ui.touch_lock_hold_ms",
                                       NULL);
+        ps_sys_describe_segment(hold_seg, "ui.touch_lock_hold_ms");
     }
     if (ps_policy_setting_key_allowed("ui.fault_attention")) {
         int32_t fault =
@@ -115,6 +117,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                                           (uint32_t)fault, fault_selected);
         ps_modal_reset_attach_segment(fault_seg, PS_UI_TR(fault_attention), "ui.fault_attention",
                                       NULL);
+        ps_sys_describe_segment(fault_seg, "ui.fault_attention");
     }
     card = ps_sys_card(parent);
     (void)ps_sys_heading(card.body, PS_UI_TR(app));
@@ -124,6 +127,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *lang_seg = segment_row(card.body, PS_TR(language, language), langs, 5,
                                          (uint32_t)language, language_selected);
         ps_modal_reset_attach_segment(lang_seg, PS_UI_TR(language), "ui.language", NULL);
+        ps_sys_describe_segment(lang_seg, "ui.language");
     }
     if (ps_policy_setting_key_allowed("ui.log_level")) {
         int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
@@ -131,6 +135,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *log_seg = segment_row(card.body, PS_UI_TR(log_verbosity), log_modes, 5,
                                         (uint32_t)(4 - log_level), log_selected);
         ps_modal_reset_attach_segment(log_seg, PS_UI_TR(log_verbosity), "ui.log_level", NULL);
+        ps_sys_describe_segment(log_seg, "ui.log_level");
         if (log_level <= 1) {
             lv_obj_t *note = ps_ui_caption(card.body, PS_UI_TR(verbose_log), M3E_ROLE_WARNING);
             lv_obj_set_width(note, LV_PCT(100));
@@ -156,6 +161,7 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                                           sleep_active, sleep_selected);
         ps_ui_segment_fill(sleep_seg);
         ps_modal_reset_attach_segment(sleep_seg, PS_UI_TR(auto_sleep), "display.auto_sleep", NULL);
+        ps_sys_describe_segment(sleep_seg, "display.auto_sleep");
         ps_sys_note(sleep_card.body,
                     ps_policy_allow_config_ui() ? PS_UI_TR(applies_saves) : PS_UI_TR(applies));
     }

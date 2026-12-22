@@ -154,6 +154,8 @@ lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool o
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);
+void ps_ui_job_thumb_key(char *key, size_t capacity, const char *host, uint16_t port,
+                         const char *filename);
 /* Arbitrary width x height centred contain thumbnail; empty key falls back to a cube. */
 lv_obj_t *ps_ui_thumb_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height);
 /* Finished part thumbnail with a tier- and setting-gated active layer reveal. */

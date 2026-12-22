@@ -13,12 +13,15 @@
 
 #include "net/ps_session.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_camera_fetch.h"
+#include "ui/screens/ps_print_screens.h"
 
 void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool allow,
                        ps_http_response *response) {
     const char *token = getenv("PICOSCREEN_MOONRAKER_TOKEN");
     if (files == NULL || options == NULL || response == NULL)
         return;
+    ps_camera_fetch_set_printer(NULL, NULL);
     ps_http_async_reset(&files->job);
     files->response = response;
     files->url.host[0] = '\0';
@@ -29,6 +32,8 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
     ps_history_init(&files->history);
     ps_job_queue_init(&files->queue);
     files->meta_done = 0;
+    files->job_meta_done = 0;
+    files->jobs_visible = false;
     files->meta_path[0] = '\0';
     files->thumb_key[0] = '\0';
     files->meta_index = 0;
@@ -55,6 +60,7 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
         return;
     if (token != NULL)
         snprintf(files->token, sizeof(files->token), "%s", token);
+    ps_camera_fetch_set_printer(&files->url, files->token);
     files->enabled = true;
 }
 
@@ -106,6 +112,7 @@ static bool sync_thumbnails(ps_app_files *files, ps_ui_model *model) {
     if (files->thumbnails == model->thumbnails)
         return false;
     files->thumbnails = model->thumbnails;
+    files->job_meta_done = 0;
     if (!files->thumbnails && files->kind == PS_APP_FILES_THUMB)
         cancel_request(files);
     if (files->thumbnails) {
@@ -128,6 +135,41 @@ static bool sync_thumbnails(ps_app_files *files, ps_ui_model *model) {
         return false;
     ps_app_files_copy_files(files, model);
     return true;
+}
+
+static bool start_history_queue_thumb(ps_app_files *files, const ps_ui_model *model, int64_t now) {
+    if (!files->thumbnails || model->active_screen != PS_SCREEN_ID_print ||
+        now < files->next_meta_ms)
+        return false;
+    for (unsigned i = 0; i < PS_UI_QUEUE_MAX + PS_UI_HISTORY_MAX; i++) {
+        uint32_t mask = 1u << i;
+        if (files->job_meta_done & mask)
+            continue;
+        const char *path = NULL;
+        if (i < model->queue_count && i < PS_UI_QUEUE_MAX)
+            path = model->queue[i].name;
+        if (i >= PS_UI_QUEUE_MAX && i - PS_UI_QUEUE_MAX < model->history_count)
+            path = model->history[i - PS_UI_QUEUE_MAX].name;
+        if (!path || !path[0])
+            continue;
+        files->job_meta_done |= mask;
+        char key[PS_THUMB_KEY_MAX];
+        ps_thumb_view view;
+        ps_ui_job_thumb_key(key, sizeof(key), files->url.host, files->url.port, path);
+        if (ps_thumb_cache_get(ps_ui_thumb_cache(), key, &view))
+            continue;
+        bool cached = false;
+        for (uint8_t j = 0; j < model->file_count && j < PS_UI_FILES_MAX; j++)
+            if (strcmp(model->files[j].path, path) == 0 &&
+                ps_thumb_cache_get(ps_ui_thumb_cache(), model->files[j].thumbnail, &view)) {
+                cached = true;
+                break;
+            }
+        if (cached)
+            continue;
+        return ps_app_files_start_job_meta(files, path, now);
+    }
+    return false;
 }
 
 bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64_t now) {
@@ -155,6 +197,8 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
                 }
             } else if (files->kind == PS_APP_FILES_THUMB) {
                 if (ps_app_files_finish_thumb(files, now)) {
+                    if (!files->meta_current && files->meta_index == UINT16_MAX)
+                        model->job_thumb_revision++;
                     ps_app_files_copy_files(files, model);
                     ps_app_files_copy_current(files, model);
                     changed = true;
@@ -162,11 +206,15 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
             } else if (files->kind == PS_APP_FILES_HISTORY) {
                 if (ps_app_files_finish_history(files, now) &&
                     !ps_app_files_same_history(files, model)) {
+                    files->job_meta_done = 0;
                     ps_app_files_copy_history(files, model);
                     changed = true;
                 }
             } else if (files->kind == PS_APP_FILES_QUEUE) {
-                changed = ps_app_files_finish_queue(files, model, now) || changed;
+                if (ps_app_files_finish_queue(files, model, now)) {
+                    files->job_meta_done = 0;
+                    changed = true;
+                }
             }
         } else if (files->kind == PS_APP_FILES_LIST) {
             files->next_list_ms = now + PS_FILES_RETRY_MS;
@@ -207,10 +255,18 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
     } else if (ps_app_files_drop_queue(files, model)) {
         return true;
     }
+    bool jobs_visible =
+        model->active_screen == PS_SCREEN_ID_print && ps_print_tab() == PS_PRINT_TAB_QUEUE;
+    if (jobs_visible && !files->jobs_visible)
+        files->job_meta_done = 0;
+    files->jobs_visible = jobs_visible;
+    if (jobs_visible && start_history_queue_thumb(files, model, now))
+        return changed;
     ps_app_files_start_next_meta(files, now);
     return changed;
 }
 
 void ps_app_files_close(ps_app_files *files) {
     ps_http_async_abort(&files->job);
+    ps_camera_fetch_set_printer(NULL, NULL);
 }

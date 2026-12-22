@@ -14,8 +14,9 @@ bool ps_ui_usb_differ(const ps_ui_model *m) {
            strcmp(m->usb_mount, s_model.usb_mount) != 0;
 }
 bool ps_ui_files_differ(const ps_ui_model *m) {
-    if (ps_ui_usb_differ(m) || m->file_count != s_model.file_count ||
-        m->queue_count != s_model.queue_count || m->history_count != s_model.history_count)
+    if (ps_ui_usb_differ(m) || m->job_thumb_revision != s_model.job_thumb_revision ||
+        m->file_count != s_model.file_count || m->queue_count != s_model.queue_count ||
+        m->history_count != s_model.history_count)
         return true;
     for (uint16_t i = 0; i < m->file_count; i++) {
         const ps_ui_file *a = &m->files[i], *b = &s_model.files[i];

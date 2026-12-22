@@ -10,10 +10,12 @@
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
+#include <string.h>
 
 #include "config/ps_policy.h"
 
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_reset.h"
 
@@ -26,6 +28,65 @@ static inline lv_obj_t *ps_sys_heading(lv_obj_t *parent, const char *text) {
     lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     return label;
+}
+
+/* Descriptions borrow static locale strings and use the existing toast layer. */
+static inline void ps_sys_description_pressed(lv_event_t *event) {
+    ps_ui_toast_show(lv_event_get_user_data(event), 3400, false);
+}
+
+static inline void ps_sys_describe(lv_obj_t *title, const char *description) {
+    if (!title || !description)
+        return;
+    lv_obj_set_clickable(title, true);
+    lv_obj_add_event_cb(title, ps_sys_description_pressed, LV_EVENT_LONG_PRESSED,
+                        (void *)description);
+}
+
+static inline const char *ps_sys_description(const char *key) {
+    if (strcmp(key, "home.overview_mode") == 0)
+        return PS_UI_TR(help_overview);
+    if (strcmp(key, "theme.theme_mode") == 0)
+        return PS_UI_TR(help_appearance);
+    if (strcmp(key, "theme.motion_level") == 0 || strcmp(key, "theme.motion_speed") == 0)
+        return PS_UI_TR(help_motion);
+    if (strcmp(key, "theme.font") == 0)
+        return PS_UI_TR(help_font);
+    if (strcmp(key, "display.auto_sleep") == 0)
+        return PS_UI_TR(help_timeout);
+    if (strcmp(key, "display.ambient_mode") == 0)
+        return PS_UI_TR(sleep_explanation);
+    if (strcmp(key, "ui.estop_mode") == 0)
+        return PS_UI_TR(estop_explanation);
+    if (strcmp(key, "ui.touch_lock_hold_ms") == 0)
+        return PS_UI_TR(help_touch_lock);
+    if (strcmp(key, "ui.fault_attention") == 0)
+        return PS_UI_TR(help_fault);
+    if (strcmp(key, "ui.language") == 0)
+        return PS_UI_TR(help_language);
+    if (strcmp(key, "ui.log_level") == 0)
+        return PS_UI_TR(verbose_log);
+    if (strcmp(key, "display.sleep_during_print") == 0)
+        return PS_UI_TR(help_sleep_print);
+    if (strcmp(key, "display.ambient_content") == 0)
+        return PS_UI_TR(help_ambient_content);
+    if (strcmp(key, "display.ambient_pixel_shift") == 0)
+        return PS_UI_TR(help_pixel_shift);
+    if (strcmp(key, "ui.display_rotate") == 0)
+        return PS_UI_TR(help_rotation);
+    if (strcmp(key, "display.screen_diagonal_in") == 0)
+        return PS_UI_TR(help_screen_size);
+    if (strcmp(key, "ui.file_layout") == 0)
+        return PS_UI_TR(help_files);
+    return NULL;
+}
+
+static inline void ps_sys_describe_segment(lv_obj_t *segment, const char *key) {
+    if (!segment || lv_obj_get_index(segment) == 0)
+        return;
+    lv_obj_t *heading =
+        lv_obj_get_child(lv_obj_get_parent(segment), (int32_t)lv_obj_get_index(segment) - 1);
+    ps_sys_describe(heading, ps_sys_description(key));
 }
 
 /* Applies OEM lock state to a widget tree and records that a lock was shown. */
@@ -45,6 +106,7 @@ static inline bool ps_sys_policy_gate(lv_obj_t *obj, bool allowed, bool *locked)
 /* Segment helper: disables when policy denies and binds hold-to-reset when allowed. */
 static inline void ps_sys_policy_segment(lv_obj_t *seg, const char *title, const char *key,
                                          bool *locked) {
+    ps_sys_describe_segment(seg, key);
     if (ps_sys_policy_gate(seg, ps_policy_setting_key_allowed(key), locked))
         ps_modal_reset_attach_segment(seg, title, key, NULL);
 }

@@ -12,6 +12,7 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_system_pages_int.h"
 
 /* Appends the 11 Dev impact-control cards to `parent` using ctx->model values. */
 void ps_dev_build_cards(lv_obj_t *parent, const ps_ui_ctx *ctx);
@@ -27,11 +28,12 @@ static inline ps_card_parts ps_dev_card_new(lv_obj_t *parent) {
 }
 
 /* Bold 12 px card heading wrapped to the body width. */
-static inline void ps_dev_heading(lv_obj_t *body, const char *text) {
+static inline lv_obj_t *ps_dev_heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     lv_obj_set_width(label, LV_PCT(100));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    return label;
 }
 
 /* Muted 10 px wrapping description/help text. */

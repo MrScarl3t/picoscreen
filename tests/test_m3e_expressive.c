@@ -109,6 +109,29 @@ static void check_filter_and_shadows(lv_obj_t *screen) {
     lv_obj_delete(card);
 }
 
+static void check_connected_indicator(lv_obj_t *screen) {
+    lv_obj_t *bar = m3e_connected_group_create(screen);
+    lv_obj_t *a = m3e_connected_group_add(bar, "1", true, NULL, NULL);
+    lv_obj_t *b = m3e_connected_group_add(bar, "5", false, NULL, NULL);
+    lv_obj_t *c = m3e_connected_group_add(bar, "10", false, NULL, NULL);
+    lv_obj_update_layout(screen);
+    m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+    m3e_connected_group_select(bar, 2, true);
+    PS_CHECK(lv_obj_has_state(c, LV_STATE_CHECKED));
+    PS_CHECK(!lv_obj_has_state(a, LV_STATE_CHECKED));
+    PS_CHECK(lv_anim_get(bar, NULL) != NULL);
+    tick(48);
+    m3e_connected_group_select(bar, 1, true);
+    PS_CHECK(lv_anim_get(bar, NULL) != NULL);
+    PS_CHECK(lv_obj_has_state(b, LV_STATE_CHECKED));
+    m3e_motion_set_mode(M3E_MOTION_OFF);
+    m3e_connected_group_select(bar, 0, true);
+    PS_CHECK(lv_anim_get(bar, NULL) == NULL);
+    PS_CHECK(lv_obj_has_state(a, LV_STATE_CHECKED));
+    lv_obj_delete(bar);
+    m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+}
+
 static unsigned timers(void) {
     unsigned count = 0;
     for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer))
@@ -189,6 +212,7 @@ void test_m3e_expressive(void) {
     check_slider(screen, indev, display);
     check_button(screen);
     check_filter_and_shadows(screen);
+    check_connected_indicator(screen);
     check_spool(screen, display);
     check_legends(screen);
     lv_indev_delete(indev);

@@ -37,6 +37,7 @@ bool ps_app_files_start_history(ps_app_files *files, int64_t now);
 bool ps_app_files_start_queue(ps_app_files *files, int64_t now);
 bool ps_app_files_start_current(ps_app_files *files, int64_t now);
 bool ps_app_files_start_next_meta(ps_app_files *files, int64_t now);
+bool ps_app_files_start_job_meta(ps_app_files *files, const char *path, int64_t now);
 void ps_app_files_list_done(ps_app_files *files, int64_t now);
 void ps_app_files_mark_meta_done(ps_app_files *files);
 bool ps_app_files_finish_meta(ps_app_files *files, int64_t now);

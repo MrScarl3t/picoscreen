@@ -126,6 +126,10 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   capability. Direct single-tool Spools presents one T0 slot while inventory
   retains every spool. AFC/MMU lane and path controls require a detected changer.
   The terminal log uses remaining flex space while the keyboard is open or closed.
+- Print queue and history request thumbnail metadata only while their view is
+  active and reuse the bounded file thumbnail cache. The camera dialog opens
+  its own asynchronous webcam discovery and snapshot request, decodes a bounded
+  JPEG preview, and releases request and image storage when closed.
 - UI intents cover heaters, preheat/cooldown, fans, light, motion, extrusion,
   print start (with mesh/level/purge), queue add, pause/resume/cancel, speed,
   flow, Z-offset, exclude object, calibrations (mesh, shaper, probe, PID, MPC),

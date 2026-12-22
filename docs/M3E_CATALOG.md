@@ -143,6 +143,9 @@ reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.
   a tonal status chip when controls are locked.
 - Display Motion uses Off, Essential, Full in ascending order. The Condensed
   font option uses compact bundled Montserrat metrics at the current display scale.
+- Connected ButtonGroups draw a moving active indicator when the motion budget
+  permits animation. Selection and child indices remain immediate. Compact panels
+  show the hue control and reveal saturation and lightness through Color details.
 
 ## Display scaling
 

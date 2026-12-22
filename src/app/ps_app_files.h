@@ -38,6 +38,8 @@ typedef struct ps_app_files {
 
     /* Metadata completion memo, indexed like model->files. */
     uint16_t meta_done;
+    uint32_t job_meta_done;
+    bool jobs_visible;
 
     char meta_path[PS_FILE_PATH_MAX];
     char thumb_key[PS_FILE_THUMB_MAX];

@@ -1,11 +1,12 @@
 /*
- * Purpose: Camera capability-gated modal with placeholder preview, local toggles, and capture
- * counter. Ownership: Creates one modal subtree under parent; owns bounded static state cleared on
- * delete. Thread/reentrancy: Single UI thread only; callbacks are LVGL event driven.
- * Allocation/lifetime: No heap; widgets self-delete; static state resets on dialog delete.
+ * Purpose: Camera capability-gated snapshot modal.
+ * Ownership: Modal owns preview, asynchronous fetch and local controls.
+ * Thread/reentrancy: Single UI thread; callbacks are LVGL event driven.
+ * Allocation/lifetime: Preview job released on dialog deletion.
  * Related: ps_modal_camera.h, ui/screens/ps_modals.h, ui/ps_ui_intent.h, libs/m3e/m3e_modal.h
  */
 #include "ui/screens/ps_modal_camera.h"
+#include "ui/screens/ps_camera_fetch.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -20,9 +21,10 @@
 
 typedef struct camera_state {
     lv_obj_t *dialog;
-    lv_obj_t *tab_toolhead;
-    lv_obj_t *tab_overview;
     lv_obj_t *stream_label;
+    lv_obj_t *preview;
+    ps_camera_fetch *fetch;
+    lv_timer_t *poll;
     lv_obj_t *status_label;
     lv_obj_t *zoom_btn;
     lv_obj_t *rotate_btn;
@@ -64,10 +66,6 @@ static void camera_update_labels(void) {
                              s_cam.timelapse_on ? "Timelapse: On" : "Timelapse: Off");
         m3e_button_set_checked(s_cam.timelapse_btn, s_cam.timelapse_on);
     }
-    if (s_cam.tab_toolhead)
-        m3e_button_set_checked(s_cam.tab_toolhead, s_cam.mode == 0);
-    if (s_cam.tab_overview)
-        m3e_button_set_checked(s_cam.tab_overview, s_cam.mode == 1);
 }
 
 static void close_pressed(lv_event_t *e) {
@@ -75,13 +73,47 @@ static void close_pressed(lv_event_t *e) {
 }
 
 static void dialog_deleted(lv_event_t *e) {
-    if (lv_event_get_target(e) == s_cam.dialog)
+    if (lv_event_get_target(e) == s_cam.dialog) {
+        ps_overlay_stop_timer(&s_cam.poll);
+        if (s_cam.preview)
+            lv_image_set_src(s_cam.preview, NULL);
+        ps_camera_fetch_destroy(s_cam.fetch);
         camera_reset();
+    }
+}
+
+static void camera_poll(lv_timer_t *timer) {
+    (void)timer;
+    if (!ps_camera_fetch_step(s_cam.fetch))
+        return;
+    ps_overlay_stop_timer(&s_cam.poll);
+    const lv_image_dsc_t *frame = ps_camera_fetch_image(s_cam.fetch);
+    if (frame) {
+        lv_image_set_src(s_cam.preview, frame);
+        lv_obj_set_hidden(s_cam.preview, false);
+        lv_obj_set_hidden(s_cam.stream_label, true);
+    } else
+        lv_label_set_text(s_cam.stream_label, "Snapshot unavailable");
+}
+
+static void camera_request(void) {
+    if (!s_cam.fetch)
+        return;
+    ps_overlay_stop_timer(&s_cam.poll);
+    lv_image_set_src(s_cam.preview, NULL);
+    lv_obj_set_hidden(s_cam.preview, true);
+    lv_obj_set_hidden(s_cam.stream_label, false);
+    lv_label_set_text(s_cam.stream_label, "Loading snapshot");
+    if (ps_camera_fetch_start(s_cam.fetch, (unsigned)s_cam.mode))
+        s_cam.poll = ps_ui_timer_create(camera_poll, 50, NULL);
+    else
+        lv_label_set_text(s_cam.stream_label, "Snapshot unavailable");
 }
 
 static void tab_pressed(lv_event_t *e) {
     s_cam.mode = (int32_t)(intptr_t)lv_event_get_user_data(e);
     camera_update_labels();
+    camera_request();
 }
 
 static void zoom_pressed(lv_event_t *e) {
@@ -110,6 +142,10 @@ static void mirror_pressed(lv_event_t *e) {
 
 static void refresh_pressed(lv_event_t *e) {
     (void)e;
+    if (s_cam.fetch) {
+        camera_request();
+        return;
+    }
     char text[64];
     s_cam.refreshes++;
     if (s_cam.stream_label) {
@@ -181,10 +217,6 @@ static void build_tabs(lv_obj_t *body) {
     const char *labels[] = {"Toolhead", "Overview"};
     lv_obj_t *bar = ps_ui_segment(body, labels, 2, (uint32_t)s_cam.mode, tab_pressed);
     ps_ui_segment_fill(bar);
-    s_cam.tab_toolhead = lv_obj_get_child(bar, 0);
-    s_cam.tab_overview = lv_obj_get_child(bar, 1);
-    lv_obj_set_checkable(s_cam.tab_toolhead, false);
-    lv_obj_set_checkable(s_cam.tab_overview, false);
 }
 
 static void build_preview(lv_obj_t *body, bool small) {
@@ -192,9 +224,10 @@ static void build_preview(lv_obj_t *body, bool small) {
     lv_obj_set_width(frame, LV_PCT(100));
     lv_obj_set_flex_flow(frame, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(frame, 0, 1, 1);
-    lv_obj_t *glyph =
-        ps_ui_label(frame, LV_SYMBOL_EYE_OPEN, M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(glyph, &lv_font_montserrat_16);
+    s_cam.preview = lv_image_create(frame);
+    lv_obj_set_size(s_cam.preview, LV_PCT(100), small ? 40 : 72);
+    lv_image_set_inner_align(s_cam.preview, LV_IMAGE_ALIGN_CONTAIN);
+    lv_obj_set_hidden(s_cam.preview, true);
     s_cam.stream_label = ps_ui_label(frame, "No live stream configured", M3E_TEXT_LABEL,
                                      M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(s_cam.stream_label, &lv_font_montserrat_10);
@@ -255,4 +288,10 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     }
     camera_update_labels();
     ps_modal_finish(dialog);
+    if (model->link_state == PS_LINK_LIVE && !model->mock_host_metrics) {
+        ps_url printer = {.port = model->snap.printer.port};
+        snprintf(printer.host, sizeof(printer.host), "%s", model->snap.printer.host);
+        s_cam.fetch = ps_camera_fetch_create(&printer);
+        camera_request();
+    }
 }
