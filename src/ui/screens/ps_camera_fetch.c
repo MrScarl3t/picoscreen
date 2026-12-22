@@ -1,149 +1,57 @@
 /*
- * Purpose: fetches a camera list and a bounded JPEG snapshot using nonblocking HTTP.
- * Ownership: modal owns one lazily allocated request and RGB565 preview.
- * Threading: single UI thread, no worker or blocking socket calls.
- * Lifetime: request/preview storage is released when the modal closes.
- * Related: ps_camera_fetch.h, ps_modal_camera.c, net/ps_http_async.h.
+ * Purpose: Discover camera sources and fetch one bounded preview.
+ * Ownership: Modal owns one request and preview.
+ * Threading: Single UI owner, driven by timer ticks.
+ * Lifetime: Closing or restarting aborts in-flight transport.
+ * Related: ps_camera_catalog.h, ps_camera_jpeg.h, ps_modal_camera.c.
  */
 #include "ui/screens/ps_camera_fetch.h"
 
+#include "core/ps_time.h"
 #include "net/ps_http_async.h"
+#include "ui/screens/ps_camera_catalog.h"
 #include "ui/screens/ps_camera_decode.h"
-#include "yyjson.h"
+#include "ui/screens/ps_camera_dns.h"
+#include "ui/screens/ps_camera_jpeg.h"
 
-#include <arpa/inet.h>
-#include <ifaddrs.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #define CAMERA_BUFFER_SIZE (128u * 1024u + PS_HTTP_MAX_HEADER + 2u)
 
+static const ps_http_timeouts camera_timeouts = {3000, 3000, 3000, 3000};
 static ps_url configured_printer;
 static char configured_token[PS_HTTP_MAX_TOKEN];
-
-void ps_camera_fetch_set_printer(const ps_url *printer, const char *token) {
-    configured_printer = printer ? *printer : (ps_url){0};
-    snprintf(configured_token, sizeof(configured_token), "%s", token ? token : "");
-}
 
 struct ps_camera_fetch {
     ps_http_async request;
     ps_http_response response;
     ps_url printer;
-    ps_url snapshot;
-    char snapshot_path[PS_HTTP_MAX_PATH];
+    ps_camera_entry entries[PS_CAMERA_MAX];
+    ps_url media_url;
+    const char *path;
+    ps_camera_jpeg jpeg;
     lv_image_dsc_t image;
     uint16_t pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
     char *buffer;
-    char status[80];
-    unsigned index;
-    bool discovery;
-    bool relative;
-    bool retried_proxy;
-    bool ready;
     char token[PS_HTTP_MAX_TOKEN];
+    const char *status;
+    int64_t dns_deadline;
+    uint32_t dns_ticket;
+    unsigned count;
+    unsigned index;
+    unsigned remaining;
+    unsigned attempt;
+    ps_camera_list next_list;
+    bool listing;
+    bool reading_stream;
+    bool ready;
 };
 
-static bool loopback_host(const char *host) {
-    struct in_addr ipv4;
-    struct in6_addr ipv6;
-    return strcmp(host, "localhost") == 0 ||
-           (inet_pton(AF_INET, host, &ipv4) == 1 && (ntohl(ipv4.s_addr) >> 24) == 127u) ||
-           (inet_pton(AF_INET6, host, &ipv6) == 1 && IN6_IS_ADDR_LOOPBACK(&ipv6));
-}
-
-static bool same_camera_host(const char *printer, const char *camera) {
-    if (strcmp(printer, camera) == 0)
-        return true;
-    if (!loopback_host(printer))
-        return false;
-    /* A local Moonraker can advertise the printer's interface IP for a local camera. */
-    if (loopback_host(camera))
-        return true;
-    union {
-        struct in_addr ipv4;
-        struct in6_addr ipv6;
-    } address;
-    int family = AF_INET;
-    if (inet_pton(AF_INET, camera, &address.ipv4) != 1) {
-        family = AF_INET6;
-        if (inet_pton(AF_INET6, camera, &address.ipv6) != 1)
-            return false;
-    }
-    struct ifaddrs *interfaces;
-    if (getifaddrs(&interfaces) != 0)
-        return false;
-    bool found = false;
-    for (const struct ifaddrs *it = interfaces; it && !found; it = it->ifa_next) {
-        const struct sockaddr *local = it->ifa_addr;
-        if (!local || local->sa_family != family)
-            continue;
-        if (family == AF_INET) {
-            const struct sockaddr_in *v4 = (const struct sockaddr_in *)local;
-            found = v4->sin_addr.s_addr == address.ipv4.s_addr;
-        } else {
-            const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)local;
-            found = memcmp(&v6->sin6_addr, &address.ipv6, sizeof(address.ipv6)) == 0;
-        }
-    }
-    freeifaddrs(interfaces);
-    return found;
-}
-
-static bool snapshot_url(const char *json, size_t length, unsigned index, const ps_url *printer,
-                         ps_url *target, bool *relative, char *path, size_t capacity) {
-    yyjson_doc *doc = yyjson_read(json, length, 0);
-    if (!doc)
-        return false;
-    yyjson_val *result = yyjson_obj_get(yyjson_doc_get_root(doc), "result");
-    yyjson_val *webcams = yyjson_obj_get(result, "webcams");
-    yyjson_val *item;
-    size_t i, n;
-    bool found = false;
-    yyjson_arr_foreach(webcams, i, n, item) {
-        if (yyjson_is_false(yyjson_obj_get(item, "enabled")))
-            continue;
-        const char *url = yyjson_get_str(yyjson_obj_get(item, "snapshot_url"));
-        if (!url || strpbrk(url, "\r\n\\ "))
-            continue;
-        bool proxy = url[0] == '/' && url[1] != '/';
-        ps_url endpoint = {0};
-        if (proxy) {
-            if (printer)
-                endpoint = *printer;
-        } else {
-            const char *scheme = strstr(url, "://");
-            const char *route = scheme ? strchr(scheme + 3, '/') : NULL;
-            char base[PS_URL_HOST_MAX + 32];
-            if (!printer || !route || (size_t)(route - url) >= sizeof(base))
-                continue;
-            memcpy(base, url, (size_t)(route - url));
-            base[route - url] = '\0';
-            if (ps_url_parse(base, &endpoint) != PS_OK ||
-                !same_camera_host(printer->host, endpoint.host))
-                continue;
-            url = route;
-        }
-        if (strlen(url) >= capacity)
-            continue;
-        if (index-- != 0)
-            continue;
-        memcpy(path, url, strlen(url) + 1);
-        if (target && printer)
-            *target = endpoint;
-        if (relative)
-            *relative = proxy;
-        found = true;
-        break;
-    }
-    yyjson_doc_free(doc);
-    return found;
-}
-
-bool ps_camera_snapshot_path(const char *json, size_t length, unsigned index, char *path,
-                             size_t capacity) {
-    return snapshot_url(json, length, index, NULL, NULL, NULL, path, capacity);
+void ps_camera_fetch_set_printer(const ps_url *printer, const char *token) {
+    configured_printer = printer ? *printer : (ps_url){0};
+    snprintf(configured_token, sizeof(configured_token), "%s", token ? token : "");
 }
 
 ps_camera_fetch *ps_camera_fetch_create(const ps_url *printer) {
@@ -162,115 +70,165 @@ ps_camera_fetch *ps_camera_fetch_create(const ps_url *printer) {
     return cam;
 }
 
+static void stop(ps_camera_fetch *cam) {
+    ps_http_async_abort(&cam->request);
+    if (cam->dns_ticket) {
+        ps_camera_dns_cancel(cam->dns_ticket);
+        cam->dns_ticket = 0;
+    }
+    free(cam->buffer);
+    cam->buffer = NULL;
+}
+
 void ps_camera_fetch_destroy(ps_camera_fetch *cam) {
     if (cam) {
-        ps_http_async_abort(&cam->request);
-        free(cam->buffer);
+        stop(cam);
         free(cam);
     }
 }
 
-static bool failed(ps_camera_fetch *cam, ps_err_t error) {
-    if (error == PS_ERR_HTTP)
-        snprintf(cam->status, sizeof(cam->status), "%s: HTTP %d",
-                 cam->discovery ? "Camera list" : "Snapshot", cam->response.status);
-    else {
-        const char *reason = ps_err_name(error);
-        switch (error) {
-        case PS_ERR_IO:
-            reason = "connection failed";
-            break;
-        case PS_ERR_PROTOCOL:
-            reason = "invalid response or image";
-            break;
-        case PS_ERR_TOO_LARGE:
-            reason = "size limit exceeded";
-            break;
-        case PS_ERR_UNSUPPORTED:
-            reason = "unsupported format";
-            break;
-        default:
-            break;
-        }
-        snprintf(cam->status, sizeof(cam->status), "%s: %s",
-                 cam->discovery ? "Camera list" : "Snapshot", reason);
+static bool begin_media(ps_camera_fetch *cam, const ps_camera_endpoint *endpoint, bool proxy) {
+    if (!endpoint->path[0] || (proxy && !endpoint->proxy))
+        return false;
+    cam->path = endpoint->path;
+    cam->media_url = endpoint->url;
+    if (proxy) {
+        cam->media_url.port = 80;
+        cam->media_url.tls = false;
     }
-    free(cam->buffer);
-    cam->buffer = NULL;
-    return true;
+    cam->jpeg = (ps_camera_jpeg){0};
+    if (ps_url_supported_host(cam->media_url.host))
+        return ps_http_async_begin(&cam->request, &cam->media_url, cam->path, NULL,
+                                   &camera_timeouts) == PS_OK;
+    cam->dns_ticket = ps_camera_dns_start(&cam->media_url);
+    cam->dns_deadline = ps_now_ms() + camera_timeouts.total_ms;
+    return cam->dns_ticket != 0;
 }
 
-bool ps_camera_fetch_start(ps_camera_fetch *cam, unsigned index) {
-    if (!cam)
-        return false;
-    ps_http_async_abort(&cam->request);
-    free(cam->buffer);
-    cam->buffer = NULL;
-    cam->ready = false;
-    cam->index = index;
-    cam->discovery = true;
-    cam->retried_proxy = false;
-    cam->status[0] = 0;
-    ps_err_t error =
-        ps_http_async_begin(&cam->request, &cam->printer, "/server/webcams/list", cam->token, NULL);
-    if (error == PS_OK)
-        return true;
-    failed(cam, error);
+static bool next_media(ps_camera_fetch *cam) {
+    while (cam->remaining) {
+        const ps_camera_entry *entry = &cam->entries[cam->index];
+        while (cam->attempt < 4) {
+            unsigned attempt = cam->attempt++;
+            cam->reading_stream = attempt >= 2;
+            if (begin_media(cam, cam->reading_stream ? &entry->stream : &entry->snapshot,
+                            attempt % 2 != 0))
+                return true;
+        }
+        cam->index = (cam->index + 1) % cam->count;
+        cam->remaining--;
+        cam->attempt = 0;
+    }
     return false;
 }
 
-static bool start_snapshot(ps_camera_fetch *cam) {
-    ps_err_t error =
-        ps_http_async_begin(&cam->request, &cam->snapshot, cam->snapshot_path, NULL, NULL);
-    return error != PS_OK && failed(cam, error);
+static void select_camera(ps_camera_fetch *cam, unsigned index) {
+    cam->index = index < cam->count ? index : 0;
+    cam->remaining = cam->count;
+    cam->attempt = 0;
+}
+
+static bool advance(ps_camera_fetch *cam) {
+    for (;;) {
+        if (next_media(cam))
+            return true;
+        if (cam->next_list == PS_CAMERA_LIST_COUNT) {
+            cam->status = "No reachable camera";
+            stop(cam);
+            return false;
+        }
+        if (cam->next_list == PS_CAMERA_FLUIDD)
+            cam->count = 0;
+        ps_camera_list list = cam->next_list++;
+        if (ps_http_async_begin(&cam->request, &cam->printer, ps_camera_catalog_route(list),
+                                cam->token, &camera_timeouts) == PS_OK) {
+            cam->listing = true;
+            return true;
+        }
+        if (cam->next_list == PS_CAMERA_LIST_COUNT)
+            select_camera(cam, 0);
+    }
+}
+
+bool ps_camera_fetch_start(ps_camera_fetch *cam, bool next) {
+    if (!cam)
+        return false;
+    bool cached = cam->ready;
+    stop(cam);
+    cam->ready = false;
+    cam->status = "Loading camera";
+    cam->listing = false;
+    cam->buffer = malloc(CAMERA_BUFFER_SIZE);
+    if (!cam->buffer) {
+        cam->status = "Camera preview unavailable";
+        return false;
+    }
+    if (!cached) {
+        cam->count = 0;
+        cam->next_list = PS_CAMERA_NATIVE;
+    }
+    select_camera(cam, cached ? (cam->index + (unsigned)next) % cam->count : 0);
+    return advance(cam);
+}
+
+static bool finish_list(ps_camera_fetch *cam) {
+    if (!ps_http_async_step(&cam->request, &cam->response))
+        return false;
+    if (ps_http_async_error(&cam->request) == PS_OK)
+        ps_camera_catalog_read(cam->entries, &cam->count, &cam->printer, cam->next_list - 1,
+                               cam->response.body, cam->response.body_length);
+    cam->listing = false;
+    if (cam->next_list != PS_CAMERA_MAINSAIL)
+        select_camera(cam, 0);
+    return !advance(cam);
 }
 
 bool ps_camera_fetch_step(ps_camera_fetch *cam) {
-    if (!cam || !ps_http_async_active(&cam->request))
+    if (!cam || !cam->buffer)
         return true;
+    if (cam->listing)
+        return finish_list(cam);
+    if (cam->dns_ticket) {
+        ps_url address;
+        ps_err_t error = ps_camera_dns_poll(cam->dns_ticket, &address);
+        if (error == PS_ERR_INCOMPLETE && ps_now_ms() < cam->dns_deadline)
+            return false;
+        ps_camera_dns_cancel(cam->dns_ticket);
+        cam->dns_ticket = 0;
+        if (error != PS_OK ||
+            ps_http_async_begin_address(&cam->request, &cam->media_url, &address, cam->path, NULL,
+                                        &camera_timeouts) != PS_OK)
+            return !advance(cam);
+    }
     const char *body = NULL;
-    bool done = cam->discovery
-                    ? ps_http_async_step(&cam->request, &cam->response)
-                    : ps_http_async_step_buffered(&cam->request, &cam->response, cam->buffer,
-                                                  CAMERA_BUFFER_SIZE, &body);
-    if (!done)
-        return false;
-    ps_err_t error = ps_http_async_error(&cam->request);
-    if (!cam->discovery && error == PS_ERR_HTTP && cam->response.status == 404 && cam->relative &&
-        !cam->retried_proxy && cam->snapshot.port != 80 && !cam->snapshot.tls) {
-        cam->retried_proxy = true;
-        cam->snapshot.port = 80;
-        return start_snapshot(cam);
+    size_t length;
+    if (cam->reading_stream) {
+        if (!ps_http_async_step_prefix(&cam->request, &cam->response, cam->buffer,
+                                       CAMERA_BUFFER_SIZE, ps_camera_jpeg_prefix, &cam->jpeg))
+            return false;
+        body = cam->buffer + cam->request.header_length + cam->jpeg.start;
+        length = cam->jpeg.length;
+    } else {
+        if (!ps_http_async_step_buffered(&cam->request, &cam->response, cam->buffer,
+                                         CAMERA_BUFFER_SIZE, &body))
+            return false;
+        length = cam->response.body_length;
     }
-    if (error != PS_OK)
-        return failed(cam, error);
-    if (cam->response.status != 200)
-        return failed(cam, PS_ERR_HTTP);
-    if (cam->discovery) {
-        if (!snapshot_url(cam->response.body, cam->response.body_length, cam->index, &cam->printer,
-                          &cam->snapshot, &cam->relative, cam->snapshot_path,
-                          sizeof(cam->snapshot_path))) {
-            snprintf(cam->status, sizeof(cam->status), "No usable snapshot URL");
-            return true;
-        }
-        cam->discovery = false;
-        cam->buffer = malloc(CAMERA_BUFFER_SIZE);
-        if (!cam->buffer)
-            return failed(cam, PS_ERR_NOMEM);
-        return start_snapshot(cam);
-    }
-    error = ps_camera_decode((const uint8_t *)body, cam->response.body_length, cam->pixels,
-                             &cam->image);
-    if (error != PS_OK)
-        return failed(cam, error);
-    free(cam->buffer);
-    cam->buffer = NULL;
+    if (ps_http_async_error(&cam->request) != PS_OK || cam->response.status != 200 ||
+        ps_camera_decode((const uint8_t *)body, length, cam->pixels, &cam->image) != PS_OK)
+        return !advance(cam);
     cam->ready = true;
+    cam->status = cam->reading_stream ? "Stream frame" : "Snapshot";
+    stop(cam);
     return true;
 }
 
 const char *ps_camera_fetch_status(const ps_camera_fetch *cam) {
-    return cam && cam->status[0] ? cam->status : "Snapshot unavailable";
+    return cam && cam->status ? cam->status : "No reachable camera";
+}
+
+const char *ps_camera_fetch_name(const ps_camera_fetch *cam) {
+    return cam && cam->ready ? cam->entries[cam->index].name : NULL;
 }
 
 const lv_image_dsc_t *ps_camera_fetch_image(const ps_camera_fetch *cam) {

@@ -14,12 +14,11 @@ typedef struct ps_camera_fetch ps_camera_fetch;
 void ps_camera_fetch_set_printer(const ps_url *printer, const char *token);
 ps_camera_fetch *ps_camera_fetch_create(const ps_url *printer);
 void ps_camera_fetch_destroy(ps_camera_fetch *camera);
-bool ps_camera_fetch_start(ps_camera_fetch *camera, unsigned index);
+bool ps_camera_fetch_start(ps_camera_fetch *camera, bool next);
 /* Returns true when the current request completes. Pixels remain valid until next request. */
 bool ps_camera_fetch_step(ps_camera_fetch *camera);
 const char *ps_camera_fetch_status(const ps_camera_fetch *camera);
 const lv_image_dsc_t *ps_camera_fetch_image(const ps_camera_fetch *camera);
-bool ps_camera_snapshot_path(const char *json, size_t length, unsigned index, char *path,
-                             size_t capacity);
+const char *ps_camera_fetch_name(const ps_camera_fetch *camera);
 
 #endif

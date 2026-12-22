@@ -62,8 +62,8 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
     int32_t disp_w = m3e_panel_dp(lv_display_get_horizontal_resolution(disp));
     int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     bool side = !expanded && disp_w >= disp_h;
-    bool camera = (ctx->model->caps.flags & PS_CAP_CAMERA) &&
-                  ps_ui_module_enabled(ctx->model, PS_MODULE_CAMERA);
+    bool camera =
+        ps_modal_camera_available(ctx->model) && ps_ui_module_enabled(ctx->model, PS_MODULE_CAMERA);
     lv_obj_t *row;
     lv_obj_t *move;
     lv_obj_t *heat;

@@ -24,6 +24,8 @@ typedef struct ps_url {
 
 ps_err_t ps_url_parse(const char *text, ps_url *url);
 bool ps_url_supported_host(const char *host);
+/* HTTP-only origin for media advertised by Moonraker. DNS is resolved separately. */
+ps_err_t ps_url_parse_camera_origin(const char *text, ps_url *url);
 bool ps_url_format_host(const ps_url *url, char *out, size_t capacity);
 
 #endif

@@ -52,6 +52,10 @@ void ps_http_async_reset(ps_http_async *job);
 /* Starts a GET; returns immediately with a non-blocking fd in progress. */
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
                              const char *token, const ps_http_timeouts *timeouts);
+/* Connects to a resolved numeric address while preserving the original HTTP authority. */
+ps_err_t ps_http_async_begin_address(ps_http_async *job, const ps_url *url, const ps_url *address,
+                                     const char *path, const char *token,
+                                     const ps_http_timeouts *timeouts);
 /* Starts a JSON POST with a bounded body; non-blocking like begin(). */
 ps_err_t ps_http_async_begin_post(ps_http_async *job, const ps_url *url, const char *path,
                                   const char *content_type, const char *body, size_t body_length,
@@ -69,6 +73,12 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response);
  * for response->body_length bytes. The fixed response->body is unused. */
 bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response, char *buffer,
                                  size_t capacity, const char **body);
+/* Like buffered GET, except a reader can finish as soon as its bounded prefix is complete.
+ * The decoded prefix grows monotonically across calls. PS_ERR_INCOMPLETE requests more bytes. */
+typedef ps_err_t (*ps_http_prefix_reader)(const ps_http_response *response, const char *buffer,
+                                          size_t length, void *ctx);
+bool ps_http_async_step_prefix(ps_http_async *job, ps_http_response *response, char *buffer,
+                               size_t capacity, ps_http_prefix_reader reader, void *ctx);
 ps_err_t ps_http_async_error(const ps_http_async *job);
 /* Closes the descriptor and returns the state to IDLE. */
 void ps_http_async_abort(ps_http_async *job);

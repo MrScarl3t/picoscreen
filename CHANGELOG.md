@@ -62,8 +62,8 @@ All notable changes to PicoScreen are documented in this file.
 ## v0.0.22
 
 - Register PicoScreen's Stable ZIP updater in Moonraker configs that use
-  includes. Stable updates are available through Moonraker, Mainsail,
-  Fluidd and PicoScreen, with configuration and OEM policy preserved.
+  includes. Stable updates are available through Moonraker-compatible web
+  interfaces and PicoScreen, with configuration and OEM policy preserved.
 - Clarify Beta and Nightly behavior in Software Updates and document
   restart behavior on systemd and BusyBox/init.d.
 

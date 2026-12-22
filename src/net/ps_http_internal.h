@@ -30,6 +30,8 @@ ps_err_t ps_http_connect(const ps_url *url, const ps_http_timeouts *timeouts,
 ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_response *response,
                                bool *chunked, size_t body_limit);
 /* Progress through an append-only body. Output may alias body, or be NULL to check framing only. */
+ps_err_t ps_http_read_chunk_prefix(ps_http_chunk_cursor *cursor, char *body, size_t length,
+                                   size_t body_limit);
 ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
                              char *output, size_t body_limit);
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response);

@@ -462,7 +462,11 @@ endif()
 
 target_sources(ps_ui PRIVATE
   src/ui/screens/ps_camera_fetch.c
+  src/ui/screens/ps_camera_catalog.c
+  src/ui/screens/ps_camera_dns.c
+  src/ui/screens/ps_camera_jpeg.c
   src/ui/screens/ps_camera_decode.c)
+target_link_libraries(ps_ui PRIVATE Threads::Threads)
 
 # Production runtime: single-threaded poll() loop over fbdev, evdev, and Moonraker.
 add_library(ps_app STATIC
@@ -624,6 +628,7 @@ if(PS_BUILD_TESTS)
     tests/test_ui_screen_size.c
     tests/test_ui_home.c
     tests/test_ui_camera.c
+    tests/test_ui_camera_fetch.c
     tests/test_ui_spools_pick.c
     tests/test_ui_spools_remaining.c
     tests/test_ui_home_files.c

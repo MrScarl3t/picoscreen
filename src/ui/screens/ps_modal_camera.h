@@ -10,6 +10,7 @@
 
 #include "ui/ps_ui.h"
 
+bool ps_modal_camera_available(const ps_ui_model *model);
 void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
 #endif /* PS_MODAL_CAMERA_H */

@@ -174,12 +174,26 @@ static int hex_digit(char character) {
     return -1;
 }
 
-ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
-                             char *output, size_t body_limit) {
+static ps_err_t read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
+                            char *output, size_t body_limit, bool prefix) {
     while (cursor->phase != PS_HTTP_CHUNK_DONE && cursor->cursor < length) {
         size_t offset = cursor->cursor;
         if (cursor->phase == PS_HTTP_CHUNK_DATA) {
-            if (length - offset < cursor->chunk_size + 2u)
+            if (prefix) {
+                size_t bytes = length - offset;
+                if (bytes > cursor->chunk_size)
+                    bytes = cursor->chunk_size;
+                if (bytes > body_limit - cursor->output_length)
+                    bytes = body_limit - cursor->output_length;
+                memmove(output + cursor->output_length, body + offset, bytes);
+                cursor->output_length += bytes;
+                cursor->cursor += bytes;
+                cursor->chunk_size -= bytes;
+                offset += bytes;
+                if (cursor->chunk_size)
+                    return PS_ERR_INCOMPLETE;
+            }
+            if (length - offset < 2u || length - offset - 2u < cursor->chunk_size)
                 return PS_ERR_INCOMPLETE;
             size_t end = offset + cursor->chunk_size;
             if (body[end] != '\r' || body[end + 1] != '\n')
@@ -207,7 +221,7 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
             } else {
                 if (!cursor->has_digit)
                     return PS_ERR_PROTOCOL;
-                if (cursor->chunk_size > body_limit - cursor->output_length)
+                if (!prefix && cursor->chunk_size > body_limit - cursor->output_length)
                     return PS_ERR_TOO_LARGE;
                 cursor->phase = cursor->chunk_size ? PS_HTTP_CHUNK_DATA : PS_HTTP_CHUNK_TRAILER;
             }
@@ -222,8 +236,9 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
                     int digit = hex_digit(character);
                     if (digit < 0)
                         return PS_ERR_PROTOCOL;
-                    if ((size_t)digit > body_limit ||
-                        cursor->chunk_size > (body_limit - (size_t)digit) / 16u)
+                    size_t max_size = prefix ? SIZE_MAX : body_limit;
+                    if ((size_t)digit > max_size ||
+                        cursor->chunk_size > (max_size - (size_t)digit) / 16u)
                         return PS_ERR_TOO_LARGE;
                     cursor->chunk_size = cursor->chunk_size * 16u + (size_t)digit;
                     cursor->has_digit = true;
@@ -236,6 +251,16 @@ ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, siz
     if (output != NULL)
         output[cursor->output_length] = 0;
     return PS_OK;
+}
+
+ps_err_t ps_http_read_chunk_prefix(ps_http_chunk_cursor *cursor, char *body, size_t length,
+                                   size_t body_limit) {
+    return read_chunks(cursor, body, length, body, body_limit, true);
+}
+
+ps_err_t ps_http_read_chunks(ps_http_chunk_cursor *cursor, const char *body, size_t length,
+                             char *output, size_t body_limit) {
+    return read_chunks(cursor, body, length, output, body_limit, false);
 }
 
 ps_err_t ps_http_decode_chunked(const char *body, size_t length, ps_http_response *response) {

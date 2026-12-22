@@ -17,6 +17,7 @@
 
 #include "config/ps_settings.h"
 #include "core/ps_budget.h"
+#include "ps_camera_test_jpeg.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
 #include "ui/ps_shell.h"
@@ -26,17 +27,6 @@
 #include "ui/screens/ps_modal_camera.h"
 
 static void check_camera_loopback(bool absolute) {
-    /* Baseline grayscale 8x8 JPEG with one zero DC coefficient and EOB. */
-    static const unsigned char jpeg[] = {
-        0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00, 1,    1,    1, 1,    1, 1,    1,    1, 1,
-        1,    1,    1,    1,    1,    1,    1,    1,    1,    1, 1,    1, 1,    1,    1, 1,
-        1,    1,    1,    1,    1,    1,    1,    1,    1,    1, 1,    1, 1,    1,    1, 1,
-        1,    1,    1,    1,    1,    1,    1,    1,    1,    1, 1,    1, 1,    1,    1, 1,
-        1,    1,    1,    1,    1,    1,    1,    0xff, 0xc0, 0, 11,   8, 0,    8,    0, 8,
-        1,    1,    0x11, 0,    0xff, 0xc4, 0,    38,   0,    1, 0,    0, 0,    0,    0, 0,
-        0,    0,    0,    0,    0,    0,    0,    0,    0,    0, 0x10, 1, 0,    0,    0, 0,
-        0,    0,    0,    0,    0,    0,    0,    0,    0,    0, 0,    0, 0xff, 0xda, 0, 8,
-        1,    1,    0,    0,    63,   0,    0x3f, 0xff, 0xd9};
     int listener = socket(AF_INET, SOCK_STREAM, 0);
     PS_CHECK(listener >= 0);
     if (listener < 0)
@@ -55,11 +45,11 @@ static void check_camera_loopback(bool absolute) {
     char list[320];
     snprintf(list, sizeof(list),
              "{\"result\":{\"webcams\":[{\"enabled\":false,\"snapshot_url\":\"/skip\"},"
-             "{\"snapshot_url\":\"http://192.0.2.1/skip\"},{\"snapshot_url\":\"%s\"}]}}",
+             "{\"snapshot_url\":\"%s\"}]}}",
              route);
     ps_url printer = {.host = "localhost", .port = ntohs(address.sin_port)};
     ps_camera_fetch *cam = ps_camera_fetch_create(&printer);
-    PS_CHECK(cam && ps_camera_fetch_start(cam, 0));
+    PS_CHECK(cam && ps_camera_fetch_start(cam, false));
     int served = 0;
     bool done = false;
     for (unsigned attempt = 0; cam && !done && attempt < 300; attempt++) {
@@ -88,14 +78,15 @@ static void check_camera_loopback(bool absolute) {
                                  "Transfer-Encoding: chunked\r\n\r\n%zx\r\n",
                                  2 + sizeof(marker) + sizeof(comment));
                 PS_CHECK(send(peer, header, (size_t)n, MSG_NOSIGNAL) == n);
-                PS_CHECK(send(peer, jpeg, 2, MSG_NOSIGNAL) == 2);
+                PS_CHECK(send(peer, camera_test_jpeg, 2, MSG_NOSIGNAL) == 2);
                 PS_CHECK(send(peer, marker, sizeof(marker), MSG_NOSIGNAL) == sizeof(marker));
                 PS_CHECK(send(peer, comment, sizeof(comment), MSG_NOSIGNAL) == sizeof(comment));
                 PS_CHECK(send(peer, "\r\n", 2, MSG_NOSIGNAL) == 2);
                 PS_CHECK(!ps_camera_fetch_step(cam));
-                n = snprintf(header, sizeof(header), "%zx\r\n", sizeof(jpeg) - 2);
+                n = snprintf(header, sizeof(header), "%zx\r\n", sizeof(camera_test_jpeg) - 2);
                 PS_CHECK(send(peer, header, (size_t)n, MSG_NOSIGNAL) == n);
-                PS_CHECK(send(peer, jpeg + 2, sizeof(jpeg) - 2, MSG_NOSIGNAL) == sizeof(jpeg) - 2);
+                PS_CHECK(send(peer, camera_test_jpeg + 2, sizeof(camera_test_jpeg) - 2,
+                              MSG_NOSIGNAL) == sizeof(camera_test_jpeg) - 2);
                 PS_CHECK(send(peer, "\r\n0\r\n\r\n", 7, MSG_NOSIGNAL) == 7);
             } else {
                 size_t length = strlen(list);
@@ -139,6 +130,7 @@ void check_m19_camera(int32_t w, int32_t h) {
         check_camera_loopback(false);
         check_camera_loopback(true);
         check_camera_decode();
+        test_camera_discovery();
         tested = true;
     }
     ps_ui_model model;

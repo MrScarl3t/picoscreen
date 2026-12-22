@@ -72,7 +72,7 @@ is_system_service: False
 ```
 
 Restart Moonraker to load the configuration, then verify the component in
-PicoScreen, Mainsail and Fluidd. Restart the display service manually after
+PicoScreen or a Moonraker-compatible web interface. Restart the display service manually after
 the ZIP update on BusyBox/init.d. See [INSTALL.md](INSTALL.md) for systemd
 and channel handling. Stable v0.0.22 registration was verified on Elegoo Centauri Carbon 2 and Creality K1 Max.
 The live ZIP upgrade to v0.0.23 requires separate approval.

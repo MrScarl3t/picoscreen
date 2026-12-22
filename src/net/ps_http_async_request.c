@@ -33,8 +33,9 @@ void ps_http_async_reset(ps_http_async *job) {
     job->chunked = false;
     job->chunks = (ps_http_chunk_cursor){0};
 }
-static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_timeouts *timeouts,
-                          const char *request, size_t request_length) {
+static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_url *address,
+                          const ps_http_timeouts *timeouts, const char *request,
+                          size_t request_length) {
     ps_http_timeouts defaults;
     int fd = -1;
     ps_err_t result;
@@ -54,7 +55,7 @@ static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_t
     ps_http_async_reset(job);
     memcpy(job->request, request, request_length);
     job->request_length = request_length;
-    result = ps_http_open_socket(url, &fd);
+    result = ps_http_open_socket(address ? address : url, &fd);
     if (result != PS_OK) {
         ps_http_async_reset(job);
         return result;
@@ -74,6 +75,11 @@ static ps_err_t start_job(ps_http_async *job, const ps_url *url, const ps_http_t
 }
 ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *path,
                              const char *token, const ps_http_timeouts *timeouts) {
+    return ps_http_async_begin_address(job, url, NULL, path, token, timeouts);
+}
+ps_err_t ps_http_async_begin_address(ps_http_async *job, const ps_url *url, const ps_url *address,
+                                     const char *path, const char *token,
+                                     const ps_http_timeouts *timeouts) {
     char request[PS_HTTP_MAX_REQUEST];
     size_t length = 0;
     ps_err_t result;
@@ -83,7 +89,7 @@ ps_err_t ps_http_async_begin(ps_http_async *job, const ps_url *url, const char *
     result = ps_http_build_request(url, path, token, request, sizeof(request), &length);
     if (result != PS_OK)
         return result;
-    return start_job(job, url, timeouts, request, length);
+    return start_job(job, url, address, timeouts, request, length);
 }
 static ps_err_t build_post(const ps_url *url, const char *path, const char *content_type,
                            const char *body, size_t body_length, const char *token, char *request,
@@ -131,7 +137,7 @@ ps_err_t ps_http_async_begin_post(ps_http_async *job, const ps_url *url, const c
                         &length);
     if (result != PS_OK)
         return result;
-    result = start_job(job, url, timeouts, request, length);
+    result = start_job(job, url, NULL, timeouts, request, length);
     if (result == PS_OK) {
         memcpy(job->raw, body, body_length);
         job->post_length = body_length;

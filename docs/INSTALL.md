@@ -86,9 +86,9 @@ persistent_files:
 is_system_service: False
 ```
 
-Reload Moonraker after registration. Its update status, Mainsail, Fluidd, and
-PicoScreen's **System → Software Updates** show the Stable component when they
-connect to that Moonraker instance. ZIP updates preserve `etc` and `var`
+Reload Moonraker after registration. Moonraker update status, compatible web
+interfaces, and PicoScreen's **System → Software Updates** show the Stable
+component for that instance. ZIP updates preserve `etc` and `var`
 and replace the rest of the prefix. Keep any native rollback copies or logs
 you need outside the prefix.
 Registration keeps the previous configuration as

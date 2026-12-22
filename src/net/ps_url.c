@@ -41,7 +41,27 @@ bool ps_url_supported_host(const char *host) {
     return inet_pton(AF_INET, host, &address) == 1 || inet_pton(AF_INET6, host, &address6) == 1;
 }
 
-ps_err_t ps_url_parse(const char *text, ps_url *url) {
+static bool dns_name(const char *host) {
+    bool label_start = true;
+    char previous = '\0';
+    for (const char *p = host; *p; ++p) {
+        char c = *p;
+        if (c == '.') {
+            if (label_start || previous == '-')
+                return false;
+            label_start = true;
+        } else {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                  (c == '-' && !label_start)))
+                return false;
+            label_start = false;
+        }
+        previous = c;
+    }
+    return previous != '\0' && previous != '-';
+}
+
+static ps_err_t parse_url(const char *text, ps_url *url, bool allow_dns) {
     const char *cursor;
     const char *host_start;
     const char *host_end;
@@ -102,12 +122,32 @@ ps_err_t ps_url_parse(const char *text, ps_url *url) {
             return PS_ERR_UNSUPPORTED;
         }
     }
-    if (!ps_url_supported_host(url->host)) {
+    if (!ps_url_supported_host(url->host) &&
+        (!allow_dns || host_start[-1] == '[' || !dns_name(url->host))) {
         return PS_ERR_UNSUPPORTED;
     }
     url->port = port;
     url->tls = tls;
     return PS_OK;
+}
+
+ps_err_t ps_url_parse(const char *text, ps_url *url) {
+    return parse_url(text, url, false);
+}
+
+ps_err_t ps_url_parse_camera_origin(const char *text, ps_url *url) {
+    if (!text || strncmp(text, "http://", 7) != 0)
+        return PS_ERR_UNSUPPORTED;
+    ps_err_t error = parse_url(text, url, true);
+    if (error == PS_OK) {
+        struct in6_addr ipv6;
+        if (inet_pton(AF_INET6, url->host, &ipv6) == 1)
+            inet_ntop(AF_INET6, &ipv6, url->host, sizeof(url->host));
+        else
+            for (char *p = url->host; *p; ++p)
+                *p = (char)tolower((unsigned char)*p);
+    }
+    return error;
 }
 
 bool ps_url_format_host(const ps_url *url, char *out, size_t capacity) {

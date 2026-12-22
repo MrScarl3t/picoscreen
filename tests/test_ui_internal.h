@@ -52,6 +52,7 @@ void check_screen_size_controls_800x480(void);
 void check_wizard_screen_size_800x480(void);
 void check_home_alerts_tile_800x480(void);
 void check_m22_home_typography(int32_t, int32_t);
+void test_camera_discovery(void);
 void check_m19_camera(int32_t, int32_t);
 void check_home_overview_modes(int32_t, int32_t);
 void check_print_folders(int32_t, int32_t);

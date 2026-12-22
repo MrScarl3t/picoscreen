@@ -6,6 +6,7 @@
  * Related: ui/ps_ui.h, ui/ps_shell.c, layout/ps_layout.h
  */
 #include "ui/ps_ui_internal.h"
+#include "ui/screens/ps_modal_camera.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -176,6 +177,9 @@ void ps_ui_set_model(const ps_ui_model *model) {
     if (active == PS_SCREEN_ID_home || active == PS_SCREEN_ID_print)
         page_reflow =
             page_reflow || model->snap.state != s_model.snap.state || ps_ui_files_differ(model);
+    if (active == PS_SCREEN_ID_home)
+        page_reflow =
+            page_reflow || ps_modal_camera_available(model) != ps_modal_camera_available(&s_model);
     if (active == PS_SCREEN_ID_print && ps_print_state_is_active(model->snap.state))
         page_reflow = page_reflow || model->animations != s_model.animations ||
                       model->motion_level != s_model.motion_level ||

@@ -185,13 +185,15 @@ and pauses when the display enters dark sleep.
   an honest unavailable toast/state when absent. The reference printer lacks
   chamber, camera, USB, dryer, and AFC support, so none of these controls may
   assume hardware is present.
-- Camera: the Home Camera action opens `ps_modal_camera` only with
-  `PS_CAP_CAMERA` and `PS_MODULE_CAMERA`; otherwise it toasts. The modal uses
-  Toolhead and Overview source tabs show a decoded snapshot or a short failure
-  reason. Refresh requests another snapshot. The modal also provides
+- Camera: the Home Camera action opens `ps_modal_camera` with
+  `PS_MODULE_CAMERA` enabled and a live Moonraker connection or camera
+  capability. It selects the first source that provides a snapshot or stream
+  frame and shows a short status if none respond. Next camera cycles through
+  sources. Refresh requests another preview from the selected camera. The modal
+  also provides
   Zoom 1x/2x/4x/8x, Rotate/Flip/Mirror toggles, Timelapse On/Off,
-  Capture frame/Reset frames, and Close. State is bounded static module state
-  and clears on dialog delete.
+  Capture frame/Reset frames, and Close. Closing the dialog releases the
+  preview and aborts any in-flight camera request.
 - Filament dryer: `ps_spools_dryer` adds a compact Spools toolbar
   `Dryer`/`Drying <temp>C` action only with `PS_CAP_DRYER`.
   `ps_modal_dryer` offers PLA 45C/4h, PETG-TPU 55C/6h, ABS-ASA 65C/6h, and

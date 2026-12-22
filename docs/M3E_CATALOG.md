@@ -101,8 +101,10 @@ of PicoScreen's language catalogs.
   banner (`ps_usb_banner`) are app-side UI in `src/ui/`; they compose
   `m3e_modal`, `m3e_button`, `m3e_card`, and `m3e_tokens` role surfaces without
   raw styles or hex literals.
-- M19 capability-gated UI: the Home Camera button requires `PS_CAP_CAMERA`
-  and `PS_MODULE_CAMERA`; dryer controls require `PS_CAP_DRYER`; the Print USB
+- M19 optional UI: the Home Camera button uses `PS_MODULE_CAMERA` and is
+  available on a live Moonraker connection or with `PS_CAP_CAMERA`. The Camera
+  modal uses a tonal button to cycle through sources. Dryer controls require
+  `PS_CAP_DRYER`. The Print USB
   tab appears only while a USB mount is present. Missing capabilities render
   honest unavailable toasts/states instead of fake controls.
 - Chamber UI was audited and already used the existing gated temperature tile
