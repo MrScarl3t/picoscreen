@@ -30,6 +30,8 @@ extern lv_subject_t *ps_subj_layer;
 extern lv_subject_t *ps_subj_layers;
 extern lv_subject_t *ps_subj_eta_min;
 extern lv_subject_t *ps_subj_elapsed_text;
+/* Notifies after the current print metrics have been published. */
+extern lv_subject_t *ps_subj_print_stats;
 extern lv_subject_t *ps_subj_state;
 extern lv_subject_t *ps_subj_light;
 extern lv_subject_t *ps_subj_alert_count;

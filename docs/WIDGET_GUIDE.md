@@ -117,6 +117,13 @@ and pauses when the display enters dark sleep.
   Network config uses `ps_ui_cfg_get()`/`ps_ui_cfg_set()` with `"section.key"`
   keys; Printers uses the app-hosted profile store and Switch action.
 
+## Print Statistics
+
+Open **Stats** from the active print controls or the print queue. The upper
+card shows job state, progress, elapsed and remaining time, and filament length
+when reported. Recent history below shows completed and total jobs, success
+rate, total and average duration, and filament mass.
+
 ## M14.5 shared UI additions
 
 - Theme/color: `m3e_style_apply_fill()` applies fill-only shared token styles;

@@ -29,6 +29,7 @@ lv_subject_t *ps_subj_layer;
 lv_subject_t *ps_subj_layers;
 lv_subject_t *ps_subj_eta_min;
 lv_subject_t *ps_subj_elapsed_text;
+lv_subject_t *ps_subj_print_stats;
 lv_subject_t *ps_subj_state;
 lv_subject_t *ps_subj_light;
 lv_subject_t *ps_subj_alert_count;
@@ -116,6 +117,7 @@ void ps_subjects_init(void) {
     lv_subject_set_string_buffer_static(ps_subj_elapsed_text, s_elapsed_buf, s_elapsed_prev,
                                         sizeof(s_elapsed_buf));
     lv_subject_set_string(ps_subj_elapsed_text, "Elapsed 0h00m");
+    ps_subj_print_stats = lv_subject_create(LV_SUBJECT_TYPE_INT);
     ps_subj_state = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_state, PS_PRINT_STANDBY);
     ps_subj_light = lv_subject_create(LV_SUBJECT_TYPE_INT);

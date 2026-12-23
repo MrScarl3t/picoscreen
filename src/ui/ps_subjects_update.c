@@ -120,4 +120,6 @@ void ps_subjects_update(const ps_ui_model *m) {
     ps_subjects_publish_mesh(m);
     set_status(m->snap.state);
     pub_str(ps_subj_filename, m->snap.filename[0] ? m->snap.filename : "No file selected");
+    if (ps_subj_print_stats)
+        lv_subject_notify(ps_subj_print_stats);
 }

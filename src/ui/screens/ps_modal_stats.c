@@ -1,19 +1,22 @@
 /*
- * Purpose: Print statistics summary modal derived from bounded model history entries.
+ * Purpose: Live job metrics and bounded print history summary.
  * Ownership: Creates modal chrome and widgets under the supplied parent layer.
  * Threading: Single UI thread only; close button removes the modal subtree.
- * Lifetime: No heap state; widgets belong to the LVGL tree and self-delete on close.
+ * Lifetime: The current job card owns its bindings and releases them on delete.
  * Related: ui/screens/ps_print.c, ui/screens/ps_modals.c, ui/ps_ui_types.h
  */
 #include "ui/screens/ps_modal_stats.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_modal.h"
+#include "m3e/m3e_progress.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_subjects.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 
@@ -25,6 +28,17 @@ typedef struct stats_summary {
     uint32_t average_minutes;
     double grams;
 } stats_summary;
+
+typedef struct current_stats {
+    lv_obj_t *state;
+    lv_obj_t *percent;
+    lv_obj_t *progress;
+    lv_obj_t *metrics;
+    lv_obj_t *elapsed;
+    lv_obj_t *remaining;
+    lv_obj_t *filament;
+    int32_t shown_progress;
+} current_stats;
 
 static void format_duration(uint32_t minutes, char *out, size_t cap) {
     snprintf(out, cap, "%uh %02um", (unsigned)(minutes / 60u), (unsigned)(minutes % 60u));
@@ -55,85 +69,187 @@ static void summarize(const ps_ui_model *m, stats_summary *s) {
     s->grams = grams;
 }
 
-static void close_stats(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
-}
-
-static lv_obj_t *stat_tile(lv_obj_t *parent, const char *caption, const char *value, bool compact) {
-    ps_card_parts tile = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_t *name;
-    lv_obj_t *text;
-    lv_obj_set_width(tile.card, 0);
-    lv_obj_set_flex_grow(tile.card, 1);
-    lv_obj_set_height(tile.card, compact ? 44 : 52);
-    ps_ui_card_inset(&tile, PS_UI_CARD_HOME);
-    lv_obj_set_flex_align(tile.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    name = ps_ui_caption(tile.body, caption, M3E_ROLE_ON_SURFACE_VARIANT);
-    lv_obj_set_width(name, LV_PCT(100));
-    ps_ui_single_line(name);
-    ps_ui_text_font(name, &lv_font_montserrat_10);
-    text = ps_ui_label(tile.body, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(text, LV_PCT(100));
-    ps_ui_single_line(text);
-    ps_ui_text_font(text, compact ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
-    return tile.card;
-}
-
-static void stat_row(lv_obj_t *body, const char *c1, const char *v1, const char *c2, const char *v2,
-                     bool compact) {
+static lv_obj_t *metric_row(lv_obj_t *body) {
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
     ps_ui_pad(row, 0, 0, m3e_space(1));
-    (void)stat_tile(row, c1, v1, compact);
-    (void)stat_tile(row, c2, v2, compact);
+    return row;
 }
 
-void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    const ps_ui_model *m = ctx ? ctx->model : ps_ui_model_get();
-    bool compact = m3e_tokens_compact();
+static lv_obj_t *metric(lv_obj_t *row, const char *name, const char *value) {
+    lv_obj_t *column = ps_ui_col(row);
+    lv_obj_set_width(column, 0);
+    lv_obj_set_flex_grow(column, 1);
+    lv_obj_t *label = ps_ui_label(column, name, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(label, LV_PCT(100));
+    lv_obj_t *result = ps_ui_label(column, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_set_width(result, LV_PCT(100));
+    return result;
+}
+
+static ps_card_parts stats_card(lv_obj_t *body, m3e_card_variant_t variant) {
+    ps_card_parts card = ps_ui_card_std(body, NULL, variant);
+    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
+    lv_obj_set_hidden(card.header, true);
+    lv_obj_set_hidden(card.footer, true);
+    lv_obj_set_clickable(card.card, false);
+    lv_obj_set_clickable(card.body, false);
+    return card;
+}
+
+static const char *job_state(const ps_ui_model *m) {
+    if (!m || m->link_state != PS_LINK_LIVE || m->link_stale)
+        return "Printer offline";
+    switch (m->snap.state) {
+    case PS_PRINT_PRINTING:
+        return "Printing";
+    case PS_PRINT_PAUSED:
+        return "Paused";
+    case PS_PRINT_COMPLETE:
+        return "Print complete";
+    case PS_PRINT_CANCELLED:
+        return "Print cancelled";
+    case PS_PRINT_ERROR:
+        return "Print error";
+    case PS_PRINT_STANDBY:
+        return "No active print";
+    default:
+        return "Print state unavailable";
+    }
+}
+
+static void set_text(lv_obj_t *label, const char *text) {
+    if (strcmp(lv_label_get_text(label), text) != 0)
+        lv_label_set_text(label, text);
+}
+
+static void show_job(current_stats *view, const ps_ui_model *m) {
+    set_text(view->state, job_state(m));
+    bool live = m && m->link_state == PS_LINK_LIVE && !m->link_stale;
+    bool active = live && ps_print_state_is_active(m->snap.state);
+    bool complete = live && m->snap.state == PS_PRINT_COMPLETE;
+    bool show_details = active || complete;
+    lv_obj_set_hidden(view->percent, !show_details);
+    if (view->progress)
+        lv_obj_set_hidden(view->progress, !show_details);
+    lv_obj_set_hidden(view->metrics, !show_details);
+    m3e_wavy_progress_set_paused(view->progress, !active || m->snap.state == PS_PRINT_PAUSED);
+    if (!show_details)
+        return;
+
+    char text[32];
+    float reported = isfinite(m->snap.progress) ? m->snap.progress : 0.0f;
+    int32_t percent = complete ? 100 : (int32_t)(LV_CLAMP(0.0f, reported, 1.0f) * 100.0f + 0.5f);
+    if (percent != view->shown_progress) {
+        snprintf(text, sizeof(text), "%d%%", (int)percent);
+        set_text(view->percent, text);
+        m3e_wavy_progress_set_value(view->progress, percent);
+        view->shown_progress = percent;
+    }
+
+    format_duration(m->snap.print_duration_s / 60u, text, sizeof(text));
+    set_text(view->elapsed, text);
+    if (complete || m->eta_s > 0) {
+        format_duration(complete ? 0u : (m->eta_s - 1u) / 60u + 1u, text, sizeof(text));
+        set_text(view->remaining, text);
+    } else {
+        set_text(view->remaining, "Unknown");
+    }
+    if (m->snap.filament_used_valid && isfinite(m->snap.filament_used_mm) &&
+        m->snap.filament_used_mm >= 0.0f) {
+        snprintf(text, sizeof(text), "%.2f m", (double)m->snap.filament_used_mm / 1000.0);
+        set_text(view->filament, text);
+    } else {
+        set_text(view->filament, "Unknown");
+    }
+}
+
+static void refresh_job(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    show_job(lv_observer_get_user_data(observer), ps_ui_model_get());
+}
+
+static void free_job(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+static void current_job(lv_obj_t *body, const ps_ui_model *m) {
+    current_stats *view = lv_malloc_zeroed(sizeof(*view));
+    if (!view)
+        return;
+    ps_card_parts card = stats_card(body, M3E_CARD_STANDARD);
+    m3e_style_apply_fill(card.card, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    lv_obj_t *heading = metric_row(card.body);
+    lv_obj_set_flex_align(heading, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    view->state = ps_ui_label(heading, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    view->percent = ps_ui_label(heading, "", M3E_TEXT_TITLE, M3E_ROLE_PRIMARY);
+    view->progress = m3e_wavy_progress_create(card.body, 0);
+    view->metrics = metric_row(card.body);
+    view->elapsed = metric(view->metrics, "Elapsed", "");
+    view->remaining = metric(view->metrics, "Remaining", "");
+    view->filament = metric(view->metrics, "Filament", "");
+    view->shown_progress = -1;
+    show_job(view, m);
+    if (m && m == ps_ui_model_get() && ps_subj_print_stats)
+        lv_subject_add_observer_obj(ps_subj_print_stats, refresh_job, card.card, view);
+    lv_obj_add_event_cb(card.card, free_job, LV_EVENT_DELETE, view);
+}
+
+static void recent_history(lv_obj_t *body, const ps_ui_model *m) {
+    ps_card_parts card = stats_card(body, M3E_CARD_OUTLINED);
+    ps_ui_label(card.body, "Recent print history", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    if (!m || !ps_ui_history_available(m) || m->history_count == 0) {
+        const char *message = ps_ui_history_available(m)
+                                  ? "No print history yet"
+                                  : "Print history is not available on this printer";
+        lv_obj_t *empty = ps_ui_caption(card.body, message, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_set_width(empty, LV_PCT(100));
+        return;
+    }
+
     char total[16];
     char completed[16];
     char success[16];
     char duration[24];
     char filament[24];
     char average[24];
-    char note[96];
-    lv_obj_t *dialog = ps_modal_open(parent, "Print statistics");
-    lv_obj_t *body;
-    lv_obj_t *close;
     stats_summary s;
+    summarize(m, &s);
+    snprintf(total, sizeof(total), "%u", (unsigned)s.total);
+    snprintf(completed, sizeof(completed), "%u", (unsigned)s.completed);
+    snprintf(success, sizeof(success), "%u%%", (unsigned)s.success);
+    format_duration(s.minutes, duration, sizeof(duration));
+    snprintf(filament, sizeof(filament), "%.1f g", s.grams);
+    format_duration(s.average_minutes, average, sizeof(average));
 
+    lv_obj_t *row = metric_row(card.body);
+    metric(row, "Completed", completed);
+    metric(row, "Total jobs", total);
+    metric(row, "Success rate", success);
+    row = metric_row(card.body);
+    metric(row, "Total time", duration);
+    metric(row, "Avg duration", average);
+    metric(row, "Filament used", filament);
+}
+
+static void close_stats(lv_event_t *e) {
+    m3e_modal_close(lv_event_get_user_data(e));
+}
+
+void ps_modal_stats_pressed(lv_event_t *e) {
+    ps_modal_stats(ps_ui_layer(), lv_event_get_user_data(e));
+}
+
+void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
+    const ps_ui_model *m = ctx ? ctx->model : ps_ui_model_get();
+    lv_obj_t *dialog = ps_modal_open(parent, "Print statistics");
     if (!dialog)
         return;
-    body = m3e_modal_body(dialog);
-    lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), 0);
-    if (!m || !ps_ui_history_available(m)) {
-        lv_obj_t *empty = ps_ui_label(body, "Print history is not available on this printer",
-                                      M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_set_width(empty, LV_PCT(100));
-    } else if (m->history_count == 0) {
-        lv_obj_t *empty =
-            ps_ui_label(body, "No print history yet", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_set_width(empty, LV_PCT(100));
-    } else {
-        summarize(m, &s);
-        snprintf(total, sizeof(total), "%u", (unsigned)s.total);
-        snprintf(completed, sizeof(completed), "%u", (unsigned)s.completed);
-        snprintf(success, sizeof(success), "%u%%", (unsigned)s.success);
-        format_duration(s.minutes, duration, sizeof(duration));
-        snprintf(filament, sizeof(filament), "%.1f g", s.grams);
-        format_duration(s.average_minutes, average, sizeof(average));
-        stat_row(body, "Total jobs", total, "Completed", completed, compact);
-        stat_row(body, "Success rate", success, "Total time", duration, compact);
-        stat_row(body, "Filament used", filament, "Avg duration", average, compact);
-        snprintf(note, sizeof(note), "Most recent %u jobs (history holds up to %u)",
-                 (unsigned)s.total, (unsigned)PS_UI_HISTORY_MAX);
-        lv_obj_t *note_label = ps_ui_caption(body, note, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_set_width(note_label, LV_PCT(100));
-        ps_ui_text_font(note_label, &lv_font_montserrat_10);
-    }
-    close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    lv_obj_t *body = m3e_modal_body(dialog);
+    current_job(body, m);
+    recent_history(body, m);
+    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
     if (close)
         lv_obj_add_event_cb(close, close_stats, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);

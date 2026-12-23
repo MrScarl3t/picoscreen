@@ -104,7 +104,9 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   `ps_home_library`; the temperature graph reads `ps_ui_temp_history()` each
   second, skips unset leading samples, and selects exact reference series colours.
   Print splits into
-  `ps_print_files`, `ps_print_active`, and queue/history views. Console adds
+  `ps_print_files`, `ps_print_active`, and queue/history views. The Print
+  Statistics modal observes published job metrics while it is open and
+  summarizes the bounded recent history supplied when it opens. Console adds
   `ps_console_tune` (live PA/accel/velocity steppers + Kalico MPC feedforward),
   `ps_console_autocomplete` (reserved suggestion row), `ps_console_calibrate`,
   `ps_console_mesh` (live Bed Mesh pane), and `ps_console_keyboard`; System

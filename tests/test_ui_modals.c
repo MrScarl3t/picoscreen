@@ -52,28 +52,80 @@
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
 
-void check_stats_modal(int32_t w, int32_t h) {
+static void check_stats_fits(lv_obj_t *obj, const lv_area_t *bounds) {
+    if (lv_obj_is_hidden(obj))
+        return;
+    lv_area_t area;
+    lv_obj_get_coords(obj, &area);
+    PS_CHECK(area.x1 >= bounds->x1 && area.y1 >= bounds->y1);
+    PS_CHECK(area.x2 <= bounds->x2 && area.y2 <= bounds->y2);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i)
+        check_stats_fits(lv_obj_get_child(obj, i), &area);
+}
+
+static void check_stats_theme(int32_t w, int32_t h, m3e_mode_t theme) {
     ps_ui_model model;
     lv_obj_t *layer;
     lv_obj_t *close;
-    test_ui_fill_live(&model, false, true);
+    test_ui_fill_live(&model, true, true);
     model.active_screen = PS_SCREEN_ID_print;
+    model.theme = theme;
+    model.snap.filament_used_valid = true;
+    model.snap.filament_used_mm = 12345.0f;
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_print);
     layer = ps_ui_layer();
     lv_obj_clean(layer);
-    ps_modal_stats(layer, ps_ui_ctx_get());
+    test_ui_click_label_button(ps_shell_content(), PS_UI_TR(stats));
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Print statistics", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "Printing", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "68%", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "1h 12m", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "0h 34m", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "12.35 m", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "3", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "2", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "67%", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "2h 00m", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "204.0 g", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "0h 40m", false) != NULL);
+    lv_obj_t *scrim = lv_obj_get_child(layer, 0);
+    if (scrim) {
+        lv_obj_t *dialog = lv_obj_get_child(scrim, 0);
+        PS_CHECK(dialog != NULL);
+        if (dialog) {
+            lv_area_t bounds;
+            lv_obj_get_coords(scrim, &bounds);
+            lv_obj_t *body = m3e_modal_body(dialog);
+            PS_CHECK(lv_obj_get_scroll_bottom(body) == 0);
+            PS_CHECK(!lv_obj_is_scrollable(body));
+            check_stats_fits(dialog, &bounds);
+        }
+    }
     lv_refr_now(lv_display_get_default());
-    test_ui_dump_ppm("m16-stats-modal", w, h);
+    test_ui_dump_ppm(theme == M3E_MODE_LIGHT ? "m16-stats-modal-light" : "m16-stats-modal", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
+
+    model.snap.progress = 0.81f;
+    model.snap.print_duration_s += 60u;
+    model.eta_s = 0;
+    model.snap.filament_used_valid = false;
+    ps_ui_set_model(&model);
+    PS_CHECK(test_ui_find_label_text(layer, "81%", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "1h 13m", false) != NULL);
+    PS_CHECK(test_ui_count_label_text(layer, "Unknown", false) == 2);
+
+    model.snap.state = PS_PRINT_PAUSED;
+    ps_ui_set_model(&model);
+    PS_CHECK(test_ui_find_label_text(layer, "Paused", false) != NULL);
+    model.snap.state = PS_PRINT_COMPLETE;
+    ps_ui_set_model(&model);
+    PS_CHECK(test_ui_find_label_text(layer, "Print complete", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "100%", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "0h 00m", false) != NULL);
+
     close = test_ui_find_label_text(layer, "Close", false);
     PS_CHECK(close != NULL);
     if (close)
@@ -87,7 +139,21 @@ void check_stats_modal(int32_t w, int32_t h) {
     ps_modal_stats(layer, ps_ui_ctx_get());
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "No print history yet", false) != NULL);
+    lv_obj_clean(layer);
+    model.caps.flags &= ~PS_CAP_HISTORY;
+    model.link_stale = true;
+    ps_ui_set_model(&model);
+    ps_modal_stats(layer, ps_ui_ctx_get());
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Print history is not available on this printer",
+                                     false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "Printer offline", false) != NULL);
     lv_obj_clean(lv_layer_top());
+}
+
+void check_stats_modal(int32_t w, int32_t h) {
+    check_stats_theme(w, h, M3E_MODE_DARK);
+    check_stats_theme(w, h, M3E_MODE_LIGHT);
 }
 
 void check_exclude_modal(int32_t w, int32_t h) {

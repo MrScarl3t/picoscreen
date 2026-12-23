@@ -67,21 +67,6 @@ static void capture_system(int32_t w, int32_t h) {
     }
 }
 
-static void capture_wizard(int32_t w, int32_t h) {
-    ps_ui_model model;
-    test_ui_fill_live(&model, false, true);
-    model.active_screen = PS_SCREEN_ID_home;
-    lv_obj_clean(lv_layer_top());
-    ps_ui_build(lv_screen_active(), &model);
-    ps_ui_show_screen(PS_SCREEN_ID_home);
-    PS_CHECK(ps_wizard_open());
-    ps_wizard_show_step(3);
-    capture_frame("wizard-step3", w, h);
-    ps_wizard_show_step(4);
-    capture_frame("wizard-step4", w, h);
-    ps_wizard_close();
-}
-
 static void capture_final_views(m3e_mode_t theme) {
     static const size_case sizes[] = {{532, 300}, {800, 480}, {1024, 600}};
     bool scaled = getenv("PS_UI_CAPTURE_124") != NULL;
@@ -199,6 +184,7 @@ int main(void) {
 #endif
             check_m22_home_typography(sizes[i].w, sizes[i].h);
             check_print_preview(sizes[i].w, sizes[i].h);
+            check_stats_modal(sizes[i].w, sizes[i].h);
             check_wizard_render(sizes[i].w, sizes[i].h);
             check_print_header_sort_layout(sizes[i].w, sizes[i].h);
             lv_mem_monitor(&mon);
@@ -235,7 +221,6 @@ int main(void) {
 #if PS_THUMB_SLOTS > 0
             check_thumb_tiles_lvgl_heap(sizes[i].w, sizes[i].h);
 #endif
-            check_stats_modal(sizes[i].w, sizes[i].h);
             check_exclude_modal(sizes[i].w, sizes[i].h);
             check_alerts_modal(sizes[i].w, sizes[i].h);
             check_m17_tune(sizes[i].w, sizes[i].h);

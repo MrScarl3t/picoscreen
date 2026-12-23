@@ -1,5 +1,24 @@
 #include "ps_ui_test_harness.h"
 
+#if PS_TIER_ID >= 3
+void capture_wizard(int32_t w, int32_t h) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    PS_CHECK(ps_wizard_open());
+    for (int step = 3; step <= 4; ++step) {
+        ps_wizard_show_step(step);
+        lv_obj_update_layout(lv_screen_active());
+        lv_refr_now(NULL);
+        test_ui_dump_ppm(step == 3 ? "wizard-step3" : "wizard-step4", w, h);
+    }
+    ps_wizard_close();
+}
+#endif
+
 void check_wizard_render(int32_t w, int32_t h) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);

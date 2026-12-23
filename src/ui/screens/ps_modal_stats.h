@@ -11,5 +11,6 @@
 #include "ui/ps_ui.h"
 
 void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx);
+void ps_modal_stats_pressed(lv_event_t *e);
 
 #endif /* PS_MODAL_STATS_H */

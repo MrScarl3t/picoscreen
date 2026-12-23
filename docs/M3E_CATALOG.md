@@ -42,6 +42,8 @@ of PicoScreen's language catalogs.
 
 ## Rules
 
+- Print Statistics uses a tonal card for live job metrics, a linear wavy
+  progress indicator, and an outlined card for recent print history.
 - The default palette uses the historical HTML prototype's role values.
   Seeds other than `#3B82F6` follow `hexToHsl` + chroma-clamped HSL tones; the
   `#3B82F6` dark theme applies the exact reference table from

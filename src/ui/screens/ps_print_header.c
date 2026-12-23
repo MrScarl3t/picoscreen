@@ -261,10 +261,6 @@ static void start_next_pressed(lv_event_t *e) {
         ps_modal_print(ps_ui_layer(), m->queue[0].name);
 }
 
-static void stats_pressed(lv_event_t *e) {
-    ps_modal_stats(ps_ui_layer(), lv_event_get_user_data(e));
-}
-
 static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     const ps_ui_model *m = ctx->model;
     if (ps_ui_queue_available(m)) {
@@ -277,7 +273,7 @@ static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_t *stats = m3e_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),
                                         M3E_BUTTON_OUTLINED);
     tune_button(stats, compact ? 52 : 96, compact);
-    lv_obj_add_event_cb(stats, stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
+    lv_obj_add_event_cb(stats, ps_modal_stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
 
 lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {

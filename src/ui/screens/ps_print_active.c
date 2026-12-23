@@ -18,6 +18,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_exclude.h"
+#include "ui/screens/ps_modal_stats.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_screens.h"
 #include "ui/screens/ps_print_titles.h"
@@ -275,7 +276,7 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                        (model->caps.flags & PS_CAP_EXCLUDE_OBJECT) != 0u && model->object_count > 0;
     lv_obj_t *exclude = m3e_button_create(extra, PS_UI_TR(exclude), M3E_BUTTON_OUTLINED);
     lv_obj_set_flex_grow(exclude, 1);
-    lv_obj_set_height(exclude, 38);
+    lv_obj_set_height(exclude, m3e_space(9));
     ps_ui_dense(exclude);
     if (!can_exclude)
         lv_obj_add_state(exclude, LV_STATE_DISABLED);
@@ -283,9 +284,14 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *lock = m3e_button_create(
         extra, ps_overlays_locked() ? PS_UI_TR(unlock) : PS_UI_TR(lock), M3E_BUTTON_TONAL);
     lv_obj_set_flex_grow(lock, 1);
-    lv_obj_set_height(lock, 38);
+    lv_obj_set_height(lock, m3e_space(9));
     ps_ui_dense(lock);
     lv_obj_add_event_cb(lock, lock_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *stats = m3e_button_create(extra, PS_UI_TR(stats), M3E_BUTTON_OUTLINED);
+    lv_obj_set_flex_grow(stats, 1);
+    lv_obj_set_height(stats, m3e_space(9));
+    ps_ui_dense(stats);
+    lv_obj_add_event_cb(stats, ps_modal_stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
     if (!s_can_control)
         ps_ui_text_font(ps_ui_chip(side, PS_UI_TR(controls_locked), M3E_ROLE_SURFACE_CONTAINER_HIGH,
                                    M3E_ROLE_ON_SURFACE_VARIANT),
