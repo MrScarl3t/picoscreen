@@ -623,6 +623,7 @@ if(PS_BUILD_TESTS)
     tests/test_ui_calibration.c
     tests/test_ui_settings.c
     tests/test_ui_autocomplete.c
+    tests/test_ui_console_terminal.c
     tests/test_ui_overlays.c
     tests/test_ui_status.c
     tests/test_ui_modals.c

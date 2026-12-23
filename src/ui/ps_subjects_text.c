@@ -16,8 +16,3 @@ const char *ps_subjects_link_text(const ps_ui_model *m) {
 const char *ps_subjects_alert_text(const ps_ui_model *m) {
     return m->alert_count > 0 && m->alerts[0][0] ? m->alerts[0] : m->snap.message;
 }
-const char *ps_subjects_console_text(const ps_ui_model *m) {
-    return m->console_count == 0 || m->console_count > PS_UI_CONSOLE_LINES
-               ? ""
-               : m->console[m->console_count - 1];
-}

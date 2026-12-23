@@ -18,7 +18,9 @@
 #include <unistd.h>
 
 #include "app/ps_app.h"
+#include "app/ps_app_cli.h"
 #include "app/ps_app_internal.h"
+#include "app/ps_app_runtime_internal.h"
 #include "app/ps_app_sync.h"
 #include "app/ps_app_usb.h"
 #include "config/ps_settings.h"
@@ -98,6 +100,39 @@ static void pump_kinematics(ps_app *app, int64_t now) {
         ps_app_seed_kinematics(app, true, now);
     }
     PS_CHECK(!ps_http_async_active(&app->seed_job));
+}
+
+void test_console_direction_restart(void) {
+    char path[] = "/tmp/picoscreen-console-direction-XXXXXX";
+    int fd = mkstemp(path);
+    PS_CHECK(fd >= 0);
+    if (fd < 0)
+        return;
+
+    static const char legacy[] = "[ui]\nlog_level: 3\n";
+    PS_CHECK(write(fd, legacy, sizeof(legacy) - 1) == (ssize_t)(sizeof(legacy) - 1));
+    PS_CHECK(close(fd) == 0);
+
+    char program[] = "picoscreen";
+    char config[] = "--config";
+    char *args[] = {program, config, path, NULL};
+    ps_app app;
+    init_test_app(&app);
+    PS_CHECK(ps_app_cli_parse(3, args, &app.options) == PS_OK);
+    ps_app_model_apply_settings(&app);
+    PS_CHECK(app.model.log_level == 3);
+    PS_CHECK(app.model.console_direction == PS_CONSOLE_TOP_TO_BOTTOM);
+    ps_app_setting_changed(PS_UI_SETTING_CONSOLE_DIRECTION, PS_CONSOLE_BOTTOM_TO_TOP, &app);
+    PS_CHECK(app.model.console_direction == PS_CONSOLE_BOTTOM_TO_TOP);
+    PS_CHECK(app.config_dirty);
+    PS_CHECK(ps_app_save_config_now(&app));
+
+    init_test_app(&app);
+    PS_CHECK(ps_app_cli_parse(3, args, &app.options) == PS_OK);
+    ps_app_model_apply_settings(&app);
+    PS_CHECK(app.model.console_direction == PS_CONSOLE_BOTTOM_TO_TOP);
+    PS_CHECK(app.model.log_level == 3);
+    PS_CHECK(unlink(path) == 0);
 }
 
 void test_console_seed_async(void) {

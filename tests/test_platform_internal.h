@@ -34,6 +34,7 @@ void test_evdev_queue_overflow_preserves_release(void);
 void test_indev_continue_reading(void);
 void test_touch_poll_drains_all(void);
 void test_console_seed_async(void);
+void test_console_direction_restart(void);
 void test_config_seed_shared(void);
 void test_kinematics_seed_fallback(void);
 void test_kinematics_seed_retry(void);

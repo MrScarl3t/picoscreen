@@ -39,6 +39,11 @@
 #define PS_UI_THUMB_MAX 160
 #define PS_UI_FILAMENT_TYPE_MAX 24
 
+typedef enum ps_console_direction {
+    PS_CONSOLE_TOP_TO_BOTTOM = 0,
+    PS_CONSOLE_BOTTOM_TO_TOP = 1,
+} ps_console_direction;
+
 typedef enum ps_ui_install_phase {
     PS_UI_INSTALL_IDLE = 0,
     PS_UI_INSTALL_PREPARING,
@@ -158,9 +163,11 @@ typedef struct ps_ui_model {
     uint8_t history_count;
     uint32_t modules;
 
+    /* Entries are copied oldest to newest; console_seq identifies the newest. */
     char console[PS_UI_CONSOLE_LINES][PS_UI_CONSOLE_WIDTH];
     uint8_t console_count;
     uint32_t console_seq;
+    ps_console_direction console_direction;
 
     char gcode[96];
     /* Discovered printer kinematics: CoreXY, Cartesian, Delta; empty until known. */

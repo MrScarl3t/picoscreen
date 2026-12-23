@@ -113,7 +113,6 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root;
     char badge[48];
     lv_obj_t *seg;
-    lv_obj_t *right;
     if (!ps_policy_allow_terminal()) {
         root = ps_ui_col(parent);
         lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
@@ -128,9 +127,11 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
-    lv_obj_set_height(top, m3e_scale_px(32));
+    lv_obj_set_height(top, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(top, 0, m3e_space(1), m3e_space(1));
     const char *tabs[] = {"Terminal", "Tune", "Calibrate", "Macros"};
     int32_t tab = console_tab();
     seg = ps_ui_segment(top, tabs, 4, (uint32_t)tab, tab_selected);
@@ -142,7 +143,7 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!ps_policy_allow_calibration() && lv_obj_get_child_count(seg) > 2)
         lv_obj_set_hidden(lv_obj_get_child(seg, 2), true);
 
-    right = ps_ui_row(top);
+    lv_obj_t *right = ps_ui_row(top);
     lv_obj_set_width(right, LV_SIZE_CONTENT);
     ps_ui_pad(right, 0, 0, m3e_space(1));
     badge_text(ctx->model, badge, sizeof(badge));

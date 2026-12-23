@@ -103,6 +103,7 @@ void check_printer_history_reset(void);
 void check_delete_registration_failure(void);
 void check_history_and_motion(int32_t w, int32_t h);
 void check_shared_styles_reinit(void);
+void check_console_terminal(int32_t w, int32_t h, m3e_mode_t theme);
 void test_ui_harness_init(void);
 void test_ui_harness_destroy(void);
 bool test_ui_render_enabled(void);

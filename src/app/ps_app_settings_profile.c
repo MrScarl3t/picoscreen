@@ -123,6 +123,16 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
         app->ui_refresh_pending = true;
         return true;
     }
+    case PS_UI_SETTING_CONSOLE_DIRECTION: {
+        int32_t direction =
+            ps_app_clamp_i32(value, PS_CONSOLE_TOP_TO_BOTTOM, PS_CONSOLE_BOTTOM_TO_TOP);
+        if (ps_setting_set_int(&app->options.settings, PS_SET_CONSOLE_DIRECTION, direction) !=
+            PS_OK)
+            return true;
+        app->model.console_direction = (ps_console_direction)direction;
+        ps_app_mark_config_dirty(app);
+        return true;
+    }
     case PS_UI_SETTING_ANIMATIONS: {
         bool enabled = value != 0;
         if (ps_setting_set_bool(&app->options.settings, PS_SET_ANIMATIONS, enabled) != PS_OK) {

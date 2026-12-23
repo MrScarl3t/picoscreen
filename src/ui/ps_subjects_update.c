@@ -45,6 +45,27 @@ static void set_status(ps_print_state state) {
     pub_str(ps_subj_status, text ? text : "Unknown");
 }
 
+void ps_subjects_publish_console(const ps_ui_model *m) {
+    static uint32_t sequence;
+    static uint8_t count;
+    static ps_console_direction direction;
+    static bool live;
+    bool connected = m->link_state == PS_LINK_LIVE;
+
+    if (sequence == m->console_seq && count == m->console_count &&
+        direction == m->console_direction && live == connected)
+        return;
+
+    sequence = m->console_seq;
+    count = m->console_count;
+    direction = m->console_direction;
+    live = connected;
+    if (ps_subj_console) {
+        int32_t revision = lv_subject_get_int(ps_subj_console);
+        lv_subject_set_int(ps_subj_console, revision == INT32_MAX ? 0 : revision + 1);
+    }
+}
+
 void ps_subjects_update(const ps_ui_model *m) {
     int32_t progress;
     int32_t pending = 0;
@@ -105,7 +126,7 @@ void ps_subjects_update(const ps_ui_model *m) {
     }
     pub_int(ps_subj_host_pressure, pressure);
     pub_str(ps_subj_alert_text, ps_subjects_alert_text(m));
-    pub_str(ps_subj_console, ps_subjects_console_text(m));
+    ps_subjects_publish_console(m);
 
     z = m->z_offset;
     z100 = round_c(z * 100.0f);

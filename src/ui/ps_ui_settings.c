@@ -1,4 +1,5 @@
 #include "config/ps_policy.h"
+#include "ui/ps_subjects.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_internal.h"
 #include "ui/ps_ui_policy.h"
@@ -118,6 +119,11 @@ static bool apply_interface_setting(ps_ui_setting_kind kind, int32_t *input) {
     case PS_UI_SETTING_THUMBNAILS:
         value = value ? 1 : 0;
         s_model.thumbnails = value != 0;
+        break;
+    case PS_UI_SETTING_CONSOLE_DIRECTION:
+        value = clamp(value, PS_CONSOLE_TOP_TO_BOTTOM, PS_CONSOLE_BOTTOM_TO_TOP);
+        s_model.console_direction = (ps_console_direction)value;
+        ps_subjects_publish_console(&s_model);
         break;
     case PS_UI_SETTING_FILE_LAYOUT:
         value = clamp(value, 0, 3);

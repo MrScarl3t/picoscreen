@@ -120,6 +120,7 @@ typedef enum ps_ui_setting_kind {
     PS_UI_SETTING_EXPORT_CONFIG,
     PS_UI_SETTING_RESTORE_CONFIG,
     PS_UI_SETTING_RESET_CONFIG,
+    PS_UI_SETTING_CONSOLE_DIRECTION,
     /* Alias matching settings.def naming; same numeric value as TOUCH_LOCK_HOLD. */
     PS_UI_SETTING_TOUCH_LOCK_HOLD_MS = PS_UI_SETTING_TOUCH_LOCK_HOLD
 } ps_ui_setting_kind;

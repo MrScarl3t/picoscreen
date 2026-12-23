@@ -114,6 +114,11 @@ static void file_layout_selected(lv_event_t *e) {
     ps_ui_notify_setting(PS_UI_SETTING_FILE_LAYOUT, index);
 }
 
+static void console_direction_selected(lv_event_t *e) {
+    int32_t direction = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    ps_ui_notify_setting(PS_UI_SETTING_CONSOLE_DIRECTION, direction);
+}
+
 static void overview_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (index < 0 || index > 3)
@@ -226,6 +231,14 @@ static void build_presentation(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *layout_seg = ps_sys_segment_row(card.body, PS_UI_TR(file_layout), layout_modes, 4,
                                               layout, file_layout_selected);
     ps_sys_policy_segment(layout_seg, PS_UI_TR(file_layout), "ui.file_layout", &s_policy_locked);
+
+    const char *const directions[] = {PS_UI_TR(console_top_to_bottom),
+                                      PS_UI_TR(console_bottom_to_top)};
+    uint32_t direction = m->console_direction == PS_CONSOLE_BOTTOM_TO_TOP ? 1u : 0u;
+    lv_obj_t *direction_seg = ps_sys_segment_row(card.body, PS_UI_TR(console_direction), directions,
+                                                 2, direction, console_direction_selected);
+    ps_sys_policy_segment(direction_seg, PS_UI_TR(console_direction), "ui.console_direction",
+                          &s_policy_locked);
 
     ps_sys_note(card.body, PS_UI_TR(display_apply));
 }

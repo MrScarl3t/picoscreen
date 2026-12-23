@@ -88,6 +88,8 @@ static inline const char *ps_ui_setting_policy_key(ps_ui_setting_kind kind) {
         return "features.mpc_fan_breakpoints";
     case PS_UI_SETTING_MPC_AMBIENT_SENSOR:
         return "features.mpc_ambient_sensor";
+    case PS_UI_SETTING_CONSOLE_DIRECTION:
+        return "ui.console_direction";
     case PS_UI_SETTING_FILE_LAYOUT:
         return "ui.file_layout";
     case PS_UI_SETTING_SCREEN_DIAGONAL:

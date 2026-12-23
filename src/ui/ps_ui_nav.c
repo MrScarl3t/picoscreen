@@ -1,20 +1,20 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_internal.h"
+#include "ui/screens/ps_console_terminal.h"
 #include "ui/screens/ps_print_folders.h"
 #include "ui/screens/ps_system_pages.h"
 #include <string.h>
 #if PS_TIER_ID >= 3
 #include "ui/screens/ps_spools_filter.h"
 #endif
-
 #define PS_SCROLL_MAX 8
 #define PS_UI_NAV_DEPTH 8
 #define PS_UI_RETAP_MS 450u
-
 typedef struct ps_scroll_snapshot {
     int32_t y[PS_SCROLL_MAX];
     uint8_t count;
+    ps_console_direction console_direction;
 } ps_scroll_snapshot;
 typedef struct ps_tab_memory {
     int32_t subtab;
@@ -26,13 +26,11 @@ typedef struct ps_nav_frame {
     int32_t from_screen;
     int32_t from_subtab;
 } ps_nav_frame;
-
 typedef struct ps_retap_state {
     int32_t index;
     uint32_t tick;
     bool valid;
 } ps_retap_state;
-
 static ps_tab_memory s_tabs[PS_SCREEN_ID_COUNT];
 static ps_nav_frame s_nav[PS_UI_NAV_DEPTH];
 static int32_t s_nav_depth;
@@ -44,13 +42,11 @@ static int32_t s_rendered_screen = -1;
 static bool s_reset_scroll_on_rebuild;
 static bool s_reset_scroll_on_refresh;
 static void show_screen_internal(int32_t index, bool from_back);
-
 static bool vertical_scrollable(lv_obj_t *obj) {
     if (!obj || !lv_obj_is_scrollable(obj) || lv_obj_get_child_count(obj) == 0)
         return false;
-    return (lv_obj_get_scroll_dir(obj) & LV_DIR_VER) != 0;
+    return (lv_obj_get_scroll_dir(obj) & LV_DIR_VER) != 0 && !ps_console_terminal_follows(obj);
 }
-
 static void capture_scrolls(lv_obj_t *obj, ps_scroll_snapshot *snap) {
     if (!obj || !snap)
         return;
@@ -79,6 +75,7 @@ static ps_scroll_snapshot capture_active_scroll(void) {
     if (!content)
         return snap;
     capture_scrolls(content, &snap);
+    snap.console_direction = s_model.console_direction;
     return snap;
 }
 
@@ -250,6 +247,9 @@ static void show_screen_internal(int32_t index, bool from_back) {
         lv_obj_set_width(page, LV_PCT(100));
         lv_obj_set_flex_grow(page, 1);
     }
+    if (index == PS_SCREEN_ID_console && saved.console_direction != s_model.console_direction)
+        return;
+
     for (int32_t i = 0; i < saved.count; i++) {
         if (saved.y[i] != 0) {
             lv_obj_update_layout(content);

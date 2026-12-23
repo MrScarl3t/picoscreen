@@ -63,6 +63,8 @@ void ps_app_model_apply_settings(ps_app *app) {
     app->model.thumbnails = ps_setting_get_bool(settings, PS_SET_THUMBNAILS);
     app->model.file_layout =
         (uint8_t)ps_app_clamp_i32(ps_setting_get_int(settings, PS_SET_FILE_LAYOUT), 0, 3);
+    app->model.console_direction =
+        (ps_console_direction)ps_setting_get_int(settings, PS_SET_CONSOLE_DIRECTION);
     app->model.animations = ps_setting_get_bool(settings, PS_SET_ANIMATIONS);
     app->model.poll_rate_hz = ps_setting_get_int(settings, PS_SET_POLL_RATE_HZ);
     app->model.changed_only = ps_setting_get_bool(settings, PS_SET_CHANGED_ONLY);

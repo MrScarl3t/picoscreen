@@ -65,5 +65,6 @@ void ps_subjects_init(void);
 
 /* Publishes a model snapshot into the subjects. */
 void ps_subjects_update(const ps_ui_model *model);
+void ps_subjects_publish_console(const ps_ui_model *model);
 
 #endif /* PS_SUBJECTS_H */

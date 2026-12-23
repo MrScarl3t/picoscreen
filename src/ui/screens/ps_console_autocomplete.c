@@ -2,7 +2,7 @@
  * Purpose: Provides prefix-matched, tappable G-code completions in a fixed-height console row.
  * Ownership: Creates row/chip children under the caller's parent; static pointers are module-local.
  * Threading: Single UI thread only; callbacks mutate the attached textarea inline.
- * Lifetime: Row stays in layout; chip children are deleted/recreated on match changes.
+ * Lifetime: Chip children are replaced on match changes; the quick row shares their slot.
  * Related: ui/screens/ps_console_autocomplete.h, ui/screens/ps_console.c, m3e/m3e_button.h
  */
 #include "ui/screens/ps_console_autocomplete.h"
@@ -45,6 +45,7 @@ static const char *const s_commands[] = {
 
 static lv_obj_t *s_row;
 static lv_obj_t *s_textarea;
+static lv_obj_t *s_quick;
 static bool s_suppress;
 
 static char lower_char(char c) {
@@ -71,9 +72,18 @@ static bool equal_ci(const char *a, const char *b) {
     return *a == '\0' && *b == '\0';
 }
 
+static void show_suggestions(bool show) {
+    if (s_quick) {
+        lv_obj_set_hidden(s_quick, show);
+        lv_obj_set_hidden(s_row, !show);
+    }
+}
+
 static void clear_chips(void) {
-    if (s_row)
+    if (s_row) {
         lv_obj_clean(s_row);
+        show_suggestions(false);
+    }
 }
 
 static void row_deleted(lv_event_t *e) {
@@ -84,6 +94,7 @@ static void row_deleted(lv_event_t *e) {
 void ps_console_autocomplete_reset(void) {
     s_row = NULL;
     s_textarea = NULL;
+    s_quick = NULL;
     s_suppress = false;
 }
 
@@ -97,6 +108,7 @@ static void suggest_clicked(lv_event_t *e) {
     lv_textarea_set_cursor_pos(s_textarea, LV_TEXTAREA_CURSOR_LAST);
     lv_obj_add_state(s_textarea, LV_STATE_FOCUSED);
     if (s_row) {
+        show_suggestions(false);
         uint32_t count = lv_obj_get_child_count(s_row);
         for (uint32_t i = 0; i < count; i++)
             lv_obj_delete_async(lv_obj_get_child(s_row, (int32_t)i));
@@ -135,6 +147,7 @@ static void update_suggestions(void) {
         return;
     }
     clear_chips();
+    show_suggestions(true);
     lv_obj_scroll_to_x(s_row, 0, LV_ANIM_OFF);
     for (uint8_t i = 0; i < count; i++) {
         lv_obj_t *chip = m3e_button_create(s_row, matches[i], M3E_BUTTON_TONAL);
@@ -151,12 +164,13 @@ static void input_changed(lv_event_t *e) {
         update_suggestions();
 }
 
-lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea) {
+lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea, lv_obj_t *quick) {
     ps_console_autocomplete_reset();
     s_textarea = textarea;
+    s_quick = quick;
     s_row = ps_ui_row(parent);
     lv_obj_set_width(s_row, LV_PCT(100));
-    lv_obj_set_height(s_row, 30);
+    lv_obj_set_height(s_row, quick ? m3e_space(9) : m3e_scale_px(30));
     lv_obj_set_flex_align(s_row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(s_row, true);
     lv_obj_set_scroll_dir(s_row, LV_DIR_HOR);
@@ -165,5 +179,6 @@ lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea) {
     lv_obj_add_event_cb(s_row, row_deleted, LV_EVENT_DELETE, NULL);
     if (textarea)
         lv_obj_add_event_cb(textarea, input_changed, LV_EVENT_VALUE_CHANGED, NULL);
+    show_suggestions(false);
     return s_row;
 }

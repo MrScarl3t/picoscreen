@@ -40,7 +40,7 @@ static void quick_pick(lv_event_t *e) {
 lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, m3e_scale_px(36));
+    lv_obj_set_height(row, m3e_space(9));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);

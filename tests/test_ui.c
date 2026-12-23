@@ -91,6 +91,7 @@ static void capture_final_views(m3e_mode_t theme) {
         render_view(PS_SCREEN_ID_print, true, false, theme, "print-active");
         ps_ui_set_screen_subtab(PS_SCREEN_ID_console, 0);
         render_view(PS_SCREEN_ID_console, false, false, theme, "console");
+        check_console_terminal(w, h, theme);
         capture_spools(w, h);
         capture_system(w, h);
         capture_wizard(w, h);
@@ -225,6 +226,7 @@ int main(void) {
             check_alerts_modal(sizes[i].w, sizes[i].h);
             check_m17_tune(sizes[i].w, sizes[i].h);
             check_m17_autocomplete(sizes[i].w, sizes[i].h);
+            check_console_terminal(sizes[i].w, sizes[i].h, M3E_MODE_DARK);
             check_m17_console_tabs();
             check_tab_memory_and_retap();
             check_m21_macros_tab(sizes[i].w, sizes[i].h);

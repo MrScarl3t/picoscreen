@@ -91,7 +91,7 @@ void check_m17_autocomplete_direct(void) {
     lv_obj_set_size(host, 420, 120);
     textarea = lv_textarea_create(host);
     lv_obj_set_size(textarea, 320, 40);
-    row = ps_console_autocomplete_create(host, textarea);
+    row = ps_console_autocomplete_create(host, textarea, NULL);
     PS_CHECK(row != NULL);
     PS_CHECK(!lv_obj_is_hidden(row));
     PS_CHECK(lv_obj_get_child_count(row) == 0);

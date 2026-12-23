@@ -65,6 +65,7 @@ int main(void) {
     test_display_ambient_modes();
     test_platform_followups();
     test_console_seed_async();
+    test_console_direction_restart();
     test_config_seed_shared();
     test_kinematics_seed_fallback();
     test_kinematics_seed_retry();

@@ -78,8 +78,6 @@ static char s_alert_buf[PS_MESSAGE_MAX];
 static char s_alert_prev[PS_MESSAGE_MAX];
 static char s_link_buf[24];
 static char s_link_prev[24];
-static char s_console_buf[PS_UI_CONSOLE_WIDTH];
-static char s_console_prev[PS_UI_CONSOLE_WIDTH];
 void ps_subjects_init(void) {
     static bool ready;
     if (ready)
@@ -187,8 +185,5 @@ void ps_subjects_init(void) {
     lv_subject_set_string_buffer_static(ps_subj_link_text, s_link_buf, s_link_prev,
                                         sizeof(s_link_buf));
     lv_subject_set_string(ps_subj_link_text, "Offline");
-    ps_subj_console = lv_subject_create(LV_SUBJECT_TYPE_STRING);
-    lv_subject_set_string_buffer_static(ps_subj_console, s_console_buf, s_console_prev,
-                                        sizeof(s_console_buf));
-    lv_subject_set_string(ps_subj_console, "");
+    ps_subj_console = lv_subject_create(LV_SUBJECT_TYPE_INT);
 }

@@ -11,7 +11,8 @@
 #include "lvgl.h"
 
 /* Creates a permanently reserved, horizontally scrollable suggestion row. */
-lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea);
+/* If supplied, quick and the suggestions share one row in the parent layout. */
+lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea, lv_obj_t *quick);
 
 /* Clears module-static widget/text state when the console screen is torn down. */
 void ps_console_autocomplete_reset(void);
