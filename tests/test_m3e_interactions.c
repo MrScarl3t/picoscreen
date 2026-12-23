@@ -63,9 +63,43 @@ static void check_motion_paths(void) {
     }
 }
 
+static void snackbar_action_cb(void *user_data) {
+    int *hits = user_data;
+    ++*hits;
+}
+
+static void check_snackbar_alignment(lv_obj_t *layer, const char *message, bool two_lines) {
+    int hits = 0;
+    bool deleted = false;
+    lv_obj_t *bar = m3e_snackbar_create(layer, message, 0, "OK", snackbar_action_cb, &hits);
+    PS_CHECK(bar != NULL);
+    lv_obj_add_event_cb(bar, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
+    lv_obj_t *label = lv_obj_get_child(bar, 0);
+    lv_obj_t *button = lv_obj_get_child(bar, 1);
+    lv_obj_t *action_label = lv_obj_get_child(button, 0);
+    lv_obj_update_layout(bar);
+
+    lv_area_t message_area, action_area, bar_area;
+    lv_obj_get_coords(label, &message_area);
+    lv_obj_get_coords(action_label, &action_area);
+    lv_obj_get_coords(bar, &bar_area);
+    int32_t center_delta = (message_area.y1 + message_area.y2) - (action_area.y1 + action_area.y2);
+    PS_CHECK(center_delta >= -2 && center_delta <= 2);
+    PS_CHECK(lv_obj_get_style_translate_y(action_label, 0) == 0);
+    if (two_lines)
+        PS_CHECK(lv_obj_get_height(label) > lv_obj_get_height(action_label));
+    PS_CHECK(bar_area.x2 < 532);
+    PS_CHECK(bar_area.y2 < 300);
+
+    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(deleted);
+    PS_CHECK(hits == 1);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+}
+
 static void check_toast(void) {
-    static uint8_t draw[320 * 10 * 2];
-    lv_display_t *display = lv_display_create(320, 240);
+    static uint8_t draw[532 * 10 * 2];
+    lv_display_t *display = lv_display_create(532, 300);
     PS_CHECK(display != NULL);
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
     lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
@@ -75,6 +109,11 @@ static void check_toast(void) {
     lv_screen_load(screen);
 
     lv_obj_t *layer = lv_layer_top();
+    m3e_motion_mode_t mode = m3e_motion_mode();
+    m3e_motion_set_mode(M3E_MOTION_OFF);
+    check_snackbar_alignment(layer, "Saved", false);
+    check_snackbar_alignment(layer, "Settings saved\nReady to print", true);
+    m3e_motion_set_mode(mode);
     lv_obj_t *toast = m3e_toast_create(layer, "Saved", 10);
     PS_CHECK(toast != NULL);
     PS_CHECK(lv_obj_get_parent(toast) == layer);

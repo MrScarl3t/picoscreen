@@ -134,6 +134,9 @@ lv_obj_t *m3e_snackbar_create(lv_obj_t *parent, const char *text, uint32_t durat
     if (action_label) {
         lv_obj_t *button = m3e_button_create(bar, action_label, M3E_BUTTON_TEXT);
         lv_obj_t *button_label = lv_obj_get_child(button, 0);
+        /* The shared button offsets its label for optical alignment; here the
+         * action must share the message row's vertical center. */
+        lv_obj_set_style_translate_y(button_label, 0, 0);
         lv_obj_set_style_text_color(button_label, lv_color_hex(accent), 0);
         lv_obj_add_event_cb(button, action_clicked, LV_EVENT_CLICKED, bar);
     }
