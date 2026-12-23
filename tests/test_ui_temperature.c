@@ -181,7 +181,7 @@ void check_temp_stepper(void) {
             model.snap.hotend.present = false;
             ps_ui_set_model(&model);
             test_ui_advance_ms(500);
-            PS_CHECK(strcmp(lv_label_get_text(st->state_label), "Now —") == 0);
+            PS_CHECK(strcmp(lv_label_get_text(st->state_label), "Now -") == 0);
             model.snap.hotend.present = true;
             ps_ui_set_model(&model);
             if (st->pills[1]) {
@@ -272,7 +272,7 @@ static void check_preheat_choice(lv_obj_t *layer, uint8_t tool, const char *summ
     PS_CHECK(slider_count == 0);
     PS_CHECK(test_ui_find_textarea(modal) == NULL);
 
-    char name[4];
+    char name[12];
     snprintf(name, sizeof(name), "T%u", (unsigned)tool);
     lv_obj_t *chip = preheat_button(modal, name);
     if (chip) {

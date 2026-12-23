@@ -137,6 +137,13 @@ lv_obj_t *m3e_snackbar_create(lv_obj_t *parent, const char *text, uint32_t durat
         /* The shared button offsets its label for optical alignment; here the
          * action must share the message row's vertical center. */
         lv_obj_set_style_translate_y(button_label, 0, 0);
+        lv_obj_update_layout(bar);
+        lv_area_t message_area, action_area;
+        lv_obj_get_coords(label, &message_area);
+        lv_obj_get_coords(button_label, &action_area);
+        int32_t center_delta =
+            (message_area.y1 + message_area.y2) - (action_area.y1 + action_area.y2);
+        lv_obj_set_style_translate_y(button, center_delta / 2, 0);
         lv_obj_set_style_text_color(button_label, lv_color_hex(accent), 0);
         lv_obj_add_event_cb(button, action_clicked, LV_EVENT_CLICKED, bar);
     }

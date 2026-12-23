@@ -56,7 +56,7 @@ void ps_temp_paint(temp_state *st) {
     if (sensor->present)
         snprintf(text, sizeof(text), "Now %d °C", (int)sensor->current_c);
     else
-        snprintf(text, sizeof(text), "Now —");
+        snprintf(text, sizeof(text), "Now -");
     lv_label_set_text(st->state_label, text);
     if (value == saved)
         snprintf(text, sizeof(text), "%s", PS_UI_TR(apply));

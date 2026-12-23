@@ -10,7 +10,7 @@ static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h
     if (m->link_state != PS_LINK_LIVE)
         return compact ? PS_UI_TR(home_stale) : "Stale reading";
     if (!h->present)
-        return "—";
+        return "-";
     if (h->target_c <= 0.0f)
         return h->current_c > 35.0f ? (compact ? PS_UI_TR(home_cool) : "Cooling")
                                     : (compact ? PS_UI_TR(off) : "Heater off");
