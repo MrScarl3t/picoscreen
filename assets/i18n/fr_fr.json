@@ -262,6 +262,8 @@
   "printer_add": "Ajouter une imprimante",
   "printer_current_only": "Connexion actuelle non enregistree.",
   "printer_saved_count": "%u imprimantes enregistrees sur %u",
+  "preheat": "Prechauffage",
+  "preheat_loaded_material": "Charge: %s",
   "temp_apply_target": "Appliquer %d \u00b0C",
   "temp_now_max": "Actuel %d / Max %d \u00b0C",
   "calibrate_feedforward": "Compensation filament MPC Kalico",

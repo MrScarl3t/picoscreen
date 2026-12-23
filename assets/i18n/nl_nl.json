@@ -262,6 +262,8 @@
   "printer_add": "Printer toevoegen",
   "printer_current_only": "Huidige verbinding is niet opgeslagen.",
   "printer_saved_count": "%u van %u printers opgeslagen",
+  "preheat": "Voorverwarmen",
+  "preheat_loaded_material": "Geladen: %s",
   "temp_apply_target": "%d \u00b0C toepassen",
   "temp_now_max": "Nu %d / Max %d \u00b0C",
   "calibrate_feedforward": "Kalico MPC-filamentcompensatie",

@@ -262,6 +262,8 @@
   "printer_add": "Anadir impresora",
   "printer_current_only": "La conexion actual no esta guardada.",
   "printer_saved_count": "%u de %u impresoras guardadas",
+  "preheat": "Precalentar",
+  "preheat_loaded_material": "Cargado: %s",
   "temp_apply_target": "Aplicar %d \u00b0C",
   "temp_now_max": "Ahora %d / Max %d \u00b0C",
   "calibrate_feedforward": "Compensacion de filamento MPC Kalico",

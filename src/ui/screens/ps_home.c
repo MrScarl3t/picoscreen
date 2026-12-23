@@ -89,7 +89,8 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
         lv_obj_set_height(bottom, 0);
         lv_obj_set_flex_grow(bottom, 1);
         ps_ui_pad(bottom, 0, 0, m3e_space(1));
-        heat = quick_button(bottom, LV_SYMBOL_TINT, "Preheat", preheat_pressed, (void *)ctx, false);
+        heat = quick_button(bottom, LV_SYMBOL_TINT, PS_UI_TR(preheat), preheat_pressed, (void *)ctx,
+                            false);
         lv_obj_set_flex_grow(heat, 1);
         lv_obj_set_width(heat, 0);
         lv_obj_set_height(heat, LV_PCT(100));
@@ -108,7 +109,7 @@ static void quick_card(lv_obj_t *parent, const ps_ui_ctx *ctx, bool expanded) {
     lv_obj_set_flex_grow(row, 1);
     ps_ui_pad(row, 0, 0, m3e_space(1));
     move = quick_button(row, LV_SYMBOL_GPS, "Move / Home", move_pressed, (void *)ctx, true);
-    heat = quick_button(row, LV_SYMBOL_TINT, "Preheat", preheat_pressed, (void *)ctx, true);
+    heat = quick_button(row, LV_SYMBOL_TINT, PS_UI_TR(preheat), preheat_pressed, (void *)ctx, true);
     lv_obj_set_flex_grow(move, 1);
     lv_obj_set_flex_grow(heat, 1);
     lv_obj_set_width(move, 0);

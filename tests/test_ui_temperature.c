@@ -168,7 +168,7 @@ void check_temp_stepper(void) {
         if (i == 0) {
             PS_CHECK(strcmp(lv_label_get_text(st->readout), "100 °C") == 0);
             for (int tool = 1; tool < 4; tool++) {
-                char name[4];
+                char name[8];
                 snprintf(name, sizeof(name), "T%d", tool);
                 lv_obj_t *label = test_ui_find_label_text(dialog, name, false);
                 PS_CHECK(label && lv_obj_has_state(lv_obj_get_parent(label), LV_STATE_DISABLED));
@@ -233,5 +233,146 @@ void check_temp_stepper(void) {
 
     lv_obj_clean(layer);
     ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+}
+
+typedef struct {
+    int calls;
+    ps_command_intent intent;
+} preheat_capture;
+
+static ps_err_t sink_capture_preheat(const ps_command_intent *intent, void *user_data) {
+    preheat_capture *capture = user_data;
+    capture->calls++;
+    capture->intent = *intent;
+    return PS_OK;
+}
+
+static lv_obj_t *preheat_button(lv_obj_t *modal, const char *text) {
+    lv_obj_t *label = test_ui_find_label_text(modal, text, false);
+    PS_CHECK(label != NULL);
+    return label ? lv_obj_get_parent(label) : NULL;
+}
+
+static void check_preheat_choice(lv_obj_t *layer, uint8_t tool, const char *summary,
+                                 const char *material, uint8_t preset, bool bed) {
+    preheat_capture captured = {0};
+    ps_ui_intent_set_sink(sink_capture_preheat, &captured);
+    ps_modal_preheat(layer, ps_ui_ctx_get());
+    lv_obj_t *modal = lv_obj_get_child(layer, 0);
+    PS_CHECK(modal != NULL);
+    if (!modal) {
+        ps_ui_intent_set_sink(NULL, NULL);
+        return;
+    }
+
+    lv_obj_t *sliders[1];
+    int slider_count = 0;
+    collect_sliders(modal, sliders, &slider_count, 1);
+    PS_CHECK(slider_count == 0);
+    PS_CHECK(test_ui_find_textarea(modal) == NULL);
+
+    char name[4];
+    snprintf(name, sizeof(name), "T%u", (unsigned)tool);
+    lv_obj_t *chip = preheat_button(modal, name);
+    if (chip) {
+        PS_CHECK(!lv_obj_has_state(chip, LV_STATE_DISABLED));
+        lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
+        PS_CHECK(m3e_button_get_checked(chip));
+    }
+
+    lv_obj_t *pla = preheat_button(modal, "PLA");
+    if (pla)
+        PS_CHECK(effectively_visible(pla) == (material != NULL));
+    if (material)
+        test_ui_click_label_button(modal, material);
+    PS_CHECK(test_ui_find_label_text(modal, summary, false) != NULL);
+
+    test_ui_click_label_button(modal, "Apply");
+    PS_CHECK(captured.calls == 1);
+    PS_CHECK(captured.intent.kind == PS_INTENT_PREHEAT);
+    PS_CHECK(captured.intent.data.preheat.preset == preset);
+    PS_CHECK(captured.intent.data.preheat.tool == tool);
+    PS_CHECK(captured.intent.data.preheat.heat_bed == bed);
+
+    ps_ui_intent_set_sink(NULL, NULL);
+    lv_obj_clean(layer);
+}
+
+static void check_preheat_tool_colors(lv_obj_t *modal) {
+    const char *const tools[] = {"T0", "T1", "T2", "T3"};
+    lv_color_t colors[PS_PREHEAT_TOOL_COUNT];
+    for (uint8_t i = 0; i < PS_PREHEAT_TOOL_COUNT; i++) {
+        lv_obj_t *chip = preheat_button(modal, tools[i]);
+        lv_obj_t *dot = chip ? lv_obj_get_child(chip, 1) : NULL;
+        PS_CHECK(dot != NULL);
+        if (!dot)
+            return;
+        colors[i] = lv_obj_get_style_bg_color(dot, 0);
+        for (uint8_t j = 0; j < i; j++)
+            PS_CHECK(!lv_color_eq(colors[i], colors[j]));
+    }
+    PS_CHECK(lv_color_eq(colors[0], m3e_color(M3E_ROLE_PRIMARY)));
+}
+
+void check_adaptive_preheat(void) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = 0;
+    const char heaters[][PS_OBJECT_NAME_MAX] = {"extruder", "extruder1", "extruder2", "extruder3"};
+    memcpy(model.caps.objects, heaters, sizeof(heaters));
+    model.caps.object_count = sizeof(heaters) / sizeof(heaters[0]);
+    model.caps.flags |= PS_CAP_EXTRUDER | PS_CAP_HEATER_BED;
+#if PS_TIER_ID >= 3
+    model.spools.lane_count = 3;
+    model.spools.lanes[0] = (ps_tool_lane){.index = 2, .spool_id = 7, .present = true};
+    model.spools.lanes[1] = (ps_tool_lane){.index = 3, .material = "unknown", .present = true};
+    model.spools.lanes[2] = (ps_tool_lane){.index = 1, .material = "petg", .present = true};
+    model.spools.spool_count = 1;
+    model.spools.spools[0] = (ps_spool){.id = 7, .material = "ABS"};
+    model.spools.active_id = 7;
+#endif
+
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(0);
+    lv_obj_t *layer = ps_ui_layer();
+    lv_obj_clean(layer);
+    ps_ui_intent_set_control(true);
+
+    check_preheat_choice(layer, 0, "PLA 205 °C\nBed 60 °C", "PLA", 0, true);
+#if PS_TIER_ID >= 3
+    check_preheat_choice(layer, 1, "Loaded: PETG 240 °C", NULL, 1, false);
+    check_preheat_choice(layer, 2, "Loaded: ABS 260 °C", NULL, 2, false);
+#else
+    check_preheat_choice(layer, 1, "PETG 240 °C", "PETG", 1, false);
+    check_preheat_choice(layer, 2, "ABS 260 °C", "ABS", 2, false);
+#endif
+    check_preheat_choice(layer, 3, "TPU 230 °C", "TPU", 3, false);
+
+    model.caps.object_count = 1;
+    model.caps.flags &= ~PS_CAP_HEATER_BED;
+#if PS_TIER_ID >= 3
+    model.spools.lane_count = 0;
+#endif
+    ps_ui_build(lv_screen_active(), &model);
+    lv_obj_clean(layer);
+    ps_modal_preheat(layer, ps_ui_ctx_get());
+    lv_obj_t *modal = lv_obj_get_child(layer, 0);
+    check_preheat_tool_colors(modal);
+    lv_obj_t *t0 = preheat_button(modal, "T0");
+    lv_obj_t *t1 = preheat_button(modal, "T1");
+    if (t0 && t1) {
+        PS_CHECK(lv_obj_has_state(t1, LV_STATE_DISABLED));
+        lv_obj_send_event(t1, LV_EVENT_CLICKED, NULL);
+        PS_CHECK(m3e_button_get_checked(t0));
+        PS_CHECK(!m3e_button_get_checked(t1));
+    }
+    lv_obj_clean(layer);
+#if PS_TIER_ID >= 3
+    check_preheat_choice(layer, 0, "Loaded: ABS 260 °C", NULL, 2, false);
+#else
+    check_preheat_choice(layer, 0, "PLA 205 °C", "PLA", 0, false);
+#endif
     ps_ui_intent_set_control(false);
 }

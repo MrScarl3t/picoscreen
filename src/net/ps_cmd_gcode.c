@@ -51,7 +51,6 @@ static const char *home_axis_suffix(ps_home_axes axes) {
 ps_err_t ps_cmd_encode_gcode(const ps_command_intent *intent, const ps_capabilities *caps,
                              char *script, size_t capacity) {
     unsigned duty;
-    const ps_material_preset *preset;
     script[0] = '\0';
     switch (intent->kind) {
     case PS_INTENT_HOME:
@@ -86,14 +85,18 @@ ps_err_t ps_cmd_encode_gcode(const ps_command_intent *intent, const ps_capabilit
                                  (double)intent->data.heater.target_c);
         }
         return PS_OK;
-    case PS_INTENT_PREHEAT:
-        preset = ps_intent_preset(intent->data.preheat.preset);
-        if (preset == NULL) {
+    case PS_INTENT_PREHEAT: {
+        const ps_material_preset *preset = ps_intent_preset(intent->data.preheat.preset);
+        uint8_t tool = intent->data.preheat.tool;
+        const char *heater = ps_intent_preheat_heater(tool);
+        if (!preset || !heater || (tool != 0 && intent->data.preheat.heat_bed))
             return PS_ERR_INVALID;
-        }
-        ps_cmd_script_format(script, capacity, "M104 S%.1f\nM140 S%.1f", (double)preset->toolhead_c,
-                             (double)preset->bed_c);
+        ps_cmd_script_format(script, capacity, "SET_HEATER_TEMPERATURE HEATER=%s TARGET=%.1f",
+                             heater, (double)preset->toolhead_c);
+        if (intent->data.preheat.heat_bed)
+            ps_cmd_script_format(script, capacity, "\nM140 S%.1f", (double)preset->bed_c);
         return PS_OK;
+    }
     case PS_INTENT_COOLDOWN:
         ps_cmd_script_format(script, capacity, "M104 S0");
         if (caps != NULL && (caps->flags & PS_CAP_HEATER_BED) != 0) {

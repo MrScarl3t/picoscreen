@@ -256,6 +256,7 @@ int main(void) {
     check_command_feedback_toast();
     check_temp_apply_toast();
     check_temp_stepper();
+    check_adaptive_preheat();
     check_printer_history_reset();
     check_delete_registration_failure();
     check_setting_observer();

@@ -117,6 +117,8 @@ typedef struct ps_command_intent {
         } heater;
         struct {
             uint8_t preset;
+            uint8_t tool;
+            bool heat_bed;
         } preheat;
         struct {
             uint8_t index;
@@ -197,6 +199,8 @@ typedef struct ps_command_intent {
     } data;
 } ps_command_intent;
 
+#define PS_PREHEAT_TOOL_COUNT 4
+
 typedef struct ps_material_preset {
     const char *name;
     float toolhead_c;
@@ -209,6 +213,8 @@ const char *ps_heater_target_name(ps_heater_target target);
 const char *ps_estop_mode_name(ps_estop_mode mode);
 const ps_material_preset *ps_intent_preset(uint8_t index);
 int ps_intent_preset_index(const char *name);
+const char *ps_intent_preheat_heater(uint8_t tool);
+bool ps_intent_preheat_tool_available(const ps_capabilities *caps, uint8_t tool);
 
 ps_command_intent ps_intent_make(ps_intent_kind kind);
 ps_command_intent ps_intent_home(ps_home_axes axes);
@@ -217,6 +223,7 @@ ps_command_intent ps_intent_motors_off(void);
 ps_command_intent ps_intent_extrude(uint8_t extruder, float delta_mm, float speed_mm_s);
 ps_command_intent ps_intent_heater(ps_heater_target target, float target_c);
 ps_command_intent ps_intent_preheat(uint8_t preset);
+ps_command_intent ps_intent_preheat_tool(uint8_t preset, uint8_t tool, bool heat_bed);
 ps_command_intent ps_intent_cooldown(void);
 ps_command_intent ps_intent_fan(uint8_t index, uint8_t percent);
 ps_command_intent ps_intent_light(uint8_t index, uint8_t percent);

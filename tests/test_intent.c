@@ -208,8 +208,9 @@ static void test_encoding(void) {
                 "{\"script\":\"M140 S60.0\"}");
     expect_text(ps_intent_heater(PS_HEATER_CHAMBER, 40.0f), PS_CMD_GCODE_SCRIPT,
                 "{\"script\":\"M141 S40.0\"}");
-    expect_text(ps_intent_preheat(0), PS_CMD_GCODE_SCRIPT,
-                "{\"script\":\"M104 S205.0\\nM140 S60.0\"}");
+    expect_text(
+        ps_intent_preheat(0), PS_CMD_GCODE_SCRIPT,
+        "{\"script\":\"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0\\nM140 S60.0\"}");
     expect_text(ps_intent_cooldown(), PS_CMD_GCODE_SCRIPT,
                 "{\"script\":\"M104 S0\\nM140 S0\\nM141 S0\"}");
     expect_text(ps_intent_fan(0, 100), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M106 P0 S255\"}");
@@ -239,6 +240,46 @@ static void test_encoding(void) {
     PS_CHECK(ps_intent_preset_index("nope") == -1);
 }
 
+static void test_adaptive_preheat(void) {
+    setup();
+    const char heaters[][PS_OBJECT_NAME_MAX] = {"extruder", "extruder1", "extruder2", "extruder3",
+                                                "extruder_stepper extruder4"};
+    const char *const scripts[] = {
+        "{\"script\":\"SET_HEATER_TEMPERATURE HEATER=extruder TARGET=205.0\"}",
+        "{\"script\":\"SET_HEATER_TEMPERATURE HEATER=extruder1 TARGET=205.0\"}",
+        "{\"script\":\"SET_HEATER_TEMPERATURE HEATER=extruder2 TARGET=205.0\"}",
+        "{\"script\":\"SET_HEATER_TEMPERATURE HEATER=extruder3 TARGET=205.0\"}",
+    };
+    memcpy(caps.objects, heaters, sizeof(heaters));
+    caps.object_count = sizeof(heaters) / sizeof(heaters[0]);
+    caps.flags = PS_CAP_EXTRUDER;
+    for (uint8_t tool = 0; tool < PS_PREHEAT_TOOL_COUNT; tool++) {
+        ps_command_intent intent = ps_intent_preheat_tool(0, tool, tool != 0);
+        PS_CHECK(check_intent(intent) == PS_OK);
+        expect_text(intent, PS_CMD_GCODE_SCRIPT, scripts[tool]);
+    }
+
+    PS_CHECK(check_intent(ps_intent_preheat(0)) == PS_ERR_UNSUPPORTED);
+    caps.flags |= PS_CAP_HEATER_BED;
+    PS_CHECK(check_intent(ps_intent_preheat(0)) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_preheat_tool(UINT8_MAX, 0, true)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_preheat_tool(0, PS_PREHEAT_TOOL_COUNT, false)) ==
+             PS_ERR_INVALID);
+
+    ps_command_intent intent = ps_intent_preheat_tool(1, 3, false);
+    intent.data.preheat.heat_bed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
+    ps_cmd_method method;
+    char buffer[PS_CMD_PARAMS_MAX];
+    size_t length = 0;
+    PS_CHECK(ps_cmd_encode(&intent, &caps, &method, buffer, sizeof(buffer), &length) ==
+             PS_ERR_INVALID);
+
+    strcpy(caps.objects[2], "extruder_stepper extruder2");
+    PS_CHECK(check_intent(ps_intent_preheat_tool(0, 2, false)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_preheat_tool(0, 3, false)) == PS_OK);
+}
+
 int main(void) {
     test_valid_kinds();
     test_session_and_freshness();
@@ -250,6 +291,7 @@ int main(void) {
     test_confirmation();
     test_print_state();
     test_encoding();
+    test_adaptive_preheat();
     test_tier_intents();
     test_tier_encoding();
     test_extended_intents();

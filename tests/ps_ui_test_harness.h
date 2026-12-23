@@ -77,6 +77,7 @@ uint32_t test_ui_region_hash(lv_obj_t *obj);
 void check_command_feedback_toast(void);
 void check_temp_apply_toast(void);
 void check_temp_stepper(void);
+void check_adaptive_preheat(void);
 void check_setting_observer(void);
 void check_font_switch(void);
 void check_theme_toggle_light(void);

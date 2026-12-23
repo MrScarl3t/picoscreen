@@ -8,6 +8,7 @@
 #include "core/ps_intent.h"
 
 #include <string.h>
+#include <strings.h>
 
 static const ps_material_preset PRESETS[] = {
     {"PLA", 205.0f, 60.0f},
@@ -125,11 +126,31 @@ int ps_intent_preset_index(const char *name) {
         return -1;
     }
     for (index = 0; index < sizeof(PRESETS) / sizeof(PRESETS[0]); index++) {
-        if (strcmp(name, PRESETS[index].name) == 0) {
+        if (strcasecmp(name, PRESETS[index].name) == 0) {
             return (int)index;
         }
     }
     return -1;
+}
+
+const char *ps_intent_preheat_heater(uint8_t tool) {
+    static const char *const heaters[PS_PREHEAT_TOOL_COUNT] = {"extruder", "extruder1", "extruder2",
+                                                               "extruder3"};
+    return tool < PS_PREHEAT_TOOL_COUNT ? heaters[tool] : NULL;
+}
+
+bool ps_intent_preheat_tool_available(const ps_capabilities *caps, uint8_t tool) {
+    const char *heater = ps_intent_preheat_heater(tool);
+    if (!caps || !heater || !(caps->flags & PS_CAP_EXTRUDER))
+        return false;
+    /* Models with capability flags alone can represent the primary heater. */
+    if (caps->object_count == 0)
+        return tool == 0;
+    for (uint16_t i = 0; i < caps->object_count && i < PS_MAX_OBJECTS; i++) {
+        if (strncmp(caps->objects[i], heater, PS_OBJECT_NAME_MAX) == 0)
+            return true;
+    }
+    return false;
 }
 
 bool ps_intent_needs_confirm(const ps_command_intent *intent, ps_print_state state) {

@@ -262,6 +262,8 @@
   "printer_add": "Drucker hinzufuegen",
   "printer_current_only": "Aktuelle Verbindung nicht gespeichert.",
   "printer_saved_count": "%u von %u Druckern gespeichert",
+  "preheat": "Vorheizen",
+  "preheat_loaded_material": "Geladen: %s",
   "temp_apply_target": "%d \u00b0C anwenden",
   "temp_now_max": "Jetzt %d / Max %d \u00b0C",
   "calibrate_feedforward": "Kalico MPC-Filamentsteuerung",

@@ -58,7 +58,12 @@ ps_err_t ps_intent_check_capabilities(const ps_command_intent *intent,
         }
         break;
     case PS_INTENT_PREHEAT:
-        need = PS_CAP_EXTRUDER | PS_CAP_HEATER_BED;
+        if (intent->data.preheat.tool >= PS_PREHEAT_TOOL_COUNT ||
+            (intent->data.preheat.tool != 0 && intent->data.preheat.heat_bed))
+            return PS_ERR_INVALID;
+        if (!ps_intent_preheat_tool_available(caps, intent->data.preheat.tool))
+            return PS_ERR_UNSUPPORTED;
+        need = intent->data.preheat.heat_bed ? PS_CAP_HEATER_BED : 0;
         break;
     case PS_INTENT_COOLDOWN:
         need = PS_CAP_EXTRUDER;

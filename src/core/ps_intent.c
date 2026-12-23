@@ -51,8 +51,14 @@ ps_command_intent ps_intent_heater(ps_heater_target target, float target_c) {
 }
 
 ps_command_intent ps_intent_preheat(uint8_t preset) {
+    return ps_intent_preheat_tool(preset, 0, true);
+}
+
+ps_command_intent ps_intent_preheat_tool(uint8_t preset, uint8_t tool, bool heat_bed) {
     ps_command_intent intent = ps_intent_make(PS_INTENT_PREHEAT);
     intent.data.preheat.preset = preset;
+    intent.data.preheat.tool = tool;
+    intent.data.preheat.heat_bed = heat_bed && tool == 0;
     return intent;
 }
 

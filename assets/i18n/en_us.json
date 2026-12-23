@@ -269,6 +269,8 @@
   "printer_add": "Add Printer",
   "printer_current_only": "Current connection is not saved.",
   "printer_saved_count": "%u of %u saved printers",
+  "preheat": "Preheat",
+  "preheat_loaded_material": "Loaded: %s",
   "temp_apply_target": "Apply %d \u00b0C",
   "temp_now_max": "Now %d / Max %d \u00b0C",
   "calibrate_feedforward": "Kalico MPC filament feedforward",
