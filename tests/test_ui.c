@@ -275,6 +275,7 @@ int main(void) {
     PS_CHECK(display_create(800, 480));
     m3e_tokens_set_scale_pct(100);
     ps_policy_reset();
+    check_useful_commands();
     check_estop_offline_modal();
     check_concurrent_intent_confirms();
     check_wizard_estop_caption();

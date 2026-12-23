@@ -43,7 +43,6 @@ static bool s_drying;
 static int32_t s_temp_c;
 static int32_t s_preset_idx = -1;
 static int32_t s_pending_preset = -1;
-static uint32_t s_next_tag;
 static uint32_t s_pending_tag;
 static bool s_refresh_pending;
 
@@ -107,10 +106,8 @@ void ps_modal_dryer_command_completed(uint32_t tag, ps_err_t error) {
 static void submit_dryer(const char *gcode, int32_t preset) {
     if (s_pending_tag != 0)
         return;
-    if (++s_next_tag == 0)
-        ++s_next_tag;
     ps_command_intent intent = ps_intent_gcode(gcode);
-    intent.completion_tag = s_next_tag;
+    intent.completion_tag = ps_ui_intent_next_completion_tag();
     if (ps_ui_intent_submit(intent) != PS_OK)
         return;
     s_pending_tag = intent.completion_tag;

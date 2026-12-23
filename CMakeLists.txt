@@ -209,6 +209,7 @@ add_library(ps_core STATIC
   src/core/ps_thumb_cache.c
   src/core/ps_diag.c
   src/config/ps_settings.c
+  src/config/ps_command_usage.c
   src/config/ps_settings_defaults.c
   src/config/ps_settings_parse.c
   src/config/ps_settings_parse_values.c
@@ -400,7 +401,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_calibrate_heaters.c
   src/ui/screens/ps_console_calibrate_pid.c
   src/ui/screens/ps_console_calibrate_tune_all.c
-  src/ui/screens/ps_console_keyboard.c
+  src/ui/screens/ps_console_commands.c
   src/ui/screens/ps_console_autocomplete.c
   src/ui/screens/ps_console_mesh.c
   src/ui/screens/ps_text_keyboard.c

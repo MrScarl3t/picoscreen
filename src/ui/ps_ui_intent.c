@@ -16,11 +16,14 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
+#include "ui/screens/ps_console_commands.h"
+#include "ui/screens/ps_modal_dryer.h"
 
 static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
 static bool s_control;
 static uint64_t s_sink_generation;
+static uint32_t s_next_completion_tag;
 static lv_obj_t *s_toast;
 
 #define TOAST_SUCCESS_MS 2400
@@ -96,7 +99,18 @@ static void record_firmware_result(ps_intent_kind kind, ps_err_t error) {
         ps_ui_events_record("Firmware recovery failed", ps_err_name(error));
 }
 
-static ps_err_t deliver(const ps_command_intent *intent) {
+uint32_t ps_ui_intent_next_completion_tag(void) {
+    if (++s_next_completion_tag == 0)
+        ++s_next_completion_tag;
+    return s_next_completion_tag;
+}
+
+void ps_ui_intent_command_completed(uint32_t tag, ps_err_t error) {
+    ps_console_command_completed(tag, error);
+    ps_modal_dryer_command_completed(tag, error);
+}
+
+static ps_err_t deliver(ps_command_intent *intent, bool track_console) {
     ps_err_t error;
     if (s_sink == NULL) {
         error = PS_ERR_UNSUPPORTED;
@@ -104,7 +118,12 @@ static ps_err_t deliver(const ps_command_intent *intent) {
         feedback("Control is unavailable in this session", true);
         return error;
     }
+    if (track_console)
+        intent->completion_tag =
+            ps_console_command_begin(intent, ps_ui_model_get(), ps_ui_intent_next_completion_tag());
     error = s_sink(intent, s_sink_user);
+    if (track_console && error != PS_OK)
+        ps_console_command_completed(intent->completion_tag, error);
     record_firmware_result(intent->kind, error);
     if (error == PS_OK && intent->kind == PS_INTENT_ESTOP)
         ps_overlays_raise_fault("Emergency stop - restart required");
@@ -159,6 +178,7 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
 typedef struct pending_confirmation {
     ps_command_intent intent;
     uint64_t sink_generation;
+    bool track_console;
 } pending_confirmation;
 
 static void confirmed(void *user_data) {
@@ -169,15 +189,17 @@ static void confirmed(void *user_data) {
         feedback("Printer session changed - submit the command again", true);
     } else if (s_control) {
         pending->intent.confirmed = true;
-        (void)deliver(&pending->intent);
+        (void)deliver(&pending->intent, pending->track_console);
     } else {
         feedback("Session is read-only; control is disabled", true);
     }
 }
 
 void ps_ui_intent_set_sink(ps_intent_sink_fn sink, void *user_data) {
-    if (s_sink != sink || s_sink_user != user_data)
+    if (s_sink != sink || s_sink_user != user_data) {
         s_sink_generation++;
+        ps_console_commands_cancel_pending();
+    }
     s_sink = sink;
     s_sink_user = user_data;
 }
@@ -190,7 +212,7 @@ bool ps_ui_intent_control(void) {
     return s_control;
 }
 
-static ps_err_t submit(ps_command_intent intent, bool confirm) {
+static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_console) {
     const ps_ui_model *model = ps_ui_model_get();
     char title[64];
     char message[192];
@@ -215,21 +237,21 @@ static ps_err_t submit(ps_command_intent intent, bool confirm) {
         pending_confirmation *pending = lv_malloc(sizeof(*pending));
         if (!pending)
             return PS_ERR_NOMEM;
-        *pending = (pending_confirmation){.intent = intent, .sink_generation = s_sink_generation};
+        *pending = (pending_confirmation){
+            .intent = intent, .sink_generation = s_sink_generation, .track_console = track_console};
         confirm_message(&intent, title, sizeof(title), message, sizeof(message));
         if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed,
                                       pending, lv_free))
             return PS_ERR_NOMEM;
         return PS_ERR_CONFIRM_REQUIRED;
     }
-    return deliver(&intent);
+    return deliver(&intent, track_console);
 }
 
 ps_err_t ps_ui_intent_submit(ps_command_intent intent) {
-    return submit(intent, false);
+    return submit(intent, false, false);
 }
 
-ps_err_t ps_ui_intent_submit_with_confirmation(ps_command_intent intent) {
-    intent.confirmed = false;
-    return submit(intent, true);
+ps_err_t ps_ui_intent_submit_console_gcode(const char *text, bool confirm) {
+    return submit(ps_intent_gcode(text), confirm, true);
 }

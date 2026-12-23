@@ -8,6 +8,7 @@
 
 #include <errno.h>
 #include <fcntl.h>
+#include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,6 +99,15 @@ ps_err_t ps_cfg_write(const ps_settings *settings, char *buffer, size_t capacity
             const ps_setting_meta *meta = ps_setting_meta_at((ps_setting_id)setting_index);
             if (strcmp(meta->section, section) == 0) {
                 result = append_setting(buffer, capacity, &used, settings, meta);
+            }
+        }
+        if (strcmp(section, "macros") == 0) {
+            const ps_command_usage *usage = &settings->command_usage;
+            for (uint8_t i = 0; result == PS_OK && i < usage->count; i++) {
+                const ps_command_usage_entry *entry = &usage->entries[i];
+                result =
+                    append(buffer, capacity, &used, PS_COMMAND_USAGE_KEY_PREFIX "%s: %" PRIu32 "\n",
+                           entry->name, entry->count);
             }
         }
     }

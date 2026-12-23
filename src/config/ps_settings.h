@@ -12,6 +12,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "config/ps_command_usage.h"
 #include "core/ps_err.h"
 
 #include "config/settings.def"
@@ -64,6 +65,7 @@ typedef struct ps_settings {
     ps_setting_value values[PS_SET_COUNT];
     char strings[PS_SETTING_STRING_COUNT][PS_SETTING_STRING_MAX];
     uint32_t modules;
+    ps_command_usage command_usage;
 } ps_settings;
 
 typedef struct ps_setting_meta {

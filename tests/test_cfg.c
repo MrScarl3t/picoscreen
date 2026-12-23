@@ -78,6 +78,7 @@ static void test_parse_aliases_and_modules(void) {
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_PROFILE) == 1);
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_NETWORK_TIMEOUT) == 12);
     PS_CHECK(strcmp(ps_setting_get_string(&settings, PS_SET_MACROS), "CLEAN_NOZZLE") == 0);
+    PS_CHECK(settings.command_usage.count == 0);
     PS_CHECK(ps_module_enabled(&settings, PS_MODULE_CAMERA));
     PS_CHECK(ps_module_enabled(&settings, PS_MODULE_SPOOLMAN));
     PS_CHECK(!ps_module_enabled(&settings, PS_MODULE_MESH));
@@ -181,6 +182,9 @@ static void test_save(void) {
     PS_CHECK(ps_setting_set_int(&settings, PS_SET_BACKLIGHT, 42) == PS_OK);
     PS_CHECK(ps_setting_set_int(&settings, PS_SET_AUTO_SLEEP, 300) == PS_OK);
     PS_CHECK(ps_module_set(&settings, PS_MODULE_JOB_QUEUE, false) == PS_OK);
+    PS_CHECK(ps_command_usage_record(&settings.command_usage, "m105"));
+    PS_CHECK(ps_command_usage_record(&settings.command_usage, "m105"));
+    PS_CHECK(ps_command_usage_record(&settings.command_usage, "status"));
     PS_CHECK(ps_cfg_save(path, &settings) == PS_OK);
     struct stat info;
     PS_CHECK(stat(path, &info) == 0 && (info.st_mode & 0777) == 0644);
@@ -201,6 +205,11 @@ static void test_save(void) {
         PS_CHECK(ps_setting_get_int(&loaded, PS_SET_BACKLIGHT) == 42);
         PS_CHECK(ps_setting_get_int(&loaded, PS_SET_AUTO_SLEEP) == 300);
         PS_CHECK(!ps_module_enabled(&loaded, PS_MODULE_JOB_QUEUE));
+        PS_CHECK(loaded.command_usage.count == 2);
+        PS_CHECK(strcmp(loaded.command_usage.entries[0].name, "M105") == 0);
+        PS_CHECK(loaded.command_usage.entries[0].count == 2);
+        PS_CHECK(strcmp(loaded.command_usage.entries[1].name, "STATUS") == 0);
+        PS_CHECK(loaded.command_usage.entries[1].count == 1);
         PS_CHECK(count_substring(text, "job_queue") == 1);
     }
     PS_CHECK(ps_cfg_save(NULL, &settings) == PS_ERR_INVALID);
@@ -215,6 +224,8 @@ static void test_save(void) {
 }
 
 static void test_invalid(void) {
+    expect_invalid("[macros]\nuse_m105: 4294967296\n", "use_m105");
+    expect_invalid("[macros]\nuse_m105: 1\nuse_M105: 2\n", "use_m105");
     expect_invalid("[theme]\nmode: 1\nmode: 2\n", "mode");
     expect_invalid("[theme]\nunknown: 1\n", "unknown");
     expect_invalid("[theme]\ntouch_beep: maybe\n", "touch_beep");

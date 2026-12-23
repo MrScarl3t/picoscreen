@@ -46,7 +46,7 @@ static ps_err_t session_start(ps_app *app, const char *url) {
     ps_session_set_auto_reconnect(
         &app->session, ps_setting_get_bool(&app->options.settings, PS_SET_AUTO_RECONNECT));
     ps_app_caps_seed_session(app);
-    app->session.command_completed = ps_modal_dryer_command_completed;
+    app->session.command_completed = ps_ui_intent_command_completed;
     ps_session_start(&app->session, ps_now_ms());
     app->session_ready = true;
     ps_ui_intent_set_sink(session_sink, app);

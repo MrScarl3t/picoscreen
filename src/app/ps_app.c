@@ -19,9 +19,15 @@
 #include "ps_mock.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/screens/ps_console_commands.h"
 #include "ui/screens/ps_wizard.h"
 
 static ps_app s_app;
+
+static void command_usage_changed(void *user) {
+    ps_app_mark_config_dirty(user);
+}
+
 ps_err_t ps_app_run(const ps_app_options *options) {
     ps_app *app = &s_app;
     ps_err_t result = PS_OK;
@@ -137,6 +143,7 @@ ps_err_t ps_app_run(const ps_app_options *options) {
     app->next_diag_ms = 0;
     ps_ui_set_layout_path(options->layout_path);
     ps_ui_init();
+    ps_console_commands_attach(&app->options.settings.command_usage, command_usage_changed, app);
     ps_ui_set_panel_diagonal(app->fb.reported_diagonal_tenths);
     ps_ui_set_theme_observer(ps_app_theme_changed, app);
     ps_ui_set_setting_observer(ps_app_setting_changed, app);
@@ -183,6 +190,7 @@ cleanup:
         ps_session_shutdown(&app->session);
     }
     if (lv_ready) {
+        ps_console_commands_attach(NULL, NULL, NULL);
         lv_deinit();
     }
     ps_app_display_free(app);

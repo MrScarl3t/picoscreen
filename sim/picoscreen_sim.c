@@ -21,7 +21,6 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
-#include "ui/screens/ps_modal_dryer.h"
 #include "ui/screens/ps_modals.h"
 
 #include "app/ps_app_sync.h"
@@ -82,7 +81,7 @@ static int run_interactive(const char *url, bool allow_control) {
         ps_session_start(&s_session, ps_now_ms());
         ps_session_set_control(&s_session, allow_control);
         if (allow_control) {
-            s_session.command_completed = ps_modal_dryer_command_completed;
+            s_session.command_completed = ps_ui_intent_command_completed;
             ps_ui_intent_set_sink(session_sink, &s_session);
             ps_ui_intent_set_control(true);
             fprintf(stderr, "live control mode: %s\n", url);

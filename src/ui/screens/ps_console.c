@@ -3,7 +3,7 @@
  * Ownership: Creates widgets under the shell content parent; pane pointers are static.
  * Threading: Single UI thread; intents are queued, never sent from here.
  * Lifetime: Widgets are LVGL-owned and rebuilt on navigation.
- * Related: ui/screens/ps_console_tune.c, ps_console_calibrate.c, ps_console_keyboard.c,
+ * Related: ui/screens/ps_console_tune.c, ps_console_calibrate.c, ps_console_commands.c,
  * ps_text_keyboard.c
  */
 #include <stdio.h>
@@ -17,7 +17,6 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_console_calibrate.h"
-#include "ui/screens/ps_console_keyboard.h"
 #include "ui/screens/ps_console_macros.h"
 #include "ui/screens/ps_console_terminal.h"
 
@@ -120,7 +119,6 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
                       M3E_ROLE_ON_SURFACE_VARIANT);
         return root;
     }
-    (void)ps_console_macros_load(ctx);
     root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
     ps_ui_pad(root, 0, m3e_space(1), 0);

@@ -63,6 +63,7 @@ void check_tab_memory_and_retap(void);
 int checked_tab_count(lv_obj_t *);
 void check_m19_chamber(int32_t, int32_t);
 void check_m21_macros_tab(int32_t, int32_t);
+void check_useful_commands(void);
 void check_m19_dryer(int32_t, int32_t);
 void check_cfg_preview(void);
 void check_cfg_io(void);

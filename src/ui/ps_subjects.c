@@ -45,6 +45,7 @@ lv_subject_t *ps_subj_host_pressure;
 lv_subject_t *ps_subj_alert_text;
 lv_subject_t *ps_subj_link_text;
 lv_subject_t *ps_subj_console;
+lv_subject_t *ps_subj_console_commands;
 lv_subject_t *ps_subj_screen;
 lv_subject_t *ps_subj_zoffset;
 lv_subject_t *ps_subj_pa;
@@ -186,4 +187,5 @@ void ps_subjects_init(void) {
                                         sizeof(s_link_buf));
     lv_subject_set_string(ps_subj_link_text, "Offline");
     ps_subj_console = lv_subject_create(LV_SUBJECT_TYPE_INT);
+    ps_subj_console_commands = lv_subject_create(LV_SUBJECT_TYPE_INT);
 }

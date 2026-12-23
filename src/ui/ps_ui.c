@@ -165,6 +165,11 @@ void ps_ui_set_model(const ps_ui_model *model) {
                        model->caps.flags != s_model.caps.flags ||
                        model->firmware != s_model.firmware ||
                        model->toolheads != s_model.toolheads || model->modules != s_model.modules;
+    bool console_commands_changed =
+        active == PS_SCREEN_ID_console && (model->caps.object_count != s_model.caps.object_count ||
+                                           memcmp(model->caps.objects, s_model.caps.objects,
+                                                  LV_MIN(model->caps.object_count, PS_MAX_OBJECTS) *
+                                                      sizeof(model->caps.objects[0])) != 0);
     if (active == PS_SCREEN_ID_home || active == PS_SCREEN_ID_print)
         page_reflow =
             page_reflow || model->snap.state != s_model.snap.state || ps_ui_files_differ(model);
@@ -200,6 +205,8 @@ void ps_ui_set_model(const ps_ui_model *model) {
         ps_ui_apply_font_family(&s_model);
     ps_ui_apply_motion(&s_model);
     apply_model(shell_reflow, page_reflow);
+    if (console_commands_changed)
+        lv_subject_notify(ps_subj_console_commands);
 }
 
 static void apply_model(bool shell_reflow, bool page_reflow) {

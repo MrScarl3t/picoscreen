@@ -192,7 +192,7 @@ static void send_pressed(lv_event_t *e) {
     const char *text = input ? lv_textarea_get_text(input) : NULL;
     if (!send_available(text))
         return;
-    (void)ps_ui_intent_submit_with_confirmation(ps_intent_gcode(text));
+    (void)ps_ui_intent_submit_console_gcode(text, true);
 }
 static void keyboard_toggled(lv_event_t *e) {
     (void)e;

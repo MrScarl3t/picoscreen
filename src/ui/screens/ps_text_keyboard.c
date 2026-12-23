@@ -3,7 +3,7 @@
  * Ownership: Creates key buttons under caller's parent; state is module-static.
  * Threading: Single UI thread only; callbacks mutate the bound textarea.
  * Lifetime: Widgets are LVGL-owned; key text pointers are static literals.
- * Related: ui/screens/ps_text_keyboard.h, ps_console_keyboard.c
+ * Related: ui/screens/ps_text_keyboard.h, ps_console_terminal.c
  */
 #include "ui/screens/ps_text_keyboard.h"
 

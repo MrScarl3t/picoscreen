@@ -7,6 +7,9 @@
 #define PS_CFG_LINE_MAX 256
 #define PS_CFG_SECTION_MAX 24
 
+_Static_assert(PS_COMMAND_NAME_MAX + sizeof(PS_COMMAND_USAGE_KEY_PREFIX) - 1 <= PS_SETTING_KEY_MAX,
+               "Command usage keys must fit configuration diagnostics");
+
 static const char *SECTIONS[] = {"theme",      "home",        "ui",     "features", "performance",
                                  "connection", "display",     "macros", "network",  "touch",
                                  "modules",    "maintenance", "updates"};
@@ -191,6 +194,14 @@ static ps_err_t parse_line(ps_settings *settings, bool *seen_settings, bool *see
     }
     if (is_retired_key(section, key)) {
         return PS_OK;
+    }
+    if (strcmp(section, "macros") == 0 &&
+        strncmp(key, PS_COMMAND_USAGE_KEY_PREFIX, sizeof(PS_COMMAND_USAGE_KEY_PREFIX) - 1) == 0) {
+        if (ps_command_usage_restore(&settings->command_usage,
+                                     key + sizeof(PS_COMMAND_USAGE_KEY_PREFIX) - 1, value))
+            return PS_OK;
+        set_error(error, line_number, key, "invalid or duplicate command usage");
+        return PS_ERR_INVALID;
     }
     if (strcmp(section, "modules") == 0) {
         return apply_module(settings, seen_modules, section, key, value, line_number, error);

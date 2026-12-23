@@ -20,12 +20,16 @@ void ps_ui_intent_set_sink(ps_intent_sink_fn sink, void *user_data);
 void ps_ui_intent_set_control(bool enabled);
 bool ps_ui_intent_control(void);
 
+/* Tags are shared by all UI callers awaiting a session acknowledgement. */
+uint32_t ps_ui_intent_next_completion_tag(void);
+void ps_ui_intent_command_completed(uint32_t tag, ps_err_t error);
+
 /* Replaces any active toast in the UI layer; falls back to ps_shell_banner. */
 void ps_ui_toast_show(const char *text, uint32_t duration_ms, bool error);
 
 /* Stamps the model generation; may open a confirm dialog and return CONFIRM_REQUIRED. */
 ps_err_t ps_ui_intent_submit(ps_command_intent intent);
-/* Also requires confirmation for a caller that submits user-entered commands. */
-ps_err_t ps_ui_intent_submit_with_confirmation(ps_command_intent intent);
+/* Tracks successful acknowledgements; confirm forces a dialog for terminal text. */
+ps_err_t ps_ui_intent_submit_console_gcode(const char *text, bool confirm);
 
 #endif /* PS_UI_INTENT_H */

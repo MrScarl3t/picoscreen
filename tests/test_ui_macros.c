@@ -11,6 +11,7 @@
 
 #include "lvgl.h"
 
+#include "config/ps_cfg.h"
 #include "config/ps_policy.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
@@ -28,6 +29,7 @@
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_console_commands.h"
 #include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_modal_camera.h"
@@ -90,5 +92,153 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
     ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+}
+
+typedef struct useful_commands_capture {
+    gcode_capture gcode;
+    ps_err_t error;
+    unsigned updates;
+} useful_commands_capture;
+
+static ps_err_t capture_useful_command(const ps_command_intent *intent, void *user) {
+    useful_commands_capture *capture = user;
+    (void)sink_capture_gcode(intent, &capture->gcode);
+    return capture->error;
+}
+
+static void capture_usage_update(void *user) {
+    useful_commands_capture *capture = user;
+    capture->updates++;
+}
+
+static void check_quick_label(lv_obj_t *row, int32_t index, const char *name) {
+    lv_obj_t *chip = lv_obj_get_child(row, index);
+    lv_obj_t *label = chip ? lv_obj_get_child(chip, 0) : NULL;
+    PS_CHECK(label && strcmp(lv_label_get_text(label), name) == 0);
+}
+
+static lv_obj_t *terminal_quick_row(lv_obj_t *input) {
+    if (!input)
+        return NULL;
+    lv_obj_t *field = lv_obj_get_parent(input);
+    lv_obj_t *input_row = lv_obj_get_parent(field);
+    return lv_obj_get_child(lv_obj_get_parent(input_row), 1);
+}
+
+static void enter_command(lv_obj_t *input, const char *text, const char *action) {
+    lv_textarea_set_text(input, text);
+    lv_obj_send_event(input, LV_EVENT_READY, NULL);
+    test_ui_click_label_button(lv_layer_top(), action);
+}
+
+void check_useful_commands(void) {
+    ps_ui_model model;
+    ps_settings settings, restored;
+    useful_commands_capture capture = {0};
+    char config[8192];
+    size_t config_length = 0;
+    ps_settings_defaults(&settings);
+    test_ui_fill_live(&model, false, true);
+    model.active_screen = PS_SCREEN_ID_console;
+    model.caps.object_count = 1;
+    snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "gcode_macro USER_MACRO");
+
+    ps_console_show_tab(0);
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    ps_console_commands_attach(&settings.command_usage, capture_usage_update, &capture);
+    ps_ui_intent_set_sink(capture_useful_command, &capture);
+    ps_ui_intent_set_control(true);
+
+    lv_obj_t *content = ps_shell_content();
+    lv_obj_t *input = test_ui_find_textarea(content);
+    lv_obj_t *quick = terminal_quick_row(input);
+    PS_CHECK(quick != NULL);
+    if (!quick)
+        goto cleanup;
+    lv_obj_update_layout(content);
+    PS_CHECK(lv_obj_get_child_count(quick) == 0);
+    lv_obj_t *status = test_ui_find_label_text(content, "STATUS", false);
+    PS_CHECK(status && effectively_visible(status));
+    test_ui_click_label_button(content, "STATUS");
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "STATUS") == 0);
+    PS_CHECK(capture.gcode.calls == 0 && capture.updates == 0);
+
+    enter_command(input, "M105", "Cancel");
+    PS_CHECK(capture.gcode.calls == 0 && capture.updates == 0);
+    capture.error = PS_ERR_IO;
+    enter_command(input, "M105", "Confirm");
+    PS_CHECK(capture.gcode.calls == 1 && capture.updates == 0);
+    capture.error = PS_OK;
+    enter_command(input, "M105", "Confirm");
+    PS_CHECK(capture.gcode.calls == 2 && capture.gcode.completion_tag != 0);
+    PS_CHECK(capture.updates == 0 && lv_obj_get_child_count(quick) == 0);
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_ERR_PROTOCOL);
+    enter_command(input, "M105", "Confirm");
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_ERR_UNCERTAIN);
+    PS_CHECK(capture.updates == 0 && lv_obj_get_child_count(quick) == 0);
+
+    enter_command(input, "  g1x2.5y3 ; private-argument", "Confirm");
+    PS_CHECK(capture.gcode.completion_tag != 0);
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_OK);
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_OK);
+    PS_CHECK(capture.updates == 1 && lv_obj_get_child_count(quick) == 1);
+    check_quick_label(quick, 0, "G1");
+    lv_obj_update_layout(content);
+    PS_CHECK(status && !effectively_visible(status));
+
+    enter_command(input, " user_macro PARAM=private-argument", "Confirm");
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_OK);
+    PS_CHECK(capture.updates == 2 && lv_obj_get_child_count(quick) == 2);
+    check_quick_label(quick, 0, "G1");
+    check_quick_label(quick, 1, "USER_MACRO");
+    test_ui_click_label_button(quick, "USER_MACRO");
+    PS_CHECK(strcmp(lv_textarea_get_text(input), "USER_MACRO") == 0);
+    PS_CHECK(capture.updates == 2);
+    test_ui_click_label_button(content, "Macros");
+    test_ui_click_label_button(content, "USER_MACRO");
+    PS_CHECK(strcmp(capture.gcode.text, "USER_MACRO") == 0);
+    ps_ui_intent_command_completed(capture.gcode.completion_tag, PS_OK);
+    PS_CHECK(capture.updates == 3);
+
+    PS_CHECK(ps_cfg_write(&settings, config, sizeof(config), &config_length) == PS_OK);
+    PS_CHECK(config_length > 0 && strstr(config, "private-argument") == NULL);
+    PS_CHECK(ps_cfg_parse(config, config_length, &restored, NULL) == PS_OK);
+    ps_console_commands_attach(&restored.command_usage, NULL, NULL);
+    test_ui_click_label_button(content, "Terminal");
+    input = test_ui_find_textarea(content);
+    quick = terminal_quick_row(input);
+    PS_CHECK(quick != NULL);
+    if (!quick)
+        goto cleanup;
+    PS_CHECK(lv_obj_get_child_count(quick) == 2);
+    check_quick_label(quick, 0, "USER_MACRO");
+    check_quick_label(quick, 1, "G1");
+
+    model.caps.object_count = 0;
+    ps_ui_set_model(&model);
+    quick = terminal_quick_row(test_ui_find_textarea(ps_shell_content()));
+    PS_CHECK(quick != NULL);
+    if (!quick)
+        goto cleanup;
+    PS_CHECK(lv_obj_get_child_count(quick) == 1);
+    check_quick_label(quick, 0, "G1");
+
+    for (unsigned i = 0; i < 12; i++) {
+        char name[PS_COMMAND_NAME_MAX];
+        snprintf(name, sizeof(name), "M10%u", i);
+        PS_CHECK(ps_command_usage_record(&restored.command_usage, name));
+    }
+    ps_console_commands_attach(&restored.command_usage, NULL, NULL);
+    PS_CHECK(lv_obj_get_child_count(quick) == PS_CONSOLE_QUICK_MAX);
+    check_quick_label(quick, 0, "G1");
+    check_quick_label(quick, 9, "M106");
+
+cleanup:
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    ps_console_commands_attach(NULL, NULL, NULL);
     lv_obj_clean(lv_layer_top());
 }

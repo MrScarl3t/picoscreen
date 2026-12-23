@@ -3,7 +3,7 @@
  * Ownership: Creates children under the caller's parent; static grid/toggle refs only.
  * Threading: Single UI thread; clicks submit gcode intents through ps_ui_intent.
  * Lifetime: Each macro button owns a name copy until widget deletion.
- * Related: ui/screens/ps_console.c, ps_console_macros.h, ps_console_keyboard.h
+ * Related: ui/screens/ps_console.c, ps_console_macros.h, ps_console_commands.h
  */
 #include "ui/screens/ps_console_macros.h"
 
@@ -16,12 +16,13 @@
 #include "m3e/m3e_tokens.h"
 #include "ui/screens/ps_text_keyboard.h"
 
+#include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
-#include "ui/screens/ps_console_keyboard.h"
+#include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_console_commands.h"
 
 #define MACRO_NAME_OFFSET 12
-#define QUICK_MAX 16
 
 static bool s_show_internal;
 static lv_obj_t *s_grid;
@@ -37,6 +38,33 @@ static void quick_pick(lv_event_t *e) {
     lv_textarea_set_text(input, lv_label_get_text(label));
 }
 
+static void quick_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    lv_obj_t *row = lv_observer_get_target_obj(observer);
+    lv_obj_t *input = lv_observer_get_user_data(observer);
+    const char *names[PS_CONSOLE_QUICK_MAX];
+    uint8_t count = ps_console_commands_rank(ps_ui_model_get(), names);
+    while (lv_obj_get_child_count(row) > count)
+        lv_obj_delete(lv_obj_get_child(row, -1));
+    for (uint8_t i = 0; i < count; i++) {
+        lv_obj_t *chip = lv_obj_get_child(row, i);
+        if (chip) {
+            lv_obj_t *label = lv_obj_get_child(chip, 0);
+            if (label && strcmp(lv_label_get_text(label), names[i]) != 0)
+                lv_label_set_text(label, names[i]);
+            continue;
+        }
+        chip = m3e_button_create(row, names[i], M3E_BUTTON_TONAL);
+        if (!chip)
+            break;
+        lv_obj_set_height(chip, m3e_space(8));
+        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+        lv_obj_set_ext_click_area(chip, m3e_space(2));
+        lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);
+    }
+    ps_console_autocomplete_refresh_quick(row);
+}
+
 lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
@@ -46,16 +74,7 @@ lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
     ps_ui_pad(row, 0, 0, m3e_space(1));
-    for (int i = 0; i < QUICK_MAX; i++) {
-        const char *name = ps_console_macro_quick(i);
-        if (!name)
-            break;
-        lv_obj_t *chip = m3e_button_create(row, name, M3E_BUTTON_TONAL);
-        lv_obj_set_height(chip, m3e_scale_px(32));
-        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(chip, 8);
-        lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);
-    }
+    lv_subject_add_observer_obj(ps_subj_console_commands, quick_changed, row, input);
     return row;
 }
 
@@ -84,7 +103,7 @@ static bool contains_ci(const char *text, const char *needle) {
 
 static void macro_submit(void *data) {
     if (ps_policy_allow_terminal())
-        (void)ps_ui_intent_submit(ps_intent_gcode(data));
+        (void)ps_ui_intent_submit_console_gcode(data, false);
 }
 
 static void macro_run(lv_event_t *e) {

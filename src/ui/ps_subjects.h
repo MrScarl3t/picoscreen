@@ -47,6 +47,7 @@ extern lv_subject_t *ps_subj_host_pressure;
 extern lv_subject_t *ps_subj_alert_text;
 extern lv_subject_t *ps_subj_link_text;
 extern lv_subject_t *ps_subj_console;
+extern lv_subject_t *ps_subj_console_commands;
 extern lv_subject_t *ps_subj_screen;
 extern lv_subject_t *ps_subj_zoffset;
 extern lv_subject_t *ps_subj_pa;

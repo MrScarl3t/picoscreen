@@ -3,7 +3,7 @@
  * Ownership: Creates widgets under the caller's parent; static refs are pane-local.
  * Threading: Single UI thread only; macro clicks submit intents inline.
  * Lifetime: Widgets are LVGL-owned; static refs reset on pane delete.
- * Related: ui/screens/ps_console.c, ui/screens/ps_console_keyboard.h
+ * Related: ui/screens/ps_console.c, ui/screens/ps_console_commands.h
  */
 #ifndef PS_CONSOLE_MACROS_H
 #define PS_CONSOLE_MACROS_H
