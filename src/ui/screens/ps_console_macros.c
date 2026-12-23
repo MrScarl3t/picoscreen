@@ -12,7 +12,6 @@
 
 #include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
 #include "m3e/m3e_tokens.h"
 #include "ui/screens/ps_text_keyboard.h"
 
@@ -78,18 +77,56 @@ lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     return row;
 }
 
+static const char *macro_name(const char object[PS_OBJECT_NAME_MAX]) {
+    const char *end = memchr(object, 0, PS_OBJECT_NAME_MAX);
+    if (!end || end <= object + MACRO_NAME_OFFSET ||
+        strncmp(object, "gcode_macro ", MACRO_NAME_OFFSET) != 0)
+        return NULL;
+    const char *name = object + MACRO_NAME_OFFSET;
+    for (const char *p = name; p < end; p++) {
+        char c = *p;
+        if (!(c == '_' || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+              (p != name && c >= '0' && c <= '9')))
+            return NULL;
+    }
+    return name;
+}
+
 static int macro_count(const ps_ui_model *model, bool internal) {
     int count = 0;
-    if (!model)
-        return 0;
-    for (uint16_t i = 0; i < model->caps.object_count; i++) {
-        const char *name = model->caps.objects[i];
-        if (strncmp(name, "gcode_macro ", MACRO_NAME_OFFSET) != 0)
-            continue;
-        if ((name[MACRO_NAME_OFFSET] == '_') == internal)
+    for (uint16_t i = 0; model && i < model->caps.object_count && i < PS_MAX_OBJECTS; i++) {
+        const char *name = macro_name(model->caps.objects[i]);
+        if (name && (name[0] == '_') == internal)
             count++;
     }
     return count;
+}
+
+static const char *macro_unavailable(const ps_ui_model *model) {
+    if (!model || model->link_state != PS_LINK_LIVE || model->link_stale)
+        return "Printer connection unavailable";
+    if (!model->control_enabled || !ps_ui_intent_control() || !ps_policy_allow_terminal())
+        return "Read-only session";
+    if (ps_print_state_is_active(model->snap.state))
+        return "Macros are available when the printer is idle";
+    return "";
+}
+
+static void macro_gate(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    const char *reason = macro_unavailable(ps_ui_model_get());
+    lv_obj_t *obj = lv_observer_get_target_obj(observer);
+    if (lv_observer_get_user_data(observer)) {
+        lv_label_set_text(obj, reason);
+        lv_obj_set_hidden(obj, !*reason);
+    } else {
+        lv_obj_set_state(obj, LV_STATE_DISABLED, *reason != '\0');
+    }
+}
+
+static void macro_bind_gate(lv_obj_t *obj, void *status) {
+    lv_subject_add_observer_obj(ps_subj_state, macro_gate, obj, status);
+    lv_subject_add_observer_obj(ps_subj_link, macro_gate, obj, status);
 }
 
 static bool contains_ci(const char *text, const char *needle) {
@@ -101,52 +138,46 @@ static bool contains_ci(const char *text, const char *needle) {
     return length == 0;
 }
 
-static void macro_submit(void *data) {
-    if (ps_policy_allow_terminal())
-        (void)ps_ui_intent_submit_console_gcode(data, false);
-}
-
 static void macro_run(lv_event_t *e) {
     const char *name = lv_event_get_user_data(e);
-    if (!ps_policy_allow_terminal() || !name || !name[0])
+    if (!name || *macro_unavailable(ps_ui_model_get()))
         return;
     static const char *const risky[] = {"CALIBRATE", "RESTART", "SHUTDOWN", "HOME", "BED_MESH"};
-    for (size_t i = 0; i < sizeof(risky) / sizeof(risky[0]); ++i) {
+    bool confirm = false;
+    for (size_t i = 0; i < sizeof(risky) / sizeof(risky[0]); i++) {
         if (contains_ci(name, risky[i])) {
-            size_t length = strlen(name) + 1;
-            char *pending = lv_malloc(length);
-            if (pending) {
-                memcpy(pending, name, length);
-                m3e_confirm_dialog_owned(ps_ui_layer(), PS_UI_TR(macro_confirm), name,
-                                         PS_UI_TR(macro_run), PS_UI_TR(cancel), macro_submit,
-                                         pending, lv_free);
-            }
-            return;
+            confirm = true;
+            break;
         }
     }
-    macro_submit((void *)name);
+    (void)ps_ui_intent_submit_console_gcode(name, confirm);
 }
 
 static void macro_button_deleted(lv_event_t *e) {
-    char *name = lv_event_get_user_data(e);
-    lv_free(name);
+    lv_free(lv_event_get_user_data(e));
 }
 
-static void macro_add_button(lv_obj_t *grid, const char *name) {
+static bool macro_add_button(lv_obj_t *grid, const char *name) {
+    size_t length = strlen(name) + 1;
+    char *owned = lv_malloc(length);
+    if (!owned)
+        return false;
+    memcpy(owned, name, length);
     lv_obj_t *button = m3e_button_create(grid, name, M3E_BUTTON_TONAL);
-    lv_obj_set_size(button, LV_PCT(48), m3e_scale_px(40));
+    if (!button) {
+        lv_free(owned);
+        return false;
+    }
+    lv_obj_set_size(button, LV_PCT(48), m3e_scale_px(48));
     lv_obj_t *label = lv_obj_get_child(button, 0);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_center(label);
-    size_t length = strlen(name);
-    char *owned = lv_malloc(length + 1);
-    if (!owned)
-        return;
-    memcpy(owned, name, length + 1);
+    macro_bind_gate(button, NULL);
     lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, owned);
     lv_obj_add_event_cb(button, macro_button_deleted, LV_EVENT_DELETE, owned);
+    return true;
 }
 
 static void rebuild_grid(const ps_ui_model *model) {
@@ -154,22 +185,16 @@ static void rebuild_grid(const ps_ui_model *model) {
     if (!s_grid)
         return;
     lv_obj_clean(s_grid);
-    if (!model)
-        return;
     const char *filter = s_search ? lv_textarea_get_text(s_search) : "";
     for (int pass = 0; pass < 2; pass++) {
         bool internal = pass == 1;
         if (internal && !s_show_internal)
             continue;
-        for (uint16_t i = 0; i < model->caps.object_count; i++) {
-            const char *object = model->caps.objects[i];
-            if (strncmp(object, "gcode_macro ", MACRO_NAME_OFFSET) != 0)
-                continue;
-            const char *name = object + MACRO_NAME_OFFSET;
-            if (!name[0] || ((name[0] == '_') != internal) || !contains_ci(name, filter))
-                continue;
-            macro_add_button(s_grid, name);
-            added++;
+        for (uint16_t i = 0; model && i < model->caps.object_count && i < PS_MAX_OBJECTS; i++) {
+            const char *name = macro_name(model->caps.objects[i]);
+            if (name && (name[0] == '_') == internal && contains_ci(name, filter) &&
+                macro_add_button(s_grid, name))
+                added++;
         }
     }
     if (added == 0) {
@@ -183,10 +208,12 @@ static void rebuild_grid(const ps_ui_model *model) {
 
 static void toggle_pressed(lv_event_t *e) {
     (void)e;
+    if (macro_count(ps_ui_model_get(), true) == 0)
+        return;
     s_show_internal = !s_show_internal;
-    if (s_toggle)
-        m3e_button_set_label(s_toggle,
-                             s_show_internal ? "Internal macros: On" : "Internal macros: Off");
+    m3e_button_set_label(s_toggle,
+                         s_show_internal ? "Internal macros: On" : "Internal macros: Off");
+    m3e_button_set_checked(s_toggle, s_show_internal);
     rebuild_grid(ps_ui_model_get());
 }
 
@@ -200,11 +227,6 @@ static void macros_deleted(lv_event_t *e) {
 static void search_changed(lv_event_t *e) {
     (void)e;
     rebuild_grid(ps_ui_model_get());
-}
-
-static void search_keyboard(lv_event_t *e) {
-    lv_obj_t *keyboard = lv_event_get_user_data(e);
-    lv_obj_set_hidden(keyboard, lv_obj_is_visible(keyboard));
 }
 
 lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -227,17 +249,23 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *title = ps_ui_label(top, "Printer macros", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     int internal_count = macro_count(model, true);
-    s_toggle = m3e_button_create(
-        top, s_show_internal ? "Internal macros: On" : "Internal macros: Off", M3E_BUTTON_OUTLINED);
-    ps_ui_dense(s_toggle);
-    lv_obj_set_height(s_toggle, m3e_scale_px(34));
-    ps_ui_text_font(lv_obj_get_child(s_toggle, 0), &lv_font_montserrat_10);
-    lv_obj_set_ext_click_area(s_toggle, 7);
-    if (internal_count == 0)
-        lv_obj_add_state(s_toggle, LV_STATE_DISABLED);
-    lv_obj_add_event_cb(s_toggle, toggle_pressed, LV_EVENT_CLICKED, NULL);
+    if (internal_count > 0) {
+        s_toggle =
+            m3e_button_create(top, s_show_internal ? "Internal macros: On" : "Internal macros: Off",
+                              M3E_BUTTON_TONAL);
+        ps_ui_dense(s_toggle);
+        lv_obj_set_height(s_toggle, m3e_scale_px(36));
+        ps_ui_text_font(lv_obj_get_child(s_toggle, 0), &lv_font_montserrat_12);
+        lv_obj_set_ext_click_area(s_toggle, m3e_space(2));
+        m3e_button_set_checked(s_toggle, s_show_internal);
+        lv_obj_add_event_cb(s_toggle, toggle_pressed, LV_EVENT_CLICKED, NULL);
+    }
 
-    if (macro_count(model, false) + internal_count > 6) {
+    lv_obj_t *status = ps_ui_caption(pane, "", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(status, LV_PCT(100));
+    macro_bind_gate(status, pane);
+
+    if (macro_count(model, false) + internal_count > 1) {
         lv_obj_t *filter = ps_ui_row(pane);
         lv_obj_set_width(filter, LV_PCT(100));
         ps_ui_pad(filter, 0, 0, m3e_space(1));
@@ -245,13 +273,11 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_textarea_set_one_line(s_search, true);
         lv_textarea_set_placeholder_text(s_search, PS_UI_TR(search));
         ps_ui_input_style(s_search);
+        lv_textarea_set_max_length(s_search, PS_OBJECT_NAME_MAX - MACRO_NAME_OFFSET - 1);
+        lv_obj_set_width(s_search, 0);
         lv_obj_set_flex_grow(s_search, 1);
         lv_obj_add_event_cb(s_search, search_changed, LV_EVENT_VALUE_CHANGED, NULL);
-        lv_obj_t *keyboard = ps_text_keyboard(pane, s_search);
-        lv_obj_set_hidden(keyboard, true);
-        lv_obj_t *toggle = m3e_button_create(filter, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
-        ps_ui_compact_button(toggle, m3e_scale_px(32));
-        lv_obj_add_event_cb(toggle, search_keyboard, LV_EVENT_CLICKED, keyboard);
+        (void)ps_text_keyboard_toggle_button(filter, pane, s_search);
     }
 
     s_grid = lv_obj_create(pane);

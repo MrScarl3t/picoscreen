@@ -30,6 +30,10 @@ ps_err_t ps_intent_check_capabilities(const ps_command_intent *intent,
     case PS_INTENT_SET_ZOFFSET_ABS:
         need = PS_CAP_GCODE_MOVE;
         break;
+    case PS_INTENT_TUNE_LIMIT:
+        need = intent->data.tune_limit.kind == PS_TUNE_PRESSURE_ADVANCE ? PS_CAP_EXTRUDER
+                                                                        : PS_CAP_TOOLHEAD;
+        break;
     case PS_INTENT_EXTRUDE:
         need = PS_CAP_GCODE_MOVE | PS_CAP_EXTRUDER;
         break;
@@ -113,11 +117,13 @@ ps_err_t ps_intent_check_capabilities(const ps_command_intent *intent,
         need = PS_CAP_JOB_QUEUE;
         break;
     case PS_INTENT_INPUT_SHAPER:
-        need = PS_CAP_INPUT_SHAPER;
+        need = PS_CAP_RESONANCE_TESTER;
         break;
     case PS_INTENT_PROBE_CALIBRATE:
-    case PS_INTENT_SCREWS_TILT_CALCULATE:
         need = PS_CAP_PROBE;
+        break;
+    case PS_INTENT_SCREWS_TILT_CALCULATE:
+        need = PS_CAP_SCREWS_TILT;
         break;
     case PS_INTENT_TUNE_ALL_HEATERS: {
         uint8_t index;

@@ -57,6 +57,11 @@ static void test_objects(void) {
     PS_CHECK((capabilities.flags & PS_CAP_PROBE) != 0);
     PS_CHECK((capabilities.flags & PS_CAP_FILAMENT_SENSOR) != 0);
     PS_CHECK((capabilities.flags & PS_CAP_PRINT_STATS) != 0);
+    PS_CHECK((capabilities.flags & (PS_CAP_RESONANCE_TESTER | PS_CAP_SCREWS_TILT)) == 0);
+    char calibration[] = "{\"result\":{\"objects\":[\"resonance_tester\",\"screws_tilt_adjust\"]}}";
+    PS_CHECK(ps_parse_objects_list(calibration, strlen(calibration), &capabilities) == PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_RESONANCE_TESTER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_SCREWS_TILT) != 0);
 }
 
 static void test_large_objects(void) {

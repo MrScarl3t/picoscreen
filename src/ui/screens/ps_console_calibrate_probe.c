@@ -48,11 +48,13 @@ static void highlight_sheets(int32_t active) {
 static void sheet_pressed(lv_event_t *e) {
     int32_t index = clamp_sheet_index((int32_t)(intptr_t)lv_event_get_user_data(e));
     const ps_ui_model *model = ps_ui_model_get();
-    if (!ps_policy_setting_key_allowed("features.active_sheet"))
+    if (!ps_calibrate_available() || !(model->caps.flags & PS_CAP_GCODE_MOVE) ||
+        !ps_policy_setting_key_allowed("features.active_sheet"))
         return;
-    float offset_mm = model != NULL ? (float)model->sheet_offsets_milli[index] / 1000.0f : 0.0f;
+    float offset_mm = (float)model->sheet_offsets_milli[index] / 1000.0f;
+    if (ps_ui_intent_submit(ps_intent_zoffset_abs(offset_mm)) != PS_OK)
+        return;
     ps_ui_notify_setting(PS_UI_SETTING_ACTIVE_SHEET, index);
-    (void)ps_ui_intent_submit(ps_intent_zoffset_abs(offset_mm));
     highlight_sheets(index);
     char text[64];
     snprintf(text, sizeof(text), "Sheet: %s", SHEET_NAMES[index]);
@@ -61,7 +63,9 @@ static void sheet_pressed(lv_event_t *e) {
 
 static void probe_pressed(lv_event_t *e) {
     (void)e;
-    ps_calibrate_ask("Probe calibrate?", "The nozzle probes the bed to set the probe Z offset.",
+    ps_calibrate_ask("Probe calibrate?",
+                     "The toolhead will probe the bed. Finish in Terminal with TESTZ and ACCEPT, "
+                     "or cancel with ABORT.",
                      "Probe", ps_intent_probe_calibrate());
 }
 
@@ -72,14 +76,17 @@ static void screws_pressed(lv_event_t *e) {
                      "Confirm", ps_intent_screws_tilt_calculate());
 }
 
-static lv_obj_t *sheet_box_create(lv_obj_t *parent, int32_t index, const ps_ui_model *model,
-                                  int32_t active) {
+static lv_obj_t *sheet_box_create(lv_obj_t *parent, int32_t index, const ps_ui_model *model) {
     lv_obj_t *box = lv_obj_create(parent);
     lv_obj_set_height(box, 48);
     lv_obj_set_width(box, 0);
     lv_obj_set_flex_grow(box, 1);
     lv_obj_set_scrollable(box, false);
-    lv_obj_set_clickable(box, true);
+    bool can_apply = model && (model->caps.flags & PS_CAP_GCODE_MOVE) &&
+                     ps_policy_setting_key_allowed("features.active_sheet");
+    lv_obj_set_clickable(box, can_apply);
+    if (can_apply)
+        ps_calibrate_gate(box);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -100,7 +107,6 @@ static lv_obj_t *sheet_box_create(lv_obj_t *parent, int32_t index, const ps_ui_m
     s_sheet_box[index] = box;
     s_sheet_name[index] = name;
     s_sheet_offset[index] = offset_label;
-    (void)active;
     return box;
 }
 
@@ -132,11 +138,33 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             snprintf(text, sizeof(text), "Z-offset %+.3f mm", (double)cal->probe_z_offset);
             (void)ps_calibrate_info_card(pane, caption, text);
         } else {
-            (void)ps_calibrate_suggestion_card(pane,
-                                               "Not calibrated in printer.cfg - tap to calibrate",
-                                               "Probe Calibrate", probe_pressed, NULL);
+            (void)ps_calibrate_info_card(pane, "Saved probe offset", "Probe offset unavailable");
         }
     }
+    bool can_probe = model && (model->caps.flags & PS_CAP_PROBE);
+    bool can_level =
+        model && (model->caps.flags & PS_CAP_SCREWS_TILT) &&
+        (model->firmware == PS_FIRMWARE_KLIPPER || model->firmware == PS_FIRMWARE_KALICO);
+    if (can_probe || can_level) {
+        lv_obj_t *actions = ps_ui_row(pane);
+        lv_obj_set_width(actions, LV_PCT(100));
+        ps_ui_pad(actions, 0, 0, m3e_space(1));
+        if (can_probe)
+            ps_calibrate_action_button(actions, "Probe Calibrate", probe_pressed, NULL,
+                                       M3E_BUTTON_TONAL);
+        if (can_level)
+            ps_calibrate_action_button(actions, "Screws Tilt", screws_pressed, NULL,
+                                       M3E_BUTTON_OUTLINED);
+        if (can_probe)
+            ps_calibrate_action_button(actions, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
+                                       M3E_BUTTON_OUTLINED);
+    }
+    if (!can_probe || !can_level)
+        (void)ps_calibrate_info_card(pane, "Calibration availability",
+                                     !can_probe && !can_level ? "Probe and screws tilt unavailable"
+                                     : !can_probe             ? "Probe calibration unavailable"
+                                                              : "Screws tilt unavailable");
+
     ps_card_parts card = ps_ui_card(pane, NULL, M3E_CARD_OUTLINED);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
@@ -150,14 +178,6 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(title, LV_PCT(100));
 
-    lv_obj_t *actions = ps_ui_row(card.body);
-    lv_obj_set_width(actions, LV_PCT(100));
-    ps_ui_pad(actions, 0, 0, m3e_space(1));
-    ps_calibrate_action_button(actions, "Probe Calibrate", probe_pressed, NULL, M3E_BUTTON_TONAL);
-    ps_calibrate_action_button(actions, "Screws Tilt", screws_pressed, NULL, M3E_BUTTON_OUTLINED);
-    ps_calibrate_action_button(actions, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
-                               M3E_BUTTON_OUTLINED);
-
     lv_obj_t *grid = ps_ui_col(card.body);
     lv_obj_set_width(grid, LV_PCT(100));
     ps_ui_pad(grid, 0, m3e_space(1), 0);
@@ -165,8 +185,8 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *line = ps_ui_row(grid);
         lv_obj_set_width(line, LV_PCT(100));
         ps_ui_pad(line, 0, 0, m3e_space(1));
-        sheet_box_create(line, row * 2, model, active);
-        sheet_box_create(line, row * 2 + 1, model, active);
+        sheet_box_create(line, row * 2, model);
+        sheet_box_create(line, row * 2 + 1, model);
     }
     highlight_sheets(active);
     lv_obj_add_event_cb(pane, probe_pane_deleted, LV_EVENT_DELETE, NULL);

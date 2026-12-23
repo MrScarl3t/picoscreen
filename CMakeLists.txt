@@ -197,6 +197,7 @@ add_library(ps_core STATIC
   src/core/ps_snapshot.c
   src/core/ps_budget.c
   src/core/ps_intent.c
+  src/core/ps_intent_tune_limit.c
   src/core/ps_intent_info.c
   src/core/ps_intent_validate.c
   src/core/ps_intent_validate_caps.c
@@ -395,7 +396,6 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_console_macros.c
   src/ui/screens/ps_console_calibrate.c
   src/ui/screens/ps_console_calibrate_common.c
-  src/ui/screens/ps_console_calibrate_fft.c
   src/ui/screens/ps_console_calibrate_shaper.c
   src/ui/screens/ps_console_calibrate_probe.c
   src/ui/screens/ps_console_calibrate_heaters.c

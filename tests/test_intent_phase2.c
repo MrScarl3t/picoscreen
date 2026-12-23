@@ -25,6 +25,24 @@ void test_phase2_intents(void) {
     PS_CHECK(check_intent(ps_intent_zoffset_abs(0.0f)) == PS_ERR_UNSUPPORTED);
 
     setup();
+    snap.state = PS_PRINT_PRINTING;
+    intent = ps_intent_tune_limit(PS_TUNE_PRESSURE_ADVANCE, 0.05f);
+    PS_CHECK(check_intent(intent) == PS_OK);
+    expect_text(intent, PS_CMD_GCODE_SCRIPT, "{\"script\":\"SET_PRESSURE_ADVANCE ADVANCE=0.05\"}");
+    PS_CHECK(check_intent(ps_intent_tune_limit(PS_TUNE_PRESSURE_ADVANCE, -0.01f)) ==
+             PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_tune_limit(PS_TUNE_ACCELERATION, 20001.0f)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_tune_limit(PS_TUNE_VELOCITY, NAN)) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_tune_limit((ps_tune_limit)99, 100.0f)) == PS_ERR_INVALID);
+    caps.flags &= ~(uint32_t)PS_CAP_TOOLHEAD;
+    PS_CHECK(check_intent(ps_intent_tune_limit(PS_TUNE_VELOCITY, 200.0f)) == PS_ERR_UNSUPPORTED);
+    caps.flags = PS_CAP_INPUT_SHAPER;
+    snap.state = PS_PRINT_STANDBY;
+    PS_CHECK(check_intent(ps_intent_input_shaper('X')) == PS_ERR_UNSUPPORTED);
+    caps.flags |= PS_CAP_RESONANCE_TESTER;
+    PS_CHECK(check_intent(ps_intent_input_shaper('X')) == PS_ERR_CONFIRM_REQUIRED);
+
+    setup();
     context.firmware = PS_FIRMWARE_UNKNOWN;
     PS_CHECK(check_intent(ps_intent_screws_tilt_calculate()) == PS_ERR_UNSUPPORTED);
     context.firmware = PS_FIRMWARE_KLIPPER;
@@ -34,7 +52,7 @@ void test_phase2_intents(void) {
     PS_CHECK(check_intent(intent) == PS_OK);
     context.firmware = PS_FIRMWARE_KALICO;
     PS_CHECK(check_intent(intent) == PS_OK);
-    caps.flags &= ~PS_CAP_PROBE;
+    caps.flags &= ~(uint32_t)PS_CAP_SCREWS_TILT;
     PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
     setup();
     context.firmware = PS_FIRMWARE_KLIPPER;

@@ -116,6 +116,22 @@ ps_err_t ps_cmd_encode_gcode(const ps_command_intent *intent, const ps_capabilit
                              (unsigned)intent->data.level.index,
                              (double)intent->data.level.percent / 100.0);
         return PS_OK;
+    case PS_INTENT_TUNE_LIMIT: {
+        const double value = intent->data.tune_limit.value;
+        switch (intent->data.tune_limit.kind) {
+        case PS_TUNE_PRESSURE_ADVANCE:
+            ps_cmd_script_format(script, capacity, "SET_PRESSURE_ADVANCE ADVANCE=%.2f", value);
+            return PS_OK;
+        case PS_TUNE_ACCELERATION:
+            ps_cmd_script_format(script, capacity, "SET_VELOCITY_LIMIT ACCEL=%.0f", value);
+            return PS_OK;
+        case PS_TUNE_VELOCITY:
+            ps_cmd_script_format(script, capacity, "SET_VELOCITY_LIMIT VELOCITY=%.1f", value);
+            return PS_OK;
+        default:
+            return PS_ERR_INVALID;
+        }
+    }
     case PS_INTENT_TUNE_SPEED:
         ps_cmd_script_format(script, capacity, "M220 S%u", (unsigned)intent->data.tune.percent);
         return PS_OK;

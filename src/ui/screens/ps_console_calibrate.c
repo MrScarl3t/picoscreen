@@ -1,5 +1,5 @@
 /*
- * Purpose: Console calibrate pane: sub-pills and Bed Mesh / Shaper / Sheets / PID panes.
+ * Purpose: Console calibrate pane: sub-pills and Bed Mesh / Shaper / Sheets / Heater panes.
  * Ownership: Creates children under caller's parent; static pane and sub-tab tracking.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; sub-pane modules reset on rebuild/delete.
@@ -12,6 +12,8 @@
 #include "config/ps_policy.h"
 #include "m3e/m3e_tokens.h"
 
+#include "ui/ps_subjects.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_console_calibrate_int.h"
 #include "ui/screens/ps_console_mesh.h"
@@ -44,24 +46,12 @@ static void pane_deleted(lv_event_t *e) {
     ps_calibrate_heaters_end();
 }
 
-static void bed_mesh_confirm(lv_event_t *e) {
-    (void)e;
-    ps_calibrate_ask("Bed mesh calibrate?", "Probes the bed and saves a new bed mesh profile.",
-                     "Calibrate", ps_intent_bed_mesh_calibrate());
-}
-
 static lv_obj_t *bed_mesh_tab(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ctx->model;
     const ps_calibration *cal = model ? &model->cal : NULL;
-    lv_obj_t *wrap = ps_ui_col(parent);
-    lv_obj_set_size(wrap, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_scrollable(wrap, true);
-    lv_obj_set_scroll_dir(wrap, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(wrap, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(wrap, 0, m3e_space(1), 0);
-    if (cal == NULL || !cal->bed_mesh_present || !cal->mesh_min_valid || !cal->mesh_max_valid) {
-        (void)ps_calibrate_suggestion_card(wrap, "Not calibrated in printer.cfg - tap to calibrate",
-                                           "Calibrate Bed Mesh", bed_mesh_confirm, NULL);
+    lv_obj_t *wrap = ps_calibrate_scroll_col(parent);
+    if (!cal || !cal->bed_mesh_present || !cal->mesh_min_valid || !cal->mesh_max_valid) {
+        (void)ps_calibrate_info_card(wrap, "printer.cfg bed_mesh", "Mesh settings unavailable");
     } else {
         char text[192];
         int used = snprintf(text, sizeof(text), "Mesh %.1f,%.1f to %.1f,%.1f mm", cal->mesh_min_x,
@@ -76,12 +66,23 @@ static lv_obj_t *bed_mesh_tab(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         }
         (void)ps_calibrate_info_card(wrap, "printer.cfg bed_mesh", text);
     }
-    {
-        lv_obj_t *mesh = ps_console_mesh_pane(wrap, ctx);
-        lv_obj_set_size(mesh, LV_PCT(100), LV_PCT(100));
-        lv_obj_set_flex_grow(mesh, 0);
-    }
+    (void)ps_console_mesh_pane(wrap, ctx);
     return wrap;
+}
+
+static void availability_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    const ps_ui_model *model = ps_ui_model_get();
+    const char *message = "";
+    if (!model || model->link_state != PS_LINK_LIVE || model->link_stale)
+        message = "Printer connection unavailable";
+    else if (!model->control_enabled || !ps_ui_intent_control())
+        message = "Read-only session";
+    else if (ps_print_state_is_active(model->snap.state))
+        message = "Calibration is available when the printer is idle";
+    lv_obj_t *notice = lv_observer_get_target_obj(observer);
+    ps_ui_label_set_if_changed(notice, message);
+    lv_obj_set_hidden(notice, !*message);
 }
 
 lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -92,7 +93,8 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_caption(root, "Calibration is disabled by OEM policy.", M3E_ROLE_ON_SURFACE_VARIANT);
         return root;
     }
-    bool kalico = ctx->model != NULL && ctx->model->firmware == PS_FIRMWARE_KALICO;
+    bool kalico = ctx->model != NULL && ctx->model->firmware == PS_FIRMWARE_KALICO &&
+                  (ctx->model->caps.flags & PS_CAP_MPC);
     const char *pills_kalico[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets",
                                   "PID / MPC & Level"};
     const char *pills_classic[] = {"Bed Mesh", "Input Shaper", "Probe & Sheets", "PID & Level"};
@@ -105,6 +107,11 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_height(chip, m3e_scale_px(24));
         ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
     }
+
+    lv_obj_t *notice = ps_ui_caption(root, "", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_set_width(notice, LV_PCT(100));
+    lv_subject_add_observer_obj(ps_subj_state, availability_changed, notice, NULL);
+    lv_subject_add_observer_obj(ps_subj_link, availability_changed, notice, NULL);
 
     s_panes[0] = bed_mesh_tab(root, ctx);
     s_panes[1] = ps_calibrate_shaper_pane(root, ctx);

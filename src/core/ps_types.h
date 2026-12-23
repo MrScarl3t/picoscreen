@@ -99,7 +99,9 @@ enum ps_capability_flag {
     PS_CAP_TEMP_SENSOR = 1u << 23,
     PS_CAP_PURGE_LINE = 1u << 24,
     PS_CAP_FILAMENT_MACROS = 1u << 25,
-    PS_CAP_DRYER = 1u << 26
+    PS_CAP_DRYER = 1u << 26,
+    PS_CAP_RESONANCE_TESTER = 1u << 27,
+    PS_CAP_SCREWS_TILT = 1u << 28
 };
 
 typedef struct ps_capabilities {

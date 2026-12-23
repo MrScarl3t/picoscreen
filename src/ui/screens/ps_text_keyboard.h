@@ -11,4 +11,7 @@
 
 lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea);
 
+/* Adds a button that opens the shared keyboard inside host on demand. */
+lv_obj_t *ps_text_keyboard_toggle_button(lv_obj_t *parent, lv_obj_t *host, lv_obj_t *textarea);
+
 #endif /* PS_TEXT_KEYBOARD_H */

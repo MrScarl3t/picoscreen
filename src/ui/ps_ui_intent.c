@@ -240,6 +240,9 @@ static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_consol
         *pending = (pending_confirmation){
             .intent = intent, .sink_generation = s_sink_generation, .track_console = track_console};
         confirm_message(&intent, title, sizeof(title), message, sizeof(message));
+        if (track_console && intent.kind == PS_INTENT_GCODE)
+            snprintf(message, sizeof(message), "Send this command to the printer? %.95s",
+                     intent.data.gcode.text);
         if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed,
                                       pending, lv_free))
             return PS_ERR_NOMEM;

@@ -96,6 +96,14 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
+    if (intent->kind == PS_INTENT_TUNE_LIMIT) {
+        float lo, hi;
+        float value = intent->data.tune_limit.value;
+        return ps_intent_tune_limit_bounds(intent->data.tune_limit.kind, &lo, &hi) &&
+                       isfinite(value) && value >= lo && value <= hi
+                   ? PS_OK
+                   : PS_ERR_INVALID;
+    }
     if (intent->kind == PS_INTENT_TUNE_ZOFFSET) {
         return isfinite(intent->data.zoffset.delta_mm) &&
                        fabsf(intent->data.zoffset.delta_mm) <= PS_INTENT_MAX_ZOFFSET_MM &&

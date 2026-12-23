@@ -32,6 +32,7 @@ static const char *const KIND_NAMES[PS_INTENT__COUNT] = {
     [PS_INTENT_PRINT_PAUSE] = "print-pause",
     [PS_INTENT_PRINT_RESUME] = "print-resume",
     [PS_INTENT_PRINT_CANCEL] = "print-cancel",
+    [PS_INTENT_TUNE_LIMIT] = "tune-limit",
     [PS_INTENT_TUNE_SPEED] = "tune-speed",
     [PS_INTENT_TUNE_FLOW] = "tune-flow",
     [PS_INTENT_TUNE_ZOFFSET] = "tune-zoffset",

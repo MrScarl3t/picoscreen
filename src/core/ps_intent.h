@@ -63,8 +63,15 @@ typedef enum ps_intent_kind {
     PS_INTENT_UPDATE_ALL,
     PS_INTENT_UPDATE_REFRESH,
     PS_INTENT_QUEUE_CLEAR,
+    PS_INTENT_TUNE_LIMIT,
     PS_INTENT__COUNT
 } ps_intent_kind;
+
+typedef enum ps_tune_limit {
+    PS_TUNE_PRESSURE_ADVANCE,
+    PS_TUNE_ACCELERATION,
+    PS_TUNE_VELOCITY
+} ps_tune_limit;
 
 typedef enum ps_home_axes {
     PS_HOME_ALL = 0,
@@ -134,6 +141,10 @@ typedef struct ps_command_intent {
         struct {
             uint8_t percent;
         } tune;
+        struct {
+            ps_tune_limit kind;
+            float value;
+        } tune_limit;
         struct {
             float delta_mm;
         } zoffset;
@@ -233,6 +244,8 @@ ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, 
 ps_command_intent ps_intent_print(ps_intent_kind kind);
 ps_command_intent ps_intent_tune_speed(uint8_t percent);
 ps_command_intent ps_intent_tune_flow(uint8_t percent);
+ps_command_intent ps_intent_tune_limit(ps_tune_limit kind, float value);
+bool ps_intent_tune_limit_bounds(ps_tune_limit kind, float *lo, float *hi);
 ps_command_intent ps_intent_zoffset(float delta_mm);
 ps_command_intent ps_intent_estop(ps_estop_mode mode);
 ps_command_intent ps_intent_set_spool(uint32_t spool_id);

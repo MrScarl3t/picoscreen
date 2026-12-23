@@ -32,7 +32,6 @@ typedef struct {
 static const advanced_entry k_entries[] = {
     SETTING(0, "theme.motion_speed", motion_speed, MOTION_SPEED, 10),
     SETTING(0, "features.bed_mesh_3d", dev_mesh_3d, BED_MESH_3D, 1),
-    SETTING(0, "features.shaper_graph", dev_shaper_graph, SHAPER_GRAPH, 1),
     SETTING(0, "features.low_power_poll", dev_low_poll, LOW_POWER_POLL, 1),
     SETTING(0, "features.gcode_preview", dev_gcode_preview, GCODE_PREVIEW, 1),
     SETTING(0, "features.host_stats", dev_host_stats, HOST_STATS, 1),
@@ -50,8 +49,6 @@ static const advanced_entry k_entries[] = {
     SETTING(1, "features.sheet_offset_1", dev_sheet_1, SHEET_OFFSET_1, 5),
     SETTING(1, "features.sheet_offset_2", dev_sheet_2, SHEET_OFFSET_2, 5),
     SETTING(1, "features.sheet_offset_3", dev_sheet_3, SHEET_OFFSET_3, 5),
-    SETTING(1, "features.mpc_fan_breakpoints", dev_mpc_breakpoints, MPC_FAN_BREAKPOINTS, 1),
-    SETTING(1, "features.mpc_ambient_sensor", dev_mpc_sensor, MPC_AMBIENT_SENSOR, 1),
     SETTING(1, "ui.touch_lock_hold_ms", touch_lock_hold, TOUCH_LOCK_HOLD_MS, 100),
     SETTING(1, "ui.fault_attention", fault_attention, FAULT_ATTENTION, 1),
     SETTING(1, "maintenance.carbon_filter_hours", dev_carbon_hours, MAINT_CARBON_H, 1),

@@ -5,180 +5,199 @@
  * Lifetime: Widgets are LVGL-owned; the pane is destroyed with the Console screen.
  * Related: ui/screens/ps_console.c, core/ps_intent.h, ui/ps_ui_util.h
  */
-#include <stdint.h>
-#include <stdio.h>
-
-#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
+#include <math.h>
+#include <stdint.h>
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 
-#define PA_STEP 0.01f
-#define PA_MIN 0.0f
-#define PA_MAX 2.0f
-#define ACCEL_STEP 100.0f
-#define ACCEL_MIN 100.0f
-#define ACCEL_MAX 20000.0f
-#define VELOCITY_STEP 10.0f
-#define VELOCITY_MIN 10.0f
-#define VELOCITY_MAX 1000.0f
-
-static float clampf(float value, float lo, float hi) {
-    if (value < lo)
-        return lo;
-    if (value > hi)
-        return hi;
-    return value;
-}
+typedef enum tune_control {
+    TUNE_SPEED,
+    TUNE_FLOW,
+    TUNE_ZOFFSET,
+    TUNE_PA,
+    TUNE_ACCEL,
+    TUNE_VELOCITY
+} tune_control;
 
 static uint8_t clamp_percent(int32_t value) {
-    if (value < 1)
-        return 1;
-    if (value > (int32_t)PS_INTENT_MAX_PERCENT)
-        return (uint8_t)PS_INTENT_MAX_PERCENT;
-    return (uint8_t)value;
+    return (uint8_t)LV_CLAMP(1, value, (int32_t)PS_INTENT_MAX_PERCENT);
 }
 
-static void submit_gcode(const char *text) {
-    (void)ps_ui_intent_submit(ps_intent_gcode(text));
-}
-
-static void tune_limit_step(int32_t code, const ps_ui_model *model) {
-    char line[64];
-    float value;
-    if (code == 6 || code == 7) {
-        value = model && model->snap.pressure_advance_valid ? model->snap.pressure_advance : 0.0f;
-        value = clampf(value + (code == 7 ? PA_STEP : -PA_STEP), PA_MIN, PA_MAX);
-        snprintf(line, sizeof(line), "SET_PRESSURE_ADVANCE ADVANCE=%.2f", value);
-    } else if (code == 8 || code == 9) {
-        value = model && model->snap.max_accel_valid ? model->snap.max_accel : 3000.0f;
-        value = clampf(value + (code == 9 ? ACCEL_STEP : -ACCEL_STEP), ACCEL_MIN, ACCEL_MAX);
-        snprintf(line, sizeof(line), "SET_VELOCITY_LIMIT ACCEL=%.0f", value);
-    } else {
-        value = model && model->snap.max_velocity_valid ? model->snap.max_velocity : 300.0f;
-        value = clampf(value + (code == 11 ? VELOCITY_STEP : -VELOCITY_STEP), VELOCITY_MIN,
-                       VELOCITY_MAX);
-        snprintf(line, sizeof(line), "SET_VELOCITY_LIMIT VELOCITY=%.1f", value);
+static bool limit_read(const ps_ui_model *model, tune_control control, float *value) {
+    const ps_snapshot *snap = &model->snap;
+    switch (control) {
+    case TUNE_PA:
+        *value = snap->pressure_advance;
+        return (model->caps.flags & PS_CAP_EXTRUDER) && snap->pressure_advance_valid;
+    case TUNE_ACCEL:
+        *value = snap->max_accel;
+        return (model->caps.flags & PS_CAP_TOOLHEAD) && snap->max_accel_valid;
+    case TUNE_VELOCITY:
+        *value = snap->max_velocity;
+        return (model->caps.flags & PS_CAP_TOOLHEAD) && snap->max_velocity_valid;
+    default:
+        return false;
     }
-    submit_gcode(line);
+}
+
+static bool tune_available(const ps_ui_model *model, tune_control control, bool slider) {
+    if (!model || !model->control_enabled || !ps_ui_intent_control() ||
+        model->link_state != PS_LINK_LIVE || model->link_stale)
+        return false;
+    if (control >= TUNE_PA) {
+        float value;
+        return limit_read(model, control, &value) && isfinite(value);
+    }
+    return (model->caps.flags & PS_CAP_GCODE_MOVE) &&
+           ((slider && control == TUNE_ZOFFSET) || ps_print_state_is_active(model->snap.state));
+}
+
+static void tune_limit_step(tune_control control, bool up, const ps_ui_model *model) {
+    static const float steps[] = {0.01f, 100.0f, 10.0f};
+    ps_tune_limit kind = (ps_tune_limit)(control - TUNE_PA);
+    float value, lo, hi;
+    if (!limit_read(model, control, &value) || !ps_intent_tune_limit_bounds(kind, &lo, &hi))
+        return;
+    float next = LV_CLAMP(lo, value + (up ? steps[kind] : -steps[kind]), hi);
+    if (up ? next > value : next < value)
+        (void)ps_ui_intent_submit(ps_intent_tune_limit(kind, next));
+}
+
+static void refresh_tune_gate(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    intptr_t code = (intptr_t)lv_observer_get_user_data(observer);
+    lv_obj_set_state(lv_observer_get_target_obj(observer), LV_STATE_DISABLED,
+                     !tune_available(ps_ui_model_get(), (tune_control)(code >> 1), code & 1));
+}
+
+static void bind_tune_gate(lv_obj_t *obj, tune_control control, bool slider, lv_subject_t *value) {
+    void *data = (void *)(intptr_t)((control << 1) | slider);
+    lv_subject_add_observer_obj(ps_subj_state, refresh_tune_gate, obj, data);
+    lv_subject_add_observer_obj(ps_subj_link, refresh_tune_gate, obj, data);
+    if (value)
+        lv_subject_add_observer_obj(value, refresh_tune_gate, obj, data);
 }
 
 static void tune_step(lv_event_t *e) {
-    int32_t code = (int32_t)(intptr_t)lv_event_get_user_data(e);
+    intptr_t code = (intptr_t)lv_event_get_user_data(e);
+    tune_control control = (tune_control)(code >> 1);
+    bool up = (code & 1) != 0;
     const ps_ui_model *model = ps_ui_model_get();
-    int32_t speed = lv_subject_get_int(ps_subj_speed);
-    int32_t flow = lv_subject_get_int(ps_subj_flow);
-    if (code >= 6) {
-        tune_limit_step(code, model);
+    if (!tune_available(model, control, false))
         return;
-    }
-    switch (code) {
-    case 0:
-        (void)ps_ui_intent_submit(ps_intent_tune_speed(clamp_percent(speed - 5)));
+    switch (control) {
+    case TUNE_SPEED:
+        (void)ps_ui_intent_submit(
+            ps_intent_tune_speed(clamp_percent(lv_subject_get_int(ps_subj_speed) + (up ? 5 : -5))));
         break;
-    case 1:
-        (void)ps_ui_intent_submit(ps_intent_tune_speed(clamp_percent(speed + 5)));
+    case TUNE_FLOW:
+        (void)ps_ui_intent_submit(
+            ps_intent_tune_flow(clamp_percent(lv_subject_get_int(ps_subj_flow) + (up ? 5 : -5))));
         break;
-    case 2:
-        (void)ps_ui_intent_submit(ps_intent_tune_flow(clamp_percent(flow - 5)));
-        break;
-    case 3:
-        (void)ps_ui_intent_submit(ps_intent_tune_flow(clamp_percent(flow + 5)));
+    case TUNE_ZOFFSET:
+        (void)ps_ui_intent_submit(ps_intent_zoffset(up ? 0.02f : -0.02f));
         break;
     default:
-        (void)ps_ui_intent_submit(ps_intent_zoffset(code == 4 ? -0.02f : 0.02f));
+        tune_limit_step(control, up, model);
         break;
     }
 }
 
-static void step_button(lv_obj_t *row, const char *label, int32_t code) {
-    lv_obj_t *btn = m3e_button_create(row, label, M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(btn, 32);
+static void step_button(lv_obj_t *row, tune_control control, bool up, lv_subject_t *subject) {
+    lv_obj_t *btn = m3e_button_create(row, up ? "+" : "-", M3E_BUTTON_OUTLINED);
+    ps_ui_compact_button(btn, m3e_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
-    lv_obj_set_ext_click_area(btn, 8);
-    lv_obj_add_event_cb(btn, tune_step, LV_EVENT_CLICKED, (void *)(intptr_t)code);
+    lv_obj_set_ext_click_area(btn, m3e_space(2));
+    bind_tune_gate(btn, control, false, control >= TUNE_PA ? subject : NULL);
+    lv_obj_add_event_cb(btn, tune_step, LV_EVENT_CLICKED, (void *)(intptr_t)((control << 1) | up));
 }
 
-static lv_obj_t *card_base(lv_obj_t *parent, int32_t width_pct) {
+static ps_card_parts card_base(lv_obj_t *parent, int32_t width) {
     ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
-    lv_obj_set_size(card.card, LV_PCT(width_pct), LV_SIZE_CONTENT);
+    lv_obj_set_size(card.card, LV_PCT(width), LV_SIZE_CONTENT);
     ps_ui_min_height(card.card, 62);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
-    return card.card;
+    return card;
 }
 
 static void tune_slider_ready(lv_event_t *event) {
-    int32_t code = (int32_t)(intptr_t)lv_event_get_user_data(event);
+    tune_control control = (tune_control)(intptr_t)lv_event_get_user_data(event);
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!tune_available(model, control, true))
+        return;
     int32_t value = m3e_slider_get_value(lv_event_get_current_target(event));
-    switch (code) {
-    case 0:
+    switch (control) {
+    case TUNE_SPEED:
         if (value != lv_subject_get_int(ps_subj_speed))
             (void)ps_ui_intent_submit(ps_intent_tune_speed(clamp_percent(value)));
         break;
-    case 2:
+    case TUNE_FLOW:
         if (value != lv_subject_get_int(ps_subj_flow))
             (void)ps_ui_intent_submit(ps_intent_tune_flow(clamp_percent(value)));
         break;
+    case TUNE_ZOFFSET:
+        if (value != (int32_t)roundf(model->z_offset * 100.0f))
+            (void)ps_ui_intent_submit(ps_intent_zoffset_abs((float)value / 100.0f));
+        break;
     default:
-        (void)ps_ui_intent_submit(ps_intent_zoffset_abs((float)value / 100.0f));
         break;
     }
 }
 
 static void sync_tune_slider(lv_observer_t *observer, lv_subject_t *subject) {
-    lv_obj_t *slider = lv_observer_get_target(observer);
-    if (!m3e_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED))
-        m3e_slider_set_value(slider, lv_subject_get_int(subject));
+    lv_obj_t *slider = lv_observer_get_target_obj(observer);
+    if (m3e_slider_is_animating(slider) || lv_obj_has_state(slider, LV_STATE_PRESSED))
+        return;
+    int32_t value = subject == ps_subj_zoffset
+                        ? (int32_t)roundf(ps_ui_model_get()->z_offset * 100.0f)
+                        : lv_subject_get_int(subject);
+    m3e_slider_set_value(slider, value);
 }
 
-static void add_tune_slider(lv_obj_t *card, int32_t code, lv_subject_t *subject) {
-    const ps_ui_model *m = ps_ui_model_get();
-    int32_t offset_limit = (int32_t)(PS_INTENT_MAX_ZOFFSET_MM * 100.0f);
-    lv_obj_t *slider;
-    if (code == 4) {
-        slider = m3e_slider_safe_create(card, -offset_limit, offset_limit,
-                                        (int32_t)(m->z_offset * 100.0f));
-    } else {
-        slider =
-            m3e_slider_safe_create(card, 1, PS_INTENT_MAX_PERCENT, lv_subject_get_int(subject));
-        lv_subject_add_observer_obj(subject, sync_tune_slider, slider, NULL);
-    }
-    lv_obj_set_state(slider, LV_STATE_DISABLED,
-                     !m->control_enabled || m->link_state != PS_LINK_LIVE);
-    lv_obj_add_event_cb(slider, tune_slider_ready, LV_EVENT_READY, (void *)(intptr_t)code);
+static void add_tune_slider(lv_obj_t *card, tune_control control, lv_subject_t *subject) {
+    int32_t limit = (int32_t)(PS_INTENT_MAX_ZOFFSET_MM * 100.0f);
+    bool zoffset = control == TUNE_ZOFFSET;
+    int32_t initial = zoffset ? (int32_t)roundf(ps_ui_model_get()->z_offset * 100.0f)
+                              : lv_subject_get_int(subject);
+    lv_obj_t *slider = m3e_slider_safe_create(
+        card, zoffset ? -limit : 1, zoffset ? limit : (int32_t)PS_INTENT_MAX_PERCENT, initial);
+    lv_subject_add_observer_obj(subject, sync_tune_slider, slider, NULL);
+    bind_tune_gate(slider, control, true, NULL);
+    lv_obj_add_event_cb(slider, tune_slider_ready, LV_EVENT_READY, (void *)(intptr_t)control);
 }
 
 static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *subject,
-                           const char *fmt, int32_t down_code) {
-    lv_obj_t *card = card_base(parent, 49);
-    lv_obj_t *head = ps_ui_label(card, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+                           const char *fmt, tune_control control, int32_t width) {
+    ps_card_parts card = card_base(parent, width);
+    lv_obj_t *head = ps_ui_label(card.body, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(head);
-    lv_obj_t *row = ps_ui_row(card);
+    lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_height(row, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    step_button(row, "-", down_code);
+    step_button(row, control, false, subject);
     lv_obj_t *value = ps_ui_label(row, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_label_bind_text(value, subject, fmt);
     ps_ui_text_center(value);
     lv_obj_set_width(value, 58);
-    step_button(row, "+", down_code + 1);
-    if (down_code <= 4)
-        add_tune_slider(card, down_code, subject);
-    return card;
+    step_button(row, control, true, subject);
+    if (control <= TUNE_ZOFFSET)
+        add_tune_slider(card.body, control, subject);
+    return card.card;
 }
 
 lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = lv_obj_create(parent);
-    (void)ctx;
+    int32_t width = ps_breakpoint_compact(ctx->bp) ? 100 : 49;
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
     lv_obj_set_scrollable(pane, true);
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
@@ -189,11 +208,12 @@ lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_transparent(pane);
     ps_ui_pad(pane, 0, m3e_space(1), m3e_space(1));
 
-    (void)step_card(pane, "Speed factor", ps_subj_speed, "%d%%", 0);
-    (void)step_card(pane, "Flow rate", ps_subj_flow, "%d%%", 2);
-    (void)step_card(pane, "Pressure advance", ps_subj_pa, "%s", 6);
-    (void)step_card(pane, "Z-offset (mm)", ps_subj_zoffset, "%s", 4);
-    (void)step_card(pane, PS_UI_TR(tune_accel_units), ps_subj_accel, "%s", 8);
-    (void)step_card(pane, PS_UI_TR(tune_velocity_units), ps_subj_velocity, "%s", 10);
+    (void)step_card(pane, "Speed factor", ps_subj_speed, "%d%%", TUNE_SPEED, width);
+    (void)step_card(pane, "Flow rate", ps_subj_flow, "%d%%", TUNE_FLOW, width);
+    (void)step_card(pane, "Pressure advance", ps_subj_pa, "%s", TUNE_PA, width);
+    (void)step_card(pane, "Z-offset (mm)", ps_subj_zoffset, "%s", TUNE_ZOFFSET, width);
+    (void)step_card(pane, PS_UI_TR(tune_accel_units), ps_subj_accel, "%s", TUNE_ACCEL, width);
+    (void)step_card(pane, PS_UI_TR(tune_velocity_units), ps_subj_velocity, "%s", TUNE_VELOCITY,
+                    width);
     return pane;
 }

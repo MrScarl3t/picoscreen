@@ -60,12 +60,17 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
     lv_obj_t *content;
     lv_obj_t *label;
     test_ui_fill_live(&model, false, true);
-    model.caps.object_count = 2;
+    model.control_enabled = true;
+    model.caps.object_count = 4;
     snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "%s", "gcode_macro USER_MACRO");
     snprintf(model.caps.objects[1], sizeof(model.caps.objects[1]), "%s", "gcode_macro _INTERNAL");
+    snprintf(model.caps.objects[2], sizeof(model.caps.objects[2]), "gcode_macro HOME_SAFE");
+    snprintf(model.caps.objects[3], sizeof(model.caps.objects[3]), "gcode_macro USER BAD");
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(3);
     lv_obj_clean(lv_layer_top());
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_console);
     lv_obj_update_layout(ps_shell_content());
@@ -74,6 +79,7 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
     label = test_ui_find_label_text(content, "USER_MACRO", false);
     PS_CHECK(label != NULL && effectively_visible(label));
     PS_CHECK(test_ui_find_label_text(content, "_INTERNAL", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(content, "USER BAD", false) == NULL);
     label = test_ui_find_label_text(content, "STATUS", false);
     PS_CHECK(label == NULL || !effectively_visible(label));
     lv_refr_now(lv_display_get_default());
@@ -84,11 +90,58 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
     lv_obj_update_layout(content);
     label = test_ui_find_label_text(content, "_INTERNAL", false);
     PS_CHECK(label != NULL && effectively_visible(label));
-    ps_ui_intent_set_control(true);
-    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
     test_ui_click_label_button(content, "USER_MACRO");
     PS_CHECK(capture.calls == 1);
     PS_CHECK(strcmp(capture.text, "USER_MACRO") == 0);
+    lv_obj_t *search = test_ui_find_textarea(content);
+    PS_CHECK(search != NULL);
+    if (search) {
+        test_ui_click_label_button(content, LV_SYMBOL_KEYBOARD);
+        test_ui_click_label_button(content, "h");
+        PS_CHECK(strcmp(lv_textarea_get_text(search), "h") == 0);
+        test_ui_click_label_button(content, LV_SYMBOL_KEYBOARD);
+        lv_textarea_set_text(search, "unmatched");
+        PS_CHECK(test_ui_find_label_text(content, PS_UI_TR(macro_no_matches), false) != NULL);
+        PS_CHECK(test_ui_find_label_text(content, "USER_MACRO", false) == NULL);
+        lv_textarea_set_text(search, "hOmE");
+        PS_CHECK(test_ui_find_label_text(content, "HOME_SAFE", false) != NULL);
+        test_ui_click_label_button(content, "HOME_SAFE");
+        PS_CHECK(capture.calls == 1);
+        test_ui_click_label_button(ps_ui_layer(), "Cancel");
+        PS_CHECK(capture.calls == 1);
+        test_ui_click_label_button(content, "HOME_SAFE");
+        test_ui_click_label_button(ps_ui_layer(), "Confirm");
+        PS_CHECK(capture.calls == 2 && strcmp(capture.text, "HOME_SAFE") == 0);
+        lv_textarea_set_text(search, "");
+    }
+
+    model.snap.state = PS_PRINT_PRINTING;
+    ps_ui_set_model(&model);
+    content = ps_shell_content();
+    label = test_ui_find_label_text(content, "USER_MACRO", false);
+    PS_CHECK(label && lv_obj_has_state(lv_obj_get_parent(label), LV_STATE_DISABLED));
+    test_ui_click_label_button(content, "USER_MACRO");
+    PS_CHECK(capture.calls == 2);
+    PS_CHECK(test_ui_find_label_text(content, "Macros are available when the printer is idle",
+                                     false) != NULL);
+
+    test_ui_click_label_button(content, "Internal macros: On");
+    model.snap.state = PS_PRINT_STANDBY;
+    model.caps.object_count = 0;
+    ps_ui_set_model(&model);
+    content = ps_shell_content();
+    PS_CHECK(test_ui_find_label_text(content, PS_UI_TR(macro_empty), false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Internal macros: Off", false) == NULL);
+    lv_obj_update_layout(content);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("console-macros-empty", w, h);
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_set_model(&model);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Printer connection unavailable", false) !=
+             NULL);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("console-macros-offline", w, h);
+
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
     ps_console_show_tab(0);

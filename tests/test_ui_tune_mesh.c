@@ -5,6 +5,7 @@
  * Lifetime: Malloc per size, freed after each size.
  * Related: ui/ps_ui.h, sim/ps_mock.c, layout/ps_breakpoint.h
  */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,14 +54,41 @@
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
 
+typedef struct tune_capture {
+    gcode_capture commands;
+    ps_command_intent last;
+} tune_capture;
+
+static ps_err_t capture_tune(const ps_command_intent *intent, void *user) {
+    tune_capture *capture = user;
+    capture->last = *intent;
+    return sink_capture_gcode(intent, &capture->commands);
+}
+
+static void check_tune_limit(const tune_capture *capture, int calls, ps_tune_limit kind,
+                             float value) {
+    PS_CHECK(capture->commands.calls == calls);
+    PS_CHECK(capture->last.kind == PS_INTENT_TUNE_LIMIT);
+    PS_CHECK(capture->last.data.tune_limit.kind == kind);
+    PS_CHECK(fabsf(capture->last.data.tune_limit.value - value) < 0.0001f);
+}
+
+static bool control_disabled(lv_obj_t *root, const char *label) {
+    lv_obj_t *text = test_ui_find_label_text(root, label, false);
+    return text && lv_obj_has_state(lv_obj_get_parent(text), LV_STATE_DISABLED);
+}
+
 void check_m17_tune(int32_t w, int32_t h) {
     ps_ui_model model;
-    gcode_capture capture = {0};
+    tune_capture capture = {0};
     lv_obj_t *content;
     lv_obj_t *card;
     test_ui_fill_live(&model, false, true);
     model.firmware = PS_FIRMWARE_KALICO;
-    model.caps.flags |= PS_CAP_MPC;
+    model.caps.flags |= PS_CAP_MPC | PS_CAP_TOOLHEAD;
+    model.control_enabled = true;
+    model.caps.object_count = 1;
+    snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "extruder");
     model.snap.pressure_advance_valid = true;
     model.snap.pressure_advance = 0.04f;
     model.snap.max_accel_valid = true;
@@ -70,6 +98,8 @@ void check_m17_tune(int32_t w, int32_t h) {
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(1);
     lv_obj_clean(lv_layer_top());
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(capture_tune, &capture);
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_console);
     lv_obj_update_layout(ps_shell_content());
@@ -86,9 +116,6 @@ void check_m17_tune(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "300.0", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Kalico MPC filament feedforward", false) == NULL);
 
-    ps_ui_intent_set_control(true);
-    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
-
     card = find_card_by_title(content, "Pressure advance");
     PS_CHECK(card != NULL);
     if (card) {
@@ -102,32 +129,43 @@ void check_m17_tune(int32_t w, int32_t h) {
             PS_CHECK(val_area.y1 >= card_area.y1 && val_area.y2 <= card_area.y2);
         }
         test_ui_click_label_button(card, "-");
-        PS_CHECK(capture.calls == 1);
-        PS_CHECK(strcmp(capture.text, "SET_PRESSURE_ADVANCE ADVANCE=0.03") == 0);
+        check_tune_limit(&capture, 1, PS_TUNE_PRESSURE_ADVANCE, 0.03f);
         test_ui_click_label_button(card, "+");
-        PS_CHECK(capture.calls == 2);
-        PS_CHECK(strcmp(capture.text, "SET_PRESSURE_ADVANCE ADVANCE=0.05") == 0);
+        check_tune_limit(&capture, 2, PS_TUNE_PRESSURE_ADVANCE, 0.05f);
     }
     card = find_card_by_title(content, "Max accel (mm/s^2)");
     PS_CHECK(card != NULL);
     if (card) {
         test_ui_click_label_button(card, "-");
-        PS_CHECK(capture.calls == 3);
-        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT ACCEL=4900") == 0);
+        check_tune_limit(&capture, 3, PS_TUNE_ACCELERATION, 4900.0f);
         test_ui_click_label_button(card, "+");
-        PS_CHECK(capture.calls == 4);
-        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT ACCEL=5100") == 0);
+        check_tune_limit(&capture, 4, PS_TUNE_ACCELERATION, 5100.0f);
     }
     card = find_card_by_title(content, "Max velocity (mm/s)");
     PS_CHECK(card != NULL);
     if (card) {
         test_ui_click_label_button(card, "-");
-        PS_CHECK(capture.calls == 5);
-        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT VELOCITY=290.0") == 0);
+        check_tune_limit(&capture, 5, PS_TUNE_VELOCITY, 290.0f);
         test_ui_click_label_button(card, "+");
-        PS_CHECK(capture.calls == 6);
-        PS_CHECK(strcmp(capture.text, "SET_VELOCITY_LIMIT VELOCITY=310.0") == 0);
+        check_tune_limit(&capture, 6, PS_TUNE_VELOCITY, 310.0f);
     }
+    lv_obj_t *speed = find_card_by_title(content, "Speed factor");
+    PS_CHECK(control_disabled(speed, "+"));
+    model.snap.state = PS_PRINT_PRINTING;
+    model.snap.pressure_advance_valid = false;
+    ps_ui_set_model(&model);
+    PS_CHECK(speed && !control_disabled(speed, "+"));
+    test_ui_click_label_button(speed, "+");
+    PS_CHECK(capture.commands.calls == 7 && capture.last.kind == PS_INTENT_TUNE_SPEED);
+    lv_obj_t *pa = find_card_by_title(content, "Pressure advance");
+    PS_CHECK(control_disabled(pa, "+"));
+    test_ui_click_label_button(pa, "+");
+    PS_CHECK(capture.commands.calls == 7);
+    lv_obj_update_layout(content);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("console-tune-telemetry-unavailable", w, h);
+    model.snap.state = PS_PRINT_STANDBY;
+    ps_ui_set_model(&model);
     test_ui_click_label_button(content, "Calibrate");
     test_ui_click_label_button(content, "PID / MPC & Level");
     lv_obj_update_layout(content);
@@ -137,8 +175,9 @@ void check_m17_tune(int32_t w, int32_t h) {
     PS_CHECK(card != NULL);
     if (card) {
         test_ui_click_label_button(card, "PETG (2.20)");
-        PS_CHECK(capture.calls == 7);
-        PS_CHECK(strcmp(capture.text, "MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=2.20") == 0);
+        PS_CHECK(capture.commands.calls == 8);
+        PS_CHECK(strcmp(capture.commands.text,
+                        "MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=2.20") == 0);
     }
 
     model.firmware = PS_FIRMWARE_KLIPPER;
@@ -192,11 +231,15 @@ void check_m17_mesh(int32_t w, int32_t h) {
     gcode_capture capture = {0};
     lv_obj_t *content;
     test_ui_fill_live(&model, false, true);
+    model.control_enabled = true;
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(2);
     lv_obj_clean(lv_layer_top());
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_console);
+    test_ui_click_label_button(ps_shell_content(), "Bed Mesh");
     lv_obj_update_layout(ps_shell_content());
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m17-mesh", w, h);
@@ -210,8 +253,6 @@ void check_m17_mesh(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "Clear", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Probe", false) != NULL);
 
-    ps_ui_intent_set_control(true);
-    ps_ui_intent_set_sink(sink_capture_gcode, &capture);
     test_ui_click_label_button(content, "Load");
     PS_CHECK(capture.calls == 1);
     PS_CHECK(capture.kind == PS_INTENT_GCODE);
@@ -220,46 +261,43 @@ void check_m17_mesh(int32_t w, int32_t h) {
     PS_CHECK(capture.calls == 2);
     PS_CHECK(capture.kind == PS_INTENT_GCODE);
     PS_CHECK(strcmp(capture.text, "BED_MESH_CLEAR") == 0);
-    {
-        lv_mem_monitor_t mon;
-        lv_mem_monitor(&mon);
-        fprintf(stderr, "MEM mesh before probe used=%u total=%u max=%u frag=%u\n",
-                (unsigned)(mon.total_size - mon.free_size), (unsigned)mon.total_size,
-                (unsigned)mon.max_used, (unsigned)mon.frag_pct);
-    }
     test_ui_click_label_button(content, "Probe");
+    PS_CHECK(capture.calls == 2);
     test_ui_click_label_button(ps_ui_layer(), "Confirm");
-    PS_CHECK(capture.calls == 3);
-    PS_CHECK(capture.kind == PS_INTENT_BED_MESH_CALIBRATE);
+    PS_CHECK(capture.calls == 3 && capture.kind == PS_INTENT_BED_MESH_CALIBRATE);
 
-    ps_ui_model *live = (ps_ui_model *)ps_ui_model_get();
-    static const char invalid[] = {'"', '\r', '\n', 127};
-    for (size_t i = 0; i < sizeof(invalid); i++) {
-        snprintf(live->snap.mesh_profile, sizeof(live->snap.mesh_profile), "profile%cname",
-                 invalid[i]);
-        test_ui_click_label_button(ps_shell_content(), "Load");
+    lv_obj_t *input = test_ui_find_textarea(content);
+    PS_CHECK(input != NULL);
+    if (input) {
+        lv_textarea_set_text(input, "saved mesh");
+        test_ui_click_label_button(content, "Save profile");
         PS_CHECK(capture.calls == 3);
-        lv_obj_clean(lv_layer_top());
+        test_ui_click_label_button(ps_ui_layer(), "Save profile");
+        PS_CHECK(capture.calls == 4 && capture.kind == PS_INTENT_GCODE);
+        PS_CHECK(strcmp(capture.text, "BED_MESH_PROFILE SAVE=\"saved mesh\"") == 0);
+
+        static const char *const invalid[] = {"", "profile;name", "profile#name", "profile\"name"};
+        for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+            lv_textarea_set_text(input, invalid[i]);
+            test_ui_click_label_button(content, "Load");
+            PS_CHECK(capture.calls == 4);
+        }
+        PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Invalid mesh profile name", false) !=
+                 NULL);
+        lv_refr_now(NULL);
+        test_ui_dump_ppm("console-mesh-profile-error", w, h);
     }
-    memset(live->snap.mesh_profile, 'x', sizeof(live->snap.mesh_profile));
-    test_ui_click_label_button(ps_shell_content(), "Load");
-    PS_CHECK(capture.calls == 3);
-    memcpy(live->snap.mesh_profile, model.snap.mesh_profile, sizeof(live->snap.mesh_profile));
 
     empty = model;
     empty.snap.mesh_valid = false;
     empty.snap.mesh_rows = 0;
     empty.snap.mesh_cols = 0;
+    empty.snap.mesh_profile[0] = 0;
     lv_obj_clean(lv_layer_top());
-    fprintf(stderr, "mesh empty build\n");
     ps_ui_build(lv_screen_active(), &empty);
-    fprintf(stderr, "mesh empty build done\n");
     ps_ui_show_screen(PS_SCREEN_ID_console);
-    fprintf(stderr, "mesh empty show done\n");
     lv_obj_update_layout(ps_shell_content());
-    fprintf(stderr, "mesh empty layout\n");
     lv_refr_now(lv_display_get_default());
-    fprintf(stderr, "mesh empty refr\n");
     test_ui_dump_ppm("m17-mesh-empty", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     PS_CHECK(strcmp(lv_subject_get_string(ps_subj_mesh_profile), "None") == 0);
@@ -269,6 +307,16 @@ void check_m17_mesh(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "Load", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Clear", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Probe", false) != NULL);
+
+    PS_CHECK(control_disabled(content, "Clear"));
+    PS_CHECK(control_disabled(content, "Save profile"));
+    input = test_ui_find_textarea(content);
+    if (input) {
+        lv_textarea_set_text(input, "saved mesh");
+        test_ui_click_label_button(content, "Load");
+        PS_CHECK(capture.calls == 5 && capture.kind == PS_INTENT_GCODE);
+        PS_CHECK(strcmp(capture.text, "BED_MESH_PROFILE LOAD=\"saved mesh\"") == 0);
+    }
 
     ps_ui_set_model(&model);
     ps_ui_intent_set_sink(NULL, NULL);

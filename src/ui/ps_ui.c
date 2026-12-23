@@ -170,6 +170,12 @@ void ps_ui_set_model(const ps_ui_model *model) {
                                            memcmp(model->caps.objects, s_model.caps.objects,
                                                   LV_MIN(model->caps.object_count, PS_MAX_OBJECTS) *
                                                       sizeof(model->caps.objects[0])) != 0);
+    if (active == PS_SCREEN_ID_console)
+        page_reflow =
+            page_reflow ||
+            (console_commands_changed && ps_ui_screen_subtab(PS_SCREEN_ID_console) == 3) ||
+            model->link_stale != s_model.link_stale ||
+            model->control_enabled != s_model.control_enabled;
     if (active == PS_SCREEN_ID_home || active == PS_SCREEN_ID_print)
         page_reflow =
             page_reflow || model->snap.state != s_model.snap.state || ps_ui_files_differ(model);

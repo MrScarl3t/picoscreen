@@ -85,7 +85,7 @@ static void saved_caption(const ps_ui_model *model, ps_heater_target target, cha
 
 static int32_t clamp_target(ps_heater_target target, int32_t value) {
     const ps_calibration *cal = &ps_ui_model_get()->cal;
-    int32_t lo = target == PS_HEATER_TOOLHEAD ? TARGET_MIN_TOOLHEAD : 0;
+    int32_t lo = target == PS_HEATER_TOOLHEAD ? TARGET_MIN_TOOLHEAD : 1;
     int32_t hi = TARGET_MAX_CHAMBER;
     if (target == PS_HEATER_TOOLHEAD)
         hi = cal->extruder_max_temp_valid ? LV_MIN(TARGET_MAX_TOOLHEAD, (int)cal->extruder_max_temp)
@@ -108,10 +108,10 @@ static int32_t default_target(const ps_ui_model *model, ps_heater_target target)
 }
 
 bool ps_calibrate_heater_available(const ps_ui_model *model, ps_heater_target target) {
-    if (target == PS_HEATER_TOOLHEAD)
-        return true;
     if (model == NULL)
         return false;
+    if (target == PS_HEATER_TOOLHEAD)
+        return (model->caps.flags & PS_CAP_EXTRUDER) != 0;
     if (target == PS_HEATER_BED)
         return (model->caps.flags & PS_CAP_HEATER_BED) != 0;
     if (target == PS_HEATER_CHAMBER)
@@ -134,7 +134,7 @@ int32_t ps_calibrate_heater_target_value(ps_heater_target target) {
 void ps_calibrate_heaters_begin(const ps_ui_model *model) {
     for (int i = 0; i < HEATER_COUNT; i++) {
         s_target[i] = default_target(model, (ps_heater_target)i);
-        s_mpc[i] = saved_mpc(model, (ps_heater_target)i);
+        s_mpc[i] = mpc_capable(model) && saved_mpc(model, (ps_heater_target)i);
     }
 }
 
@@ -258,7 +258,7 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
         }
     }
 
-    if (is_kalico(model)) {
+    if (mpc_capable(model) && target != PS_HEATER_CHAMBER) {
         lv_obj_t *modes = ps_ui_row(top);
         ps_ui_pad(modes, 0, 0, m3e_space(1));
         s_mode_pid[index] = small_button(modes, "PID", M3E_BUTTON_OUTLINED, mode_pressed,

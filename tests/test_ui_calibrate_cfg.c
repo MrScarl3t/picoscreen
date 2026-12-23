@@ -88,12 +88,29 @@ static void fill_calibration(ps_ui_model *model) {
     cal->pid_kd = 304.317f;
 }
 
+typedef struct calibration_capture {
+    unsigned calls;
+    ps_command_intent intent;
+} calibration_capture;
+
+static ps_err_t capture_calibration(const ps_command_intent *intent, void *user) {
+    calibration_capture *capture = user;
+    capture->calls++;
+    capture->intent = *intent;
+    return PS_OK;
+}
+
 void check_m21_calibrate_cfg(int32_t w, int32_t h) {
     ps_ui_model model;
     ps_ui_model empty;
+    calibration_capture capture = {0};
     lv_obj_t *content;
     test_ui_fill_live(&model, false, true);
     fill_calibration(&model);
+    model.control_enabled = true;
+    model.caps.flags |= PS_CAP_RESONANCE_TESTER | PS_CAP_SCREWS_TILT;
+    ps_ui_intent_set_sink(capture_calibration, &capture);
+    ps_ui_intent_set_control(true);
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(2);
     lv_obj_clean(lv_layer_top());
@@ -108,9 +125,17 @@ void check_m21_calibrate_cfg(int32_t w, int32_t h) {
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_find_label_text(content, "mzv @ 54.6 Hz", true) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "mzv @ 47.0 Hz", true) != NULL);
+    test_ui_click_label_button(content, "Calibrate X");
+    PS_CHECK(capture.calls == 0);
+    test_ui_click_label_button(ps_ui_layer(), "Calibrate");
+    PS_CHECK(capture.calls == 1 && capture.intent.kind == PS_INTENT_INPUT_SHAPER &&
+             capture.intent.confirmed && capture.intent.data.shaper.axis == 'X');
     test_ui_click_label_button(content, "Probe & Sheets");
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_find_label_text(content, "Z-offset +0.000 mm", true) != NULL);
+    test_ui_click_label_button(content, "Screws Tilt");
+    test_ui_click_label_button(ps_ui_layer(), "Confirm");
+    PS_CHECK(capture.calls == 2 && capture.intent.kind == PS_INTENT_SCREWS_TILT_CALCULATE);
     test_ui_click_label_button(content, "PID / MPC & Level");
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_find_label_text(content, "printer.cfg control: mpc", false) != NULL);
@@ -131,8 +156,18 @@ void check_m21_calibrate_cfg(int32_t w, int32_t h) {
         }
     }
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
+    test_ui_click_label_button(content, "Tune all");
+    PS_CHECK(capture.calls == 2);
+    test_ui_click_label_button(ps_ui_layer(), "Start sequential tuning");
+    PS_CHECK(capture.calls == 3 && capture.intent.kind == PS_INTENT_TUNE_ALL_HEATERS &&
+             capture.intent.confirmed && capture.intent.data.tune_all.count == 3);
+    PS_CHECK(capture.intent.data.tune_all.jobs[0].target == PS_HEATER_TOOLHEAD &&
+             capture.intent.data.tune_all.jobs[0].mpc);
+    PS_CHECK(capture.intent.data.tune_all.jobs[1].target == PS_HEATER_BED &&
+             !capture.intent.data.tune_all.jobs[1].mpc);
 
     empty = model;
+    empty.caps.flags &= ~(uint32_t)(PS_CAP_RESONANCE_TESTER | PS_CAP_SCREWS_TILT);
     memset(&empty.cal, 0, sizeof(empty.cal));
     test_ui_click_label_button(content, "Input Shaper");
     lv_obj_clean(lv_layer_top());
@@ -143,6 +178,13 @@ void check_m21_calibrate_cfg(int32_t w, int32_t h) {
     test_ui_click_label_button(content, "Input Shaper");
     lv_obj_update_layout(content);
     PS_CHECK(test_ui_find_label_text(content, "Not calibrated in printer.cfg", true) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Resonance test unavailable", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Calibrate X", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(content, "Screws Tilt", false) == NULL);
+    lv_refr_now(NULL);
+    test_ui_dump_ppm("console-calibrate-unavailable", w, h);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
     ps_console_show_tab(0);
     lv_obj_clean(lv_layer_top());
 }

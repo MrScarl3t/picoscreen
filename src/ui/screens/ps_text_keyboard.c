@@ -196,3 +196,35 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
     apply_page();
     return pad;
 }
+
+static void toggle_keyboard(lv_event_t *event) {
+    lv_obj_t *slot = lv_event_get_user_data(event);
+    lv_obj_t *pad = lv_obj_get_child(slot, 0);
+    if (pad) {
+        lv_obj_delete(pad);
+        lv_obj_set_hidden(slot, true);
+        return;
+    }
+    lv_obj_t *textarea = lv_obj_get_user_data(slot);
+    pad = ps_text_keyboard(slot, textarea);
+    if (pad) {
+        lv_obj_set_hidden(slot, false);
+        lv_obj_scroll_to_view_recursive(pad, LV_ANIM_OFF);
+    }
+}
+
+lv_obj_t *ps_text_keyboard_toggle_button(lv_obj_t *parent, lv_obj_t *host, lv_obj_t *textarea) {
+    if (!parent || !host || !textarea)
+        return NULL;
+    lv_obj_t *button = m3e_button_create(parent, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
+    if (!button)
+        return NULL;
+    lv_obj_t *slot = ps_ui_col(host);
+    lv_obj_set_width(slot, LV_PCT(100));
+    lv_obj_set_user_data(slot, textarea);
+    lv_obj_set_hidden(slot, true);
+    ps_ui_compact_button(button, m3e_scale_px(36));
+    lv_obj_set_ext_click_area(button, m3e_space(2));
+    lv_obj_add_event_cb(button, toggle_keyboard, LV_EVENT_CLICKED, slot);
+    return button;
+}

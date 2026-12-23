@@ -47,6 +47,10 @@ static uint32_t capability_for(const char *name) {
     if (strcmp(name, "input_shaper") == 0) {
         return flags | PS_CAP_INPUT_SHAPER;
     }
+    if (strcmp(name, "resonance_tester") == 0)
+        return flags | PS_CAP_RESONANCE_TESTER;
+    if (strcmp(name, "screws_tilt_adjust") == 0)
+        return flags | PS_CAP_SCREWS_TILT;
     if (strcmp(name, "mpc") == 0) {
         return flags | PS_CAP_MPC;
     }
