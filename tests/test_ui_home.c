@@ -75,6 +75,7 @@ void check_home_alerts_tile_800x480(void) {
     lv_obj_t *sub;
     test_ui_fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_home;
+    model.caps.flags &= ~PS_CAP_LIGHT;
     model.show_graph = true;
     model.alert_count = 0;
     model.alerts[0][0] = '\0';
@@ -85,6 +86,19 @@ void check_home_alerts_tile_800x480(void) {
     content = ps_shell_content();
     PS_CHECK(test_ui_find_label_text(content, "Move / Home", false) != NULL);
     PS_CHECK(test_ui_find_label_text(content, "Preheat", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(content, "MOVE", false) == NULL);
+    caption = test_ui_find_label_text(content, "SYSTEM", false);
+    PS_CHECK(caption != NULL);
+    if (caption) {
+        body = lv_obj_get_parent(caption);
+        PS_CHECK(test_ui_find_label_text(body, "Settings", false) != NULL);
+        lv_obj_send_event(lv_obj_get_parent(body), LV_EVENT_CLICKED, NULL);
+        PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
+        ps_ui_show_screen(PS_SCREEN_ID_home);
+        lv_obj_update_layout(ps_shell_content());
+        content = ps_shell_content();
+    }
+
     caption = test_ui_find_label_text(content, "ALERTS", false);
     PS_CHECK(caption != NULL);
     body = caption ? lv_obj_get_parent(caption) : NULL;

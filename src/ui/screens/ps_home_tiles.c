@@ -66,9 +66,9 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     bool compact = m3e_tokens_compact();
     int32_t badge = compact ? m3e_scale_px(24) : m3e_scale_px(28);
     bool motors = motors_tile(m, id);
-    bool move = id == PS_TILE_LIGHT && !(m->caps.flags & PS_CAP_LIGHT);
-    const char *caption = move ? "MOVE" : motors ? "MOTORS" : s_captions[id];
-    const char *glyph = move ? LV_SYMBOL_GPS : motors ? LV_SYMBOL_POWER : s_glyphs[id];
+    bool system = id == PS_TILE_LIGHT && !(m->caps.flags & PS_CAP_LIGHT);
+    const char *caption = system ? "SYSTEM" : motors ? "MOTORS" : s_captions[id];
+    const char *glyph = system ? LV_SYMBOL_SETTINGS : motors ? LV_SYMBOL_POWER : s_glyphs[id];
     t.card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
     lv_obj_set_width(t.card.card, 0);
     lv_obj_set_flex_grow(t.card.card, 1);
@@ -117,7 +117,7 @@ static void tile_pressed(lv_event_t *e) {
     switch (id) {
     case PS_TILE_LIGHT: {
         if (!(m->caps.flags & PS_CAP_LIGHT)) {
-            ps_modal_motion(ps_ui_layer(), ctx);
+            ps_ui_show_screen(PS_SCREEN_ID_system);
             break;
         }
         int pct = lv_subject_get_int(ps_subj_light_pct);

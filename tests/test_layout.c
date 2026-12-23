@@ -58,6 +58,9 @@ static void test_defaults(void) {
     ps_layout_default(&layout);
     PS_CHECK(layout.count == 11);
     PS_CHECK(layout.valid);
+    for (uint8_t i = 0; i < layout.count; i++)
+        for (uint8_t j = i + 1; j < layout.count; j++)
+            PS_CHECK(strcmp(layout.tiles[i].id, layout.tiles[j].id) != 0);
     PS_CHECK(strcmp(layout.tiles[0].id, "quick") == 0);
     PS_CHECK(ps_layout_find(&layout, "light") != NULL);
     PS_CHECK(ps_widget_known("chamber"));
