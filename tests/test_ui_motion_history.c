@@ -1,3 +1,4 @@
+#include "m3e/m3e_modal.h"
 #include "m3e/m3e_motion.h"
 #include "ps_ui_test_harness.h"
 #include "ui/screens/ps_console_terminal.h"
@@ -13,6 +14,46 @@ static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
         if (p == through)
             break;
     }
+}
+
+typedef struct {
+    unsigned calls;
+    ps_command_intent last;
+} motion_capture;
+
+static ps_err_t capture_motion(const ps_command_intent *intent, void *user_data) {
+    motion_capture *capture = user_data;
+    capture->calls++;
+    capture->last = *intent;
+    return PS_OK;
+}
+
+static void check_motion_actions(lv_obj_t *dialog) {
+    motion_capture capture = {0};
+    bool was_control = ps_ui_intent_control();
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(capture_motion, &capture);
+    test_ui_click_label_button(dialog, "50 mm");
+    lv_obj_t *body = m3e_modal_body(dialog);
+    for (int axis = 0; axis < 3; axis++) {
+        lv_obj_t *row = lv_obj_get_child(body, axis + 1);
+        lv_obj_send_event(lv_obj_get_child(row, 1), LV_EVENT_CLICKED, NULL);
+        PS_CHECK(capture.last.kind == PS_INTENT_JOG);
+        PS_CHECK(capture.last.data.jog.axis == 'X' + axis);
+        PS_CHECK(capture.last.data.jog.delta_mm == -50.0f);
+        PS_CHECK(capture.last.data.jog.feedrate == (axis == 2 ? 600u : 3000u));
+        lv_obj_send_event(lv_obj_get_child(row, 2), LV_EVENT_CLICKED, NULL);
+        PS_CHECK(capture.last.data.jog.delta_mm == 50.0f);
+        lv_obj_send_event(lv_obj_get_child(row, 3), LV_EVENT_CLICKED, NULL);
+        PS_CHECK(capture.last.kind == PS_INTENT_HOME);
+        PS_CHECK(capture.last.data.home.axes == (ps_home_axes)(PS_HOME_X + axis));
+    }
+    test_ui_click_label_button(dialog, "All");
+    PS_CHECK(capture.calls == 10);
+    PS_CHECK(capture.last.kind == PS_INTENT_HOME);
+    PS_CHECK(capture.last.data.home.axes == PS_HOME_ALL);
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(was_control);
 }
 
 static void check_tab_transition(ps_ui_model *model) {
@@ -127,13 +168,26 @@ void check_history_and_motion(int32_t w, int32_t h) {
     ps_modal_motion(ps_ui_layer(), ps_ui_ctx_get());
     lv_refr_now(NULL);
     test_ui_dump_ppm("move-home", w, h);
-    static const char *const controls[] = {"1 mm", "Home X", "Extrude 10", "Retract 10",
-                                           "Motors off"};
+    static const char *const controls[] = {"1 mm",       "10 mm",     "50 mm", "Home X",
+                                           "Home Y",     "Home Z",    "All",   "Extrude 10",
+                                           "Retract 10", "Motors off"};
     for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
         lv_obj_t *label = test_ui_find_label_text(ps_ui_layer(), controls[i], false);
         PS_CHECK(label != NULL);
-        if (label)
+        if (label) {
             check_unclipped(lv_obj_get_parent(label), NULL);
+            check_unclipped(label, NULL);
+        }
+    }
+    lv_obj_t *title = test_ui_find_label_text(ps_ui_layer(), "Move / Home", false);
+    PS_CHECK(title != NULL);
+    if (title) {
+        lv_obj_t *dialog = lv_obj_get_parent(lv_obj_get_parent(title));
+        lv_obj_t *body = m3e_modal_body(dialog);
+        PS_CHECK(!lv_obj_is_scrollable(dialog));
+        if ((w == 532 && h == 300) || (w == 800 && h == 480) || (w == 1024 && h == 600))
+            PS_CHECK(!lv_obj_is_scrollable(body));
+        check_motion_actions(dialog);
     }
     lv_obj_clean(ps_ui_layer());
     if (w == 532 && h == 300 && !getenv("PS_UI_CAPTURE_THEME"))

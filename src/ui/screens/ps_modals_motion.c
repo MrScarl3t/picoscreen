@@ -97,9 +97,10 @@ static void axis_row(lv_obj_t *body, int axis) {
         ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), M3E_BUTTON_TONAL);
     lv_obj_set_width(minus, m3e_scale_px(40));
     lv_obj_set_width(plus, m3e_scale_px(40));
-    lv_obj_t *home = ps_modal_action_button(row, LV_SYMBOL_HOME, motion_home,
+    static const char *const HOME_LABELS[] = {"Home X", "Home Y", "Home Z"};
+    lv_obj_t *home = ps_modal_action_button(row, HOME_LABELS[axis], motion_home,
                                             (uintptr_t)(PS_HOME_X + axis), M3E_BUTTON_TEXT);
-    lv_obj_set_width(home, m3e_scale_px(40));
+    lv_obj_set_width(home, m3e_scale_px(80));
     lv_obj_set_flex_grow(minus, 0);
     lv_obj_set_flex_grow(plus, 0);
     lv_obj_set_flex_grow(home, 0);
@@ -129,14 +130,7 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         m3e_button_set_checked(btn, s_step == (i == 0 ? 1 : (i == 1 ? 10 : 50)));
     }
 
-    lv_obj_t *home = ps_ui_row(body);
-    lv_obj_set_width(home, LV_PCT(100));
-    ps_ui_pad(home, 0, 0, m3e_space(1));
-    static const char *const HOME_LABELS[] = {"Home X", "Home Y", "Home Z", "All"};
-    for (int i = 0; i < 4; i++)
-        ps_modal_action_button(home, HOME_LABELS[i], motion_home,
-                               (uintptr_t)(i < 3 ? PS_HOME_X + i : PS_HOME_ALL),
-                               M3E_BUTTON_OUTLINED);
+    ps_modal_action_button(steps, "All", motion_home, PS_HOME_ALL, M3E_BUTTON_OUTLINED);
 
     for (int axis = 0; axis < 3; axis++)
         axis_row(body, axis);
