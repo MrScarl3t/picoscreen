@@ -41,6 +41,31 @@ static uint32_t parse_rgb(const char *text) {
     return (uint32_t)strtol(text, NULL, 16);
 }
 
+/* Recompute swatch size when the card receives its final layout. */
+static void colors_size_changed(lv_event_t *event) {
+    lv_obj_t *body = lv_event_get_target(event);
+    uint32_t count = lv_obj_get_child_count(body) - 1; /* hidden accessible caption */
+    int32_t width = lv_obj_get_content_width(body);
+    int32_t height = lv_obj_get_content_height(body);
+    if (!count || width <= 0 || height <= 0)
+        return;
+    int32_t gap = m3e_scale_px(2);
+    int32_t best = 1;
+    for (uint32_t cols = 1; cols <= count; cols++) {
+        uint32_t rows = (count + cols - 1) / cols;
+        int32_t x = (width - (int32_t)(cols - 1) * gap) / (int32_t)cols;
+        int32_t y = (height - (int32_t)(rows - 1) * gap) / (int32_t)rows;
+        int32_t size = x < y ? x : y;
+        if (size > best)
+            best = size;
+    }
+    int32_t limit = m3e_scale_px(28);
+    if (best > limit)
+        best = limit;
+    for (uint32_t i = 1; i <= count; i++)
+        lv_obj_set_size(lv_obj_get_child(body, (int32_t)i), best, best);
+}
+
 static void bind_clickable_tree(lv_obj_t *tile) {
     uint32_t count = lv_obj_get_child_count(tile);
     for (uint32_t i = 0; i < count; i++) {
@@ -80,12 +105,21 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(t.card.body, 0, m3e_scale_px(2), 0);
     if (id == PS_TILE_COLORS) {
-        uint32_t rgb =
-            m->color_count > 0
-                ? parse_rgb(m->colors[m->active_color < m->color_count ? m->active_color : 0])
-                : 0;
-        (void)(rgb ? m3e_icon_badge_swatch(t.card.body, rgb, badge)
-                   : m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, badge));
+        /* Keep a semantic label in the object tree without rendering text. */
+        t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);
+        lv_obj_set_hidden(t.caption, true);
+        lv_obj_set_flex_flow(t.card.body, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        ps_ui_pad(t.card.body, 0, m3e_scale_px(2), m3e_scale_px(2));
+        uint32_t count = m->color_count < PS_UI_COLORS_MAX ? m->color_count : PS_UI_COLORS_MAX;
+        for (uint32_t i = 0; i < count; i++)
+            m3e_icon_badge_swatch(t.card.body, parse_rgb(m->colors[i]), badge);
+        if (!count)
+            m3e_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, badge);
+        lv_obj_add_event_cb(t.card.body, colors_size_changed, LV_EVENT_SIZE_CHANGED, NULL);
+        bind_clickable_tree(t.card.card);
+        return t;
     } else if (id == PS_TILE_MOTORS && !motors) {
         m3e_icon_badge_icon(t.card.body, M3E_ICON_CHAMBER, badge);
     } else

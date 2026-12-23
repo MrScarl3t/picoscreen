@@ -88,6 +88,8 @@ static void observe_status(lv_obj_t *label, lv_subject_t *subject, int id) {
 
 void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
     char buf[48];
+    if (id == PS_TILE_COLORS)
+        return;
     if (id == PS_TILE_LIGHT && !(m->caps.flags & PS_CAP_LIGHT)) {
         lv_label_set_text(t.value, "Settings");
         lv_label_set_text(t.sub, "");
@@ -121,19 +123,6 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
             lv_label_set_text(t.sub, buf);
         } else
             lv_label_set_text(t.sub, m->fans[0] ? PS_UI_TR(running) : PS_UI_TR(home_all_off));
-        break;
-    case PS_TILE_COLORS:
-        if (!ready) {
-            lv_label_set_text(t.value, m->toolheads <= 1 ? "T0" : "-");
-            lv_label_set_text(t.sub, m->toolheads <= 1 ? PS_UI_TR(toolhead) : "");
-            break;
-        }
-        lv_label_set_text(t.value,
-                          m->colors[m->active_color < m->color_count ? m->active_color : 0]);
-        snprintf(buf, sizeof(buf), "%u loaded", (unsigned)m->color_count);
-        lv_label_set_text(t.sub, buf);
-        ps_ui_fit(t.value);
-        ps_ui_text_center(t.value);
         break;
     case PS_TILE_ALERTS:
         lv_subject_add_observer_obj(ps_subj_alert_count, alert_count_changed, t.value, NULL);

@@ -66,6 +66,55 @@ static bool hcenter_near(lv_obj_t *obj, lv_obj_t *reference, int32_t tolerance_p
     return diff <= tolerance_px * 2;
 }
 
+static void check_colors_tile(void) {
+    static const uint8_t counts[] = {0, 1, 2, 7, 8, 32, 64};
+    for (size_t n = 0; n < sizeof(counts) / sizeof(counts[0]); n++) {
+        ps_ui_model model;
+        test_ui_fill_live(&model, false, true);
+        model.active_screen = PS_SCREEN_ID_home;
+        model.color_count = counts[n];
+        for (uint32_t i = 0; i < model.color_count; i++)
+            snprintf(model.colors[i], sizeof(model.colors[i]), "%06x", (unsigned)(i * 12345));
+        ps_ui_build(lv_screen_active(), &model);
+        ps_ui_show_screen(PS_SCREEN_ID_home);
+        lv_obj_update_layout(ps_shell_content());
+        char tag[32];
+        snprintf(tag, sizeof(tag), "home-colors-%u", (unsigned)counts[n]);
+        lv_refr_now(NULL);
+        test_ui_dump_ppm(tag, lv_display_get_horizontal_resolution(NULL),
+                         lv_display_get_vertical_resolution(NULL));
+        lv_obj_t *caption = test_ui_find_label_text(ps_shell_content(), "COLORS", false);
+        PS_CHECK(caption != NULL);
+        if (!caption)
+            continue;
+        PS_CHECK(lv_obj_is_hidden(caption));
+        lv_obj_t *body = lv_obj_get_parent(caption);
+        PS_CHECK(lv_obj_get_child_count(body) == (uint32_t)(counts[n] ? counts[n] : 1) + 1);
+        lv_area_t bounds;
+        lv_obj_get_coords(body, &bounds);
+        for (uint32_t i = 1; i <= counts[n]; i++) {
+            lv_obj_t *swatch = lv_obj_get_child(body, (int32_t)i);
+            lv_area_t area;
+            lv_obj_get_coords(swatch, &area);
+            PS_CHECK(area.x1 >= bounds.x1 && area.y1 >= bounds.y1);
+            PS_CHECK(area.x2 <= bounds.x2 && area.y2 <= bounds.y2);
+            PS_CHECK(lv_obj_get_width(swatch) > 0);
+            lv_color_t actual = lv_obj_get_style_bg_color(swatch, LV_PART_MAIN);
+            uint32_t expected = (i - 1) * 12345;
+            PS_CHECK(actual.red == (uint8_t)(expected >> 16));
+            PS_CHECK(actual.green == (uint8_t)(expected >> 8));
+            PS_CHECK(actual.blue == (uint8_t)expected);
+            for (uint32_t j = 1; j < i; j++) {
+                lv_area_t other;
+                lv_obj_get_coords(lv_obj_get_child(body, (int32_t)j), &other);
+                PS_CHECK(area.x2 < other.x1 || other.x2 < area.x1 || area.y2 < other.y1 ||
+                         other.y2 < area.y1);
+            }
+        }
+        lv_obj_clean(lv_layer_top());
+    }
+}
+
 void check_home_alerts_tile_800x480(void) {
     ps_ui_model model;
     lv_obj_t *content;
@@ -137,6 +186,7 @@ void check_home_alerts_tile_800x480(void) {
 }
 
 void check_m22_home_typography(int32_t w, int32_t h) {
+    check_colors_tile();
     ps_ui_model model;
     lv_obj_t *content;
     lv_obj_t *title;
