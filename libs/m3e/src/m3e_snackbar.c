@@ -139,13 +139,16 @@ lv_obj_t *m3e_snackbar_create(lv_obj_t *parent, const char *text, uint32_t durat
     }
 
     uint32_t enter_ms = m3e_motion_duration(M3E_SPRING_EFFECTS, 240);
-    uint32_t wait_ms = duration_ms > UINT32_MAX - enter_ms ? UINT32_MAX : duration_ms + enter_ms;
-    state->timer = lv_timer_create(dismiss_elapsed, LV_MAX(1U, wait_ms), bar);
-    if (!state->timer) {
-        lv_obj_delete(bar);
-        return NULL;
+    if (duration_ms) {
+        uint32_t wait_ms =
+            duration_ms > UINT32_MAX - enter_ms ? UINT32_MAX : duration_ms + enter_ms;
+        state->timer = lv_timer_create(dismiss_elapsed, wait_ms, bar);
+        if (!state->timer) {
+            lv_obj_delete(bar);
+            return NULL;
+        }
+        lv_timer_set_repeat_count(state->timer, 1);
     }
-    lv_timer_set_repeat_count(state->timer, 1);
     if (enter_ms) {
         lv_obj_update_layout(bar);
         slide(bar, slide_distance(bar), 0, enter_ms);

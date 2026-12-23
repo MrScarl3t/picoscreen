@@ -181,7 +181,9 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   each frame. Only active spool cards request halo animation. Print progress
   tracks the existing progress subject and the floating actions live in the
   print card body. The overlay facade pauses decorative progress and spool
-  animation for dark sleep, AOD, screen lock, and printer faults.
+  animation for dark sleep, AOD, screen lock, and printer faults. The shell
+  owns one warning timer per connection outage. It cancels the waiting
+  Snackbar on reconnection or firmware shutdown, which takes priority.
 - The self-update check polls the hash and manifest child through the main
   event loop. Missing or invalid `BUILD-INFO` leaves the build unverified and
   requires explicit consent to install. If an expected digest is available,

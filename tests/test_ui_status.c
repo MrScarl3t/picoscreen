@@ -1,62 +1,47 @@
 /*
- * Purpose: Headless smoke test rendering every view at all five breakpoints.
- * Ownership: Test owns the display and framebuffer; no files are written.
- * Threading: Single-threaded; LVGL initialised once.
- * Lifetime: Malloc per size, freed after each size.
- * Related: ui/ps_ui.h, sim/ps_mock.c, layout/ps_breakpoint.h
+ * Purpose: Tests connection notices, E-STOP feedback, and overlay cleanup.
+ * Ownership: Test harness owns the display and framebuffer.
+ * Threading: Single-threaded; LVGL is initialised by the test runner.
+ * Lifetime: Each test creates or rebuilds its UI before interaction.
+ * Related: ui/ps_shell_banners.c, ui/ps_overlays.c, ui/ps_ui_intent.c.
  */
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "lvgl.h"
 
-#include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
-#include "ps_mock.h"
 #include "ps_test_util.h"
+#include "ps_ui_test_harness.h"
 #include "test_ui_internal.h"
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
-#include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
-#include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
-#include "ui/ps_ui_util.h"
-#include "ui/ps_usb_banner.h"
-#include "ui/screens/ps_calibration.h"
-#include "ui/screens/ps_console_autocomplete.h"
-#include "ui/screens/ps_guide_tour.h"
-#include "ui/screens/ps_home_graph.h"
-#include "ui/screens/ps_modal_camera.h"
-#include "ui/screens/ps_modal_color.h"
-#include "ui/screens/ps_modal_dryer.h"
-#include "ui/screens/ps_modal_exclude.h"
-#include "ui/screens/ps_modal_file.h"
-#include "ui/screens/ps_modal_mmu_path.h"
-#include "ui/screens/ps_modal_stats.h"
-#include "ui/screens/ps_modal_temp_internal.h"
-#include "ui/screens/ps_modals.h"
-#include "ui/screens/ps_print_badge.h"
-#include "ui/screens/ps_print_folders.h"
-#include "ui/screens/ps_print_layout.h"
-#include "ui/screens/ps_print_screens.h"
-#include "ui/screens/ps_print_titles.h"
-#include "ui/screens/ps_spools_editor.h"
-#include "ui/screens/ps_spools_host.h"
-#include "ui/screens/ps_spools_pick.h"
-#include "ui/screens/ps_spools_remaining.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
-#include "ui/screens/ps_wizard_int.h"
+
+static const char waiting_text[] = "Waiting for Klipper";
+static const char warning_text[] = "Klipper connection unavailable";
+
+static lv_obj_t *connection_text(const char *text) {
+    return test_ui_find_label_text(ps_ui_layer(), text, false);
+}
+
+static void advance_connection_clock(uint32_t ms) {
+    lv_tick_inc(ms);
+    lv_timer_handler();
+}
 
 void check_status_banner(void) {
+    if (!display_create(532, 300)) {
+        PS_CHECK(false);
+        return;
+    }
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
     model.active_screen = 0;
-    lv_obj_clean(lv_layer_top());
+    model.animations = false;
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(0);
     lv_obj_t *content = ps_shell_content();
@@ -67,6 +52,7 @@ void check_status_banner(void) {
         return;
     PS_CHECK(lv_obj_is_hidden(status));
     PS_CHECK(strcmp(lv_label_get_text(status), "") == 0);
+    PS_CHECK(!connection_text(waiting_text));
     ps_shell_banner("Transient", true);
     PS_CHECK(!lv_obj_is_hidden(transient));
     ps_shell_banner(NULL, false);
@@ -74,36 +60,99 @@ void check_status_banner(void) {
 
     model.link_state = PS_LINK_DISCONNECTED;
     ps_ui_set_model(&model);
-    PS_CHECK(!lv_obj_is_hidden(status));
-    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
-                     strlen("Moonraker disconnected")) == 0);
-    ps_shell_banner("Transient", true);
-    PS_CHECK(!lv_obj_is_hidden(status));
-    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
-                     strlen("Moonraker disconnected")) == 0);
-    ps_shell_banner("", false);
-    PS_CHECK(!lv_obj_is_hidden(status));
-
-    model.link_state = PS_LINK_STALE;
-    ps_ui_set_model(&model);
-    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker connection stale",
-                     strlen("Moonraker connection stale")) == 0);
+    PS_CHECK(lv_obj_is_hidden(status));
+    lv_obj_t *waiting = connection_text(waiting_text);
+    PS_CHECK(waiting != NULL);
+    advance_connection_clock(10000);
     model.link_state = PS_LINK_CONNECTING;
     ps_ui_set_model(&model);
-    PS_CHECK(strncmp(lv_label_get_text(status), "Moonraker disconnected",
-                     strlen("Moonraker disconnected")) == 0);
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_set_model(&model);
+    ps_ui_rebuild();
+    status = lv_obj_get_child(ps_shell_content(), 0);
+    PS_CHECK(lv_obj_is_hidden(status));
+    PS_CHECK(connection_text(waiting_text) == waiting);
+    advance_connection_clock(19999);
+    PS_CHECK(connection_text(waiting_text) != NULL);
+    PS_CHECK(!connection_text(warning_text));
+    advance_connection_clock(1);
+    PS_CHECK(!connection_text(waiting_text));
+    lv_obj_t *warning = connection_text(warning_text);
+    PS_CHECK(warning != NULL);
+    PS_CHECK(lv_obj_is_hidden(status));
+    if (warning) {
+        lv_obj_t *bar = lv_obj_get_parent(warning);
+        lv_obj_update_layout(bar);
+        lv_area_t bounds;
+        lv_obj_get_coords(bar, &bounds);
+        PS_CHECK(bounds.x1 >= 0 && bounds.y1 >= 0 && bounds.x2 < 532 && bounds.y2 < 300);
+        lv_obj_t *action = test_ui_find_label_text(bar, "Recovery", false);
+        PS_CHECK(action != NULL);
+        if (action) {
+            lv_obj_get_coords(action, &bounds);
+            lv_point_t center = {(bounds.x1 + bounds.x2) / 2, (bounds.y1 + bounds.y2) / 2};
+            PS_CHECK(lv_indev_search_obj(lv_layer_top(), &center) == lv_obj_get_parent(action));
+        }
+    }
+    advance_connection_clock(5999);
+    PS_CHECK(connection_text(warning_text) != NULL);
+    advance_connection_clock(1);
+    PS_CHECK(!connection_text(warning_text));
+    ps_ui_set_model(&model);
+    advance_connection_clock(30000);
+    PS_CHECK(!connection_text(waiting_text) && !connection_text(warning_text));
+
     model.link_state = PS_LINK_LIVE;
     ps_ui_set_model(&model);
-    PS_CHECK(lv_obj_is_hidden(status));
+    model.link_state = PS_LINK_STALE;
+    ps_ui_set_model(&model);
+    PS_CHECK(connection_text(waiting_text) != NULL);
+    advance_connection_clock(29999);
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_set_model(&model);
+    PS_CHECK(!connection_text(waiting_text));
+    advance_connection_clock(1);
+    PS_CHECK(!connection_text(warning_text));
 
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_set_model(&model);
+    PS_CHECK(connection_text(waiting_text) != NULL);
+    advance_connection_clock(29999);
+    PS_CHECK(!connection_text(warning_text));
+    advance_connection_clock(1);
+    PS_CHECK(connection_text(warning_text) != NULL);
+    test_ui_click_label_button(ps_ui_layer(), "Recovery");
+    PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
+    PS_CHECK(ps_system_section_current() == PS_SYS_RELIABILITY);
+    PS_CHECK(!connection_text(warning_text));
+
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_set_model(&model);
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_set_model(&model);
+    PS_CHECK(connection_text(waiting_text) != NULL);
     model.klippy_shutdown = true;
     ps_ui_set_model(&model);
     PS_CHECK(!lv_obj_is_hidden(status));
     PS_CHECK(strncmp(lv_label_get_text(status), "Klipper shutdown", strlen("Klipper shutdown")) ==
              0);
     PS_CHECK(ps_overlays_fault_active());
+    PS_CHECK(!connection_text(waiting_text));
+    advance_connection_clock(30000);
+    PS_CHECK(!connection_text(warning_text));
+    PS_CHECK(!lv_obj_is_hidden(status));
     lv_obj_clean(lv_layer_top());
     PS_CHECK(!ps_overlays_fault_active());
+
+    model.klippy_shutdown = false;
+    ps_ui_set_model(&model);
+    PS_CHECK(lv_obj_is_hidden(status));
+    PS_CHECK(connection_text(waiting_text) != NULL);
+    lv_obj_clean(lv_layer_top());
+    advance_connection_clock(30000);
+    PS_CHECK(!connection_text(warning_text));
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_set_model(&model);
 }
 
 typedef struct estop_intent_capture {

@@ -31,7 +31,6 @@ lv_obj_t *ps_shell_usb_slot_open(void);
 void ps_shell_usb_slot_close(void);
 void ps_shell_set_selected(int32_t index);
 void ps_shell_banner(const char *text, bool error);
-void ps_shell_status_banner(const char *text);
 /* Repaint live model-derived shell indicators after a subject update. */
 void ps_shell_sync_model(const ps_ui_model *model);
 

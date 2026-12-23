@@ -101,6 +101,9 @@ of PicoScreen's language catalogs.
   banner (`ps_usb_banner`) are app-side UI in `src/ui/`; they compose
   `m3e_modal`, `m3e_button`, `m3e_card`, and `m3e_tokens` role surfaces without
   raw styles or hex literals.
+- The shell uses the Snackbar without automatic dismissal while waiting
+  for Klipper. After 30 seconds it replaces the notice with a timed Snackbar
+  whose Recovery action opens Reliability & Recovery.
 - M19 optional UI: the Home Camera button uses `PS_MODULE_CAMERA` and is
   available on a live Moonraker connection or with `PS_CAP_CAMERA`. The Camera
   modal uses a tonal button to cycle through sources. Dryer controls require

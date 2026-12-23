@@ -18,6 +18,7 @@
 
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
+#include "ui/ps_shell_banners.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_compare.h"
 #include "ui/ps_ui_config_internal.h"
@@ -49,16 +50,6 @@ static bool s_built_dev_mode;
 static bool s_usb_prev;
 void ps_home_graph_tick(void) __attribute__((weak));
 void ps_home_graph_tick(void) {}
-static void update_status_banner(void) {
-    const char *text = "";
-    if (s_model.klippy_shutdown)
-        text = "Klipper shutdown - tap to open Reliability & Recovery";
-    else if (s_model.link_state == PS_LINK_DISCONNECTED || s_model.link_state == PS_LINK_CONNECTING)
-        text = "Moonraker disconnected - tap to open Reliability & Recovery";
-    else if (s_model.link_state == PS_LINK_STALE)
-        text = "Moonraker connection stale - tap to open Reliability & Recovery";
-    ps_shell_status_banner(text);
-}
 
 static void shell_selected(int32_t selected) {
     /* A re-tap returns to the tab root; switching tabs preserves their scroll. */
@@ -79,7 +70,7 @@ static void rebuild(void) {
     ps_shell_build(ps_ui_parent, &s_model, ps_ui_context.bp, shell_selected);
     s_built_dev_mode = s_model.dev_mode;
     ps_ui_show_screen(s_model.active_screen);
-    update_status_banner();
+    ps_shell_banners_update(&s_model);
     ps_usb_banner_attach();
     ps_overlays_update(&s_model);
 }
@@ -220,7 +211,7 @@ static void apply_model(bool shell_reflow, bool page_reflow) {
     if (shell_reflow)
         rebuild();
     else {
-        update_status_banner();
+        ps_shell_banners_update(&s_model);
         ps_overlays_update(&s_model);
     }
     ps_shell_sync_model(&s_model);

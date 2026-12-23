@@ -81,6 +81,8 @@ and pauses when the display enters dark sleep.
   and need an expanded clip region. Keep padding symmetric.
 - Use `ps_ui_toast_show()` for timed command feedback. The Snackbar owns its
   dismissal timer and slides on expressive and essential motion settings.
+  Connection notices come from the shell. Their 30-second wait spans link
+  retries, and the firmware shutdown banner takes priority.
 - Use the shared `ps_ui_card_std()`, `ps_ui_tab_bar()`, `ps_ui_toolbar_row()`,
   `ps_ui_section_header()`, `ps_ui_kv_row()`, `ps_ui_action_button()`, and
   `ps_ui_stat_bar_row()` layout helpers. Use `ps_ui_card_inset()` for shared
