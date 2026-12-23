@@ -21,7 +21,6 @@ typedef struct {
     lv_obj_t *dialog;
     lv_obj_t *readout;
     lv_obj_t *state_label;
-    lv_obj_t *chip;
     lv_obj_t *apply;
     lv_obj_t *slider;
     bool syncing_slider;
@@ -38,7 +37,6 @@ typedef struct {
     int target[3];
 } temp_state;
 
-const char *ps_temp_heater_name(int heater);
 int ps_temp_heater_max(int heater);
 void ps_temp_slider_changed(lv_event_t *event);
 void ps_temp_paint(temp_state *st);

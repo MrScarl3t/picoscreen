@@ -30,20 +30,16 @@ int ps_temp_heater_max(int heater) {
                : (heater == 2 ? (int)PS_INTENT_MAX_CHAMBER_C : (int)PS_INTENT_MAX_TOOLHEAD_C);
 }
 
-static int heater_now(const temp_state *st, int heater) {
-    return heater == 0   ? (int)st->model->snap.hotend.current_c
-           : heater == 1 ? (int)st->model->snap.bed.current_c
-                         : (int)st->model->snap.chamber.current_c;
+static const ps_heater_state *heater_sensor(const temp_state *st, int heater) {
+    return heater == 0   ? &st->model->snap.hotend
+           : heater == 1 ? &st->model->snap.bed
+                         : &st->model->snap.chamber;
 }
 
 static int heater_saved(const temp_state *st, int heater) {
     return heater == 0   ? (int)st->model->snap.hotend.target_c
            : heater == 1 ? (int)st->model->snap.bed.target_c
                          : (int)st->model->snap.chamber.target_c;
-}
-
-const char *ps_temp_heater_name(int heater) {
-    return heater == 1 ? "Heated Bed" : (heater == 2 ? "Chamber" : "Toolhead");
 }
 
 static int preset_value(const temp_state *st, int preset) {
@@ -54,24 +50,14 @@ void ps_temp_paint(temp_state *st) {
     char text[64];
     int value = st->target[st->active];
     int saved = heater_saved(st, st->active);
-    int now = heater_now(st, st->active);
+    const ps_heater_state *sensor = heater_sensor(st, st->active);
     snprintf(text, sizeof(text), "%d °C", value);
     lv_label_set_text(st->readout, text);
-    if (value != saved) {
-        lv_label_set_text(st->state_label, "Unsaved target");
-    } else if (saved <= 0) {
-        lv_label_set_text(st->state_label, "Heater off");
-    } else {
-        if (now < saved - 2)
-            snprintf(text, sizeof(text), "Heating - now %d °C", now);
-        else if (now > saved + 2)
-            snprintf(text, sizeof(text), "Cooling - now %d °C", now);
-        else
-            snprintf(text, sizeof(text), "At target - now %d °C", now);
-        lv_label_set_text(st->state_label, text);
-    }
-    snprintf(text, sizeof(text), PS_UI_TR(temp_now_max), now, ps_temp_heater_max(st->active));
-    lv_label_set_text(st->chip, text);
+    if (sensor->present)
+        snprintf(text, sizeof(text), "Now %d °C", (int)sensor->current_c);
+    else
+        snprintf(text, sizeof(text), "Now —");
+    lv_label_set_text(st->state_label, text);
     if (value == saved)
         snprintf(text, sizeof(text), "%s", PS_UI_TR(apply));
     else
@@ -90,7 +76,7 @@ void ps_temp_paint(temp_state *st) {
         if (!st->preset_labels[i])
             continue;
         m3e_button_set_checked(st->preset_boxes[i], preset_value(st, i) == value);
-        snprintf(text, sizeof(text), "%s %d°", PS_TEMP_PRESET_NAMES[i], preset_value(st, i));
+        snprintf(text, sizeof(text), "%s %d °", PS_TEMP_PRESET_NAMES[i], preset_value(st, i));
         lv_label_set_text(st->preset_labels[i], text);
     }
 }
@@ -160,7 +146,6 @@ void ps_temp_pick_heater(lv_event_t *e) {
     lv_slider_set_range(st->slider, 0, ps_temp_heater_max(heater));
     m3e_slider_animate_to(st->slider, st->target[heater], 0);
     st->syncing_slider = false;
-    m3e_modal_set_title(st->dialog, ps_temp_heater_name(heater));
     ps_temp_paint(st);
 }
 

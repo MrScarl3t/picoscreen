@@ -32,7 +32,7 @@ static void make_pill(lv_obj_t *parent, temp_state *st, int heater, const char *
 
 static void make_step(lv_obj_t *parent, temp_state *st, int value, int32_t height) {
     char text[8];
-    snprintf(text, sizeof(text), "%d°", value);
+    snprintf(text, sizeof(text), "%d °", value);
     lv_obj_t *btn = m3e_connected_group_add(parent, text, value == st->step, ps_temp_pick_step, st);
     lv_obj_set_flex_grow(btn, 1);
     lv_obj_set_width(btn, 0);
@@ -68,13 +68,14 @@ static void make_stepper(lv_obj_t *parent, temp_state *st, const char *text, int
 
 void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
                    ps_heater_target heater, int initial) {
+    (void)title;
     if (!ctx || !ctx->model || ps_temp_open_dialog)
         return;
     bool compact = m3e_tokens_compact();
     int32_t gap = compact ? 4 : 8;
     int32_t pill_h = compact ? 24 : 30;
     int32_t main_h = compact ? 82 : 112;
-    lv_obj_t *dialog = ps_modal_open(parent, title ? title : "Temperature");
+    lv_obj_t *dialog = ps_modal_open(parent, "Temperature");
     if (!dialog)
         return;
     lv_obj_t *body = m3e_modal_body(dialog);
@@ -108,25 +109,25 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     lv_obj_set_user_data(dialog, st);
     ps_temp_open_dialog = dialog;
     st->tick = ps_ui_timer_create(ps_temp_chip_tick, 500, st);
-    m3e_modal_set_title(dialog, ps_temp_heater_name(st->active));
 
     lv_obj_t *head = m3e_connected_group_create(body);
     lv_obj_set_flex_flow(head, LV_FLEX_FLOW_ROW);
     lv_obj_set_size(head, LV_PCT(100), LV_SIZE_CONTENT);
     make_pill(head, st, 0, "T0", pill_h);
+    /* The snapshot exposes only one controllable toolhead heater. */
+    for (int tool = 1; tool < 4; tool++) {
+        char label[4];
+        snprintf(label, sizeof(label), "T%d", tool);
+        lv_obj_t *pill = m3e_connected_group_add(head, label, false, NULL, NULL);
+        lv_obj_set_flex_grow(pill, 1);
+        lv_obj_set_width(pill, 0);
+        lv_obj_set_height(pill, pill_h);
+        lv_obj_set_state(pill, LV_STATE_DISABLED, true);
+    }
     if (ctx->model->caps.flags & PS_CAP_HEATER_BED)
         make_pill(head, st, 1, "Bed", pill_h);
     if (ctx->model->caps.flags & PS_CAP_CHAMBER)
         make_pill(head, st, 2, "Chm", pill_h);
-    /* Keep the live Now/Max readout out of the heater selector row so it cannot
-     * collide with the Chamber pill on compact displays. */
-    lv_obj_t *status = ps_ui_row(body);
-    lv_obj_set_width(status, LV_PCT(100));
-    ps_ui_pad(status, 0, 0, gap);
-    st->chip =
-        ps_ui_chip(status, "", M3E_ROLE_SECONDARY_CONTAINER, M3E_ROLE_ON_SECONDARY_CONTAINER);
-    ps_ui_text_font(st->chip, &lv_font_montserrat_10);
-
     lv_obj_t *main_row = ps_ui_row(body);
     lv_obj_set_size(main_row, LV_PCT(100), main_h);
     lv_obj_set_flex_align(main_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
@@ -135,7 +136,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     lv_obj_t *left = ps_ui_col(main_row);
     lv_obj_set_size(left, LV_PCT(47), main_h);
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(left, 0, gap, 0);
+    ps_ui_pad(left, 0, compact ? 2 : gap, 0);
 
     lv_obj_t *readout_row = ps_ui_row(left);
     lv_obj_set_width(readout_row, LV_PCT(100));

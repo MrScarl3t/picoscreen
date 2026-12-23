@@ -166,6 +166,31 @@ void check_temp_stepper(void) {
         lv_obj_t *buttons[] = {lv_obj_get_parent(minus), lv_obj_get_parent(plus)};
 
         if (i == 0) {
+            PS_CHECK(strcmp(lv_label_get_text(st->readout), "100 °C") == 0);
+            for (int tool = 1; tool < 4; tool++) {
+                char name[4];
+                snprintf(name, sizeof(name), "T%d", tool);
+                lv_obj_t *label = test_ui_find_label_text(dialog, name, false);
+                PS_CHECK(label && lv_obj_has_state(lv_obj_get_parent(label), LV_STATE_DISABLED));
+            }
+            model.snap.hotend.present = true;
+            model.snap.hotend.current_c = 42;
+            ps_ui_set_model(&model);
+            test_ui_advance_ms(500);
+            PS_CHECK(strcmp(lv_label_get_text(st->state_label), "Now 42 °C") == 0);
+            model.snap.hotend.present = false;
+            ps_ui_set_model(&model);
+            test_ui_advance_ms(500);
+            PS_CHECK(strcmp(lv_label_get_text(st->state_label), "Now —") == 0);
+            model.snap.hotend.present = true;
+            ps_ui_set_model(&model);
+            if (st->pills[1]) {
+                lv_obj_send_event(st->pills[1], LV_EVENT_CLICKED, NULL);
+                PS_CHECK(st->active == 1);
+                lv_obj_send_event(st->pills[0], LV_EVENT_CLICKED, NULL);
+                PS_CHECK(st->active == 0);
+                PS_CHECK(strcmp(lv_label_get_text(st->readout), "100 °C") == 0);
+            }
             int target = initial[i];
             for (size_t j = 0; j < sizeof(steps) / sizeof(steps[0]); j++) {
                 lv_obj_send_event(st->step_pills[j], LV_EVENT_CLICKED, NULL);

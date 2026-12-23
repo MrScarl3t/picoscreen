@@ -64,7 +64,7 @@ void check_m19_chamber(int32_t w, int32_t h) {
     ps_ui_show_screen(PS_SCREEN_ID_home);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "CHAMBER", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "38\xC2\xB0", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "38 \xC2\xB0", false) != NULL);
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m19-chamber", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);

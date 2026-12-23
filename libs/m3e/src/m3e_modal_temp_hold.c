@@ -21,7 +21,7 @@ void m3e__temp_update_display(temp_state_t *st) {
     lv_label_set_text(st->display, out);
     if (st->value != st->saved) {
         lv_label_set_text(st->state, "Unsaved target");
-        snprintf(out, sizeof(out), "Apply %.0f°C", (double)st->value);
+        snprintf(out, sizeof(out), "Apply %.0f °C", (double)st->value);
         m3e_button_set_label(st->apply, out);
     } else {
         lv_label_set_text(st->state, st->value > 0.0f ? "Target set" : "Heater off");
@@ -112,10 +112,4 @@ void m3e__temp_step_cb(lv_event_t *e) {
     if (!st)
         return;
     st->step = (int)(intptr_t)lv_obj_get_user_data(pill);
-    lv_obj_t *row = lv_obj_get_parent(pill);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(row); i++) {
-        lv_obj_t *child = lv_obj_get_child(row, (int32_t)i);
-        m3e_style_apply_bg(child,
-                           child == pill ? M3E_ROLE_SECONDARY_CONTAINER : M3E_ROLE_SURFACE_LOW);
-    }
 }

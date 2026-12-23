@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "m3e/m3e_button.h"
+#include "m3e/m3e_inputs.h"
 #include "m3e/m3e_tokens.h"
 
 static const int STEPS[3] = {1, 5, 10};
@@ -140,21 +141,17 @@ lv_obj_t *m3e_temp_dialog_create(lv_obj_t *parent, const char *title, float init
     add_stepper(steppers, st, "-", -1, compact ? 32 : 38);
     add_stepper(steppers, st, "+", 1, compact ? 32 : 38);
 
-    lv_obj_t *step_row = add_box(left, M3E_ROLE_SURFACE, M3E_SHAPE_FULL);
+    lv_obj_t *step_row = m3e_connected_group_create(left);
     lv_obj_set_size(step_row, LV_PCT(100), compact ? 24 : 26);
-    lv_obj_set_style_pad_column(step_row, m3e_space(1), 0);
     for (int i = 0; i < 3; i++) {
-        lv_obj_t *pill = add_box(
-            step_row, i == 1 ? M3E_ROLE_SECONDARY_CONTAINER : M3E_ROLE_SURFACE_LOW, M3E_SHAPE_FULL);
+        char text[8];
+        snprintf(text, sizeof(text), "%d °", STEPS[i]);
+        lv_obj_t *pill = m3e_connected_group_add(step_row, text, i == 1, m3e__temp_step_cb, st);
         lv_obj_set_flex_grow(pill, 1);
+        lv_obj_set_width(pill, 0);
         lv_obj_set_height(pill, LV_PCT(100));
         lv_obj_set_user_data(pill, (void *)(intptr_t)STEPS[i]);
         lv_obj_set_ext_click_area(pill, 8);
-        lv_obj_add_event_cb(pill, m3e__temp_step_cb, LV_EVENT_CLICKED, st);
-        char text[8];
-        snprintf(text, sizeof(text), "%d°", STEPS[i]);
-        lv_obj_t *label = m3e_label_create(pill, text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
-        lv_obj_center(label);
     }
 
     static const int PRESETS[] = {210, 240, 260};

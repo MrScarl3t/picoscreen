@@ -188,7 +188,7 @@ static void check_temp_stepper(void) {
     lv_obj_t *buttons[] = {find_temp_control(dialog, "-"), find_temp_control(dialog, "+")};
     lv_obj_t *cancel = find_temp_control(dialog, "Cancel");
     const int steps[] = {1, 5, 10};
-    const char *labels[] = {"1\xC2\xB0", "5\xC2\xB0", "10\xC2\xB0"};
+    const char *labels[] = {"1 \xC2\xB0", "5 \xC2\xB0", "10 \xC2\xB0"};
     PS_CHECK(buttons[0] && buttons[1] && cancel);
     if (!buttons[0] || !buttons[1] || !cancel) {
         lv_display_delete(display);
