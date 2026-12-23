@@ -44,14 +44,7 @@ static void sort_pressed(lv_event_t *e) {
     ps_ui_refresh_screen();
 }
 
-static void build_inventory_bar(lv_obj_t *parent, const ps_ui_model *model) {
-    lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, m3e_scale_px(32));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, 4);
-    static const char *const sorts[] = {"ID", "Rem%", "Mat", "Color"};
-    (void)ps_ui_segment_compact(row, sorts, 4, (uint8_t)ps_spools_host_sort(), sort_pressed);
+static void mounted_label(lv_obj_t *parent, const ps_ui_model *model) {
     uint32_t mounted = 0;
     if (model->spools.lane_count > 0) {
         for (uint8_t i = 0; i < model->spools.lane_count; i++)
@@ -65,7 +58,7 @@ static void build_inventory_bar(lv_obj_t *parent, const ps_ui_model *model) {
     char text[32];
     snprintf(text, sizeof(text), "Mounted %u/%u", (unsigned)mounted,
              (unsigned)model->spools.spool_count);
-    lv_obj_t *label = ps_ui_label(row, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(label, &lv_font_montserrat_10);
 }
 
@@ -118,6 +111,12 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
         m3e_connected_group_select(bar, (uint32_t)spools_tab(), true);
     if ((ctx->model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0u)
         (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
+    if (spools_tab() == 1) {
+        static const char *const sorts[] = {"ID", "Rem%", "Mat", "Color"};
+        (void)ps_ui_segment(row, sorts, 4, (uint32_t)ps_spools_host_sort(), sort_pressed);
+    }
+    if (spools_tab() == 1)
+        mounted_label(row, ctx->model);
     (void)ps_spools_dryer_button(row, ctx);
     if (tools > 1)
         ps_spools_filter_build(row, slot_total, tools);
@@ -216,8 +215,6 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             shown[shown_count++] = slot;
     }
     build_toolbar(root, total, tools, ctx);
-    if (tab == 1)
-        build_inventory_bar(root, model);
     const char *empty = "No slots match this tool";
     if (tab == 1 && total == 0)
         empty =
