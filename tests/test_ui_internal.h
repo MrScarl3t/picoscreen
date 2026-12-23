@@ -99,6 +99,7 @@ void check_task5_color_grid(int32_t, int32_t);
 void check_task6_group_padding(int32_t, int32_t);
 void capture_spools(int32_t, int32_t);
 void check_task9_spool_layout(int32_t, int32_t);
+void check_task11_spool_activity(int32_t, int32_t);
 void check_task10_sorter(int32_t, int32_t);
 void check_m21_spools_remaining(int32_t, int32_t);
 void check_task8_editor_fit(void);

@@ -286,5 +286,8 @@ and action footer without vertical scrolling at 532x300, 800x480 and 1024x600,
 including 800x480 at 124% scale. Use the viewport width and scaled spacing to
 reflow controls. The headless UI test checks the expanded material choices too.
 
-The Spoolman item dialog can set the active spool. Lane-specific assignments
-require a backend operation that takes a lane.
+The Spoolman item dialog can set the active spool. The inventory card shows
+`ACT` for that spool and keeps its ring still. Toolheads shows `ACT` on a
+loaded slot whose spool assignment matches the active spool. A direct
+single-tool connection uses the active spool for T0 when lane data is absent.
+Lane-specific assignments require a backend operation that takes a lane.

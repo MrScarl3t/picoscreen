@@ -125,7 +125,9 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   `src/ui/ps_ui_segments.c`.
 - Home selects the light or motion tile from the discovered controllable light
   capability. Direct single-tool Spools presents one T0 slot while inventory
-  retains every spool. AFC/MMU lane and path controls require a detected changer.
+  retains every spool. With lane data, Toolheads marks a loaded lane active
+  when its assigned spool ID matches the active spool ID. AFC/MMU lane and
+  path controls require a detected changer.
   The terminal log uses remaining flex space while the keyboard is open or closed.
 - Print queue and history request thumbnail metadata only while their view is
   active and reuse the bounded file thumbnail cache. The camera dialog opens

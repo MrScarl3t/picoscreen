@@ -644,6 +644,7 @@ if(PS_BUILD_TESTS)
     tests/test_ui_usb.c
     tests/test_ui_spools_toolbar.c
     tests/test_ui_spools_sorter.c
+    tests/test_ui_spools_activity.c
     sim/ps_mock.c
     tests/ps_test_util.c)
   target_include_directories(test_ui PRIVATE tests sim)

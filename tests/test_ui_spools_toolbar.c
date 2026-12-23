@@ -93,6 +93,7 @@ void capture_spools(int32_t w, int32_t h) {
 
 void check_task9_spool_layout(int32_t w, int32_t h) {
     check_task10_sorter(w, h);
+    check_task11_spool_activity(w, h);
     static const uint8_t counts[] = {1, 2, 5};
     static const char *const tags[] = {"task9-one", "task9-two", "task9-many"};
     for (size_t n = 0; n < sizeof(counts) / sizeof(counts[0]); n++) {

@@ -144,7 +144,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_clickable(ring_box, false);
     lv_obj_t *ring = m3e_spool_ring_create(ring_box, ring_px);
     m3e_spool_ring_set_color(ring, slot->present ? slot->rgb : 0);
-    m3e_spool_ring_set_active(ring, slot->active);
+    m3e_spool_ring_set_active(ring, !inventory && slot->active);
     m3e_spool_ring_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
 
     char line[80];

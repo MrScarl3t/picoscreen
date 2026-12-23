@@ -41,10 +41,6 @@ static uint32_t source_signature(const ps_spools *spools, uint8_t toolheads, boo
     hash = hash_u32(hash, inventory ? (uint32_t)s_sort_mode : 0u);
     if (!spools)
         return hash_u32(hash, 0);
-    bool use_spools = spools->spool_count > 0 && (inventory || spools->lane_count == 0);
-    bool use_lanes = spools->lane_count > 0 && !use_spools;
-    uint32_t mode = use_spools ? 1u : (use_lanes ? 2u : 0u);
-    hash = hash_u32(hash, mode);
     hash = hash_u32(hash, spools->active_id);
     hash = hash_u32(hash, spools->spool_count);
     hash = hash_u32(hash, spools->lane_count);
@@ -117,9 +113,10 @@ static void init_from_lanes(const ps_spools *spools) {
         if (!slot)
             return;
         slot->present = lane->present || lane->material[0] != '\0';
-        slot->active = lane->spool_id > 0 && (uint32_t)lane->spool_id == spools->active_id;
         slot->rgb = lane->color_rgb;
         slot->source_spool_id = lane->spool_id > 0 ? (uint32_t)lane->spool_id : 0;
+        slot->active = slot->present && slot->source_spool_id != 0 &&
+                       slot->source_spool_id == spools->active_id;
         slot->has_pct = slot->present && pct_of(lane->remaining_pct, &slot->pct);
         copy_text(slot->material, sizeof(slot->material),
                   lane->material[0] ? lane->material : (slot->present ? "Loaded" : ""));
@@ -162,6 +159,9 @@ static uint8_t spool_order(const ps_spools *spools, const ps_spool *out[PS_SPOOL
     }
     return count;
 }
+static bool inventory_spool_active(const ps_spools *spools, const ps_spool *spool) {
+    return spools->active_id != 0 ? spool->id == spools->active_id : spool->active;
+}
 static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool inventory) {
     const ps_spool *ordered[PS_SPOOL_MAX];
     uint8_t count = spool_order(spools, ordered);
@@ -170,8 +170,7 @@ static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool in
     uint8_t visible = direct ? 1 : count;
     if (direct) {
         uint8_t i = 0;
-        while (i < count && !ordered[i]->active &&
-               (!spools->active_id || ordered[i]->id != spools->active_id))
+        while (i < count && !inventory_spool_active(spools, ordered[i]))
             i++;
         if (i == count) {
             (void)new_slot("T0", 0);
@@ -188,7 +187,7 @@ static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool in
         if (!slot)
             return;
         slot->present = true;
-        slot->active = s->active || (spools->active_id != 0 && s->id == spools->active_id);
+        slot->active = direct || (inventory && inventory_spool_active(spools, s));
         slot->rgb = s->color_rgb;
         slot->source_spool_id = s->id;
         slot->grams = s->remaining_g;

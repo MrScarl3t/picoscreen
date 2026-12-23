@@ -36,7 +36,7 @@ typedef struct ps_spool_host_slot {
     uint8_t tool;
     uint8_t group;
     bool present;
-    bool active;
+    bool active; /* Activity in the current view. */
     bool has_pct;
     uint8_t pct;
     uint32_t rgb;

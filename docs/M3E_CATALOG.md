@@ -143,10 +143,12 @@ reference PNGs at 480x320, 532x300, 800x480, 480x800, and 720x720.
 
 - Print file options share the available track width. The modal separates
   confirmed deletion from the print and queue footer controls.
-- Spools uses a connected Toolheads/Spoolman selector and a fixed-slot tool filter. Thumbnails use
-  an elevated tonal backing to keep dark previews visible. The spool editor uses
-  a viewport-width modal with compact material and filament controls. The remaining
-  slider shares its numeric input row when the available width permits.
+- Spools uses a connected Toolheads/Spoolman selector and a fixed-slot tool filter.
+  The spool ring animates only for a visible active Toolheads slot with Full
+  motion enabled. Thumbnails use an elevated tonal backing to keep dark previews
+  visible. The spool editor uses a viewport-width modal with compact material and
+  filament controls. The remaining slider shares its numeric input row when the
+  available width permits.
 - Terminal log actions share the firmware badge row, and Active Print uses
   a tonal status chip when controls are locked.
 - Display Motion uses Off, Essential, Full in ascending order. The Condensed
