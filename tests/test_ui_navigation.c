@@ -165,6 +165,7 @@ void check_m17_console_tabs(void) {
     lv_obj_t *content;
     lv_obj_t *label;
     test_ui_fill_live(&model, false, true);
+    model.caps.flags |= PS_CAP_RESONANCE_TESTER;
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(0);
     lv_obj_clean(lv_layer_top());
@@ -196,13 +197,13 @@ void check_m17_console_tabs(void) {
     lv_obj_update_layout(content);
     test_ui_click_label_button(content, "Input Shaper");
     lv_obj_update_layout(content);
-    label = test_ui_find_label_text(content, "SHAPER_CALIBRATE X", false);
+    label = test_ui_find_label_text(content, "Calibrate X", false);
     PS_CHECK(label != NULL && effectively_visible(label));
 
     ps_ui_refresh_screen();
     lv_obj_update_layout(ps_shell_content());
     content = ps_shell_content();
-    label = test_ui_find_label_text(content, "SHAPER_CALIBRATE X", false);
+    label = test_ui_find_label_text(content, "Calibrate X", false);
     PS_CHECK(label != NULL && effectively_visible(label));
 
     test_ui_click_label_button(content, "Tune");

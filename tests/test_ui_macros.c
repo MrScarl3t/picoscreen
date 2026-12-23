@@ -113,6 +113,7 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
         test_ui_click_label_button(ps_ui_layer(), "Confirm");
         PS_CHECK(capture.calls == 2 && strcmp(capture.text, "HOME_SAFE") == 0);
         lv_textarea_set_text(search, "");
+        lv_obj_send_event(search, LV_EVENT_VALUE_CHANGED, NULL);
     }
 
     model.snap.state = PS_PRINT_PRINTING;
@@ -193,6 +194,7 @@ void check_useful_commands(void) {
     size_t config_length = 0;
     ps_settings_defaults(&settings);
     test_ui_fill_live(&model, false, true);
+    model.control_enabled = true;
     model.active_screen = PS_SCREEN_ID_console;
     model.caps.object_count = 1;
     snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "gcode_macro USER_MACRO");
