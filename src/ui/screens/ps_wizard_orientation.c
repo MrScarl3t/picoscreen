@@ -92,7 +92,7 @@ static void rotation_card(lv_obj_t *row, int32_t degrees, const char *name, bool
     char text[16];
     snprintf(text, sizeof(text), "%d°", (int)degrees);
     lv_obj_t *deg = ps_ui_label(card, text, PS_UI_M3_TEXT_TITLE, fg);
-    ps_ui_text_font(deg, &lv_font_montserrat_20);
+    ps_ui_text_font(deg, ps_ui_m3_font_base(20));
     (void)ps_ui_label(card, name, PS_UI_M3_TEXT_CAPTION, sub);
     lv_obj_add_event_cb(card, rotation_selected, LV_EVENT_CLICKED, (void *)(intptr_t)degrees);
 }
@@ -111,7 +111,7 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
     bool size_ok = ps_policy_setting_key_allowed("display.screen_diagonal_in");
     lv_obj_t *title = ps_ui_label(body, PS_UI_TR(screen_orientation), PS_UI_M3_TEXT_BODY,
                                   PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_16);
+    ps_ui_text_font(title, ps_ui_m3_font_base(16));
     lv_obj_set_width(title, LV_PCT(100));
     ps_ui_text_center(title);
     if (!rotation_ok) {
@@ -135,7 +135,7 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
 
     lv_obj_t *size_title =
         ps_ui_label(body, PS_UI_TR(screen_size), PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(size_title, &lv_font_montserrat_16);
+    ps_ui_text_font(size_title, ps_ui_m3_font_base(16));
     lv_obj_set_width(size_title, LV_PCT(100));
     ps_ui_text_center(size_title);
     const char *const sizes[] = {PS_UI_TR(auto), "3.5\"", "4.3\"", "5.0\"", "7.0\""};

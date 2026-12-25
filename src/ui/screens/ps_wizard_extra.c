@@ -81,7 +81,7 @@ lv_obj_t *ps_wizard_build_guide_toggle(lv_obj_t *parent) {
     lv_obj_set_height(btn, 48);
     lv_obj_set_ext_click_area(btn, 4);
     ps_ui_text_font(lv_obj_get_child(btn, 0),
-                    ps_ui_m3_tokens_compact() ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+                    ps_ui_m3_tokens_compact() ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
     ps_ui_button_fit(btn);
     ps_ui_m3_button_set_checked(btn, s_guide_enabled);
     lv_obj_add_event_cb(btn, guide_toggle_cb, LV_EVENT_CLICKED, NULL);
@@ -110,7 +110,7 @@ void ps_wizard_build_header(lv_obj_t *parent, int32_t step) {
              PS_TR(of, language));
     lv_obj_t *label =
         ps_ui_label(parent, step_text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
 }
 
 static void build_caps_row(lv_obj_t *parent, uint32_t flags) {
@@ -126,14 +126,14 @@ static void build_caps_row(lv_obj_t *parent, uint32_t flags) {
         lv_obj_t *chip =
             ps_ui_chip(row, ps_tr(s_caps[i].label, ps_ui_model_get()->language),
                        PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(chip, &lv_font_montserrat_10);
+        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
         shown++;
     }
     if (shown == 0) {
         lv_obj_t *chip =
             ps_ui_chip(row, PS_UI_TR(none_reported), PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                        PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(chip, &lv_font_montserrat_10);
+        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
     }
 }
 
@@ -150,12 +150,12 @@ static void build_job_queue_notice(lv_obj_t *parent) {
 
     lv_obj_t *icon =
         ps_ui_label(notice, LV_SYMBOL_WARNING, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_WARNING);
-    ps_ui_text_font(icon, &lv_font_montserrat_12);
+    ps_ui_text_font(icon, ps_ui_m3_font_base(12));
     lv_obj_t *msg = ps_ui_label(notice, PS_UI_TR(queue_disabled), PS_UI_M3_TEXT_CAPTION,
                                 PS_UI_M3_ROLE_ON_WARNING);
     lv_obj_set_flex_grow(msg, 1);
     lv_label_set_long_mode(msg, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(msg, &lv_font_montserrat_10);
+    ps_ui_text_font(msg, ps_ui_m3_font_base(10));
 }
 
 void ps_wizard_build_finish_details(lv_obj_t *parent) {
@@ -164,7 +164,7 @@ void ps_wizard_build_finish_details(lv_obj_t *parent) {
     const ps_ui_model *model = ps_ui_model_get();
     lv_obj_t *title = ps_ui_label(parent, PS_UI_TR(detected_capabilities), PS_UI_M3_TEXT_CAPTION,
                                   PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_10);
+    ps_ui_text_font(title, ps_ui_m3_font_base(10));
     build_caps_row(parent, model ? model->caps.flags : 0u);
     if (!ps_ui_queue_available(model))
         build_job_queue_notice(parent);

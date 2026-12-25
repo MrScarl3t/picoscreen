@@ -86,7 +86,7 @@ static lv_obj_t *metric(lv_obj_t *row, const char *name, const char *value) {
 
 static ps_card_parts stats_card(lv_obj_t *body, ps_ui_m3_card_variant_t variant) {
     ps_card_parts card = ps_ui_card_std(body, NULL, variant);
-    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
+    ps_ui_card_inset(&card, ps_ui_m3_compact() ? PS_UI_CARD_TIGHT : PS_UI_CARD_COMPACT);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
     lv_obj_set_clickable(card.card, false);

@@ -62,7 +62,7 @@ static lv_obj_t *compact_btn(lv_obj_t *parent, const char *text,
     lv_obj_set_width(btn, 0);
     lv_obj_t *label = lv_obj_get_child(btn, 0);
     if (label)
-        ps_ui_text_font(label, &lv_font_montserrat_10);
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
     return btn;
 }
 
@@ -186,9 +186,9 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
     lv_obj_set_width(col, 0);
     lv_obj_t *caption =
         ps_ui_caption(col, PS_UI_TR(remaining_weight), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     s_weight_label = ps_ui_label(col, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(s_weight_label, &lv_font_montserrat_16);
+    ps_ui_text_font(s_weight_label, ps_ui_m3_font_base(16));
     paint_weight();
 
     lv_obj_t *wrow = ps_ui_row(body);
@@ -213,7 +213,7 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
         lv_obj_set_ext_click_area(unmount, 8);
         lv_obj_t *ulabel = lv_obj_get_child(unmount, 0);
         if (ulabel)
-            ps_ui_text_font(ulabel, &lv_font_montserrat_10);
+            ps_ui_text_font(ulabel, ps_ui_m3_font_base(10));
         lv_obj_add_event_cb(unmount, unmount_pressed, LV_EVENT_CLICKED, NULL);
         if (!can_act)
             lv_obj_add_state(unmount, LV_STATE_DISABLED);
@@ -224,7 +224,7 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
                                    : (!ps_ui_intent_control() ? PS_UI_TR(read_only_session)
                                                               : PS_UI_TR(spool_missing));
         lv_obj_t *label = ps_ui_caption(body, note, PS_UI_M3_ROLE_ERROR);
-        ps_ui_text_font(label, &lv_font_montserrat_10);
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
     }
 
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);

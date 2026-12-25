@@ -71,8 +71,8 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
         lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
         lv_obj_set_height(chip, 26);
         lv_obj_set_ext_click_area(chip, 12);
-        ps_ui_text_font(chip, &lv_font_montserrat_10);
-        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+        ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
     }
     return bar;
 }

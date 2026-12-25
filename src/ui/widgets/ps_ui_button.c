@@ -173,7 +173,7 @@ static lv_obj_t *make_button(lv_obj_t *parent, const char *label,
     if (compact || st.emphasis)
         ps_ui_m3_ptr(
             text, LV_STYLE_TEXT_FONT,
-            ps_ui_m3_tokens_font_resolve(compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16),
+            ps_ui_m3_tokens_font_resolve(compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(16)),
             0);
     ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
                  ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);

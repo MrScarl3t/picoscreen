@@ -48,7 +48,7 @@ lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename) {
     badge = ps_ui_chip(parent, ps_print_file_type_label(type), bg, fg);
     if (!badge)
         return NULL;
-    ps_ui_text_font(badge, &lv_font_montserrat_12);
+    ps_ui_text_font(badge, ps_ui_m3_font_base(12));
     ps_ui_pad(badge, ps_ui_m3_space(1), 0, 0);
     ps_ui_pad_horizontal(badge, ps_ui_m3_space(2));
     lv_obj_set_clickable(badge, false);

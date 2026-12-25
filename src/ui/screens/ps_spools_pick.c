@@ -71,7 +71,7 @@ static lv_obj_t *build_row(lv_obj_t *list, const ps_spool *spool) {
     lv_obj_move_to_index(swatch, 0);
     lv_obj_t *name = lv_obj_get_child(row, 1);
     if (name) {
-        ps_ui_text_font(name, &lv_font_montserrat_10);
+        ps_ui_text_font(name, ps_ui_m3_font_base(10));
         ps_ui_single_line(name);
         lv_obj_set_flex_grow(name, 1);
         lv_obj_set_width(name, 0);
@@ -79,12 +79,12 @@ static lv_obj_t *build_row(lv_obj_t *list, const ps_spool *spool) {
     const char *material = spool->material[0] ? spool->material : PS_UI_TR(unknown);
     lv_obj_t *mat =
         ps_ui_label(row, material, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(mat, &lv_font_montserrat_10);
+    ps_ui_text_font(mat, ps_ui_m3_font_base(10));
     char grams[24];
     weight_text(grams, sizeof(grams), spool);
     lv_obj_t *amount =
         ps_ui_label(row, grams, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(amount, &lv_font_montserrat_10);
+    ps_ui_text_font(amount, ps_ui_m3_font_base(10));
     return row;
 }
 
@@ -121,7 +121,7 @@ void ps_spools_pick_open(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_spool_pick_c
                                : PS_UI_TR(spoolman_offline);
         lv_obj_t *empty =
             ps_ui_label(body, text, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(empty, &lv_font_montserrat_10);
+        ps_ui_text_font(empty, ps_ui_m3_font_base(10));
     } else {
         for (uint8_t i = 0; i < model->spools.spool_count && i < PS_SPOOL_MAX; i++)
             (void)build_row(body, &model->spools.spools[i]);

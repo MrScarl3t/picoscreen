@@ -91,8 +91,8 @@ void check_font_switch(void) {
     PS_CHECK(ps_ui_model_get()->font == 2);
     model.font = 2;
     ps_ui_set_model(&model);
-    const lv_font_t *mono_font = ps_ui_m3_font_resolve(&lv_font_montserrat_14);
-    PS_CHECK(mono_font != &lv_font_montserrat_14);
+    const lv_font_t *mono_font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(14));
+    PS_CHECK(mono_font != ps_ui_m3_font_base(14));
     int mono = count_labels_with_font(lv_screen_active(), mono_font, &labels);
     PS_CHECK(labels > 0 && mono > 0 && mono < labels);
 

@@ -281,7 +281,7 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
         lv_obj_set_height(ta, ps_ui_m3_scale_px(40));
         lv_obj_set_ext_click_area(ta, ps_ui_m3_scale_px(4));
         lv_obj_set_scrollbar_mode(ta, LV_SCROLLBAR_MODE_OFF);
-        ps_ui_text_font(ta, &lv_font_montserrat_14);
+        ps_ui_text_font(ta, ps_ui_m3_font_base(14));
         lv_obj_add_event_cb(ta, field_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     if (!any_editable) {

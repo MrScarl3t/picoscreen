@@ -258,7 +258,7 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(info, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *front = ps_ui_chip(info, "FRONT - Y MIN", PS_UI_M3_ROLE_PRIMARY_CONTAINER,
                                  PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
-    ps_ui_text_font(front, &lv_font_montserrat_10);
+    ps_ui_text_font(front, ps_ui_m3_font_base(10));
     lv_obj_t *labels = ps_ui_col(info);
     lv_obj_set_flex_grow(labels, 1);
     lv_obj_set_width(labels, 0);
@@ -267,15 +267,15 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_width(prof_row, LV_PCT(100));
     ps_ui_pad(prof_row, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *caption = ps_ui_caption(prof_row, "Profile", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     lv_obj_t *profile = ps_ui_bind_str(prof_row, ps_subj_mesh_profile, PS_UI_M3_TEXT_LABEL,
                                        PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(profile, &lv_font_montserrat_10);
+    ps_ui_text_font(profile, ps_ui_m3_font_base(10));
     ps_ui_fit(profile);
     lv_obj_set_flex_grow(profile, 1);
     lv_obj_t *source =
         ps_ui_caption(labels, "Moonraker bed mesh", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(source, &lv_font_montserrat_10);
+    ps_ui_text_font(source, ps_ui_m3_font_base(10));
     ps_ui_fit(source);
     mesh_actions(pane, snap);
 

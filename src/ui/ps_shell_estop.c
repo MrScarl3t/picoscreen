@@ -62,7 +62,7 @@ lv_obj_t *ps_shell_build_estop(lv_obj_t *parent, bool full_width, bool narrow) {
             ps_ui_m3_label_create(btn, "E-STOP", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_ERROR);
         lv_obj_set_clickable(label, false);
         lv_obj_set_event_bubble(label, true);
-        ps_ui_text_font(label, &lv_font_montserrat_10);
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
     }
     ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(12), 0);
     lv_obj_add_event_cb(btn, estop_pressed, LV_EVENT_CLICKED, NULL);

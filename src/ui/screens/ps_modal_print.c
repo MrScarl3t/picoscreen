@@ -64,13 +64,13 @@ lv_obj_t *ps_modal_file_head_create(lv_obj_t *parent, const ps_ui_file *file,
     lv_obj_t *name = ps_ui_label(info, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_print_action_meta_text(file, meta, sizeof(meta));
     lv_obj_t *meta_label =
         ps_ui_label(info, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(meta_label, LV_PCT(100));
     lv_label_set_long_mode(meta_label, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(meta_label, &lv_font_montserrat_10);
+    ps_ui_text_font(meta_label, ps_ui_m3_font_base(10));
     return head;
 }
 

@@ -46,7 +46,7 @@ static void make_preset(lv_obj_t *parent, temp_state *st, int index, int32_t hei
     lv_obj_set_width(btn, LV_PCT(31));
     lv_obj_t *label = lv_obj_get_child(btn, 0);
     ps_ui_text_center(label);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
     lv_obj_set_user_data(btn, (void *)(intptr_t)index);
     st->preset_boxes[index] = btn;
     st->preset_labels[index] = label;
@@ -147,7 +147,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     lv_obj_set_flex_grow(st->readout, 1);
     lv_obj_set_width(st->readout, 0);
     ps_ui_text_center(st->readout);
-    ps_ui_text_font(st->readout, compact ? &lv_font_montserrat_20 : &lv_font_montserrat_28);
+    ps_ui_text_font(st->readout, compact ? ps_ui_m3_font_base(20) : ps_ui_m3_font_base(28));
     make_stepper(readout_row, st, "+", 1, compact);
 
     st->state_label = ps_ui_m3_label_create(left, "Heater off", PS_UI_M3_TEXT_MICRO,

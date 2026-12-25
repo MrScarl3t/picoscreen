@@ -85,7 +85,7 @@ static lv_obj_t *ps_modal_button_create(lv_obj_t *parent, const char *label,
     }
     if (compact || solid) {
         const lv_font_t *font =
-            ps_ui_m3_font_resolve(compact ? &lv_font_montserrat_10 : &lv_font_montserrat_16);
+            ps_ui_m3_font_resolve(compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(16));
         if (font)
             ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, font, 0);
     }
@@ -158,7 +158,7 @@ static bool ps_modal_build_head(lv_obj_t *dialog, const char *title) {
         return false;
     lv_obj_t *close_label = lv_obj_get_child(close, 0);
     if (close_label) {
-        const lv_font_t *font = ps_ui_m3_font_resolve(&lv_font_montserrat_16);
+        const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(16));
         if (font)
             ps_ui_m3_ptr(close_label, LV_STYLE_TEXT_FONT, font, 0);
     }

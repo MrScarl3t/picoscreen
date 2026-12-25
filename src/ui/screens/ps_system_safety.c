@@ -72,7 +72,7 @@ static void section_pressed(lv_event_t *e) {
 static lv_obj_t *segment_row(lv_obj_t *body, const char *title, const char *const *labels,
                              uint32_t count, uint32_t active, lv_event_cb_t cb) {
     lv_obj_t *label = ps_ui_label(body, title, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
     lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
     lv_obj_set_width(seg, LV_PCT(100));
     return seg;

@@ -110,7 +110,7 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_t *label = ps_ui_label(left, title, PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(label, 1);
     ps_ui_single_line(label);
-    ps_ui_text_font(label, &lv_font_montserrat_16);
+    ps_ui_text_font(label, ps_ui_m3_font_base(16));
 
     lv_obj_t *actions = ps_ui_row(head);
     ps_ui_pad(actions, 0, 0, ps_ui_m3_space(1));
@@ -126,7 +126,7 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
                                           power_pressed, (void *)ctx);
     ps_ui_dense(power);
     lv_obj_set_size(power, LV_SIZE_CONTENT, ps_ui_m3_scale_px(34));
-    ps_ui_text_font(lv_obj_get_child(power, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(power, 0), ps_ui_m3_font_base(12));
     lv_obj_set_ext_click_area(power, 7);
 }
 
@@ -158,7 +158,7 @@ static void add_tile(lv_obj_t *row, const hub_entry *entry, const char *sub, ps_
     lv_obj_t *title = ps_ui_label(card.body, ps_tr(entry->title, ps_ui_model_get()->language),
                                   PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title,
-                    ps_ui_m3_tokens_compact() ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
+                    ps_ui_m3_tokens_compact() ? ps_ui_m3_font_base(12) : ps_ui_m3_font_base(14));
     ps_ui_fit(title);
     ps_ui_text_center(title);
 

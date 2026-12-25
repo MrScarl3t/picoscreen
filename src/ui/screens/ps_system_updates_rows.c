@@ -58,10 +58,10 @@ lv_obj_t *ps_system_updates_row(lv_obj_t *parent, const char *name, const char *
     lv_obj_set_flex_grow(info, 1);
     ps_ui_pad(info, 0, 0, 0);
     lv_obj_t *title = ps_ui_label(info, name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     ps_ui_fit(title);
     lv_obj_t *sub = ps_ui_caption(info, detail, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(sub, &lv_font_montserrat_10);
+    ps_ui_text_font(sub, ps_ui_m3_font_base(10));
     ps_ui_fit(sub);
     return row;
 }
@@ -122,7 +122,7 @@ void ps_system_updates_status(lv_obj_t *row, const char *label, bool current) {
     lv_obj_t *chip =
         ps_ui_chip(row, label, current ? PS_UI_M3_ROLE_SUCCESS : PS_UI_M3_ROLE_SURFACE_HIGH,
                    current ? PS_UI_M3_ROLE_ON_SUCCESS : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(chip, &lv_font_montserrat_10);
+    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
 }
 
 void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component *component) {

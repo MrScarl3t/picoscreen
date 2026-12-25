@@ -116,7 +116,7 @@ static void format_event_age(int64_t at_ms, char *out, size_t cap) {
 static void alerts_section_caption(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_caption(body, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
@@ -126,12 +126,12 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
     lv_obj_t *cap =
         ps_ui_caption(head, PS_UI_TR(alerts_active_title), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(cap, 1);
-    ps_ui_text_font(cap, &lv_font_montserrat_10);
+    ps_ui_text_font(cap, ps_ui_m3_font_base(10));
     char count[12];
     snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
     lv_obj_t *chip =
         ps_ui_chip(head, count, PS_UI_M3_ROLE_ERROR_CONTAINER, PS_UI_M3_ROLE_ON_ERROR_CONTAINER);
-    ps_ui_text_font(chip, &lv_font_montserrat_10);
+    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
     if (model->alert_count == 0) {
         lv_obj_t *empty = ps_ui_label(body, PS_UI_TR(alerts_empty), PS_UI_M3_TEXT_BODY,
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
@@ -147,7 +147,7 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
         lv_obj_set_flex_grow(label, 1);
         lv_obj_set_width(label, 0);
         lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-        ps_ui_text_font(label, &lv_font_montserrat_12);
+        ps_ui_text_font(label, ps_ui_m3_font_base(12));
     }
 }
 
@@ -161,12 +161,12 @@ static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
         ps_ui_label(row, event->title[0] ? event->title : PS_UI_TR(alerts_event_fallback),
                     PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_fit(title);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     if (event->detail[0]) {
         lv_obj_t *detail = ps_ui_caption(row, event->detail, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(detail, LV_PCT(100));
         lv_label_set_long_mode(detail, LV_LABEL_LONG_WRAP);
-        ps_ui_text_font(detail, &lv_font_montserrat_10);
+        ps_ui_text_font(detail, ps_ui_m3_font_base(10));
     }
     char age[24];
     char meta[64];
@@ -175,7 +175,7 @@ static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
              event->acknowledged ? PS_UI_TR(status_acknowledged) : PS_UI_TR(status_new));
     lv_obj_t *label = ps_ui_caption(
         row, meta, event->acknowledged ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_PRIMARY);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -261,7 +261,7 @@ void ps_modal_estop_offline(lv_obj_t *parent) {
         lv_obj_t *badge = ps_ui_chip(notice, PS_UI_TR(estop_offline_chip), PS_UI_M3_ROLE_ERROR,
                                      PS_UI_M3_ROLE_ON_ERROR);
         if (badge) {
-            ps_ui_text_font(badge, &lv_font_montserrat_10);
+            ps_ui_text_font(badge, ps_ui_m3_font_base(10));
             lv_obj_set_clickable(badge, false);
         }
         lv_obj_t *message =

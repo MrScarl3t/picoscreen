@@ -148,7 +148,7 @@ static void stop_pressed(lv_event_t *e) {
 static void build_presets(lv_obj_t *body) {
     lv_obj_t *hint = ps_ui_label(body, PS_UI_TR(dryer_hint), PS_UI_M3_TEXT_LABEL,
                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(hint, &lv_font_montserrat_10);
+    ps_ui_text_font(hint, ps_ui_m3_font_base(10));
     for (int32_t row_idx = 0; row_idx < 2; row_idx++) {
         lv_obj_t *row = ps_ui_row(body);
         lv_obj_set_width(row, LV_PCT(100));
@@ -164,7 +164,7 @@ static void build_presets(lv_obj_t *body) {
             lv_obj_set_width(btn, 0);
             lv_obj_set_ext_click_area(btn, 4);
             if (text) {
-                ps_ui_text_font(text, &lv_font_montserrat_12);
+                ps_ui_text_font(text, ps_ui_m3_font_base(12));
                 ps_ui_button_fit(btn);
             }
             s_preset_btns[idx] = btn;
@@ -191,12 +191,12 @@ static void build_drying(lv_obj_t *body) {
         snprintf(detail, sizeof(detail), "%d°C", (int)s_temp_c);
     }
     lv_obj_t *t = ps_ui_label(card, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(t, &lv_font_montserrat_12);
+    ps_ui_text_font(t, ps_ui_m3_font_base(12));
     lv_obj_t *d = ps_ui_label(card, detail, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(d, &lv_font_montserrat_10);
+    ps_ui_text_font(d, ps_ui_m3_font_base(10));
     lv_obj_t *note = ps_ui_label(body, PS_UI_TR(dryer_active_note), PS_UI_M3_TEXT_LABEL,
                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(note, &lv_font_montserrat_10);
+    ps_ui_text_font(note, ps_ui_m3_font_base(10));
 }
 
 void ps_modal_dryer_open(lv_obj_t *parent) {

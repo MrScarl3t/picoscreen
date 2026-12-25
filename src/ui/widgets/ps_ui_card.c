@@ -366,10 +366,10 @@ lv_obj_t *ps_ui_m3_icon_create(lv_obj_t *parent, ps_ui_m3_icon_id_t id, int32_t 
 
 static const lv_font_t *badge_glyph_font(int32_t size) {
     if (size >= 34)
-        return &lv_font_montserrat_16;
+        return ps_ui_m3_font_base(16);
     if (size >= 24)
-        return &lv_font_montserrat_14;
-    return &lv_font_montserrat_12;
+        return ps_ui_m3_font_base(14);
+    return ps_ui_m3_font_base(12);
 }
 
 /* Badges are pure decoration: they must never swallow the tile's tap. */
@@ -620,7 +620,7 @@ static lv_obj_t *snackbar_button_create(lv_obj_t *parent, const char *label, uin
     }
     ps_ui_m3_rgb(text, LV_STYLE_TEXT_COLOR, accent, 0);
     if (compact) {
-        const lv_font_t *font = ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_10);
+        const lv_font_t *font = ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10));
         if (font)
             ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, font, 0);
     }

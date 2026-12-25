@@ -41,13 +41,13 @@ static lv_obj_t *quick_button(lv_obj_t *parent, const char *symbol, const char *
     icon =
         ps_ui_m3_label_create(btn, symbol, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_text_font(icon,
-                    ps_ui_m3_tokens_compact() ? &lv_font_montserrat_16 : &lv_font_montserrat_20);
+                    ps_ui_m3_tokens_compact() ? ps_ui_m3_font_base(16) : ps_ui_m3_font_base(20));
     lv_obj_move_to_index(icon, 0);
     text = lv_obj_get_child(btn, 1);
     if (text) {
         lv_obj_set_width(text, inline_row ? LV_SIZE_CONTENT : LV_PCT(100));
-        ps_ui_text_font(text, ps_ui_m3_tokens_compact() ? &lv_font_montserrat_10
-                                                        : &lv_font_montserrat_12);
+        ps_ui_text_font(text, ps_ui_m3_tokens_compact() ? ps_ui_m3_font_base(10)
+                                                        : ps_ui_m3_font_base(12));
         ps_ui_text_center(text);
     }
     if (cb)

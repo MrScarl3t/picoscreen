@@ -142,7 +142,7 @@ void ps_shell_banners_build(lv_obj_t *content, bool narrow) {
     ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_TOP, ps_ui_m3_space(1), 0);
     ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(1), 0);
     ps_ui_m3_num(s_status_banner, LV_STYLE_RADIUS, ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_SM), 0);
-    ps_ui_text_font(s_status_banner, narrow ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_text_font(s_status_banner, narrow ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
     lv_label_set_long_mode(s_status_banner, LV_LABEL_LONG_DOT);
     lv_obj_set_clickable(s_status_banner, true);
     lv_obj_set_ext_click_area(s_status_banner, ps_ui_m3_scale_px(8));

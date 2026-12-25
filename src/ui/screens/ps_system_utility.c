@@ -31,7 +31,7 @@ static const maint_item s_maint[] = {
 
 static void add_heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
 }
 
 static int32_t model_hours(const ps_ui_model *model, int index) {

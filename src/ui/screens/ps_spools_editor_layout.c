@@ -35,11 +35,11 @@ void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *caption = ps_ui_label(row, PS_UI_TR(spool_infinite_group), PS_UI_M3_TEXT_CAPTION,
                                     PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     lv_obj_t *button = ps_ui_m3_button_create(row, label, PS_UI_M3_BUTTON_TONAL);
     ps_ui_dense(button);
     lv_obj_set_height(button, ps_ui_m3_scale_px(32));
-    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(button, 8);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, NULL);
     if (button_out)
@@ -54,7 +54,7 @@ void ps_spools_editor_style_footer(lv_obj_t *button, ps_ui_m3_role_t fg) {
     }
     if (label) {
         ps_ui_m3_style_apply_fg(label, fg);
-        ps_ui_text_font(label, &lv_font_montserrat_12);
+        ps_ui_text_font(label, ps_ui_m3_font_base(12));
     }
 }
 
@@ -66,13 +66,13 @@ void ps_spools_editor_summary(lv_obj_t *summary, uint32_t rgb, const char *title
     lv_obj_set_flex_grow(col, 1);
     lv_obj_set_width(col, 0);
     lv_obj_t *name = ps_ui_label(col, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_ui_fit(name);
     char line[96];
     snprintf(line, sizeof(line), "%s • %s • %u%% • %.0f g", material[0] ? material : "PLA", group,
              pct, (double)grams);
     lv_obj_t *detail = ps_ui_caption(col, line, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(detail, &lv_font_montserrat_10);
+    ps_ui_text_font(detail, ps_ui_m3_font_base(10));
     ps_ui_fit(detail);
 }
 
@@ -126,7 +126,7 @@ void ps_spools_editor_color_grid(lv_obj_t *body, uint32_t rgb, ps_spool_color_pi
     lv_obj_t *caption_row = ps_ui_row(caption_col);
     ps_ui_text_font(ps_ui_label(caption_row, PS_UI_TR(spool_filament_caption),
                                 PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT),
-                    &lv_font_montserrat_10);
+                    ps_ui_m3_font_base(10));
     lv_obj_t *grid_col = ps_ui_col(filament);
     lv_obj_set_flex_grow(grid_col, 1);
     ps_spools_color_grid_build(grid_col, caption_col, rgb, cb, NULL);

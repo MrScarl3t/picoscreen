@@ -128,11 +128,11 @@ static void build_scanner(lv_obj_t *bottom) {
         pulse_start(s_scan_dot_amber);
 
     s_scan_status = ps_ui_label(left, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(s_scan_status, &lv_font_montserrat_10);
+    ps_ui_text_font(s_scan_status, ps_ui_m3_font_base(10));
     lv_obj_set_flex_grow(s_scan_status, 1);
     lv_label_set_long_mode(s_scan_status, LV_LABEL_LONG_DOT);
     s_scan_pct = ps_ui_label(strip, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_PRIMARY);
-    ps_ui_text_font(s_scan_pct, &lv_font_montserrat_12);
+    ps_ui_text_font(s_scan_pct, ps_ui_m3_font_base(12));
     scanner_update();
 }
 
@@ -201,7 +201,7 @@ static void build_children(void) {
     lv_obj_t *prev = ps_ui_m3_button_create(nav, PS_UI_TR(back), PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_set_width(prev, LV_SIZE_CONTENT);
     lv_obj_set_height(prev, ps_ui_m3_scale_px(40));
-    ps_ui_text_font(lv_obj_get_child(prev, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(prev, 0), ps_ui_m3_font_base(12));
     if (s_step == 1)
         lv_obj_set_hidden(prev, true);
     else
@@ -219,7 +219,7 @@ static void build_children(void) {
     lv_obj_t *next = ps_ui_m3_button_create(nav, next_text, PS_UI_M3_BUTTON_FILLED);
     lv_obj_set_width(next, LV_SIZE_CONTENT);
     lv_obj_set_height(next, ps_ui_m3_scale_px(40));
-    ps_ui_text_font(lv_obj_get_child(next, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(next, 0), ps_ui_m3_font_base(12));
     lv_obj_add_event_cb(next, next_pressed, LV_EVENT_CLICKED, NULL);
     build_scanner(bottom);
 }

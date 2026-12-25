@@ -133,7 +133,7 @@ static void tune_step(lv_event_t *e) {
 static void step_button(lv_obj_t *row, tune_control control, bool up, lv_subject_t *subject) {
     lv_obj_t *btn = ps_ui_m3_button_create(row, up ? "+" : "-", PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_compact_button(btn, ps_ui_m3_scale_px(32));
-    ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(btn, 0), ps_ui_m3_font_base(12));
     lv_obj_set_ext_click_area(btn, ps_ui_m3_space(2));
     bind_tune_gate(btn, control, false, control >= TUNE_PA ? subject : NULL);
     lv_obj_add_event_cb(btn, tune_step, LV_EVENT_CLICKED, (void *)(intptr_t)((control << 1) | up));

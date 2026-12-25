@@ -491,7 +491,7 @@ lv_obj_t *ps_ui_m3_temp_dial_create(lv_obj_t *parent, int32_t min, int32_t max) 
 
     lv_obj_t *value =
         ps_ui_m3_label_create(arc, "0", PS_UI_M3_TEXT_HEADLINE, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_m3_ptr(value, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(&lv_font_montserrat_28), 0);
+    ps_ui_m3_ptr(value, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(ps_ui_m3_font_base(28)), 0);
     lv_obj_align(value, LV_ALIGN_CENTER, 0, -ps_ui_m3_scale_px(6));
     lv_obj_t *unit =
         ps_ui_m3_label_create(arc, "°C", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);

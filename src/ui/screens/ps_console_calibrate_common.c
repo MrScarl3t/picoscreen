@@ -98,11 +98,11 @@ lv_obj_t *ps_calibrate_info_card(lv_obj_t *parent, const char *caption, const ch
     ps_ui_pad(card.body, 0, ps_ui_m3_space(1), 0);
     lv_obj_t *cap =
         ps_ui_label(card.body, caption, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(cap, &lv_font_montserrat_10);
+    ps_ui_text_font(cap, ps_ui_m3_font_base(10));
     lv_label_set_long_mode(cap, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(cap, LV_PCT(100));
     lv_obj_t *val = ps_ui_label(card.body, value, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(val, &lv_font_montserrat_12);
+    ps_ui_text_font(val, ps_ui_m3_font_base(12));
     lv_label_set_long_mode(val, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(val, LV_PCT(100));
     return card.card;

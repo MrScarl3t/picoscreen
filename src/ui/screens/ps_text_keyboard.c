@@ -200,10 +200,10 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
             lv_obj_set_width(button, 0);
             lv_obj_set_flex_grow(button, 1);
             ps_ui_button_fit(button);
-            ps_ui_text_font(button, &lv_font_montserrat_12);
+            ps_ui_text_font(button, ps_ui_m3_font_base(12));
             lv_obj_t *label = lv_obj_get_child(button, 0);
             if (label)
-                ps_ui_text_font(label, &lv_font_montserrat_12);
+                ps_ui_text_font(label, ps_ui_m3_font_base(12));
             lv_obj_set_ext_click_area(button, 9);
             lv_obj_add_event_cb(button, key_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)index);
             s_buttons[index] = button;

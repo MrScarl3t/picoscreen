@@ -114,15 +114,15 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
     lv_obj_t *caption = ps_ui_caption(tile.body, title, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(caption, LV_PCT(100));
     ps_ui_text_center(caption);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     lv_obj_t *value =
         ps_ui_bind_int(tile.body, current, "%d", PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_center(value);
-    ps_ui_text_font(value, &lv_font_montserrat_16);
+    ps_ui_text_font(value, ps_ui_m3_font_base(16));
     lv_obj_t *tgt = ps_ui_bind_int(tile.body, target, "/ %d", PS_UI_M3_TEXT_LABEL,
                                    PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_center(tgt);
-    ps_ui_text_font(tgt, &lv_font_montserrat_10);
+    ps_ui_text_font(tgt, ps_ui_m3_font_base(10));
     return tile.card;
 }
 /* Shared 40 px card shell: wrapped label on the left, stepper slot on the right. */
@@ -140,7 +140,7 @@ static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     lv_obj_set_width(text, ps_ui_m3_scale_px(72));
     lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
     lv_obj_set_height(text, LV_SIZE_CONTENT);
-    ps_ui_text_font(text, &lv_font_montserrat_10);
+    ps_ui_text_font(text, ps_ui_m3_font_base(10));
     lv_obj_t *controls = ps_ui_row(row.body);
     ps_ui_pad(controls, 0, 0, ps_ui_m3_scale_px(3));
     return controls;
@@ -159,16 +159,16 @@ static void zoffset_row(lv_obj_t *parent) {
     lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
     lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
     lv_obj_set_width(minus, ps_ui_m3_scale_px(36));
-    ps_ui_text_font(lv_obj_get_child(minus, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(minus, 0), ps_ui_m3_font_base(10));
     lv_obj_t *value = ps_ui_label(controls, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
     ps_ui_single_line(value);
     ps_ui_text_center(value);
     lv_obj_set_width(value, ps_ui_m3_scale_px(56));
-    ps_ui_text_font(value, &lv_font_montserrat_10);
+    ps_ui_text_font(value, ps_ui_m3_font_base(10));
     lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
     lv_obj_set_width(plus, ps_ui_m3_scale_px(36));
-    ps_ui_text_font(lv_obj_get_child(plus, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(plus, 0), ps_ui_m3_font_base(10));
 }
 static void lock_pressed(lv_event_t *e) {
     bool locked = ps_overlays_locked();
@@ -217,7 +217,7 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_print_smart_title(model->snap.filename, short_name, sizeof(short_name));
     lv_obj_t *name = ps_ui_label(info, short_name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_ui_chip(info, paused ? PS_UI_TR(paused_caps) : PS_UI_TR(printing_caps),
                PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                paused ? PS_UI_M3_ROLE_WARNING : PS_UI_M3_ROLE_SUCCESS);
@@ -324,6 +324,6 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_ui_text_font(ps_ui_chip(side, PS_UI_TR(controls_locked),
                                    PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                                    PS_UI_M3_ROLE_ON_SURFACE_VARIANT),
-                        &lv_font_montserrat_12);
+                        ps_ui_m3_font_base(12));
     return root;
 }

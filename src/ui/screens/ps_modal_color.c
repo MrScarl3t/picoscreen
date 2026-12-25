@@ -167,7 +167,7 @@ static lv_obj_t *color_label(lv_obj_t *parent) {
     lv_obj_t *label =
         ps_ui_label(parent, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
     return label;
 }
 
@@ -213,7 +213,7 @@ void ps_modal_color_open(lv_obj_t *parent) {
     lv_obj_set_clickable(st->swatch_box, false);
     st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);
     st->hex_label = ps_ui_label(preview, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(st->hex_label, &lv_font_montserrat_16);
+    ps_ui_text_font(st->hex_label, ps_ui_m3_font_base(16));
 
     uint32_t seed = ps_ui_model_get()->seed ? ps_ui_model_get()->seed : ps_ui_m3_tokens_seed();
     int32_t hue = 0;
@@ -278,7 +278,7 @@ static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active, const 
     ps_ui_compact_button(button, size + ps_ui_m3_scale_px(12));
     lv_obj_set_width(button, ps_ui_m3_scale_px(58));
     lv_obj_set_flex_flow(button, LV_FLEX_FLOW_COLUMN);
-    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
     ps_ui_m3_button_set_checked(button, active);
     return button;
 }

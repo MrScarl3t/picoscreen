@@ -60,7 +60,7 @@ static void header(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *status = ps_ui_caption(row, busy, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(status, 1);
     lv_obj_set_width(status, 0);
-    ps_ui_text_font(status, &lv_font_montserrat_10);
+    ps_ui_text_font(status, ps_ui_m3_font_base(10));
     ps_ui_text_center(status);
     lv_obj_t *eject = ps_print_action_button(row, "Eject USB", PS_UI_M3_BUTTON_TONAL);
     lv_obj_set_size(eject, 104, 32);
@@ -98,14 +98,14 @@ static lv_obj_t *file_row(lv_obj_t *parent, const ps_ui_file *file, bool compact
     lv_obj_t *name = ps_ui_label(info, file->name[0] ? file->name : file->path, PS_UI_M3_TEXT_LABEL,
                                  PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_ui_fit(name);
     ps_print_action_meta_text(file, meta, sizeof(meta));
     if (meta[0] != '\0') {
         lv_obj_t *line =
             ps_ui_label(info, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(line, LV_PCT(100));
-        ps_ui_text_font(line, &lv_font_montserrat_10);
+        ps_ui_text_font(line, ps_ui_m3_font_base(10));
         ps_ui_fit(line);
     }
     lv_obj_add_event_cb(card.card, open_pressed, LV_EVENT_CLICKED, (void *)file);
@@ -131,7 +131,7 @@ lv_obj_t *ps_print_usb_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *caption = ps_ui_caption(body, note, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(caption, LV_PCT(100));
         ps_ui_fit(caption);
-        ps_ui_text_font(caption, &lv_font_montserrat_10);
+        ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     }
     if (m->usb_file_count == 0) {
         (void)ps_ui_empty_state(body, PS_UI_TR(usb_empty));

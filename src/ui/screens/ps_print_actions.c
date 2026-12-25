@@ -176,7 +176,7 @@ lv_obj_t *ps_print_action_button(lv_obj_t *parent, const char *label,
     ps_ui_button_fit(button);
     text = lv_obj_get_child(button, 0);
     if (text)
-        ps_ui_text_font(text, &lv_font_montserrat_10);
+        ps_ui_text_font(text, ps_ui_m3_font_base(10));
     return button;
 }
 

@@ -208,13 +208,13 @@ static void create_root(void) {
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_m3_num(s_content, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
 
-    s_clock = make_label(s_content, PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_28, 220);
-    s_status = make_label(s_content, PS_UI_M3_TEXT_BODY, &lv_font_montserrat_14, 200);
+    s_clock = make_label(s_content, PS_UI_M3_TEXT_TITLE, ps_ui_m3_font_base(28), 220);
+    s_status = make_label(s_content, PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(14), 200);
 
     s_eta_box = make_box(s_content);
-    (void)make_label(s_eta_box, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 180);
+    (void)make_label(s_eta_box, PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12), 180);
     ps_ui_label_set_if_changed(lv_obj_get_child(s_eta_box, 0), "Estimated time left");
-    s_eta_value = make_label(s_eta_box, PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_24, 220);
+    s_eta_value = make_label(s_eta_box, PS_UI_M3_TEXT_TITLE, ps_ui_m3_font_base(24), 220);
 
     s_progress_box = make_box(s_content);
     lv_obj_set_width(s_progress_box, LV_PCT(100));
@@ -222,13 +222,13 @@ static void create_root(void) {
     lv_obj_set_width(s_progress_bar, LV_PCT(100));
     ps_ui_m3_num(s_progress_bar, LV_STYLE_OPA, 210, 0);
     s_progress_label =
-        make_label(s_progress_box, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 180);
+        make_label(s_progress_box, PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12), 180);
 
-    s_job = make_label(s_content, PS_UI_M3_TEXT_BODY, &lv_font_montserrat_14, 190);
+    s_job = make_label(s_content, PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(14), 190);
     lv_obj_set_width(s_job, LV_PCT(100));
     lv_label_set_long_mode(s_job, LV_LABEL_LONG_DOT);
     ps_ui_m3_num(s_job, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
-    s_temps = make_label(s_content, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 170);
+    s_temps = make_label(s_content, PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12), 170);
 
     update_clock();
     model = ps_ui_model_get();

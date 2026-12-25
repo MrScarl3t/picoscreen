@@ -58,10 +58,10 @@ lv_obj_t *ps_calibrate_tune_all_card(lv_obj_t *parent) {
     ps_ui_pad(info, 0, 0, 0);
     lv_obj_t *title =
         ps_ui_label(info, "Tune all heaters", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     lv_obj_t *copy = ps_ui_label(info, "Sequential • review targets first", PS_UI_M3_TEXT_MICRO,
                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(copy, &lv_font_montserrat_10);
+    ps_ui_text_font(copy, ps_ui_m3_font_base(10));
     lv_obj_t *button = ps_ui_m3_button_create(card.body, "Tune all", PS_UI_M3_BUTTON_FILLED);
     ps_ui_dense(button);
     lv_obj_set_height(button, 34);

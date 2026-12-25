@@ -42,7 +42,7 @@ static void recovery_subject_changed(lv_observer_t *observer, lv_subject_t *subj
 
 static void add_heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
 }
 
 static const char *link_status_text(const ps_ui_model *model) {
@@ -131,13 +131,13 @@ static void add_event_row(lv_obj_t *parent, const ps_ui_event *event) {
     lv_obj_t *title =
         ps_ui_label(row, event->title[0] ? event->title : PS_UI_TR(alerts_event_fallback),
                     PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     ps_ui_fit(title);
     if (event->detail[0]) {
         lv_obj_t *detail = ps_ui_caption(row, event->detail, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(detail, LV_PCT(100));
         lv_label_set_long_mode(detail, LV_LABEL_LONG_WRAP);
-        ps_ui_text_font(detail, &lv_font_montserrat_10);
+        ps_ui_text_font(detail, ps_ui_m3_font_base(10));
     }
     char age[24];
     char meta[64];
@@ -145,7 +145,7 @@ static void add_event_row(lv_obj_t *parent, const ps_ui_event *event) {
     snprintf(meta, sizeof(meta), "%s • %s", age,
              event->acknowledged ? PS_UI_TR(status_acknowledged) : PS_UI_TR(status_new));
     lv_obj_t *label = ps_ui_caption(row, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 static void ack_all_pressed(lv_event_t *e) {

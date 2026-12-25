@@ -43,16 +43,16 @@ static void check_scale(void) {
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 100);
     PS_CHECK(ps_ui_m3_scale_px(10) == 10);
     PS_CHECK(ps_ui_m3_scale_px(-10) == -10);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_18) == &lv_font_montserrat_18);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_22) == &lv_font_montserrat_22);
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(12)) == ps_ui_m3_font_base(12));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(18)) == ps_ui_m3_font_base(18));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(22)) == ps_ui_m3_font_base(22));
     PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_unscii_16) == &lv_font_unscii_16);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, &lv_font_montserrat_14));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, &lv_font_montserrat_16));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_20));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_HEADLINE, &lv_font_montserrat_28));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_MICRO, &lv_font_montserrat_10));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_font_base(14)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(16)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, ps_ui_m3_font_base(20)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_HEADLINE, ps_ui_m3_font_base(28)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_MICRO, ps_ui_m3_font_base(10)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12)));
 
     ps_ui_m3_tokens_set_scale_pct(120);
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 120);
@@ -60,58 +60,58 @@ static void check_scale(void) {
     PS_CHECK(ps_ui_m3_scale_px(-10) == -12);
     PS_CHECK(ps_ui_m3_space(1) == 5);
     PS_CHECK(ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_MD) == 14);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_12);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_14);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_14) == &lv_font_montserrat_16);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_16) == &lv_font_montserrat_20);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_20) == &lv_font_montserrat_24);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_24) == &lv_font_montserrat_28);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_34);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_MICRO, &lv_font_montserrat_12));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_14));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, &lv_font_montserrat_16));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, &lv_font_montserrat_20));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_24));
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_HEADLINE, &lv_font_montserrat_34));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10)) == ps_ui_m3_font_base(12));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(12)) == ps_ui_m3_font_base(14));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(14)) == ps_ui_m3_font_base(16));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(16)) == ps_ui_m3_font_base(20));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(20)) == ps_ui_m3_font_base(24));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(24)) == ps_ui_m3_font_base(28));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(28)) == ps_ui_m3_font_base(34));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(36)) == ps_ui_m3_font_base(36));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_MICRO, ps_ui_m3_font_base(12)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(14)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_font_base(16)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(20)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, ps_ui_m3_font_base(24)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_HEADLINE, ps_ui_m3_font_base(34)));
 
     ps_ui_m3_tokens_set_scale_pct(124);
     PS_CHECK(ps_ui_m3_panel_dp(800) == 645 && ps_ui_m3_panel_dp(480) == 387);
     PS_CHECK(
-        style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_14)));
+        style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(14))));
     PS_CHECK(
-        style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_16)));
+        style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(16))));
     PS_CHECK(
-        style_font_is(PS_UI_M3_TEXT_TITLE, ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_20)));
+        style_font_is(PS_UI_M3_TEXT_TITLE, ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(20))));
 
     ps_ui_m3_tokens_set_scale_pct(10);
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 78);
     PS_CHECK(ps_ui_m3_scale_px(10) == 8);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_10);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_22);
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10)) == ps_ui_m3_font_base(10));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(28)) == ps_ui_m3_font_base(22));
 
     ps_ui_m3_tokens_set_scale_pct(999);
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 135);
     PS_CHECK(ps_ui_m3_scale_px(INT32_MAX) == INT32_MAX);
     PS_CHECK(ps_ui_m3_scale_px(INT32_MIN) == INT32_MIN);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_28) == &lv_font_montserrat_36);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_36) == &lv_font_montserrat_36);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_28));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(28)) == ps_ui_m3_font_base(36));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(36)) == ps_ui_m3_font_base(36));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_TITLE, ps_ui_m3_font_base(28)));
 
     ps_ui_m3_tokens_set_scale_pct(100);
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 100);
     PS_CHECK(ps_ui_m3_scale_px(10) == 10);
     PS_CHECK(ps_ui_m3_space(4) == 16);
     PS_CHECK(ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_MD) == 12);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_12) == &lv_font_montserrat_12);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_22) == &lv_font_montserrat_22);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, &lv_font_montserrat_14));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(12)) == ps_ui_m3_font_base(12));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(22)) == ps_ui_m3_font_base(22));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_font_base(14)));
     ps_ui_m3_tokens_set_font_family(PS_UI_M3_FONT_COMPACT);
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_14) == &lv_font_montserrat_12);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, &lv_font_montserrat_14));
-    PS_CHECK(ps_ui_m3_tokens_font_resolve(&lv_font_montserrat_10) == &lv_font_montserrat_10);
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(14)) == ps_ui_m3_font_base(12));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(14)));
+    PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10)) == ps_ui_m3_font_base(10));
     ps_ui_m3_tokens_set_font_family(PS_UI_M3_FONT_SANS);
-    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, &lv_font_montserrat_14));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_font_base(14)));
 }
 
 static void check_nav_click(void) {

@@ -102,7 +102,7 @@ static lv_obj_t *sheet_box_create(lv_obj_t *group, int32_t index, const ps_ui_mo
     lv_obj_set_height(button, ps_ui_m3_scale_px(48));
     lv_obj_t *text = lv_obj_get_child(button, 0);
     if (text) {
-        ps_ui_text_font(text, &lv_font_montserrat_12);
+        ps_ui_text_font(text, ps_ui_m3_font_base(12));
         lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
         lv_obj_set_width(text, LV_PCT(100));
         ps_ui_text_center(text);
@@ -176,7 +176,7 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *title = ps_ui_label(card.body, PS_UI_TR(build_plate_profiles), PS_UI_M3_TEXT_LABEL,
                                   PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(title, LV_PCT(100));
 

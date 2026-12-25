@@ -159,7 +159,7 @@ static lv_obj_t *create_marker(lv_obj_t *root) {
     ps_ui_pad(marker, 0, 0, 0);
     lv_obj_t *cross =
         ps_ui_m3_label_create(marker, "+", PS_UI_M3_TEXT_HEADLINE, PS_UI_M3_ROLE_ON_PRIMARY);
-    ps_ui_text_font(cross, &lv_font_montserrat_28);
+    ps_ui_text_font(cross, ps_ui_m3_font_base(28));
     ps_ui_text_center(cross);
     lv_obj_center(cross);
     return marker;
@@ -195,7 +195,7 @@ void ps_calibration_open(void) {
         label_top(root, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE, ps_ui_m3_space(2));
     s_hint = label_top(root, PS_UI_TR(tap_the_target), PS_UI_M3_TEXT_LABEL,
                        PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_space(9));
-    ps_ui_text_font(s_hint, &lv_font_montserrat_12);
+    ps_ui_text_font(s_hint, ps_ui_m3_font_base(12));
 
     lv_obj_t *cancel = ps_ui_m3_button_create(root, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TONAL);
     lv_obj_set_size(cancel, 120, CAL_TARGET_SIZE);

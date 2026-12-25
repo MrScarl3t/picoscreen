@@ -127,7 +127,7 @@ void ps_spools_color_grid_build(lv_obj_t *parent, lv_obj_t *custom_parent, uint3
         ps_ui_m3_button_create(custom_parent, PS_UI_TR(spool_custom), PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_dense(s_custom_btn);
     lv_obj_set_height(s_custom_btn, ps_ui_m3_scale_px(32));
-    ps_ui_text_font(lv_obj_get_child(s_custom_btn, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(s_custom_btn, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(s_custom_btn, 9);
     lv_obj_add_event_cb(s_custom_btn, custom_pressed, LV_EVENT_CLICKED, NULL);
     refresh_checks();

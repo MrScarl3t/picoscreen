@@ -154,7 +154,7 @@ static bool create_root(void) {
     lv_obj_set_width(s_label, LV_PCT(80));
     lv_label_set_long_mode(s_label, LV_LABEL_LONG_WRAP);
     ps_ui_m3_num(s_label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
-    ps_ui_text_font(s_label, &lv_font_montserrat_20);
+    ps_ui_text_font(s_label, ps_ui_m3_font_base(20));
 
     s_active = true;
     start_attention();

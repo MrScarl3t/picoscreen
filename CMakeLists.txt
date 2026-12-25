@@ -316,7 +316,7 @@ target_include_directories(ps_platform PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
 add_executable(ps-probe src/probe/ps_probe.c)
 target_link_libraries(ps-probe PRIVATE ps_net)
 
-set(_ps_lv_conf third_party/lvgl/lv_conf.h)
+set(_ps_lv_conf cmake/ps_lv_conf.h)
 if(EMSCRIPTEN)
   set(_ps_lv_conf cmake/ps_web_lv_conf.h)
 endif()
@@ -333,6 +333,9 @@ add_subdirectory(third_party/lvgl EXCLUDE_FROM_ALL)
 # Third-party code is not warning-clean under our -Werror policy.
 target_compile_options(lvgl PRIVATE -w)
 
+set(M3_FACTORY_STANDALONE OFF CACHE BOOL "" FORCE)
+set(M3_ROBOTO_ENABLE_LARGE OFF CACHE BOOL "" FORCE)
+set(M3_ROBOTO_ENABLE_MED_LARGE OFF CACHE BOOL "" FORCE)
 add_subdirectory(third_party/m3_factory)
 
 add_library(ps_ui STATIC
@@ -341,6 +344,7 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_nav.c
   src/ui/ps_ui_style.c
   src/ui/ps_ui_m3.c
+  src/ui/ps_ui_symbol_fonts.c
   src/ui/ps_ui_png.c
   src/ui/widgets/ps_ui_button.c
   src/ui/widgets/ps_ui_card.c

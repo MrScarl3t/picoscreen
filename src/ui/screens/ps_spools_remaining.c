@@ -171,7 +171,7 @@ static lv_obj_t *compact(lv_obj_t *parent, const char *text, ps_ui_m3_button_var
     lv_obj_t *btn = ps_ui_m3_button_create(parent, text, variant);
     ps_ui_compact_button(btn, 32);
     lv_obj_set_ext_click_area(btn, 8);
-    ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(btn, 0), ps_ui_m3_font_base(12));
     return btn;
 }
 
@@ -199,7 +199,7 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *caption = ps_ui_label(row, PS_UI_TR(spool_remaining_caption), PS_UI_M3_TEXT_CAPTION,
                                     PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
 
     lv_obj_t *minus = compact(row, "-", PS_UI_M3_BUTTON_TONAL);
     lv_obj_add_event_cb(minus, step_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
@@ -210,7 +210,7 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     lv_textarea_set_max_length(s_input, 7);
     ps_ui_input_style(s_input);
     lv_obj_set_size(s_input, 68, 36);
-    ps_ui_text_font(s_input, &lv_font_montserrat_12);
+    ps_ui_text_font(s_input, ps_ui_m3_font_base(12));
     lv_obj_add_event_cb(s_input, input_changed, LV_EVENT_VALUE_CHANGED, NULL);
     lv_obj_t *plus = compact(row, "+", PS_UI_M3_BUTTON_TONAL);
     lv_obj_add_event_cb(plus, step_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)1);

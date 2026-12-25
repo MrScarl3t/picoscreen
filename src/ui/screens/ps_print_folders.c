@@ -127,9 +127,9 @@ static void add_crumb(lv_obj_t *bar, const char *text, int depth) {
     lv_obj_set_flex_grow(btn, 0);
     lv_obj_set_ext_click_area(btn, 11);
     if (label) {
-        ps_ui_text_font(label, &lv_font_montserrat_10);
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
         lv_obj_set_width(label, LV_SIZE_CONTENT);
-        lv_obj_set_height(label, lv_font_get_line_height(&lv_font_montserrat_10));
+        lv_obj_set_height(label, lv_font_get_line_height(ps_ui_m3_font_base(10)));
         ps_ui_single_line(label);
         ps_ui_text_center(label);
     }
@@ -202,8 +202,8 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
     ps_ui_pad(info, 0, 0, 0);
     name = ps_ui_label(info, s_folders[index].name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
-    ps_ui_text_font(name, (list || (!four && !compact)) ? &lv_font_montserrat_12
-                                                        : &lv_font_montserrat_10);
+    ps_ui_text_font(name, (list || (!four && !compact)) ? ps_ui_m3_font_base(12)
+                                                        : ps_ui_m3_font_base(10));
     ps_ui_fit(name);
     if (!list)
         ps_ui_text_center(name);
@@ -211,7 +211,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
              (unsigned)s_folders[index].count);
     meta = ps_ui_label(info, counts, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(meta, LV_PCT(100));
-    ps_ui_text_font(meta, &lv_font_montserrat_10);
+    ps_ui_text_font(meta, ps_ui_m3_font_base(10));
     ps_ui_fit(meta);
     if (!list)
         ps_ui_text_center(meta);

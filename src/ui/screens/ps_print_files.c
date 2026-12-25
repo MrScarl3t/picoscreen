@@ -136,7 +136,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
         ps_print_smart_title(raw_name(file), title, sizeof(title));
         lv_obj_t *name = ps_ui_label(scrim, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
         lv_obj_set_width(name, LV_PCT(100));
-        ps_ui_text_font(name, (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_text_font(name, (compact || four) ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
         ps_ui_fit(name);
         ps_ui_text_center(name);
         if (!four) {
@@ -146,7 +146,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
                 lv_obj_t *line =
                     ps_ui_label(scrim, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
                 lv_obj_set_width(line, LV_PCT(100));
-                ps_ui_text_font(line, &lv_font_montserrat_10);
+                ps_ui_text_font(line, ps_ui_m3_font_base(10));
                 ps_ui_fit(line);
                 ps_ui_text_center(line);
             }
@@ -185,7 +185,7 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     lv_obj_t *name = ps_ui_label(title_row, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(name, 1);
     lv_obj_set_width(name, 0);
-    ps_ui_text_font(name, &lv_font_montserrat_12);
+    ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_ui_fit(name);
     (void)ps_print_type_badge(title_row, raw_name(file));
     meta_text(file, meta, sizeof(meta), true);
@@ -193,7 +193,7 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
         lv_obj_t *line =
             ps_ui_label(info, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(line, LV_PCT(100));
-        ps_ui_text_font(line, &lv_font_montserrat_10);
+        ps_ui_text_font(line, ps_ui_m3_font_base(10));
         ps_ui_fit(line);
     }
     lv_obj_add_event_cb(card.card, tile_pressed, LV_EVENT_CLICKED, (void *)file);

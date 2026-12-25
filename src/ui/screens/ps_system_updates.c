@@ -39,7 +39,7 @@ static void update_all_pressed(lv_event_t *e) {
 
 static void heading(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_label(body, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
 }
 
 static void refresh_pressed(lv_event_t *e) {
@@ -107,7 +107,7 @@ static void build_toolbar(lv_obj_t *parent, const ps_ui_model *model,
                           ? PS_UI_TR(network_checking)
                           : state_summary(model, updates, pending, summary, sizeof(summary)),
                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(status, &lv_font_montserrat_10);
+    ps_ui_text_font(status, ps_ui_m3_font_base(10));
     ps_ui_fit(status);
     lv_obj_t *refresh = ps_system_updates_action(
         row, model->updates_refreshing ? PS_UI_TR(refreshing) : PS_UI_TR(refresh), 80,

@@ -142,7 +142,7 @@ static void add_chip(lv_obj_t *row, const char *command, int32_t height) {
     if (!chip)
         return;
     lv_obj_set_height(chip, height);
-    ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
     int32_t target = ps_ui_m3_scale_px(48);
     int32_t ext = ps_ui_m3_space(2);
     if (height + 2 * ext < target)

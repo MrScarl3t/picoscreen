@@ -10,6 +10,7 @@
 #include "core/ps_budget.h"
 #include "core/ps_ui_palette.h"
 #include "m3_roboto_fonts.h"
+#include "ui/ps_ui_symbol_fonts.h"
 #include <lvgl/themes/lv_theme_default.h>
 
 #include <math.h>
@@ -21,11 +22,6 @@ typedef struct {
     lv_timer_t *timer;
     bool paused_by_bridge;
 } ps_ui_m3_tracked_timer_t;
-
-typedef struct {
-    int32_t px;
-    const lv_font_t *font;
-} ps_ui_m3_font_entry_t;
 
 static const int32_t s_shape_px[PS_UI_M3_SHAPE_COUNT] = {0, 4, 8, 12, 16, 20, 28, LV_RADIUS_CIRCLE};
 
@@ -55,13 +51,69 @@ static bool s_motion_decorations_paused;
 /* Order matches ps_ui_m3_text_role_t: LABEL, BODY, TITLE, HEADLINE, MICRO, CAPTION. */
 static const int32_t s_default_px[PS_UI_M3_TEXT_COUNT] = {14, 16, 20, 28, 10, 12};
 
-static const ps_ui_m3_font_entry_t s_fonts[] = {
-    {10, &lv_font_montserrat_10}, {12, &lv_font_montserrat_12}, {14, &lv_font_montserrat_14},
-    {16, &lv_font_montserrat_16}, {18, &lv_font_montserrat_18}, {20, &lv_font_montserrat_20},
-    {22, &lv_font_montserrat_22}, {24, &lv_font_montserrat_24}, {28, &lv_font_montserrat_28},
-    {30, &lv_font_montserrat_30}, {34, &lv_font_montserrat_34}, {36, &lv_font_montserrat_36},
-};
-#define PS_UI_M3_FONT_ENTRIES ((int32_t)(sizeof(s_fonts) / sizeof(s_fonts[0])))
+/* Roboto Regular sizes compiled with the large size tier opt-outs. */
+static const int32_t s_font_px[] = {10, 12, 14, 16, 18, 20, 22, 24, 28, 30, 34, 36};
+#define PS_UI_M3_FONT_ENTRIES ((int32_t)(sizeof(s_font_px) / sizeof(s_font_px[0])))
+
+static lv_font_t s_wrapped_font[2][PS_UI_M3_FONT_ENTRIES];
+static bool s_wrapped_ready;
+
+static const lv_font_t *symbol_font_for_px(int32_t px) {
+    switch (px) {
+    case 10:
+        return &ps_symbol_font_10;
+    case 12:
+        return &ps_symbol_font_12;
+    case 14:
+        return &ps_symbol_font_14;
+    case 16:
+        return &ps_symbol_font_16;
+    case 18:
+        return &ps_symbol_font_18;
+    case 20:
+        return &ps_symbol_font_20;
+    case 22:
+        return &ps_symbol_font_22;
+    case 24:
+        return &ps_symbol_font_24;
+    case 28:
+        return &ps_symbol_font_28;
+    case 30:
+        return &ps_symbol_font_30;
+    case 34:
+        return &ps_symbol_font_34;
+    case 36:
+        return &ps_symbol_font_36;
+    default:
+        return &ps_symbol_font_14;
+    }
+}
+
+static void init_font_wrappers(void) {
+    if (s_wrapped_ready)
+        return;
+    for (int32_t w = 0; w < 2; w++) {
+        uint16_t weight = w == 0 ? 400 : 500;
+        for (int32_t i = 0; i < PS_UI_M3_FONT_ENTRIES; i++) {
+            const lv_font_t *raw = m3_roboto_font_nearest(s_font_px[i], weight);
+            s_wrapped_font[w][i] = *raw;
+            s_wrapped_font[w][i].fallback = symbol_font_for_px(s_font_px[i]);
+        }
+    }
+    s_wrapped_ready = true;
+}
+
+static const lv_font_t *roboto_font_wrapped(int32_t target_px, uint16_t weight) {
+    init_font_wrappers();
+    const lv_font_t *raw = m3_roboto_font_nearest(target_px, weight);
+    int32_t w = weight >= 500 ? 1 : 0;
+    uint16_t match_weight = w == 0 ? 400 : 500;
+    for (int32_t i = 0; i < PS_UI_M3_FONT_ENTRIES; i++) {
+        if (m3_roboto_font_nearest(s_font_px[i], match_weight) == raw)
+            return &s_wrapped_font[w][i];
+    }
+    return raw;
+}
 
 static void apply_metrics(void);
 static const lv_font_t *tokens_font_resolve(const lv_font_t *font);
@@ -81,9 +133,22 @@ static lv_color_t role_color(ps_ui_m3_color_role_t role_id) {
 }
 
 static int32_t font_base_px(const lv_font_t *font) {
-    for (int32_t i = 0; font && i < PS_UI_M3_FONT_ENTRIES; i++) {
-        if (s_fonts[i].font == font)
-            return s_fonts[i].px;
+    if (!font)
+        return 0;
+    init_font_wrappers();
+    for (int32_t w = 0; w < 2; w++) {
+        for (int32_t i = 0; i < PS_UI_M3_FONT_ENTRIES; i++) {
+            if (&s_wrapped_font[w][i] == font)
+                return s_font_px[i];
+        }
+    }
+    for (int32_t i = 0; i < PS_UI_M3_FONT_ENTRIES; i++) {
+        if (m3_roboto_font_nearest(s_font_px[i], 400) == font)
+            return s_font_px[i];
+    }
+    for (int32_t i = 0; i < PS_UI_M3_FONT_ENTRIES; i++) {
+        if (m3_roboto_font_nearest(s_font_px[i], 500) == font)
+            return s_font_px[i];
     }
     return 0;
 }
@@ -94,11 +159,11 @@ static const lv_font_t *font_for_scaled_base(int32_t base_px, int32_t scale_pct)
     int32_t target = base_px * scale_pct;
     int32_t best = 0;
     for (int32_t i = 1; i < PS_UI_M3_FONT_ENTRIES; i++) {
-        if (2 * target <= 100 * (s_fonts[best].px + s_fonts[i].px))
+        if (2 * target <= 100 * (s_font_px[best] + s_font_px[i]))
             break;
         best = i;
     }
-    return s_fonts[best].font;
+    return roboto_font_wrapped(s_font_px[best], 400);
 }
 
 static const lv_font_t *font_for_text_role(ps_ui_m3_text_role_t role, int32_t scale_pct) {
@@ -112,19 +177,19 @@ static const lv_font_t *family_font(const lv_font_t *font) {
     if (s_font_family != PS_UI_M3_FONT_MONO)
         return font;
 
-#if LV_FONT_UNSCII_8 && LV_FONT_MONTSERRAT_10
+#if LV_FONT_UNSCII_8
     static lv_font_t small;
     if (px >= 10 && px < 16) {
         small = lv_font_unscii_8;
-        small.fallback = &lv_font_montserrat_10;
+        small.fallback = roboto_font_wrapped(10, 400);
         return &small;
     }
 #endif
-#if LV_FONT_UNSCII_16 && LV_FONT_MONTSERRAT_14
+#if LV_FONT_UNSCII_16
     static lv_font_t regular;
     if (px == 16 || px == 18) {
         regular = lv_font_unscii_16;
-        regular.fallback = &lv_font_montserrat_14;
+        regular.fallback = roboto_font_wrapped(14, 400);
         return &regular;
     }
 #endif
@@ -738,14 +803,14 @@ void ps_ui_m3_init(lv_display_t *display) {
         m3_theme_install(display);
         lv_theme_t *fallback = lv_theme_default_get();
         if (!fallback)
-            fallback =
-                lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
-                                      lv_palette_main(LV_PALETTE_RED), false, LV_FONT_DEFAULT);
+            fallback = lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
+                                             lv_palette_main(LV_PALETTE_RED), false,
+                                             roboto_font_wrapped(14, 400));
         if (fallback) {
             lv_display_set_theme(display, fallback);
             lv_obj_t *screen = lv_display_get_screen_active(display);
             if (screen)
-                ps_ui_m3_ptr(screen, LV_STYLE_TEXT_FONT, m3_roboto_font_nearest(14, 400), 0);
+                ps_ui_m3_ptr(screen, LV_STYLE_TEXT_FONT, roboto_font_wrapped(14, 400), 0);
         }
     }
     ps_ui_m3_update();
@@ -811,22 +876,20 @@ const lv_font_t *ps_ui_m3_font_px(int32_t px, uint16_t weight) {
     int32_t target = ps_ui_m3_scale_px(px);
     if (ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_COMPACT)
         target = (target * 85 + 50) / 100;
+    int32_t max_px = weight >= 500 ? 28 : 36;
     if (target < 10)
         target = 10;
-    const lv_font_t *font = m3_roboto_font_nearest(target, weight);
-    return font ? font
-                : tokens_font_resolve(px == 10   ? &lv_font_montserrat_10
-                                      : px == 12 ? &lv_font_montserrat_12
-                                      : px == 14 ? &lv_font_montserrat_14
-                                      : px == 16 ? &lv_font_montserrat_16
-                                      : px == 18 ? &lv_font_montserrat_18
-                                      : px == 20 ? &lv_font_montserrat_20
-                                      : px == 22 ? &lv_font_montserrat_22
-                                      : px == 24 ? &lv_font_montserrat_24
-                                      : px == 28 ? &lv_font_montserrat_28
-                                      : px == 30 ? &lv_font_montserrat_30
-                                      : px == 34 ? &lv_font_montserrat_34
-                                                 : &lv_font_montserrat_36);
+    if (target > max_px)
+        target = max_px;
+    return roboto_font_wrapped(target, weight);
+}
+
+const lv_font_t *ps_ui_m3_font_base(int32_t px) {
+    if (px < 10)
+        px = 10;
+    if (px > 36)
+        px = 36;
+    return roboto_font_wrapped(px, 400);
 }
 
 const lv_font_t *ps_ui_m3_font_resolve(const lv_font_t *legacy) {
@@ -835,8 +898,7 @@ const lv_font_t *ps_ui_m3_font_resolve(const lv_font_t *legacy) {
     int32_t px = font_base_px(legacy);
     if (px <= 0 || ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO)
         return tokens_font_resolve(legacy);
-    const lv_font_t *font = ps_ui_m3_font_px(px, 400);
-    return font ? font : tokens_font_resolve(legacy);
+    return ps_ui_m3_font_px(px, 400);
 }
 
 const lv_font_t *ps_ui_m3_tokens_font_resolve(const lv_font_t *font) {

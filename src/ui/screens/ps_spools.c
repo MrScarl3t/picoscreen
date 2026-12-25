@@ -56,7 +56,7 @@ static void mounted_label(lv_obj_t *parent, const ps_ui_model *model) {
              (unsigned)model->spools.spool_count);
     lv_obj_t *label =
         ps_ui_label(parent, text, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 static void mmu_pressed(lv_event_t *e) {
@@ -69,7 +69,7 @@ static lv_obj_t *toolbar_button(lv_obj_t *parent, const char *label,
     lv_obj_t *btn = ps_ui_m3_button_create(parent, label, variant);
     ps_ui_dense(btn);
     lv_obj_set_height(btn, ps_ui_m3_scale_px(32));
-    ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(btn, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     return btn;

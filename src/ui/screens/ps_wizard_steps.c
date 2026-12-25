@@ -43,7 +43,7 @@ static lv_obj_t *card_start(lv_obj_t *body, const char *title) {
     ps_card_parts card = ps_ui_card(body, title, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
-    ps_ui_text_font(lv_obj_get_child(card.header, 0), &lv_font_montserrat_14);
+    ps_ui_text_font(lv_obj_get_child(card.header, 0), ps_ui_m3_font_base(14));
     return card.body;
 }
 
@@ -105,7 +105,7 @@ static void build_welcome(lv_obj_t *body) {
     lv_obj_set_width(note, LV_PCT(90));
     lv_label_set_long_mode(note, LV_LABEL_LONG_CLIP);
     ps_ui_text_center(note);
-    ps_ui_text_font(note, &lv_font_montserrat_10);
+    ps_ui_text_font(note, ps_ui_m3_font_base(10));
 }
 
 static const char *link_name(const ps_ui_model *model) {
@@ -151,7 +151,7 @@ static void mode_button(lv_obj_t *row, const char *text, bool active, ps_ui_m3_m
         row, text, active ? PS_UI_M3_BUTTON_FILLED : PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_set_flex_grow(button, 1);
     lv_obj_set_height(button, 48);
-    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(12));
     lv_obj_add_event_cb(button, theme_selected, LV_EVENT_CLICKED, (void *)(intptr_t)mode);
 }
 

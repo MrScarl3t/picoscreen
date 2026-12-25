@@ -130,7 +130,7 @@ static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_
     lv_obj_t *label =
         ps_ui_label(parent, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
     lv_obj_t *slider = ps_ui_m3_slider_safe_create(parent, min, max, value);
     lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, st);
     *label_out = label;
@@ -172,7 +172,7 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     lv_obj_set_clickable(st->swatch_box, false);
     st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);
     st->hex_label = ps_ui_label(preview, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(st->hex_label, &lv_font_montserrat_16);
+    ps_ui_text_font(st->hex_label, ps_ui_m3_font_base(16));
 
     int32_t hue = 0;
     int32_t sat = 0;

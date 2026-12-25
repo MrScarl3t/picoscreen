@@ -56,7 +56,7 @@ static void quick_changed(lv_observer_t *observer, lv_subject_t *subject) {
         if (!chip)
             break;
         lv_obj_set_height(chip, ps_ui_m3_space(8));
-        ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
         lv_obj_set_ext_click_area(chip, ps_ui_m3_space(2));
         lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);
     }
@@ -169,7 +169,7 @@ static bool macro_add_button(lv_obj_t *grid, const char *name) {
     }
     lv_obj_set_size(button, LV_PCT(48), ps_ui_m3_scale_px(48));
     lv_obj_t *label = lv_obj_get_child(button, 0);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_center(label);
@@ -272,7 +272,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(top, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *title =
         ps_ui_label(top, "Printer macros", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     int internal_count = macro_count(model, true);
     if (internal_count > 0) {
         s_toggle = ps_ui_m3_button_create(
@@ -280,7 +280,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             PS_UI_M3_BUTTON_TONAL);
         ps_ui_dense(s_toggle);
         lv_obj_set_height(s_toggle, ps_ui_m3_scale_px(36));
-        ps_ui_text_font(lv_obj_get_child(s_toggle, 0), &lv_font_montserrat_12);
+        ps_ui_text_font(lv_obj_get_child(s_toggle, 0), ps_ui_m3_font_base(12));
         lv_obj_set_ext_click_area(s_toggle, ps_ui_m3_space(2));
         ps_ui_m3_button_set_checked(s_toggle, s_show_internal);
         lv_obj_add_event_cb(s_toggle, toggle_pressed, LV_EVENT_CLICKED, NULL);

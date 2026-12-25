@@ -86,7 +86,7 @@ static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int
     lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(tile, ps_ui_m3_space(1), 0, 0);
     lv_obj_t *label = lv_obj_get_child(tile, 0);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
     if (gone)
         ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(label);
@@ -94,7 +94,7 @@ static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int
     lv_obj_t *status = ps_ui_label(
         tile, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
         PS_UI_M3_TEXT_MICRO, gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_PRIMARY);
-    ps_ui_text_font(status, &lv_font_montserrat_10);
+    ps_ui_text_font(status, ps_ui_m3_font_base(10));
     ps_ui_text_center(status);
 }
 
@@ -119,13 +119,13 @@ static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
         ps_ui_chip(row, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
                    gone ? PS_UI_M3_ROLE_SURFACE_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
                    gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
-    ps_ui_text_font(chip, &lv_font_montserrat_10);
+    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
 }
 
 static void section_caption(lv_obj_t *parent, const char *text) {
     lv_obj_t *label = ps_ui_caption(parent, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
@@ -156,7 +156,7 @@ static void empty_state(lv_obj_t *body, bool cap_ok) {
         cap_ok ? PS_UI_TR(exclude_empty_no_objects) : PS_UI_TR(exclude_empty_unsupported);
     lv_obj_t *label = ps_ui_empty_state(body, message);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
 }
 
 void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {

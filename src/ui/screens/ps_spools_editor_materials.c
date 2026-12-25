@@ -74,7 +74,7 @@ static lv_obj_t *material_row(lv_obj_t *parent) {
 static void compact(lv_obj_t *button) {
     ps_ui_dense(button);
     lv_obj_set_height(button, ps_ui_m3_scale_px(32));
-    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(button, 8);
 }
 
@@ -85,7 +85,7 @@ void ps_spools_editor_materials_build(lv_obj_t *parent, const char *material, bo
     lv_obj_add_event_cb(row, deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *caption = ps_ui_label(row, PS_UI_TR(spool_material_caption), PS_UI_M3_TEXT_CAPTION,
                                     PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     lv_obj_t *pick_btn =
         ps_ui_m3_button_create(row, PS_UI_TR(spool_material_pick), PS_UI_M3_BUTTON_OUTLINED);
     compact(pick_btn);
@@ -94,7 +94,7 @@ void ps_spools_editor_materials_build(lv_obj_t *parent, const char *material, bo
         lv_obj_add_state(pick_btn, LV_STATE_DISABLED);
         lv_obj_t *off =
             ps_ui_caption(row, PS_UI_TR(spoolman_offline), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(off, &lv_font_montserrat_10);
+        ps_ui_text_font(off, ps_ui_m3_font_base(10));
     }
     lv_obj_t *bar = ps_ui_m3_connected_group_create(row);
     lv_obj_set_width(bar, LV_SIZE_CONTENT);

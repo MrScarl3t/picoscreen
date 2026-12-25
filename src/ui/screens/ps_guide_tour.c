@@ -42,7 +42,7 @@ static void style_footer_button(lv_obj_t *button) {
     lv_obj_set_width(button, LV_PCT(30));
     lv_obj_set_flex_grow(button, 0);
     lv_obj_set_ext_click_area(button, 4);
-    ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_12);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(12));
 }
 
 static void build_dots(lv_obj_t *parent) {
@@ -71,7 +71,7 @@ static void build_slide(lv_obj_t *body) {
     char progress[16];
     snprintf(progress, sizeof(progress), "%d/%d", (int)(s_slide + 1), (int)GUIDE_SLIDES);
     lv_obj_t *step = ps_ui_label(top, progress, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_PRIMARY);
-    ps_ui_text_font(step, &lv_font_montserrat_12);
+    ps_ui_text_font(step, ps_ui_m3_font_base(12));
 
     lv_obj_t *card = lv_obj_create(body);
     lv_obj_set_scrollable(card, false);
@@ -95,13 +95,13 @@ static void build_slide(lv_obj_t *body) {
                                   PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(title, LV_PCT(100));
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(title, compact ? &lv_font_montserrat_16 : &lv_font_montserrat_20);
+    ps_ui_text_font(title, compact ? ps_ui_m3_font_base(16) : ps_ui_m3_font_base(20));
 
     lv_obj_t *copy = ps_ui_label(text, ps_tr(slide->body, language), PS_UI_M3_TEXT_CAPTION,
                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(copy, LV_PCT(100));
     lv_label_set_long_mode(copy, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(copy, &lv_font_montserrat_12);
+    ps_ui_text_font(copy, ps_ui_m3_font_base(12));
 }
 
 static void refresh_slide(void) {

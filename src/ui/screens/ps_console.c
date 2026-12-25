@@ -90,9 +90,9 @@ static void console_mount(lv_obj_t *root, int32_t tab) {
 }
 
 static void tiny(lv_obj_t *obj) {
-    ps_ui_text_font(obj, &lv_font_montserrat_10);
+    ps_ui_text_font(obj, ps_ui_m3_font_base(10));
     for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
-        ps_ui_text_font(lv_obj_get_child(obj, (int32_t)i), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(obj, (int32_t)i), ps_ui_m3_font_base(10));
 }
 
 /* High dot is U+2022: the bundled Montserrat subsets have no U+00B7 glyph. */
@@ -146,7 +146,7 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pill = ps_ui_chip(right, badge, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_m3_style_apply_outline(pill, PS_UI_M3_ROLE_OUTLINE_VARIANT);
-    ps_ui_text_font(pill, &lv_font_montserrat_10);
+    ps_ui_text_font(pill, ps_ui_m3_font_base(10));
 
     s_terminal_tools = ps_ui_row(right);
     lv_obj_set_width(s_terminal_tools, LV_SIZE_CONTENT);

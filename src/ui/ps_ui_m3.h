@@ -205,8 +205,9 @@ bool ps_ui_m3_frozen(void);
 void ps_ui_m3_track_timer(lv_timer_t *timer);
 void ps_ui_m3_untrack_timer(lv_timer_t *timer);
 
-/* Material 3 Roboto 400/500 resolution with the bundled Montserrat fallback. */
+/* Material 3 Roboto 400/500 resolution (Regular <=36 px, Medium <=28 px). */
 const lv_font_t *ps_ui_m3_font_px(int32_t px, uint16_t weight);
+const lv_font_t *ps_ui_m3_font_base(int32_t px);
 const lv_font_t *ps_ui_m3_font_resolve(const lv_font_t *legacy);
 
 /* Material Symbols Outlined helper for migrated chrome. */

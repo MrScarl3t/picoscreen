@@ -202,7 +202,7 @@ void ps_ui_text_center(lv_obj_t *obj) {
 void ps_ui_dense(lv_obj_t *obj) {
     if (!obj)
         return;
-    const lv_font_t *font = ps_ui_m3_font_resolve(&lv_font_montserrat_14);
+    const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(14));
     ps_ui_m3_num(obj, LV_STYLE_MIN_HEIGHT, 0, 0);
     ps_ui_m3_num(obj, LV_STYLE_MIN_WIDTH, 0, 0);
     apply_pad_ver(obj, ps_ui_m3_scale_px(4));
@@ -281,7 +281,7 @@ void ps_ui_input_style(lv_obj_t *textarea) {
     if (!textarea)
         return;
     lv_obj_set_height(textarea, ps_ui_m3_scale_px(48));
-    ps_ui_text_font(textarea, LV_FONT_DEFAULT);
+    ps_ui_text_font(textarea, ps_ui_m3_font_base(14));
     ps_ui_m3_role(textarea, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH, 0);
     ps_ui_m3_num(textarea, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
     ps_ui_m3_role(textarea, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE, 0);

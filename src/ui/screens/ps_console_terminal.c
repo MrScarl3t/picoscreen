@@ -153,7 +153,7 @@ static void scroll_caption(char *out, size_t capacity, bool enabled) {
 static int32_t scroll_width(void) {
     char text[64];
     lv_point_t on, off;
-    const lv_font_t *font = ps_ui_m3_font_resolve(&lv_font_montserrat_10);
+    const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(10));
     scroll_caption(text, sizeof(text), true);
     lv_text_get_size(&on, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     scroll_caption(text, sizeof(text), false);
@@ -183,7 +183,7 @@ void ps_console_terminal_tools(lv_obj_t *parent) {
         ps_ui_dense(tools[i]);
         lv_obj_set_height(tools[i], ps_ui_m3_scale_px(32));
         lv_obj_set_ext_click_area(tools[i], ps_ui_m3_space(2));
-        ps_ui_text_font(lv_obj_get_child(tools[i], 0), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(tools[i], 0), ps_ui_m3_font_base(10));
     }
     ps_ui_m3_button_set_checked(scroll, s_auto_scroll);
     lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
@@ -243,7 +243,7 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(pane, 0, ps_ui_m3_space(1), 0);
     s_log_box = log_box(pane);
     lv_obj_set_height(s_log_box, 0);
-    const lv_font_t *log_font = ps_ui_m3_font_resolve(&lv_font_montserrat_10);
+    const lv_font_t *log_font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(10));
     ps_ui_min_height(s_log_box, lv_font_get_line_height(log_font) + ps_ui_m3_space(2));
     lv_obj_t *row = ps_ui_row(pane);
     lv_obj_set_width(row, LV_PCT(100));
@@ -269,7 +269,7 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_input_style(input);
     ps_ui_transparent(input);
     lv_obj_set_height(input, LV_PCT(100));
-    ps_ui_text_font(input, &lv_font_montserrat_12);
+    ps_ui_text_font(input, ps_ui_m3_font_base(12));
     lv_obj_set_ext_click_area(input, ps_ui_m3_scale_px(10));
     s_input = input;
     lv_obj_t *kb = ps_ui_m3_button_create(row, LV_SYMBOL_KEYBOARD, PS_UI_M3_BUTTON_OUTLINED);

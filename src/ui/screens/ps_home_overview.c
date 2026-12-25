@@ -78,13 +78,13 @@ static void metric_add(lv_obj_t *row, const char *caption, lv_subject_t *subject
     lv_obj_t *name = ps_ui_caption(tile, caption, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_single_line(name);
-    ps_ui_text_font(name, &lv_font_montserrat_10);
+    ps_ui_text_font(name, ps_ui_m3_font_base(10));
     lv_obj_t *value =
         temp ? ps_ui_bind_temp(tile, subject, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE)
              : ps_ui_bind_int(tile, subject, fmt, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(value, LV_PCT(100));
     ps_ui_single_line(value);
-    ps_ui_text_font(value, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_text_font(value, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
 }
 
 static void open_print(lv_event_t *e) {
@@ -120,7 +120,7 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *text, lv_event_cb_t
     lv_obj_set_height(btn, LV_PCT(100));
     ps_ui_button_fit(btn);
     if (label) {
-        ps_ui_text_font(label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_text_font(label, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
         ps_ui_text_center(label);
     }
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, data);
@@ -148,11 +148,11 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     (void)dot;
     state =
         ps_ui_label(left, state_text(m->snap.state), PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(state, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_text_font(state, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
     ps_ui_single_line(state);
     right = ps_ui_label(head, ps_firmware_name(m->firmware), PS_UI_M3_TEXT_LABEL,
                         PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(right, &lv_font_montserrat_10);
+    ps_ui_text_font(right, ps_ui_m3_font_base(10));
     ps_ui_single_line(right);
 
     if (m->snap.filename[0] != '\0') {
@@ -166,7 +166,7 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     detail = ps_ui_label(body, text, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(detail, LV_PCT(100));
     ps_ui_fit(detail);
-    ps_ui_text_font(detail, &lv_font_montserrat_10);
+    ps_ui_text_font(detail, ps_ui_m3_font_base(10));
 
     if (!compact && ps_print_state_is_active(m->snap.state))
         ps_ui_m3_wavy_progress_bind_value(ps_ui_m3_wavy_progress_create(body, 0), ps_subj_progress);
@@ -189,7 +189,7 @@ static void actions_card(lv_obj_t *body, bool compact) {
     lv_obj_t *row1;
     lv_obj_t *row2;
     lv_obj_set_width(head, LV_PCT(100));
-    ps_ui_text_font(head, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_text_font(head, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
     ps_ui_single_line(head);
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
@@ -221,7 +221,7 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     dot = ps_ui_dot(head, PS_UI_M3_ROLE_PRIMARY, ps_ui_m3_scale_px(compact ? 6 : 8));
     (void)dot;
     title = ps_ui_label(head, "Host status", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+    ps_ui_text_font(title, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
     ps_ui_single_line(title);
 
     metrics = ps_ui_row(body);
@@ -238,7 +238,7 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_set_ext_click_area(health, ps_ui_m3_scale_px(compact ? 10 : 6));
     label = lv_obj_get_child(health, 0);
     if (label) {
-        ps_ui_text_font(label, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+        ps_ui_text_font(label, compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
         ps_ui_text_center(label);
     }
     lv_obj_add_event_cb(health, open_health, LV_EVENT_CLICKED, (void *)ctx);

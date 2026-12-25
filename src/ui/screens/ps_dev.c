@@ -123,12 +123,12 @@ static void build_header(lv_obj_t *root) {
     lv_obj_set_flex_grow(left, 1);
     lv_obj_t *title =
         ps_ui_label(left, PS_UI_TR(dev_header_title), PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_WARNING);
-    ps_ui_text_font(title, &lv_font_montserrat_14);
+    ps_ui_text_font(title, ps_ui_m3_font_base(14));
     lv_obj_set_width(title, LV_PCT(100));
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
     lv_obj_t *sub = ps_ui_label(left, PS_UI_TR(dev_illustrative_cost), PS_UI_M3_TEXT_MICRO,
                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(sub, &lv_font_montserrat_10);
+    ps_ui_text_font(sub, ps_ui_m3_font_base(10));
     lv_obj_set_width(sub, LV_PCT(100));
     lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
 
@@ -166,9 +166,9 @@ static void add_metric(lv_obj_t *body, const char *name, const char *value) {
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *left = ps_ui_label(row, name, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(left, &lv_font_montserrat_10);
+    ps_ui_text_font(left, ps_ui_m3_font_base(10));
     lv_obj_t *right = ps_ui_label(row, value, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(right, &lv_font_montserrat_10);
+    ps_ui_text_font(right, ps_ui_m3_font_base(10));
 }
 
 static void memory_metric(char *text, size_t cap, uint64_t kib) {
@@ -216,7 +216,7 @@ static void build_cfg_preview(lv_obj_t *root) {
     ps_ui_pad(head, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *title = ps_ui_label(head, PS_UI_TR(dev_cfg_preview_title), PS_UI_M3_TEXT_CAPTION,
                                   PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     lv_obj_set_flex_grow(title, 1);
     lv_obj_t *export_btn =
         ps_ui_m3_button_create(head, PS_UI_TR(dev_export_cfg), PS_UI_M3_BUTTON_TONAL);
@@ -247,7 +247,7 @@ static void build_cfg_preview(lv_obj_t *root) {
     lv_obj_t *text = ps_ui_label(box, n ? buf : PS_UI_TR(dev_cfg_preview_unavailable),
                                  PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     free(buf);
-    ps_ui_text_font(text, &lv_font_montserrat_10);
+    ps_ui_text_font(text, ps_ui_m3_font_base(10));
     lv_obj_set_width(text, LV_PCT(100));
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
 }

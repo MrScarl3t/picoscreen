@@ -36,7 +36,7 @@ void ps_spools_filter_build(lv_obj_t *parent, uint8_t total, uint8_t tools) {
         lv_obj_t *pill = ps_ui_m3_filter_bar_add(row, text, selected, NULL, NULL);
         lv_obj_set_height(pill, ps_ui_m3_scale_px(26));
         ps_ui_pad(pill, ps_ui_m3_scale_px(2), 0, 0);
-        ps_ui_text_font(lv_obj_get_child(pill, 0), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(pill, 0), ps_ui_m3_font_base(10));
         lv_obj_add_event_cb(pill, filter_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)code);
     }
 }

@@ -308,14 +308,14 @@ static void ps_nav_apply_item_fonts(nav_state_t *st, size_t index, lv_obj_t *btn
         lv_obj_set_size(pill, ps_ui_m3_scale_px(st->compact ? 38 : 52),
                         ps_ui_m3_scale_px(labels ? 26 : 30));
     if (sym && lv_obj_check_type(sym, &lv_label_class)) {
-        const lv_font_t *font = ps_ui_m3_font_resolve(&lv_font_montserrat_20);
+        const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(20));
         if (font)
             ps_ui_m3_ptr(sym, LV_STYLE_TEXT_FONT, font, 0);
     }
     if (txt) {
         lv_obj_set_hidden(txt, !labels);
         const lv_font_t *font =
-            ps_ui_m3_font_resolve(st->compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
+            ps_ui_m3_font_resolve(st->compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
         if (font)
             ps_ui_m3_ptr(txt, LV_STYLE_TEXT_FONT, font, 0);
         ps_ui_m3_num(txt, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);

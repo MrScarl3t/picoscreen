@@ -143,7 +143,7 @@ static lv_obj_t *inputs_tonal_button_create(lv_obj_t *parent, const char *label)
         return NULL;
     }
     if (compact)
-        ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(&lv_font_montserrat_10), 0);
+        ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(ps_ui_m3_font_base(10)), 0);
     ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
                  ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);
     lv_obj_center(text);
@@ -415,7 +415,7 @@ lv_obj_t *ps_ui_m3_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea) {
     lv_obj_add_style(kb, ps_ui_m3_fg_style(PS_UI_M3_ROLE_ON_SURFACE), LV_PART_ITEMS);
     lv_obj_add_style(kb, ps_ui_m3_fg_style(PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER),
                      LV_PART_ITEMS | LV_STATE_PRESSED);
-    ps_ui_m3_ptr(kb, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(&lv_font_montserrat_14),
+    ps_ui_m3_ptr(kb, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(ps_ui_m3_font_base(14)),
                  LV_PART_ITEMS);
     lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
     if (textarea)

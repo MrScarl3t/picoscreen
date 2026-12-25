@@ -267,7 +267,7 @@ static lv_obj_t *row_button(lv_obj_t *parent, const char *label, lv_event_cb_t c
     lv_obj_set_width(btn, 0);
     lv_obj_set_ext_click_area(btn, 8);
     if (text) {
-        ps_ui_text_font(text, &lv_font_montserrat_10);
+        ps_ui_text_font(text, ps_ui_m3_font_base(10));
         ps_ui_button_fit(btn);
     }
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -311,10 +311,10 @@ static void build_preview(lv_obj_t *body, bool small) {
     lv_obj_set_hidden(s_cam.preview, true);
     s_cam.stream_label = ps_ui_label(frame, PS_UI_TR(camera_no_live_stream), PS_UI_M3_TEXT_LABEL,
                                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(s_cam.stream_label, &lv_font_montserrat_10);
+    ps_ui_text_font(s_cam.stream_label, ps_ui_m3_font_base(10));
     s_cam.status_label = ps_ui_label(frame, PS_UI_TR(camera_frames_captured_zero),
                                      PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(s_cam.status_label, &lv_font_montserrat_10);
+    ps_ui_text_font(s_cam.status_label, ps_ui_m3_font_base(10));
 }
 static void build_controls(lv_obj_t *body) {
     lv_obj_t *row1 = button_row(body);

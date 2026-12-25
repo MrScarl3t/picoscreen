@@ -235,7 +235,7 @@ static bool create_root(void) {
     label = lv_obj_get_child(s_button, 1);
     if (label) {
         ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
-        ps_ui_text_font(label, &lv_font_montserrat_16);
+        ps_ui_text_font(label, ps_ui_m3_font_base(16));
         ps_ui_m3_num(label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     }
     lv_obj_set_ext_click_area(s_button, 4);
@@ -250,7 +250,7 @@ static bool create_root(void) {
         return false;
     }
     ps_ui_m3_color(s_hint, LV_STYLE_TEXT_COLOR, lv_color_white(), 0);
-    ps_ui_text_font(s_hint, &lv_font_montserrat_12);
+    ps_ui_text_font(s_hint, ps_ui_m3_font_base(12));
     ps_ui_m3_num(s_hint, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     hint_update();
 

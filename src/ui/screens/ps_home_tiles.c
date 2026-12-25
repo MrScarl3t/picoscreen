@@ -148,7 +148,7 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     ps_ui_pad(t.card.body, 0, ps_ui_m3_scale_px(2), 0);
     if (id == PS_TILE_COLORS) {
         /* Keep a semantic label in the object tree without rendering text. */
-        t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);
+        t.caption = muted_label(t.card.body, caption, ps_ui_m3_font_base(10));
         lv_obj_set_hidden(t.caption, true);
         lv_obj_set_flex_flow(t.card.body, LV_FLEX_FLOW_ROW_WRAP);
         lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
@@ -166,13 +166,13 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
         ps_ui_m3_icon_badge_icon(t.card.body, PS_UI_M3_ICON_CHAMBER, badge);
     } else
         ps_ui_m3_icon_badge_glyph(t.card.body, glyph, badge);
-    t.caption = muted_label(t.card.body, caption, &lv_font_montserrat_10);
+    t.caption = muted_label(t.card.body, caption, ps_ui_m3_font_base(10));
     t.value = ps_ui_label(t.card.body, "-", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(t.value, LV_PCT(100));
-    ps_ui_text_font(t.value, compact ? &lv_font_montserrat_12 : &lv_font_montserrat_14);
+    ps_ui_text_font(t.value, compact ? ps_ui_m3_font_base(12) : ps_ui_m3_font_base(14));
     ps_ui_single_line(t.value);
     ps_ui_text_center(t.value);
-    t.sub = muted_label(t.card.body, "", &lv_font_montserrat_10);
+    t.sub = muted_label(t.card.body, "", ps_ui_m3_font_base(10));
     bind_clickable_tree(t.card.card);
     return t;
 }

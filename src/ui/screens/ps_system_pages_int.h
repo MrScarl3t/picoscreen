@@ -26,7 +26,7 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 /* Caption heading used above grouped settings rows. */
 static inline lv_obj_t *ps_sys_heading(lv_obj_t *parent, const char *text) {
     lv_obj_t *label = ps_ui_label(parent, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, &lv_font_montserrat_12);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
     return label;
 }
 
@@ -177,7 +177,7 @@ static inline void ps_sys_note(lv_obj_t *body, const char *text) {
     lv_obj_t *label = ps_ui_caption(body, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
-    ps_ui_text_font(label, &lv_font_montserrat_10);
+    ps_ui_text_font(label, ps_ui_m3_font_base(10));
 }
 
 /* Content-height token-coloured row tile used by recovery, events, and guide rows. */

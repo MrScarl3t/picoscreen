@@ -37,7 +37,7 @@ lv_obj_t *ps_spools_dryer_button(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_ext_click_area(btn, 8);
     lv_obj_t *text = lv_obj_get_child(btn, 0);
     if (text)
-        ps_ui_text_font(text, &lv_font_montserrat_10);
+        ps_ui_text_font(text, ps_ui_m3_font_base(10));
     lv_obj_add_event_cb(btn, dryer_pressed, LV_EVENT_CLICKED, NULL);
     return btn;
 }

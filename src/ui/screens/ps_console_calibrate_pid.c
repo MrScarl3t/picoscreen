@@ -69,7 +69,7 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
     ps_ui_fit(title);
     lv_obj_t *caption = ps_ui_caption(card.body, PS_UI_TR(calibrate_feedforward_note),
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(caption, &lv_font_montserrat_10);
+    ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     s_feed_tool = 0;
     if (model->toolheads > 1) {
         const char *const labels[] = {"T0", "T1", "T2", "T3"};
@@ -90,7 +90,7 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
         lv_obj_t *btn = ps_ui_m3_button_create(row, labels[i], PS_UI_M3_BUTTON_TONAL);
         lv_obj_set_flex_grow(btn, 1);
         lv_obj_set_height(btn, 32);
-        ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(btn, 0), ps_ui_m3_font_base(10));
         lv_obj_set_ext_click_area(btn, 8);
         ps_calibrate_gate(btn);
         lv_obj_add_event_cb(btn, feed_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)i);

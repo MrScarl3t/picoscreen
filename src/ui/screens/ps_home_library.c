@@ -106,9 +106,9 @@ static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
     bool has_name = smart_name(m, title, sizeof(title));
     (void)line_label(parent, title,
                      has_name ? PS_UI_M3_ROLE_ON_SURFACE : PS_UI_M3_ROLE_ON_SURFACE_VARIANT,
-                     pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
+                     pick_font(ps_ui_m3_font_base(12), ps_ui_m3_font_base(14)));
     meta_text(meta, sizeof(meta), m);
-    (void)line_label(parent, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+    (void)line_label(parent, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
 }
 
 static void caption_pill(lv_obj_t *parent, const ps_ui_model *m) {
@@ -123,8 +123,8 @@ static void caption_pill(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_set_width(pill, LV_PCT(92));
     lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -ps_ui_m3_scale_px(1));
     (void)line_label(pill, title, PS_UI_M3_ROLE_ON_SURFACE,
-                     pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
-    (void)line_label(pill, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+                     pick_font(ps_ui_m3_font_base(12), ps_ui_m3_font_base(14)));
+    (void)line_label(pill, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
     passthrough(pill);
 }
 
@@ -168,7 +168,7 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *text,
     lv_obj_set_flex_grow(btn, 1);
     ps_ui_pad(btn, ps_ui_m3_scale_px(1), 0, ps_ui_m3_scale_px(2));
     ps_ui_text_font(lv_obj_get_child(btn, 0),
-                    pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
+                    pick_font(ps_ui_m3_font_base(10), ps_ui_m3_font_base(12)));
     ps_ui_button_fit(btn);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
     return btn;

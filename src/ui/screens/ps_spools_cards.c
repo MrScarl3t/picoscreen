@@ -79,7 +79,7 @@ static void act_pill(lv_obj_t *parent, bool active) {
     lv_obj_set_size(pill, ps_ui_m3_scale_px(30), ps_ui_m3_scale_px(16));
     ps_ui_pad(pill, 0, 0, 0);
     ps_ui_text_center(pill);
-    ps_ui_text_font(pill, &lv_font_montserrat_10);
+    ps_ui_text_font(pill, ps_ui_m3_font_base(10));
     if (!active)
         ps_ui_transparent(pill);
 }
@@ -120,7 +120,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
         name = title_text;
     }
     lv_obj_t *title = ps_ui_label(card.header, name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_10);
+    ps_ui_text_font(title, ps_ui_m3_font_base(10));
     ps_ui_single_line(title);
     ps_ui_text_center(title);
     lv_obj_set_width(title, 0);
@@ -146,7 +146,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     detail_text(line, sizeof(line), slot);
     lv_obj_t *detail =
         ps_ui_label(card.body, line, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(detail, ring_px >= 100 ? &lv_font_montserrat_12 : &lv_font_montserrat_10);
+    ps_ui_text_font(detail, ring_px >= 100 ? ps_ui_m3_font_base(12) : ps_ui_m3_font_base(10));
     if (list) {
         lv_obj_set_flex_grow(detail, 1);
         lv_obj_set_width(detail, 0);

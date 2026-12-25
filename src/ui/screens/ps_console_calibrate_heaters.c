@@ -229,7 +229,7 @@ static lv_obj_t *small_button(lv_obj_t *parent, const char *label,
     } else {
         ps_ui_dense(button);
         lv_obj_set_height(button, 34);
-        ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
+        ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
         lv_obj_set_ext_click_area(button, 7);
     }
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
@@ -257,11 +257,11 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
     ps_ui_pad(info, 0, 0, 0);
     lv_obj_t *title =
         ps_ui_label(info, HEATER_LABELS[index], PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(title, &lv_font_montserrat_12);
+    ps_ui_text_font(title, ps_ui_m3_font_base(12));
     s_algo_label[index] = ps_ui_label(
         info, (heater_use_mpc_at(model, index) ? PS_UI_TR(algorithm_mpc) : PS_UI_TR(algorithm_pid)),
         PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(s_algo_label[index], &lv_font_montserrat_10);
+    ps_ui_text_font(s_algo_label[index], ps_ui_m3_font_base(10));
     {
         char saved[96];
         saved[0] = '\0';
@@ -269,7 +269,7 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
         if (saved[0] != '\0') {
             lv_obj_t *saved_label =
                 ps_ui_label(info, saved, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-            ps_ui_text_font(saved_label, &lv_font_montserrat_10);
+            ps_ui_text_font(saved_label, ps_ui_m3_font_base(10));
             lv_label_set_long_mode(saved_label, LV_LABEL_LONG_WRAP);
             lv_obj_set_width(saved_label, LV_PCT(100));
         }
@@ -298,7 +298,7 @@ lv_obj_t *ps_calibrate_heater_card(lv_obj_t *parent, ps_heater_target target,
     snprintf(value_text, sizeof(value_text), "%d°C", (int)s_target[index]);
     s_value_label[index] =
         ps_ui_label(stepper, value_text, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(s_value_label[index], &lv_font_montserrat_12);
+    ps_ui_text_font(s_value_label[index], ps_ui_m3_font_base(12));
     ps_ui_text_center(s_value_label[index]);
     lv_obj_set_width(s_value_label[index], 56);
     small_button(stepper, "+", PS_UI_M3_BUTTON_OUTLINED, step_pressed,

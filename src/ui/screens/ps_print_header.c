@@ -247,7 +247,7 @@ static void tune_button(lv_obj_t *button, int32_t width, bool compact) {
     ps_ui_button_fit(button);
     label = button ? lv_obj_get_child(button, 0) : NULL;
     if (compact && label)
-        ps_ui_text_font(label, &lv_font_montserrat_10);
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(button, 9);
 }
 
@@ -258,7 +258,7 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
     lv_obj_t *count = ps_ui_chip(row, count_text, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     if (count)
-        ps_ui_text_font(count, &lv_font_montserrat_10);
+        ps_ui_text_font(count, ps_ui_m3_font_base(10));
     static const char *const sort_labels[] = {
         [PS_FILE_SORT_NEWEST] = "Newest " LV_SYMBOL_DOWN,
         [PS_FILE_SORT_OLDEST] = "Oldest " LV_SYMBOL_DOWN,
@@ -281,7 +281,7 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
     if (compact) {
         lv_obj_t *label = lv_obj_get_child(search, 0);
         if (label)
-            ps_ui_text_font(label, &lv_font_montserrat_10);
+            ps_ui_text_font(label, ps_ui_m3_font_base(10));
     }
     lv_obj_set_ext_click_area(search, 9);
     lv_obj_add_event_cb(search, search_pressed, LV_EVENT_CLICKED, NULL);
