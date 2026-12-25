@@ -2,15 +2,13 @@
 # Upstream repo: m3_factory
 # Branch: 1.5.0
 # Tag: v1.5.0
-# Commit: 114a6d012537df930bea67f8c9d9e833a59723a9
-# Baseline includes the 2 local items logged in
-# third_party/m3_factory/LOCAL_PATCHES.md pending upstreaming.
+# Commit: e3a206b01b3e34d9e016a643b3e19bd5bf8cb0dc
+# Zero local patches (clean upstream re-vendor).
 #
 # Re-vendor only: python3 scripts/check-source-policy.py --update-m3-lock
 
-31babdbede6a806a936878109ead50f854a308c8610cd50c4999f87739304358  third_party/m3_factory/CMakeLists.txt
+0b93619eea59441f96138d3874fedefac75e3aef965ce5c9d6b13973fe429829  third_party/m3_factory/CMakeLists.txt
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  third_party/m3_factory/LICENSE
-d606a7ae3420b247337c345986331c48370371d3a3f800dbc8024378a6c68e2f  third_party/m3_factory/LOCAL_PATCHES.md
 da00d4974a5e3c569529fc9899cf1f4658facd2f7329dd778da4eb9f37134f2a  third_party/m3_factory/NOTICE
 b9367093ba1f21baa33fe4c2b424cfcb597f87b4e3195f33a6d73a7d6be4d594  third_party/m3_factory/core/m3_a11y_hooks.c
 ed5c3bb4888b98269ee3a3cb8452961c834f4e6136ce35b48e63a52f377e2482  third_party/m3_factory/core/m3_a11y_hooks.h
@@ -36,8 +34,8 @@ bb0ff601bc1528e0ce4e42f22859881ad15eeae3e4b70faef4496c1408b820b2  third_party/m3
 76bb34ed55d1df5c7bf27def4cc1a67f2a6b7ada2d239e63a09a46fd784ca760  third_party/m3_factory/core/m3_motion.h
 6916ca55eda219afd6e314b69b7ba5a8620a8be11b53030880f1afcc4d027a59  third_party/m3_factory/core/m3_ripple.c
 8435336cd166b120d668f17243e106124351fce7ac3219e1084849874cb9195a  third_party/m3_factory/core/m3_ripple.h
-7b2c19707f004dfa9f3e63f08138389b6c1329a1d841d59ed9b50f531c59641a  third_party/m3_factory/core/m3_roboto_fonts.c
-c486002a6360e74c0c9fc261e0c3db254cd73c7fa762ac0bc13770377047f92a  third_party/m3_factory/core/m3_roboto_fonts.h
+b392344d65e1a956fd727b93424c4abd73a239aa8348263178e09e7b0b7a115e  third_party/m3_factory/core/m3_roboto_fonts.c
+7def4c9fa7522a06fa03addd073af8a3419a090051bb5272ce9df0319531ef6c  third_party/m3_factory/core/m3_roboto_fonts.h
 9d4111e1a7e5b9658aae303eb977e82029e61fc73abcb90308245abb1986b5ba  third_party/m3_factory/core/m3_rtl_layout.h
 34886454f07df17c15279cf13cfd0dedbf6145eb2644ec2066434181460fdd43  third_party/m3_factory/core/m3_shape.c
 6849cf4c4689b9f5288e4b8fa719aba5e259f0b457c48858bf5635e1bfd97b2b  third_party/m3_factory/core/m3_shape.h

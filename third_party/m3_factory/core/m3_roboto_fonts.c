@@ -6,25 +6,8 @@
  */
 #include "m3_roboto_fonts.h"
 
-/* PicoScreen: Montserrat bitmaps are optional fallbacks; missing sizes fall back to NULL. */
-#if LV_FONT_MONTSERRAT_40
-#define M3_ROBOTO_FALLBACK_40 (&lv_font_montserrat_40)
-#else
-#define M3_ROBOTO_FALLBACK_40 NULL
-#endif
-#if LV_FONT_MONTSERRAT_44
-#define M3_ROBOTO_FALLBACK_44 (&lv_font_montserrat_44)
-#else
-#define M3_ROBOTO_FALLBACK_44 NULL
-#endif
-#if LV_FONT_MONTSERRAT_48
-#define M3_ROBOTO_FALLBACK_48 (&lv_font_montserrat_48)
-#else
-#define M3_ROBOTO_FALLBACK_48 NULL
-#endif
-
 /* Generated from Roboto Regular (400) and Medium (500) subsets.
- * Covers ASCII 0x20-0x7E plus U+00B7 and U+2022.
+ * Covers ASCII 0x20-0x7E plus U+00B0, U+00B7 and U+2022.
  * Roboto is Copyright Google LLC, licensed under the Apache License 2.0.
  */
 /* clang-format off */
@@ -111,7 +94,7 @@ static const uint8_t bitmap_m3_font_roboto_10[] = {
     0xc1, 0x00, 0xcc, 0xdf, 0x00, 0x08, 0x70, 0x03, 0xc0, 0x00, 0xc3, 0x00, 0x88, 0x00, 0x0f, 0xdc, 0xc2, 0x02, 0x90, 0xb3,
     0x0e, 0x00, 0xe0, 0x3c, 0x0e, 0x50, 0x2c, 0x00, 0xe0, 0x0d, 0x00, 0xa4, 0x02, 0x90, 0xee, 0xee, 0xee, 0xee, 0xe7, 0x92,
     0x03, 0xa0, 0x0d, 0x00, 0xe0, 0x0c, 0x20, 0x5e, 0x0c, 0x20, 0xe0, 0x0d, 0x04, 0xa0, 0x92, 0x00, 0x0a, 0xc7, 0x0a, 0x13,
-    0x61, 0x8c, 0x70, 0x28, 0x11, 0xdd, 0xcc,
+    0x61, 0x8c, 0x70, 0x6c, 0x6d, 0x2d, 0x6c, 0x60, 0x28, 0x11, 0xdd, 0xcc,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_10[] = {
@@ -211,14 +194,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_10[] = {
     {.bitmap_index = 1594, .adv_w = 48, .box_w = 1, .box_h = 10, .ofs_x = 1, .ofs_y = -2},
     {.bitmap_index = 1599, .adv_w = 48, .box_w = 3, .box_h = 11, .ofs_x = 0, .ofs_y = -2},
     {.bitmap_index = 1616, .adv_w = 112, .box_w = 7, .box_h = 2, .ofs_x = 0, .ofs_y = 2},
-    {.bitmap_index = 1623, .adv_w = 48, .box_w = 2, .box_h = 1, .ofs_x = 0, .ofs_y = 3},
-    {.bitmap_index = 1624, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
+    {.bitmap_index = 1623, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 1628, .adv_w = 48, .box_w = 2, .box_h = 1, .ofs_x = 0, .ofs_y = 3},
+    {.bitmap_index = 1629, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
 };
 
-static const uint16_t sparse_m3_font_roboto_10[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_10[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_10[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_10, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_10, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_10 = {
@@ -230,7 +214,11 @@ const lv_font_t m3_font_roboto_10 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 12, .base_line = 2, .cap_height = 8, .x_height = 6,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_10) && LV_FONT_MONTSERRAT_10
     .dsc = &dsc_m3_font_roboto_10, .fallback = &lv_font_montserrat_10, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_10, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_12: 12px Roboto Regular */
@@ -355,7 +343,7 @@ static const uint8_t bitmap_m3_font_roboto_12[] = {
     0xe0, 0x00, 0x2e, 0x00, 0x00, 0xf1, 0x00, 0x0b, 0x80, 0x00, 0x18, 0x10, 0x2e, 0x2e, 0x2e, 0x2e, 0x2e, 0x2e, 0x2e, 0x2e,
     0x2e, 0x2e, 0x2e, 0x37, 0x00, 0x00, 0xa8, 0x00, 0x03, 0xd0, 0x00, 0x2e, 0x00, 0x02, 0xf0, 0x00, 0x0e, 0x40, 0x00, 0x6f,
     0x30, 0x0e, 0x40, 0x01, 0xf0, 0x00, 0x2e, 0x00, 0x03, 0xd0, 0x00, 0xa8, 0x00, 0x37, 0x00, 0x00, 0x09, 0xec, 0x51, 0xa4,
-    0x2a, 0x14, 0xbe, 0xa0, 0x0c, 0x10, 0x8a, 0x0f, 0xf2, 0xbd, 0x00,
+    0x2a, 0x14, 0xbe, 0xa0, 0x09, 0xe6, 0x1f, 0x5d, 0x09, 0xe7, 0x0c, 0x10, 0x8a, 0x0f, 0xf2, 0xbd, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_12[] = {
@@ -455,14 +443,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_12[] = {
     {.bitmap_index = 2352, .adv_w = 48, .box_w = 2, .box_h = 11, .ofs_x = 0, .ofs_y = -2},
     {.bitmap_index = 2363, .adv_w = 64, .box_w = 5, .box_h = 13, .ofs_x = -1, .ofs_y = -3},
     {.bitmap_index = 2396, .adv_w = 128, .box_w = 8, .box_h = 2, .ofs_x = 0, .ofs_y = 3},
-    {.bitmap_index = 2404, .adv_w = 48, .box_w = 3, .box_h = 1, .ofs_x = 0, .ofs_y = 4},
-    {.bitmap_index = 2406, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
+    {.bitmap_index = 2404, .adv_w = 80, .box_w = 4, .box_h = 3, .ofs_x = 0, .ofs_y = 6},
+    {.bitmap_index = 2410, .adv_w = 48, .box_w = 3, .box_h = 1, .ofs_x = 0, .ofs_y = 4},
+    {.bitmap_index = 2412, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
 };
 
-static const uint16_t sparse_m3_font_roboto_12[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_12[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_12[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_12, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_12, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_12 = {
@@ -474,7 +463,11 @@ const lv_font_t m3_font_roboto_12 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 14, .base_line = 3, .cap_height = 9, .x_height = 7,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_12) && LV_FONT_MONTSERRAT_12
     .dsc = &dsc_m3_font_roboto_12, .fallback = &lv_font_montserrat_12, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_12, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_14: 14px Roboto Regular */
@@ -650,7 +643,8 @@ static const uint8_t bitmap_m3_font_roboto_14[] = {
     0xf1, 0x3f, 0x13, 0xf1, 0x3f, 0x13, 0xf1, 0x3f, 0x13, 0xf1, 0x3f, 0x13, 0xf1, 0x28, 0x00, 0x43, 0x00, 0x04, 0xe5, 0x00,
     0x07, 0xc0, 0x00, 0x4f, 0x00, 0x03, 0xf1, 0x00, 0x3f, 0x10, 0x01, 0xe6, 0x00, 0x05, 0xf4, 0x00, 0xd8, 0x10, 0x3f, 0x10,
     0x03, 0xf1, 0x00, 0x4f, 0x00, 0x06, 0xd0, 0x03, 0xd6, 0x00, 0x55, 0x00, 0x00, 0x2b, 0xe8, 0x00, 0x2d, 0xaa, 0x4c, 0xa1,
-    0x8a, 0xd3, 0x01, 0xbf, 0xd2, 0x00, 0x00, 0x01, 0x00, 0x2d, 0x00, 0x10, 0x9e, 0x7f, 0xfc, 0x9e, 0x70,
+    0x8a, 0xd3, 0x01, 0xbf, 0xd2, 0x00, 0x00, 0x01, 0x00, 0x07, 0xe5, 0x01, 0xf8, 0xe0, 0x2f, 0x6e, 0x00, 0xaf, 0x80, 0x00,
+    0x10, 0x00, 0x2d, 0x00, 0x10, 0x9e, 0x7f, 0xfc, 0x9e, 0x70,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_14[] = {
@@ -750,14 +744,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_14[] = {
     {.bitmap_index = 3355, .adv_w = 48, .box_w = 3, .box_h = 13, .ofs_x = 0, .ofs_y = -2},
     {.bitmap_index = 3375, .adv_w = 80, .box_w = 5, .box_h = 15, .ofs_x = 0, .ofs_y = -3},
     {.bitmap_index = 3413, .adv_w = 160, .box_w = 8, .box_h = 4, .ofs_x = 1, .ofs_y = 2},
-    {.bitmap_index = 3429, .adv_w = 48, .box_w = 3, .box_h = 2, .ofs_x = 0, .ofs_y = 4},
-    {.bitmap_index = 3432, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
+    {.bitmap_index = 3429, .adv_w = 80, .box_w = 5, .box_h = 5, .ofs_x = 0, .ofs_y = 6},
+    {.bitmap_index = 3442, .adv_w = 48, .box_w = 3, .box_h = 2, .ofs_x = 0, .ofs_y = 4},
+    {.bitmap_index = 3445, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
 };
 
-static const uint16_t sparse_m3_font_roboto_14[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_14[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_14[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_14, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_14, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_14 = {
@@ -769,7 +764,11 @@ const lv_font_t m3_font_roboto_14 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 16, .base_line = 3, .cap_height = 11, .x_height = 8,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_14) && LV_FONT_MONTSERRAT_14
     .dsc = &dsc_m3_font_roboto_14, .fallback = &lv_font_montserrat_14, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_14, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_16: 16px Roboto Regular */
@@ -979,8 +978,9 @@ static const uint8_t bitmap_m3_font_roboto_16[] = {
     0x25, 0xf2, 0x5f, 0x25, 0xf2, 0x5f, 0x25, 0xf2, 0x5f, 0x25, 0xf2, 0x41, 0x00, 0x0a, 0xd2, 0x00, 0x0c, 0xb0, 0x00, 0x6f,
     0x00, 0x05, 0xf2, 0x00, 0x5f, 0x20, 0x04, 0xf3, 0x00, 0x1e, 0xa1, 0x00, 0x4f, 0xa0, 0x0d, 0xb3, 0x04, 0xf3, 0x00, 0x5f,
     0x20, 0x05, 0xf2, 0x00, 0x6f, 0x10, 0x0a, 0xc0, 0x08, 0xe4, 0x00, 0x62, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0xbf,
-    0xc3, 0x00, 0x4e, 0xac, 0x49, 0xf6, 0x2b, 0xad, 0x50, 0x06, 0xef, 0xd2, 0x00, 0x00, 0x01, 0x20, 0x00, 0x00, 0x03, 0xe1,
-    0x02, 0x00, 0x8e, 0x7e, 0xfe, 0xef, 0xe7, 0xe7,
+    0xc3, 0x00, 0x4e, 0xac, 0x49, 0xf6, 0x2b, 0xad, 0x50, 0x06, 0xef, 0xd2, 0x00, 0x00, 0x01, 0x20, 0x00, 0x00, 0x00, 0x00,
+    0x06, 0xee, 0x40, 0x3f, 0x79, 0xe1, 0x4f, 0x58, 0xf1, 0x0a, 0xff, 0x70, 0x00, 0x22, 0x00, 0x00, 0x03, 0xe1, 0x02, 0x00,
+    0x8e, 0x7e, 0xfe, 0xef, 0xe7, 0xe7,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_16[] = {
@@ -1080,14 +1080,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_16[] = {
     {.bitmap_index = 4030, .adv_w = 80, .box_w = 3, .box_h = 14, .ofs_x = 1, .ofs_y = -2},
     {.bitmap_index = 4051, .adv_w = 80, .box_w = 5, .box_h = 17, .ofs_x = 0, .ofs_y = -3},
     {.bitmap_index = 4094, .adv_w = 176, .box_w = 9, .box_h = 5, .ofs_x = 1, .ofs_y = 3},
-    {.bitmap_index = 4117, .adv_w = 48, .box_w = 3, .box_h = 3, .ofs_x = 0, .ofs_y = 5},
-    {.bitmap_index = 4122, .adv_w = 80, .box_w = 3, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
+    {.bitmap_index = 4117, .adv_w = 96, .box_w = 6, .box_h = 6, .ofs_x = 0, .ofs_y = 7},
+    {.bitmap_index = 4135, .adv_w = 48, .box_w = 3, .box_h = 3, .ofs_x = 0, .ofs_y = 5},
+    {.bitmap_index = 4140, .adv_w = 80, .box_w = 3, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
 };
 
-static const uint16_t sparse_m3_font_roboto_16[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_16[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_16[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_16, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_16, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_16 = {
@@ -1099,7 +1100,11 @@ const lv_font_t m3_font_roboto_16 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 19, .base_line = 4, .cap_height = 12, .x_height = 9,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_16) && LV_FONT_MONTSERRAT_16
     .dsc = &dsc_m3_font_roboto_16, .fallback = &lv_font_montserrat_16, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_16, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_18: 18px Roboto Regular */
@@ -1333,8 +1338,8 @@ static const uint8_t bitmap_m3_font_roboto_18[] = {
     0xf9, 0x00, 0x00, 0xf9, 0x00, 0x00, 0xf9, 0x00, 0x00, 0xeb, 0x00, 0x00, 0x8f, 0x61, 0x00, 0x0c, 0xf8, 0x00, 0x7f, 0x92,
     0x00, 0xdc, 0x00, 0x00, 0xfa, 0x00, 0x00, 0xf9, 0x00, 0x00, 0xf9, 0x00, 0x03, 0xf7, 0x00, 0x09, 0xf2, 0x00, 0x9f, 0x60,
     0x00, 0x42, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x01, 0x10, 0x5e, 0xfc, 0x30, 0x02, 0xf8, 0x2f, 0xa5, 0xbf, 0x72, 0xaf,
-    0x46, 0xe0, 0x00, 0x7e, 0xff, 0x80, 0x00, 0x00, 0x00, 0x14, 0x20, 0x00, 0xc6, 0xc7, 0x6e, 0xe5, 0xef, 0xfe, 0xef, 0xfe,
-    0x6e, 0xe5,
+    0x46, 0xe0, 0x00, 0x7e, 0xff, 0x80, 0x00, 0x00, 0x00, 0x14, 0x20, 0x00, 0x00, 0x00, 0x4e, 0xe4, 0xd7, 0x7d, 0xe5, 0x4e,
+    0x7f, 0xf7, 0x03, 0x30, 0xc6, 0xc7, 0x6e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x6e, 0xe5,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_18[] = {
@@ -1434,14 +1439,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_18[] = {
     {.bitmap_index = 4491, .adv_w = 80, .box_w = 2, .box_h = 16, .ofs_x = 2, .ofs_y = -3},
     {.bitmap_index = 4507, .adv_w = 96, .box_w = 6, .box_h = 19, .ofs_x = 0, .ofs_y = -4},
     {.bitmap_index = 4564, .adv_w = 208, .box_w = 11, .box_h = 5, .ofs_x = 1, .ofs_y = 3},
-    {.bitmap_index = 4592, .adv_w = 64, .box_w = 2, .box_h = 2, .ofs_x = 1, .ofs_y = 6},
-    {.bitmap_index = 4594, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 4592, .adv_w = 96, .box_w = 4, .box_h = 6, .ofs_x = 1, .ofs_y = 8},
+    {.bitmap_index = 4604, .adv_w = 64, .box_w = 2, .box_h = 2, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 4606, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
 };
 
-static const uint16_t sparse_m3_font_roboto_18[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_18[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_18[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_18, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_18, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_18 = {
@@ -1453,7 +1459,11 @@ const lv_font_t m3_font_roboto_18 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 21, .base_line = 4, .cap_height = 13, .x_height = 10,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_18) && LV_FONT_MONTSERRAT_18
     .dsc = &dsc_m3_font_roboto_18, .fallback = &lv_font_montserrat_18, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_18, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_20: 20px Roboto Regular */
@@ -1740,7 +1750,8 @@ static const uint8_t bitmap_m3_font_roboto_20[] = {
     0xe9, 0x00, 0x00, 0xaf, 0xf0, 0x00, 0x8f, 0x91, 0x00, 0x0d, 0xe0, 0x00, 0x00, 0xfc, 0x00, 0x00, 0x0f, 0xc0, 0x00, 0x00,
     0xfc, 0x00, 0x00, 0x2f, 0xb0, 0x00, 0x06, 0xf6, 0x00, 0x05, 0xec, 0x10, 0x00, 0xc9, 0x10, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x07, 0xee, 0x91, 0x00, 0x0a, 0xb6, 0xfc, 0x8e, 0xc1, 0x02, 0xfc, 0xcf, 0x10, 0x2c, 0xd9, 0xdf, 0x5a, 0x90, 0x00, 0x19,
-    0xee, 0x60, 0x10, 0xda, 0xc9, 0x6e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x6e, 0xe6,
+    0xee, 0x60, 0x04, 0x74, 0x05, 0xff, 0xf5, 0xd6, 0x16, 0xde, 0x10, 0x1e, 0xad, 0x8c, 0xa1, 0xbf, 0xb1, 0x10, 0xda, 0xc9,
+    0x6e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x6e, 0xe6,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_20[] = {
@@ -1840,14 +1851,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_20[] = {
     {.bitmap_index = 5529, .adv_w = 96, .box_w = 2, .box_h = 17, .ofs_x = 2, .ofs_y = -2},
     {.bitmap_index = 5546, .adv_w = 112, .box_w = 7, .box_h = 21, .ofs_x = -1, .ofs_y = -5},
     {.bitmap_index = 5620, .adv_w = 208, .box_w = 11, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 5642, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 6},
-    {.bitmap_index = 5645, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 5642, .adv_w = 112, .box_w = 5, .box_h = 6, .ofs_x = 1, .ofs_y = 10},
+    {.bitmap_index = 5657, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 5660, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
 };
 
-static const uint16_t sparse_m3_font_roboto_20[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_20[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_20[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_20, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_20, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_20 = {
@@ -1859,7 +1871,11 @@ const lv_font_t m3_font_roboto_20 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 23, .base_line = 5, .cap_height = 15, .x_height = 11,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_20) && LV_FONT_MONTSERRAT_20
     .dsc = &dsc_m3_font_roboto_20, .fallback = &lv_font_montserrat_20, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_20, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_22: 22px Roboto Regular */
@@ -2196,8 +2212,9 @@ static const uint8_t bitmap_m3_font_roboto_22[] = {
     0xf8, 0x00, 0x00, 0x02, 0xdf, 0xc5, 0x00, 0x00, 0x9f, 0xf8, 0x00, 0x07, 0xfc, 0x30, 0x00, 0x0d, 0xf3, 0x00, 0x00, 0x0f,
     0xf0, 0x00, 0x00, 0x0f, 0xf0, 0x00, 0x00, 0x0f, 0xf0, 0x00, 0x00, 0x1f, 0xe0, 0x00, 0x00, 0x4f, 0xb0, 0x00, 0x00, 0xaf,
     0x60, 0x00, 0x1b, 0xf9, 0x00, 0x00, 0x0b, 0x50, 0x00, 0x00, 0x06, 0xdf, 0xc4, 0x00, 0x01, 0xba, 0x5f, 0xeb, 0xdf, 0x80,
-    0x06, 0xfc, 0xcf, 0x50, 0x09, 0xfd, 0xbf, 0xf4, 0x9a, 0x00, 0x00, 0x5c, 0xfd, 0x50, 0x11, 0xdc, 0xbb, 0x4d, 0xd4, 0xdf,
-    0xfd, 0xff, 0xff, 0xdf, 0xfd, 0x4d, 0xd4,
+    0x06, 0xfc, 0xcf, 0x50, 0x09, 0xfd, 0xbf, 0xf4, 0x9a, 0x00, 0x00, 0x5c, 0xfd, 0x50, 0x00, 0x69, 0x50, 0x09, 0xff, 0xf6,
+    0x1f, 0x51, 0x8d, 0x2f, 0x20, 0x4e, 0x0c, 0xea, 0xea, 0x02, 0xcf, 0xb1, 0x11, 0xdc, 0xbb, 0x4d, 0xd4, 0xdf, 0xfd, 0xff,
+    0xff, 0xdf, 0xfd, 0x4d, 0xd4,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_22[] = {
@@ -2297,14 +2314,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_22[] = {
     {.bitmap_index = 6523, .adv_w = 96, .box_w = 2, .box_h = 19, .ofs_x = 2, .ofs_y = -3},
     {.bitmap_index = 6542, .adv_w = 112, .box_w = 8, .box_h = 22, .ofs_x = -1, .ofs_y = -4},
     {.bitmap_index = 6630, .adv_w = 224, .box_w = 12, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 6654, .adv_w = 96, .box_w = 2, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 6657, .adv_w = 112, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 6654, .adv_w = 128, .box_w = 6, .box_h = 6, .ofs_x = 1, .ofs_y = 10},
+    {.bitmap_index = 6672, .adv_w = 96, .box_w = 2, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
+    {.bitmap_index = 6675, .adv_w = 112, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = 6},
 };
 
-static const uint16_t sparse_m3_font_roboto_22[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_22[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_22[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_22, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_22, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_22 = {
@@ -2316,7 +2334,11 @@ const lv_font_t m3_font_roboto_22 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 26, .base_line = 5, .cap_height = 16, .x_height = 12,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_22) && LV_FONT_MONTSERRAT_22
     .dsc = &dsc_m3_font_roboto_22, .fallback = &lv_font_montserrat_22, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_22, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_24: 24px Roboto Regular */
@@ -2718,8 +2740,9 @@ static const uint8_t bitmap_m3_font_roboto_24[] = {
     0xf3, 0x00, 0x00, 0x0f, 0xf3, 0x00, 0x00, 0x0f, 0xf3, 0x00, 0x00, 0x1f, 0xf2, 0x00, 0x00, 0x2f, 0xf1, 0x00, 0x00, 0x6f,
     0xc0, 0x00, 0x02, 0xef, 0x40, 0x00, 0x4f, 0xf6, 0x00, 0x00, 0x18, 0x20, 0x00, 0x00, 0x01, 0x9b, 0xa4, 0x00, 0x00, 0x08,
     0x81, 0x1d, 0xff, 0xff, 0x70, 0x00, 0x3f, 0xf1, 0x8f, 0xc2, 0x2a, 0xf8, 0x00, 0x9f, 0xb0, 0xdf, 0x50, 0x00, 0x9f, 0xed,
-    0xff, 0x30, 0x99, 0x20, 0x00, 0x06, 0xdf, 0xc4, 0x00, 0x8a, 0x0f, 0xf2, 0xad, 0x00, 0x3c, 0xec, 0x3c, 0xff, 0xfc, 0xff,
-    0xff, 0xfc, 0xff, 0xfc, 0x3c, 0xec, 0x30,
+    0xff, 0x30, 0x99, 0x20, 0x00, 0x06, 0xdf, 0xc4, 0x00, 0x01, 0x9e, 0xe8, 0x00, 0xbf, 0xdd, 0xf8, 0x1f, 0x40, 0x07, 0xe1,
+    0xf4, 0x00, 0x7e, 0x0b, 0xfd, 0xdf, 0x80, 0x19, 0xee, 0x80, 0x8a, 0x0f, 0xf2, 0xad, 0x00, 0x3c, 0xec, 0x3c, 0xff, 0xfc,
+    0xff, 0xff, 0xfc, 0xff, 0xfc, 0x3c, 0xec, 0x30,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_24[] = {
@@ -2819,14 +2842,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_24[] = {
     {.bitmap_index = 7786, .adv_w = 96, .box_w = 3, .box_h = 21, .ofs_x = 2, .ofs_y = -4},
     {.bitmap_index = 7818, .adv_w = 128, .box_w = 8, .box_h = 24, .ofs_x = 0, .ofs_y = -5},
     {.bitmap_index = 7914, .adv_w = 272, .box_w = 14, .box_h = 5, .ofs_x = 2, .ofs_y = 5},
-    {.bitmap_index = 7949, .adv_w = 96, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 7954, .adv_w = 144, .box_w = 5, .box_h = 5, .ofs_x = 2, .ofs_y = 6},
+    {.bitmap_index = 7949, .adv_w = 144, .box_w = 7, .box_h = 6, .ofs_x = 1, .ofs_y = 11},
+    {.bitmap_index = 7970, .adv_w = 96, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
+    {.bitmap_index = 7975, .adv_w = 144, .box_w = 5, .box_h = 5, .ofs_x = 2, .ofs_y = 6},
 };
 
-static const uint16_t sparse_m3_font_roboto_24[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_24[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_24[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_24, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_24, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_24 = {
@@ -2838,7 +2862,11 @@ const lv_font_t m3_font_roboto_24 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 28, .base_line = 6, .cap_height = 17, .x_height = 13,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_24) && LV_FONT_MONTSERRAT_24
     .dsc = &dsc_m3_font_roboto_24, .fallback = &lv_font_montserrat_24, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_24, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_28: 28px Roboto Regular */
@@ -3376,8 +3404,9 @@ static const uint8_t bitmap_m3_font_roboto_28[] = {
     0x00, 0x01, 0xdf, 0xa0, 0x00, 0x05, 0xdf, 0xd1, 0x00, 0x00, 0x9f, 0x91, 0x00, 0x00, 0x02, 0x10, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xaf, 0xfd, 0x71, 0x00, 0x00, 0x0b, 0xb6, 0x1d, 0xff, 0xff, 0xfc, 0x20,
     0x00, 0x4f, 0xf6, 0x8f, 0xf6, 0x13, 0xbf, 0xe6, 0x13, 0xdf, 0xe1, 0xdf, 0xb0, 0x00, 0x07, 0xff, 0xff, 0xff, 0x60, 0x88,
-    0x50, 0x00, 0x00, 0x3a, 0xef, 0xc4, 0x00, 0x9e, 0x3f, 0xf7, 0xae, 0x30, 0x1a, 0xee, 0x91, 0xaf, 0xff, 0xfa, 0xef, 0xff,
-    0xfe, 0xef, 0xff, 0xfe, 0xaf, 0xff, 0xfa, 0x1a, 0xee, 0xa1,
+    0x50, 0x00, 0x00, 0x3a, 0xef, 0xc4, 0x00, 0x00, 0x00, 0x00, 0x00, 0x5d, 0xfd, 0x60, 0x5f, 0xff, 0xff, 0x5c, 0xf6, 0x15,
+    0xfc, 0xfd, 0x00, 0x0d, 0xfc, 0xf7, 0x26, 0xfc, 0x5f, 0xff, 0xff, 0x50, 0x5c, 0xfc, 0x50, 0x9e, 0x3f, 0xf7, 0xae, 0x30,
+    0x1a, 0xee, 0x91, 0xaf, 0xff, 0xfa, 0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe, 0xaf, 0xff, 0xfa, 0x1a, 0xee, 0xa1,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_28[] = {
@@ -3477,14 +3506,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_28[] = {
     {.bitmap_index = 10457, .adv_w = 112, .box_w = 3, .box_h = 24, .ofs_x = 2, .ofs_y = -4},
     {.bitmap_index = 10493, .adv_w = 144, .box_w = 9, .box_h = 28, .ofs_x = 0, .ofs_y = -6},
     {.bitmap_index = 10619, .adv_w = 304, .box_w = 16, .box_h = 6, .ofs_x = 2, .ofs_y = 5},
-    {.bitmap_index = 10667, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 8},
-    {.bitmap_index = 10672, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 7},
+    {.bitmap_index = 10667, .adv_w = 176, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 13},
+    {.bitmap_index = 10695, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 10700, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 7},
 };
 
-static const uint16_t sparse_m3_font_roboto_28[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_28[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_28[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_28, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_28, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_28 = {
@@ -3496,7 +3526,11 @@ const lv_font_t m3_font_roboto_28 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 33, .base_line = 7, .cap_height = 20, .x_height = 15,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_28) && LV_FONT_MONTSERRAT_28
     .dsc = &dsc_m3_font_roboto_28, .fallback = &lv_font_montserrat_28, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_28, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_30: 30px Roboto Regular */
@@ -4104,8 +4138,10 @@ static const uint8_t bitmap_m3_font_roboto_30[] = {
     0x20, 0x00, 0x00, 0x6f, 0xf9, 0x00, 0x00, 0x0b, 0xff, 0xb0, 0x00, 0x00, 0x0b, 0xc6, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x6c, 0xfd, 0x81, 0x00, 0x00, 0x00, 0xaa, 0x70, 0x9f, 0xff, 0xff, 0xd3, 0x00, 0x00, 0x2f, 0xf9, 0x4f,
     0xfc, 0x54, 0xbf, 0xe3, 0x00, 0x08, 0xff, 0x5a, 0xff, 0x20, 0x00, 0x9f, 0xf7, 0x47, 0xff, 0xd0, 0xef, 0xc0, 0x00, 0x00,
-    0x7f, 0xff, 0xff, 0xf4, 0x08, 0x86, 0x00, 0x00, 0x00, 0x3b, 0xee, 0xb3, 0x00, 0x8e, 0x8e, 0xfe, 0x9e, 0x90, 0x1a, 0xee,
-    0x91, 0xaf, 0xff, 0xfa, 0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe, 0xaf, 0xff, 0xfa, 0x1a, 0xee, 0xa1,
+    0x7f, 0xff, 0xff, 0xf4, 0x08, 0x86, 0x00, 0x00, 0x00, 0x3b, 0xee, 0xb3, 0x00, 0x04, 0xce, 0xc4, 0x03, 0xff, 0xff, 0xf3,
+    0xbf, 0xa4, 0x9f, 0xbe, 0xe0, 0x00, 0xee, 0xee, 0x00, 0x0e, 0xeb, 0xf9, 0x49, 0xfb, 0x3f, 0xff, 0xff, 0x30, 0x4c, 0xec,
+    0x40, 0x8e, 0x8e, 0xfe, 0x9e, 0x90, 0x1a, 0xee, 0x91, 0xaf, 0xff, 0xfa, 0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe, 0xaf, 0xff,
+    0xfa, 0x1a, 0xee, 0xa1,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_30[] = {
@@ -4205,14 +4241,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_30[] = {
     {.bitmap_index = 11834, .adv_w = 128, .box_w = 3, .box_h = 25, .ofs_x = 3, .ofs_y = -4},
     {.bitmap_index = 11872, .adv_w = 160, .box_w = 10, .box_h = 30, .ofs_x = -1, .ofs_y = -6},
     {.bitmap_index = 12022, .adv_w = 336, .box_w = 17, .box_h = 6, .ofs_x = 2, .ofs_y = 6},
-    {.bitmap_index = 12073, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 9},
-    {.bitmap_index = 12078, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 12073, .adv_w = 176, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 14},
+    {.bitmap_index = 12101, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 9},
+    {.bitmap_index = 12106, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 8},
 };
 
-static const uint16_t sparse_m3_font_roboto_30[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_30[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_30[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_30, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_30, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_30 = {
@@ -4224,7 +4261,11 @@ const lv_font_t m3_font_roboto_30 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 35, .base_line = 7, .cap_height = 21, .x_height = 16,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_30) && LV_FONT_MONTSERRAT_30
     .dsc = &dsc_m3_font_roboto_30, .fallback = &lv_font_montserrat_30, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_30, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_34: 34px Roboto Regular */
@@ -5007,9 +5048,11 @@ static const uint8_t bitmap_m3_font_roboto_34[] = {
     0x00, 0x00, 0x0a, 0x51, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0x67, 0x51, 0x00, 0x00, 0x00, 0x00, 0x11, 0x10, 0x01, 0xaf,
     0xff, 0xfe, 0x60, 0x00, 0x00, 0x01, 0xff, 0xf0, 0x0b, 0xff, 0xff, 0xff, 0xfa, 0x10, 0x00, 0x04, 0xff, 0xd0, 0x5f, 0xff,
     0x51, 0x29, 0xff, 0xc2, 0x00, 0x0c, 0xff, 0x90, 0xbf, 0xf7, 0x00, 0x00, 0x6f, 0xfe, 0x98, 0xdf, 0xfe, 0x20, 0xef, 0xf3,
-    0x00, 0x00, 0x04, 0xef, 0xff, 0xff, 0xf4, 0x00, 0x77, 0x71, 0x00, 0x00, 0x00, 0x18, 0xdf, 0xea, 0x20, 0x00, 0x5e, 0xe5,
-    0xef, 0xfe, 0xef, 0xfe, 0x5e, 0xe5, 0x07, 0xde, 0xd6, 0x07, 0xff, 0xff, 0xf7, 0xdf, 0xff, 0xff, 0xdf, 0xff, 0xff, 0xff,
-    0xdf, 0xff, 0xff, 0xd7, 0xff, 0xff, 0xf7, 0x07, 0xde, 0xd7, 0x00,
+    0x00, 0x00, 0x04, 0xef, 0xff, 0xff, 0xf4, 0x00, 0x77, 0x71, 0x00, 0x00, 0x00, 0x18, 0xdf, 0xea, 0x20, 0x00, 0x00, 0x26,
+    0x62, 0x00, 0x00, 0x7f, 0xff, 0xf8, 0x00, 0x5f, 0xff, 0xff, 0xf6, 0x0c, 0xfa, 0x21, 0xaf, 0xd0, 0xef, 0x20, 0x01, 0xff,
+    0x0e, 0xf4, 0x00, 0x3f, 0xf0, 0x9f, 0xe9, 0x8e, 0xfa, 0x01, 0xdf, 0xff, 0xfe, 0x20, 0x01, 0xae, 0xea, 0x20, 0x00, 0x5e,
+    0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x5e, 0xe5, 0x07, 0xde, 0xd6, 0x07, 0xff, 0xff, 0xf7, 0xdf, 0xff, 0xff, 0xdf, 0xff, 0xff,
+    0xff, 0xdf, 0xff, 0xff, 0xd7, 0xff, 0xff, 0xf7, 0x07, 0xde, 0xd7, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_34[] = {
@@ -5109,14 +5152,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_34[] = {
     {.bitmap_index = 15270, .adv_w = 144, .box_w = 4, .box_h = 28, .ofs_x = 3, .ofs_y = -4},
     {.bitmap_index = 15326, .adv_w = 192, .box_w = 11, .box_h = 33, .ofs_x = 0, .ofs_y = -6},
     {.bitmap_index = 15508, .adv_w = 368, .box_w = 20, .box_h = 7, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 15578, .adv_w = 144, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 10},
-    {.bitmap_index = 15586, .adv_w = 176, .box_w = 7, .box_h = 7, .ofs_x = 2, .ofs_y = 9},
+    {.bitmap_index = 15578, .adv_w = 192, .box_w = 9, .box_h = 9, .ofs_x = 2, .ofs_y = 16},
+    {.bitmap_index = 15619, .adv_w = 144, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 10},
+    {.bitmap_index = 15627, .adv_w = 176, .box_w = 7, .box_h = 7, .ofs_x = 2, .ofs_y = 9},
 };
 
-static const uint16_t sparse_m3_font_roboto_34[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_34[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_34[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_34, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_34, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_34 = {
@@ -5128,7 +5172,11 @@ const lv_font_t m3_font_roboto_34 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 40, .base_line = 8, .cap_height = 24, .x_height = 18,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_34) && LV_FONT_MONTSERRAT_34
     .dsc = &dsc_m3_font_roboto_34, .fallback = &lv_font_montserrat_34, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_34, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_36: 36px Roboto Regular */
@@ -6025,9 +6073,11 @@ static const uint8_t bitmap_m3_font_roboto_36[] = {
     0xda, 0x30, 0x00, 0x00, 0x00, 0x08, 0x88, 0x20, 0x2e, 0xff, 0xff, 0xff, 0x80, 0x00, 0x00, 0x02, 0xff, 0xf2, 0x1d, 0xff,
     0xfd, 0xcf, 0xff, 0xb1, 0x00, 0x00, 0x7f, 0xfe, 0x06, 0xff, 0xf5, 0x00, 0x2c, 0xff, 0xd3, 0x00, 0x4e, 0xff, 0x90, 0xbf,
     0xf9, 0x00, 0x00, 0x0a, 0xff, 0xfd, 0xdf, 0xff, 0xe2, 0x0e, 0xff, 0x50, 0x00, 0x00, 0x07, 0xff, 0xff, 0xff, 0xe4, 0x00,
-    0x66, 0x62, 0x00, 0x00, 0x00, 0x02, 0x9d, 0xfd, 0x92, 0x00, 0x00, 0x5e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x5e, 0xe5, 0x06,
-    0xdf, 0xd6, 0x05, 0xff, 0xff, 0xf5, 0xcf, 0xff, 0xff, 0xcf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xfc, 0xff, 0xff, 0xfc,
-    0x5f, 0xff, 0xff, 0x50, 0x6d, 0xfd, 0x60,
+    0x66, 0x62, 0x00, 0x00, 0x00, 0x02, 0x9d, 0xfd, 0x92, 0x00, 0x00, 0x00, 0x39, 0xb9, 0x30, 0x00, 0x6f, 0xff, 0xff, 0x70,
+    0x4f, 0xff, 0xff, 0xff, 0x4a, 0xfd, 0x41, 0x4d, 0xfb, 0xef, 0x50, 0x00, 0x5f, 0xee, 0xf4, 0x00, 0x04, 0xfe, 0xcf, 0xb1,
+    0x01, 0xbf, 0xc6, 0xff, 0xec, 0xef, 0xf6, 0x0a, 0xff, 0xff, 0xfa, 0x00, 0x07, 0xdf, 0xd7, 0x00, 0x5e, 0xe5, 0xef, 0xfe,
+    0xef, 0xfe, 0x5e, 0xe5, 0x06, 0xdf, 0xd6, 0x05, 0xff, 0xff, 0xf5, 0xcf, 0xff, 0xff, 0xcf, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xfc, 0xff, 0xff, 0xfc, 0x5f, 0xff, 0xff, 0x50, 0x6d, 0xfd, 0x60,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_36[] = {
@@ -6127,14 +6177,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_36[] = {
     {.bitmap_index = 17525, .adv_w = 144, .box_w = 3, .box_h = 32, .ofs_x = 3, .ofs_y = -6},
     {.bitmap_index = 17573, .adv_w = 192, .box_w = 11, .box_h = 37, .ofs_x = 0, .ofs_y = -7},
     {.bitmap_index = 17777, .adv_w = 400, .box_w = 21, .box_h = 7, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 17851, .adv_w = 160, .box_w = 4, .box_h = 4, .ofs_x = 3, .ofs_y = 11},
-    {.bitmap_index = 17859, .adv_w = 192, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 10},
+    {.bitmap_index = 17851, .adv_w = 208, .box_w = 9, .box_h = 10, .ofs_x = 2, .ofs_y = 17},
+    {.bitmap_index = 17896, .adv_w = 160, .box_w = 4, .box_h = 4, .ofs_x = 3, .ofs_y = 11},
+    {.bitmap_index = 17904, .adv_w = 192, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 10},
 };
 
-static const uint16_t sparse_m3_font_roboto_36[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_36[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_36[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_36, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_36, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_36 = {
@@ -6146,9 +6197,14 @@ const lv_font_t m3_font_roboto_36 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 42, .base_line = 9, .cap_height = 26, .x_height = 20,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_36) && LV_FONT_MONTSERRAT_36
     .dsc = &dsc_m3_font_roboto_36, .fallback = &lv_font_montserrat_36, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_36, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_40: 40px Roboto Regular */
 static const uint8_t bitmap_m3_font_roboto_40[] = {
     0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff, 0x9f, 0xff,
@@ -7242,7 +7298,10 @@ static const uint8_t bitmap_m3_font_roboto_40[] = {
     0xfe, 0x60, 0x00, 0x00, 0x00, 0x1f, 0xfe, 0x08, 0xff, 0xff, 0xff, 0xff, 0xf9, 0x00, 0x00, 0x00, 0x4f, 0xfb, 0x2f, 0xff,
     0xe5, 0x13, 0xaf, 0xff, 0xa0, 0x00, 0x00, 0xcf, 0xf7, 0x8f, 0xff, 0x40, 0x00, 0x06, 0xff, 0xfc, 0x41, 0x3a, 0xff, 0xf2,
     0xcf, 0xfd, 0x00, 0x00, 0x00, 0x5f, 0xff, 0xff, 0xff, 0xff, 0x70, 0xef, 0xfa, 0x00, 0x00, 0x00, 0x04, 0xdf, 0xff, 0xff,
-    0xf9, 0x00, 0x66, 0x63, 0x00, 0x00, 0x00, 0x00, 0x17, 0xce, 0xeb, 0x40, 0x00, 0x5e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x5e,
+    0xf9, 0x00, 0x66, 0x63, 0x00, 0x00, 0x00, 0x00, 0x17, 0xce, 0xeb, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x4b,
+    0xee, 0xb4, 0x00, 0x06, 0xff, 0xff, 0xff, 0x60, 0x2f, 0xff, 0xff, 0xff, 0xf3, 0x9f, 0xf7, 0x11, 0x6f, 0xf9, 0xdf, 0x70,
+    0x00, 0x07, 0xfd, 0xff, 0x30, 0x00, 0x03, 0xff, 0xdf, 0x70, 0x00, 0x07, 0xfd, 0x9f, 0xf7, 0x22, 0x6e, 0xf9, 0x3f, 0xff,
+    0xff, 0xff, 0xf3, 0x06, 0xff, 0xff, 0xff, 0x60, 0x00, 0x3b, 0xee, 0xb4, 0x00, 0x5e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x5e,
     0xe5, 0x03, 0xbe, 0xeb, 0x30, 0x3f, 0xff, 0xff, 0xf3, 0xbf, 0xff, 0xff, 0xfb, 0xef, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff,
     0xff, 0xef, 0xff, 0xff, 0xfe, 0xbf, 0xff, 0xff, 0xfb, 0x3f, 0xff, 0xff, 0xf3, 0x03, 0xbe, 0xeb, 0x30,
 };
@@ -7344,14 +7403,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_40[] = {
     {.bitmap_index = 21425, .adv_w = 144, .box_w = 3, .box_h = 35, .ofs_x = 3, .ofs_y = -6},
     {.bitmap_index = 21478, .adv_w = 208, .box_w = 13, .box_h = 41, .ofs_x = -1, .ofs_y = -8},
     {.bitmap_index = 21745, .adv_w = 448, .box_w = 22, .box_h = 8, .ofs_x = 3, .ofs_y = 8},
-    {.bitmap_index = 21833, .adv_w = 160, .box_w = 4, .box_h = 4, .ofs_x = 3, .ofs_y = 12},
-    {.bitmap_index = 21841, .adv_w = 224, .box_w = 8, .box_h = 9, .ofs_x = 3, .ofs_y = 11},
+    {.bitmap_index = 21833, .adv_w = 256, .box_w = 10, .box_h = 12, .ofs_x = 3, .ofs_y = 19},
+    {.bitmap_index = 21893, .adv_w = 160, .box_w = 4, .box_h = 4, .ofs_x = 3, .ofs_y = 12},
+    {.bitmap_index = 21901, .adv_w = 224, .box_w = 8, .box_h = 9, .ofs_x = 3, .ofs_y = 11},
 };
 
-static const uint16_t sparse_m3_font_roboto_40[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_40[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_40[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_40, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_40, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_40 = {
@@ -7363,9 +7423,15 @@ const lv_font_t m3_font_roboto_40 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 47, .base_line = 10, .cap_height = 29, .x_height = 22,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_40, .fallback = M3_ROBOTO_FALLBACK_40, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_40) && LV_FONT_MONTSERRAT_40
+    .dsc = &dsc_m3_font_roboto_40, .fallback = &lv_font_montserrat_40, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_40, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_44: 44px Roboto Regular */
 static const uint8_t bitmap_m3_font_roboto_44[] = {
     0xff, 0xff, 0x0f, 0xff, 0xf0, 0xff, 0xff, 0x0f, 0xff, 0xf0, 0xff, 0xff, 0x0f, 0xff, 0xf0, 0xff, 0xff, 0x0f, 0xff, 0xf0,
@@ -8675,10 +8741,13 @@ static const uint8_t bitmap_m3_font_roboto_44[] = {
     0xff, 0xff, 0xff, 0xe4, 0x00, 0x00, 0x00, 0x7f, 0xfa, 0x2f, 0xff, 0xf9, 0x21, 0x4b, 0xff, 0xff, 0x60, 0x00, 0x03, 0xef,
     0xf6, 0x8f, 0xff, 0xa0, 0x00, 0x00, 0x8f, 0xff, 0xfc, 0x65, 0x8e, 0xff, 0xd0, 0xcf, 0xff, 0x30, 0x00, 0x00, 0x06, 0xff,
     0xff, 0xff, 0xff, 0xff, 0x40, 0xef, 0xff, 0x00, 0x00, 0x00, 0x00, 0x3d, 0xff, 0xff, 0xff, 0xe5, 0x00, 0x55, 0x55, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x6b, 0xef, 0xd9, 0x20, 0x00, 0x3c, 0xec, 0x2c, 0xff, 0xfb, 0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c,
-    0xec, 0x30, 0x02, 0x9e, 0xfd, 0x92, 0x02, 0xef, 0xff, 0xff, 0xe2, 0xaf, 0xff, 0xff, 0xff, 0xae, 0xff, 0xff, 0xff, 0xfe,
-    0xff, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xfe, 0xaf, 0xff, 0xff, 0xff, 0xa2, 0xef, 0xff, 0xff, 0xe2, 0x02, 0xae,
-    0xfe, 0xa2, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x6b, 0xef, 0xd9, 0x20, 0x00, 0x00, 0x00, 0x34, 0x30, 0x00, 0x00, 0x05, 0xdf, 0xff, 0xd5, 0x00,
+    0x06, 0xff, 0xff, 0xff, 0xf7, 0x03, 0xff, 0xff, 0xff, 0xff, 0xf3, 0xaf, 0xfc, 0x31, 0x3c, 0xff, 0xad, 0xff, 0x10, 0x00,
+    0x1f, 0xfd, 0xff, 0xe0, 0x00, 0x00, 0xef, 0xfd, 0xff, 0x40, 0x00, 0x3f, 0xfd, 0x8f, 0xfe, 0x85, 0x8e, 0xff, 0x82, 0xef,
+    0xff, 0xff, 0xff, 0xe2, 0x04, 0xef, 0xff, 0xff, 0xe4, 0x00, 0x02, 0x8d, 0xfd, 0x92, 0x00, 0x3c, 0xec, 0x2c, 0xff, 0xfb,
+    0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c, 0xec, 0x30, 0x02, 0x9e, 0xfd, 0x92, 0x02, 0xef, 0xff, 0xff, 0xe2, 0xaf, 0xff, 0xff,
+    0xff, 0xae, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xfe, 0xaf, 0xff, 0xff, 0xff, 0xa2,
+    0xef, 0xff, 0xff, 0xe2, 0x02, 0xae, 0xfe, 0xa2, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_44[] = {
@@ -8778,14 +8847,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_44[] = {
     {.bitmap_index = 25676, .adv_w = 176, .box_w = 3, .box_h = 38, .ofs_x = 4, .ofs_y = -6},
     {.bitmap_index = 25733, .adv_w = 240, .box_w = 14, .box_h = 44, .ofs_x = 0, .ofs_y = -8},
     {.bitmap_index = 26041, .adv_w = 480, .box_w = 24, .box_h = 9, .ofs_x = 3, .ofs_y = 9},
-    {.bitmap_index = 26149, .adv_w = 176, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 14},
-    {.bitmap_index = 26162, .adv_w = 240, .box_w = 9, .box_h = 9, .ofs_x = 3, .ofs_y = 12},
+    {.bitmap_index = 26149, .adv_w = 272, .box_w = 11, .box_h = 12, .ofs_x = 3, .ofs_y = 21},
+    {.bitmap_index = 26215, .adv_w = 176, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 14},
+    {.bitmap_index = 26228, .adv_w = 240, .box_w = 9, .box_h = 9, .ofs_x = 3, .ofs_y = 12},
 };
 
-static const uint16_t sparse_m3_font_roboto_44[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_44[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_44[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_44, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_44, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_44 = {
@@ -8797,9 +8867,15 @@ const lv_font_t m3_font_roboto_44 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 52, .base_line = 11, .cap_height = 32, .x_height = 24,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_44, .fallback = M3_ROBOTO_FALLBACK_44, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_44) && LV_FONT_MONTSERRAT_44
+    .dsc = &dsc_m3_font_roboto_44, .fallback = &lv_font_montserrat_44, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_44, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_48: 48px Roboto Regular */
 static const uint8_t bitmap_m3_font_roboto_48[] = {
     0xff, 0xff, 0x5f, 0xff, 0xf5, 0xff, 0xff, 0x5f, 0xff, 0xf5, 0xff, 0xff, 0x5f, 0xff, 0xf5, 0xff, 0xff, 0x5f, 0xff, 0xf5,
@@ -10338,10 +10414,14 @@ static const uint8_t bitmap_m3_font_roboto_48[] = {
     0xdf, 0xff, 0xfd, 0x20, 0x00, 0x00, 0x0c, 0xff, 0xf8, 0x3f, 0xff, 0xfa, 0x10, 0x00, 0x5e, 0xff, 0xfe, 0x50, 0x00, 0x09,
     0xff, 0xff, 0x29, 0xff, 0xfe, 0x10, 0x00, 0x00, 0x2c, 0xff, 0xff, 0xda, 0xae, 0xff, 0xff, 0x90, 0xcf, 0xff, 0x90, 0x00,
     0x00, 0x00, 0x1a, 0xff, 0xff, 0xff, 0xff, 0xff, 0xc1, 0x0e, 0xff, 0xf6, 0x00, 0x00, 0x00, 0x00, 0x06, 0xef, 0xff, 0xff,
-    0xff, 0xb1, 0x00, 0x44, 0x44, 0x10, 0x00, 0x00, 0x00, 0x00, 0x01, 0x7b, 0xef, 0xda, 0x50, 0x00, 0x00, 0x3c, 0xec, 0x2c,
-    0xff, 0xfb, 0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c, 0xec, 0x30, 0x00, 0x7c, 0xee, 0xc7, 0x00, 0x1c, 0xff, 0xff, 0xff, 0xb1,
-    0x8f, 0xff, 0xff, 0xff, 0xf8, 0xdf, 0xff, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xdf, 0xff, 0xff, 0xff, 0xfd, 0x8f, 0xff, 0xff, 0xff, 0xf8, 0x1c, 0xff, 0xff, 0xff, 0xc1, 0x00, 0x7c, 0xff, 0xc7, 0x00,
+    0xff, 0xb1, 0x00, 0x44, 0x44, 0x10, 0x00, 0x00, 0x00, 0x00, 0x01, 0x7b, 0xef, 0xda, 0x50, 0x00, 0x00, 0x00, 0x00, 0x58,
+    0x85, 0x00, 0x00, 0x00, 0x5e, 0xff, 0xff, 0xe4, 0x00, 0x06, 0xff, 0xff, 0xff, 0xff, 0x50, 0x2e, 0xff, 0xff, 0xff, 0xff,
+    0xe1, 0x8f, 0xfe, 0x61, 0x16, 0xef, 0xf7, 0xdf, 0xf4, 0x00, 0x00, 0x6f, 0xfb, 0xef, 0xe0, 0x00, 0x00, 0x1f, 0xfd, 0xef,
+    0xf1, 0x00, 0x00, 0x3f, 0xfc, 0xbf, 0xfb, 0x10, 0x01, 0xbf, 0xfa, 0x5f, 0xff, 0xea, 0xae, 0xff, 0xf4, 0x0b, 0xff, 0xff,
+    0xff, 0xff, 0xa0, 0x01, 0xbf, 0xff, 0xff, 0xfb, 0x10, 0x00, 0x06, 0xce, 0xec, 0x60, 0x00, 0x3c, 0xec, 0x2c, 0xff, 0xfb,
+    0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c, 0xec, 0x30, 0x00, 0x7c, 0xee, 0xc7, 0x00, 0x1c, 0xff, 0xff, 0xff, 0xb1, 0x8f, 0xff,
+    0xff, 0xff, 0xf8, 0xdf, 0xff, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xdf, 0xff,
+    0xff, 0xff, 0xfd, 0x8f, 0xff, 0xff, 0xff, 0xf8, 0x1c, 0xff, 0xff, 0xff, 0xc1, 0x00, 0x7c, 0xff, 0xc7, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_48[] = {
@@ -10441,14 +10521,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_48[] = {
     {.bitmap_index = 30173, .adv_w = 192, .box_w = 4, .box_h = 41, .ofs_x = 4, .ofs_y = -7},
     {.bitmap_index = 30255, .adv_w = 256, .box_w = 15, .box_h = 48, .ofs_x = 0, .ofs_y = -9},
     {.bitmap_index = 30615, .adv_w = 528, .box_w = 27, .box_h = 9, .ofs_x = 3, .ofs_y = 10},
-    {.bitmap_index = 30737, .adv_w = 192, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 15},
-    {.bitmap_index = 30750, .adv_w = 256, .box_w = 10, .box_h = 10, .ofs_x = 3, .ofs_y = 13},
+    {.bitmap_index = 30737, .adv_w = 288, .box_w = 12, .box_h = 13, .ofs_x = 3, .ofs_y = 23},
+    {.bitmap_index = 30815, .adv_w = 192, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 15},
+    {.bitmap_index = 30828, .adv_w = 256, .box_w = 10, .box_h = 10, .ofs_x = 3, .ofs_y = 13},
 };
 
-static const uint16_t sparse_m3_font_roboto_48[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_48[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_48[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_48, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_48, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_48 = {
@@ -10460,8 +10541,13 @@ const lv_font_t m3_font_roboto_48 = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 56, .base_line = 12, .cap_height = 34, .x_height = 26,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_48, .fallback = M3_ROBOTO_FALLBACK_48, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_48) && LV_FONT_MONTSERRAT_48
+    .dsc = &dsc_m3_font_roboto_48, .fallback = &lv_font_montserrat_48, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_48, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
 /* m3_font_roboto_10_medium: 10px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_10_medium[] = {
@@ -10554,7 +10640,7 @@ static const uint8_t bitmap_m3_font_roboto_10_medium[] = {
     0x38, 0x00, 0xd5, 0x02, 0xf1, 0x03, 0xf0, 0x05, 0xd0, 0x2f, 0x60, 0x08, 0xc0, 0x03, 0xf0, 0x02, 0xf0, 0x00, 0xe3, 0x00,
     0x4a, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x3f, 0x09, 0x10, 0x08, 0xa0, 0x03, 0xe0, 0x03, 0xf0, 0x01, 0xf3,
     0x00, 0x8e, 0x00, 0xe5, 0x02, 0xf0, 0x03, 0xf0, 0x06, 0xc0, 0x0b, 0x30, 0x0a, 0xd6, 0x1d, 0x05, 0xa3, 0xcf, 0x80, 0x11,
-    0x00, 0x10, 0x00, 0x1c, 0x01, 0x8a, 0x0f, 0xf2, 0xbd, 0x00,
+    0x00, 0x10, 0x00, 0x08, 0xd6, 0x1f, 0x7e, 0x0b, 0xf9, 0x00, 0x10, 0x1c, 0x01, 0x8a, 0x0f, 0xf2, 0xbd, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_10_medium[] = {
@@ -10654,14 +10740,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_10_medium[] = {
     {.bitmap_index = 1741, .adv_w = 48, .box_w = 2, .box_h = 9, .ofs_x = 0, .ofs_y = -1},
     {.bitmap_index = 1750, .adv_w = 48, .box_w = 4, .box_h = 11, .ofs_x = -1, .ofs_y = -2},
     {.bitmap_index = 1772, .adv_w = 112, .box_w = 7, .box_h = 3, .ofs_x = 0, .ofs_y = 1},
-    {.bitmap_index = 1783, .adv_w = 48, .box_w = 2, .box_h = 2, .ofs_x = 0, .ofs_y = 2},
-    {.bitmap_index = 1785, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
+    {.bitmap_index = 1783, .adv_w = 80, .box_w = 4, .box_h = 4, .ofs_x = 0, .ofs_y = 4},
+    {.bitmap_index = 1791, .adv_w = 48, .box_w = 2, .box_h = 2, .ofs_x = 0, .ofs_y = 2},
+    {.bitmap_index = 1793, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
 };
 
-static const uint16_t sparse_m3_font_roboto_10_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_10_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_10_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_10_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_10_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_10_medium = {
@@ -10673,7 +10760,11 @@ const lv_font_t m3_font_roboto_10_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 12, .base_line = 2, .cap_height = 8, .x_height = 6,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_10) && LV_FONT_MONTSERRAT_10
     .dsc = &dsc_m3_font_roboto_10_medium, .fallback = &lv_font_montserrat_10, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_10_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_12_medium: 12px Roboto Medium */
@@ -10809,7 +10900,8 @@ static const uint8_t bitmap_m3_font_roboto_12_medium[] = {
     0xf2, 0x4f, 0x24, 0xf2, 0x4f, 0x24, 0xf2, 0x4f, 0x24, 0xf2, 0x4f, 0x24, 0xf2, 0x4f, 0x20, 0x27, 0x00, 0x02, 0xd9, 0x00,
     0x06, 0xf0, 0x00, 0x5f, 0x20, 0x04, 0xf2, 0x00, 0x2f, 0x60, 0x00, 0x8f, 0x30, 0x1e, 0x91, 0x04, 0xf2, 0x00, 0x4f, 0x20,
     0x05, 0xf0, 0x01, 0xbb, 0x00, 0x3a, 0x10, 0x00, 0x00, 0x00, 0x00, 0x05, 0xed, 0x71, 0xb6, 0xd5, 0x3d, 0xfd, 0x13, 0x00,
-    0x02, 0x00, 0x00, 0x03, 0xe0, 0x02, 0x00, 0x9e, 0x6f, 0xfc, 0x9e, 0x70,
+    0x02, 0x00, 0x00, 0x00, 0x00, 0xae, 0x80, 0x3f, 0xaf, 0x11, 0xdf, 0xb0, 0x00, 0x20, 0x00, 0x00, 0x03, 0xe0, 0x02, 0x00,
+    0x9e, 0x6f, 0xfc, 0x9e, 0x70,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_12_medium[] = {
@@ -10909,14 +11001,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_12_medium[] = {
     {.bitmap_index = 2558, .adv_w = 48, .box_w = 3, .box_h = 11, .ofs_x = 0, .ofs_y = -2},
     {.bitmap_index = 2575, .adv_w = 80, .box_w = 5, .box_h = 13, .ofs_x = 0, .ofs_y = -2},
     {.bitmap_index = 2608, .adv_w = 128, .box_w = 7, .box_h = 4, .ofs_x = 1, .ofs_y = 2},
-    {.bitmap_index = 2622, .adv_w = 48, .box_w = 3, .box_h = 3, .ofs_x = 0, .ofs_y = 3},
-    {.bitmap_index = 2627, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
+    {.bitmap_index = 2622, .adv_w = 80, .box_w = 5, .box_h = 5, .ofs_x = 0, .ofs_y = 5},
+    {.bitmap_index = 2635, .adv_w = 48, .box_w = 3, .box_h = 3, .ofs_x = 0, .ofs_y = 3},
+    {.bitmap_index = 2640, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 3},
 };
 
-static const uint16_t sparse_m3_font_roboto_12_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_12_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_12_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_12_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_12_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_12_medium = {
@@ -10928,7 +11021,11 @@ const lv_font_t m3_font_roboto_12_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 14, .base_line = 3, .cap_height = 9, .x_height = 7,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_12) && LV_FONT_MONTSERRAT_12
     .dsc = &dsc_m3_font_roboto_12_medium, .fallback = &lv_font_montserrat_12, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_12_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_14_medium: 14px Roboto Medium */
@@ -11090,7 +11187,7 @@ static const uint8_t bitmap_m3_font_roboto_14_medium[] = {
     0xfa, 0x06, 0x10, 0x01, 0xdc, 0x10, 0x04, 0xf6, 0x00, 0x0f, 0x90, 0x00, 0xfa, 0x00, 0x0f, 0xa0, 0x00, 0xbe, 0x40, 0x02,
     0xef, 0x00, 0xaf, 0x60, 0x0e, 0xb0, 0x00, 0xfa, 0x00, 0x0f, 0x90, 0x03, 0xf7, 0x01, 0xce, 0x10, 0x19, 0x20, 0x00, 0x00,
     0x10, 0x00, 0x11, 0x2d, 0xf7, 0x00, 0xc6, 0xbc, 0x6e, 0x84, 0xf3, 0xe5, 0x04, 0xef, 0xa0, 0x00, 0x00, 0x13, 0x00, 0x00,
-    0xd8, 0x21, 0x9e, 0x9f, 0xff, 0x9e, 0x90,
+    0x00, 0x4e, 0xe4, 0xd7, 0x7d, 0xe5, 0x5e, 0x7f, 0xf7, 0x03, 0x30, 0x00, 0xd8, 0x21, 0x9e, 0x9f, 0xff, 0x9e, 0x90,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_14_medium[] = {
@@ -11190,14 +11287,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_14_medium[] = {
     {.bitmap_index = 3068, .adv_w = 64, .box_w = 2, .box_h = 13, .ofs_x = 1, .ofs_y = -2},
     {.bitmap_index = 3081, .adv_w = 80, .box_w = 5, .box_h = 15, .ofs_x = -1, .ofs_y = -3},
     {.bitmap_index = 3119, .adv_w = 144, .box_w = 8, .box_h = 5, .ofs_x = 1, .ofs_y = 2},
-    {.bitmap_index = 3139, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 3142, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
+    {.bitmap_index = 3139, .adv_w = 96, .box_w = 4, .box_h = 6, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 3151, .adv_w = 64, .box_w = 2, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
+    {.bitmap_index = 3154, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 4},
 };
 
-static const uint16_t sparse_m3_font_roboto_14_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_14_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_14_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_14_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_14_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_14_medium = {
@@ -11209,7 +11307,11 @@ const lv_font_t m3_font_roboto_14_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 16, .base_line = 3, .cap_height = 11, .x_height = 8,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_14) && LV_FONT_MONTSERRAT_14
     .dsc = &dsc_m3_font_roboto_14_medium, .fallback = &lv_font_montserrat_14, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_14_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_16_medium: 16px Roboto Medium */
@@ -11404,7 +11506,8 @@ static const uint8_t bitmap_m3_font_roboto_16_medium[] = {
     0x20, 0x00, 0x2d, 0xe3, 0x00, 0x04, 0xfa, 0x00, 0x01, 0xfd, 0x00, 0x00, 0xfd, 0x00, 0x00, 0xfe, 0x00, 0x00, 0xdf, 0x10,
     0x00, 0x5f, 0xd5, 0x00, 0x2c, 0xf8, 0x00, 0xbf, 0x60, 0x00, 0xfe, 0x00, 0x00, 0xfd, 0x00, 0x00, 0xfd, 0x00, 0x02, 0xfc,
     0x00, 0x09, 0xf6, 0x00, 0x4f, 0x80, 0x00, 0x02, 0x00, 0x00, 0x03, 0x86, 0x00, 0x04, 0x85, 0xff, 0xfb, 0x10, 0xbd, 0xcd,
-    0x16, 0xfd, 0xaf, 0x7a, 0x60, 0x03, 0xcf, 0x90, 0x55, 0xca, 0x7e, 0x7e, 0xfe, 0xef, 0xe7, 0xe7,
+    0x16, 0xfd, 0xaf, 0x7a, 0x60, 0x03, 0xcf, 0x90, 0x07, 0x70, 0x9f, 0xf9, 0xe3, 0x3e, 0xdb, 0xbd, 0x3d, 0xd3, 0x55, 0xca,
+    0x7e, 0x7e, 0xfe, 0xef, 0xe7, 0xe7,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_16_medium[] = {
@@ -11504,14 +11607,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_16_medium[] = {
     {.bitmap_index = 3725, .adv_w = 64, .box_w = 2, .box_h = 14, .ofs_x = 1, .ofs_y = -2},
     {.bitmap_index = 3739, .adv_w = 96, .box_w = 6, .box_h = 17, .ofs_x = 0, .ofs_y = -4},
     {.bitmap_index = 3790, .adv_w = 176, .box_w = 9, .box_h = 4, .ofs_x = 1, .ofs_y = 3},
-    {.bitmap_index = 3808, .adv_w = 64, .box_w = 2, .box_h = 2, .ofs_x = 1, .ofs_y = 5},
-    {.bitmap_index = 3810, .adv_w = 80, .box_w = 3, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
+    {.bitmap_index = 3808, .adv_w = 96, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = 8},
+    {.bitmap_index = 3818, .adv_w = 64, .box_w = 2, .box_h = 2, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 3820, .adv_w = 80, .box_w = 3, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
 };
 
-static const uint16_t sparse_m3_font_roboto_16_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_16_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_16_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_16_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_16_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_16_medium = {
@@ -11523,7 +11627,11 @@ const lv_font_t m3_font_roboto_16_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 19, .base_line = 4, .cap_height = 12, .x_height = 9,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_16) && LV_FONT_MONTSERRAT_16
     .dsc = &dsc_m3_font_roboto_16_medium, .fallback = &lv_font_montserrat_16, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_16_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_18_medium: 18px Roboto Medium */
@@ -11770,8 +11878,9 @@ static const uint8_t bitmap_m3_font_roboto_18_medium[] = {
     0x49, 0x20, 0x00, 0x4e, 0xe3, 0x00, 0x06, 0xfb, 0x00, 0x02, 0xff, 0x10, 0x00, 0xff, 0x20, 0x00, 0xff, 0x20, 0x00, 0xff,
     0x20, 0x00, 0xbf, 0x60, 0x00, 0x3e, 0xf6, 0x00, 0x1b, 0xf8, 0x00, 0xaf, 0x80, 0x00, 0xef, 0x30, 0x00, 0xff, 0x20, 0x00,
     0xff, 0x20, 0x01, 0xff, 0x10, 0x05, 0xfd, 0x00, 0x3d, 0xf5, 0x00, 0x5d, 0x50, 0x00, 0x00, 0x00, 0x00, 0x04, 0xaa, 0x40,
-    0x00, 0x57, 0x5f, 0xff, 0xf8, 0x01, 0xdd, 0xce, 0x33, 0xcf, 0xdd, 0xf7, 0xa8, 0x00, 0x08, 0xee, 0x80, 0x11, 0x0d, 0xe1,
-    0xbd, 0x00, 0x6e, 0xe5, 0xef, 0xfe, 0xef, 0xfe, 0x6e, 0xe6,
+    0x00, 0x57, 0x5f, 0xff, 0xf8, 0x01, 0xdd, 0xce, 0x33, 0xcf, 0xdd, 0xf7, 0xa8, 0x00, 0x08, 0xee, 0x80, 0x1b, 0xfb, 0x1b,
+    0xec, 0xeb, 0xf2, 0x02, 0xfc, 0x60, 0x5b, 0x1b, 0xfc, 0x10, 0x11, 0x0d, 0xe1, 0xbd, 0x00, 0x6e, 0xe5, 0xef, 0xfe, 0xef,
+    0xfe, 0x6e, 0xe6,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_18_medium[] = {
@@ -11871,14 +11980,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_18_medium[] = {
     {.bitmap_index = 4764, .adv_w = 80, .box_w = 2, .box_h = 16, .ofs_x = 1, .ofs_y = -3},
     {.bitmap_index = 4780, .adv_w = 96, .box_w = 6, .box_h = 19, .ofs_x = 0, .ofs_y = -4},
     {.bitmap_index = 4837, .adv_w = 192, .box_w = 10, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 4857, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 5},
-    {.bitmap_index = 4862, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 4857, .adv_w = 112, .box_w = 5, .box_h = 5, .ofs_x = 1, .ofs_y = 9},
+    {.bitmap_index = 4870, .adv_w = 64, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 4875, .adv_w = 96, .box_w = 4, .box_h = 4, .ofs_x = 1, .ofs_y = 5},
 };
 
-static const uint16_t sparse_m3_font_roboto_18_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_18_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_18_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_18_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_18_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_18_medium = {
@@ -11890,7 +12000,11 @@ const lv_font_t m3_font_roboto_18_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 21, .base_line = 4, .cap_height = 13, .x_height = 10,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_18) && LV_FONT_MONTSERRAT_18
     .dsc = &dsc_m3_font_roboto_18_medium, .fallback = &lv_font_montserrat_18, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_18_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_20_medium: 20px Roboto Medium */
@@ -12194,8 +12308,9 @@ static const uint8_t bitmap_m3_font_roboto_20_medium[] = {
     0x30, 0x01, 0xff, 0x50, 0x00, 0xff, 0x50, 0x00, 0xff, 0x50, 0x00, 0xef, 0x70, 0x00, 0xaf, 0xc1, 0x00, 0x1c, 0xff, 0x00,
     0x1b, 0xff, 0x00, 0x9f, 0xd2, 0x00, 0xef, 0x70, 0x00, 0xff, 0x50, 0x00, 0xff, 0x50, 0x01, 0xff, 0x50, 0x03, 0xff, 0x30,
     0x09, 0xfd, 0x00, 0x7f, 0xe4, 0x00, 0x69, 0x20, 0x00, 0x07, 0xee, 0xa2, 0x00, 0x1b, 0xb3, 0x6f, 0xff, 0xfe, 0x50, 0x7f,
-    0xf2, 0xcf, 0xb0, 0x2c, 0xff, 0xff, 0xb0, 0x9a, 0x40, 0x00, 0x8e, 0xea, 0x10, 0x8b, 0x1e, 0xf5, 0xad, 0x20, 0x4d, 0xd4,
-    0xdf, 0xfd, 0xff, 0xff, 0xdf, 0xfd, 0x4d, 0xd4,
+    0xf2, 0xcf, 0xb0, 0x2c, 0xff, 0xff, 0xb0, 0x9a, 0x40, 0x00, 0x8e, 0xea, 0x10, 0x01, 0xad, 0x90, 0x0b, 0xff, 0xf8, 0x2f,
+    0x50, 0x7e, 0x2f, 0x40, 0x6e, 0x0c, 0xfe, 0xf9, 0x02, 0xce, 0xa1, 0x8b, 0x1e, 0xf5, 0xad, 0x20, 0x4d, 0xd4, 0xdf, 0xfd,
+    0xff, 0xff, 0xdf, 0xfd, 0x4d, 0xd4,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_20_medium[] = {
@@ -12295,14 +12410,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_20_medium[] = {
     {.bitmap_index = 5892, .adv_w = 96, .box_w = 2, .box_h = 17, .ofs_x = 2, .ofs_y = -2},
     {.bitmap_index = 5909, .adv_w = 112, .box_w = 6, .box_h = 20, .ofs_x = 0, .ofs_y = -4},
     {.bitmap_index = 5969, .adv_w = 224, .box_w = 12, .box_h = 4, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 5993, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 6},
-    {.bitmap_index = 5998, .adv_w = 96, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = 5},
+    {.bitmap_index = 5993, .adv_w = 112, .box_w = 6, .box_h = 6, .ofs_x = 0, .ofs_y = 9},
+    {.bitmap_index = 6011, .adv_w = 80, .box_w = 3, .box_h = 3, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 6016, .adv_w = 96, .box_w = 4, .box_h = 5, .ofs_x = 1, .ofs_y = 5},
 };
 
-static const uint16_t sparse_m3_font_roboto_20_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_20_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_20_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_20_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_20_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_20_medium = {
@@ -12314,7 +12430,11 @@ const lv_font_t m3_font_roboto_20_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 23, .base_line = 5, .cap_height = 15, .x_height = 11,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_20) && LV_FONT_MONTSERRAT_20
     .dsc = &dsc_m3_font_roboto_20_medium, .fallback = &lv_font_montserrat_20, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_20_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_22_medium: 22px Roboto Medium */
@@ -12666,7 +12786,8 @@ static const uint8_t bitmap_m3_font_roboto_22_medium[] = {
     0x00, 0xff, 0x90, 0x00, 0x0f, 0xf9, 0x00, 0x00, 0xff, 0x90, 0x00, 0x2f, 0xf8, 0x00, 0x05, 0xff, 0x50, 0x01, 0xdf, 0xc0,
     0x00, 0xcf, 0xc2, 0x00, 0x05, 0x60, 0x00, 0x00, 0x04, 0xcf, 0xc4, 0x00, 0x01, 0xaa, 0x62, 0xff, 0xff, 0xf5, 0x00, 0x3f,
     0xf7, 0x9f, 0xf5, 0x3b, 0xf6, 0x2b, 0xff, 0x3d, 0xfc, 0x00, 0x1b, 0xff, 0xff, 0xa0, 0x99, 0x60, 0x00, 0x08, 0xee, 0x91,
-    0x00, 0x8c, 0x3e, 0xf8, 0x9e, 0x40, 0x3c, 0xec, 0x3c, 0xff, 0xfc, 0xff, 0xff, 0xfc, 0xff, 0xfc, 0x3c, 0xec, 0x30,
+    0x00, 0x00, 0x01, 0x00, 0x02, 0xdf, 0xb1, 0x0c, 0xff, 0xf9, 0x2f, 0x40, 0x7e, 0x2f, 0x62, 0x8e, 0x0c, 0xff, 0xf9, 0x02,
+    0xbe, 0xa1, 0x8c, 0x3e, 0xf8, 0x9e, 0x40, 0x3c, 0xec, 0x3c, 0xff, 0xfc, 0xff, 0xff, 0xfc, 0xff, 0xfc, 0x3c, 0xec, 0x30,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_22_medium[] = {
@@ -12766,14 +12887,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_22_medium[] = {
     {.bitmap_index = 6812, .adv_w = 96, .box_w = 2, .box_h = 19, .ofs_x = 2, .ofs_y = -3},
     {.bitmap_index = 6831, .adv_w = 112, .box_w = 7, .box_h = 22, .ofs_x = 0, .ofs_y = -4},
     {.bitmap_index = 6908, .adv_w = 240, .box_w = 13, .box_h = 5, .ofs_x = 1, .ofs_y = 4},
-    {.bitmap_index = 6941, .adv_w = 96, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 6},
-    {.bitmap_index = 6946, .adv_w = 112, .box_w = 5, .box_h = 5, .ofs_x = 1, .ofs_y = 6},
+    {.bitmap_index = 6941, .adv_w = 128, .box_w = 6, .box_h = 7, .ofs_x = 1, .ofs_y = 10},
+    {.bitmap_index = 6962, .adv_w = 96, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 6},
+    {.bitmap_index = 6967, .adv_w = 112, .box_w = 5, .box_h = 5, .ofs_x = 1, .ofs_y = 6},
 };
 
-static const uint16_t sparse_m3_font_roboto_22_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_22_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_22_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_22_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_22_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_22_medium = {
@@ -12785,7 +12907,11 @@ const lv_font_t m3_font_roboto_22_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 26, .base_line = 5, .cap_height = 16, .x_height = 12,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_22) && LV_FONT_MONTSERRAT_22
     .dsc = &dsc_m3_font_roboto_22_medium, .fallback = &lv_font_montserrat_22, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_22_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_24_medium: 24px Roboto Medium */
@@ -13193,8 +13319,9 @@ static const uint8_t bitmap_m3_font_roboto_24_medium[] = {
     0x0f, 0xfc, 0x00, 0x00, 0x0f, 0xfc, 0x00, 0x00, 0x1f, 0xfc, 0x00, 0x00, 0x3f, 0xfa, 0x00, 0x00, 0x8f, 0xf5, 0x00, 0x06,
     0xff, 0xb0, 0x00, 0x0d, 0xf9, 0x10, 0x00, 0x04, 0x20, 0x00, 0x00, 0x03, 0xbe, 0xe9, 0x10, 0x00, 0x1a, 0xa1, 0x2e, 0xff,
     0xff, 0xd3, 0x00, 0x4f, 0xf1, 0x9f, 0xfb, 0x5a, 0xfe, 0x75, 0xdf, 0xb0, 0xdf, 0xf1, 0x00, 0x8f, 0xff, 0xff, 0x30, 0x99,
-    0x80, 0x00, 0x05, 0xcf, 0xc4, 0x00, 0x9e, 0x6e, 0xfc, 0x9e, 0x60, 0x3c, 0xec, 0x3c, 0xff, 0xfc, 0xff, 0xff, 0xfc, 0xff,
-    0xfc, 0x3c, 0xec, 0x30,
+    0x80, 0x00, 0x05, 0xcf, 0xc4, 0x00, 0x08, 0xee, 0x80, 0x8f, 0xee, 0xf8, 0xee, 0x11, 0xee, 0xee, 0x11, 0xee, 0x8f, 0xee,
+    0xf8, 0x08, 0xee, 0x80, 0x9e, 0x6e, 0xfc, 0x9e, 0x60, 0x3c, 0xec, 0x3c, 0xff, 0xfc, 0xff, 0xff, 0xfc, 0xff, 0xfc, 0x3c,
+    0xec, 0x30,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_24_medium[] = {
@@ -13294,14 +13421,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_24_medium[] = {
     {.bitmap_index = 7915, .adv_w = 96, .box_w = 2, .box_h = 20, .ofs_x = 2, .ofs_y = -3},
     {.bitmap_index = 7935, .adv_w = 128, .box_w = 8, .box_h = 24, .ofs_x = -1, .ofs_y = -5},
     {.bitmap_index = 8031, .adv_w = 256, .box_w = 14, .box_h = 5, .ofs_x = 1, .ofs_y = 5},
-    {.bitmap_index = 8066, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 8071, .adv_w = 144, .box_w = 5, .box_h = 5, .ofs_x = 2, .ofs_y = 6},
+    {.bitmap_index = 8066, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 11},
+    {.bitmap_index = 8084, .adv_w = 112, .box_w = 3, .box_h = 3, .ofs_x = 2, .ofs_y = 7},
+    {.bitmap_index = 8089, .adv_w = 144, .box_w = 5, .box_h = 5, .ofs_x = 2, .ofs_y = 6},
 };
 
-static const uint16_t sparse_m3_font_roboto_24_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_24_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_24_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_24_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_24_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_24_medium = {
@@ -13313,7 +13441,11 @@ const lv_font_t m3_font_roboto_24_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 28, .base_line = 6, .cap_height = 17, .x_height = 13,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_24) && LV_FONT_MONTSERRAT_24
     .dsc = &dsc_m3_font_roboto_24_medium, .fallback = &lv_font_montserrat_24, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_24_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
 /* m3_font_roboto_28_medium: 28px Roboto Medium */
@@ -13873,8 +14005,9 @@ static const uint8_t bitmap_m3_font_roboto_28_medium[] = {
     0xff, 0xf6, 0x00, 0x00, 0x1e, 0xa3, 0x00, 0x00, 0x00, 0x10, 0x00, 0x00, 0x00, 0x00, 0x27, 0x97, 0x30, 0x00, 0x00, 0x03,
     0x33, 0x06, 0xff, 0xff, 0xf9, 0x10, 0x00, 0x1f, 0xfc, 0x3f, 0xff, 0xff, 0xff, 0xc2, 0x00, 0x8f, 0xf9, 0xaf, 0xf9, 0x12,
     0x9f, 0xfe, 0xab, 0xff, 0xf3, 0xef, 0xf1, 0x00, 0x06, 0xff, 0xff, 0xff, 0x80, 0x88, 0x70, 0x00, 0x00, 0x2a, 0xef, 0xc6,
-    0x00, 0x6e, 0xa0, 0xef, 0xf3, 0xef, 0xf3, 0x6e, 0xa0, 0x1a, 0xee, 0x91, 0xaf, 0xff, 0xfa, 0xef, 0xff, 0xfe, 0xef, 0xff,
-    0xfe, 0xaf, 0xff, 0xfa, 0x1a, 0xee, 0xa1,
+    0x00, 0x05, 0xcf, 0xc5, 0x05, 0xff, 0xef, 0xf5, 0xcf, 0x40, 0x4f, 0xcf, 0xd0, 0x00, 0xef, 0xcf, 0x40, 0x4f, 0xc5, 0xff,
+    0xef, 0xf5, 0x05, 0xcf, 0xd5, 0x00, 0x6e, 0xa0, 0xef, 0xf3, 0xef, 0xf3, 0x6e, 0xa0, 0x1a, 0xee, 0x91, 0xaf, 0xff, 0xfa,
+    0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe, 0xaf, 0xff, 0xfa, 0x1a, 0xee, 0xa1,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_28_medium[] = {
@@ -13974,14 +14107,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_28_medium[] = {
     {.bitmap_index = 10891, .adv_w = 112, .box_w = 3, .box_h = 24, .ofs_x = 2, .ofs_y = -4},
     {.bitmap_index = 10927, .adv_w = 144, .box_w = 9, .box_h = 28, .ofs_x = 0, .ofs_y = -6},
     {.bitmap_index = 11053, .adv_w = 304, .box_w = 16, .box_h = 6, .ofs_x = 2, .ofs_y = 5},
-    {.bitmap_index = 11101, .adv_w = 112, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 8},
-    {.bitmap_index = 11109, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 7},
+    {.bitmap_index = 11101, .adv_w = 176, .box_w = 7, .box_h = 7, .ofs_x = 2, .ofs_y = 13},
+    {.bitmap_index = 11126, .adv_w = 112, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 11134, .adv_w = 160, .box_w = 6, .box_h = 6, .ofs_x = 2, .ofs_y = 7},
 };
 
-static const uint16_t sparse_m3_font_roboto_28_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_28_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_28_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_28_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_28_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_28_medium = {
@@ -13993,9 +14127,14 @@ const lv_font_t m3_font_roboto_28_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 33, .base_line = 7, .cap_height = 20, .x_height = 15,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_28) && LV_FONT_MONTSERRAT_28
     .dsc = &dsc_m3_font_roboto_28_medium, .fallback = &lv_font_montserrat_28, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_28_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
 
+#if M3_ROBOTO_ENABLE_MED_LARGE
 /* m3_font_roboto_30_medium: 30px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_30_medium[] = {
     0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8, 0xff, 0xf8,
@@ -14616,9 +14755,10 @@ static const uint8_t bitmap_m3_font_roboto_30_medium[] = {
     0xff, 0xc0, 0x00, 0x2a, 0xff, 0xe3, 0x00, 0x07, 0xff, 0xd4, 0x00, 0x00, 0x2c, 0x71, 0x00, 0x00, 0x00, 0x00, 0x5c, 0xee,
     0xb4, 0x00, 0x00, 0x00, 0x99, 0x70, 0x9f, 0xff, 0xff, 0xfa, 0x10, 0x00, 0x3f, 0xfb, 0x4f, 0xff, 0xdd, 0xff, 0xfc, 0x20,
     0x0c, 0xff, 0x8a, 0xff, 0x80, 0x04, 0xdf, 0xff, 0xce, 0xff, 0xe2, 0xef, 0xe0, 0x00, 0x01, 0xbf, 0xff, 0xff, 0xf5, 0x07,
-    0x76, 0x00, 0x00, 0x00, 0x6c, 0xee, 0xb3, 0x00, 0x6e, 0xc1, 0xef, 0xf7, 0xef, 0xf7, 0x6e, 0xc1, 0x07, 0xde, 0xd6, 0x07,
-    0xff, 0xff, 0xf7, 0xdf, 0xff, 0xff, 0xdf, 0xff, 0xff, 0xff, 0xdf, 0xff, 0xff, 0xd7, 0xff, 0xff, 0xf7, 0x07, 0xde, 0xd7,
-    0x00,
+    0x76, 0x00, 0x00, 0x00, 0x6c, 0xee, 0xb3, 0x00, 0x02, 0xae, 0xea, 0x20, 0x2e, 0xff, 0xff, 0xe2, 0xaf, 0xb2, 0x2b, 0xfa,
+    0xef, 0x10, 0x02, 0xfe, 0xef, 0x10, 0x01, 0xfe, 0xaf, 0xa2, 0x1a, 0xfa, 0x2e, 0xff, 0xff, 0xe2, 0x02, 0xae, 0xea, 0x20,
+    0x6e, 0xc1, 0xef, 0xf7, 0xef, 0xf7, 0x6e, 0xc1, 0x07, 0xde, 0xd6, 0x07, 0xff, 0xff, 0xf7, 0xdf, 0xff, 0xff, 0xdf, 0xff,
+    0xff, 0xff, 0xdf, 0xff, 0xff, 0xd7, 0xff, 0xff, 0xf7, 0x07, 0xde, 0xd7, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_30_medium[] = {
@@ -14718,14 +14858,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_30_medium[] = {
     {.bitmap_index = 12148, .adv_w = 128, .box_w = 3, .box_h = 25, .ofs_x = 3, .ofs_y = -4},
     {.bitmap_index = 12186, .adv_w = 160, .box_w = 9, .box_h = 29, .ofs_x = 0, .ofs_y = -5},
     {.bitmap_index = 12317, .adv_w = 336, .box_w = 17, .box_h = 6, .ofs_x = 2, .ofs_y = 6},
-    {.bitmap_index = 12368, .adv_w = 128, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 8},
-    {.bitmap_index = 12376, .adv_w = 176, .box_w = 7, .box_h = 7, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 12368, .adv_w = 192, .box_w = 8, .box_h = 8, .ofs_x = 2, .ofs_y = 14},
+    {.bitmap_index = 12400, .adv_w = 128, .box_w = 4, .box_h = 4, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 12408, .adv_w = 176, .box_w = 7, .box_h = 7, .ofs_x = 2, .ofs_y = 8},
 };
 
-static const uint16_t sparse_m3_font_roboto_30_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_30_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_30_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_30_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_30_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_30_medium = {
@@ -14737,9 +14878,15 @@ const lv_font_t m3_font_roboto_30_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 35, .base_line = 7, .cap_height = 21, .x_height = 16,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_30) && LV_FONT_MONTSERRAT_30
     .dsc = &dsc_m3_font_roboto_30_medium, .fallback = &lv_font_montserrat_30, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_30_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_MED_LARGE
 /* m3_font_roboto_34_medium: 34px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_34_medium[] = {
     0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
@@ -15534,9 +15681,11 @@ static const uint8_t bitmap_m3_font_roboto_34_medium[] = {
     0xea, 0x30, 0x00, 0x00, 0x00, 0x88, 0x80, 0x3e, 0xff, 0xff, 0xff, 0x80, 0x00, 0x00, 0x2f, 0xfe, 0x1d, 0xff, 0xff, 0xff,
     0xff, 0xb1, 0x00, 0x07, 0xff, 0xb7, 0xff, 0xe6, 0x35, 0xdf, 0xff, 0xd5, 0x37, 0xff, 0xf6, 0xbf, 0xf6, 0x00, 0x01, 0xbf,
     0xff, 0xff, 0xff, 0xfd, 0x0e, 0xff, 0x10, 0x00, 0x00, 0x8f, 0xff, 0xff, 0xfd, 0x20, 0x67, 0x70, 0x00, 0x00, 0x00, 0x3a,
-    0xef, 0xd8, 0x10, 0x00, 0x4c, 0xfc, 0x4d, 0xff, 0xfd, 0xdf, 0xff, 0xd4, 0xcf, 0xc4, 0x06, 0xdf, 0xd6, 0x05, 0xff, 0xff,
-    0xf5, 0xcf, 0xff, 0xff, 0xce, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xec, 0xff, 0xff, 0xfc, 0x5f, 0xff, 0xff, 0x50, 0x6d,
-    0xfd, 0x60,
+    0xef, 0xd8, 0x10, 0x00, 0x00, 0x7d, 0xfd, 0x70, 0x00, 0xbf, 0xff, 0xff, 0xb0, 0x7f, 0xe7, 0x36, 0xef, 0x7d, 0xf7, 0x00,
+    0x06, 0xfd, 0xff, 0x30, 0x00, 0x3f, 0xfd, 0xf6, 0x00, 0x06, 0xfd, 0x8f, 0xe6, 0x36, 0xef, 0x80, 0xcf, 0xff, 0xff, 0xc0,
+    0x00, 0x7d, 0xfd, 0x80, 0x00, 0x4c, 0xfc, 0x4d, 0xff, 0xfd, 0xdf, 0xff, 0xd4, 0xcf, 0xc4, 0x06, 0xdf, 0xd6, 0x05, 0xff,
+    0xff, 0xf5, 0xcf, 0xff, 0xff, 0xce, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xec, 0xff, 0xff, 0xfc, 0x5f, 0xff, 0xff, 0x50,
+    0x6d, 0xfd, 0x60,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_34_medium[] = {
@@ -15636,14 +15785,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_34_medium[] = {
     {.bitmap_index = 15570, .adv_w = 144, .box_w = 3, .box_h = 28, .ofs_x = 3, .ofs_y = -4},
     {.bitmap_index = 15612, .adv_w = 176, .box_w = 10, .box_h = 33, .ofs_x = 0, .ofs_y = -6},
     {.bitmap_index = 15777, .adv_w = 368, .box_w = 19, .box_h = 7, .ofs_x = 2, .ofs_y = 6},
-    {.bitmap_index = 15844, .adv_w = 160, .box_w = 5, .box_h = 4, .ofs_x = 2, .ofs_y = 10},
-    {.bitmap_index = 15854, .adv_w = 176, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 8},
+    {.bitmap_index = 15844, .adv_w = 208, .box_w = 9, .box_h = 9, .ofs_x = 2, .ofs_y = 15},
+    {.bitmap_index = 15885, .adv_w = 160, .box_w = 5, .box_h = 4, .ofs_x = 2, .ofs_y = 10},
+    {.bitmap_index = 15895, .adv_w = 176, .box_w = 7, .box_h = 8, .ofs_x = 2, .ofs_y = 8},
 };
 
-static const uint16_t sparse_m3_font_roboto_34_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_34_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_34_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_34_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_34_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_34_medium = {
@@ -15655,9 +15805,15 @@ const lv_font_t m3_font_roboto_34_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 40, .base_line = 8, .cap_height = 24, .x_height = 18,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_34) && LV_FONT_MONTSERRAT_34
     .dsc = &dsc_m3_font_roboto_34_medium, .fallback = &lv_font_montserrat_34, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_34_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_MED_LARGE
 /* m3_font_roboto_36_medium: 36px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_36_medium[] = {
     0xff, 0xff, 0x4f, 0xff, 0xf4, 0xff, 0xff, 0x4f, 0xff, 0xf4, 0xff, 0xff, 0x4f, 0xff, 0xf4, 0xff, 0xff, 0x4f, 0xff, 0xf4,
@@ -16587,9 +16743,12 @@ static const uint8_t bitmap_m3_font_roboto_36_medium[] = {
     0xff, 0xd5, 0x00, 0x00, 0x00, 0x1f, 0xfe, 0x06, 0xff, 0xff, 0xff, 0xff, 0xa1, 0x00, 0x00, 0x4f, 0xfd, 0x2e, 0xff, 0xff,
     0xff, 0xff, 0xfc, 0x20, 0x00, 0xbf, 0xfa, 0x8f, 0xfe, 0x51, 0x29, 0xff, 0xff, 0xe9, 0x8c, 0xff, 0xf4, 0xcf, 0xf6, 0x00,
     0x00, 0x6f, 0xff, 0xff, 0xff, 0xff, 0xa0, 0xef, 0xf1, 0x00, 0x00, 0x03, 0xdf, 0xff, 0xff, 0xfc, 0x10, 0x55, 0x50, 0x00,
-    0x00, 0x00, 0x17, 0xce, 0xec, 0x60, 0x00, 0x2c, 0xec, 0x2b, 0xff, 0xfb, 0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c, 0xec, 0x20,
-    0x04, 0xce, 0xeb, 0x40, 0x4f, 0xff, 0xff, 0xf4, 0xcf, 0xff, 0xff, 0xfc, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
-    0xcf, 0xff, 0xff, 0xfc, 0x5f, 0xff, 0xff, 0xf5, 0x04, 0xce, 0xec, 0x40,
+    0x00, 0x00, 0x17, 0xce, 0xec, 0x60, 0x00, 0x00, 0x4a, 0xcb, 0x50, 0x00, 0x07, 0xff, 0xff, 0xf9, 0x00, 0x4f, 0xff, 0xff,
+    0xff, 0x60, 0xbf, 0xd4, 0x13, 0xcf, 0xd0, 0xef, 0x50, 0x00, 0x2f, 0xf1, 0xef, 0x40, 0x00, 0x1f, 0xf2, 0xcf, 0xc2, 0x01,
+    0xaf, 0xe0, 0x6f, 0xff, 0xdf, 0xff, 0x80, 0x0a, 0xff, 0xff, 0xfc, 0x10, 0x00, 0x6c, 0xfd, 0x81, 0x00, 0x2c, 0xec, 0x2b,
+    0xff, 0xfb, 0xef, 0xff, 0xec, 0xff, 0xfc, 0x3c, 0xec, 0x20, 0x04, 0xce, 0xeb, 0x40, 0x4f, 0xff, 0xff, 0xf4, 0xcf, 0xff,
+    0xff, 0xfc, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xcf, 0xff, 0xff, 0xfc, 0x5f, 0xff, 0xff, 0xf5, 0x04, 0xce,
+    0xec, 0x40,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_36_medium[] = {
@@ -16689,14 +16848,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_36_medium[] = {
     {.bitmap_index = 18198, .adv_w = 144, .box_w = 3, .box_h = 31, .ofs_x = 3, .ofs_y = -5},
     {.bitmap_index = 18245, .adv_w = 192, .box_w = 12, .box_h = 37, .ofs_x = 0, .ofs_y = -7},
     {.bitmap_index = 18467, .adv_w = 384, .box_w = 20, .box_h = 8, .ofs_x = 2, .ofs_y = 7},
-    {.bitmap_index = 18547, .adv_w = 176, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 11},
-    {.bitmap_index = 18560, .adv_w = 192, .box_w = 8, .box_h = 8, .ofs_x = 2, .ofs_y = 9},
+    {.bitmap_index = 18547, .adv_w = 208, .box_w = 10, .box_h = 10, .ofs_x = 2, .ofs_y = 17},
+    {.bitmap_index = 18597, .adv_w = 176, .box_w = 5, .box_h = 5, .ofs_x = 3, .ofs_y = 11},
+    {.bitmap_index = 18610, .adv_w = 192, .box_w = 8, .box_h = 8, .ofs_x = 2, .ofs_y = 9},
 };
 
-static const uint16_t sparse_m3_font_roboto_36_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_36_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_36_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_36_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_36_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_36_medium = {
@@ -16708,9 +16868,15 @@ const lv_font_t m3_font_roboto_36_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 42, .base_line = 9, .cap_height = 26, .x_height = 20,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
+#if defined(LV_FONT_MONTSERRAT_36) && LV_FONT_MONTSERRAT_36
     .dsc = &dsc_m3_font_roboto_36_medium, .fallback = &lv_font_montserrat_36, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_36_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_40_medium: 40px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_40_medium[] = {
     0xbf, 0xff, 0xfb, 0xff, 0xff, 0xbf, 0xff, 0xfb, 0xff, 0xff, 0xbf, 0xff, 0xfb, 0xff, 0xff, 0xbf, 0xff, 0xfb, 0xff, 0xff,
@@ -17843,9 +18009,12 @@ static const uint8_t bitmap_m3_font_roboto_40_medium[] = {
     0x30, 0x00, 0x09, 0xff, 0xfa, 0x5f, 0xff, 0xf7, 0x12, 0x9f, 0xff, 0xe6, 0x00, 0x6f, 0xff, 0xf5, 0xaf, 0xff, 0x90, 0x00,
     0x06, 0xff, 0xff, 0xee, 0xff, 0xff, 0xe0, 0xdf, 0xff, 0x30, 0x00, 0x00, 0x6f, 0xff, 0xff, 0xff, 0xff, 0x50, 0xef, 0xff,
     0x10, 0x00, 0x00, 0x05, 0xef, 0xff, 0xff, 0xf7, 0x00, 0x44, 0x44, 0x00, 0x00, 0x00, 0x00, 0x28, 0xdf, 0xea, 0x30, 0x00,
-    0x1a, 0xee, 0xa1, 0xbf, 0xff, 0xfb, 0xef, 0xff, 0xfe, 0xbf, 0xff, 0xfb, 0x2a, 0xee, 0xa2, 0x02, 0x9e, 0xfd, 0x92, 0x02,
-    0xef, 0xff, 0xff, 0xe2, 0xaf, 0xff, 0xff, 0xff, 0xae, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff,
-    0xff, 0xfe, 0xaf, 0xff, 0xff, 0xff, 0xa2, 0xef, 0xff, 0xff, 0xe2, 0x02, 0x9e, 0xfe, 0x92, 0x00,
+    0x00, 0x18, 0xcc, 0x82, 0x00, 0x04, 0xef, 0xff, 0xfe, 0x40, 0x2e, 0xff, 0xff, 0xff, 0xe2, 0x8f, 0xfb, 0x22, 0xbf, 0xf8,
+    0xdf, 0xf1, 0x00, 0x1f, 0xfd, 0xff, 0xd0, 0x00, 0x0d, 0xff, 0xdf, 0xf1, 0x00, 0x1f, 0xfd, 0xaf, 0xf9, 0x00, 0x9f, 0xfa,
+    0x3f, 0xff, 0xee, 0xff, 0xf3, 0x06, 0xff, 0xff, 0xff, 0x60, 0x00, 0x4b, 0xee, 0xb4, 0x00, 0x1a, 0xee, 0xa1, 0xbf, 0xff,
+    0xfb, 0xef, 0xff, 0xfe, 0xbf, 0xff, 0xfb, 0x2a, 0xee, 0xa2, 0x02, 0x9e, 0xfd, 0x92, 0x02, 0xef, 0xff, 0xff, 0xe2, 0xaf,
+    0xff, 0xff, 0xff, 0xae, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xfe, 0xaf, 0xff, 0xff,
+    0xff, 0xa2, 0xef, 0xff, 0xff, 0xe2, 0x02, 0x9e, 0xfe, 0x92, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_40_medium[] = {
@@ -17945,14 +18114,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_40_medium[] = {
     {.bitmap_index = 22210, .adv_w = 144, .box_w = 3, .box_h = 34, .ofs_x = 3, .ofs_y = -5},
     {.bitmap_index = 22261, .adv_w = 208, .box_w = 12, .box_h = 40, .ofs_x = 0, .ofs_y = -7},
     {.bitmap_index = 22501, .adv_w = 416, .box_w = 22, .box_h = 9, .ofs_x = 2, .ofs_y = 8},
-    {.bitmap_index = 22600, .adv_w = 192, .box_w = 6, .box_h = 5, .ofs_x = 3, .ofs_y = 12},
-    {.bitmap_index = 22615, .adv_w = 240, .box_w = 9, .box_h = 9, .ofs_x = 3, .ofs_y = 10},
+    {.bitmap_index = 22600, .adv_w = 256, .box_w = 10, .box_h = 11, .ofs_x = 3, .ofs_y = 19},
+    {.bitmap_index = 22655, .adv_w = 192, .box_w = 6, .box_h = 5, .ofs_x = 3, .ofs_y = 12},
+    {.bitmap_index = 22670, .adv_w = 240, .box_w = 9, .box_h = 9, .ofs_x = 3, .ofs_y = 10},
 };
 
-static const uint16_t sparse_m3_font_roboto_40_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_40_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_40_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_40_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_40_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_40_medium = {
@@ -17964,9 +18134,15 @@ const lv_font_t m3_font_roboto_40_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 47, .base_line = 10, .cap_height = 29, .x_height = 22,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_40_medium, .fallback = M3_ROBOTO_FALLBACK_40, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_40) && LV_FONT_MONTSERRAT_40
+    .dsc = &dsc_m3_font_roboto_40_medium, .fallback = &lv_font_montserrat_40, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_40_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_44_medium: 44px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_44_medium[] = {
     0xff, 0xff, 0xf3, 0xff, 0xff, 0xf3, 0xff, 0xff, 0xf3, 0xff, 0xff, 0xf3, 0xff, 0xff, 0xf3, 0xff, 0xff, 0xf3, 0xff, 0xff,
@@ -19343,10 +19519,14 @@ static const uint8_t bitmap_m3_font_roboto_44_medium[] = {
     0xff, 0xff, 0xfc, 0x20, 0x00, 0x1d, 0xff, 0xf9, 0x5f, 0xff, 0xf9, 0x21, 0x5d, 0xff, 0xff, 0xe7, 0x35, 0xcf, 0xff, 0xf3,
     0xaf, 0xff, 0xa0, 0x00, 0x01, 0xbf, 0xff, 0xff, 0xff, 0xff, 0xff, 0xb0, 0xdf, 0xff, 0x40, 0x00, 0x00, 0x09, 0xff, 0xff,
     0xff, 0xff, 0xfe, 0x20, 0xef, 0xff, 0x10, 0x00, 0x00, 0x00, 0x6e, 0xff, 0xff, 0xff, 0xd3, 0x00, 0x34, 0x44, 0x00, 0x00,
-    0x00, 0x00, 0x02, 0x8d, 0xee, 0xc7, 0x10, 0x00, 0x19, 0xee, 0x91, 0x9f, 0xff, 0xf9, 0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe,
-    0x9f, 0xff, 0xf9, 0x19, 0xee, 0x91, 0x00, 0x7c, 0xee, 0xc7, 0x00, 0x1c, 0xff, 0xff, 0xff, 0xb1, 0x8f, 0xff, 0xff, 0xff,
-    0xf8, 0xdf, 0xff, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xdf, 0xff, 0xff, 0xff,
-    0xfd, 0x8f, 0xff, 0xff, 0xff, 0xf8, 0x1c, 0xff, 0xff, 0xff, 0xc1, 0x00, 0x7c, 0xff, 0xc7, 0x00,
+    0x00, 0x00, 0x02, 0x8d, 0xee, 0xc7, 0x10, 0x00, 0x00, 0x18, 0xde, 0xd8, 0x10, 0x00, 0x2d, 0xff, 0xff, 0xfd, 0x20, 0x1d,
+    0xff, 0xff, 0xff, 0xfd, 0x16, 0xff, 0xe5, 0x14, 0xef, 0xf6, 0xcf, 0xf5, 0x00, 0x05, 0xff, 0xce, 0xff, 0x00, 0x00, 0x0f,
+    0xfe, 0xef, 0xf0, 0x00, 0x00, 0xff, 0xec, 0xff, 0x40, 0x00, 0x4f, 0xfc, 0x7f, 0xfe, 0x41, 0x4d, 0xff, 0x71, 0xdf, 0xff,
+    0xff, 0xff, 0xd1, 0x03, 0xdf, 0xff, 0xff, 0xe3, 0x00, 0x01, 0x8d, 0xfd, 0x82, 0x00, 0x19, 0xee, 0x91, 0x9f, 0xff, 0xf9,
+    0xef, 0xff, 0xfe, 0xef, 0xff, 0xfe, 0x9f, 0xff, 0xf9, 0x19, 0xee, 0x91, 0x00, 0x7c, 0xee, 0xc7, 0x00, 0x1c, 0xff, 0xff,
+    0xff, 0xb1, 0x8f, 0xff, 0xff, 0xff, 0xf8, 0xdf, 0xff, 0xff, 0xff, 0xfd, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+    0xff, 0xff, 0xdf, 0xff, 0xff, 0xff, 0xfd, 0x8f, 0xff, 0xff, 0xff, 0xf8, 0x1c, 0xff, 0xff, 0xff, 0xc1, 0x00, 0x7c, 0xff,
+    0xc7, 0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_44_medium[] = {
@@ -19446,14 +19626,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_44_medium[] = {
     {.bitmap_index = 27025, .adv_w = 176, .box_w = 3, .box_h = 38, .ofs_x = 4, .ofs_y = -6},
     {.bitmap_index = 27082, .adv_w = 224, .box_w = 13, .box_h = 44, .ofs_x = 0, .ofs_y = -8},
     {.bitmap_index = 27368, .adv_w = 480, .box_w = 24, .box_h = 10, .ofs_x = 3, .ofs_y = 9},
-    {.bitmap_index = 27488, .adv_w = 192, .box_w = 6, .box_h = 6, .ofs_x = 3, .ofs_y = 13},
-    {.bitmap_index = 27506, .adv_w = 256, .box_w = 10, .box_h = 10, .ofs_x = 3, .ofs_y = 11},
+    {.bitmap_index = 27488, .adv_w = 272, .box_w = 11, .box_h = 12, .ofs_x = 3, .ofs_y = 21},
+    {.bitmap_index = 27554, .adv_w = 192, .box_w = 6, .box_h = 6, .ofs_x = 3, .ofs_y = 13},
+    {.bitmap_index = 27572, .adv_w = 256, .box_w = 10, .box_h = 10, .ofs_x = 3, .ofs_y = 11},
 };
 
-static const uint16_t sparse_m3_font_roboto_44_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_44_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_44_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_44_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_44_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_44_medium = {
@@ -19465,9 +19646,15 @@ const lv_font_t m3_font_roboto_44_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 52, .base_line = 11, .cap_height = 32, .x_height = 24,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_44_medium, .fallback = M3_ROBOTO_FALLBACK_44, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_44) && LV_FONT_MONTSERRAT_44
+    .dsc = &dsc_m3_font_roboto_44_medium, .fallback = &lv_font_montserrat_44, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_44_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
+#if M3_ROBOTO_ENABLE_LARGE
 /* m3_font_roboto_48_medium: 48px Roboto Medium */
 static const uint8_t bitmap_m3_font_roboto_48_medium[] = {
     0xaf, 0xff, 0xff, 0xaf, 0xff, 0xff, 0xaf, 0xff, 0xff, 0xaf, 0xff, 0xff, 0xaf, 0xff, 0xff, 0xaf, 0xff, 0xff, 0xaf, 0xff,
@@ -21062,11 +21249,15 @@ static const uint8_t bitmap_m3_font_roboto_48_medium[] = {
     0xff, 0xff, 0xfc, 0x20, 0x00, 0x5f, 0xff, 0xf6, 0x7f, 0xff, 0xf4, 0x00, 0x03, 0xcf, 0xff, 0xff, 0xfa, 0x9b, 0xff, 0xff,
     0xe1, 0xaf, 0xff, 0x80, 0x00, 0x00, 0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x60, 0xdf, 0xff, 0x30, 0x00, 0x00, 0x00,
     0x9f, 0xff, 0xff, 0xff, 0xff, 0xfa, 0x00, 0xef, 0xff, 0x10, 0x00, 0x00, 0x00, 0x06, 0xef, 0xff, 0xff, 0xff, 0x90, 0x00,
-    0x33, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0xce, 0xfd, 0x93, 0x00, 0x00, 0x07, 0xde, 0xd7, 0x08, 0xff, 0xff, 0xf8,
-    0xef, 0xff, 0xff, 0xde, 0xff, 0xff, 0xfe, 0x8f, 0xff, 0xff, 0x80, 0x7d, 0xed, 0x70, 0x00, 0x6c, 0xee, 0xc6, 0x00, 0x0a,
-    0xff, 0xff, 0xff, 0xa0, 0x6f, 0xff, 0xff, 0xff, 0xf6, 0xcf, 0xff, 0xff, 0xff, 0xfc, 0xef, 0xff, 0xff, 0xff, 0xfe, 0xff,
-    0xff, 0xff, 0xff, 0xff, 0xef, 0xff, 0xff, 0xff, 0xfe, 0xcf, 0xff, 0xff, 0xff, 0xfc, 0x6f, 0xff, 0xff, 0xff, 0xf6, 0x0a,
-    0xff, 0xff, 0xff, 0xa0, 0x00, 0x6c, 0xee, 0xc6, 0x00,
+    0x33, 0x33, 0x00, 0x00, 0x00, 0x00, 0x00, 0x17, 0xce, 0xfd, 0x93, 0x00, 0x00, 0x00, 0x06, 0xbe, 0xec, 0x60, 0x00, 0x01,
+    0xbf, 0xff, 0xff, 0xfc, 0x10, 0x0b, 0xff, 0xff, 0xff, 0xff, 0xc0, 0x6f, 0xff, 0x72, 0x17, 0xff, 0xf6, 0xcf, 0xf7, 0x00,
+    0x00, 0x7f, 0xfc, 0xef, 0xf1, 0x00, 0x00, 0x1f, 0xfe, 0xef, 0xf1, 0x00, 0x00, 0x1f, 0xfe, 0xcf, 0xf7, 0x00, 0x00, 0x6f,
+    0xfc, 0x6f, 0xff, 0x71, 0x16, 0xef, 0xf6, 0x0c, 0xff, 0xff, 0xff, 0xff, 0xc1, 0x02, 0xcf, 0xff, 0xff, 0xfc, 0x20, 0x00,
+    0x06, 0xce, 0xec, 0x71, 0x00, 0x07, 0xde, 0xd7, 0x08, 0xff, 0xff, 0xf8, 0xef, 0xff, 0xff, 0xde, 0xff, 0xff, 0xfe, 0x8f,
+    0xff, 0xff, 0x80, 0x7d, 0xed, 0x70, 0x00, 0x6c, 0xee, 0xc6, 0x00, 0x0a, 0xff, 0xff, 0xff, 0xa0, 0x6f, 0xff, 0xff, 0xff,
+    0xf6, 0xcf, 0xff, 0xff, 0xff, 0xfc, 0xef, 0xff, 0xff, 0xff, 0xfe, 0xff, 0xff, 0xff, 0xff, 0xff, 0xef, 0xff, 0xff, 0xff,
+    0xfe, 0xcf, 0xff, 0xff, 0xff, 0xfc, 0x6f, 0xff, 0xff, 0xff, 0xf6, 0x0a, 0xff, 0xff, 0xff, 0xa0, 0x00, 0x6c, 0xee, 0xc6,
+    0x00,
 };
 
 static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_48_medium[] = {
@@ -21166,14 +21357,15 @@ static const lv_font_fmt_txt_glyph_dsc_t glyphs_m3_font_roboto_48_medium[] = {
     {.bitmap_index = 31281, .adv_w = 192, .box_w = 4, .box_h = 41, .ofs_x = 4, .ofs_y = -7},
     {.bitmap_index = 31363, .adv_w = 256, .box_w = 15, .box_h = 48, .ofs_x = 0, .ofs_y = -10},
     {.bitmap_index = 31723, .adv_w = 512, .box_w = 26, .box_h = 10, .ofs_x = 3, .ofs_y = 9},
-    {.bitmap_index = 31853, .adv_w = 224, .box_w = 7, .box_h = 6, .ofs_x = 3, .ofs_y = 14},
-    {.bitmap_index = 31874, .adv_w = 256, .box_w = 10, .box_h = 11, .ofs_x = 3, .ofs_y = 12},
+    {.bitmap_index = 31853, .adv_w = 288, .box_w = 12, .box_h = 12, .ofs_x = 3, .ofs_y = 22},
+    {.bitmap_index = 31925, .adv_w = 224, .box_w = 7, .box_h = 6, .ofs_x = 3, .ofs_y = 14},
+    {.bitmap_index = 31946, .adv_w = 256, .box_w = 10, .box_h = 11, .ofs_x = 3, .ofs_y = 12},
 };
 
-static const uint16_t sparse_m3_font_roboto_48_medium[] = {0, 8043};
+static const uint16_t sparse_m3_font_roboto_48_medium[] = {0, 7, 8050};
 static const lv_font_fmt_txt_cmap_t cmaps_m3_font_roboto_48_medium[] = {
     {.range_start = 32, .range_length = 95, .glyph_id_start = 1, .unicode_list = NULL, .glyph_id_ofs_list = NULL, .list_length = 0, .type = LV_FONT_FMT_TXT_CMAP_FORMAT0_TINY},
-    {.range_start = 183, .range_length = 8044, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_48_medium, .glyph_id_ofs_list = NULL, .list_length = 2, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
+    {.range_start = 176, .range_length = 8051, .glyph_id_start = 96, .unicode_list = sparse_m3_font_roboto_48_medium, .glyph_id_ofs_list = NULL, .list_length = 3, .type = LV_FONT_FMT_TXT_CMAP_SPARSE_TINY},
 };
 
 static const lv_font_fmt_txt_dsc_t dsc_m3_font_roboto_48_medium = {
@@ -21185,8 +21377,13 @@ const lv_font_t m3_font_roboto_48_medium = {
     .get_glyph_dsc = lv_font_get_glyph_dsc_fmt_txt, .get_glyph_bitmap = lv_font_get_bitmap_fmt_txt,
     .line_height = 56, .base_line = 12, .cap_height = 34, .x_height = 26,
     .subpx = LV_FONT_SUBPX_NONE, .underline_position = -1, .underline_thickness = 1, .static_bitmap = 1,
-    .dsc = &dsc_m3_font_roboto_48_medium, .fallback = M3_ROBOTO_FALLBACK_48, .user_data = NULL,
+#if defined(LV_FONT_MONTSERRAT_48) && LV_FONT_MONTSERRAT_48
+    .dsc = &dsc_m3_font_roboto_48_medium, .fallback = &lv_font_montserrat_48, .user_data = NULL,
+#else
+    .dsc = &dsc_m3_font_roboto_48_medium, .fallback = NULL, .user_data = NULL,
+#endif
 };
+#endif
 
 /* clang-format on */
 
@@ -21201,24 +21398,49 @@ static const struct {
     {22, false, &m3_font_roboto_22},       {24, false, &m3_font_roboto_24},
     {28, false, &m3_font_roboto_28},       {30, false, &m3_font_roboto_30},
     {34, false, &m3_font_roboto_34},       {36, false, &m3_font_roboto_36},
-    {40, false, &m3_font_roboto_40},       {44, false, &m3_font_roboto_44},
-    {48, false, &m3_font_roboto_48},       {10, true, &m3_font_roboto_10_medium},
-    {12, true, &m3_font_roboto_12_medium}, {14, true, &m3_font_roboto_14_medium},
-    {16, true, &m3_font_roboto_16_medium}, {18, true, &m3_font_roboto_18_medium},
-    {20, true, &m3_font_roboto_20_medium}, {22, true, &m3_font_roboto_22_medium},
-    {24, true, &m3_font_roboto_24_medium}, {28, true, &m3_font_roboto_28_medium},
-    {30, true, &m3_font_roboto_30_medium}, {34, true, &m3_font_roboto_34_medium},
-    {36, true, &m3_font_roboto_36_medium}, {40, true, &m3_font_roboto_40_medium},
-    {44, true, &m3_font_roboto_44_medium}, {48, true, &m3_font_roboto_48_medium},
+#if M3_ROBOTO_ENABLE_LARGE
+    {40, false, &m3_font_roboto_40},
+#endif
+#if M3_ROBOTO_ENABLE_LARGE
+    {44, false, &m3_font_roboto_44},
+#endif
+#if M3_ROBOTO_ENABLE_LARGE
+    {48, false, &m3_font_roboto_48},
+#endif
+    {10, true, &m3_font_roboto_10_medium}, {12, true, &m3_font_roboto_12_medium},
+    {14, true, &m3_font_roboto_14_medium}, {16, true, &m3_font_roboto_16_medium},
+    {18, true, &m3_font_roboto_18_medium}, {20, true, &m3_font_roboto_20_medium},
+    {22, true, &m3_font_roboto_22_medium}, {24, true, &m3_font_roboto_24_medium},
+    {28, true, &m3_font_roboto_28_medium},
+#if M3_ROBOTO_ENABLE_MED_LARGE
+    {30, true, &m3_font_roboto_30_medium},
+#endif
+#if M3_ROBOTO_ENABLE_MED_LARGE
+    {34, true, &m3_font_roboto_34_medium},
+#endif
+#if M3_ROBOTO_ENABLE_MED_LARGE
+    {36, true, &m3_font_roboto_36_medium},
+#endif
+#if M3_ROBOTO_ENABLE_LARGE
+    {40, true, &m3_font_roboto_40_medium},
+#endif
+#if M3_ROBOTO_ENABLE_LARGE
+    {44, true, &m3_font_roboto_44_medium},
+#endif
+#if M3_ROBOTO_ENABLE_LARGE
+    {48, true, &m3_font_roboto_48_medium},
+#endif
 };
 
 const lv_font_t *m3_roboto_font_nearest(int32_t target_px, uint16_t weight) {
     const bool medium = weight >= 500U;
-    const lv_font_t *best = candidates[0].font;
+    const lv_font_t *best = NULL;
+    const lv_font_t *largest = NULL;
     int32_t best_distance = INT32_MAX;
     for (unsigned i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
         if (candidates[i].medium != medium)
             continue;
+        largest = candidates[i].font;
         const int32_t distance = candidates[i].px > target_px ? candidates[i].px - target_px
                                                               : target_px - candidates[i].px;
         if (distance < best_distance) {
@@ -21226,5 +21448,7 @@ const lv_font_t *m3_roboto_font_nearest(int32_t target_px, uint16_t weight) {
             best = candidates[i].font;
         }
     }
-    return best;
+    if (best != NULL)
+        return best;
+    return largest != NULL ? largest : candidates[0].font;
 }

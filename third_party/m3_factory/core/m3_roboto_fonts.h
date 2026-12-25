@@ -9,6 +9,14 @@
 
 #include <lvgl/lvgl.h>
 
+/* Optional font size groups; defaults preserve all 30 baked fonts. */
+#ifndef M3_ROBOTO_ENABLE_LARGE
+#define M3_ROBOTO_ENABLE_LARGE 1
+#endif
+#ifndef M3_ROBOTO_ENABLE_MED_LARGE
+#define M3_ROBOTO_ENABLE_MED_LARGE 1
+#endif
+
 const lv_font_t *m3_roboto_font_nearest(int32_t target_px, uint16_t weight);
 
 #endif
