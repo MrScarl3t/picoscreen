@@ -118,8 +118,14 @@ ps_err_t ps_app_self_update_begin(ps_app_self_update_check **check, ps_update_ch
     if (*check) {
         return PS_ERR_BUSY;
     }
-    if (isa && strcmp(isa, "armv7l") == 0) {
+    if (isa && (strcmp(isa, "armv7l") == 0 || strcmp(isa, "armv7a") == 0)) {
         isa = "armv7";
+    } else if (isa && strcmp(isa, "arm64") == 0) {
+        isa = "aarch64";
+    } else if (isa && strcmp(isa, "amd64") == 0) {
+        isa = "x86_64";
+    } else if (isa && strcmp(isa, "mipsle") == 0) {
+        isa = "mipsel";
     }
     isa = ps_app_update_manifest_isa(isa);
     tier = ps_app_update_manifest_tier(tier);

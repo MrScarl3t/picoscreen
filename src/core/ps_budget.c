@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+/* Canonical motion defaults: ultra-eco/eco off, balanced essential, pro/full expressive. */
 static const ps_tier_budget TIERS[] = {
     {PS_TIER_ULTRA_ECO, "ultra-eco", PS_MOTION_OFF, false, 3584u, 0u},
     {PS_TIER_ECO, "eco", PS_MOTION_OFF, false, 5120u, 0u},

@@ -25,12 +25,37 @@
 #include "core/ps_diag.h"
 
 static void test_motion_defaults(void) {
-    const int32_t expected = PS_TIER_ID <= 2 ? 0 : PS_TIER_ID == 3 ? 1 : 2;
+    static const ps_motion_policy tier_motion[5] = {
+        PS_MOTION_OFF,        PS_MOTION_OFF,        PS_MOTION_ESSENTIAL,
+        PS_MOTION_EXPRESSIVE, PS_MOTION_EXPRESSIVE,
+    };
+    const ps_tier_budget *tier;
+    int tier_id;
+    int32_t expected;
     ps_settings settings;
+    for (tier_id = PS_TIER_ULTRA_ECO; tier_id <= PS_TIER_FULL; tier_id++) {
+        tier = ps_tier_lookup((ps_tier_t)tier_id);
+        PS_CHECK(tier != NULL);
+        if (tier == NULL) {
+            continue;
+        }
+        PS_CHECK(tier->tier == (ps_tier_t)tier_id);
+        PS_CHECK(tier->motion == tier_motion[tier_id - 1]);
+        PS_CHECK(strcmp(ps_motion_policy_name(tier->motion), tier->motion == PS_MOTION_OFF ? "off"
+                                                             : tier->motion == PS_MOTION_ESSENTIAL
+                                                                 ? "essential"
+                                                                 : "expressive") == 0);
+        PS_CHECK(ps_tier_lookup_name(tier->name) == tier);
+    }
+    tier = ps_tier_current();
+    PS_CHECK(tier != NULL);
+    PS_CHECK(tier->motion == tier_motion[PS_TIER_ID - 1]);
+    expected = (int32_t)tier_motion[PS_TIER_ID - 1];
     ps_settings_defaults(&settings);
-    PS_CHECK(ps_tier_current()->motion == (ps_motion_policy)expected);
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == expected);
     PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS) == (expected != 0));
+    PS_CHECK(strcmp(ps_setting_meta_at(PS_SET_MOTION_LEVEL)->default_text,
+                    ps_motion_policy_name(tier->motion)) == 0);
     PS_CHECK(ps_cfg_parse("", 0, &settings, NULL) == PS_OK);
     PS_CHECK(ps_setting_get_int(&settings, PS_SET_MOTION_LEVEL) == expected);
     PS_CHECK(ps_setting_get_bool(&settings, PS_SET_ANIMATIONS) == (expected != 0));

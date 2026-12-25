@@ -95,7 +95,8 @@ void ps_app_install_copy_model(ps_app *app) {
         (progress.stage == PS_APP_UPDATE_IDLE || progress.stage == PS_APP_UPDATE_FAILED ||
          progress.stage == PS_APP_UPDATE_UNKNOWN);
     app->model.self_install_offer_id = progress.offer_id;
-    app->model.self_install_allow_unknown = progress.requires_unknown_consent;
+    app->model.self_install_allow_unknown =
+        progress.stage == PS_APP_UPDATE_CONFIRMATION && progress.requires_unknown_consent;
     app->model.self_install_error = progress.error;
     app->model.self_install_phase = phases[progress.stage];
 }

@@ -5,16 +5,131 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin" "$tmp/release"
 cat > "$tmp/bin/gh" <<'EOF'
-#!/bin/sh
-echo invoked >> "$GH_TEST_LOG"
-if [ "$1" = api ]; then printf '%s\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; exit 0; fi
-if [ "$1 $2" = 'repo view' ]; then echo example/picoscreen; exit 0; fi
-if [ "$1 $2" = 'release view' ]; then exit 1; fi
-if [ "$1 $2" = 'release create' ]; then printf '%s\n' "$@" > "$GH_TEST_ARGS"; exit 0; fi
-exit 2
+#!/usr/bin/env python3
+import json, os, pathlib, re, sys
+from urllib.parse import unquote
+
+log = os.environ.get("GH_TEST_LOG")
+if log:
+    with open(log, "a") as f:
+        f.write("invoked\n")
+
+state_path = pathlib.Path(os.environ["GH_TEST_STATE"])
+release_root = pathlib.Path(os.environ["GH_TEST_RELEASE"])
+
+def load_state():
+    if state_path.exists():
+        return json.loads(state_path.read_text())
+    return {"next_id": 1, "releases": []}
+
+def save_state(state):
+    state_path.write_text(json.dumps(state))
+
+args = sys.argv[1:]
+
+if args[:2] == ["repo", "view"]:
+    print("example/picoscreen")
+    sys.exit(0)
+
+if args[:1] == ["api"]:
+    method = "GET"
+    headers = []
+    slurp = False
+    jq = None
+    endpoint = None
+    i = 1
+    while i < len(args):
+        a = args[i]
+        if a in ("--method", "-X"):
+            method = args[i + 1]; i += 2
+        elif a in ("-H", "--header"):
+            headers.append(args[i + 1]); i += 2
+        elif a == "--paginate":
+            i += 1
+        elif a == "--slurp":
+            slurp = True; i += 1
+        elif a in ("--jq", "-q"):
+            jq = args[i + 1]; i += 2
+        elif a.startswith("-"):
+            i += 1
+        else:
+            endpoint = a; i += 1
+    if endpoint is None:
+        sys.exit(2)
+    accept_octet = any(h.lower().replace(" ", "") == "accept:application/octet-stream" for h in headers)
+    if "commits/" in endpoint:
+        print("a" * 40)
+        sys.exit(0)
+    if accept_octet and "/assets/" in endpoint:
+        name = unquote(endpoint.split("/assets/", 1)[1].split("?", 1)[0])
+        sys.stdout.buffer.write((release_root / name).read_bytes())
+        sys.exit(0)
+    m = re.search(r"/releases/([^/?#]+)$", endpoint)
+    if method == "DELETE" and m:
+        rid = m.group(1)
+        state = load_state()
+        state["releases"] = [r for r in state["releases"] if str(r.get("id")) != rid]
+        save_state(state)
+        sys.exit(0)
+    if "releases?per_page=100" in endpoint:
+        releases = load_state()["releases"]
+        print(json.dumps([releases] if slurp else releases))
+        sys.exit(0)
+    sys.exit(2)
+
+if args[:2] == ["release", "create"]:
+    with open(os.environ["GH_TEST_ARGS"], "w") as f:
+        for a in args:
+            f.write(a + "\n")
+    tag = args[2]
+    prerelease = "--prerelease" in args
+    asset_paths = []
+    i = 3
+    while i < len(args):
+        a = args[i]
+        if a in ("--title", "--notes-file"):
+            i += 2
+        elif a.startswith("-"):
+            i += 1
+        else:
+            asset_paths.append(a); i += 1
+    state = load_state()
+    rid = state.get("next_id", len(state["releases"]) + 1)
+    state["next_id"] = rid + 1
+    assets = []
+    for p in asset_paths:
+        path = pathlib.Path(p)
+        name = path.name
+        assets.append({
+            "name": name,
+            "size": path.stat().st_size,
+            "state": "uploaded",
+            "url": f"https://api.github.test/releases/{rid}/assets/{name}",
+        })
+    state["releases"].append({
+        "id": rid,
+        "tag_name": tag,
+        "draft": True,
+        "prerelease": prerelease,
+        "assets": assets,
+    })
+    save_state(state)
+    sys.exit(0)
+
+if args[:2] == ["release", "edit"]:
+    if "--draft=false" in args:
+        tag = args[2]
+        state = load_state()
+        for release in state["releases"]:
+            if release.get("tag_name") == tag:
+                release["draft"] = False
+        save_state(state)
+    sys.exit(0)
+
+sys.exit(2)
 EOF
 chmod +x "$tmp/bin/gh"
-export PATH="$tmp/bin:$PATH" GH_TEST_LOG="$tmp/gh.log" GH_TEST_ARGS="$tmp/gh.args"
+export PATH="$tmp/bin:$PATH" GH_TEST_LOG="$tmp/gh.log" GH_TEST_ARGS="$tmp/gh.args" GH_TEST_STATE="$tmp/gh-state.json" GH_TEST_RELEASE="$tmp/release"
 if bash "$root/scripts/publish-release.sh" upload 1.0.0 stable "$tmp/release" 2>/dev/null; then exit 1; fi
 test ! -e "$GH_TEST_LOG"
 if bash "$root/scripts/publish-release.sh" build invalid "$tmp/release" 2>/dev/null; then exit 1; fi

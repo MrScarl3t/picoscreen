@@ -246,7 +246,8 @@ with tempfile.TemporaryDirectory() as work:
                              "--moonraker-config", str(failed_config)],
                             text=True, capture_output=True, timeout=15)
     assert failed.returncode != 0 and "simulated config replace failure" in failed.stderr, failed
-    assert (failed_prefix / "bin/picoscreen").read_bytes() == b"installed binary"
+    assert not (failed_prefix / "bin/picoscreen").exists()
+    assert not (failed_prefix / "bin/BUILD-INFO").exists()
     assert not (failed_prefix / "release_info.json").exists()
     assert failed_config.read_bytes() == initial
     manual = subprocess.run(["sh", str(bundle / "install.sh"), "--prefix", str(failed_prefix),

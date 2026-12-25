@@ -76,6 +76,7 @@ ps_err_t ps_app_update_flow_request(ps_app_update_flow **flow, const ps_app_upda
     }
     ++job->attempt_id;
     job->confirmation.pending = false;
+    job->allow_unknown = false;
     job->offer = *offer;
     return begin_sample(job, PS_APP_UPDATE_PREPARING, now);
 }

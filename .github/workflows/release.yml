@@ -150,12 +150,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pages: write
-      id-token: write
       actions: read
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -177,6 +172,7 @@ jobs:
           QA: ${{ inputs.attach_qa_report }}
           QA_RUN: ${{ inputs.qa_run_id }}
           REPOSITORY: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [[ "$QA" == true ]]; then
@@ -187,9 +183,9 @@ jobs:
             cp qa/qa-report.md release/qa-report.md
           fi
           gh api "repos/$REPOSITORY/git/matching-refs/tags/v$VERSION" > refs.json
-          [[ "$(jq length refs.json)" == 0 ]] || { echo 'Tag already exists' >&2; exit 1; }
+          jq -e --arg ref "refs/tags/v$VERSION" --arg sha "$SHA" '[.[] | select(.ref == $ref)] | if length == 0 then true elif length == 1 and .[0].object.type == "commit" and .[0].object.sha == $sha then true else error("tag exists for a different commit or is ambiguous") end' refs.json > /dev/null
           gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > releases.json
-          jq -e --arg tag "v$VERSION" '[.[][] | select(.tag_name == $tag)] | length == 0' releases.json > /dev/null
+          jq -e --arg tag "v$VERSION" '[.[][] | select(.tag_name == $tag)] | if length == 0 then true elif length == 1 and .[0].draft == true then true else error("published release exists or duplicate drafts") end' releases.json > /dev/null
           jq -j '[.[][] | select(.draft == false) | select(any(.assets[]; .name == "picoscreen-pages-state.tar.gz"))] | sort_by(.published_at, .id) | last | .assets[]? | select(.name == "picoscreen-pages-state.tar.gz") | .url' releases.json > prior-url
           if [[ -s prior-url ]]; then
             [[ "$FIRST" != true ]] || { echo 'Pages state already exists' >&2; exit 1; }
@@ -200,7 +196,25 @@ jobs:
           else
             [[ "$FIRST" == true ]] || { echo 'No prior Pages state; explicit first publication required' >&2; exit 1; }
           fi
-      - name: Stage Pages and create release
+      - name: Validate artifacts and stage Pages
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          (cd release && sha256sum -c SHA256SUMS > /dev/null)
+          jq -e --arg version "$VERSION" --arg commit "$SHA" --arg channel "$CHANNEL" '.version == $version and .commit == $commit and .channel == $channel' release/channel.json > /dev/null
+          python3 -c 'import pathlib; d=pathlib.Path("release"); files=list(d.glob("*.tar.gz"))+list(d.glob("*.zip")); assert len(files)==48'
+          test -s release/sbom.cdx.json && test -s release/get-picoscreen.sh
+          previous=()
+          [[ ! -d previous ]] || previous=(--previous previous)
+          python3 scripts/stage-release-pages.py "${previous[@]}" --output pages --channel "$CHANNEL" --manifest release/channel.json --sha256sums release/SHA256SUMS --web-demo web-demo
+          tar -C pages -czf release/picoscreen-pages-state.tar.gz .
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: pages
+      - name: Create draft release, verify assets, and publish
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
@@ -209,17 +223,39 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          previous=()
-          [[ ! -d previous ]] || previous=(--previous previous)
-          python3 scripts/stage-release-pages.py "${previous[@]}" --output pages --channel "$CHANNEL" --manifest release/channel.json --sha256sums release/SHA256SUMS --web-demo web-demo
-          tar -C pages -czf release/picoscreen-pages-state.tar.gz .
+          tag_present=$(jq -r --arg ref "refs/tags/v$VERSION" --arg sha "$SHA" '[.[] | select(.ref == $ref)] | if length == 0 then "0" elif length == 1 and .[0].object.type == "commit" and .[0].object.sha == $sha then "1" else error("tag state changed") end' refs.json)
+          for id in $(jq -r --arg tag "v$VERSION" '.[][] | select(.tag_name == $tag and .draft == true) | .id' releases.json); do
+            [[ -z "$id" ]] || gh api --method DELETE "repos/$REPOSITORY/releases/$id" > /dev/null
+          done
+          tag_created=0
+          published=0
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if [[ "$published" != 1 ]]; then
+              gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > cleanup-releases.json 2>/dev/null || true
+              if [[ -s cleanup-releases.json ]]; then
+                for id in $(jq -r --arg tag "v$VERSION" '.[][] | select(.tag_name == $tag and .draft == true) | .id' cleanup-releases.json 2>/dev/null || true); do
+                  gh api --method DELETE "repos/$REPOSITORY/releases/$id" > /dev/null 2>&1 || true
+                done
+              fi
+              if [[ "$tag_created" == 1 ]]; then
+                gh api --method DELETE "repos/$REPOSITORY/git/refs/tags/v$VERSION" > /dev/null 2>&1 || true
+              fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          if [[ "$tag_present" == 0 ]]; then
+            gh api --method POST "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SHA" > /dev/null
+            tag_created=1
+          fi
           prerelease=()
           expected_prerelease=false
           if [[ "$VERSION" == 0.0.* ]]; then
             prerelease=(--prerelease)
             expected_prerelease=true
           fi
-          gh api --method POST "repos/$REPOSITORY/git/refs" -f "ref=refs/tags/v$VERSION" -f "sha=$SHA" > /dev/null
           gh release create "v$VERSION" --verify-tag --draft --title "v$VERSION" --notes "PicoScreen $CHANNEL release $VERSION" "${prerelease[@]}" release/*
           gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > created-releases.json
           jq -e --arg tag "v$VERSION" --argjson pre "$expected_prerelease" '[.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 and .[0].prerelease == $pre then .[0] else error("expected one draft release with the version-based prerelease status") end' created-releases.json > created-release.json
@@ -228,8 +264,17 @@ jobs:
           python3 -c 'import json,pathlib,subprocess; assets=json.load(open("created-release.json"))["assets"]; out=pathlib.Path("remote-assets"); [(subprocess.run(["gh","api","-H","Accept: application/octet-stream",a["url"]],stdout=(out/a["name"]).open("wb"),check=True)) for a in assets]'
           python3 -c 'import hashlib,pathlib; local=pathlib.Path("release"); remote=pathlib.Path("remote-assets"); files=list(local.iterdir()); assert {p.name for p in files}=={p.name for p in remote.iterdir()}; digest=lambda p: hashlib.file_digest(p.open("rb"),"sha256").hexdigest(); assert all(digest(p)==digest(remote/p.name) for p in files)'
           gh release edit "v$VERSION" --draft=false
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
-        with:
-          path: pages
+          published=1
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

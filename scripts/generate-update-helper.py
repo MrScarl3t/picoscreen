@@ -30,6 +30,8 @@ def registry_tokens(block, setting_rows):
         for name in names:
             yield name.encode("ascii")
             yield f"{section}.{name}".encode("ascii")
+            if not setting_rows:
+                yield f"modules.{name}".encode("ascii")
 
 
 def main():

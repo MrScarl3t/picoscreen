@@ -50,14 +50,10 @@ int ps_sim_view_index(const char *view, bool *printing, bool *temp_modal, int32_
         return -1;
 #endif
     }
-    if (strcmp(view, "system") == 0 || strcmp(view, "updates") == 0 ||
-        strcmp(view, "diagnostics") == 0) {
-        if (strcmp(view, "updates") == 0 && PS_TIER_ID < 4)
-            return -1;
-        if (strcmp(view, "diagnostics") == 0 && PS_TIER_ID < 5)
-            return -1;
+    if (strcmp(view, "system") == 0)
         return PS_SCREEN_ID_system;
-    }
+    /* System subviews (updates/diagnostics) are unsupported until the CLI can
+     * set the System section; reject them instead of rendering the hub grid. */
     if (strcmp(view, "spools") == 0) {
 #if PS_TIER_ID >= 3
         return PS_SCREEN_ID_spools;

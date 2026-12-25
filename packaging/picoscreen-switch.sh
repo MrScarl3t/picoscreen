@@ -19,32 +19,48 @@ PICO_INITD=/etc/init.d/picoscreen
 CM=${CONFIG_MANAGER:-config-manager}
 
 current_ui() {
-    "$CM" ui screen_ui 2>/dev/null | tr -d '[:space:]'
+    _ui=$("$CM" ui screen_ui 2>/dev/null) || return 1
+    printf '%s' "$_ui" | tr -d '[:space:]'
 }
 
 set_ui() {
     "$CM" ui screen_ui "$1" >/dev/null 2>&1
 }
 
+start_ui() {
+    for init in "/etc/init.d/$1" "/etc/init.d/S99$1"; do
+        if [ -x "$init" ]; then
+            "$init" start
+            return $?
+        fi
+    done
+    echo "picoscreen-switch: no init script for $1" >&2
+    return 1
+}
+
 enable() {
-    mkdir -p "$STATE_DIR" || return 1
+    previous=
     if [ ! -f "$PREV_FILE" ]; then
-        current_ui >"$PREV_FILE" || return 1
+        previous=$(current_ui) || return 1
     fi
+    mkdir -p "$STATE_DIR" || return 1
     set_ui picoscreen || return 1
+    if [ ! -f "$PREV_FILE" ]; then
+        printf '%s\n' "$previous" >"$PREV_FILE" || return 1
+    fi
     "$INITD" restart
 }
 
 disable() {
     ui=grumpyscreen
-    [ ! -f "$PREV_FILE" ] || ui=$(cat "$PREV_FILE")
-    [ -n "$ui" ] || ui=grumpyscreen
-    set_ui "$ui" || return 1
-    PICOSCREEN_RESTORE_GUI=0 "$INITD" stop
-    if [ -x "/etc/init.d/$ui" ]; then
-        "/etc/init.d/$ui" start
+    if [ -f "$PREV_FILE" ]; then
+        ui=$(cat "$PREV_FILE") || return 1
+        [ -n "$ui" ] || ui=grumpyscreen
     fi
-    rm -f "$PREV_FILE"
+    set_ui "$ui" || return 1
+    PICOSCREEN_RESTORE_GUI=0 "$INITD" stop || return 1
+    start_ui "$ui" || return 1
+    rm -f "$PREV_FILE" || return 1
 }
 
 case "${1:-}" in
@@ -55,7 +71,8 @@ disable)
     disable
     ;;
 status)
-    printf 'gui-switcher ui: %s\n' "$(current_ui)"
+    current=$(current_ui) || exit 1
+    printf 'gui-switcher ui: %s\n' "$current"
     [ ! -f "$PREV_FILE" ] || printf 'previous ui: %s\n' "$(cat "$PREV_FILE")"
     if [ -x "$PICO_INITD" ]; then
         "$PICO_INITD" status

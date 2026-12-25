@@ -1,31 +1,16 @@
 #include "config/ps_settings.h"
 
+#include "core/ps_budget.h"
 #include "ps_build_config.h"
 
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 
-#if PS_TIER_ID <= 2
-#define TIER_MOTION_DEFAULT "0"
-#define TIER_ANIMATIONS_DEFAULT "false"
-#elif PS_TIER_ID == 3
-#define TIER_MOTION_DEFAULT "1"
-#define TIER_ANIMATIONS_DEFAULT "true"
-#else
-#define TIER_MOTION_DEFAULT "2"
-#define TIER_ANIMATIONS_DEFAULT "true"
-#endif
-
-#define DEFAULT_TEXT(id, def)                                     \
-    (PS_SET_##id == PS_SET_MOTION_LEVEL ? TIER_MOTION_DEFAULT     \
-     : PS_SET_##id == PS_SET_ANIMATIONS ? TIER_ANIMATIONS_DEFAULT \
-                                        : def)
 #define X(id, key, type, def, min, max, section, alias) \
-    {PS_SET_##id, key, type, DEFAULT_TEXT(id, def), min, max, section, alias},
+    {PS_SET_##id, key, type, def, min, max, section, alias},
 static const ps_setting_meta SETTINGS[] = {PS_SETTINGS(X)};
 #undef X
-#undef DEFAULT_TEXT
 
 #define X(id, key, section, def) {PS_MODULE_##id, key, section, def},
 static const ps_module_meta MODULES[] = {PS_MODULES(X)};
@@ -58,9 +43,37 @@ static bool valid_diagonal_tenths(int32_t value) {
     return value == 0 || value == 35 || value == 43 || value == 50 || value == 70;
 }
 
+static const ps_setting_meta *tier_motion_meta(ps_setting_id id) {
+    static const ps_setting_meta motion[] = {
+        {PS_SET_MOTION_LEVEL, "motion_level", PS_SETTING_INT, "off", 0, 2, "theme", ""},
+        {PS_SET_MOTION_LEVEL, "motion_level", PS_SETTING_INT, "essential", 0, 2, "theme", ""},
+        {PS_SET_MOTION_LEVEL, "motion_level", PS_SETTING_INT, "expressive", 0, 2, "theme", ""},
+    };
+    static const ps_setting_meta animations[] = {
+        {PS_SET_ANIMATIONS, "animations", PS_SETTING_BOOL, "false", 0, 0, "ui", ""},
+        {PS_SET_ANIMATIONS, "animations", PS_SETTING_BOOL, "true", 0, 0, "ui", ""},
+    };
+    const ps_tier_budget *tier = ps_tier_current();
+    ps_motion_policy policy = tier != NULL ? tier->motion : PS_MOTION_OFF;
+    if (id == PS_SET_MOTION_LEVEL) {
+        return policy == PS_MOTION_ESSENTIAL    ? &motion[1]
+               : policy == PS_MOTION_EXPRESSIVE ? &motion[2]
+                                                : &motion[0];
+    }
+    if (id == PS_SET_ANIMATIONS) {
+        return policy != PS_MOTION_OFF ? &animations[1] : &animations[0];
+    }
+    return NULL;
+}
+
 const ps_setting_meta *ps_setting_meta_at(ps_setting_id id) {
+    const ps_setting_meta *tier_meta;
     if (id < 0 || id >= PS_SET_COUNT) {
         return NULL;
+    }
+    tier_meta = tier_motion_meta(id);
+    if (tier_meta != NULL) {
+        return tier_meta;
     }
     return &SETTINGS[id];
 }

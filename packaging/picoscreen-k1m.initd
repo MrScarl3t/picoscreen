@@ -4,22 +4,68 @@ set -eu
 
 previous=/etc/init.d/S99grumpyscreen
 picoscreen=/etc/init.d/picoscreen
+gui_pidfile=${PICOSCREEN_GUI_PIDFILE:-/var/run/gui.pid}
+
+grumpy_pids() {
+    if [ -r "$gui_pidfile" ]; then
+        pid=
+        read -r pid <"$gui_pidfile" || true
+        case "$pid" in
+            ''|*[!0-9]*) ;;
+            *) [ "$pid" -gt 1 ] && kill -0 "$pid" 2>/dev/null && printf '%s\n' "$pid" ;;
+        esac
+    fi
+    for proc in /proc/[0-9]*; do
+        if [ -r "$proc/comm" ] && read -r name 2>/dev/null <"$proc/comm"; then
+            case "$name" in
+                guppyscreen|grumpyscreen) printf '%s\n' "${proc##*/}" ;;
+            esac
+        fi
+    done
+}
+
+stop_previous() {
+    if [ -x "$previous" ]; then
+        "$previous" stop >/dev/null 2>&1 || true
+    fi
+    i=0
+    while [ "$i" -lt 20 ]; do
+        [ -n "$(grumpy_pids)" ] || return 0
+        sleep 0.1
+        i=$((i + 1))
+    done
+    for pid in $(grumpy_pids); do
+        kill -TERM "$pid" 2>/dev/null || true
+    done
+    i=0
+    while [ "$i" -lt 10 ]; do
+        [ -n "$(grumpy_pids)" ] || return 0
+        sleep 0.1
+        i=$((i + 1))
+    done
+    if [ -n "$(grumpy_pids)" ]; then
+        echo 'Previous screen service did not stop' >&2
+        return 1
+    fi
+}
+
+restart_previous() {
+    if [ -x "$previous" ]; then
+        "$previous" start
+    fi
+}
 
 case "${1:-}" in
 start)
-    "$previous" stop
-    sleep 1
-    if pidof grumpyscreen >/dev/null; then
-        echo 'Previous screen service did not stop' >&2
-        exit 1
-    fi
+    stop_previous || exit 1
     if ! "$picoscreen" start; then
-        "$previous" start
+        restart_previous || exit 1
         exit 1
     fi
     sleep 2
     if ! "$picoscreen" status; then
-        "$previous" start
+        "$picoscreen" stop || true
+        restart_previous || exit 1
         exit 1
     fi
     ;;
@@ -28,7 +74,7 @@ stop)
     ;;
 disable)
     "$picoscreen" stop
-    "$previous" start
+    restart_previous
     ;;
 *)
     echo "Usage: $0 {start|stop|disable}" >&2

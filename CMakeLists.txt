@@ -62,13 +62,8 @@ math(EXPR _ps_tier_id "${_ps_tier_index} + 1")
 
 if(_ps_tier_id LESS_EQUAL 2)
   set(_ps_opt_flag "-Oz")
-  set(_ps_motion "off")
-  if(_ps_tier_id EQUAL 2)
-    set(_ps_motion "essential")
-  endif()
 else()
   set(_ps_opt_flag "-Os")
-  set(_ps_motion "expressive")
 endif()
 
 set(_ps_tls_allowed 0)

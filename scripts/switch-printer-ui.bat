@@ -25,13 +25,13 @@ echo Usage: %~nx0 [pico^|grumpy^|status]
 exit /b 2
 
 :pico
-ssh %SSH_OPTS% %TARGET% "command -v config-manager >/dev/null 2>&1 && config-manager ui screen_ui picoscreen >/dev/null 2>&1; [ -x /etc/init.d/grumpyscreen ] && /etc/init.d/grumpyscreen stop >/dev/null 2>&1; /etc/init.d/picoscreen start; command -v brightness >/dev/null 2>&1 && brightness 100; [ -w /sys/class/graphics/fb0/blank ] && echo 0 > /sys/class/graphics/fb0/blank; echo picoscreen started"
+ssh %SSH_OPTS% %TARGET% "[ -x /etc/init.d/picoscreen ] || { echo picoscreen init script not executable >&2; exit 1; }; if [ -x /etc/init.d/grumpyscreen ]; then /etc/init.d/grumpyscreen stop >/dev/null 2>&1 || { echo failed to stop grumpyscreen >&2; exit 1; }; fi; if ! /etc/init.d/picoscreen start; then if [ -x /etc/init.d/grumpyscreen ]; then /etc/init.d/grumpyscreen start >/dev/null 2>&1 || echo failed to restore grumpyscreen >&2; fi; exit 1; fi; if command -v config-manager >/dev/null 2>&1; then config-manager ui screen_ui picoscreen >/dev/null 2>&1 || true; fi; if command -v brightness >/dev/null 2>&1; then brightness 100 >/dev/null 2>&1 || true; fi; if [ -w /sys/class/graphics/fb0/blank ]; then echo 0 > /sys/class/graphics/fb0/blank; fi && echo picoscreen started"
 exit /b %ERRORLEVEL%
 
 :grumpy
-ssh %SSH_OPTS% %TARGET% "command -v config-manager >/dev/null 2>&1 && config-manager ui screen_ui grumpyscreen >/dev/null 2>&1; /etc/init.d/picoscreen stop >/dev/null 2>&1; /etc/init.d/grumpyscreen start; echo grumpyscreen started"
+ssh %SSH_OPTS% %TARGET% "[ -x /etc/init.d/grumpyscreen ] || { echo grumpyscreen init script not executable >&2; exit 1; }; if [ -x /etc/init.d/picoscreen ]; then /etc/init.d/picoscreen stop >/dev/null 2>&1 || { echo failed to stop picoscreen >&2; exit 1; }; fi; if ! /etc/init.d/grumpyscreen start; then if [ -x /etc/init.d/picoscreen ]; then /etc/init.d/picoscreen start >/dev/null 2>&1 || echo failed to restore picoscreen >&2; fi; exit 1; fi; if command -v config-manager >/dev/null 2>&1; then config-manager ui screen_ui grumpyscreen >/dev/null 2>&1 || true; fi && echo grumpyscreen started"
 exit /b %ERRORLEVEL%
 
 :status
-ssh %SSH_OPTS% %TARGET% "S() { if [ -f $1 ] && kill -0 $(cat $1 2>/dev/null) 2>/dev/null; then echo $2 running (pid $(cat $1)); else echo $2 stopped; fi; }; S /var/run/picoscreen.pid picoscreen; S /var/run/gui.pid grumpyscreen; echo display: backlight=$(cat /sys/class/backlight/backlight/brightness 2>/dev/null) fb0_blank=$(cat /sys/class/graphics/fb0/blank 2>/dev/null); command -v config-manager >/dev/null 2>&1 && echo gui-switcher: ui=$(config-manager ui screen_ui 2>/dev/null) brightness=$(config-manager ui screen_brightness 2>/dev/null)"
+ssh %SSH_OPTS% %TARGET% "S() { if [ -f $1 ] && kill -0 $(cat $1 2>/dev/null) 2>/dev/null; then echo $2 running pid $(cat $1); else echo $2 stopped; fi; }; S /var/run/picoscreen.pid picoscreen; S /var/run/gui.pid grumpyscreen; echo display: backlight=$(cat /sys/class/backlight/backlight/brightness 2>/dev/null) fb0_blank=$(cat /sys/class/graphics/fb0/blank 2>/dev/null); if command -v config-manager >/dev/null 2>&1; then echo gui-switcher: ui=$(config-manager ui screen_ui 2>/dev/null) brightness=$(config-manager ui screen_brightness 2>/dev/null); fi"
 exit /b %ERRORLEVEL%

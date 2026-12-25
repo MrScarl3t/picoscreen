@@ -487,6 +487,8 @@ restore_replacements() {
     restore_file "$INFO_BAK" "$LOCK_DIR" || _recovered=1
     restore_file "$BAK_SUM" "$LOCK_DIR" || _recovered=1
     restore_file "$BAK" "$LOCK_DIR" || _recovered=1
+    restore_file "$POLICY" "$LOCK_DIR" || _recovered=1
+    restore_file "$LAUNCHER" "$LOCK_DIR" || _recovered=1
     return "$_recovered"
 }
 
@@ -595,6 +597,18 @@ policy_rewrite() {
 # framebuffer virtual size, or uname machine, then falls back to the Centauri
 # Carbon 2 profile or first bundled profile.
 seed_device_cfg() {
+    if [ -f "$BUNDLE_DIR/config/device.cfg" ]; then
+        TMP_DEVICE=$(mktemp "$ETC_DIR/device.cfg.new.XXXXXX") ||
+            die "cannot create device profile temp file"
+        cp "$BUNDLE_DIR/config/device.cfg" "$TMP_DEVICE" ||
+            die "failed to stage device profile"
+        chmod 644 "$TMP_DEVICE" || die "failed to set device profile mode"
+        sync || die "sync failed"
+        mv -f "$TMP_DEVICE" "$DEVICE_CFG" || die "failed to move device profile into place"
+        TMP_DEVICE=
+        say "seeded $DEVICE_CFG"
+        return 0
+    fi
     if [ "${PICOSCREEN_BOARD_ID:-}" = generic ]; then
         say "generic target; leaving hardware detection to PicoScreen"
         return 0
@@ -911,9 +925,11 @@ if [ "$backup_current" -eq 1 ]; then
         cp -p "$cfg_backup_source" "$TMP_CFG" || die "failed to copy current config for backup"
         sync || die "sync failed"
     fi
-    replace_file "$TMP_CFG" "$CFG_BAK" "$CFG_BAK_TXN_DIR"
-    [ -z "$TMP_CFG" ] || say "backed up $CFG -> $CFG_BAK"
-    TMP_CFG=
+    if [ -f "$cfg_backup_source" ] && [ -n "$TMP_CFG" ]; then
+        replace_file "$TMP_CFG" "$CFG_BAK" "$CFG_BAK_TXN_DIR"
+        say "backed up $CFG -> $CFG_BAK"
+        TMP_CFG=
+    fi
 fi
 
 TMP_BIN=$(mktemp "$BIN_DIR/picoscreen.new.XXXXXX") ||
@@ -969,12 +985,6 @@ fi
 publish_updaters
 if [ "$OEM_HIDE_CFG" -eq 1 ] && [ "$CFG_EXPOSED" -eq 1 ]; then
     expose_moonraker_config || die "failed to remove the exposed config during OEM migration"
-fi
-commit_replacements
-if [ -n "$TMP_MIGRATE" ]; then
-    TMP_MIGRATE=
-    rm -f "$CFG_DEFAULT"
-    say "migrated $CFG_DEFAULT -> $CFG_HIDDEN"
 fi
 say "installed $DEST"
 
@@ -1053,7 +1063,7 @@ if [ -n "$OEM_POLICY_SRC" ] || [ "$OEM_DISABLE_DEV" -eq 1 ] || [ "$OEM_HIDE_CFG"
     fi
     chmod 644 "$TMP_POLICY" || die "failed to set policy mode"
     sync || die "sync failed"
-    mv -f "$TMP_POLICY" "$POLICY" || die "failed to move policy into place"
+    replace_file "$TMP_POLICY" "$POLICY" "$LOCK_DIR"
     TMP_POLICY=
     say "installed $POLICY"
 fi
@@ -1065,7 +1075,7 @@ if [ "$OEM_HIDE_CFG" -eq 1 ]; then
         die "failed to stage hidden-config launcher"
     chmod 755 "$TMP_LAUNCH" || die "failed to set launcher mode"
     sync || die "sync failed"
-    mv -f "$TMP_LAUNCH" "$LAUNCHER" || die "failed to move launcher into place"
+    replace_file "$TMP_LAUNCH" "$LAUNCHER" "$LOCK_DIR"
     TMP_LAUNCH=
     say "installed $LAUNCHER"
 fi
@@ -1076,5 +1086,11 @@ fi
 if [ "$EXPOSE_MOONRAKER_CONFIG" -eq 1 ]; then
     expose_moonraker_config || die "Moonraker config exposure failed"
 fi
+if [ -n "$TMP_MIGRATE" ]; then
+    TMP_MIGRATE=
+    rm -f "$CFG_DEFAULT"
+    say "migrated $CFG_DEFAULT -> $CFG_HIDDEN"
+fi
+commit_replacements
 
 exit 0

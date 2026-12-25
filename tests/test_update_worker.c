@@ -206,16 +206,13 @@ static int test_worker_fixture(void) {
     download_notice = notices[1];
     reject_download = true;
     hash_mode = FAIL_HASH;
-    REQUIRE(run_check(&release, 0, false) == PS_ERR_IO);
-    hash_mode = HOLD_HASH;
-    REQUIRE(run_check(&release, 6000, false) == PS_ERR_TIMEOUT);
-    hash_mode = WRONG_HASH;
-    REQUIRE(run_check(&release, 0, false) == PS_ERR_PROTOCOL);
+    REQUIRE(run_check(&release, 0, false) == PS_ERR_HTTP);
     REQUIRE(close(notices[1]) == 0);
-    char notice;
+    char notice = 0;
+    REQUIRE(read(notices[0], &notice, 1) == 1 && notice == 'x');
     REQUIRE(read(notices[0], &notice, 1) == 0 && close(notices[0]) == 0);
     reject_download = false;
-    hash_mode = MATCH_HASH;
+    hash_mode = WRONG_HASH;
     REQUIRE(run_check(&release, 0, false) == PS_OK);
     REQUIRE(!strcmp(release.installed_version, PS_VERSION) && !release.installed_commit[0]);
     if (strlen(PS_BUILD_COMMIT) == 40) {
@@ -228,6 +225,13 @@ static int test_worker_fixture(void) {
                 "binary_sha256=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n",
                 PS_VERSION, PS_BUILD_COMMIT) > 0 &&
             fclose(file) == 0);
+        hash_mode = FAIL_HASH;
+        REQUIRE(run_check(&release, 0, false) == PS_ERR_IO);
+        hash_mode = HOLD_HASH;
+        REQUIRE(run_check(&release, 6000, false) == PS_ERR_TIMEOUT);
+        hash_mode = WRONG_HASH;
+        REQUIRE(run_check(&release, 0, false) == PS_ERR_PROTOCOL);
+        hash_mode = MATCH_HASH;
         REQUIRE(run_check(&release, 0, false) == PS_OK);
         REQUIRE(!strcmp(release.installed_version, PS_VERSION) &&
                 !strcmp(release.installed_commit, PS_BUILD_COMMIT));

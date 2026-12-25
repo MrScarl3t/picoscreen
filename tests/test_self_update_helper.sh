@@ -164,6 +164,7 @@ kill "$(cat "$PICOSCREEN_PIDFILE")" 2>/dev/null || true
 binary=$PICOSCREEN_PREFIX/bin/picoscreen
 if [ -f "$(dirname "$PICOSCREEN_PIDFILE")/fail-service" ] &&
     grep -qx version=0.0.2 "$PICOSCREEN_PREFIX/bin/BUILD-INFO"; then
+    printf '[policy]\\nallow_updates_ui = false\\n' > "$PICOSCREEN_POLICY"
     rm "$PICOSCREEN_PIDFILE"
     exit 1
 fi
@@ -214,10 +215,6 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
                 server.deny_policy_at = server.calls + policy_race
                 if invalid_lock_race:
                     server.replacement_policy = b"[policy]\nlock_settings = unknown_child_setting\n"
-            if fail_service:
-                # Deny the recovery restart after the initial restart stops the old process.
-                server.policy = policy
-                server.deny_policy_at = server.calls + 7
             selector = "?" + str(policy) if optional_policy else str(policy)
             if optional_policy:
                 policy.unlink()

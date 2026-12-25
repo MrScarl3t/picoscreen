@@ -27,12 +27,18 @@ jobs:
         env:
           FORCE: ${{ inputs.force }}
           SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           [[ "$GITHUB_REF" == refs/heads/main ]]
           tag=$(git rev-parse 'refs/tags/nightly^{}' 2>/dev/null || true)
+          release_ok=false
+          if [[ "$tag" == "$SHA" ]] && gh api "repos/$REPOSITORY/releases/tags/nightly" 2>/dev/null | jq -e '.tag_name == "nightly" and .draft == false and .prerelease == true' >/dev/null; then
+            release_ok=true
+          fi
           build=false
-          if [[ "$FORCE" == true || "$tag" != "$SHA" ]]; then build=true; fi
+          if [[ "$FORCE" == true || "$tag" != "$SHA" || "$release_ok" != true ]]; then build=true; fi
           echo "build=$build" >> "$GITHUB_OUTPUT"
           version=$(sed -n 's/^project([^ ]* VERSION \([0-9][0-9.]*\).*/\1/p' CMakeLists.txt | head -n 1)
           [[ -n "$version" ]]
@@ -84,11 +90,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -97,7 +98,7 @@ jobs:
         with:
           pattern: package-*
           path: packages
-      - name: Validate and publish
+      - name: Validate artifacts and stage Pages
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check.outputs.version }}
@@ -126,15 +127,75 @@ jobs:
           fi
           python3 scripts/stage-release-pages.py "${previous[@]}" --output pages --channel nightly --manifest release/channel.json --sha256sums release/SHA256SUMS
           tar -C pages -czf release/picoscreen-pages-state.tar.gz .
-          if gh release view nightly >/dev/null 2>&1; then gh release delete nightly --yes; fi
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          path: pages
+      - name: Create draft release, verify assets, and publish nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > existing-releases.json
+          jq -e --arg tag nightly '[.[][] | select(.tag_name == $tag and .draft == false)] | length <= 1' existing-releases.json > /dev/null
+          for id in $(jq -r --arg tag nightly '.[][] | select(.tag_name == $tag and .draft == true) | .id' existing-releases.json); do
+            [[ -z "$id" ]] || gh api --method DELETE "repos/$REPOSITORY/releases/$id" > /dev/null
+          done
+          replace_started=0
+          tag_created=0
+          published=0
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            if [[ "$published" != 1 && "$replace_started" == 0 ]]; then
+              gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > cleanup-releases.json 2>/dev/null || true
+              if [[ -s cleanup-releases.json ]]; then
+                for id in $(jq -r --arg tag nightly '.[][] | select(.tag_name == $tag and .draft == true) | .id' cleanup-releases.json 2>/dev/null || true); do
+                  gh api --method DELETE "repos/$REPOSITORY/releases/$id" >/dev/null 2>&1 || true
+                done
+              fi
+              if [[ "$tag_created" == 1 ]]; then
+                gh api --method DELETE "repos/$REPOSITORY/git/refs/tags/nightly" >/dev/null 2>&1 || true
+              fi
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          if ! gh api "repos/$REPOSITORY/git/ref/tags/nightly" >/dev/null 2>&1; then
+            gh api --method POST "repos/$REPOSITORY/git/refs" -f ref=refs/tags/nightly -f "sha=$SHA" >/dev/null
+            tag_created=1
+          fi
+          gh release create nightly --verify-tag --draft --prerelease --title Nightly --notes 'Automated nightly build' release/*
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > created-releases.json
+          jq -e --arg tag nightly '[.[][] | select(.tag_name == $tag and .draft == true)] | if length == 1 and .[0].prerelease == true then .[0] else error("expected one draft nightly release") end' created-releases.json > created-release.json
+          python3 -c 'import json,pathlib; expected={p.name for p in pathlib.Path("release").iterdir() if p.is_file()}; data=json.load(open("created-release.json")); assets=data["assets"]; names=[a["name"] for a in assets]; assert data["draft"] and data["prerelease"] and len(names)==len(set(names)) and set(names)==expected and all(a["state"]=="uploaded" and a["size"]==(pathlib.Path("release")/a["name"]).stat().st_size for a in assets)'
+          mkdir remote-assets
+          python3 -c 'import json,pathlib,subprocess; assets=json.load(open("created-release.json"))["assets"]; out=pathlib.Path("remote-assets"); [(subprocess.run(["gh","api","-H","Accept: application/octet-stream",a["url"]],stdout=(out/a["name"]).open("wb"),check=True)) for a in assets]'
+          python3 -c 'import hashlib,pathlib; local=pathlib.Path("release"); remote=pathlib.Path("remote-assets"); files=list(local.iterdir()); assert {p.name for p in files}=={p.name for p in remote.iterdir()}; digest=lambda p: hashlib.file_digest(p.open("rb"),"sha256").hexdigest(); assert all(digest(p)==digest(remote/p.name) for p in files)'
+          gh api --paginate "repos/$REPOSITORY/releases?per_page=100" --slurp > live-releases.json
+          old_id=$(jq -r --arg tag nightly '[.[][] | select(.tag_name == $tag and .draft == false) | .id] | if length == 0 then "" elif length == 1 then .[0] else error("multiple published nightly releases") end' live-releases.json)
+          if [[ -n "$old_id" ]]; then
+            gh api --method DELETE "repos/$REPOSITORY/releases/$old_id" >/dev/null
+            replace_started=1
+          fi
           if gh api "repos/$REPOSITORY/git/ref/tags/nightly" >/dev/null 2>&1; then
             gh api --method PATCH "repos/$REPOSITORY/git/refs/tags/nightly" -f "sha=$SHA" -F force=true >/dev/null
           else
             gh api --method POST "repos/$REPOSITORY/git/refs" -f ref=refs/tags/nightly -f "sha=$SHA" >/dev/null
           fi
-          gh release create nightly --verify-tag --prerelease --title Nightly --notes 'Automated nightly build' release/*
-      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
-        with:
-          path: pages
+          gh release edit nightly --draft=false
+          published=1
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e

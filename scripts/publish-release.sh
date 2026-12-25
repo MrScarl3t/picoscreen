@@ -33,8 +33,10 @@ case "$action" in
     case $channel in stable|beta|nightly) ;; *) usage ;; esac
     python3 "$root/scripts/check-source-policy.py" --public-text "$dir/release-notes.md"
     extra=()
+    expected_prerelease=false
     if [[ $version == 0.0.* ]]; then
       extra=(--prerelease)
+      expected_prerelease=true
     fi
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["version"] == sys.argv[2] and d["channel"] == sys.argv[3]' "$dir/$channel.json" "$version" "$channel"
     (cd "$dir" && sha256sum -c SHA256SUMS >/dev/null)
@@ -76,12 +78,86 @@ PY
     remote_commit=$(gh api "repos/{owner}/{repo}/commits/v$version" --jq .sha)
     [[ $remote_commit == "$commit" ]] || { echo 'Remote tag does not match manifest commit' >&2; exit 1; }
     echo 'Local upload creates a GitHub Release only; it does not update Pages channels.' >&2
-    # Never overwrite an existing release or tag through this command.
-    if gh release view "v$version" >/dev/null 2>&1; then echo 'Release already exists' >&2; exit 1; fi
     shopt -s nullglob
     files=("$dir"/*.tar.gz "$dir"/*.zip)
     [[ ${#files[@]} == 48 ]] || { echo 'Expected 48 archives' >&2; exit 1; }
-    gh release create "v$version" --verify-tag --title "v$version" --notes-file "$dir/release-notes.md" "${extra[@]}" "${files[@]}" "$dir/SHA256SUMS" "$dir/get-picoscreen.sh" "$dir/$channel.json" "$dir/sbom.json"
+    for required in "$dir/SHA256SUMS" "$dir/get-picoscreen.sh" "$dir/$channel.json" "$dir/sbom.json"; do
+      [[ -f $required && ! -L $required ]] || { echo "Missing required release asset: $required" >&2; exit 1; }
+    done
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    gh api --paginate "repos/$repo/releases?per_page=100" --slurp >"$work/releases.json"
+    python3 - "$work/releases.json" "$version" >"$work/stale-drafts" <<'PY'
+import json, sys
+pages = json.load(open(sys.argv[1]))
+tag = "v" + sys.argv[2]
+matches = [r for page in pages for r in page if r.get("tag_name") == tag]
+if any(not r.get("draft") for r in matches):
+    raise SystemExit("Release already exists")
+for release in matches:
+    print(release["id"])
+PY
+    while read -r id; do
+      [[ -z $id ]] || gh api --method DELETE "repos/$repo/releases/$id" >/dev/null
+    done <"$work/stale-drafts"
+    published=0
+    cleanup() {
+      rc=$?
+      trap - EXIT
+      if [[ $published != 1 ]]; then
+        gh api --paginate "repos/$repo/releases?per_page=100" --slurp >"$work/cleanup.json" 2>/dev/null || true
+        if [[ -s $work/cleanup.json ]]; then
+          ids=$(python3 -c 'import json,sys; pages=json.load(open(sys.argv[1])); tag="v"+sys.argv[2]; [print(r["id"]) for page in pages for r in page if r.get("tag_name")==tag and r.get("draft")]' "$work/cleanup.json" "$version" 2>/dev/null || true)
+          for id in $ids; do
+            [[ -z $id ]] || gh api --method DELETE "repos/$repo/releases/$id" >/dev/null 2>&1 || true
+          done
+        fi
+      fi
+      rm -rf -- "$work"
+      exit "$rc"
+    }
+    trap cleanup EXIT
+    # Create a draft first, verify every uploaded asset, then publish.
+    gh release create "v$version" --verify-tag --draft --title "v$version" --notes-file "$dir/release-notes.md" "${extra[@]}" "${files[@]}" "$dir/SHA256SUMS" "$dir/get-picoscreen.sh" "$dir/$channel.json" "$dir/sbom.json"
+    gh api --paginate "repos/$repo/releases?per_page=100" --slurp >"$work/created-releases.json"
+    python3 - "$work/created-releases.json" "$work/created-release.json" "$version" "$expected_prerelease" <<'PY'
+import json, sys
+pages = json.load(open(sys.argv[1]))
+tag = "v" + sys.argv[3]
+expected_pre = sys.argv[4] == "true"
+matches = [r for page in pages for r in page if r.get("tag_name") == tag and r.get("draft") is True]
+if len(matches) != 1 or bool(matches[0].get("prerelease")) != expected_pre:
+    raise SystemExit("expected one draft release with version-based prerelease status")
+with open(sys.argv[2], "w") as out:
+    json.dump(matches[0], out)
+PY
+    mkdir "$work/remote-assets"
+    python3 - "$dir" "$work/created-release.json" "$work/remote-assets" "$channel" <<'PY'
+import hashlib, json, pathlib, subprocess, sys
+local = pathlib.Path(sys.argv[1])
+release = json.load(open(sys.argv[2]))
+remote = pathlib.Path(sys.argv[3])
+channel = sys.argv[4]
+expected = ({p.name for p in local.glob("*.tar.gz")} | {p.name for p in local.glob("*.zip")} |
+            {"SHA256SUMS", "get-picoscreen.sh", channel + ".json", "sbom.json"})
+assets = release.get("assets", [])
+names = [a.get("name") for a in assets]
+if release.get("draft") is not True or len(names) != len(set(names)) or set(names) != expected:
+    raise SystemExit("draft asset list mismatch")
+if not all(a.get("state") == "uploaded" and
+           isinstance(a.get("size"), int) and
+           a["size"] == (local / a["name"]).stat().st_size for a in assets):
+    raise SystemExit("draft asset upload is incomplete")
+for asset in assets:
+    with (remote / asset["name"]).open("wb") as out:
+        subprocess.run(["gh", "api", "-H", "Accept: application/octet-stream", asset["url"]],
+                       stdout=out, check=True)
+digest = lambda p: hashlib.file_digest(p.open("rb"), "sha256").hexdigest()
+if any(digest(local / a["name"]) != digest(remote / a["name"]) for a in assets):
+    raise SystemExit("uploaded asset checksum mismatch")
+PY
+    gh release edit "v$version" --draft=false
+    published=1
     ;;
   *) usage ;;
 esac

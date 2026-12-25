@@ -36,12 +36,30 @@ static bool hex_string(const char *text, size_t length) {
     return strlen(text) == length && strspn(text, "0123456789abcdef") == length;
 }
 
+static const char *normalize_isa(const char *isa) {
+    if (!isa) {
+        return NULL;
+    }
+    if (!strcmp(isa, "armv7l") || !strcmp(isa, "armv7a")) {
+        isa = "armv7";
+    } else if (!strcmp(isa, "arm64")) {
+        isa = "aarch64";
+    } else if (!strcmp(isa, "amd64")) {
+        isa = "x86_64";
+    } else if (!strcmp(isa, "mipsle")) {
+        isa = "mipsel";
+    }
+    return ps_app_update_manifest_isa(isa);
+}
+
 bool ps_app_update_identity_parse(const char *info, size_t length, const char *isa,
                                   const char *build_tier, ps_app_update_identity *out) {
     ps_app_update_identity parsed = {0};
     char info_isa[8], info_tier[12];
-    if (!info || length == 0 || length > INFO_MAX || memchr(info, '\0', length) ||
-        !ps_app_update_manifest_isa(isa) || !ps_app_update_manifest_tier(build_tier) || !out ||
+    isa = normalize_isa(isa);
+    build_tier = ps_app_update_manifest_tier(build_tier);
+    if (!info || length == 0 || length > INFO_MAX || memchr(info, '\0', length) || !isa ||
+        !build_tier || !out ||
         !field(info, length, "version", parsed.version, sizeof(parsed.version)) ||
         !field(info, length, "commit", parsed.commit, sizeof(parsed.commit)) ||
         !field(info, length, "binary_sha256", parsed.binary_sha256, sizeof(parsed.binary_sha256)) ||
@@ -62,6 +80,11 @@ bool ps_app_update_identity_parse(const char *info, size_t length, const char *i
 static bool read_build_info(const char *isa, const char *build_tier, ps_app_update_identity *out) {
     char path[1024], info[INFO_MAX + 1];
     static const char name[] = "BUILD-INFO";
+    isa = normalize_isa(isa);
+    build_tier = ps_app_update_manifest_tier(build_tier);
+    if (!isa || !build_tier) {
+        return false;
+    }
     ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
     if (length <= 0 || (size_t)length == sizeof(path) - 1) {
         return false;
@@ -106,18 +129,25 @@ bool ps_app_update_identity_read(const char *isa, const char *build_tier,
                                  ps_app_update_identity *out) {
     if (!out)
         return false;
+    const char *running_isa = normalize_isa(isa);
+    const char *running_tier = ps_app_update_manifest_tier(build_tier);
     if (read_build_info(isa, build_tier, out)) {
-        /* Verify any available digest, but expose a known identity only when
-         * both metadata fields agree with the executable's compiled identity. */
+        /* A different disk build must not be verified against this executable's
+         * digest; expose only the running identity and mark it unverified. */
         if (differs_from_running(out)) {
             memset(out->version, 0, sizeof(out->version));
             memcpy(out->version, PS_VERSION, sizeof(PS_VERSION));
             memset(out->commit, 0, sizeof(out->commit));
-            out->tier = build_tier;
+            memset(out->binary_sha256, 0, sizeof(out->binary_sha256));
+            out->isa = running_isa ? running_isa : isa;
+            out->tier = running_tier ? running_tier : build_tier;
+            return false;
         }
         return true;
     }
-    *out = (ps_app_update_identity){.version = PS_VERSION, .isa = isa, .tier = build_tier};
+    *out = (ps_app_update_identity){.version = PS_VERSION,
+                                    .isa = running_isa ? running_isa : isa,
+                                    .tier = running_tier ? running_tier : build_tier};
     return false;
 }
 

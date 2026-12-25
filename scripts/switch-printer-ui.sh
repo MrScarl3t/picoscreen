@@ -22,12 +22,12 @@ ACTION=status
 LOCAL=0
 SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=8"
 
-PICO_INIT=/etc/init.d/picoscreen
-GRUMPY_INIT=/etc/init.d/grumpyscreen
-PICO_PID=/var/run/picoscreen.pid
-GRUMPY_PID=/var/run/gui.pid
-BACKLIGHT=/sys/class/backlight/backlight/brightness
-FB_BLANK=/sys/class/graphics/fb0/blank
+PICO_INIT=${PICO_INIT:-/etc/init.d/picoscreen}
+GRUMPY_INIT=${GRUMPY_INIT:-/etc/init.d/grumpyscreen}
+PICO_PID=${PICO_PID:-/var/run/picoscreen.pid}
+GRUMPY_PID=${GRUMPY_PID:-/var/run/gui.pid}
+BACKLIGHT=${BACKLIGHT:-/sys/class/backlight/backlight/brightness}
+FB_BLANK=${FB_BLANK:-/sys/class/graphics/fb0/blank}
 
 usage() {
     cat <<'EOF'
@@ -112,20 +112,62 @@ wake_display() {
     echo "display: backlight=$level fb0_blank=0"
 }
 
-do_pico() {
-    set_screen_ui picoscreen
-    if [ -x "$GRUMPY_INIT" ]; then
-        "$GRUMPY_INIT" stop >/dev/null 2>&1 || true
+require_init() {
+    if [ ! -x "$1" ]; then
+        echo "switch-printer-ui: target init script is not executable: $1" >&2
+        return 1
     fi
-    "$PICO_INIT" start || return 1
+}
+
+restore_ui() {
+    if "$1" start >/dev/null 2>&1; then
+        echo "switch-printer-ui: restored $2" >&2
+        return 0
+    fi
+    echo "switch-printer-ui: failed to restore $2" >&2
+    return 1
+}
+
+do_pico() {
+    require_init "$PICO_INIT" || return 1
+    stopped_grumpy=0
+    if [ -x "$GRUMPY_INIT" ]; then
+        if ! "$GRUMPY_INIT" stop >/dev/null 2>&1; then
+            echo "switch-printer-ui: failed to stop grumpyscreen" >&2
+            return 1
+        fi
+        stopped_grumpy=1
+    fi
+    if ! "$PICO_INIT" start; then
+        echo "switch-printer-ui: failed to start picoscreen" >&2
+        if [ "$stopped_grumpy" -eq 1 ]; then
+            restore_ui "$GRUMPY_INIT" grumpyscreen || true
+        fi
+        return 1
+    fi
+    set_screen_ui picoscreen
     wake_display
     echo "picoscreen: $(pid_text "$PICO_PID")"
 }
 
 do_grumpy() {
+    require_init "$GRUMPY_INIT" || return 1
+    stopped_pico=0
+    if [ -x "$PICO_INIT" ]; then
+        if ! "$PICO_INIT" stop >/dev/null 2>&1; then
+            echo "switch-printer-ui: failed to stop picoscreen" >&2
+            return 1
+        fi
+        stopped_pico=1
+    fi
+    if ! "$GRUMPY_INIT" start; then
+        echo "switch-printer-ui: failed to start grumpyscreen" >&2
+        if [ "$stopped_pico" -eq 1 ]; then
+            restore_ui "$PICO_INIT" picoscreen || true
+        fi
+        return 1
+    fi
     set_screen_ui grumpyscreen
-    "$PICO_INIT" stop >/dev/null 2>&1 || true
-    "$GRUMPY_INIT" start || return 1
     echo "grumpyscreen: $(pid_text "$GRUMPY_PID")"
 }
 

@@ -49,6 +49,12 @@ INIT = Path("/etc/init.d/picoscreen")
 PIDFILE = Path("/var/run/picoscreen.pid")
 GLOBAL_POLICY = Path("/etc/picoscreen/policy.cfg")
 UPDATE_ERRORS = (OSError, ValueError, TypeError, KeyError, RecursionError, http.client.HTTPException)
+ISA_ALIASES = {
+    "armv7": "armv7", "armv7l": "armv7",
+    "aarch64": "aarch64", "arm64": "aarch64",
+    "mipsel": "mipsel", "mips": "mipsel",
+    "x86_64": "x86_64", "amd64": "x86_64",
+}
 
 
 def require(condition, message):
@@ -182,7 +188,8 @@ def preflight(args, recovery=False):
             "invalid loopback Moonraker port")
     require(re.fullmatch(r"[0-9]{1,16}", confirmed), "invalid confirmation clock")
     require(channel in ("stable", "beta", "nightly"), "invalid release channel")
-    require(isa in ("armv7", "aarch64", "mipsel"), "invalid release architecture")
+    isa = ISA_ALIASES.get(isa)
+    require(isa is not None, "invalid release architecture")
     require(tier in ("ultra-eco", "eco", "balanced", "pro", "full", "full-custom"),
             "invalid release tier")
     require(re.fullmatch(r"(?:0|[1-9][0-9]{0,5})(?:\.(?:0|[1-9][0-9]{0,5})){2}", version)
@@ -447,7 +454,13 @@ def service_action(mode, request, old_sha, new_sha):
            "PICOSCREEN_URL": options["--url"], "PICOSCREEN_TOUCH": options.get("--touch", "")}
     if policy != "-" and not policy.startswith("?"):
         env["PICOSCREEN_POLICY"] = policy
-    check_update_gate(prefix, policy, port)
+    if mode == "--restart-restored":
+        check_policy(prefix, policy)
+        print("picoscreen-self-update: printer state check bypassed for restored service",
+              file=sys.stderr)
+        check_policy(prefix, policy)
+    else:
+        check_update_gate(prefix, policy, port)
     if mode == "--restart-updated":
         check_fresh(int(confirmed))
     ready = lock / "display-ready"

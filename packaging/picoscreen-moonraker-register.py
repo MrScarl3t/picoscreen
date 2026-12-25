@@ -3,6 +3,7 @@
 
 import argparse
 import configparser
+import errno
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 import stat
 import sys
 import tempfile
+import time
 
 
 START = b"# BEGIN PICOSCREEN MANAGED UPDATE"
@@ -18,6 +20,13 @@ MAX_CONFIG = 1024 * 1024
 SECTION = re.compile(rb"^\s*\[([^]]+)\]\s*(?:[#;].*)?$")
 MANAGED = b"update_manager picoscreen"
 EXPOSED_CFG = "picoscreen.cfg"
+LOCK_OWNER = "owner"
+LOCK_REAP_PREFIX = "recover."
+LOCK_STALE_SECONDS = 900
+INSTALL_LOCK_SNAPSHOT = re.compile(
+    r"(?:BUILD-INFO(?:\.bak)?|picoscreen(?:\.bak(?:\.sha256)?)?|policy\.cfg|"
+    r"picoscreen-launch|get-picoscreen\.sh|picoscreen-self-update\.sh)"
+    r"\.previous(?:\.pending)?")
 
 
 def require(condition, message):
@@ -210,7 +219,10 @@ def verify_managed_tree(prefix, bundle, install_lock_fd):
                     held = os.fstat(install_lock_fd)
                     require(stat.S_ISDIR(lock.st_mode) and
                             (lock.st_dev, lock.st_ino) == (held.st_dev, held.st_ino) and
-                            not any(entry.iterdir()), "unexpected installer lock")
+                            all(not item.is_symlink() and item.is_file() and
+                                INSTALL_LOCK_SNAPSHOT.fullmatch(item.name)
+                                for item in entry.iterdir()),
+                            "unexpected installer lock")
                     continue
                 approved = ("picoscreen", "BUILD-INFO", "get-picoscreen.sh",
                             "picoscreen-self-update.sh", "picoscreen-launch",
@@ -308,6 +320,130 @@ def expose_active_config(config, prefix, hide, check):
         staged.unlink(missing_ok=True)
 
 
+def lock_owner_stale(raw):
+    try:
+        fields = raw.decode("ascii").split()
+        require(len(fields) == 2, "invalid Moonraker lock owner")
+        pid, started = int(fields[0]), int(fields[1])
+    except (UnicodeDecodeError, ValueError):
+        return True
+    if not (1 < pid <= 4194304) or started < 0:
+        return True
+    if time.time() - started > LOCK_STALE_SECONDS:
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    except OSError:
+        return False
+    try:
+        fields = Path("/proc", str(pid), "stat").read_bytes().rsplit(b")", 1)[-1].split()
+        if not fields or fields[0] in (b"Z", b"X"):
+            return True
+    except FileNotFoundError:
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def try_create_lock(lock):
+    directory = Path(tempfile.mkdtemp(prefix=lock.name + ".", dir=lock.parent))
+    try:
+        owner = directory / LOCK_OWNER
+        fd = os.open(owner, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "wb") as output:
+            output.write(f"{os.getpid()} {int(time.time())}\n".encode("ascii"))
+            output.flush()
+            os.fsync(output.fileno())
+        try:
+            os.rename(directory, lock)
+            return True
+        except OSError as exc:
+            if exc.errno in (errno.EEXIST, errno.ENOTEMPTY):
+                return False
+            raise
+    finally:
+        if directory.exists():
+            try:
+                (directory / LOCK_OWNER).unlink(missing_ok=True)
+                directory.rmdir()
+            except OSError:
+                pass
+
+
+def recover_stale_lock(lock):
+    try:
+        fd = os.open(lock, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        return True
+    try:
+        try:
+            owner_fd = os.open(LOCK_OWNER, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK,
+                               dir_fd=fd)
+        except FileNotFoundError:
+            owner_raw = None
+        else:
+            with os.fdopen(owner_fd, "rb") as source:
+                info = os.fstat(source.fileno())
+                require(stat.S_ISREG(info.st_mode), "invalid Moonraker lock owner")
+                owner_raw = source.read(129)
+            require(len(owner_raw) <= 128 and b"\0" not in owner_raw,
+                    "invalid Moonraker lock owner")
+        if owner_raw is not None:
+            if not lock_owner_stale(owner_raw):
+                return False
+            claim = f"{LOCK_REAP_PREFIX}{os.getpid()}.{time.time_ns()}"
+            try:
+                os.rename(LOCK_OWNER, claim, src_dir_fd=fd, dst_dir_fd=fd)
+            except FileNotFoundError:
+                return True
+            try:
+                os.unlink(claim, dir_fd=fd)
+            except FileNotFoundError:
+                pass
+            try:
+                os.rmdir(lock)
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                if exc.errno in (errno.ENOTEMPTY, errno.EEXIST):
+                    return False
+                raise
+            return True
+        entries = os.listdir(fd)
+        if not all(name.startswith(LOCK_REAP_PREFIX) for name in entries):
+            return False
+        for name in entries:
+            try:
+                os.unlink(name, dir_fd=fd)
+            except FileNotFoundError:
+                pass
+        try:
+            os.rmdir(lock)
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            if exc.errno in (errno.ENOTEMPTY, errno.EEXIST):
+                return False
+            raise
+        return True
+    finally:
+        os.close(fd)
+
+
+def acquire_lock(lock):
+    for _ in range(3):
+        if try_create_lock(lock):
+            return
+        if not recover_stale_lock(lock):
+            raise ValueError("Moonraker config lock is held by another registration")
+    raise ValueError("could not acquire Moonraker config lock")
+
+
 def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
     require(channel == "stable", "Moonraker ZIP registration supports only the stable channel")
     require(config.is_absolute() and re.fullmatch(r"moonraker(?:[-_][A-Za-z0-9._-]+)?\.conf",
@@ -332,7 +468,7 @@ def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
     # Serialize writers for the same config directory without creating an
     # entry for Moonraker's file manager to discover inside that directory.
     lock = config.parent.with_name(config.parent.name + ".picoscreen-moonraker.lock")
-    lock.mkdir(mode=0o700)
+    acquire_lock(lock)
     staged = backup = None
     committed = False
     try:
@@ -356,6 +492,7 @@ def register(config, prefix, channel, restart, check, bundle, install_lock_fd):
                 backup.unlink(missing_ok=True)
         finally:
             try:
+                (lock / LOCK_OWNER).unlink(missing_ok=True)
                 lock.rmdir()
             except OSError:
                 if not committed:

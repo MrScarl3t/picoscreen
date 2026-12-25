@@ -242,9 +242,17 @@ build_bundle() {
 allow_updates_ui = true
 EOF
         cat >"$stage/config/device.cfg" <<'EOF'
-# OEM device identity overrides. Keep keys documented by the target image.
-[device]
-board_id = generic
+# OEM device identity overrides. Flat key: value format parsed by PicoScreen.
+board_id: generic
+# Optional overrides from the target image:
+# fb_path: /dev/fb0
+# native_width: 800
+# native_height: 480
+# display_rotate: 0
+# screen_diagonal_in: 4.3
+# present_mode: pwrite
+# evdev_path: /dev/input/event0
+# backlight_path: /sys/class/backlight/backlight/brightness
 EOF
         chmod 0644 "$stage/config/policy.cfg" "$stage/config/device.cfg"
     fi
