@@ -14,8 +14,8 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
     char out[96];
     char ext_name[32];
     file_intent_capture cap;
-    m3e_role_t bg = M3E_ROLE_COUNT;
-    m3e_role_t fg = M3E_ROLE_COUNT;
+    ps_ui_m3_role_t bg = PS_UI_M3_ROLE_COUNT;
+    ps_ui_m3_role_t fg = PS_UI_M3_ROLE_COUNT;
 
     ps_print_smart_title("base+miffy+box_PLA_0.16mm_2h35m.gcode", out, sizeof(out));
     PS_CHECK(strcmp(out, "base miffy box") == 0);
@@ -50,13 +50,13 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
     PS_CHECK(strcmp(ps_print_file_type_label(PS_PRINT_FILE_UNKNOWN), "N/A") == 0);
 
     ps_print_badge_roles(PS_PRINT_FILE_GCODE, &bg, &fg);
-    PS_CHECK(bg == M3E_ROLE_PRIMARY_CONTAINER && fg == M3E_ROLE_ON_PRIMARY_CONTAINER);
+    PS_CHECK(bg == PS_UI_M3_ROLE_PRIMARY_CONTAINER && fg == PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     ps_print_badge_roles(PS_PRINT_FILE_3MF, &bg, &fg);
-    PS_CHECK(bg == M3E_ROLE_SECONDARY_CONTAINER && fg == M3E_ROLE_ON_SECONDARY_CONTAINER);
+    PS_CHECK(bg == PS_UI_M3_ROLE_SECONDARY_CONTAINER && fg == PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
     ps_print_badge_roles(PS_PRINT_FILE_TEXT, &bg, &fg);
-    PS_CHECK(bg == M3E_ROLE_SURFACE_HIGH && fg == M3E_ROLE_ON_SURFACE);
+    PS_CHECK(bg == PS_UI_M3_ROLE_SURFACE_HIGH && fg == PS_UI_M3_ROLE_ON_SURFACE);
     ps_print_badge_roles(PS_PRINT_FILE_UNKNOWN, &bg, &fg);
-    PS_CHECK(bg == M3E_ROLE_ERROR_CONTAINER && fg == M3E_ROLE_ON_ERROR_CONTAINER);
+    PS_CHECK(bg == PS_UI_M3_ROLE_ERROR_CONTAINER && fg == PS_UI_M3_ROLE_ON_ERROR_CONTAINER);
 
     test_ui_fill_live(&model, false, true);
     model.control_enabled = true;
@@ -97,20 +97,20 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
         PS_CHECK(!lv_obj_is_clickable(badge));
         PS_CHECK(lv_obj_is_event_bubble(badge));
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             m3e_color(M3E_ROLE_PRIMARY_CONTAINER)));
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY_CONTAINER)));
     }
     badge = test_ui_find_label_text(content, "3MF", false);
     if (badge)
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             m3e_color(M3E_ROLE_SECONDARY_CONTAINER)));
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
     badge = test_ui_find_label_text(content, "TXT", false);
     if (badge)
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             m3e_color(M3E_ROLE_SURFACE_HIGH)));
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_HIGH)));
     badge = test_ui_find_label_text(content, "N/A", false);
     if (badge)
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             m3e_color(M3E_ROLE_ERROR_CONTAINER)));
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_ERROR_CONTAINER)));
 
     card = tile_card_for_label(content, "base miffy box");
     PS_CHECK(card != NULL);

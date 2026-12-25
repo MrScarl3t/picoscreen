@@ -78,6 +78,34 @@ const ps_setting_meta *ps_setting_meta_at(ps_setting_id id) {
     return &SETTINGS[id];
 }
 
+ps_setting_status ps_setting_status_at(ps_setting_id id) {
+    if (id < 0 || id >= PS_SET_COUNT) {
+        return PS_SETTING_STATUS_COUNT;
+    }
+    switch (id) {
+    case PS_SET_LIGHT_COUNT:
+    case PS_SET_LOG_LEVEL:
+    case PS_SET_TOUCH_BEEP:
+    case PS_SET_BED_MESH_3D:
+    case PS_SET_SHAPER_GRAPH:
+    case PS_SET_POLL_RATE_HZ:
+    case PS_SET_LOW_POWER_POLL:
+    case PS_SET_GCODE_PREVIEW:
+    case PS_SET_HOST_STATS:
+    case PS_SET_PRINT_HISTORY:
+    case PS_SET_CONSOLE_HISTORY:
+    case PS_SET_SCREENSAVER:
+    case PS_SET_CHANGED_ONLY:
+    case PS_SET_CONSOLE_LIMIT:
+    case PS_SET_DEBUG_OVERLAY:
+    case PS_SET_TOUCH_TARGETS:
+    case PS_SET_AMBIENT_CONTENT:
+        return PS_SETTING_STATUS_DISABLED;
+    default:
+        return PS_SETTING_STATUS_SUPPORTED;
+    }
+}
+
 const ps_module_meta *ps_module_meta_at(ps_module_id id) {
     if (id < 0 || id >= PS_MODULE_COUNT) {
         return NULL;

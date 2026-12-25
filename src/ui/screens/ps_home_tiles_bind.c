@@ -6,7 +6,7 @@
 #include "ui/ps_ui.h"
 
 static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h) {
-    bool compact = m3e_tokens_compact();
+    bool compact = ps_ui_m3_tokens_compact();
     if (m->link_state != PS_LINK_LIVE)
         return compact ? PS_UI_TR(home_stale) : "Stale reading";
     if (!h->present)
@@ -36,13 +36,13 @@ static void tile_status_changed(lv_observer_t *observer, lv_subject_t *subject) 
         status = m->fans[0] ? PS_UI_TR(running) : PS_UI_TR(home_all_off);
         break;
     case PS_TILE_ALERTS:
-        status = m->alert_count ? (m3e_tokens_compact() ? PS_UI_TR(view_alerts) : m->alerts[0])
+        status = m->alert_count ? (ps_ui_m3_tokens_compact() ? PS_UI_TR(view_alerts) : m->alerts[0])
                                 : PS_UI_TR(no_alerts);
         break;
     default:
-        status = thermal_status(m, heater_state(m, id == PS_TILE_BED      ? PS_HEATER_BED
-                                                   : id == PS_TILE_MOTORS ? PS_HEATER_CHAMBER
-                                                                          : PS_HEATER_TOOLHEAD));
+        status = thermal_status(m, heater_state(m, id == PS_TILE_BED       ? PS_HEATER_BED
+                                                   : id == PS_TILE_CHAMBER ? PS_HEATER_CHAMBER
+                                                                           : PS_HEATER_TOOLHEAD));
         break;
     }
     lv_label_set_text(label, status);
@@ -64,10 +64,10 @@ static void alert_count_changed(lv_observer_t *observer, lv_subject_t *subject) 
     char text[24];
     if (count > 0) {
         snprintf(text, sizeof(text), "%d Active", count);
-        m3e_style_apply_fg(label, M3E_ROLE_ERROR);
+        ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ERROR);
     } else {
         snprintf(text, sizeof(text), "OK");
-        m3e_style_apply_fg(label, M3E_ROLE_ON_SURFACE);
+        ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SURFACE);
     }
     lv_label_set_text(label, text);
 }
@@ -131,7 +131,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         ps_ui_fit(t.value);
         ps_ui_text_center(t.value);
         break;
-    case PS_TILE_MOTORS:
+    case PS_TILE_CHAMBER:
         if (motors_tile(m, id)) {
             lv_label_set_text(t.value, PS_UI_TR(off));
             lv_label_set_text(t.sub, "Tap: Disable");
@@ -150,9 +150,9 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
     }
 
     if (!ready) {
-        m3e_style_apply_fg(t.value, M3E_ROLE_OUTLINE);
-        m3e_style_apply_fg(t.caption, M3E_ROLE_OUTLINE);
-        m3e_style_apply_fg(t.sub, M3E_ROLE_OUTLINE);
+        ps_ui_m3_style_apply_fg(t.value, PS_UI_M3_ROLE_OUTLINE);
+        ps_ui_m3_style_apply_fg(t.caption, PS_UI_M3_ROLE_OUTLINE);
+        ps_ui_m3_style_apply_fg(t.sub, PS_UI_M3_ROLE_OUTLINE);
     }
     if (ready) {
         switch (id) {
@@ -180,7 +180,7 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
             observe_status(t.sub, ps_subj_bed_tgt, id);
             observe_status(t.sub, ps_subj_link, id);
             break;
-        case PS_TILE_MOTORS:
+        case PS_TILE_CHAMBER:
             if (!motors_tile(m, id)) {
                 lv_label_bind_text(t.value, ps_subj_chamber, "%d °");
                 observe_status(t.sub, ps_subj_chamber, id);

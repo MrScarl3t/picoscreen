@@ -7,8 +7,8 @@
  */
 #include "ui/screens/ps_console_calibrate_int.h"
 
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 
 #include "ui/ps_ui_util.h"
@@ -37,23 +37,38 @@ static void feed_pressed(lv_event_t *event) {
     if (preset < 0 || preset >= (intptr_t)(sizeof(capacities) / sizeof(capacities[0])))
         return;
     const char *heater = ps_intent_preheat_heater((uint8_t)s_feed_tool);
-    char line[80];
-    snprintf(line, sizeof(line), "MPC_SET HEATER=%s FILAMENT_HEAT_CAPACITY=%s", heater,
-             capacities[preset]);
+    char line[128];
+    int written = snprintf(line, sizeof(line), "MPC_SET HEATER=%s FILAMENT_HEAT_CAPACITY=%s",
+                           heater, capacities[preset]);
+    if (written < 0 || (size_t)written >= sizeof(line))
+        return;
+    size_t used = (size_t)written;
+    if (model->mpc_fan_breakpoints > 0) {
+        written = snprintf(line + used, sizeof(line) - used, " FAN_BREAKPOINTS=%d",
+                           (int)model->mpc_fan_breakpoints);
+        if (written < 0 || (size_t)written >= sizeof(line) - used)
+            return;
+        used += (size_t)written;
+    }
+    if (model->mpc_ambient_sensor) {
+        written = snprintf(line + used, sizeof(line) - used, " AMBIENT_SENSOR=1");
+        if (written < 0 || (size_t)written >= sizeof(line) - used)
+            return;
+    }
     (void)ps_ui_intent_submit(ps_intent_gcode(line));
 }
 
 static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_ELEVATED);
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_ELEVATED);
     lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_t *title = ps_ui_label(card.body, PS_UI_TR(calibrate_feedforward), M3E_TEXT_LABEL,
-                                  M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(card.body, PS_UI_TR(calibrate_feedforward), PS_UI_M3_TEXT_LABEL,
+                                  PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_fit(title);
-    lv_obj_t *caption =
-        ps_ui_caption(card.body, PS_UI_TR(calibrate_feedforward_note), M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *caption = ps_ui_caption(card.body, PS_UI_TR(calibrate_feedforward_note),
+                                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     s_feed_tool = 0;
     if (model->toolheads > 1) {
@@ -61,7 +76,7 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
         lv_obj_t *selector =
             ps_ui_segment(card.body, labels, LV_MIN(model->toolheads, PS_PREHEAT_TOOL_COUNT), 0,
                           feed_tool_selected);
-        lv_obj_set_size(selector, LV_PCT(100), m3e_scale_px(32));
+        lv_obj_set_size(selector, LV_PCT(100), ps_ui_m3_scale_px(32));
         for (uint8_t i = 0; i < lv_obj_get_child_count(selector); i++) {
             lv_obj_set_state(lv_obj_get_child(selector, i), LV_STATE_DISABLED,
                              !ps_intent_preheat_tool_available(&model->caps, i));
@@ -69,10 +84,10 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
     }
     lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     const char *const labels[] = {"PLA (1.80)", "PETG (2.20)", "ABS/ASA (2.40)"};
     for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = m3e_button_create(row, labels[i], M3E_BUTTON_TONAL);
+        lv_obj_t *btn = ps_ui_m3_button_create(row, labels[i], PS_UI_M3_BUTTON_TONAL);
         lv_obj_set_flex_grow(btn, 1);
         lv_obj_set_height(btn, 32);
         ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
@@ -108,6 +123,6 @@ lv_obj_t *ps_calibrate_pid_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *save_row = ps_ui_row(pane);
     lv_obj_set_width(save_row, LV_PCT(100));
     ps_calibrate_action_button(save_row, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
-                               M3E_BUTTON_OUTLINED);
+                               PS_UI_M3_BUTTON_OUTLINED);
     return pane;
 }

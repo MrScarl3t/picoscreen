@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void check_m17_keyboard(int32_t w, int32_t h) {
     ps_ui_model model;

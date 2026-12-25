@@ -191,6 +191,7 @@ add_library(ps_core STATIC
   src/core/ps_types.c
   src/core/ps_snapshot.c
   src/core/ps_budget.c
+  src/core/ps_ui_palette.c
   src/core/ps_intent.c
   src/core/ps_intent_tune_limit.c
   src/core/ps_intent_info.c
@@ -344,6 +345,13 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_nav.c
   src/ui/ps_ui_style.c
   src/ui/ps_ui_m3.c
+  src/ui/ps_ui_png.c
+  src/ui/widgets/ps_ui_button.c
+  src/ui/widgets/ps_ui_card.c
+  src/ui/widgets/ps_ui_inputs.c
+  src/ui/widgets/ps_ui_modal.c
+  src/ui/widgets/ps_ui_nav.c
+  src/ui/widgets/ps_ui_viz.c
   src/ui/widgets/ps_viz_spool.c
   src/ui/widgets/ps_viz_mesh.c
   src/ui/widgets/ps_temp_dialog.c
@@ -512,10 +520,8 @@ add_executable(picoscreen-sim
   sim/picoscreen_sim.c
   sim/ps_sim_display.c
   sim/ps_sim_cli.c
-  sim/ps_mock.c
-  libs/m3e/gallery/m3e_png.c)
-target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/libs/m3e/gallery"
-                                                 "${CMAKE_CURRENT_SOURCE_DIR}/sim")
+  sim/ps_mock.c)
+target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sim")
 target_link_libraries(picoscreen-sim PRIVATE ps_app ps_ui ps_net m)
 
 if(NOT CMAKE_CROSSCOMPILING)
@@ -706,7 +712,7 @@ if(PS_BUILD_TESTS)
   target_include_directories(test_m3e PRIVATE tests)
   target_compile_definitions(test_m3e PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
-  target_link_libraries(test_m3e PRIVATE m3e ps_net Threads::Threads m)
+  target_link_libraries(test_m3e PRIVATE ps_ui ps_net Threads::Threads m)
   add_test(NAME m3e COMMAND test_m3e)
 
   add_executable(test_http_async tests/test_http_async.c tests/test_http_async_protocol.c tests/ps_test_util.c tests/test_http_async_harness.c)

@@ -11,14 +11,11 @@
 #include <string.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_wizard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct color_modal_state {
     lv_obj_t *dialog;
@@ -76,10 +73,10 @@ static bool seed_color_allowed(void) {
 }
 
 static void update_preview(color_modal_state *st) {
-    int32_t hue = m3e_slider_get_value(st->hue_slider);
-    int32_t sat = m3e_slider_get_value(st->sat_slider);
-    int32_t light = m3e_slider_get_value(st->light_slider);
-    uint32_t rgb = m3e_hsl_to_rgb(hue, sat, light);
+    int32_t hue = ps_ui_m3_slider_get_value(st->hue_slider);
+    int32_t sat = ps_ui_m3_slider_get_value(st->sat_slider);
+    int32_t light = ps_ui_m3_slider_get_value(st->light_slider);
+    uint32_t rgb = ps_ui_m3_hsl_to_rgb(hue, sat, light);
     char text[64];
     snprintf(text, sizeof(text), PS_UI_TR(hue_format), (int)hue);
     lv_label_set_text(st->hue_label, text);
@@ -111,7 +108,7 @@ static void state_deleted(lv_event_t *e) {
 static void cancel_clicked(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
     if (dialog)
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
 }
 
 static void color_apply_async(void *unused) {
@@ -127,19 +124,20 @@ static void color_apply_async(void *unused) {
 
 static void apply_color(color_modal_state *st) {
     if (!seed_color_allowed()) {
-        m3e_modal_close(st->dialog);
+        ps_ui_m3_modal_close(st->dialog);
         return;
     }
-    s_apply_rgb =
-        m3e_hsl_to_rgb(m3e_slider_get_value(st->hue_slider), m3e_slider_get_value(st->sat_slider),
-                       m3e_slider_get_value(st->light_slider));
-    m3e_modal_close(st->dialog);
+    s_apply_rgb = ps_ui_m3_hsl_to_rgb(ps_ui_m3_slider_get_value(st->hue_slider),
+                                      ps_ui_m3_slider_get_value(st->sat_slider),
+                                      ps_ui_m3_slider_get_value(st->light_slider));
+    ps_ui_m3_modal_close(st->dialog);
     lv_async_call(color_apply_async, NULL);
 }
 
 static bool color_gliding(const color_modal_state *st) {
-    return m3e_slider_is_animating(st->hue_slider) || m3e_slider_is_animating(st->sat_slider) ||
-           m3e_slider_is_animating(st->light_slider);
+    return ps_ui_m3_slider_is_animating(st->hue_slider) ||
+           ps_ui_m3_slider_is_animating(st->sat_slider) ||
+           ps_ui_m3_slider_is_animating(st->light_slider);
 }
 
 static void color_ready(lv_event_t *event) {
@@ -166,7 +164,8 @@ static void advanced_clicked(lv_event_t *e) {
 }
 
 static lv_obj_t *color_label(lv_obj_t *parent) {
-    lv_obj_t *label = ps_ui_label(parent, "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label =
+        ps_ui_label(parent, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_font(label, &lv_font_montserrat_10);
     return label;
@@ -175,7 +174,7 @@ static lv_obj_t *color_label(lv_obj_t *parent) {
 static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_t value,
                               color_modal_state *st, lv_obj_t **label_out, lv_obj_t **slider_out) {
     *label_out = color_label(parent);
-    lv_obj_t *slider = m3e_slider_safe_create(parent, min, max, value);
+    lv_obj_t *slider = ps_ui_m3_slider_safe_create(parent, min, max, value);
     lv_obj_add_event_cb(slider, color_ready, LV_EVENT_READY, st);
     lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, st);
     *slider_out = slider;
@@ -194,7 +193,7 @@ void ps_modal_color_open(lv_obj_t *parent) {
         return;
     color_modal_state *st = lv_malloc(sizeof(*st));
     if (!st) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     memset(st, 0, sizeof(*st));
@@ -202,21 +201,21 @@ void ps_modal_color_open(lv_obj_t *parent) {
     s_color_dialog = dialog;
     lv_obj_add_event_cb(dialog, state_deleted, LV_EVENT_DELETE, st);
 
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
 
     lv_obj_t *preview = ps_ui_row(body);
     lv_obj_set_width(preview, LV_PCT(100));
-    ps_ui_pad(preview, 0, 0, m3e_space(2));
-    st->swatch_box = ps_ui_surface_box(preview, 36, M3E_ROLE_SURFACE_LOW, true);
+    ps_ui_pad(preview, 0, 0, ps_ui_m3_space(2));
+    st->swatch_box = ps_ui_surface_box(preview, 36, PS_UI_M3_ROLE_SURFACE_LOW, true);
     lv_obj_set_size(st->swatch_box, 44, 36);
     lv_obj_set_clickable(st->swatch_box, false);
     st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);
-    st->hex_label = ps_ui_label(preview, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    st->hex_label = ps_ui_label(preview, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(st->hex_label, &lv_font_montserrat_16);
 
-    uint32_t seed = ps_ui_model_get()->seed ? ps_ui_model_get()->seed : m3e_tokens_seed();
+    uint32_t seed = ps_ui_model_get()->seed ? ps_ui_model_get()->seed : ps_ui_m3_tokens_seed();
     int32_t hue = 0;
     int32_t sat = 0;
     int32_t light = 0;
@@ -225,19 +224,20 @@ void ps_modal_color_open(lv_obj_t *parent) {
     (void)color_slider(body, 0, 360, hue, st, &st->hue_label, &st->hue_slider);
     lv_obj_t *advanced = body;
     if (lv_display_get_vertical_resolution(lv_obj_get_display(parent)) <= 320) {
-        lv_obj_t *toggle = m3e_button_create(body, PS_UI_TR(color_details), M3E_BUTTON_OUTLINED);
+        lv_obj_t *toggle =
+            ps_ui_m3_button_create(body, PS_UI_TR(color_details), PS_UI_M3_BUTTON_OUTLINED);
         lv_obj_set_width(toggle, LV_PCT(100));
         advanced = ps_ui_col(body);
         lv_obj_set_width(advanced, LV_PCT(100));
-        ps_ui_pad(advanced, 0, m3e_space(1), 0);
+        ps_ui_pad(advanced, 0, ps_ui_m3_space(1), 0);
         lv_obj_set_hidden(advanced, true);
         lv_obj_add_event_cb(toggle, advanced_clicked, LV_EVENT_CLICKED, advanced);
     }
     (void)color_slider(advanced, 0, 100, sat, st, &st->sat_label, &st->sat_slider);
     (void)color_slider(advanced, 0, 100, light, st, &st->light_label, &st->light_slider);
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     if (cancel) {
         lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, cancel_clicked, LV_EVENT_CLICKED, dialog);
@@ -274,12 +274,12 @@ static void rainbow_pressed(lv_event_t *e) {
 }
 
 static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active, const char *label) {
-    lv_obj_t *button = m3e_button_create(parent, label, M3E_BUTTON_TONAL);
-    ps_ui_compact_button(button, size + m3e_scale_px(12));
-    lv_obj_set_width(button, m3e_scale_px(58));
+    lv_obj_t *button = ps_ui_m3_button_create(parent, label, PS_UI_M3_BUTTON_TONAL);
+    ps_ui_compact_button(button, size + ps_ui_m3_scale_px(12));
+    lv_obj_set_width(button, ps_ui_m3_scale_px(58));
     lv_obj_set_flex_flow(button, LV_FLEX_FLOW_COLUMN);
     ps_ui_text_font(lv_obj_get_child(button, 0), &lv_font_montserrat_10);
-    m3e_button_set_checked(button, active);
+    ps_ui_m3_button_set_checked(button, active);
     return button;
 }
 
@@ -308,7 +308,7 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
             lv_obj_add_state(button, LV_STATE_DISABLED);
     }
     lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0, PS_UI_TR(hue));
-    lv_obj_t *pill = m3e_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
+    lv_obj_t *pill = ps_ui_m3_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
     lv_obj_set_clickable(pill, false);
     lv_obj_set_event_bubble(pill, true);
     lv_obj_add_event_cb(rainbow, rainbow_pressed, LV_EVENT_CLICKED, NULL);

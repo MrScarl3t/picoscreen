@@ -5,8 +5,8 @@
  * Lifetime: Zero pixel copy; retained cache slot is released in LV_EVENT_DELETE.
  * Related: ui/ps_ui_util.h, core/ps_thumb_cache.c
  */
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -119,7 +119,7 @@ static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32
     lv_obj_set_event_bubble(wrap, true);
     ps_ui_pad(wrap, 0, 0, 0);
     /* A light tonal scrim keeps dark transparent previews readable on dark cards. */
-    m3e_style_apply_bg(wrap, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    ps_ui_m3_style_apply_bg(wrap, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
 
     obj = lv_image_create(wrap);
     if (obj == NULL) {
@@ -188,7 +188,7 @@ static lv_obj_t *thumb_fallback_box(lv_obj_t *parent, int32_t width, int32_t hei
     lv_obj_set_event_bubble(wrap, true);
     ps_ui_pad(wrap, 0, 0, 0);
     /* Keep fallback previews legible on dark cards as well as light cards. */
-    m3e_style_apply_bg(wrap, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    ps_ui_m3_style_apply_bg(wrap, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
     side = (width > 0 && height > 0) ? (width < height ? width : height) : 1;
     if (side < 1)
         side = 1;

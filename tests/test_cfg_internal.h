@@ -12,4 +12,5 @@ void test_touch_calibration_roundtrip(void);
 void test_screen_diagonal_setting(void);
 void test_printer_caps(void);
 void test_printers_store(void);
+void test_setting_registry_classification(void);
 #endif

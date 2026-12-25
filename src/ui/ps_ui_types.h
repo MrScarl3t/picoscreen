@@ -13,8 +13,8 @@
 
 #include "core/ps_err.h"
 #include "core/ps_types.h"
-#include "m3e/m3e_tokens.h"
 #include "ps_build_config.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if PS_TIER_ID >= 3
 #include "core/ps_spools.h"
@@ -172,7 +172,7 @@ typedef struct ps_ui_model {
     char gcode[96];
     /* Discovered printer kinematics: CoreXY, Cartesian, Delta; empty until known. */
     char kinematics[16];
-    m3e_mode_t theme;
+    ps_ui_m3_mode_t theme;
     uint32_t seed;
     int32_t rotation;
     int32_t screen_diagonal_tenths; /* 0=auto, 35=3.5in, 43, 50, 70 */

@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void check_m19_chamber(int32_t w, int32_t h) {
     ps_ui_model model;
@@ -99,9 +97,7 @@ void check_m19_chamber(int32_t w, int32_t h) {
     ps_modal_temp(layer, ps_ui_ctx_get(), "Chamber", PS_HEATER_CHAMBER, 40);
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Chm", false) == NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "T0", false) != NULL);
-    test_ui_click_label_button(layer, "Cancel");
-    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "T0", false) == NULL);
     PS_CHECK(ps_temp_open_dialog == NULL);
 
     lv_obj_clean(lv_layer_top());

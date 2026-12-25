@@ -8,11 +8,77 @@
 #include "ui/screens/ps_spools_host.h"
 #include <stdio.h>
 #include <string.h>
+#define PS_SPOOLS_OVERRIDE_MAX (PS_SPOOLS_HOST_MAX * 2)
+enum { HOST_KEY_LANE = 1, HOST_KEY_SPOOL = 2, HOST_KEY_TOOL = 3 };
+typedef struct {
+    bool used;
+    uint64_t key;
+    uint32_t source_spool_id;
+    uint32_t rgb;
+    float grams;
+    float total_g;
+    bool present;
+    bool has_pct;
+    uint8_t pct;
+    uint8_t group;
+    char material[PS_SPOOL_MATERIAL_MAX];
+} host_override_t;
 static ps_spool_host_slot s_slots[PS_SPOOLS_HOST_MAX];
+static uint64_t s_keys[PS_SPOOLS_HOST_MAX];
+static host_override_t s_overrides[PS_SPOOLS_OVERRIDE_MAX];
 static uint8_t s_count;
 static uint32_t s_signature;
 static bool s_initialized;
 static ps_spools_sort_mode s_sort_mode = PS_SPOOLS_SORT_ID;
+
+static uint64_t host_key(uint32_t kind, uint32_t value) {
+    return ((uint64_t)kind << 32) | (uint64_t)value;
+}
+
+static host_override_t *override_find(uint64_t key) {
+    for (uint8_t i = 0; i < PS_SPOOLS_OVERRIDE_MAX; i++)
+        if (s_overrides[i].used && s_overrides[i].key == key)
+            return &s_overrides[i];
+    return NULL;
+}
+
+static host_override_t *override_claim(uint64_t key) {
+    host_override_t *existing = override_find(key);
+    if (existing)
+        return existing;
+    for (uint8_t i = 0; i < PS_SPOOLS_OVERRIDE_MAX; i++) {
+        if (!s_overrides[i].used) {
+            memset(&s_overrides[i], 0, sizeof(s_overrides[i]));
+            s_overrides[i].used = true;
+            s_overrides[i].key = key;
+            return &s_overrides[i];
+        }
+    }
+    uint8_t slot = (uint8_t)(key % PS_SPOOLS_OVERRIDE_MAX);
+    memset(&s_overrides[slot], 0, sizeof(s_overrides[slot]));
+    s_overrides[slot].used = true;
+    s_overrides[slot].key = key;
+    return &s_overrides[slot];
+}
+
+static void copy_text(char *dst, size_t cap, const char *src);
+static void overrides_apply(void) {
+    for (uint8_t i = 0; i < s_count; i++) {
+        const host_override_t *ov = override_find(s_keys[i]);
+        if (!ov)
+            continue;
+        ps_spool_host_slot *slot = &s_slots[i];
+        slot->present = ov->present;
+        slot->rgb = ov->rgb;
+        slot->group = ov->group < PS_SPOOL_GROUP_COUNT ? ov->group : PS_SPOOL_GROUP_OFF;
+        slot->has_pct = ov->has_pct;
+        slot->pct = ov->pct;
+        slot->grams = ov->grams;
+        slot->total_g = ov->total_g;
+        slot->source_spool_id = ov->source_spool_id;
+        copy_text(slot->material, sizeof(slot->material), ov->material);
+    }
+}
 static uint32_t hash_u32(uint32_t hash, uint32_t value) {
     for (uint8_t i = 0; i < 4; i++) {
         hash ^= (value >> (i * 8)) & 255u;
@@ -87,10 +153,11 @@ static void copy_text(char *dst, size_t cap, const char *src) {
     memcpy(dst, src, n);
     dst[n] = '\0';
 }
-static ps_spool_host_slot *new_slot(const char *label, uint8_t tool) {
+static ps_spool_host_slot *new_slot(const char *label, uint8_t tool, uint64_t key) {
     if (s_count >= PS_SPOOLS_HOST_MAX)
         return NULL;
     ps_spool_host_slot *slot = &s_slots[s_count];
+    s_keys[s_count] = key;
     memset(slot, 0, sizeof(*slot));
     slot->index = s_count;
     slot->tool = tool;
@@ -109,7 +176,8 @@ static void init_from_lanes(const ps_spools *spools) {
             lane->spool_id > 0 ? (uint32_t)lane->spool_id : (uint32_t)(lane->index + 1);
         char label[16];
         label_for(label, sizeof(label), slot_no, lane->index);
-        ps_spool_host_slot *slot = new_slot(label, lane->index);
+        ps_spool_host_slot *slot =
+            new_slot(label, lane->index, host_key(HOST_KEY_LANE, (uint32_t)lane->index));
         if (!slot)
             return;
         slot->present = lane->present || lane->material[0] != '\0';
@@ -173,7 +241,7 @@ static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool in
         while (i < count && !inventory_spool_active(spools, ordered[i]))
             i++;
         if (i == count) {
-            (void)new_slot("T0", 0);
+            (void)new_slot("T0", 0, host_key(HOST_KEY_TOOL, 0));
             return;
         }
         ordered[0] = ordered[i];
@@ -183,7 +251,9 @@ static void init_from_spools(const ps_spools *spools, uint8_t toolheads, bool in
         uint8_t tool = toolheads ? (uint8_t)(i % toolheads) : 0;
         char label[16];
         label_for(label, sizeof(label), (uint32_t)i + 1u, tool);
-        ps_spool_host_slot *slot = new_slot(direct ? "T0" : label, tool);
+        uint64_t key =
+            direct ? host_key(HOST_KEY_TOOL, (uint32_t)tool) : host_key(HOST_KEY_SPOOL, s->id);
+        ps_spool_host_slot *slot = new_slot(direct ? "T0" : label, tool, key);
         if (!slot)
             return;
         slot->present = true;
@@ -204,11 +274,13 @@ static void init_empty(uint8_t toolheads) {
     for (uint8_t i = 0; i < tools && s_count < PS_SPOOLS_HOST_MAX; i++) {
         char label[16];
         label_for(label, sizeof(label), (uint32_t)i + 1u, i);
-        (void)new_slot(tools == 1 ? "T0" : label, i);
+        (void)new_slot(tools == 1 ? "T0" : label, i, host_key(HOST_KEY_TOOL, i));
     }
 }
 void ps_spools_host_reset(void) {
     memset(s_slots, 0, sizeof(s_slots));
+    memset(s_keys, 0, sizeof(s_keys));
+    memset(s_overrides, 0, sizeof(s_overrides));
     s_count = 0;
     s_signature = 0;
     s_initialized = false;
@@ -237,6 +309,7 @@ void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool invent
     s_initialized = true;
     if (!spools) {
         init_empty(toolheads);
+        overrides_apply();
         return;
     }
     if (inventory && spools->spool_count == 0)
@@ -248,6 +321,7 @@ void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool invent
         init_from_lanes(spools);
     else
         init_empty(toolheads);
+    overrides_apply();
 }
 uint8_t ps_spools_host_count(void) {
     return s_count;
@@ -255,11 +329,13 @@ uint8_t ps_spools_host_count(void) {
 const ps_spool_host_slot *ps_spools_host_at(uint8_t index) {
     return index < s_count ? &s_slots[index] : NULL;
 }
-bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint8_t group,
-                         float remaining_g) {
+static bool save_slot(uint8_t index, const char *material, uint32_t rgb, uint8_t group,
+                      float remaining_g, uint32_t source_spool_id) {
     if (index >= s_count)
         return false;
     ps_spool_host_slot *slot = &s_slots[index];
+    if (source_spool_id != 0)
+        slot->source_spool_id = source_spool_id;
     slot->present = true;
     slot->rgb = rgb;
     slot->group = group < PS_SPOOL_GROUP_COUNT ? group : PS_SPOOL_GROUP_OFF;
@@ -281,7 +357,25 @@ bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint
         slot->pct = 100;
         slot->has_pct = true;
     }
+    host_override_t *ov = override_claim(s_keys[index]);
+    ov->source_spool_id = slot->source_spool_id;
+    ov->present = slot->present;
+    ov->rgb = slot->rgb;
+    ov->group = slot->group;
+    ov->has_pct = slot->has_pct;
+    ov->pct = slot->pct;
+    ov->grams = slot->grams;
+    ov->total_g = slot->total_g;
+    copy_text(ov->material, sizeof(ov->material), slot->material);
     return true;
+}
+bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint8_t group,
+                         float remaining_g) {
+    return save_slot(index, material, rgb, group, remaining_g, 0);
+}
+bool ps_spools_host_save_with_source(uint8_t index, const char *material, uint32_t rgb,
+                                     uint8_t group, float remaining_g, uint32_t source_spool_id) {
+    return save_slot(index, material, rgb, group, remaining_g, source_spool_id);
 }
 const char *ps_spools_host_group_label(uint8_t group) {
     switch (group) {

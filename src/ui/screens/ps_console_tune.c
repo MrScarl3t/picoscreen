@@ -5,9 +5,7 @@
  * Lifetime: Widgets are LVGL-owned; the pane is destroyed with the Console screen.
  * Related: ui/screens/ps_console.c, core/ps_intent.h, ui/ps_ui_util.h
  */
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <math.h>
 #include <stdint.h>
 
@@ -28,6 +26,19 @@ typedef enum tune_control {
 static uint8_t clamp_percent(int32_t value) {
     return (uint8_t)LV_CLAMP(1, value, (int32_t)PS_INTENT_MAX_PERCENT);
 }
+
+static int32_t zoffset_limit_centi(void) {
+    return (int32_t)roundf(PS_INTENT_MAX_ZOFFSET_MM * 100.0f);
+}
+
+static int32_t clamped_zoffset_centi(float offset_mm) {
+    int32_t limit = zoffset_limit_centi();
+    int32_t value = (int32_t)roundf(offset_mm * 100.0f);
+    return LV_CLAMP(-limit, value, limit);
+}
+
+static int32_t s_zoffset_synced_centi;
+static bool s_zoffset_synced_valid;
 
 static bool limit_read(const ps_ui_model *model, tune_control control, float *value) {
     const ps_snapshot *snap = &model->snap;
@@ -100,9 +111,19 @@ static void tune_step(lv_event_t *e) {
         (void)ps_ui_intent_submit(
             ps_intent_tune_flow(clamp_percent(lv_subject_get_int(ps_subj_flow) + (up ? 5 : -5))));
         break;
-    case TUNE_ZOFFSET:
-        (void)ps_ui_intent_submit(ps_intent_zoffset(up ? 0.02f : -0.02f));
+    case TUNE_ZOFFSET: {
+        float current = model->z_offset;
+        float next = current + (up ? 0.02f : -0.02f);
+        next = LV_CLAMP(-PS_INTENT_MAX_ZOFFSET_MM, next, PS_INTENT_MAX_ZOFFSET_MM);
+        float delta = next - current;
+        if (fabsf(delta) > 0.0001f) {
+            if (fabsf(delta) > PS_INTENT_MAX_ZOFFSET_MM)
+                (void)ps_ui_intent_submit(ps_intent_zoffset_abs(next));
+            else
+                (void)ps_ui_intent_submit(ps_intent_zoffset(delta));
+        }
         break;
+    }
     default:
         tune_limit_step(control, up, model);
         break;
@@ -110,18 +131,18 @@ static void tune_step(lv_event_t *e) {
 }
 
 static void step_button(lv_obj_t *row, tune_control control, bool up, lv_subject_t *subject) {
-    lv_obj_t *btn = m3e_button_create(row, up ? "+" : "-", M3E_BUTTON_OUTLINED);
-    ps_ui_compact_button(btn, m3e_scale_px(32));
+    lv_obj_t *btn = ps_ui_m3_button_create(row, up ? "+" : "-", PS_UI_M3_BUTTON_OUTLINED);
+    ps_ui_compact_button(btn, ps_ui_m3_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
-    lv_obj_set_ext_click_area(btn, m3e_space(2));
+    lv_obj_set_ext_click_area(btn, ps_ui_m3_space(2));
     bind_tune_gate(btn, control, false, control >= TUNE_PA ? subject : NULL);
     lv_obj_add_event_cb(btn, tune_step, LV_EVENT_CLICKED, (void *)(intptr_t)((control << 1) | up));
 }
 
-static ps_card_parts card_base(lv_obj_t *parent, int32_t width) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+static ps_card_parts card_base(lv_obj_t *parent, int32_t width, int32_t min_height) {
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(width), LV_SIZE_CONTENT);
-    ps_ui_min_height(card.card, 62);
+    ps_ui_min_height(card.card, min_height > 0 ? min_height : 62);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
@@ -133,7 +154,8 @@ static void tune_slider_ready(lv_event_t *event) {
     const ps_ui_model *model = ps_ui_model_get();
     if (!tune_available(model, control, true))
         return;
-    int32_t value = m3e_slider_get_value(lv_event_get_current_target(event));
+    lv_obj_t *slider = lv_event_get_current_target(event);
+    int32_t value = ps_ui_m3_slider_get_value(slider);
     switch (control) {
     case TUNE_SPEED:
         if (value != lv_subject_get_int(ps_subj_speed))
@@ -143,10 +165,23 @@ static void tune_slider_ready(lv_event_t *event) {
         if (value != lv_subject_get_int(ps_subj_flow))
             (void)ps_ui_intent_submit(ps_intent_tune_flow(clamp_percent(value)));
         break;
-    case TUNE_ZOFFSET:
-        if (value != (int32_t)roundf(model->z_offset * 100.0f))
+    case TUNE_ZOFFSET: {
+        int32_t limit = zoffset_limit_centi();
+        int32_t current = clamped_zoffset_centi(model->z_offset);
+        value = LV_CLAMP(-limit, value, limit);
+        if (s_zoffset_synced_valid && value == s_zoffset_synced_centi &&
+            current != s_zoffset_synced_centi) {
+            ps_ui_m3_slider_set_value(slider, current);
+            s_zoffset_synced_centi = current;
+            break;
+        }
+        if (value != current) {
+            s_zoffset_synced_centi = value;
+            s_zoffset_synced_valid = true;
             (void)ps_ui_intent_submit(ps_intent_zoffset_abs((float)value / 100.0f));
+        }
         break;
+    }
     default:
         break;
     }
@@ -154,20 +189,28 @@ static void tune_slider_ready(lv_event_t *event) {
 
 static void sync_tune_slider(lv_observer_t *observer, lv_subject_t *subject) {
     lv_obj_t *slider = lv_observer_get_target_obj(observer);
-    if (m3e_slider_is_animating(slider) || lv_obj_has_state(slider, LV_STATE_PRESSED))
+    if (ps_ui_m3_slider_is_animating(slider) || lv_obj_has_state(slider, LV_STATE_PRESSED))
         return;
-    int32_t value = subject == ps_subj_zoffset
-                        ? (int32_t)roundf(ps_ui_model_get()->z_offset * 100.0f)
-                        : lv_subject_get_int(subject);
-    m3e_slider_set_value(slider, value);
+    bool zoffset = subject == ps_subj_zoffset;
+    int32_t value =
+        zoffset ? clamped_zoffset_centi(ps_ui_model_get()->z_offset) : lv_subject_get_int(subject);
+    if (zoffset) {
+        s_zoffset_synced_centi = value;
+        s_zoffset_synced_valid = true;
+    }
+    ps_ui_m3_slider_set_value(slider, value);
 }
 
 static void add_tune_slider(lv_obj_t *card, tune_control control, lv_subject_t *subject) {
-    int32_t limit = (int32_t)(PS_INTENT_MAX_ZOFFSET_MM * 100.0f);
+    int32_t limit = zoffset_limit_centi();
     bool zoffset = control == TUNE_ZOFFSET;
-    int32_t initial = zoffset ? (int32_t)roundf(ps_ui_model_get()->z_offset * 100.0f)
-                              : lv_subject_get_int(subject);
-    lv_obj_t *slider = m3e_slider_safe_create(
+    int32_t initial =
+        zoffset ? clamped_zoffset_centi(ps_ui_model_get()->z_offset) : lv_subject_get_int(subject);
+    if (zoffset) {
+        s_zoffset_synced_centi = initial;
+        s_zoffset_synced_valid = true;
+    }
+    lv_obj_t *slider = ps_ui_m3_slider_safe_create(
         card, zoffset ? -limit : 1, zoffset ? limit : (int32_t)PS_INTENT_MAX_PERCENT, initial);
     lv_subject_add_observer_obj(subject, sync_tune_slider, slider, NULL);
     bind_tune_gate(slider, control, true, NULL);
@@ -175,9 +218,11 @@ static void add_tune_slider(lv_obj_t *card, tune_control control, lv_subject_t *
 }
 
 static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *subject,
-                           const char *fmt, tune_control control, int32_t width) {
-    ps_card_parts card = card_base(parent, width);
-    lv_obj_t *head = ps_ui_label(card.body, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+                           const char *fmt, tune_control control, int32_t width,
+                           int32_t min_height) {
+    ps_card_parts card = card_base(parent, width, min_height);
+    lv_obj_t *head =
+        ps_ui_label(card.body, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(head);
     lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));
@@ -185,7 +230,7 @@ static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *su
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     step_button(row, control, false, subject);
-    lv_obj_t *value = ps_ui_label(row, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *value = ps_ui_label(row, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_label_bind_text(value, subject, fmt);
     ps_ui_text_center(value);
     lv_obj_set_width(value, 58);
@@ -195,25 +240,47 @@ static lv_obj_t *step_card(lv_obj_t *parent, const char *title, lv_subject_t *su
     return card.card;
 }
 
+static lv_obj_t *tune_row(lv_obj_t *pane) {
+    lv_obj_t *row = ps_ui_row(pane);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_START);
+    return row;
+}
+
 lv_obj_t *ps_console_tune_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pane = lv_obj_create(parent);
-    int32_t width = ps_breakpoint_compact(ctx->bp) ? 100 : 49;
+    bool compact = ps_breakpoint_compact(ctx->bp);
     lv_obj_set_size(pane, LV_PCT(100), LV_PCT(100));
     lv_obj_set_scrollable(pane, true);
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(pane, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_set_flex_flow(pane, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(pane, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_START);
+    lv_obj_set_flex_flow(pane, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(pane, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_transparent(pane);
-    ps_ui_pad(pane, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(pane, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
 
-    (void)step_card(pane, "Speed factor", ps_subj_speed, "%d%%", TUNE_SPEED, width);
-    (void)step_card(pane, "Flow rate", ps_subj_flow, "%d%%", TUNE_FLOW, width);
-    (void)step_card(pane, "Pressure advance", ps_subj_pa, "%s", TUNE_PA, width);
-    (void)step_card(pane, "Z-offset (mm)", ps_subj_zoffset, "%s", TUNE_ZOFFSET, width);
-    (void)step_card(pane, PS_UI_TR(tune_accel_units), ps_subj_accel, "%s", TUNE_ACCEL, width);
-    (void)step_card(pane, PS_UI_TR(tune_velocity_units), ps_subj_velocity, "%s", TUNE_VELOCITY,
-                    width);
+    if (compact) {
+        (void)step_card(pane, "Speed factor", ps_subj_speed, "%d%%", TUNE_SPEED, 100, 0);
+        (void)step_card(pane, "Flow rate", ps_subj_flow, "%d%%", TUNE_FLOW, 100, 0);
+        (void)step_card(pane, "Pressure advance", ps_subj_pa, "%s", TUNE_PA, 100, 0);
+        (void)step_card(pane, "Z-offset (mm)", ps_subj_zoffset, "%s", TUNE_ZOFFSET, 100, 0);
+        (void)step_card(pane, PS_UI_TR(tune_accel_units), ps_subj_accel, "%s", TUNE_ACCEL, 100, 0);
+        (void)step_card(pane, PS_UI_TR(tune_velocity_units), ps_subj_velocity, "%s", TUNE_VELOCITY,
+                        100, 0);
+        return pane;
+    }
+    int32_t card_min = ps_ui_m3_scale_px(160);
+    lv_obj_t *row = tune_row(pane);
+    (void)step_card(row, "Speed factor", ps_subj_speed, "%d%%", TUNE_SPEED, 49, card_min);
+    (void)step_card(row, "Flow rate", ps_subj_flow, "%d%%", TUNE_FLOW, 49, card_min);
+    row = tune_row(pane);
+    (void)step_card(row, "Pressure advance", ps_subj_pa, "%s", TUNE_PA, 49, card_min);
+    (void)step_card(row, "Z-offset (mm)", ps_subj_zoffset, "%s", TUNE_ZOFFSET, 49, card_min);
+    row = tune_row(pane);
+    (void)step_card(row, PS_UI_TR(tune_accel_units), ps_subj_accel, "%s", TUNE_ACCEL, 49, card_min);
+    (void)step_card(row, PS_UI_TR(tune_velocity_units), ps_subj_velocity, "%s", TUNE_VELOCITY, 49,
+                    card_min);
     return pane;
 }

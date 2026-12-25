@@ -11,9 +11,9 @@
 #include <stdint.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
+#include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define KB_ROWS 4
 #define KB_COLS 8
@@ -75,7 +75,7 @@ static void set_key(int index, const char *label, const char *text, uint8_t acti
         return;
     s_actions[index] = action;
     s_texts[index] = text;
-    m3e_button_set_label(button, label ? label : "");
+    ps_ui_m3_button_set_label(button, label ? label : "");
     lv_obj_set_hidden(button, hidden);
 }
 static void apply_letters(void) {
@@ -89,7 +89,8 @@ static void apply_letters(void) {
         }
         switch (value) {
         case L_SHIFT:
-            set_key(i, s_shift ? "SHIFT" : "Shift", NULL, K_SHIFT, false);
+            set_key(i, s_shift ? PS_UI_TR(key_shift_caps) : PS_UI_TR(key_shift), NULL, K_SHIFT,
+                    false);
             break;
         case L_BACK:
             set_key(i, LV_SYMBOL_BACKSPACE, NULL, K_BACK, false);
@@ -98,7 +99,7 @@ static void apply_letters(void) {
             set_key(i, "123#", NULL, K_PAGE, false);
             break;
         case L_SPACE:
-            set_key(i, "Space", " ", K_TEXT, false);
+            set_key(i, PS_UI_TR(key_space), " ", K_TEXT, false);
             break;
         case '.':
             set_key(i, ".", ".", K_TEXT, false);
@@ -112,8 +113,8 @@ static void apply_letters(void) {
 static void apply_symbols(void) {
     for (int i = 0; i < 28; i++)
         set_key(i, s_symbol_page[i], s_symbol_page[i], K_TEXT, false);
-    set_key(28, "ABC", NULL, K_PAGE, false);
-    set_key(29, "Space", " ", K_TEXT, false);
+    set_key(28, PS_UI_TR(key_abc), NULL, K_PAGE, false);
+    set_key(29, PS_UI_TR(key_space), " ", K_TEXT, false);
     set_key(30, LV_SYMBOL_BACKSPACE, NULL, K_BACK, false);
     set_key(31, "", NULL, K_NONE, true);
 }
@@ -189,7 +190,7 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
         ps_ui_pad(row, 0, 0, 4);
         for (int col = 0; col < KB_COLS; col++) {
             int index = row_index * KB_COLS + col;
-            lv_obj_t *button = m3e_button_create(row, "", M3E_BUTTON_OUTLINED);
+            lv_obj_t *button = ps_ui_m3_button_create(row, "", PS_UI_M3_BUTTON_OUTLINED);
             if (!button)
                 continue;
             ps_ui_dense(button);
@@ -231,15 +232,15 @@ static void toggle_keyboard(lv_event_t *event) {
 lv_obj_t *ps_text_keyboard_toggle_button(lv_obj_t *parent, lv_obj_t *host, lv_obj_t *textarea) {
     if (!parent || !host || !textarea)
         return NULL;
-    lv_obj_t *button = m3e_button_create(parent, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
+    lv_obj_t *button = ps_ui_m3_button_create(parent, LV_SYMBOL_KEYBOARD, PS_UI_M3_BUTTON_OUTLINED);
     if (!button)
         return NULL;
     lv_obj_t *slot = ps_ui_col(host);
     lv_obj_set_width(slot, LV_PCT(100));
     lv_obj_set_user_data(slot, textarea);
     lv_obj_set_hidden(slot, true);
-    ps_ui_compact_button(button, m3e_scale_px(36));
-    lv_obj_set_ext_click_area(button, m3e_space(2));
+    ps_ui_compact_button(button, ps_ui_m3_scale_px(36));
+    lv_obj_set_ext_click_area(button, ps_ui_m3_space(2));
     lv_obj_add_event_cb(button, toggle_keyboard, LV_EVENT_CLICKED, slot);
     return button;
 }

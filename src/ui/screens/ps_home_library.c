@@ -10,31 +10,25 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_overlay.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_titles.h"
 #include "ui/screens_ids.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static const ps_ui_file *job_file(const ps_ui_model *m) {
-    for (uint8_t i = 0; m->snap.filename[0] != '\0' && i < m->file_count; i++)
+    if (m->snap.filename[0] == '\0')
+        return NULL;
+    for (uint8_t i = 0; i < m->file_count; i++)
         if (strcmp(m->files[i].name, m->snap.filename) == 0)
             return &m->files[i];
-    return m->file_count > 0 ? &m->files[0] : NULL;
+    return NULL;
 }
 
 static const char *job_name(const ps_ui_model *m) {
-    const ps_ui_file *file;
-    if (m->snap.filename[0] != '\0')
-        return m->snap.filename;
-    file = job_file(m);
-    return file && file->name[0] != '\0' ? file->name : "";
+    return m->snap.filename;
 }
 
 static const char *thumb_key(const ps_ui_model *m) {
@@ -50,7 +44,7 @@ static bool reprint_available(const ps_ui_model *m) {
 }
 
 static const lv_font_t *pick_font(const lv_font_t *compact, const lv_font_t *regular) {
-    return m3e_tokens_compact() ? compact : regular;
+    return ps_ui_m3_tokens_compact() ? compact : regular;
 }
 
 static bool smart_name(const ps_ui_model *m, char *out, size_t cap) {
@@ -86,9 +80,9 @@ static void meta_text(char *out, size_t cap, const ps_ui_model *m) {
         snprintf(out, cap, "%uh %02um " LV_SYMBOL_BULLET " %s", minutes / 60u, minutes % 60u, mat);
 }
 
-static lv_obj_t *line_label(lv_obj_t *parent, const char *text, m3e_role_t role,
+static lv_obj_t *line_label(lv_obj_t *parent, const char *text, ps_ui_m3_role_t role,
                             const lv_font_t *font) {
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_LABEL, role);
+    lv_obj_t *label = ps_ui_label(parent, text, PS_UI_M3_TEXT_LABEL, role);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_font(label, font);
     ps_ui_fit(label);
@@ -110,26 +104,27 @@ static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
     char title[64];
     char meta[80];
     bool has_name = smart_name(m, title, sizeof(title));
-    (void)line_label(parent, title, has_name ? M3E_ROLE_ON_SURFACE : M3E_ROLE_ON_SURFACE_VARIANT,
+    (void)line_label(parent, title,
+                     has_name ? PS_UI_M3_ROLE_ON_SURFACE : PS_UI_M3_ROLE_ON_SURFACE_VARIANT,
                      pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
     meta_text(meta, sizeof(meta), m);
-    (void)line_label(parent, meta, M3E_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+    (void)line_label(parent, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
 }
 
 static void caption_pill(lv_obj_t *parent, const ps_ui_model *m) {
     char title[64];
     char meta[80];
-    lv_obj_t *pill = m3e_overlay_pill_create(parent);
+    lv_obj_t *pill = ps_ui_m3_overlay_pill_create(parent);
     if (!pill)
         return;
     smart_name(m, title, sizeof(title));
     meta_text(meta, sizeof(meta), m);
     lv_obj_set_floating(pill, true);
     lv_obj_set_width(pill, LV_PCT(92));
-    lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -m3e_scale_px(1));
-    (void)line_label(pill, title, M3E_ROLE_ON_SURFACE,
+    lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -ps_ui_m3_scale_px(1));
+    (void)line_label(pill, title, PS_UI_M3_ROLE_ON_SURFACE,
                      pick_font(&lv_font_montserrat_12, &lv_font_montserrat_14));
-    (void)line_label(pill, meta, M3E_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
+    (void)line_label(pill, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, &lv_font_montserrat_10);
     passthrough(pill);
 }
 
@@ -157,21 +152,21 @@ static void print_pressed(lv_event_t *e) {
     if (name && name[0] != '\0') {
         snprintf(s_reprint_name, sizeof(s_reprint_name), "%s", name);
         if (reprint_available(m))
-            m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(reprint_last_confirm), s_reprint_name,
-                               PS_UI_TR(reprint), PS_UI_TR(cancel), reprint_confirmed, NULL);
+            ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(reprint_last_confirm), s_reprint_name,
+                                    PS_UI_TR(reprint), PS_UI_TR(cancel), reprint_confirmed, NULL);
         else
             ps_modal_print(ps_ui_layer(), s_reprint_name);
     } else
         ps_ui_show_screen(PS_SCREEN_ID_print);
 }
 
-static lv_obj_t *action_button(lv_obj_t *parent, const char *text, m3e_button_variant_t variant,
-                               lv_event_cb_t cb) {
-    lv_obj_t *btn = m3e_button_create(parent, text, variant);
-    lv_obj_set_height(btn, m3e_scale_px(24));
+static lv_obj_t *action_button(lv_obj_t *parent, const char *text,
+                               ps_ui_m3_button_variant_t variant, lv_event_cb_t cb) {
+    lv_obj_t *btn = ps_ui_m3_button_create(parent, text, variant);
+    lv_obj_set_height(btn, ps_ui_m3_scale_px(24));
     lv_obj_set_width(btn, 0);
     lv_obj_set_flex_grow(btn, 1);
-    ps_ui_pad(btn, m3e_scale_px(1), 0, m3e_scale_px(2));
+    ps_ui_pad(btn, ps_ui_m3_scale_px(1), 0, ps_ui_m3_scale_px(2));
     ps_ui_text_font(lv_obj_get_child(btn, 0),
                     pick_font(&lv_font_montserrat_10, &lv_font_montserrat_12));
     ps_ui_button_fit(btn);
@@ -186,18 +181,18 @@ static void action_row(lv_obj_t *footer, const ps_ui_model *m) {
     lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(footer, 0, 0, m3e_scale_px(4));
+    ps_ui_pad(footer, 0, 0, ps_ui_m3_scale_px(4));
     if (ps_ui_queue_available(m) && m->queue_count > 0)
         snprintf(left, sizeof(left), "Queue (%u)", (unsigned)m->queue_count);
     else
         snprintf(left, sizeof(left), "Print Files");
-    (void)action_button(footer, left, M3E_BUTTON_STANDARD, files_pressed);
+    (void)action_button(footer, left, PS_UI_M3_BUTTON_STANDARD, files_pressed);
     (void)action_button(footer, reprint_available(m) ? "Reprint Last" : "Start Next",
-                        M3E_BUTTON_PILL, print_pressed);
+                        PS_UI_M3_BUTTON_PILL, print_pressed);
 }
 
 lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
@@ -211,15 +206,16 @@ lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 }
 
 lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
     ps_ui_card_inset(&card, PS_UI_CARD_TILE);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, 0, m3e_scale_px(4));
-    (void)ps_ui_thumb_box(card.body, thumb_key(ctx->model), m3e_scale_px(44), m3e_scale_px(44));
+    ps_ui_pad(card.body, 0, 0, ps_ui_m3_scale_px(4));
+    (void)ps_ui_thumb_box(card.body, thumb_key(ctx->model), ps_ui_m3_scale_px(44),
+                          ps_ui_m3_scale_px(44));
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);

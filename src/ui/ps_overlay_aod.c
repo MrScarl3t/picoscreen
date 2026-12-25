@@ -12,12 +12,10 @@
 #include <time.h>
 
 #include "core/ps_i18n.h"
-#include "m3e/m3e_progress.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define AOD_TIMER_MS 1000u
 #define AOD_SHIFT_MS 60000u
@@ -45,9 +43,9 @@ static bool s_pixel_shift;
 static uint32_t s_shift_tick;
 static uint8_t s_shift_index;
 
-static lv_obj_t *make_label(lv_obj_t *parent, m3e_text_role_t role, const lv_font_t *font,
+static lv_obj_t *make_label(lv_obj_t *parent, ps_ui_m3_text_role_t role, const lv_font_t *font,
                             lv_opa_t opa) {
-    lv_obj_t *label = m3e_label_create(parent, "", role, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = ps_ui_m3_label_create(parent, "", role, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_m3_color(label, LV_STYLE_TEXT_COLOR, lv_color_white(), 0);
     if (font)
         ps_ui_text_font(label, font);
@@ -74,8 +72,8 @@ static void apply_shift(void) {
     if (!s_content)
         return;
     if (s_pixel_shift) {
-        x = m3e_scale_px(k_shift[s_shift_index][0]);
-        y = m3e_scale_px(k_shift[s_shift_index][1]);
+        x = ps_ui_m3_scale_px(k_shift[s_shift_index][0]);
+        y = ps_ui_m3_scale_px(k_shift[s_shift_index][1]);
     }
     ps_ui_m3_num(s_content, LV_STYLE_TRANSLATE_X, x, 0);
     ps_ui_m3_num(s_content, LV_STYLE_TRANSLATE_Y, y, 0);
@@ -127,8 +125,8 @@ static void update_content(const ps_ui_model *m) {
         if (progress > 1.0f)
             progress = 1.0f;
         pct = (uint32_t)(progress * 100.0f + 0.5f);
-        if (m3e_bar_value(s_progress_bar) != (int32_t)pct)
-            m3e_bar_set_value(s_progress_bar, (int32_t)pct);
+        if (ps_ui_m3_bar_value(s_progress_bar) != (int32_t)pct)
+            ps_ui_m3_bar_set_value(s_progress_bar, (int32_t)pct);
         snprintf(text, sizeof(text), "%u%% complete", (unsigned)pct);
         ps_ui_label_set_if_changed(s_progress_label, text);
     }
@@ -208,28 +206,29 @@ static void create_root(void) {
     lv_obj_set_flex_flow(s_content, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_content, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_m3_num(s_content, LV_STYLE_PAD_ROW, m3e_space(1), 0);
+    ps_ui_m3_num(s_content, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
 
-    s_clock = make_label(s_content, M3E_TEXT_TITLE, &lv_font_montserrat_28, 220);
-    s_status = make_label(s_content, M3E_TEXT_BODY, &lv_font_montserrat_14, 200);
+    s_clock = make_label(s_content, PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_28, 220);
+    s_status = make_label(s_content, PS_UI_M3_TEXT_BODY, &lv_font_montserrat_14, 200);
 
     s_eta_box = make_box(s_content);
-    (void)make_label(s_eta_box, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 180);
+    (void)make_label(s_eta_box, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 180);
     ps_ui_label_set_if_changed(lv_obj_get_child(s_eta_box, 0), "Estimated time left");
-    s_eta_value = make_label(s_eta_box, M3E_TEXT_TITLE, &lv_font_montserrat_24, 220);
+    s_eta_value = make_label(s_eta_box, PS_UI_M3_TEXT_TITLE, &lv_font_montserrat_24, 220);
 
     s_progress_box = make_box(s_content);
     lv_obj_set_width(s_progress_box, LV_PCT(100));
-    s_progress_bar = m3e_bar_create(s_progress_box);
+    s_progress_bar = ps_ui_m3_bar_create(s_progress_box);
     lv_obj_set_width(s_progress_bar, LV_PCT(100));
     ps_ui_m3_num(s_progress_bar, LV_STYLE_OPA, 210, 0);
-    s_progress_label = make_label(s_progress_box, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 180);
+    s_progress_label =
+        make_label(s_progress_box, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 180);
 
-    s_job = make_label(s_content, M3E_TEXT_BODY, &lv_font_montserrat_14, 190);
+    s_job = make_label(s_content, PS_UI_M3_TEXT_BODY, &lv_font_montserrat_14, 190);
     lv_obj_set_width(s_job, LV_PCT(100));
     lv_label_set_long_mode(s_job, LV_LABEL_LONG_DOT);
     ps_ui_m3_num(s_job, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
-    s_temps = make_label(s_content, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 170);
+    s_temps = make_label(s_content, PS_UI_M3_TEXT_CAPTION, &lv_font_montserrat_12, 170);
 
     update_clock();
     model = ps_ui_model_get();

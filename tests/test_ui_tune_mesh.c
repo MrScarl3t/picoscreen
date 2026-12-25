@@ -13,9 +13,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -53,6 +50,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct tune_capture {
     gcode_capture commands;
@@ -178,6 +176,26 @@ void check_m17_tune(int32_t w, int32_t h) {
         PS_CHECK(capture.commands.calls == 8);
         PS_CHECK(strcmp(capture.commands.text,
                         "MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=2.20") == 0);
+    }
+
+    model.mpc_fan_breakpoints = 3;
+    model.mpc_ambient_sensor = true;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_console);
+    lv_obj_update_layout(ps_shell_content());
+    content = ps_shell_content();
+    test_ui_click_label_button(content, "Calibrate");
+    test_ui_click_label_button(content, "PID / MPC & Level");
+    lv_obj_update_layout(content);
+    card = find_card_by_title(content, "Kalico MPC filament feedforward");
+    PS_CHECK(card != NULL);
+    if (card) {
+        test_ui_click_label_button(card, "PETG (2.20)");
+        PS_CHECK(capture.commands.calls == 9);
+        PS_CHECK(strcmp(capture.commands.text,
+                        "MPC_SET HEATER=extruder FILAMENT_HEAT_CAPACITY=2.20 FAN_BREAKPOINTS=3 "
+                        "AMBIENT_SENSOR=1") == 0);
     }
 
     model.firmware = PS_FIRMWARE_KLIPPER;

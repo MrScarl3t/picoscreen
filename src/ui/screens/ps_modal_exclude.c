@@ -10,12 +10,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *s_dialog;
 static const ps_ui_model *s_model;
@@ -35,7 +33,7 @@ static void refresh_async(void *unused) {
 }
 
 static void close_pressed(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 
 static void dialog_deleted(lv_event_t *e) {
@@ -51,7 +49,7 @@ static void exclude_confirmed(void *user_data) {
     intent.confirmed = true;
     if (ps_ui_intent_submit(intent) == PS_OK) {
         if (s_dialog)
-            m3e_modal_close(s_dialog);
+            ps_ui_m3_modal_close(s_dialog);
         lv_async_call(refresh_async, NULL);
     }
     s_pending_name[0] = '\0';
@@ -66,93 +64,96 @@ static void object_pressed(lv_event_t *e) {
     if (name[0] == '\0')
         return;
     if (object_excluded(model, name)) {
-        char text[96];
-        snprintf(text, sizeof(text), "%s is already excluded", name);
+        char text[128];
+        snprintf(text, sizeof(text), PS_UI_TR(exclude_already_format), name);
         ps_ui_toast_show(text, 2200, false);
         return;
     }
     snprintf(s_pending_name, sizeof(s_pending_name), "%s", name);
-    char message[PS_NAME_MAX + 96];
-    snprintf(message, sizeof(message),
-             "Exclude %s from this print? Excluded objects stay skipped until the print ends.",
-             name);
-    m3e_confirm_dialog(ps_ui_layer(), "Exclude object?", message, "Exclude", PS_UI_TR(cancel),
-                       exclude_confirmed, NULL);
+    char message[PS_NAME_MAX + 128];
+    snprintf(message, sizeof(message), PS_UI_TR(exclude_confirm_body_format), name);
+    ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(exclude_confirm_title), message,
+                            PS_UI_TR(exclude), PS_UI_TR(cancel), exclude_confirmed, NULL);
 }
 
 static void map_tile(lv_obj_t *map, const ps_ui_model *model, uint8_t index, int32_t width_pct) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *tile = ps_ui_action_button(map, name, M3E_BUTTON_STANDARD, false, object_pressed,
+    lv_obj_t *tile = ps_ui_action_button(map, name, PS_UI_M3_BUTTON_STANDARD, false, object_pressed,
                                          (void *)(uintptr_t)index);
-    ps_ui_compact_button(tile, m3e_tokens_compact() ? 34 : 48);
+    ps_ui_compact_button(tile, ps_ui_m3_tokens_compact() ? 40 : 48);
     lv_obj_set_width(tile, LV_PCT(width_pct));
     lv_obj_set_flex_flow(tile, LV_FLEX_FLOW_COLUMN);
-    ps_ui_pad(tile, m3e_space(1), 0, 0);
+    ps_ui_pad(tile, ps_ui_m3_space(1), 0, 0);
     lv_obj_t *label = lv_obj_get_child(tile, 0);
     ps_ui_text_font(label, &lv_font_montserrat_10);
     if (gone)
-        m3e_style_apply_fg(label, M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_fit(label);
     ps_ui_text_center(label);
-    lv_obj_t *status = ps_ui_label(tile, gone ? "Excluded" : "Active", M3E_TEXT_MICRO,
-                                   gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_PRIMARY);
+    lv_obj_t *status = ps_ui_label(
+        tile, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
+        PS_UI_M3_TEXT_MICRO, gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_PRIMARY);
+    ps_ui_text_font(status, &lv_font_montserrat_10);
     ps_ui_text_center(status);
 }
 
 static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
     const char *name = model->objects[index];
     bool gone = object_excluded(model, name);
-    lv_obj_t *row = ps_ui_action_button(list, name, M3E_BUTTON_STANDARD, false, object_pressed,
+    lv_obj_t *row = ps_ui_action_button(list, name, PS_UI_M3_BUTTON_STANDARD, false, object_pressed,
                                         (void *)(uintptr_t)index);
-    ps_ui_compact_button(row, m3e_tokens_compact() ? 26 : 40);
+    ps_ui_compact_button(row, ps_ui_m3_tokens_compact() ? 32 : 44);
+    lv_obj_set_ext_click_area(row, ps_ui_m3_scale_px(8));
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, m3e_space(1), 0, m3e_space(2));
+    ps_ui_pad(row, ps_ui_m3_space(1), 0, ps_ui_m3_space(2));
     lv_obj_t *label = lv_obj_get_child(row, 0);
-    lv_obj_t *dot = ps_ui_dot(row, gone ? M3E_ROLE_OUTLINE : M3E_ROLE_PRIMARY, 8);
+    lv_obj_t *dot = ps_ui_dot(row, gone ? PS_UI_M3_ROLE_OUTLINE : PS_UI_M3_ROLE_PRIMARY, 8);
     lv_obj_move_to_index(dot, 0);
     if (gone)
-        m3e_style_apply_fg(label, M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(label, 1);
     ps_ui_fit(label);
     lv_obj_set_width(label, 0);
-    lv_obj_t *chip = ps_ui_chip(row, gone ? "Excluded" : "Active",
-                                gone ? M3E_ROLE_SURFACE_CONTAINER : M3E_ROLE_PRIMARY_CONTAINER,
-                                gone ? M3E_ROLE_ON_SURFACE_VARIANT : M3E_ROLE_ON_PRIMARY_CONTAINER);
+    lv_obj_t *chip =
+        ps_ui_chip(row, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
+                   gone ? PS_UI_M3_ROLE_SURFACE_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+                   gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_text_font(chip, &lv_font_montserrat_10);
 }
 
 static void section_caption(lv_obj_t *parent, const char *text) {
-    lv_obj_t *label = ps_ui_caption(parent, text, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label = ps_ui_caption(parent, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_font(label, &lv_font_montserrat_10);
 }
 
 static void build_map(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
-    section_caption(body, "2D BUILD PLATE MAP");
-    ps_card_parts plate = ps_ui_card_std(body, NULL, M3E_CARD_STANDARD);
-    ps_ui_card_inset(&plate, PS_UI_CARD_COMPACT);
-    lv_obj_set_flex_flow(plate.body, LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_set_flex_align(plate.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
-                          LV_FLEX_ALIGN_START);
-    ps_ui_pad(plate.body, 0, m3e_space(1), m3e_space(1));
+    section_caption(body, PS_UI_TR(exclude_map_caption));
+    lv_obj_t *plate = ps_ui_surface_box(body, LV_SIZE_CONTENT, PS_UI_M3_ROLE_SURFACE_LOW, true);
+    lv_obj_set_width(plate, LV_PCT(100));
+    ps_ui_m3_style_apply_shape(plate, PS_UI_M3_SHAPE_MD);
+    lv_obj_set_flex_flow(plate, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(plate, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(plate, ps_ui_m3_space(1), ps_ui_m3_space(1), ps_ui_m3_space(1));
     uint8_t cols = count <= 3 ? count : count == 4 ? 2 : count <= 9 ? 3 : 4;
-    int32_t pct = cols == 1 ? 64 : cols == 2 ? 47 : cols == 3 ? 31 : 23;
+    int32_t pct = cols == 1 ? 100 : cols == 2 ? 44 : cols == 3 ? 29 : 21;
     for (uint8_t i = 0; i < count; i++)
-        map_tile(plate.body, model, i, pct);
+        map_tile(plate, model, i, pct);
 }
 
 static void build_list(lv_obj_t *body, const ps_ui_model *model, uint8_t count) {
-    char title[32];
-    snprintf(title, sizeof(title), "OBJECT LIST (%u)", (unsigned)count);
+    char title[96];
+    snprintf(title, sizeof(title), PS_UI_TR(exclude_list_caption_format), (unsigned)count);
     section_caption(body, title);
     for (uint8_t i = 0; i < count; i++)
         list_row(body, model, i);
 }
 
 static void empty_state(lv_obj_t *body, bool cap_ok) {
-    const char *message = cap_ok ? "No build-plate objects were reported for this print."
-                                 : "This printer does not report Exclude Object support.";
+    const char *message =
+        cap_ok ? PS_UI_TR(exclude_empty_no_objects) : PS_UI_TR(exclude_empty_unsupported);
     lv_obj_t *label = ps_ui_empty_state(body, message);
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(label, &lv_font_montserrat_12);
@@ -166,18 +167,18 @@ void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!parent || s_dialog)
         return;
     const ps_ui_model *model = ctx->model;
-    bool compact = m3e_tokens_compact();
-    lv_obj_t *dialog = ps_modal_open(parent, "Exclude Object (2D Build Plate Map)");
+    bool compact = ps_ui_m3_tokens_compact();
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(exclude_modal_title));
     if (!dialog)
         return;
-    m3e_modal_set_compact(dialog, true);
+    ps_ui_m3_modal_set_compact(dialog, true);
     s_dialog = dialog;
     s_model = model;
     lv_obj_add_event_cb(dialog, dialog_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, compact ? m3e_space(1) : m3e_space(2),
-              compact ? m3e_space(1) : m3e_space(2));
+    ps_ui_pad(body, 0, compact ? ps_ui_m3_space(1) : ps_ui_m3_space(2),
+              compact ? ps_ui_m3_space(1) : ps_ui_m3_space(2));
     lv_obj_set_scrollable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
 
@@ -191,12 +192,12 @@ void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         build_map(body, model, count);
         build_list(body, model, count);
     }
-    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TONAL);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TONAL);
     if (close) {
         lv_obj_set_width(close, LV_PCT(30));
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
-    ps_ui_pad_horizontal(body, lv_obj_get_style_width(body, LV_PART_SCROLLBAR) + m3e_space(1));
+    ps_ui_pad_horizontal(body, lv_obj_get_style_width(body, LV_PART_SCROLLBAR) + ps_ui_m3_space(1));
     ps_modal_finish(dialog);
 }

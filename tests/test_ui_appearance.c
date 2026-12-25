@@ -91,7 +91,7 @@ void check_font_switch(void) {
     PS_CHECK(ps_ui_model_get()->font == 2);
     model.font = 2;
     ps_ui_set_model(&model);
-    const lv_font_t *mono_font = m3e_font_resolve(&lv_font_montserrat_14);
+    const lv_font_t *mono_font = ps_ui_m3_font_resolve(&lv_font_montserrat_14);
     PS_CHECK(mono_font != &lv_font_montserrat_14);
     int mono = count_labels_with_font(lv_screen_active(), mono_font, &labels);
     PS_CHECK(labels > 0 && mono > 0 && mono < labels);
@@ -103,11 +103,11 @@ void check_font_switch(void) {
 }
 typedef struct theme_capture {
     int calls;
-    m3e_mode_t mode;
+    ps_ui_m3_mode_t mode;
     uint32_t seed;
 } theme_capture;
 
-static void capture_theme(m3e_mode_t mode, uint32_t seed, void *user) {
+static void capture_theme(ps_ui_m3_mode_t mode, uint32_t seed, void *user) {
     theme_capture *capture = user;
     capture->calls++;
     capture->mode = mode;
@@ -126,12 +126,12 @@ void check_theme_toggle_light(void) {
     PS_CHECK(ps_temp_open_dialog != NULL);
     ps_ui_theme_toggle();
     lv_obj_update_layout(ps_ui_layer());
-    PS_CHECK(ps_ui_model_get()->theme == M3E_MODE_LIGHT);
+    PS_CHECK(ps_ui_model_get()->theme == PS_UI_M3_MODE_LIGHT);
     PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(lv_screen_active(), LV_PART_MAIN),
-                         m3e_color(M3E_ROLE_SURFACE)));
+                         ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE)));
     if (ps_temp_open_dialog) {
         lv_color_t bg = lv_obj_get_style_bg_color(ps_temp_open_dialog, LV_PART_MAIN);
-        PS_CHECK(lv_color_eq(bg, m3e_color(M3E_ROLE_SURFACE_CONTAINER)));
+        PS_CHECK(lv_color_eq(bg, ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_CONTAINER)));
     }
     lv_obj_clean(ps_ui_layer());
     lv_refr_now(lv_display_get_default());
@@ -180,9 +180,9 @@ void check_color_modal(void) {
     collect_sliders(ps_ui_layer(), sliders, &slider_count, 3);
     PS_CHECK(slider_count == 3);
     if (slider_count == 3) {
-        m3e_slider_set_value(sliders[0], 120);
-        m3e_slider_set_value(sliders[1], 100);
-        m3e_slider_set_value(sliders[2], 50);
+        ps_ui_m3_slider_set_value(sliders[0], 120);
+        ps_ui_m3_slider_set_value(sliders[1], 100);
+        ps_ui_m3_slider_set_value(sliders[2], 50);
         for (int i = 0; i < 3; i++)
             lv_obj_send_event(sliders[i], LV_EVENT_VALUE_CHANGED, NULL);
     }
@@ -199,9 +199,9 @@ void check_color_modal(void) {
         lv_obj_send_event(lv_obj_get_parent(apply), LV_EVENT_CLICKED, NULL);
     test_ui_advance_ms(30);
     uint32_t expected = 255u << 8;
-    PS_CHECK(tc.calls == 1 && tc.seed == expected && tc.mode == M3E_MODE_DARK);
+    PS_CHECK(tc.calls == 1 && tc.seed == expected && tc.mode == PS_UI_M3_MODE_DARK);
     PS_CHECK(ps_ui_model_get()->seed == expected);
-    PS_CHECK(m3e_tokens_seed() == expected);
+    PS_CHECK(ps_ui_m3_tokens_seed() == expected);
     PS_CHECK(ac.calls == 1 && ac.action == PS_UI_ACTION_SAVE_CONFIG && ac.arg == 0);
     PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == 0);
 

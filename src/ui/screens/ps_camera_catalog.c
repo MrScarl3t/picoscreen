@@ -71,6 +71,16 @@ static bool same_endpoint(const ps_camera_endpoint *a, const ps_camera_endpoint 
            strcmp(a->url.host, b->url.host) == 0 && strcmp(a->path, b->path) == 0;
 }
 
+static bool same_orientation(const ps_camera_entry *a, const ps_camera_entry *b) {
+    return a->rotation == b->rotation && a->flip_horizontal == b->flip_horizontal &&
+           a->flip_vertical == b->flip_vertical;
+}
+
+static int normalize_rotation(int64_t rotation) {
+    int value = (int)((rotation % 360 + 360) % 360);
+    return ((value + 45) / 90) * 90 % 360;
+}
+
 static void add_camera(ps_camera_entry *entries, unsigned *count, const ps_url *printer,
                        ps_camera_list list, yyjson_val *item, const char *key) {
     if (!yyjson_is_obj(item) || yyjson_is_false(yyjson_obj_get(item, "enabled")))
@@ -85,9 +95,17 @@ static void add_camera(ps_camera_entry *entries, unsigned *count, const ps_url *
         read_endpoint(&entry.stream, printer, yyjson_obj_get(item, "url"));
     if (!entry.snapshot.path[0] && !entry.stream.path[0])
         return;
+    const char *name = yyjson_get_str(yyjson_obj_get(item, "name"));
+    const char *source = yyjson_get_str(yyjson_obj_get(item, "source"));
+    entry.flip_horizontal =
+        yyjson_get_bool(yyjson_obj_get(item, native ? "flip_horizontal" : "flipX"));
+    entry.flip_vertical = yyjson_get_bool(yyjson_obj_get(item, native ? "flip_vertical" : "flipY"));
+    entry.rotation =
+        normalize_rotation(yyjson_get_sint(yyjson_obj_get(item, native ? "rotation" : "rotate")));
     for (unsigned i = 0; i < *count; ++i) {
         if (same_endpoint(&entries[i].snapshot, &entry.snapshot) &&
-            same_endpoint(&entries[i].stream, &entry.stream)) {
+            same_endpoint(&entries[i].stream, &entry.stream) &&
+            same_orientation(&entries[i], &entry)) {
             entries[i].snapshot.proxy |= entry.snapshot.proxy;
             entries[i].stream.proxy |= entry.stream.proxy;
             return;
@@ -95,18 +113,11 @@ static void add_camera(ps_camera_entry *entries, unsigned *count, const ps_url *
     }
     if (*count == PS_CAMERA_MAX)
         return;
-    const char *name = yyjson_get_str(yyjson_obj_get(item, "name"));
-    const char *source = yyjson_get_str(yyjson_obj_get(item, "source"));
     snprintf(entry.name, sizeof(entry.name), "%s", name && *name ? name : key ? key : "Camera");
     snprintf(entry.source, sizeof(entry.source), "%s",
              source   ? source
              : native ? "Moonraker"
                       : "Web UI database");
-    entry.flip_horizontal =
-        yyjson_get_bool(yyjson_obj_get(item, native ? "flip_horizontal" : "flipX"));
-    entry.flip_vertical = yyjson_get_bool(yyjson_obj_get(item, native ? "flip_vertical" : "flipY"));
-    int64_t rotation = yyjson_get_sint(yyjson_obj_get(item, native ? "rotation" : "rotate"));
-    entry.rotation = (int)((rotation % 360 + 360) % 360);
     entries[(*count)++] = entry;
 }
 

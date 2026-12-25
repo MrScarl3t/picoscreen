@@ -3,12 +3,11 @@
  * Ownership: Stateless value helpers; no widgets or retained state.
  * Thread/reentrancy: Single UI thread for image sizing (reads default display).
  * Allocation/lifetime: No heap; fixed stack locals only.
- * Related: ui/screens/ps_print_layout.h, libs/m3e/m3e_tokens.h
+ * Related: ui/screens/ps_print_layout.h, libs/m3e/ps_ui_m3_tokens.h
  */
 #include "ui/screens/ps_print_layout.h"
 
-#include "m3e/m3e_tokens.h"
-
+#include "ui/widgets/ps_ui_widgets.h"
 static ps_print_grid make_grid(uint8_t cols, uint8_t rows, bool list) {
     ps_print_grid grid;
     grid.cols = cols;
@@ -48,8 +47,8 @@ ps_print_grid ps_print_grid_resolve(int32_t width, int32_t height, uint8_t file_
 static ps_print_geometry grid_geometry(int32_t viewport_w, int32_t viewport_h, int32_t cols,
                                        int32_t rows, bool compact) {
     ps_print_geometry geo;
-    int32_t gap = m3e_space(1);
-    int32_t pad = compact ? m3e_scale_px(2) : m3e_space(1);
+    int32_t gap = ps_ui_m3_space(1);
+    int32_t pad = compact ? ps_ui_m3_scale_px(2) : ps_ui_m3_space(1);
     int32_t inner_w;
     int32_t inner_h;
     geo.gap = gap;
@@ -80,11 +79,11 @@ ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t view
     int32_t rows = (grid && grid->rows > 0) ? grid->rows : 2;
     if (grid && grid->list) {
         ps_print_geometry geo;
-        int32_t thumb = m3e_scale_px(compact ? 52 : 64);
-        geo.gap = m3e_space(1);
-        geo.pad = m3e_space(1);
+        int32_t thumb = ps_ui_m3_scale_px(compact ? 52 : 64);
+        geo.gap = ps_ui_m3_space(1);
+        geo.pad = ps_ui_m3_space(1);
         geo.tile_w = viewport_w > 0 ? viewport_w : 300;
-        geo.tile_h = thumb + m3e_space(4);
+        geo.tile_h = thumb + ps_ui_m3_space(4);
         geo.thumb_size = thumb;
         geo.thumb_w = thumb;
         geo.thumb_h = thumb;
@@ -99,15 +98,15 @@ ps_print_geometry ps_print_grid_geometry(const ps_print_grid *grid, int32_t view
         lv_display_t *disp = lv_display_get_default();
         int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 800;
         int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 480;
-        bool narrow = m3e_panel_dp(w) <= 480 && m3e_panel_dp(h) <= 320;
+        bool narrow = ps_ui_m3_panel_dp(w) <= 480 && ps_ui_m3_panel_dp(h) <= 320;
         bool bottom = h > w;
-        int32_t side = m3e_scale_px(narrow ? 44 : 74);
-        int32_t edge = m3e_scale_px(narrow ? 6 : 10);
+        int32_t side = ps_ui_m3_scale_px(narrow ? 44 : 74);
+        int32_t edge = ps_ui_m3_scale_px(narrow ? 6 : 10);
         if (viewport_w <= 0)
             viewport_w = w - (bottom ? 0 : side) - edge * 2;
         if (viewport_h <= 0)
-            viewport_h =
-                h - (bottom ? m3e_scale_px(60) : 0) - edge * 2 - m3e_scale_px(compact ? 88 : 96);
+            viewport_h = h - (bottom ? ps_ui_m3_scale_px(60) : 0) - edge * 2 -
+                         ps_ui_m3_scale_px(compact ? 88 : 96);
     }
     return grid_geometry(viewport_w, viewport_h, cols, rows, compact);
 }

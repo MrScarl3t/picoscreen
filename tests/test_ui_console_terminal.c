@@ -72,7 +72,7 @@ static void check_direction_control(const ps_ui_model *terminal) {
     ps_system_section_set(PS_SYS_COUNT);
 }
 
-void check_console_terminal(int32_t w, int32_t h, m3e_mode_t theme) {
+void check_console_terminal(int32_t w, int32_t h, ps_ui_m3_mode_t theme) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_console;

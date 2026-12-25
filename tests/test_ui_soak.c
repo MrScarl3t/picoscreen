@@ -12,7 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_tokens.h"
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "ui/ps_shell.h"
@@ -20,6 +19,7 @@
 #include "ui/screens/ps_modal_camera.h"
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_dryer.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #if PS_TIER_ID >= 3
 #include "ui/screens/ps_modal_mmu_path.h"
 #endif
@@ -231,7 +231,7 @@ int main(void) {
         int32_t h;
     } size_case_soak;
     static const size_case_soak sizes[] = {{532, 300}, {800, 480}};
-    static const m3e_mode_t modes[] = {M3E_MODE_DARK, M3E_MODE_LIGHT};
+    static const ps_ui_m3_mode_t modes[] = {PS_UI_M3_MODE_DARK, PS_UI_M3_MODE_LIGHT};
     lv_init();
     ps_ui_init();
     ps_policy_reset();

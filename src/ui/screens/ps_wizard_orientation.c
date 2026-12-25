@@ -10,11 +10,10 @@
 #include <stdio.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static const int32_t s_diagonals[] = {0, 35, 43, 50, 70};
 
@@ -49,37 +48,52 @@ static void screen_size_selected(lv_event_t *e) {
     lv_async_call(ps_wizard_rebuild, NULL);
 }
 
-static void phone_glyph(lv_obj_t *parent, bool active, m3e_role_t fg) {
+static void phone_glyph(lv_obj_t *parent, bool active, ps_ui_m3_role_t fg, int32_t degrees) {
     lv_obj_t *phone = lv_obj_create(parent);
     lv_obj_set_scrollable(phone, false);
-    lv_obj_set_size(phone, m3e_scale_px(12), m3e_scale_px(20));
+    bool landscape = degrees == 90 || degrees == 270;
+    lv_obj_set_size(phone, ps_ui_m3_scale_px(landscape ? 20 : 12),
+                    ps_ui_m3_scale_px(landscape ? 12 : 20));
     ps_ui_pad(phone, 0, 0, 0);
-    m3e_style_apply_bg(phone, active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(phone, fg);
-    m3e_style_apply_shape(phone, M3E_SHAPE_XS);
-    lv_obj_t *bar = ps_ui_dot(phone, fg, m3e_scale_px(2));
-    lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -m3e_scale_px(2));
+    ps_ui_m3_style_apply_bg(phone,
+                            active ? PS_UI_M3_ROLE_PRIMARY_CONTAINER : PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_style_apply_outline(phone, fg);
+    ps_ui_m3_style_apply_shape(phone, PS_UI_M3_SHAPE_XS);
+    lv_obj_t *bar = ps_ui_dot(phone, fg, ps_ui_m3_scale_px(2));
+    int32_t edge = ps_ui_m3_scale_px(2);
+    if (degrees == 180)
+        lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, edge);
+    else if (degrees == 90)
+        lv_obj_align(bar, LV_ALIGN_LEFT_MID, edge, 0);
+    else if (degrees == 270)
+        lv_obj_align(bar, LV_ALIGN_RIGHT_MID, -edge, 0);
+    else
+        lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -edge);
 }
 
 static void rotation_card(lv_obj_t *row, int32_t degrees, const char *name, bool active) {
     lv_obj_t *card = lv_obj_create(row);
     lv_obj_set_scrollable(card, false);
     lv_obj_set_clickable(card, true);
-    lv_obj_set_height(card, m3e_tokens_compact() ? m3e_scale_px(84) : m3e_scale_px(96));
+    lv_obj_set_height(card,
+                      ps_ui_m3_tokens_compact() ? ps_ui_m3_scale_px(84) : ps_ui_m3_scale_px(96));
     lv_obj_set_flex_grow(card, 1);
     lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card, m3e_space(2), m3e_space(1), 0);
-    m3e_style_apply_bg(card, active ? M3E_ROLE_PRIMARY_CONTAINER : M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(card, active ? M3E_ROLE_PRIMARY : M3E_ROLE_OUTLINE_VARIANT);
-    m3e_role_t fg = active ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE;
-    m3e_role_t sub = active ? M3E_ROLE_ON_PRIMARY_CONTAINER : M3E_ROLE_ON_SURFACE_VARIANT;
-    phone_glyph(card, active, sub);
+    ps_ui_pad(card, ps_ui_m3_space(2), ps_ui_m3_space(1), 0);
+    ps_ui_m3_style_apply_bg(card,
+                            active ? PS_UI_M3_ROLE_PRIMARY_CONTAINER : PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_style_apply_outline(card,
+                                 active ? PS_UI_M3_ROLE_PRIMARY : PS_UI_M3_ROLE_OUTLINE_VARIANT);
+    ps_ui_m3_role_t fg = active ? PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE;
+    ps_ui_m3_role_t sub =
+        active ? PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE_VARIANT;
+    phone_glyph(card, active, sub, degrees);
     char text[16];
     snprintf(text, sizeof(text), "%d°", (int)degrees);
-    lv_obj_t *deg = ps_ui_label(card, text, M3E_TEXT_TITLE, fg);
+    lv_obj_t *deg = ps_ui_label(card, text, PS_UI_M3_TEXT_TITLE, fg);
     ps_ui_text_font(deg, &lv_font_montserrat_20);
-    (void)ps_ui_label(card, name, M3E_TEXT_CAPTION, sub);
+    (void)ps_ui_label(card, name, PS_UI_M3_TEXT_CAPTION, sub);
     lv_obj_add_event_cb(card, rotation_selected, LV_EVENT_CLICKED, (void *)(intptr_t)degrees);
 }
 
@@ -95,20 +109,20 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
     const ps_ui_model *m = ps_ui_model_get();
     bool rotation_ok = ps_policy_setting_key_allowed("ui.display_rotate");
     bool size_ok = ps_policy_setting_key_allowed("display.screen_diagonal_in");
-    lv_obj_t *title =
-        ps_ui_label(body, PS_UI_TR(screen_orientation), M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(body, PS_UI_TR(screen_orientation), PS_UI_M3_TEXT_BODY,
+                                  PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_16);
     lv_obj_set_width(title, LV_PCT(100));
     ps_ui_text_center(title);
     if (!rotation_ok) {
-        (void)ps_ui_label(body, PS_UI_TR(orientation_locked), M3E_TEXT_CAPTION,
-                          M3E_ROLE_ON_SURFACE_VARIANT);
+        (void)ps_ui_label(body, PS_UI_TR(orientation_locked), PS_UI_M3_TEXT_CAPTION,
+                          PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     } else {
         lv_obj_t *row = ps_ui_row(body);
         lv_obj_set_width(row, LV_PCT(100));
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        ps_ui_pad(row, 0, 0, m3e_space(2));
+        ps_ui_pad(row, 0, 0, ps_ui_m3_space(2));
         int32_t rotation = m->rotation;
         if (rotation != 90 && rotation != 180 && rotation != 270)
             rotation = 0;
@@ -120,7 +134,7 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
     }
 
     lv_obj_t *size_title =
-        ps_ui_label(body, PS_UI_TR(screen_size), M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+        ps_ui_label(body, PS_UI_TR(screen_size), PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(size_title, &lv_font_montserrat_16);
     lv_obj_set_width(size_title, LV_PCT(100));
     ps_ui_text_center(size_title);
@@ -129,10 +143,10 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
                                   screen_size_selected);
     lv_obj_set_width(seg, LV_PCT(100));
     for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(9));
+        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     if (!size_ok) {
         disable_tree(seg);
-        (void)ps_ui_label(body, PS_UI_TR(screen_size_locked), M3E_TEXT_CAPTION,
-                          M3E_ROLE_ON_SURFACE_VARIANT);
+        (void)ps_ui_label(body, PS_UI_TR(screen_size_locked), PS_UI_M3_TEXT_CAPTION,
+                          PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     }
 }

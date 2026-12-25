@@ -6,10 +6,6 @@
  * Related: platform/ps_net_wifi.h, ui/screens/ps_system_pages.h, ps_text_keyboard.h
  */
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_icon.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
 #include "platform/ps_net_wifi.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -19,6 +15,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -37,7 +34,7 @@ static bool s_config_expanded;
 static lv_obj_t *network_row(lv_obj_t *parent);
 static void scan_open(lv_event_t *e);
 static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
-                           m3e_button_variant_t variant);
+                           ps_ui_m3_button_variant_t variant);
 static bool network_page_visible(void) {
     const ps_ui_model *model = ps_ui_model_get();
     return model != NULL && model->active_screen == PS_SCREEN_ID_system &&
@@ -56,7 +53,7 @@ static void job_completed(lv_timer_t *timer) {
         s_ap_count = result.ap_count;
         memcpy(s_aps, result.aps, sizeof(s_aps));
         if (s_scan_dialog && network_page_visible()) {
-            m3e_modal_close(s_scan_dialog);
+            ps_ui_m3_modal_close(s_scan_dialog);
             scan_open(NULL);
         }
     }
@@ -106,7 +103,7 @@ void ps_system_network_refresh(void) {
     if (s_job_timer)
         s_refresh_pending = true;
     else if (!start_job(PS_WIFI_JOB_REFRESH, NULL, NULL))
-        ps_ui_toast_show("Could not check network status", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(net_check_failed), 2200, true);
 }
 static void refresh_pressed(lv_event_t *e) {
     (void)e;
@@ -118,7 +115,7 @@ static void refresh_pressed(lv_event_t *e) {
 static void scan_pressed(lv_event_t *e) {
     if (!ps_policy_allow_network_edit() || s_job_timer)
         return;
-    m3e_modal_close(s_scan_dialog);
+    ps_ui_m3_modal_close(s_scan_dialog);
     scan_open(e);
 }
 static void disconnect_pressed(lv_event_t *e) {
@@ -126,7 +123,7 @@ static void disconnect_pressed(lv_event_t *e) {
     if (!ps_policy_allow_network_edit())
         return;
     if (!start_job(PS_WIFI_JOB_DISCONNECT, NULL, NULL))
-        ps_ui_toast_show("Could not start Wi-Fi disconnect", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(net_disconnect_failed), 2200, true);
     ps_sys_refresh_async();
 }
 static void connect_deleted(lv_event_t *e) {
@@ -137,10 +134,10 @@ static void connect_confirm(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
     const char *pass = s_pass_input ? lv_textarea_get_text(s_pass_input) : "";
     if (!ps_policy_allow_network_edit() || !start_job(PS_WIFI_JOB_CONNECT, s_connect_ssid, pass)) {
-        ps_ui_toast_show("Could not start Wi-Fi connection", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(net_connect_failed), 2200, true);
         return;
     }
-    m3e_modal_close(dialog);
+    ps_ui_m3_modal_close(dialog);
     ps_sys_refresh_async();
 }
 static void connect_pressed(lv_event_t *e) {
@@ -149,13 +146,13 @@ static void connect_pressed(lv_event_t *e) {
         s_job_timer)
         return;
     snprintf(s_connect_ssid, sizeof(s_connect_ssid), "%s", s_aps[index].ssid);
-    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), "Connect Wi-Fi");
+    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), PS_UI_TR(connect_wifi_title));
     if (!dialog)
         return;
     s_connect_dialog = dialog;
     lv_obj_add_event_cb(dialog, connect_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
-    (void)ps_ui_label(body, s_connect_ssid, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+    (void)ps_ui_label(body, s_connect_ssid, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     if (strcmp(s_aps[index].security, "Open") != 0) {
         s_pass_input = lv_textarea_create(body);
         lv_textarea_set_one_line(s_pass_input, true);
@@ -166,8 +163,8 @@ static void connect_pressed(lv_event_t *e) {
         lv_textarea_set_max_length(s_pass_input, 64);
         ps_text_keyboard(body, s_pass_input);
     }
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *connect = ps_modal_footer_button(dialog, PS_UI_TR(connect), M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *connect = ps_modal_footer_button(dialog, PS_UI_TR(connect), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(connect, connect_confirm, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
@@ -188,7 +185,7 @@ static void scan_open(lv_event_t *e) {
     if (!s_scan_dialog)
         return;
     lv_obj_add_event_cb(s_scan_dialog, scan_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(s_scan_dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(s_scan_dialog);
     if (e && !start_job(PS_WIFI_JOB_SCAN, NULL, NULL))
         s_ap_count = -1;
     if (s_job_timer)
@@ -198,49 +195,51 @@ static void scan_open(lv_event_t *e) {
     for (int i = 0; !s_job_timer && i < s_ap_count && i < NET_AP_MAX; i++) {
         lv_obj_t *row = network_row(body);
         if (strcmp(s_aps[i].security, "Open") != 0)
-            m3e_icon_create(row, M3E_ICON_LOCK, m3e_scale_px(20), M3E_ROLE_ON_SURFACE_VARIANT);
+            ps_ui_m3_icon_create(row, PS_UI_M3_ICON_LOCK, ps_ui_m3_scale_px(20),
+                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_t *info = ps_ui_col(row);
         lv_obj_set_flex_grow(info, 1);
-        ps_ui_fit(ps_ui_label(info, s_aps[i].ssid, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE));
+        ps_ui_fit(ps_ui_label(info, s_aps[i].ssid, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE));
         char text[48];
         snprintf(text, sizeof(text), "%s %u%% %s", LV_SYMBOL_WIFI, (unsigned)s_aps[i].signal_pct,
                  s_aps[i].connected ? PS_UI_TR(connected) : "");
-        ps_ui_fit(ps_ui_caption(info, text, M3E_ROLE_ON_SURFACE_VARIANT));
+        ps_ui_fit(ps_ui_caption(info, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT));
         network_action(row, s_aps[i].connected ? PS_UI_TR(reconnect) : PS_UI_TR(connect),
-                       connect_pressed, (void *)(intptr_t)i, M3E_BUTTON_FILLED);
+                       connect_pressed, (void *)(intptr_t)i, PS_UI_M3_BUTTON_FILLED);
     }
-    network_action(m3e_modal_footer(s_scan_dialog), PS_UI_TR(scan_wifi), scan_pressed, NULL,
-                   M3E_BUTTON_TONAL);
+    network_action(ps_ui_m3_modal_footer(s_scan_dialog), PS_UI_TR(scan_wifi), scan_pressed, NULL,
+                   PS_UI_M3_BUTTON_TONAL);
     ps_modal_finish(s_scan_dialog);
     ps_sys_refresh_async();
 }
 static lv_obj_t *network_row(lv_obj_t *parent) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(2));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(2));
     return row;
 }
 static void network_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
-                           m3e_button_variant_t variant) {
+                           ps_ui_m3_button_variant_t variant) {
     lv_obj_t *action = ps_ui_action_button(row, label, variant, s_job_timer != NULL, cb, data);
     ps_ui_dense(action);
-    lv_obj_set_size(action, LV_SIZE_CONTENT, m3e_scale_px(34));
-    lv_obj_set_ext_click_area(action, m3e_scale_px(7));
+    lv_obj_set_size(action, LV_SIZE_CONTENT, ps_ui_m3_scale_px(34));
+    lv_obj_set_ext_click_area(action, ps_ui_m3_scale_px(7));
 }
 static void build_status(lv_obj_t *parent, const ps_ui_model *model) {
     ps_wifi_status_read(&s_live);
     bool lan_active = model->mock_host_metrics || s_live.lan_connected || s_live.lan_ip[0];
     if (lan_active) {
         ps_card_parts lan = ps_sys_card(parent);
-        ps_ui_chip(lan.body, "LAN connected", M3E_ROLE_SUCCESS, M3E_ROLE_ON_SUCCESS);
-        ps_ui_kv_row(lan.body, "Adapter",
-                     model->mock_host_metrics
-                         ? (model->mock_usb_lan ? "USB LAN" : "Native LAN")
-                         : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
-        ps_sys_info(lan.body, "Interface",
+        ps_ui_chip(lan.body, PS_UI_TR(lan_connected), PS_UI_M3_ROLE_SUCCESS,
+                   PS_UI_M3_ROLE_ON_SUCCESS);
+        ps_sys_info(lan.body, PS_UI_TR(adapter_label),
+                    model->mock_host_metrics
+                        ? (model->mock_usb_lan ? PS_UI_TR(usb_lan) : PS_UI_TR(native_lan))
+                        : (s_live.lan_adapter[0] ? s_live.lan_adapter : "--"));
+        ps_sys_info(lan.body, PS_UI_TR(iface_label),
                     model->mock_host_metrics ? "eth0"
                                              : (s_live.lan_iface[0] ? s_live.lan_iface : "--"));
-        ps_sys_info(lan.body, "IP address",
+        ps_sys_info(lan.body, PS_UI_TR(ip_address),
                     model->mock_host_metrics ? "192.0.2.20"
                                              : (s_live.lan_ip[0] ? s_live.lan_ip : "--"));
     }
@@ -249,36 +248,38 @@ static void build_status(lv_obj_t *parent, const ps_ui_model *model) {
     lv_obj_t *head = network_row(card.body);
     lv_obj_t *title = ps_sys_heading(head, PS_UI_TR(current_connection));
     lv_obj_set_flex_grow(title, 1);
-    const char *link = !available ? "Wi-Fi unavailable"
-                                  : (s_live.connected ? "Wi-Fi connected" : "Wi-Fi disconnected");
+    const char *link =
+        !available ? PS_UI_TR(wifi_unavailable)
+                   : (s_live.connected ? PS_UI_TR(wifi_connected) : PS_UI_TR(wifi_disconnected));
     bool connected = available ? s_live.connected : s_live.ip[0] != '\0';
-    ps_ui_chip(head, link, connected ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
-               connected ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_chip(head, link, connected ? PS_UI_M3_ROLE_SUCCESS : PS_UI_M3_ROLE_SURFACE_HIGH,
+               connected ? PS_UI_M3_ROLE_ON_SUCCESS : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     if (s_live.ssid[0])
-        ps_sys_info(card.body, "SSID", s_live.ssid);
+        ps_sys_info(card.body, PS_UI_TR(ssid_label), s_live.ssid);
     if (s_live.ip[0])
-        ps_sys_info(card.body, "IP address", s_live.ip);
+        ps_sys_info(card.body, PS_UI_TR(ip_address), s_live.ip);
     if (s_live.gateway[0])
-        ps_sys_info(card.body, "Gateway", s_live.gateway);
+        ps_sys_info(card.body, PS_UI_TR(gateway_label), s_live.gateway);
     if (s_live.dns[0])
         ps_sys_info(card.body, PS_UI_TR(dns), s_live.dns);
     if (s_live.signal_dbm < 0) {
         char signal[32];
-        snprintf(signal, sizeof(signal), "%d dBm", s_live.signal_dbm);
+        snprintf(signal, sizeof(signal), PS_UI_TR(signal_dbm_format), s_live.signal_dbm);
         ps_sys_info(card.body, PS_UI_TR(signal), signal);
     }
     if ((available || s_live.ip[0]) && s_live.iface[0])
-        ps_sys_info(card.body, "Interface", s_live.iface);
+        ps_sys_info(card.body, PS_UI_TR(iface_label), s_live.iface);
     lv_obj_t *actions = network_row(parent);
     lv_obj_set_flex_flow(actions, LV_FLEX_FLOW_ROW_WRAP);
     if (available && ps_policy_allow_network_edit()) {
-        network_action(actions, PS_UI_TR(connect_change_wifi), scan_open, NULL, M3E_BUTTON_FILLED);
+        network_action(actions, PS_UI_TR(connect_change_wifi), scan_open, NULL,
+                       PS_UI_M3_BUTTON_FILLED);
         if (s_live.connected)
             network_action(actions, PS_UI_TR(disconnect), disconnect_pressed, NULL,
-                           M3E_BUTTON_OUTLINED);
+                           PS_UI_M3_BUTTON_OUTLINED);
     }
     network_action(actions, s_job_timer ? PS_UI_TR(network_checking) : PS_UI_TR(refresh),
-                   refresh_pressed, NULL, M3E_BUTTON_TONAL);
+                   refresh_pressed, NULL, PS_UI_M3_BUTTON_TONAL);
 }
 
 void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -294,7 +295,7 @@ void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     build_status(parent, ctx->model);
     if (!ps_policy_allow_network_edit())
         return;
-    ps_sys_action(parent, PS_UI_TR(ip_dns_settings), expand_config, NULL, M3E_BUTTON_TONAL);
+    ps_sys_action(parent, PS_UI_TR(ip_dns_settings), expand_config, NULL, PS_UI_M3_BUTTON_TONAL);
     if (s_config_expanded)
         ps_system_network_build_config(parent, &s_live);
 }

@@ -15,6 +15,8 @@ void ps_camera_fetch_set_printer(const ps_url *printer, const char *token);
 ps_camera_fetch *ps_camera_fetch_create(const ps_url *printer);
 void ps_camera_fetch_destroy(ps_camera_fetch *camera);
 bool ps_camera_fetch_start(ps_camera_fetch *camera, bool next);
+/* Applies user rotation (0/90/180/270 degrees) and flips after catalog metadata. */
+void ps_camera_fetch_set_transform(ps_camera_fetch *camera, int rotation, bool flip_h, bool flip_v);
 /* Returns true when the current request completes. Pixels remain valid until next request. */
 bool ps_camera_fetch_step(ps_camera_fetch *camera);
 const char *ps_camera_fetch_status(const ps_camera_fetch *camera);

@@ -1,6 +1,5 @@
 #include "config/ps_policy.h"
 #include "lvgl.h"
-#include "m3e/m3e_tokens.h"
 #include "net/ps_updates_net.h"
 #include "platform/ps_net_wifi.h"
 #include "ps_build_config.h"
@@ -9,6 +8,7 @@
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/screens/ps_system_pages.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -74,10 +74,11 @@ static int check_update_button_labels(lv_obj_t *obj, const char *text) {
         count += check_update_button_labels(lv_obj_get_child(obj, (int32_t)i), text);
     return count;
 }
-static void capture_check(ps_ui_action action, int32_t arg, void *user) {
+static bool capture_check(ps_ui_action action, int32_t arg, void *user) {
     (void)arg;
     if (action == PS_UI_ACTION_UPDATE_CHECK)
         ++*(int *)user;
+    return true;
 }
 #if !PS_OEM_LOCK_DEV
 static void check_channel(lv_obj_t *content, const char *selected) {
@@ -92,7 +93,8 @@ static void check_channel(lv_obj_t *content, const char *selected) {
         PS_CHECK(lv_obj_has_state(choice, LV_STATE_CHECKED) == active);
         PS_CHECK(lv_obj_get_style_bg_opa(choice, LV_PART_MAIN) == LV_OPA_COVER);
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(choice, LV_PART_MAIN),
-                             m3e_color(active ? M3E_ROLE_PRIMARY : M3E_ROLE_SECONDARY_CONTAINER)));
+                             ps_ui_m3_role_color(active ? PS_UI_M3_ROLE_PRIMARY
+                                                        : PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
     }
 }
 static void check_managed_channel_note(void) {
@@ -197,7 +199,7 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_system);
-    m3e_tokens_set_scale_pct(w == 800 ? 124 : 100);
+    ps_ui_m3_tokens_set_scale_pct(w == 800 ? 124 : 100);
     ps_ui_refresh_screen();
     content = ps_shell_content();
     lv_obj_update_layout(content);
@@ -287,12 +289,12 @@ void check_m21_system_updates(int32_t w, int32_t h) {
 #if !PS_OEM_LOCK_DEV
     check_dev_channel(channel);
 #endif
-    m3e_tokens_set_scale_pct(124);
+    ps_ui_m3_tokens_set_scale_pct(124);
     ps_ui_refresh_screen();
     content = ps_shell_content();
     lv_obj_update_layout(content);
     PS_CHECK(check_update_button_labels(content, "Update") == 2);
-    m3e_tokens_set_scale_pct(100);
+    ps_ui_m3_tokens_set_scale_pct(100);
     ps_ui_set_cfg_io(NULL, NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());

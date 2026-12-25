@@ -9,13 +9,12 @@
 
 #include "config/ps_policy.h"
 #include "core/ps_i18n.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_reset.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_system_pages_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void refresh_async(void *unused) {
     (void)unused;
@@ -40,13 +39,6 @@ static void fault_selected(lv_event_t *e) {
     if (index < 0 || index > 3)
         index = 1;
     ps_ui_notify_setting(PS_UI_SETTING_FAULT_ATTENTION, index);
-    lv_async_call(refresh_async, NULL);
-}
-static void log_selected(lv_event_t *e) {
-    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    if (index < 0 || index > 4)
-        index = 2;
-    ps_ui_notify_setting(PS_UI_SETTING_LOG_LEVEL, 4 - index);
     lv_async_call(refresh_async, NULL);
 }
 static void rebuild_language_async(void *unused) {
@@ -79,7 +71,7 @@ static void section_pressed(lv_event_t *e) {
 
 static lv_obj_t *segment_row(lv_obj_t *body, const char *title, const char *const *labels,
                              uint32_t count, uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *label = ps_ui_label(body, title, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = ps_ui_label(body, title, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
     lv_obj_set_width(seg, LV_PCT(100));
@@ -129,39 +121,25 @@ void ps_system_build_safety_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_modal_reset_attach_segment(lang_seg, PS_UI_TR(language), "ui.language", NULL);
         ps_sys_describe_segment(lang_seg, "ui.language");
     }
-    if (ps_policy_setting_key_allowed("ui.log_level")) {
-        int32_t log_level = (m->log_level >= 0 && m->log_level <= 4) ? m->log_level : 2;
-        static const char *const log_modes[] = {"ERROR", "WARN", "INFO", "DEBUG", "TRACE"};
-        lv_obj_t *log_seg = segment_row(card.body, PS_UI_TR(log_verbosity), log_modes, 5,
-                                        (uint32_t)(4 - log_level), log_selected);
-        ps_modal_reset_attach_segment(log_seg, PS_UI_TR(log_verbosity), "ui.log_level", NULL);
-        ps_sys_describe_segment(log_seg, "ui.log_level");
-        if (log_level <= 1) {
-            lv_obj_t *note = ps_ui_caption(card.body, PS_UI_TR(verbose_log), M3E_ROLE_WARNING);
-            lv_obj_set_width(note, LV_PCT(100));
-            lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
-            ps_ui_text_font(note, &lv_font_montserrat_10);
-        } else {
-            ps_sys_note(card.body, PS_UI_TR(daily_log));
-        }
-    }
     if (ps_policy_allow_wizard())
         ps_sys_action(card.body, PS_TR(setup, m->language), wizard_pressed, NULL,
-                      M3E_BUTTON_OUTLINED);
+                      PS_UI_M3_BUTTON_OUTLINED);
     card = ps_sys_card(parent);
     (void)ps_sys_heading(card.body, PS_UI_TR(links));
     ps_sys_action(card.body, PS_UI_TR(reliability_recovery), section_pressed,
-                  (void *)(intptr_t)PS_SYS_RELIABILITY, M3E_BUTTON_OUTLINED);
+                  (void *)(intptr_t)PS_SYS_RELIABILITY, PS_UI_M3_BUTTON_OUTLINED);
 
     if (ps_policy_setting_key_allowed("display.auto_sleep")) {
         ps_card_parts sleep_card = ps_sys_card(parent);
         const char *const delays[] = {PS_UI_TR(off), "1m", "3m", "5m", "10m", "15m", "30m"};
-        uint32_t sleep_active = (uint32_t)ps_sys_sleep_index(m->auto_sleep);
+        int32_t sleep_index = ps_sys_sleep_index(m->auto_sleep);
+        uint32_t sleep_active = sleep_index < 0 ? 7u : (uint32_t)sleep_index;
         lv_obj_t *sleep_seg = segment_row(sleep_card.body, PS_UI_TR(auto_sleep), delays, 7,
                                           sleep_active, sleep_selected);
         ps_ui_segment_fill(sleep_seg);
         ps_modal_reset_attach_segment(sleep_seg, PS_UI_TR(auto_sleep), "display.auto_sleep", NULL);
         ps_sys_describe_segment(sleep_seg, "display.auto_sleep");
+        ps_sys_sleep_custom_note(sleep_card.body, m->auto_sleep);
         ps_sys_note(sleep_card.body,
                     ps_policy_allow_config_ui() ? PS_UI_TR(applies_saves) : PS_UI_TR(applies));
     }

@@ -7,11 +7,6 @@
  */
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_print_layout.h"
@@ -20,6 +15,7 @@
 #include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_system_pages.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static int32_t s_tab_from = -1;
 
@@ -56,9 +52,10 @@ static void mounted_label(lv_obj_t *parent, const ps_ui_model *model) {
                 mounted++;
     }
     char text[32];
-    snprintf(text, sizeof(text), "Mounted %u/%u", (unsigned)mounted,
+    snprintf(text, sizeof(text), PS_UI_TR(spool_mounted_format), (unsigned)mounted,
              (unsigned)model->spools.spool_count);
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label =
+        ps_ui_label(parent, text, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(label, &lv_font_montserrat_10);
 }
 
@@ -67,11 +64,11 @@ static void mmu_pressed(lv_event_t *e) {
     ps_system_open_section(ps_ui_layer(), ps_ui_ctx_get(), PS_SYS_MMU);
 }
 
-static lv_obj_t *toolbar_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
-                                lv_event_cb_t cb) {
-    lv_obj_t *btn = m3e_button_create(parent, label, variant);
+static lv_obj_t *toolbar_button(lv_obj_t *parent, const char *label,
+                                ps_ui_m3_button_variant_t variant, lv_event_cb_t cb) {
+    lv_obj_t *btn = ps_ui_m3_button_create(parent, label, variant);
     ps_ui_dense(btn);
-    lv_obj_set_height(btn, m3e_scale_px(32));
+    lv_obj_set_height(btn, ps_ui_m3_scale_px(32));
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_10);
     lv_obj_set_ext_click_area(btn, 8);
     lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, NULL);
@@ -89,37 +86,50 @@ static uint8_t tool_count(const ps_ui_model *model) {
     return tools;
 }
 
+static void toolbar_divider(lv_obj_t *row) {
+    lv_obj_t *bar =
+        ps_ui_surface_box(row, ps_ui_m3_scale_px(18), PS_UI_M3_ROLE_OUTLINE_VARIANT, false);
+    if (!bar)
+        return;
+    lv_obj_set_width(bar, ps_ui_m3_scale_px(2));
+    lv_obj_set_clickable(bar, false);
+}
+
 static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
                           const ps_ui_ctx *ctx) {
-    static const char *const tabs[] = {"Toolheads", "Spoolman"};
+    const char *const tabs[] = {PS_UI_TR(toolheads), PS_UI_TR(spoolman)};
     lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_size(row, LV_PCT(100), m3e_scale_px(34));
+    lv_obj_set_size(row, LV_PCT(100), ps_ui_m3_scale_px(34));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_t *bar = m3e_connected_group_create(row);
+    lv_obj_t *bar = ps_ui_m3_connected_group_create(row);
     lv_obj_set_width(bar, LV_SIZE_CONTENT);
     int32_t initial = s_tab_from >= 0 ? s_tab_from : spools_tab();
     for (int32_t i = 0; i < 2; ++i) {
-        lv_obj_t *button =
-            m3e_connected_group_add(bar, tabs[i], i == initial, tab_pressed, (void *)(intptr_t)i);
-        lv_obj_set_height(button, m3e_scale_px(30));
+        lv_obj_t *button = ps_ui_m3_connected_group_add(bar, tabs[i], i == initial, tab_pressed,
+                                                        (void *)(intptr_t)i);
+        lv_obj_set_height(button, ps_ui_m3_scale_px(30));
     }
     if (s_tab_from >= 0)
-        m3e_connected_group_select(bar, (uint32_t)spools_tab(), true);
+        ps_ui_m3_connected_group_select(bar, (uint32_t)spools_tab(), true);
     if ((ctx->model->caps.flags & (PS_CAP_MMU | PS_CAP_AFC)) != 0u)
-        (void)toolbar_button(row, "MMU", M3E_BUTTON_STANDARD, mmu_pressed);
+        (void)toolbar_button(row, PS_UI_TR(spool_toolbar_mmu), PS_UI_M3_BUTTON_STANDARD,
+                             mmu_pressed);
     if (spools_tab() == 1) {
         static const char *const sorts[] = {"ID", "Rem%", "Mat", "Color"};
+        toolbar_divider(row);
         (void)ps_ui_segment(row, sorts, 4, (uint32_t)ps_spools_host_sort(), sort_pressed);
     }
     if (spools_tab() == 1)
         mounted_label(row, ctx->model);
     (void)ps_spools_dryer_button(row, ctx);
-    if (tools > 1)
+    if (tools > 1) {
+        toolbar_divider(row);
         ps_spools_filter_build(row, slot_total, tools);
+    }
 }
 
 static uint32_t grid_cols(uint8_t count, uint8_t layout) {
@@ -144,6 +154,16 @@ static int32_t ring_px(uint32_t cols, bool fill, uint8_t layout) {
     return cols == 2 ? 96 : (cols == 3 ? 80 : 68);
 }
 
+static void grid_spacer(lv_obj_t *row) {
+    lv_obj_t *spacer = ps_ui_row(row);
+    if (!spacer)
+        return;
+    lv_obj_set_width(spacer, 0);
+    lv_obj_set_height(spacer, 1);
+    lv_obj_set_flex_grow(spacer, 1);
+    lv_obj_set_clickable(spacer, false);
+}
+
 static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots, uint8_t count,
                        const char *empty_text, uint8_t total, uint8_t layout) {
     lv_obj_t *grid = ps_ui_col(parent);
@@ -155,18 +175,16 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
     ps_ui_transparent(grid);
     ps_ui_pad(grid, 0, 4, 4);
     if (count == 0) {
-        lv_obj_t *empty = ps_ui_label(grid, empty_text, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
-        lv_obj_set_width(empty, LV_PCT(100));
-        ps_ui_text_center(empty);
+        (void)ps_ui_empty_state(grid, empty_text);
         return;
     }
-    uint32_t cols = grid_cols(count, layout);
+    uint32_t cols = grid_cols(total, layout);
+    if (cols == 0)
+        cols = 1;
     uint32_t rows = (count + cols - 1) / cols;
     bool single_tool = spools_tab() == 0 && total == 1 && count == 1;
-    bool fill = single_tool || (layout == PS_PRINT_LAYOUT_AUTO && rows == 1);
-    uint32_t total_cols = grid_cols(total, layout);
-    int32_t ring =
-        ring_px(total_cols, layout == PS_PRINT_LAYOUT_AUTO && total <= total_cols, layout);
+    bool fill = single_tool || (layout == PS_PRINT_LAYOUT_AUTO && rows == 1 && total <= cols);
+    int32_t ring = ring_px(cols, layout == PS_PRINT_LAYOUT_AUTO && total <= cols, layout);
     for (uint32_t r = 0; r < rows; r++) {
         lv_obj_t *row = ps_ui_row(grid);
         lv_obj_set_width(row, LV_PCT(100));
@@ -174,15 +192,18 @@ static void build_grid(lv_obj_t *parent, const ps_spool_host_slot *const *slots,
             lv_obj_set_height(row, 0);
             lv_obj_set_flex_grow(row, 1);
         } else {
-            lv_obj_set_height(row, fill ? ring + m3e_scale_px(64)
-                                        : m3e_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
+            lv_obj_set_height(row,
+                              fill ? ring + ps_ui_m3_scale_px(64)
+                                   : ps_ui_m3_scale_px(layout == PS_PRINT_LAYOUT_LIST ? 104 : 120));
         }
         lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         ps_ui_pad(row, 0, 0, 4);
         for (uint32_t c = 0; c < cols; c++) {
             uint32_t i = r * cols + c;
-            if (i >= count)
-                break;
+            if (i >= count) {
+                grid_spacer(row);
+                continue;
+            }
             (void)ps_spools_card_create(row, slots[i], layout == PS_PRINT_LAYOUT_LIST, fill,
                                         spools_tab() == 1, ring);
         }
@@ -215,10 +236,10 @@ lv_obj_t *ps_screen_spools(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             shown[shown_count++] = slot;
     }
     build_toolbar(root, total, tools, ctx);
-    const char *empty = "No slots match this tool";
+    const char *empty = PS_UI_TR(spool_no_slots_match);
     if (tab == 1 && total == 0)
-        empty =
-            ps_spools_host_connected(&model->spools) ? "No spools in Spoolman" : "Spoolman offline";
+        empty = ps_spools_host_connected(&model->spools) ? PS_UI_TR(spool_no_spools_spoolman)
+                                                         : PS_UI_TR(spoolman_offline);
     build_grid(root, shown, shown_count, empty, total, model->file_layout);
     if (s_tab_from >= 0)
         ps_ui_tab_transition(lv_obj_get_child(root, -1));

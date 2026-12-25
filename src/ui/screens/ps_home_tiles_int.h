@@ -18,7 +18,7 @@ enum {
     PS_TILE_ALERTS,
     PS_TILE_TOOLHEAD,
     PS_TILE_BED,
-    PS_TILE_MOTORS,
+    PS_TILE_CHAMBER,
     PS_TILE_COOLDOWN,
     PS_TILE_COUNT
 };
@@ -31,7 +31,7 @@ typedef struct {
 } ps_tile;
 
 static inline bool motors_tile(const ps_ui_model *m, int id) {
-    return id == PS_TILE_MOTORS && m && (m->caps.flags & PS_CAP_CHAMBER) == 0u;
+    return id == PS_TILE_CHAMBER && m && (m->caps.flags & PS_CAP_CHAMBER) == 0u;
 }
 
 static inline bool heaters_targeted(const ps_ui_model *m) {

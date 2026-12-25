@@ -11,11 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
+#include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define PS_FILAMENT_AREA_CM2 0.0240528f
 #define PS_FILAMENT_DENSITY_DEFAULT 1.24f
@@ -55,18 +53,20 @@ float ps_spools_remaining_grams_per_m(const char *material) {
 
 void ps_spools_remaining_derive(const ps_spool_host_slot *slot, const ps_spool *spool, float *grams,
                                 float *total) {
-    float t = slot && slot->total_g > 0.0f ? slot->total_g : 1000.0f;
-    float g;
-    if (spool && spool->remaining_g > 0.0f && spool->remaining_pct > 0.0f)
+    float t = slot && slot->total_g > 0.0f ? slot->total_g : 0.0f;
+    if (t <= 0.0f && spool && spool->remaining_g > 0.0f && spool->remaining_pct > 0.0f)
         t = spool->remaining_g * 100.0f / spool->remaining_pct;
-    if (spool && spool->remaining_g > 0.0f)
-        g = spool->remaining_g;
-    else if (slot && slot->grams > 0.0f)
+    if (t <= 0.0f)
+        t = 1000.0f;
+    float g;
+    if (slot && slot->grams > 0.0f)
         g = slot->grams;
-    else if (spool && spool->remaining_pct >= 0.0f)
-        g = t * spool->remaining_pct / 100.0f;
+    else if (spool && spool->remaining_g > 0.0f)
+        g = spool->remaining_g;
     else if (slot && slot->has_pct)
         g = t * (float)slot->pct / 100.0f;
+    else if (spool && spool->remaining_pct >= 0.0f)
+        g = t * spool->remaining_pct / 100.0f;
     else
         g = t;
     if (grams)
@@ -86,12 +86,12 @@ static float clamp_grams(float grams) {
 static void refresh_unit(void) {
     for (uint8_t i = 0; i < 2; i++)
         if (s_unit_btns[i])
-            m3e_button_set_checked(s_unit_btns[i], i == s_unit);
+            ps_ui_m3_button_set_checked(s_unit_btns[i], i == s_unit);
 }
 
 static void sync_percent(void) {
-    if (s_percent && !m3e_slider_is_animating(s_percent))
-        m3e_slider_set_value(s_percent, ps_spools_remaining_pct());
+    if (s_percent && !ps_ui_m3_slider_is_animating(s_percent))
+        ps_ui_m3_slider_set_value(s_percent, ps_spools_remaining_pct());
 }
 
 static void refresh_input(void) {
@@ -145,7 +145,7 @@ static void input_changed(lv_event_t *e) {
 
 static void percent_changed(lv_event_t *event) {
     lv_obj_t *slider = lv_event_get_current_target(event);
-    s_grams = clamp_grams(s_total_g * (float)m3e_slider_get_value(slider) / 100.0f);
+    s_grams = clamp_grams(s_total_g * (float)ps_ui_m3_slider_get_value(slider) / 100.0f);
     s_touched = true;
     refresh_input();
     notify_changed();
@@ -167,8 +167,8 @@ static void remaining_deleted(lv_event_t *e) {
     s_user = NULL;
 }
 
-static lv_obj_t *compact(lv_obj_t *parent, const char *text, m3e_button_variant_t variant) {
-    lv_obj_t *btn = m3e_button_create(parent, text, variant);
+static lv_obj_t *compact(lv_obj_t *parent, const char *text, ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *btn = ps_ui_m3_button_create(parent, text, variant);
     ps_ui_compact_button(btn, 32);
     lv_obj_set_ext_click_area(btn, 8);
     ps_ui_text_font(lv_obj_get_child(btn, 0), &lv_font_montserrat_12);
@@ -196,12 +196,12 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_height(row, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
-    lv_obj_t *caption =
-        ps_ui_label(row, "REMAINING", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *caption = ps_ui_label(row, PS_UI_TR(spool_remaining_caption), PS_UI_M3_TEXT_CAPTION,
+                                    PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
 
-    lv_obj_t *minus = compact(row, "-", M3E_BUTTON_TONAL);
+    lv_obj_t *minus = compact(row, "-", PS_UI_M3_BUTTON_TONAL);
     lv_obj_add_event_cb(minus, step_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)-1);
     s_input = lv_textarea_create(row);
     lv_textarea_set_one_line(s_input, true);
@@ -212,18 +212,18 @@ void ps_spools_remaining_build(lv_obj_t *parent, const char *material, float gra
     lv_obj_set_size(s_input, 68, 36);
     ps_ui_text_font(s_input, &lv_font_montserrat_12);
     lv_obj_add_event_cb(s_input, input_changed, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_t *plus = compact(row, "+", M3E_BUTTON_TONAL);
+    lv_obj_t *plus = compact(row, "+", PS_UI_M3_BUTTON_TONAL);
     lv_obj_add_event_cb(plus, step_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)1);
 
     static const char *const units[] = {"g", "m"};
     for (uint8_t i = 0; i < 2; i++) {
-        s_unit_btns[i] = compact(row, units[i], M3E_BUTTON_TONAL);
+        s_unit_btns[i] = compact(row, units[i], PS_UI_M3_BUTTON_TONAL);
         lv_obj_add_event_cb(s_unit_btns[i], unit_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
     }
     lv_obj_update_layout(parent);
-    bool inline_slider = lv_obj_get_content_width(parent) >= m3e_scale_px(400);
-    s_percent =
-        m3e_slider_safe_create(inline_slider ? row : parent, 0, 100, ps_spools_remaining_pct());
+    bool inline_slider = lv_obj_get_content_width(parent) >= ps_ui_m3_scale_px(400);
+    s_percent = ps_ui_m3_slider_safe_create(inline_slider ? row : parent, 0, 100,
+                                            ps_spools_remaining_pct());
     if (inline_slider) {
         lv_obj_t *wrapper = lv_obj_get_parent(s_percent);
         lv_obj_set_width(wrapper, 0);

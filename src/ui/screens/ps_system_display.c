@@ -10,14 +10,12 @@
 #include <stdio.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_modal_color.h"
 #include "ui/screens/ps_modal_reset.h"
 #include "ui/screens/ps_system_pages_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 int32_t ps_system_display_rotation(const ps_ui_model *model) {
     int32_t rotation = model ? model->rotation : 0;
@@ -38,7 +36,7 @@ static void theme_selected(lv_event_t *e) {
     if (!ps_policy_allow_theme_edit() || !ps_policy_setting_key_allowed("theme.theme_mode"))
         return;
     uint32_t index = (uint32_t)(intptr_t)lv_event_get_user_data(e);
-    m3e_mode_t target = index == 0 ? M3E_MODE_DARK : M3E_MODE_LIGHT;
+    ps_ui_m3_mode_t target = index == 0 ? PS_UI_M3_MODE_DARK : PS_UI_M3_MODE_LIGHT;
     if (target != ps_ui_model_get()->theme)
         lv_async_call(theme_async, NULL);
 }
@@ -81,12 +79,12 @@ static void backlight_changed(lv_event_t *e) {
         return;
     lv_obj_t *label = lv_event_get_user_data(e);
     char text[32];
-    int32_t value = m3e_slider_get_value(lv_event_get_target(e));
+    int32_t value = ps_ui_m3_slider_get_value(lv_event_get_target(e));
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)value);
     if (label)
         lv_label_set_text(label, text);
     lv_obj_t *slider = lv_event_get_current_target(e);
-    if (!m3e_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
+    if (!ps_ui_m3_slider_is_animating(slider) && !lv_obj_has_state(slider, LV_STATE_PRESSED) &&
         value != ps_ui_model_get()->backlight)
         ps_ui_notify_setting(PS_UI_SETTING_BACKLIGHT, value);
 }
@@ -143,7 +141,7 @@ static bool s_policy_locked;
 
 static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
-    bool dark = m->theme == M3E_MODE_DARK;
+    bool dark = m->theme == PS_UI_M3_MODE_DARK;
     const char *const modes[] = {PS_UI_TR(dark), PS_UI_TR(light)};
     lv_obj_t *appearance = ps_sys_segment_row(card.body, PS_UI_TR(appearance), modes, 2,
                                               dark ? 0u : 1u, theme_selected);
@@ -153,20 +151,22 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *seeds = ps_ui_row(card.body);
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(seeds, 0, m3e_space(1), m3e_space(1));
-    (void)ps_modal_color_seed_row(seeds, m3e_scale_px(34), m3e_scale_px(20), true);
+    ps_ui_pad(seeds, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
+    (void)ps_modal_color_seed_row(seeds, ps_ui_m3_scale_px(34), ps_ui_m3_scale_px(20), true);
     (void)ps_sys_policy_gate(seeds, ps_policy_setting_key_allowed("theme.seed_color"),
                              &s_policy_locked);
 }
 
 static void build_view_mode(lv_obj_t *parent, const ps_ui_model *m) {
     ps_card_parts card = ps_sys_card(parent);
-    static const char *const modes[] = {"None", "Status", "Actions", "System"};
+    const char *const modes[] = {PS_UI_TR(view_mode_none), PS_UI_TR(view_mode_status),
+                                 PS_UI_TR(view_mode_actions), PS_UI_TR(view_mode_system)};
     uint32_t active =
         (m->overview_mode >= 0 && m->overview_mode <= 3) ? (uint32_t)m->overview_mode : 0u;
-    lv_obj_t *segment =
-        ps_sys_segment_row(card.body, "View Mode", modes, 4, active, overview_selected);
-    ps_sys_policy_segment(segment, "View Mode", "home.overview_mode", &s_policy_locked);
+    lv_obj_t *segment = ps_sys_segment_row(card.body, PS_UI_TR(view_mode_title), modes, 4, active,
+                                           overview_selected);
+    ps_sys_policy_segment(segment, PS_UI_TR(view_mode_title), "home.overview_mode",
+                          &s_policy_locked);
 }
 
 static void build_brightness(lv_obj_t *parent, const ps_ui_model *m) {
@@ -176,7 +176,7 @@ static void build_brightness(lv_obj_t *parent, const ps_ui_model *m) {
     snprintf(text, sizeof(text), PS_UI_TR(backlight_format), (int)backlight);
     lv_obj_t *backlight_label = ps_sys_heading(card.body, text);
     ps_sys_describe(backlight_label, PS_UI_TR(help_backlight));
-    lv_obj_t *slider = m3e_slider_safe_create(card.body, 10, 100, backlight);
+    lv_obj_t *slider = ps_ui_m3_slider_safe_create(card.body, 10, 100, backlight);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_VALUE_CHANGED, backlight_label);
     lv_obj_add_event_cb(slider, backlight_changed, LV_EVENT_READY, backlight_label);
     (void)ps_sys_policy_gate(slider, ps_policy_setting_key_allowed("display.backlight"),
@@ -199,7 +199,7 @@ static void build_screen(lv_obj_t *parent, const ps_ui_model *m) {
     ps_sys_policy_segment(rotation_seg, PS_UI_TR(rotation), "ui.display_rotate", &s_policy_locked);
 
     lv_obj_t *cal = ps_sys_action(card.body, PS_UI_TR(calibrate_touch), calibrate_pressed, NULL,
-                                  M3E_BUTTON_TONAL);
+                                  PS_UI_M3_BUTTON_TONAL);
     (void)ps_sys_policy_gate(cal, ps_policy_allow_calibration(), &s_policy_locked);
 }
 
@@ -220,8 +220,8 @@ static void build_presentation(lv_obj_t *parent, const ps_ui_model *m) {
                           &s_policy_locked);
 
     int32_t font = ps_sys_clamp_index(m->font, 0, 4, 0);
-    const char *const fonts[] = {PS_UI_TR(geometric), "Sans", "Mono", PS_UI_TR(material),
-                                 PS_UI_TR(condensed)};
+    const char *const fonts[] = {PS_UI_TR(geometric), PS_UI_TR(font_sans), PS_UI_TR(font_mono),
+                                 PS_UI_TR(material), PS_UI_TR(condensed)};
     lv_obj_t *font_seg =
         ps_sys_segment_row(card.body, PS_UI_TR(font), fonts, 5, (uint32_t)font, font_selected);
     ps_sys_policy_segment(font_seg, PS_UI_TR(font), "theme.font", &s_policy_locked);

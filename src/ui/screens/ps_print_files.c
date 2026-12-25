@@ -10,9 +10,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_overlay.h"
-#include "m3e/m3e_tokens.h"
-
 #include "core/ps_files.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
@@ -21,6 +18,7 @@
 #include "ui/screens/ps_print_folders.h"
 #include "ui/screens/ps_print_layout.h"
 #include "ui/screens/ps_print_titles.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 /* U+2022 BULLET: the only separator glyph present in the baked Montserrat fonts. */
 #define META_DOT " \xE2\x80\xA2 "
@@ -113,7 +111,7 @@ static void meta_text(const ps_file_entry *file, char *buf, size_t cap, bool wit
 static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps_print_grid *grid,
                            const ps_print_geometry *geom) {
     bool four = grid && grid->cols >= 4;
-    bool compact = m3e_tokens_compact();
+    bool compact = ps_ui_m3_tokens_compact();
     char title[PS_FILENAME_MAX];
     lv_obj_t *scrim;
     ps_card_parts card = ps_print_media_card(parent, geom->pad);
@@ -128,7 +126,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     (void)ps_print_badged_thumb_box(card.body, file->thumbnail, raw_name(file), geom->thumb_w,
                                     geom->thumb_h, geom->thumb_size);
 
-    scrim = m3e_overlay_scrim_create(card.body);
+    scrim = ps_ui_m3_overlay_scrim_create(card.body);
     if (scrim) {
         lv_obj_set_size(scrim, geom->thumb_w, LV_SIZE_CONTENT);
         lv_obj_set_floating(scrim, true);
@@ -136,7 +134,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
         lv_obj_set_clickable(scrim, false);
         lv_obj_set_event_bubble(scrim, true);
         ps_print_smart_title(raw_name(file), title, sizeof(title));
-        lv_obj_t *name = ps_ui_label(scrim, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+        lv_obj_t *name = ps_ui_label(scrim, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
         lv_obj_set_width(name, LV_PCT(100));
         ps_ui_text_font(name, (compact || four) ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
         ps_ui_fit(name);
@@ -146,7 +144,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
             meta_text(file, meta, sizeof(meta), false);
             if (meta[0] != '\0') {
                 lv_obj_t *line =
-                    ps_ui_label(scrim, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+                    ps_ui_label(scrim, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
                 lv_obj_set_width(line, LV_PCT(100));
                 ps_ui_text_font(line, &lv_font_montserrat_10);
                 ps_ui_fit(line);
@@ -160,13 +158,13 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
 }
 
 static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
-    bool compact = m3e_tokens_compact();
+    bool compact = ps_ui_m3_tokens_compact();
     int32_t thumb = compact ? 52 : 64;
     char meta[128];
     char title[PS_FILENAME_MAX];
-    ps_card_parts card = ps_print_media_card(parent, m3e_space(1));
+    ps_card_parts card = ps_print_media_card(parent, ps_ui_m3_space(1));
     lv_obj_set_width(card.card, LV_PCT(100));
-    lv_obj_set_height(card.card, thumb + m3e_space(4));
+    lv_obj_set_height(card.card, thumb + ps_ui_m3_space(4));
     ps_ui_min_height(card.card, 48);
     lv_obj_set_hidden(card.header, true);
     lv_obj_set_hidden(card.footer, true);
@@ -174,20 +172,26 @@ static lv_obj_t *list_row(lv_obj_t *parent, const ps_file_entry *file) {
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, 0, m3e_space(2));
-    (void)ps_print_badged_thumb(card.body, file->thumbnail, raw_name(file), thumb);
+    ps_ui_pad(card.body, 0, 0, ps_ui_m3_space(2));
+    (void)ps_ui_thumb(card.body, file->thumbnail, thumb);
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);
-    ps_ui_pad(info, 0, m3e_space(1), 0);
+    ps_ui_pad(info, 0, ps_ui_m3_space(1), 0);
     ps_print_smart_title(raw_name(file), title, sizeof(title));
-    lv_obj_t *name = ps_ui_label(info, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(name, LV_PCT(100));
+    lv_obj_t *title_row = ps_ui_row(info);
+    lv_obj_set_width(title_row, LV_PCT(100));
+    ps_ui_pad(title_row, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *name = ps_ui_label(title_row, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
+    lv_obj_set_flex_grow(name, 1);
+    lv_obj_set_width(name, 0);
     ps_ui_text_font(name, &lv_font_montserrat_12);
     ps_ui_fit(name);
+    (void)ps_print_type_badge(title_row, raw_name(file));
     meta_text(file, meta, sizeof(meta), true);
     if (meta[0] != '\0') {
-        lv_obj_t *line = ps_ui_label(info, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *line =
+            ps_ui_label(info, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(line, LV_PCT(100));
         ps_ui_text_font(line, &lv_font_montserrat_10);
         ps_ui_fit(line);
@@ -224,7 +228,7 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     const char *query = ps_print_query();
     uint8_t folders;
     lv_obj_t *content;
-    int32_t gap = m3e_space(1);
+    int32_t gap = ps_ui_m3_space(1);
     ps_print_folders_sync(m);
     content = lv_obj_create(parent);
     lv_obj_set_width(content, LV_PCT(100));
@@ -242,16 +246,16 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
     fill_index(m);
     if (!list)
         lv_obj_update_layout(content);
-    geom =
-        ps_print_grid_geometry(&grid, list ? 0 : lv_obj_get_content_width(content),
-                               list ? 0 : lv_obj_get_content_height(content), m3e_tokens_compact());
+    geom = ps_print_grid_geometry(&grid, list ? 0 : lv_obj_get_content_width(content),
+                                  list ? 0 : lv_obj_get_content_height(content),
+                                  ps_ui_m3_tokens_compact());
     folders = ps_print_folder_cards(content, m, query, &grid, &geom);
     if (s_files.visible_count == 0) {
         if (folders > 0)
             return content;
         lv_obj_t *label = ps_ui_label(
             content, query[0] != '\0' ? "No files match this search" : "This folder is empty",
-            M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE_VARIANT);
+            PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(label, LV_PCT(100));
         return content;
     }
@@ -267,7 +271,7 @@ lv_obj_t *ps_print_files_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     ps_print_folders_sync(ctx->model);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(root, 0, m3e_space(1), 0);
+    ps_ui_pad(root, 0, ps_ui_m3_space(1), 0);
     lv_obj_set_flex_align(root, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
     (void)ps_print_header(root, ctx);

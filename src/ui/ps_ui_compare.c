@@ -11,10 +11,15 @@ bool ps_ui_usb_differ(const ps_ui_model *m) {
             return true;
     }
     return m->usb_present != s_model.usb_present || m->usb_file_count != s_model.usb_file_count ||
+           m->usb_refreshing != s_model.usb_refreshing ||
            strcmp(m->usb_mount, s_model.usb_mount) != 0;
 }
 bool ps_ui_files_differ(const ps_ui_model *m) {
     if (ps_ui_usb_differ(m) || m->job_thumb_revision != s_model.job_thumb_revision ||
+        m->current_meta_valid != s_model.current_meta_valid ||
+        m->current_estimated_s != s_model.current_estimated_s ||
+        m->current_filament_g != s_model.current_filament_g ||
+        strcmp(m->current_thumbnail, s_model.current_thumbnail) != 0 ||
         m->file_count != s_model.file_count || m->queue_count != s_model.queue_count ||
         m->history_count != s_model.history_count)
         return true;

@@ -13,14 +13,11 @@
 
 #include "config/ps_policy.h"
 #include "core/ps_diag.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_dev_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #if PS_TIER_ID >= 3
 #include "ui/screens/ps_system_updates_pico.h"
 #endif
@@ -53,7 +50,7 @@ void ps_dev_version_tap(void) {
     }
     if (model && model->dev_mode) {
         s_taps = 0;
-        ps_ui_toast_show("Developer Mode is already enabled", DEV_TOAST_MS, false);
+        ps_ui_toast_show(PS_UI_TR(dev_already_enabled), DEV_TOAST_MS, false);
         return;
     }
     uint32_t now = lv_tick_get();
@@ -64,14 +61,13 @@ void ps_dev_version_tap(void) {
     if (s_taps >= DEV_TAPS_TO_UNLOCK) {
         s_taps = 0;
         ps_ui_notify_setting(PS_UI_SETTING_DEV_MODE, 1);
-        ps_ui_toast_show("Developer Mode Unlocked! Look at the new Dev tab in navigation.",
-                         DEV_TOAST_MS, false);
+        ps_ui_toast_show(PS_UI_TR(dev_unlocked_toast), DEV_TOAST_MS, false);
         lv_async_call(unlock_async, NULL);
         return;
     }
     int remaining = DEV_TAPS_TO_UNLOCK - s_taps;
     char text[80];
-    snprintf(text, sizeof(text), "Tap %d more time%s to unlock Developer Mode", remaining,
+    snprintf(text, sizeof(text), PS_UI_TR(dev_tap_more_format), remaining,
              remaining == 1 ? "" : "s");
     ps_ui_toast_show(text, DEV_TOAST_MS, false);
 }
@@ -87,27 +83,28 @@ static void disable_async(void *unused) {
 
 static void disable_pressed(lv_event_t *e) {
     (void)e;
-    m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(dev_disable_confirm),
-                       PS_UI_TR(dev_disable_confirm_note), PS_UI_TR(disable), PS_UI_TR(cancel),
-                       disable_confirmed, NULL);
+    ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(dev_disable_confirm),
+                            PS_UI_TR(dev_disable_confirm_note), PS_UI_TR(disable), PS_UI_TR(cancel),
+                            disable_confirmed, NULL);
 }
 
 static void disable_confirmed(void *unused) {
     (void)unused;
     s_taps = 0;
     ps_ui_notify_setting(PS_UI_SETTING_DEV_MODE, 0);
-    ps_ui_toast_show("Developer Mode Disabled", DEV_TOAST_MS, false);
+    ps_ui_toast_show(PS_UI_TR(dev_disabled_toast), DEV_TOAST_MS, false);
     lv_async_call(disable_async, NULL);
 }
 
 static void profile_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    if (index < 0 || index > 2)
+    if (index < 0 || index > 3)
         return;
-    static const char *const toasts[] = {
-        "Eco performance profile applied",
-        "Balanced performance profile applied",
-        "Full performance profile applied",
+    const char *toasts[] = {
+        PS_UI_TR(profile_eco_toast),
+        PS_UI_TR(profile_balanced_toast),
+        PS_UI_TR(profile_full_toast),
+        PS_UI_TR(profile_custom_toast),
     };
     ps_ui_notify_setting(PS_UI_SETTING_PROFILE, index);
     ps_ui_toast_show(toasts[index], DEV_TOAST_MS, false);
@@ -119,23 +116,24 @@ static void build_header(lv_obj_t *root) {
     lv_obj_set_width(head, LV_PCT(100));
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(head, 0, 0, m3e_space(1));
+    ps_ui_pad(head, 0, 0, ps_ui_m3_space(1));
 
     lv_obj_t *left = ps_ui_col(head);
     lv_obj_set_width(left, 0);
     lv_obj_set_flex_grow(left, 1);
-    lv_obj_t *title = ps_ui_label(left, "Developer Mode & Resource Optimizer", M3E_TEXT_CAPTION,
-                                  M3E_ROLE_WARNING);
+    lv_obj_t *title =
+        ps_ui_label(left, PS_UI_TR(dev_header_title), PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_WARNING);
     ps_ui_text_font(title, &lv_font_montserrat_14);
     lv_obj_set_width(title, LV_PCT(100));
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
-    lv_obj_t *sub = ps_ui_label(left, PS_UI_TR(dev_illustrative_cost), M3E_TEXT_MICRO,
-                                M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *sub = ps_ui_label(left, PS_UI_TR(dev_illustrative_cost), PS_UI_M3_TEXT_MICRO,
+                                PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(sub, &lv_font_montserrat_10);
     lv_obj_set_width(sub, LV_PCT(100));
     lv_label_set_long_mode(sub, LV_LABEL_LONG_WRAP);
 
-    lv_obj_t *disable = m3e_button_create(head, PS_UI_TR(dev_disable), M3E_BUTTON_OUTLINED);
+    lv_obj_t *disable =
+        ps_ui_m3_button_create(head, PS_UI_TR(dev_disable), PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_dense(disable);
     lv_obj_set_height(disable, 40);
     lv_obj_set_ext_click_area(disable, 4);
@@ -145,20 +143,21 @@ static void build_header(lv_obj_t *root) {
 static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     ps_card_parts card = ps_dev_card_new(root);
     ps_sys_describe(ps_dev_heading(card.body, PS_UI_TR(dev_profile)), PS_UI_TR(help_dev_profile));
-    ps_dev_note(card.body,
-                "Eco reduces redraws and disables expensive features. Balanced keeps normal "
-                "controls. Full enables richer graphics. Estimates are illustrative.");
+    ps_dev_note(card.body, PS_UI_TR(dev_profile_note));
     if (!ps_policy_setting_key_allowed("ui.profile")) {
-        ps_dev_note(card.body, "Profile selection is locked by OEM policy.");
+        ps_dev_note(card.body, PS_UI_TR(profile_locked));
         return;
     }
     int32_t profile = m ? m->profile : 0;
-    uint32_t active = (profile >= 0 && profile <= 2) ? (uint32_t)profile : 0u;
-    static const char *const labels[] = {"Eco", "Balanced", "Full"};
-    lv_obj_t *seg = ps_ui_segment_compact(card.body, labels, 3, active, profile_selected);
+    uint8_t active = (profile >= 0 && profile <= 3) ? (uint8_t)profile : 0u;
+    const char *labels[] = {PS_UI_TR(profile_eco), PS_UI_TR(profile_balanced), PS_UI_TR(full),
+                            PS_UI_TR(profile_custom)};
+    lv_obj_t *seg = ps_ui_segment_compact(card.body, labels, 4, active, profile_selected);
+    if (!seg)
+        return;
     ps_ui_segment_fill(seg);
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_height(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(28));
+        lv_obj_set_height(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(28));
 }
 
 static void add_metric(lv_obj_t *body, const char *name, const char *value) {
@@ -166,9 +165,9 @@ static void add_metric(lv_obj_t *body, const char *name, const char *value) {
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *left = ps_ui_label(row, name, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *left = ps_ui_label(row, name, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(left, &lv_font_montserrat_10);
-    lv_obj_t *right = ps_ui_label(row, value, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *right = ps_ui_label(row, value, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(right, &lv_font_montserrat_10);
 }
 
@@ -176,9 +175,9 @@ static void memory_metric(char *text, size_t cap, uint64_t kib) {
     if (!kib)
         snprintf(text, cap, "--");
     else if (kib >= 1024)
-        snprintf(text, cap, "%.1f MB", (double)kib / 1024.0);
+        snprintf(text, cap, PS_UI_TR(dev_mb_format), (double)kib / 1024.0);
     else
-        snprintf(text, cap, "%llu KB", (unsigned long long)kib);
+        snprintf(text, cap, PS_UI_TR(dev_kb_format), (unsigned long long)kib);
 }
 
 static void build_budget(lv_obj_t *root, const ps_ui_model *m) {
@@ -214,12 +213,13 @@ static void build_cfg_preview(lv_obj_t *root) {
     lv_obj_set_width(head, LV_PCT(100));
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(head, 0, 0, m3e_space(1));
-    lv_obj_t *title =
-        ps_ui_label(head, "Live picoscreen.cfg Preview", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    ps_ui_pad(head, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *title = ps_ui_label(head, PS_UI_TR(dev_cfg_preview_title), PS_UI_M3_TEXT_CAPTION,
+                                  PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     lv_obj_set_flex_grow(title, 1);
-    lv_obj_t *export_btn = m3e_button_create(head, "Export CFG", M3E_BUTTON_TONAL);
+    lv_obj_t *export_btn =
+        ps_ui_m3_button_create(head, PS_UI_TR(dev_export_cfg), PS_UI_M3_BUTTON_TONAL);
     ps_ui_dense(export_btn);
     lv_obj_set_height(export_btn, 40);
     lv_obj_set_ext_click_area(export_btn, 4);
@@ -240,12 +240,12 @@ static void build_cfg_preview(lv_obj_t *root) {
     lv_obj_set_scrollable(box, true);
     lv_obj_set_scroll_dir(box, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_OFF);
-    m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_MD);
-    ps_ui_pad(box, m3e_space(1), 0, 0);
-    lv_obj_t *text = ps_ui_label(box, n ? buf : "Configuration preview unavailable", M3E_TEXT_MICRO,
-                                 M3E_ROLE_ON_SURFACE);
+    ps_ui_m3_style_apply_bg(box, PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_style_apply_outline(box, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_MD);
+    ps_ui_pad(box, ps_ui_m3_space(1), 0, 0);
+    lv_obj_t *text = ps_ui_label(box, n ? buf : PS_UI_TR(dev_cfg_preview_unavailable),
+                                 PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     free(buf);
     ps_ui_text_font(text, &lv_font_montserrat_10);
     lv_obj_set_width(text, LV_PCT(100));
@@ -257,8 +257,7 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!ps_policy_allow_dev_mode()) {
         root = ps_ui_col(parent);
         lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-        ps_ui_caption(root, "Developer Mode is disabled by OEM policy.",
-                      M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_caption(root, PS_UI_TR(dev_disabled_policy), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         return root;
     }
     root = ps_ui_col(parent);
@@ -267,7 +266,7 @@ lv_obj_t *ps_screen_dev(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scrollable(root, true);
     lv_obj_set_scroll_dir(root, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(root, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(root, m3e_space(2), m3e_space(1), 0);
+    ps_ui_pad(root, ps_ui_m3_space(2), ps_ui_m3_space(1), 0);
     build_header(root);
 #if PS_TIER_ID >= 3
     if (ps_policy_allow_updates_ui()) {

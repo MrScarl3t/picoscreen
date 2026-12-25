@@ -9,8 +9,6 @@
 
 #include "lvgl.h"
 
-#include "m3e/m3e_tokens.h"
-
 #include "ps_test_util.h"
 #include "ps_ui_test_harness.h"
 #include "test_ui_internal.h"
@@ -21,6 +19,7 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static const char waiting_text[] = "Waiting for Klipper";
 static const char warning_text[] = "Klipper connection unavailable";

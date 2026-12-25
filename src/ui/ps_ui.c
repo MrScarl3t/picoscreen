@@ -13,9 +13,6 @@
 
 #include "config/ps_policy.h"
 #include "core/ps_budget.h"
-#include "m3e/m3e_motion.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_shell_banners.h"
@@ -31,6 +28,7 @@
 #include "ui/ps_ui_util.h"
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_system_pages.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static ps_layout s_layout;
 static char s_layout_path[160] = PS_LAYOUT_DEFAULT_PATH;
@@ -115,20 +113,20 @@ void ps_ui_init(void) {
     ps_ui_set_display_dark(false);
     ps_ui_set_panel_diagonal(0);
     ps_subjects_init();
-    m3e_motion_set_speed(100);
+    ps_ui_m3_motion_set_speed(100);
     const ps_tier_budget *tier = ps_tier_current();
     if (tier) {
         if (tier->motion == PS_MOTION_OFF)
-            m3e_motion_set_mode(M3E_MOTION_OFF);
+            ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
         else if (tier->motion == PS_MOTION_ESSENTIAL)
-            m3e_motion_set_mode(M3E_MOTION_ESSENTIAL);
+            ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_ESSENTIAL);
         else
-            m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+            ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
     }
     ps_ui_model_defaults_reset(&s_model);
     ps_ui_nav_init_memory();
     s_usb_prev = false;
-    m3e_tokens_set_font_family(M3E_FONT_SANS);
+    ps_ui_m3_tokens_set_font_family(PS_UI_M3_FONT_SANS);
     ps_layout_load(&s_layout, s_layout_path);
     ps_ui_context.layout = &s_layout;
     ps_ui_context.model = &s_model;
@@ -158,7 +156,7 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_model.dev_mode = ps_ui_effective_dev_mode(s_model.dev_mode);
     s_model.active_screen = ps_ui_allowed_screen(s_model.active_screen);
     ps_ui_events_observe(&s_model);
-    m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    ps_ui_m3_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     ps_ui_m3_init(display ? display : lv_display_get_default());
     (void)ps_ui_apply_scale(&s_model);
     ps_ui_apply_font_family(&s_model);
@@ -167,12 +165,12 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     if (parent) {
         lv_obj_remove_local_style_prop(parent, LV_STYLE_BG_COLOR, 0);
         lv_obj_remove_local_style_prop(parent, LV_STYLE_BG_OPA, 0);
-        m3e_style_apply_fill(parent, M3E_ROLE_SURFACE);
+        ps_ui_m3_style_apply_fill(parent, PS_UI_M3_ROLE_SURFACE);
     }
     if (screen && screen != parent) {
         lv_obj_remove_local_style_prop(screen, LV_STYLE_BG_COLOR, 0);
         lv_obj_remove_local_style_prop(screen, LV_STYLE_BG_OPA, 0);
-        m3e_style_apply_fill(screen, M3E_ROLE_SURFACE);
+        ps_ui_m3_style_apply_fill(screen, PS_UI_M3_ROLE_SURFACE);
     }
     ps_ui_top_layer = lv_layer_top();
     ps_overlays_attach(ps_ui_top_layer);
@@ -215,12 +213,17 @@ void ps_ui_set_model(const ps_ui_model *model) {
     if (active == PS_SCREEN_ID_home)
         page_reflow =
             page_reflow || ps_modal_camera_available(model) != ps_modal_camera_available(&s_model);
+    if (active == PS_SCREEN_ID_print)
+        page_reflow = page_reflow || model->link_state != s_model.link_state ||
+                      model->link_stale != s_model.link_stale ||
+                      model->control_enabled != s_model.control_enabled;
     if (active == PS_SCREEN_ID_print && ps_print_state_is_active(model->snap.state))
         page_reflow = page_reflow || model->animations != s_model.animations ||
                       model->motion_level != s_model.motion_level ||
                       strcmp(model->current_thumbnail, s_model.current_thumbnail) != 0;
 #if PS_TIER_ID >= 3
-    if (active == PS_SCREEN_ID_system && ps_system_section_current() == PS_SYS_UPDATES)
+    if (active == PS_SCREEN_ID_system && (ps_system_section_current() == PS_SYS_UPDATES ||
+                                          ps_system_section_current() == PS_SYS_RELIABILITY))
         page_reflow = page_reflow || model->link_state != s_model.link_state ||
                       model->link_stale != s_model.link_stale ||
                       model->control_enabled != s_model.control_enabled ||
@@ -233,7 +236,7 @@ void ps_ui_set_model(const ps_ui_model *model) {
     s_model.active_screen = active;
     ps_ui_events_observe(&s_model);
     if (theme_changed || seed_changed) {
-        m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+        ps_ui_m3_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
         ps_ui_refresh_styles();
     }
     if (ps_ui_apply_scale(&s_model)) {
@@ -292,15 +295,14 @@ bool ps_ui_request_action(ps_ui_action action, int32_t arg) {
     }
     if (s_action_observer == NULL)
         return false;
-    s_action_observer(action, arg, s_action_user);
-    return true;
+    return s_action_observer(action, arg, s_action_user);
 }
 
 void ps_ui_theme_toggle(void) {
     if (!ps_policy_setting_key_allowed("theme.theme_mode"))
         return;
-    s_model.theme = s_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
-    m3e_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    s_model.theme = s_model.theme == PS_UI_M3_MODE_DARK ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
+    ps_ui_m3_tokens_retheme(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
     ps_ui_refresh_styles();
     lv_subject_set_int(ps_subj_theme, (int32_t)s_model.theme);
     if (s_theme_observer != NULL)
@@ -313,7 +315,7 @@ void ps_ui_set_seed(uint32_t seed) {
     if (!ps_policy_setting_key_allowed("theme.seed_color"))
         return;
     s_model.seed = seed ? seed : PS_UI_DEFAULT_SEED;
-    m3e_tokens_retheme(s_model.seed, s_model.theme);
+    ps_ui_m3_tokens_retheme(s_model.seed, s_model.theme);
     ps_ui_refresh_styles();
     if (s_theme_observer != NULL)
         s_theme_observer(s_model.theme, s_model.seed, s_theme_user);

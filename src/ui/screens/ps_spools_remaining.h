@@ -3,7 +3,7 @@
  * Ownership: Owns static draft scalars and row widgets under the caller's modal body.
  * Thread/reentrancy: Single UI thread only; change callback fires after draft edits.
  * Allocation/lifetime: Static bounded state; widgets are LVGL-owned and reset on build.
- * Related: ui/screens/ps_spools_editor.c, ui/screens/ps_spools_host.h, libs/m3e/m3e_button.h
+ * Related: ui/screens/ps_spools_editor.c, ui/screens/ps_spools_host.h, libs/m3e/ps_ui_m3_button.h
  */
 #ifndef PS_SPOOLS_REMAINING_H
 #define PS_SPOOLS_REMAINING_H

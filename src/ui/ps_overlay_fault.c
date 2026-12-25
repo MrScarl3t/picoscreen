@@ -12,11 +12,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define FAULT_REASON_MAX 128
 #define FAULT_TEXT_MAX 192
@@ -121,14 +120,14 @@ static bool create_root(void) {
         rollback_root();
         return false;
     }
-    m3e_style_apply_fill(s_root, M3E_ROLE_ERROR);
+    ps_ui_m3_style_apply_fill(s_root, PS_UI_M3_ROLE_ERROR);
     ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
     ps_ui_m3_num(s_root, LV_STYLE_BORDER_WIDTH, 0, 0);
     ps_ui_m3_num(s_root, LV_STYLE_RADIUS, 0, 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, m3e_space(4), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, m3e_space(4), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, m3e_space(4), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, m3e_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, ps_ui_m3_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, ps_ui_m3_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, ps_ui_m3_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(4), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     if (!lv_obj_add_event_cb(s_root, fault_deleted, LV_EVENT_DELETE, NULL)) {
@@ -146,7 +145,7 @@ static bool create_root(void) {
 
     snprintf(text, sizeof(text), "%s\n\nTouch screen to acknowledge",
              s_reason[0] ? s_reason : "Printer fault");
-    s_label = m3e_label_create(s_root, text, M3E_TEXT_TITLE, M3E_ROLE_ON_ERROR);
+    s_label = ps_ui_m3_label_create(s_root, text, PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_ERROR);
     if (!s_label) {
         lv_obj_delete(s_root);
         rollback_root();

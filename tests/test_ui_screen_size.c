@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void check_screen_size_controls_800x480(void) {
     static const char *const labels[] = {"Screen Size", "Auto", "3.5\"", "4.3\"", "5.0\"", "7.0\""};
@@ -65,10 +63,10 @@ void check_screen_size_controls_800x480(void) {
     /* Two panels can share a framebuffer resolution but differ in physical size. */
     ps_ui_set_panel_diagonal(58);
     ps_ui_build(lv_screen_active(), &model);
-    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 58));
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 58));
     model.screen_diagonal_tenths = 43;
     ps_ui_set_model(&model);
-    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
     ps_ui_set_panel_diagonal(0);
     model.screen_diagonal_tenths = 0;
     ps_system_section_set(PS_SYS_DISPLAY);
@@ -87,8 +85,8 @@ void check_screen_size_controls_800x480(void) {
     PS_CHECK(capture.kind == PS_UI_SETTING_SCREEN_DIAGONAL);
     PS_CHECK(capture.value == 43);
     PS_CHECK(ps_ui_model_get()->screen_diagonal_tenths == 43);
-    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
-    PS_CHECK(m3e_tokens_scale_pct() >= 120);
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() >= 120);
     test_ui_advance_ms(20);
 
     PS_CHECK(ps_policy_parse(policy_text, strlen(policy_text)) == PS_OK);
@@ -102,12 +100,12 @@ void check_screen_size_controls_800x480(void) {
     test_ui_click_label_button(content, "5.0\"");
     PS_CHECK(capture.calls == calls_before);
     PS_CHECK(ps_ui_model_get()->screen_diagonal_tenths == 43);
-    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 43));
     ps_policy_reset();
     ps_ui_set_setting_observer(NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
-    m3e_tokens_set_scale_pct(100);
+    ps_ui_m3_tokens_set_scale_pct(100);
 }
 
 void check_wizard_screen_size_800x480(void) {
@@ -138,7 +136,7 @@ void check_wizard_screen_size_800x480(void) {
     PS_CHECK(capture.kind == PS_UI_SETTING_SCREEN_DIAGONAL);
     PS_CHECK(capture.value == 35);
     PS_CHECK(ps_ui_model_get()->screen_diagonal_tenths == 35);
-    PS_CHECK(m3e_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 35));
+    PS_CHECK(ps_ui_m3_tokens_scale_pct() == ps_layout_scale_pct(800, 480, 35));
     test_ui_advance_ms(20);
     ps_ui_set_setting_observer(NULL, NULL);
     ps_wizard_close();
@@ -146,5 +144,5 @@ void check_wizard_screen_size_800x480(void) {
     lv_obj_clean(lv_layer_top());
     ps_policy_reset();
     ps_system_section_set(PS_SYS_COUNT);
-    m3e_tokens_set_scale_pct(100);
+    ps_ui_m3_tokens_set_scale_pct(100);
 }

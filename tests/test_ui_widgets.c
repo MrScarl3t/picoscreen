@@ -113,14 +113,15 @@ static void check_spool_widget(void) {
     PS_CHECK(strcmp(lv_label_get_text(label), "100%") == 0);
 
     /* Retheme generation re-renders the existing raster in place. */
-    m3e_mode_t old_mode = m3e_tokens_mode();
+    ps_ui_m3_mode_t old_mode = ps_ui_m3_tokens_mode();
     uint32_t dark_sum = spool_checksum(dsc);
-    m3e_tokens_set_mode(old_mode == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK);
+    ps_ui_m3_tokens_set_mode(old_mode == PS_UI_M3_MODE_DARK ? PS_UI_M3_MODE_LIGHT
+                                                            : PS_UI_M3_MODE_DARK);
     ps_ui_m3_update();
     lv_obj_invalidate(spool);
     lv_refr_now(lv_display_get_default());
     PS_CHECK(spool_checksum(dsc) != dark_sum);
-    m3e_tokens_set_mode(old_mode);
+    ps_ui_m3_tokens_set_mode(old_mode);
     ps_ui_m3_update();
     lv_obj_invalidate(spool);
     lv_refr_now(lv_display_get_default());
@@ -350,7 +351,7 @@ static void check_temp_dialog_widget(void) {
     s_temp_apply_parent = NULL;
 
     /* UI-30 compact mode: all targets remain >=48 px effective. */
-    m3e_tokens_set_compact(true);
+    ps_ui_m3_tokens_set_compact(true);
     PS_CHECK(ps_ui_m3_compact());
     dialog = ps_temp_dialog_create(parent, "Temperature", 180.0f, temp_apply_cb, NULL);
     PS_CHECK(dialog != NULL);
@@ -364,7 +365,7 @@ static void check_temp_dialog_widget(void) {
             lv_obj_send_event(close, LV_EVENT_CLICKED, NULL);
         PS_CHECK(lv_obj_get_child_count(parent) == 0);
     }
-    m3e_tokens_set_compact(false);
+    ps_ui_m3_tokens_set_compact(false);
     lv_obj_delete(parent);
 }
 

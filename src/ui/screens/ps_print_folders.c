@@ -11,15 +11,12 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_icon_badge.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_print_actions.h"
 #include "ui/screens/ps_print_layout.h"
 #include "ui/screens/ps_print_screens.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define FOLDER_MAX PS_UI_FILES_MAX
 #define META_DOT " \xE2\x80\xA2 "
@@ -123,7 +120,7 @@ static void crumb_pressed(lv_event_t *e) {
 }
 
 static void add_crumb(lv_obj_t *bar, const char *text, int depth) {
-    lv_obj_t *btn = m3e_button_create(bar, text, M3E_BUTTON_TEXT);
+    lv_obj_t *btn = ps_ui_m3_button_create(bar, text, PS_UI_M3_BUTTON_TEXT);
     lv_obj_t *label = lv_obj_get_child(btn, 0);
     lv_obj_set_height(btn, 26);
     lv_obj_set_width(btn, LV_SIZE_CONTENT);
@@ -154,7 +151,7 @@ void ps_print_folder_breadcrumbs(lv_obj_t *parent) {
     lv_obj_set_width(bar, LV_PCT(100));
     lv_obj_set_height(bar, 26);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(bar, 0, 0, m3e_space(1));
+    ps_ui_pad(bar, 0, 0, ps_ui_m3_space(1));
     lv_obj_set_scrollable(bar, true);
     lv_obj_set_scroll_dir(bar, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(bar, LV_SCROLLBAR_MODE_OFF);
@@ -172,9 +169,10 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
                              const ps_print_geometry *geom) {
     bool list = grid && grid->list;
     bool four = grid && grid->cols >= 4;
-    bool compact = m3e_tokens_compact();
+    bool compact = ps_ui_m3_tokens_compact();
     char counts[48];
-    ps_card_parts card = ps_print_media_card(parent, (geom && !list) ? geom->pad : m3e_space(1));
+    ps_card_parts card =
+        ps_print_media_card(parent, (geom && !list) ? geom->pad : ps_ui_m3_space(1));
     lv_obj_t *info;
     lv_obj_t *name;
     lv_obj_t *meta;
@@ -191,8 +189,9 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
     lv_obj_set_flex_flow(card.body, list ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(card.body, list ? LV_FLEX_ALIGN_START : LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, m3e_space(1), list ? m3e_space(2) : 0);
-    (void)m3e_icon_badge_glyph(card.body, LV_SYMBOL_DIRECTORY, list ? 30 : (compact ? 32 : 40));
+    ps_ui_pad(card.body, 0, ps_ui_m3_space(1), list ? ps_ui_m3_space(2) : 0);
+    (void)ps_ui_m3_icon_badge_glyph(card.body, LV_SYMBOL_DIRECTORY,
+                                    list ? 30 : (compact ? 32 : 40));
     info = ps_ui_col(card.body);
     if (list) {
         lv_obj_set_flex_grow(info, 1);
@@ -201,7 +200,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
         lv_obj_set_width(info, LV_PCT(100));
     }
     ps_ui_pad(info, 0, 0, 0);
-    name = ps_ui_label(info, s_folders[index].name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    name = ps_ui_label(info, s_folders[index].name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_text_font(name, (list || (!four && !compact)) ? &lv_font_montserrat_12
                                                         : &lv_font_montserrat_10);
@@ -210,7 +209,7 @@ static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_gri
         ps_ui_text_center(name);
     snprintf(counts, sizeof(counts), "Folder" META_DOT "%u files",
              (unsigned)s_folders[index].count);
-    meta = ps_ui_label(info, counts, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    meta = ps_ui_label(info, counts, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(meta, LV_PCT(100));
     ps_ui_text_font(meta, &lv_font_montserrat_10);
     ps_ui_fit(meta);

@@ -9,8 +9,8 @@
 #include "ui/ps_overlay_fault_internal.h"
 
 #include "lvgl.h"
-#include "m3e/m3e_motion.h"
 #include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void ps_overlay_lock_attach(lv_obj_t *layer);
 void ps_overlay_lock_update(const ps_ui_model *model);
@@ -29,7 +29,7 @@ static bool s_display_dark;
 void ps_overlays_sync_motion(void) {
     bool frozen = s_display_dark || ps_overlay_aod_active() || ps_overlay_lock_is_locked() ||
                   ps_overlay_fault_is_active();
-    m3e_motion_set_decorations_paused(frozen);
+    ps_ui_m3_motion_set_decorations_paused(frozen);
     ps_ui_m3_set_frozen(frozen);
 }
 

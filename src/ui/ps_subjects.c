@@ -144,7 +144,7 @@ void ps_subjects_init(void) {
     ps_subj_screen = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_screen, 0);
     ps_subj_theme = lv_subject_create(LV_SUBJECT_TYPE_INT);
-    lv_subject_set_int(ps_subj_theme, M3E_MODE_DARK);
+    lv_subject_set_int(ps_subj_theme, PS_UI_M3_MODE_DARK);
     ps_subj_link = lv_subject_create(LV_SUBJECT_TYPE_INT);
     lv_subject_set_int(ps_subj_link, PS_LINK_DISCONNECTED);
     ps_subj_stale = lv_subject_create(LV_SUBJECT_TYPE_INT);

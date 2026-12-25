@@ -3,15 +3,10 @@
  * Ownership: Allocates one bounded callback state freed on dialog delete.
  * Threading: Single UI thread; callbacks fire in the LVGL loop.
  * Lifetime: Modal subtree and its state self-delete with the dialog.
- * Related: ui/screens/ps_modals.h, ps_modal_file.h, ui/ps_ui_intent.h, libs/m3e/m3e_modal.h
+ * Related: ui/screens/ps_modals.h, ps_modal_file.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_modal.h
  */
 #include <stdio.h>
 #include <string.h>
-
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -20,6 +15,7 @@
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_actions.h"
 #include "ui/screens/ps_print_titles.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct {
     lv_obj_t *dialog;
@@ -33,11 +29,11 @@ typedef struct {
 } print_state;
 
 int32_t ps_modal_file_preview_size(void) {
-    if (m3e_tokens_compact())
-        return m3e_scale_px(88);
+    if (ps_ui_m3_tokens_compact())
+        return ps_ui_m3_scale_px(88);
     lv_display_t *disp = lv_display_get_default();
     int32_t height = disp ? lv_display_get_vertical_resolution(disp) : 0;
-    return m3e_scale_px(m3e_panel_dp(height) >= 600 ? 120 : 104);
+    return ps_ui_m3_scale_px(ps_ui_m3_panel_dp(height) >= 600 ? 120 : 104);
 }
 
 static lv_obj_t *preview_create(lv_obj_t *parent, const ps_ui_file *file, int32_t size) {
@@ -55,22 +51,23 @@ lv_obj_t *ps_modal_file_head_create(lv_obj_t *parent, const ps_ui_file *file,
     const char *title;
     lv_obj_t *head = ps_ui_row(parent);
     lv_obj_set_width(head, LV_PCT(100));
-    ps_ui_pad(head, 0, 0, m3e_space(2));
+    ps_ui_pad(head, 0, 0, ps_ui_m3_space(2));
     (void)preview_create(head, file, preview_size);
     lv_obj_t *info = ps_ui_col(head);
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);
-    ps_ui_pad(info, 0, m3e_space(1), 0);
+    ps_ui_pad(info, 0, ps_ui_m3_space(1), 0);
     title = (display_name && display_name[0] != '\0') ? display_name
             : (file && file->name[0] != '\0')         ? file->name
             : (file && file->path[0] != '\0')         ? file->path
                                                       : "";
-    lv_obj_t *name = ps_ui_label(info, title, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *name = ps_ui_label(info, title, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(name, LV_PCT(100));
     lv_label_set_long_mode(name, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(name, &lv_font_montserrat_12);
     ps_print_action_meta_text(file, meta, sizeof(meta));
-    lv_obj_t *meta_label = ps_ui_label(info, meta, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *meta_label =
+        ps_ui_label(info, meta, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(meta_label, LV_PCT(100));
     lv_label_set_long_mode(meta_label, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(meta_label, &lv_font_montserrat_10);
@@ -123,18 +120,28 @@ static void free_print_state(lv_event_t *e) {
 
 static void queue_pressed(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
-    if (!st || st->unsupported)
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!st || st->unsupported || !ps_print_action_can_queue(model, st->target))
         return;
     ps_err_t err = ps_ui_intent_submit(ps_intent_queue_add(st->target));
     if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
-        m3e_modal_close(st->dialog);
+        ps_ui_m3_modal_close(st->dialog);
 }
 
 static void print_toggle(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
+    const ps_ui_model *model = ps_ui_model_get();
     lv_obj_t *chip = lv_event_get_target(e);
     bool on = lv_obj_has_state(chip, LV_STATE_CHECKED);
     int index = (int)lv_obj_get_index(chip);
+    if (!st || !ps_print_action_can_start(model, st->target))
+        return;
+    if (index == 0 && !(model->caps.flags & PS_CAP_BED_MESH))
+        return;
+    if (index == 1 && !(model->caps.flags & PS_CAP_GCODE_MOVE))
+        return;
+    if (index == 2 && !(model->caps.flags & PS_CAP_PURGE_LINE))
+        return;
     if (index == 0)
         st->mesh = on;
     else if (index == 1)
@@ -145,12 +152,13 @@ static void print_toggle(lv_event_t *e) {
 
 static void print_start(lv_event_t *e) {
     print_state *st = lv_event_get_user_data(e);
-    if (!st || st->unsupported)
+    const ps_ui_model *model = ps_ui_model_get();
+    if (!st || st->unsupported || !ps_print_action_can_start(model, st->target))
         return;
     ps_err_t err =
         ps_ui_intent_submit(ps_intent_print_start_ex(st->target, st->mesh, st->level, st->purge));
     if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
-        m3e_modal_close(st->dialog);
+        ps_ui_m3_modal_close(st->dialog);
 }
 
 static void delete_pressed(lv_event_t *e) {
@@ -164,18 +172,18 @@ static void delete_pressed(lv_event_t *e) {
     snprintf(relative, sizeof(relative), "%s", st->relative);
     snprintf(display, sizeof(display), "%s", st->display);
     dialog = st->dialog;
-    m3e_modal_close(dialog);
+    ps_ui_m3_modal_close(dialog);
     ps_print_action_confirm_delete(relative, display);
 }
 
 static void close_print(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 
 void ps_modal_print(lv_obj_t *parent, const char *filename) {
     if (!parent || !filename || filename[0] == '\0')
         return;
-    bool compact = m3e_tokens_compact();
+    bool compact = ps_ui_m3_tokens_compact();
     const ps_ui_model *model = ps_ui_model_get();
     char canonical[PS_INTENT_PATH_MAX];
     const char *target;
@@ -189,13 +197,13 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     lv_obj_t *dialog = ps_modal_open(parent, "File Actions");
     if (!dialog)
         return;
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(compact ? 1 : 2), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(compact ? 1 : 2), ps_ui_m3_space(1));
 
     print_state *st = lv_malloc(sizeof(*st));
     if (!st) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     memset(st, 0, sizeof(*st));
@@ -207,39 +215,55 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
                        file && file->path[0] != '\0'   ? file->path
                        : file && file->name[0] != '\0' ? file->name
                                                        : target);
-    st->unsupported = ps_print_file_type_of(st->display) == PS_PRINT_FILE_UNKNOWN;
+    st->unsupported = ps_print_file_type_of(st->display) == PS_PRINT_FILE_UNKNOWN ||
+                      !ps_print_action_is_gcode(st->target);
     lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st);
 
+    bool can_control = ps_print_action_can_control(model);
+    bool can_print = !st->unsupported && ps_print_action_can_start(model, st->target);
+    bool can_queue = !st->unsupported && ps_print_action_can_queue(model, st->target);
+    bool printing = model && ps_print_state_is_active(model->snap.state);
     (void)ps_modal_file_head_create(body, file, st->display, ps_modal_file_preview_size());
     if (st->unsupported) {
-        lv_obj_t *unsupported = ps_ui_caption(body, "Unsupported file type", M3E_ROLE_ERROR);
+        lv_obj_t *unsupported = ps_ui_caption(body, "Unsupported file type", PS_UI_M3_ROLE_ERROR);
         lv_obj_set_width(unsupported, LV_PCT(100));
         ps_ui_fit(unsupported);
+    } else if (!can_control) {
+        const char *note = (!model || !model->control_enabled) ? PS_UI_TR(read_only_session)
+                           : model->link_stale                 ? PS_UI_TR(stale)
+                                                               : PS_UI_TR(offline);
+        lv_obj_t *locked = ps_ui_caption(body, note, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_set_width(locked, LV_PCT(100));
+        ps_ui_fit(locked);
     }
-    bool printing = model && ps_print_state_is_active(model->snap.state);
     st->mesh = model && (model->caps.flags & PS_CAP_BED_MESH);
     st->level = model && (model->caps.flags & PS_CAP_GCODE_MOVE);
     st->purge = model && (model->caps.flags & PS_CAP_PURGE_LINE);
-    lv_obj_t *chips = m3e_filter_bar_create(body);
+    lv_obj_t *chips = ps_ui_m3_filter_bar_create(body);
     const char *labels[] = {PS_UI_TR(bed_mesh), "Level", PS_UI_TR(purge_line)};
+    const uint32_t cap_flags[] = {PS_CAP_BED_MESH, PS_CAP_GCODE_MOVE, PS_CAP_PURGE_LINE};
     bool selected[] = {st->mesh, st->level, st->purge};
     lv_obj_t *toggles[3];
-    for (int i = 0; i < 3; i++)
-        toggles[i] = m3e_filter_bar_add(chips, labels[i], selected[i], print_toggle, st);
+    for (int i = 0; i < 3; i++) {
+        toggles[i] = ps_ui_m3_filter_bar_add(chips, labels[i], selected[i], print_toggle, st);
+        if (toggles[i] && (!can_print || !model || !(model->caps.flags & cap_flags[i])))
+            lv_obj_add_state(toggles[i], LV_STATE_DISABLED);
+    }
 
     lv_obj_t *status = NULL;
     if (printing) {
         char text[192];
         snprintf(text, sizeof(text), "%s %d%% - %.96s", ps_print_state_name(model->snap.state),
                  (int)(model->snap.progress * 100.0f), model->snap.filename);
-        status = ps_ui_caption(body, text, M3E_ROLE_ERROR);
+        status = ps_ui_caption(body, text, PS_UI_M3_ROLE_ERROR);
         lv_obj_set_width(status, LV_PCT(100));
         ps_ui_fit(status);
     }
 
-    lv_obj_t *del = ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), M3E_BUTTON_OUTLINED);
+    lv_obj_t *del =
+        ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
     char delete_path[PS_INTENT_PATH_MAX];
     bool can_delete =
@@ -249,22 +273,17 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         lv_obj_add_state(del, LV_STATE_DISABLED);
     lv_obj_t *queue = NULL;
     if (ps_ui_queue_available(model)) {
-        queue = ps_modal_footer_button(dialog, "+ Queue", M3E_BUTTON_TONAL);
-        if (queue)
+        queue = ps_modal_footer_button(dialog, "+ Queue", PS_UI_M3_BUTTON_TONAL);
+        if (queue) {
             lv_obj_add_event_cb(queue, queue_pressed, LV_EVENT_CLICKED, st);
+            if (!can_queue)
+                lv_obj_add_state(queue, LV_STATE_DISABLED);
+        }
     }
-    lv_obj_t *start = ps_modal_footer_button(dialog, "Print", M3E_BUTTON_FILLED);
+    lv_obj_t *start = ps_modal_footer_button(dialog, "Print", PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(start, print_start, LV_EVENT_CLICKED, st);
     lv_obj_set_flex_grow(start, 1);
-    if (printing || st->unsupported) {
-        for (int i = 0; i < 3; i++)
-            if (toggles[i])
-                lv_obj_add_state(toggles[i], LV_STATE_DISABLED);
-        if (queue)
-            lv_obj_add_state(queue, LV_STATE_DISABLED);
-        lv_obj_add_state(start, LV_STATE_DISABLED);
-    }
-    if (!model || !(model->caps.flags & PS_CAP_VIRTUAL_SDCARD))
+    if (start && !can_print)
         lv_obj_add_state(start, LV_STATE_DISABLED);
     ps_modal_finish(dialog);
 }

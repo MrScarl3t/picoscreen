@@ -39,7 +39,7 @@ void check_task11_spool_activity(int32_t w, int32_t h) {
     test_ui_fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_spools;
     model.file_layout = PS_PRINT_LAYOUT_AUTO;
-    model.theme = w == 532 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+    model.theme = w == 532 ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
     model.animations = true;
     model.motion_level = PS_MOTION_EXPRESSIVE;
     model.toolheads = 1;

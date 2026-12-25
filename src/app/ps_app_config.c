@@ -35,7 +35,7 @@ bool ps_app_save_config_now(ps_app *app) {
     return false;
 }
 
-void ps_app_theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
+void ps_app_theme_changed(ps_ui_m3_mode_t mode, uint32_t seed, void *user) {
     ps_app *app = (ps_app *)user;
     if (app == NULL || !ps_policy_allow_theme_edit()) {
         return;
@@ -45,7 +45,7 @@ void ps_app_theme_changed(m3e_mode_t mode, uint32_t seed, void *user) {
     app->model.theme = mode;
     app->model.seed = seed ? seed : 0x3B82F6u;
     (void)ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE,
-                             mode == M3E_MODE_LIGHT ? 1 : 0);
+                             mode == PS_UI_M3_MODE_LIGHT ? 1 : 0);
     (void)ps_setting_set_color(&app->options.settings, PS_SET_SEED_COLOR, app->model.seed);
     (void)ps_app_save_config_now(app);
 }

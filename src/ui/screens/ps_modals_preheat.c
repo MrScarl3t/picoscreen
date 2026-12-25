@@ -9,13 +9,9 @@
 
 #include <stdio.h>
 
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct {
     bool available;
@@ -98,8 +94,8 @@ static void preheat_paint(preheat_state *st) {
     const ps_material_preset *preset = ps_intent_preset(preheat_preset(tool));
     bool loaded = tool->loaded_preset >= 0;
     lv_obj_set_hidden(st->presets, loaded);
-    if (!loaded && !m3e_button_get_checked(lv_obj_get_child(st->presets, tool->preset)))
-        m3e_connected_group_select(st->presets, tool->preset, false);
+    if (!loaded && !ps_ui_m3_button_get_checked(lv_obj_get_child(st->presets, tool->preset)))
+        ps_ui_m3_connected_group_select(st->presets, tool->preset, false);
 
     char material[64];
     if (loaded)
@@ -147,7 +143,7 @@ static void preheat_apply(lv_event_t *e) {
         return;
     uint8_t preset = preheat_preset(&st->tools[st->active]);
     ps_command_intent intent = ps_intent_preheat_tool(preset, st->active, preheat_bed(st));
-    m3e_modal_close(st->dialog);
+    ps_ui_m3_modal_close(st->dialog);
     (void)ps_ui_intent_submit(intent);
 }
 
@@ -157,19 +153,19 @@ static void preheat_delete(lv_event_t *e) {
 
 static lv_obj_t *preheat_segment(lv_obj_t *group, const char *label, bool selected,
                                  lv_event_cb_t clicked, preheat_state *st) {
-    lv_obj_t *button = m3e_connected_group_add(group, label, selected, clicked, st);
+    lv_obj_t *button = ps_ui_m3_connected_group_add(group, label, selected, clicked, st);
     lv_obj_set_flex_grow(button, 1);
     lv_obj_set_width(button, 0);
     return button;
 }
 
 static void preheat_build_tools(lv_obj_t *body, preheat_state *st) {
-    lv_obj_t *group = m3e_connected_group_create(body);
+    lv_obj_t *group = ps_ui_m3_connected_group_create(body);
     lv_obj_set_width(group, LV_PCT(100));
     static const char *const labels[PS_PREHEAT_TOOL_COUNT] = {"T0", "T1", "T2", "T3"};
     const uint32_t colors[PS_PREHEAT_TOOL_COUNT] = {
-        m3e_color_hex(M3E_ROLE_PRIMARY), m3e_series_rgb(M3E_SERIES_T1),
-        m3e_series_rgb(M3E_SERIES_BED), m3e_series_rgb(M3E_SERIES_CHAMBER)};
+        ps_ui_m3_role_rgb(PS_UI_M3_ROLE_PRIMARY), ps_ui_m3_series_rgb(PS_UI_M3_SERIES_T1),
+        ps_ui_m3_series_rgb(PS_UI_M3_SERIES_BED), ps_ui_m3_series_rgb(PS_UI_M3_SERIES_CHAMBER)};
     for (uint8_t i = 0; i < PS_PREHEAT_TOOL_COUNT; i++) {
         lv_obj_t *button =
             preheat_segment(group, labels[i], i == st->active, preheat_pick_tool, st);
@@ -177,14 +173,16 @@ static void preheat_build_tools(lv_obj_t *body, preheat_state *st) {
         lv_obj_set_flex_flow(button, LV_FLEX_FLOW_ROW);
         lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        ps_ui_pad(button, 0, 0, m3e_space(1));
+        ps_ui_pad(button, 0, 0, ps_ui_m3_space(1));
         uint32_t color =
-            i != 0 && colors[i] == colors[0] ? m3e_series_rgb(M3E_SERIES_MCU) : colors[i];
-        ps_ui_color_swatch(button, color, m3e_space(2));
+            i != 0 && colors[i] == colors[0] ? ps_ui_m3_series_rgb(PS_UI_M3_SERIES_MCU) : colors[i];
+        ps_ui_color_swatch(button, color, ps_ui_m3_space(2));
 
         if (!st->tools[i].available) {
-            lv_obj_add_style(button, m3e_bg_style(M3E_ROLE_SURFACE_CONTAINER), LV_STATE_DISABLED);
-            lv_obj_add_style(text, m3e_fg_style(M3E_ROLE_ON_SURFACE_VARIANT), LV_STATE_DISABLED);
+            lv_obj_add_style(button, ps_ui_m3_bg_style(PS_UI_M3_ROLE_SURFACE_CONTAINER),
+                             LV_STATE_DISABLED);
+            lv_obj_add_style(text, ps_ui_m3_fg_style(PS_UI_M3_ROLE_ON_SURFACE_VARIANT),
+                             LV_STATE_DISABLED);
             lv_obj_set_state(button, LV_STATE_DISABLED, true);
             lv_obj_set_state(text, LV_STATE_DISABLED, true);
         }
@@ -197,34 +195,34 @@ void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         return;
     preheat_state *st = lv_malloc(sizeof(*st));
     if (!st) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     *st = (preheat_state){.dialog = dialog};
     if (!lv_obj_add_event_cb(dialog, preheat_delete, LV_EVENT_DELETE, st)) {
         lv_free(st);
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     preheat_detect(st, ctx ? ctx->model : NULL);
 
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     preheat_build_tools(body, st);
 
-    st->presets = m3e_connected_group_create(body);
+    st->presets = ps_ui_m3_connected_group_create(body);
     lv_obj_set_width(st->presets, LV_PCT(100));
     const ps_material_preset *preset;
     for (uint8_t i = 0; (preset = ps_intent_preset(i)) != NULL; i++)
         preheat_segment(st->presets, preset->name, i == 0, preheat_pick_preset, st);
 
-    st->targets = m3e_label_create(body, "", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
+    st->targets = ps_ui_m3_label_create(body, "", PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(st->targets, LV_PCT(100));
 
-    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), M3E_BUTTON_FILLED);
+    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     if (!apply) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     lv_obj_set_state(apply, LV_STATE_DISABLED, st->active >= PS_PREHEAT_TOOL_COUNT);

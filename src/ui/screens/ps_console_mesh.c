@@ -3,7 +3,7 @@
  * Ownership: Creates children under the caller's parent; mesh viz/dims tracked statically.
  * Threading: Single UI thread; mesh updates defer screen rebuilds through lv_async_call.
  * Lifetime: Widgets are LVGL-owned; observer auto-detaches with the pane.
- * Related: ui/screens/ps_console_mesh.h, ui/ps_subjects.h, libs/m3e/m3e_viz.h
+ * Related: ui/screens/ps_console_mesh.h, ui/ps_subjects.h, libs/m3e/ps_ui_m3_viz.h
  */
 #include "ui/screens/ps_console_mesh.h"
 #include "ui/screens/ps_console_calibrate_int.h"
@@ -11,13 +11,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include "ui/widgets/ps_viz_mesh.h"
 
 static lv_obj_t *s_mesh_pane, *s_mesh_body, *s_mesh_viz;
@@ -167,7 +165,7 @@ static void mesh_bind_active(lv_obj_t *button) {
 static void mesh_actions(lv_obj_t *pane, const ps_snapshot *snap) {
     lv_obj_t *entry = ps_ui_row(pane);
     lv_obj_set_width(entry, LV_PCT(100));
-    ps_ui_pad(entry, 0, 0, m3e_space(1));
+    ps_ui_pad(entry, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *input = lv_textarea_create(entry);
     lv_textarea_set_one_line(input, true);
     lv_textarea_set_max_length(input, PS_NAME_MAX - 1);
@@ -183,19 +181,19 @@ static void mesh_actions(lv_obj_t *pane, const ps_snapshot *snap) {
 
     lv_obj_t *actions = ps_ui_row(pane);
     lv_obj_set_width(actions, LV_PCT(100));
-    ps_ui_pad(actions, 0, 0, m3e_space(1));
-    ps_calibrate_action_button(actions, "Load", mesh_load_pressed, input, M3E_BUTTON_TONAL);
+    ps_ui_pad(actions, 0, 0, ps_ui_m3_space(1));
+    ps_calibrate_action_button(actions, "Load", mesh_load_pressed, input, PS_UI_M3_BUTTON_TONAL);
     mesh_bind_active(ps_calibrate_action_button(actions, "Save profile", mesh_save_pressed, input,
-                                                M3E_BUTTON_OUTLINED));
+                                                PS_UI_M3_BUTTON_OUTLINED));
     mesh_bind_active(ps_calibrate_action_button(actions, "Clear", mesh_clear_pressed, NULL,
-                                                M3E_BUTTON_OUTLINED));
+                                                PS_UI_M3_BUTTON_OUTLINED));
 
     lv_obj_t *calibrate = ps_ui_row(pane);
     lv_obj_set_width(calibrate, LV_PCT(100));
-    ps_ui_pad(calibrate, 0, 0, m3e_space(1));
-    ps_calibrate_action_button(calibrate, "Probe", probe_pressed, NULL, M3E_BUTTON_FILLED);
+    ps_ui_pad(calibrate, 0, 0, ps_ui_m3_space(1));
+    ps_calibrate_action_button(calibrate, "Probe", probe_pressed, NULL, PS_UI_M3_BUTTON_FILLED);
     ps_calibrate_action_button(calibrate, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
-                               M3E_BUTTON_OUTLINED);
+                               PS_UI_M3_BUTTON_OUTLINED);
 }
 
 static lv_obj_t *mesh_empty_state(lv_obj_t *parent) {
@@ -203,9 +201,9 @@ static lv_obj_t *mesh_empty_state(lv_obj_t *parent) {
     lv_obj_set_size(box, LV_PCT(100), LV_PCT(100));
     lv_obj_set_flex_grow(box, 1);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, 0, m3e_space(1), 0);
-    ps_ui_label(box, "No probed mesh yet", M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    ps_ui_caption(box, "Run Bed Mesh to probe the bed", M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_pad(box, 0, ps_ui_m3_space(1), 0);
+    ps_ui_label(box, "No probed mesh yet", PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
+    ps_ui_caption(box, "Run Bed Mesh to probe the bed", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     return box;
 }
 
@@ -232,7 +230,7 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!pane)
         return NULL;
     lv_obj_set_size(pane, LV_PCT(100), LV_SIZE_CONTENT);
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, 0, ps_ui_m3_space(1), 0);
     cancel_refresh();
     s_mesh_pane = pane;
     s_mesh_body = NULL;
@@ -247,9 +245,9 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         return pane;
     }
 
-    ps_card_parts card = ps_ui_card(pane, "Bed mesh", M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card(pane, "Bed mesh", PS_UI_M3_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
-    lv_obj_set_height(card.card, m3e_scale_px(144));
+    lv_obj_set_height(card.card, ps_ui_m3_scale_px(144));
     ps_ui_card_fill(&card);
 
     s_mesh_body = card.body;
@@ -257,9 +255,9 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *info = ps_ui_row(pane);
     lv_obj_set_width(info, LV_PCT(100));
-    ps_ui_pad(info, 0, 0, m3e_space(1));
-    lv_obj_t *front = ps_ui_chip(info, "FRONT - Y MIN", M3E_ROLE_PRIMARY_CONTAINER,
-                                 M3E_ROLE_ON_PRIMARY_CONTAINER);
+    ps_ui_pad(info, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *front = ps_ui_chip(info, "FRONT - Y MIN", PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+                                 PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_text_font(front, &lv_font_montserrat_10);
     lv_obj_t *labels = ps_ui_col(info);
     lv_obj_set_flex_grow(labels, 1);
@@ -267,15 +265,16 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(labels, 0, 0, 0);
     lv_obj_t *prof_row = ps_ui_row(labels);
     lv_obj_set_width(prof_row, LV_PCT(100));
-    ps_ui_pad(prof_row, 0, 0, m3e_space(1));
-    lv_obj_t *caption = ps_ui_caption(prof_row, "Profile", M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_pad(prof_row, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *caption = ps_ui_caption(prof_row, "Profile", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
-    lv_obj_t *profile =
-        ps_ui_bind_str(prof_row, ps_subj_mesh_profile, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *profile = ps_ui_bind_str(prof_row, ps_subj_mesh_profile, PS_UI_M3_TEXT_LABEL,
+                                       PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(profile, &lv_font_montserrat_10);
     ps_ui_fit(profile);
     lv_obj_set_flex_grow(profile, 1);
-    lv_obj_t *source = ps_ui_caption(labels, "Moonraker bed mesh", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *source =
+        ps_ui_caption(labels, "Moonraker bed mesh", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(source, &lv_font_montserrat_10);
     ps_ui_fit(source);
     mesh_actions(pane, snap);

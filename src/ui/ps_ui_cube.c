@@ -7,8 +7,7 @@
  */
 #include "ui/ps_ui_util.h"
 
-#include "m3e/m3e_tokens.h"
-
+#include "ui/widgets/ps_ui_widgets.h"
 static void cube_tri(lv_layer_t *layer, lv_color_t color, lv_opa_t opa, int x1, int y1, int x2,
                      int y2, int x3, int y3) {
     lv_draw_triangle_dsc_t dsc;
@@ -40,7 +39,7 @@ static void cube_draw(lv_event_t *e) {
     int mid2 = y + h * 55 / 100;
     int low = y + h * 8 / 10;
     int bot = y + h - 1;
-    lv_color_t c = m3e_color(M3E_ROLE_PRIMARY);
+    lv_color_t c = ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY);
     cube_tri(layer, c, LV_OPA_50, cx, top, x + w - 2, mid, cx, mid2);
     cube_tri(layer, c, LV_OPA_50, cx, top, cx, mid2, x + 2, mid);
     cube_tri(layer, c, LV_OPA_30, x + 2, mid, cx, mid2, cx, bot);

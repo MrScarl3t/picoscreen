@@ -3,19 +3,18 @@
  * Ownership: Module owns one static pending delete path and active dialog pointer.
  * Threading: Single UI thread only; callbacks fire from LVGL events.
  * Lifetime: Static bounded buffers; modal self-deletes and clears the pointer.
- * Related: ui/screens/ps_print_actions.h, ui/ps_ui_intent.h, m3e/m3e_modal.h
+ * Related: ui/screens/ps_print_actions.h, ui/ps_ui_intent.h, m3e/ps_ui_m3_modal.h
  */
 #include "ui/screens/ps_print_actions.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_modal.h"
-
 #include "core/ps_intent.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define META_DOT " \xE2\x80\xA2 "
 
@@ -129,13 +128,29 @@ bool ps_print_action_is_gcode(const char *path) {
 }
 
 static bool link_ready(const ps_ui_model *model) {
-    return model && model->control_enabled && model->link_state != PS_LINK_DISCONNECTED &&
-           model->link_state != PS_LINK_CONNECTING;
+    return model && model->control_enabled && model->link_state == PS_LINK_LIVE &&
+           !model->link_stale;
 }
 
 static bool print_busy(const ps_ui_model *model) {
     return model &&
            (model->snap.state == PS_PRINT_PRINTING || model->snap.state == PS_PRINT_PAUSED);
+}
+
+bool ps_print_action_can_control(const ps_ui_model *model) {
+    return link_ready(model);
+}
+
+bool ps_print_action_can_start(const ps_ui_model *model, const char *path) {
+    if (!link_ready(model) || print_busy(model) || !ps_print_action_is_gcode(path))
+        return false;
+    return (model->caps.flags & PS_CAP_VIRTUAL_SDCARD) != 0u;
+}
+
+bool ps_print_action_can_queue(const ps_ui_model *model, const char *path) {
+    if (!link_ready(model) || print_busy(model) || !ps_print_action_is_gcode(path))
+        return false;
+    return ps_ui_queue_available(model);
 }
 
 bool ps_print_action_can_delete(const ps_ui_model *model) {
@@ -153,8 +168,8 @@ bool ps_print_action_can_eject(const ps_ui_model *model) {
 }
 
 lv_obj_t *ps_print_action_button(lv_obj_t *parent, const char *label,
-                                 m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(parent, label, variant);
+                                 ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *button = ps_ui_m3_button_create(parent, label, variant);
     lv_obj_t *text;
     if (!button)
         return NULL;
@@ -166,7 +181,7 @@ lv_obj_t *ps_print_action_button(lv_obj_t *parent, const char *label,
 }
 
 lv_obj_t *ps_print_action_sized_button(lv_obj_t *parent, const char *label,
-                                       m3e_button_variant_t variant, int32_t width,
+                                       ps_ui_m3_button_variant_t variant, int32_t width,
                                        int32_t height) {
     lv_obj_t *button = ps_print_action_button(parent, label, variant);
     lv_obj_set_size(button, width, height);
@@ -208,18 +223,18 @@ void ps_print_action_confirm_delete(const char *relative_path, const char *displ
     name = (display_name && display_name[0] != '\0') ? display_name : path;
     snprintf(message, sizeof(message), PS_UI_TR(delete_file_format), name);
     s_delete_dialog =
-        m3e_confirm_dialog(layer, PS_UI_TR(delete_file_question), message, PS_UI_TR(delete),
-                           PS_UI_TR(cancel), delete_confirmed, NULL);
+        ps_ui_m3_confirm_dialog(layer, PS_UI_TR(delete_file_question), message, PS_UI_TR(delete),
+                                PS_UI_TR(cancel), delete_confirmed, NULL);
     if (!s_delete_dialog) {
         s_delete_path[0] = '\0';
         return;
     }
-    m3e_modal_set_compact(s_delete_dialog, true);
+    ps_ui_m3_modal_set_compact(s_delete_dialog, true);
     lv_obj_add_event_cb(s_delete_dialog, delete_dialog_deleted, LV_EVENT_DELETE, NULL);
 }
 
 ps_card_parts ps_print_media_card(lv_obj_t *parent, int32_t inset) {
-    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, PS_UI_M3_CARD_STANDARD);
     ps_ui_pad_media_card(&card, inset);
     return card;
 }

@@ -145,7 +145,7 @@ void ps_ui_model_defaults_reset(ps_ui_model *m) {
     m->console_direction = PS_CONSOLE_TOP_TO_BOTTOM;
     m->gcode[0] = '\0';
     m->kinematics[0] = '\0';
-    m->theme = M3E_MODE_LIGHT;
+    m->theme = PS_UI_M3_MODE_LIGHT;
     m->seed = 0;
     m->rotation = 0;
     m->screen_diagonal_tenths = 0;

@@ -11,12 +11,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_card.h"
-#include "m3e/m3e_tokens.h"
-
 #include "config/ps_settings.h"
 #include "core/ps_thumb_cache.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #include "ui/ps_ui_types.h"
 
@@ -53,7 +50,7 @@ void ps_ui_scrollbar_gutter(lv_obj_t *obj);
 void ps_ui_min_height(lv_obj_t *obj, int32_t height);
 
 /* Card with a title and a body slot ready for content. */
-ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
+ps_card_parts ps_ui_card(lv_obj_t *parent, const char *title, ps_ui_m3_card_variant_t variant);
 
 /* Lets the body expand inside cards with a fixed or growing height. */
 typedef enum {
@@ -67,32 +64,33 @@ typedef enum {
 
 void ps_ui_pad_media_card(const ps_card_parts *card, int32_t inset);
 void ps_ui_card_inset(const ps_card_parts *card, ps_ui_card_insets insets);
-ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, m3e_card_variant_t variant);
+ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, ps_ui_m3_card_variant_t variant);
 lv_obj_t *ps_ui_tab_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t clicked);
 lv_obj_t *ps_ui_toolbar_row(lv_obj_t *parent);
 lv_obj_t *ps_ui_section_header(lv_obj_t *parent, const char *title, const char *action,
                                lv_event_cb_t clicked, void *user_data);
 lv_obj_t *ps_ui_kv_row(lv_obj_t *parent, const char *key, const char *value);
-lv_obj_t *ps_ui_action_button(lv_obj_t *parent, const char *label, m3e_button_variant_t variant,
-                              bool disabled, lv_event_cb_t clicked, void *user_data);
+lv_obj_t *ps_ui_action_button(lv_obj_t *parent, const char *label,
+                              ps_ui_m3_button_variant_t variant, bool disabled,
+                              lv_event_cb_t clicked, void *user_data);
 lv_obj_t *ps_ui_stat_bar_row(lv_obj_t *parent, const char *label, const char *value,
                              int32_t percent);
 void ps_ui_card_fill(ps_card_parts *parts);
 
 /* Labels bound to int/string subjects (LVGL observers auto-detach with the label). */
-lv_obj_t *ps_ui_label(lv_obj_t *parent, const char *text, m3e_text_role_t text_role,
-                      m3e_role_t color_role);
+lv_obj_t *ps_ui_label(lv_obj_t *parent, const char *text, ps_ui_m3_text_role_t text_role,
+                      ps_ui_m3_role_t color_role);
 lv_obj_t *ps_ui_bind_int(lv_obj_t *parent, lv_subject_t *subject, const char *fmt,
-                         m3e_text_role_t text_role, m3e_role_t color_role);
-lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
-                         m3e_role_t color_role);
+                         ps_ui_m3_text_role_t text_role, ps_ui_m3_role_t color_role);
+lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, ps_ui_m3_text_role_t text_role,
+                         ps_ui_m3_role_t color_role);
 /* Binds a temperature label: negative/unavailable subjects render "--", else "%d°". */
-lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
-                          m3e_role_t color_role);
+lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, ps_ui_m3_text_role_t text_role,
+                          ps_ui_m3_role_t color_role);
 
 /* Small uppercase caption used above tile values. */
-lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_role);
+lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, ps_ui_m3_role_t color_role);
 
 /* Forces a label to a single clipped line with centered alignment. */
 void ps_ui_text_center(lv_obj_t *obj);
@@ -113,7 +111,7 @@ void ps_ui_text_font(lv_obj_t *obj, const lv_font_t *font);
 void ps_ui_button_fit(lv_obj_t *button);
 
 /* Small filled circle in a token role colour (legend dot / colour swatch). */
-lv_obj_t *ps_ui_dot(lv_obj_t *parent, m3e_role_t role, int32_t size);
+lv_obj_t *ps_ui_dot(lv_obj_t *parent, ps_ui_m3_role_t role, int32_t size);
 /* Circle filled with a spool filament RGB colour (0xRRGGBB, 0 = neutral outline). */
 void ps_ui_color_swatch_set(lv_obj_t *swatch, uint32_t rgb);
 lv_obj_t *ps_ui_color_swatch(lv_obj_t *parent, uint32_t rgb, int32_t size);
@@ -141,7 +139,8 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
                                 uint8_t selected, lv_event_cb_t cb);
 
 /* Pill chip label with token colours (no click behaviour). */
-lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role);
+lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
+                     ps_ui_m3_role_t fg_role);
 
 /* Module guards: a zero mask means "unspecified" and keeps the module enabled. */
 bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id);
@@ -152,7 +151,7 @@ bool ps_ui_history_available(const ps_ui_model *model);
 ps_thumb_cache *ps_ui_thumb_cache(void);
 
 /* Rounded single-row box with role background and optional outline. */
-lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline);
+lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, ps_ui_m3_role_t bg, bool outline);
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);

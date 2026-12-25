@@ -58,9 +58,13 @@ bool ps_spools_host_online(const ps_spools *spools);
 void ps_spools_host_sync(const ps_spools *spools, uint8_t toolheads, bool inventory);
 uint8_t ps_spools_host_count(void);
 const ps_spool_host_slot *ps_spools_host_at(uint8_t index);
-/* Saves slot draft; remaining_g < 0 keeps the existing host-local amount/pct. */
+/* Saves slot draft; remaining_g < 0 keeps the existing host-local amount/pct.
+ * Keeps the slot's current Spoolman linkage. */
 bool ps_spools_host_save(uint8_t index, const char *material, uint32_t rgb, uint8_t group,
                          float remaining_g);
+/* Saves slot draft and updates source_spool_id when non-zero (quick-pick linkage). */
+bool ps_spools_host_save_with_source(uint8_t index, const char *material, uint32_t rgb,
+                                     uint8_t group, float remaining_g, uint32_t source_spool_id);
 const char *ps_spools_host_group_label(uint8_t group);
 
 #endif /* PS_SPOOLS_HOST_H */

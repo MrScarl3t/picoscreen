@@ -60,14 +60,14 @@ static void capture_system(int32_t w, int32_t h) {
     ps_system_section_set(PS_SYS_COUNT);
     ps_ui_refresh_screen();
     if (w == 800) {
-        m3e_tokens_set_scale_pct(124);
+        ps_ui_m3_tokens_set_scale_pct(124);
         ps_ui_refresh_screen();
         capture_frame("system-124", w, h);
-        m3e_tokens_set_scale_pct(100);
+        ps_ui_m3_tokens_set_scale_pct(100);
     }
 }
 
-static void capture_final_views(m3e_mode_t theme) {
+static void capture_final_views(ps_ui_m3_mode_t theme) {
     static const size_case sizes[] = {{532, 300}, {800, 480}, {1024, 600}};
     bool scaled = getenv("PS_UI_CAPTURE_124") != NULL;
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
@@ -121,7 +121,8 @@ int main(void) {
 #if PS_TIER_ID >= 3
     const char *capture = getenv("PS_UI_CAPTURE_THEME");
     if (capture) {
-        capture_final_views(strcmp(capture, "light") == 0 ? M3E_MODE_LIGHT : M3E_MODE_DARK);
+        capture_final_views(strcmp(capture, "light") == 0 ? PS_UI_M3_MODE_LIGHT
+                                                          : PS_UI_M3_MODE_DARK);
         test_ui_harness_destroy();
         return ps_test_report("ui-capture");
     }
@@ -164,16 +165,16 @@ int main(void) {
     for (size_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
         PS_CHECK(display_create(sizes[i].w, sizes[i].h));
         check_history_and_motion(sizes[i].w, sizes[i].h);
-        render_view(0, false, false, M3E_MODE_DARK, "home");
-        render_view(0, false, true, M3E_MODE_DARK, "temp-modal");
-        render_view(0, false, false, M3E_MODE_LIGHT, "home-light");
-        render_view(PS_SCREEN_ID_print, false, false, M3E_MODE_DARK, "print-files");
-        render_view(PS_SCREEN_ID_print, true, false, M3E_MODE_DARK, "print-active");
-        render_view(PS_SCREEN_ID_console, false, false, M3E_MODE_DARK, "console");
-        render_view(PS_SCREEN_ID_system, false, false, M3E_MODE_DARK, "system");
+        render_view(0, false, false, PS_UI_M3_MODE_DARK, "home");
+        render_view(0, false, true, PS_UI_M3_MODE_DARK, "temp-modal");
+        render_view(0, false, false, PS_UI_M3_MODE_LIGHT, "home-light");
+        render_view(PS_SCREEN_ID_print, false, false, PS_UI_M3_MODE_DARK, "print-files");
+        render_view(PS_SCREEN_ID_print, true, false, PS_UI_M3_MODE_DARK, "print-active");
+        render_view(PS_SCREEN_ID_console, false, false, PS_UI_M3_MODE_DARK, "console");
+        render_view(PS_SCREEN_ID_system, false, false, PS_UI_M3_MODE_DARK, "system");
 #if PS_TIER_ID >= 3
         render_wave2_views(sizes[i].w, sizes[i].h);
-        render_view(PS_SCREEN_ID_spools, false, false, M3E_MODE_DARK, "spools");
+        render_view(PS_SCREEN_ID_spools, false, false, PS_UI_M3_MODE_DARK, "spools");
 #endif
         if ((sizes[i].w == 800 && sizes[i].h == 480) || (sizes[i].w == 532 && sizes[i].h == 300)) {
             lv_mem_monitor_t mon;
@@ -227,7 +228,7 @@ int main(void) {
             check_alerts_modal(sizes[i].w, sizes[i].h);
             check_m17_tune(sizes[i].w, sizes[i].h);
             check_m17_autocomplete(sizes[i].w, sizes[i].h);
-            check_console_terminal(sizes[i].w, sizes[i].h, M3E_MODE_DARK);
+            check_console_terminal(sizes[i].w, sizes[i].h, PS_UI_M3_MODE_DARK);
             check_m17_console_tabs();
             check_tab_memory_and_retap();
             check_m21_macros_tab(sizes[i].w, sizes[i].h);
@@ -275,7 +276,7 @@ int main(void) {
     check_overlay_cleanup();
     check_m17_autocomplete_direct();
     PS_CHECK(display_create(800, 480));
-    m3e_tokens_set_scale_pct(100);
+    ps_ui_m3_tokens_set_scale_pct(100);
     ps_policy_reset();
     check_useful_commands();
     check_estop_offline_modal();
@@ -289,7 +290,7 @@ int main(void) {
     ps_ui_set_setting_observer(NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
-    m3e_tokens_set_scale_pct(100);
+    ps_ui_m3_tokens_set_scale_pct(100);
     test_ui_harness_destroy();
     return ps_test_report("ui");
 }

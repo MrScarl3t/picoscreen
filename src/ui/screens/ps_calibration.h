@@ -24,4 +24,10 @@ bool ps_calibration_active(void);
  * before the least-squares raw min/max fit and config save. */
 void ps_calibration_feed(int32_t raw_x, int32_t raw_y, bool pressed);
 
+/* Preferred app entry point: adds logical screen coordinates so touches outside
+ * the active target or on Cancel are ignored, and defers finish/close out of the
+ * input read path. primary=false drops non-primary modifier pointers. */
+void ps_calibration_feed_point(int32_t raw_x, int32_t raw_y, int32_t x, int32_t y, bool pressed,
+                               bool primary);
+
 #endif /* PS_CALIBRATION_H */

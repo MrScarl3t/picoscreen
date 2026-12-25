@@ -6,9 +6,6 @@
 
 #include "config/ps_policy.h"
 #include "core/ps_err.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
 #include "net/ps_self_update.h"
 #include "ps_build_config.h"
 #include "ui/ps_ui.h"
@@ -16,9 +13,10 @@
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_system_updates.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
-static const char *const channels[] = {"Stable", "Beta", "Nightly"};
-static const char *const channel_names[] = {"stable", "beta", "nightly"};
+static const ps_tr_key channel_keys[] = {PS_TR_channel_stable, PS_TR_channel_beta,
+                                         PS_TR_channel_nightly};
 
 static uint32_t selected_channel(void) {
     char value[16] = "0";
@@ -33,15 +31,18 @@ static void channel_pressed(lv_event_t *event) {
         !ps_policy_setting_key_allowed("updates.channel"))
         return;
     if (!ps_ui_cfg_set("updates.channel", values[index]))
-        ps_ui_toast_show("Channel change unavailable", 1800, true);
+        ps_ui_toast_show(PS_UI_TR(channel_change_unavailable), 1800, true);
     ps_sys_refresh_async();
 }
 
 void ps_updates_build_channel_control(lv_obj_t *parent) {
     uint32_t selected = selected_channel();
+    int32_t language = ps_ui_model_get()->language;
+    const char *channels[3] = {ps_tr(channel_keys[0], language), ps_tr(channel_keys[1], language),
+                               ps_tr(channel_keys[2], language)};
     if (!ps_policy_setting_key_allowed("updates.channel")) {
-        char status[48];
-        snprintf(status, sizeof(status), "%s (OEM locked)", channels[selected]);
+        char status[64];
+        snprintf(status, sizeof(status), PS_UI_TR(channel_locked_format), channels[selected]);
         ps_sys_note(parent, status);
         return;
     }
@@ -51,7 +52,7 @@ void ps_updates_build_channel_control(lv_obj_t *parent) {
     ps_ui_segment_fill(segment);
     for (uint32_t i = 0; i < lv_obj_get_child_count(segment); i++) {
         lv_obj_t *choice = lv_obj_get_child(segment, (int32_t)i);
-        lv_obj_set_height(choice, m3e_scale_px(28));
+        lv_obj_set_height(choice, ps_ui_m3_scale_px(28));
     }
 }
 
@@ -106,7 +107,7 @@ static void install_prepare_pressed(lv_event_t *event) {
     if (!model || !model->self_install_can_request)
         return;
     if (!ps_ui_request_action(PS_UI_ACTION_INSTALL_PREPARE, model->self_install_offer_id))
-        ps_ui_toast_show("Update is no longer ready; check again.", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(update_not_ready), 2200, true);
 }
 
 static void install_confirm(void *user_data) {
@@ -132,17 +133,14 @@ static void install_action_pressed(lv_event_t *event) {
     int32_t id = model->self_install_offer_id;
     if (model->self_install_phase == PS_UI_INSTALL_CONFIRM_READY) {
         if (model->self_install_allow_unknown) {
-            m3e_confirm_dialog(ps_ui_layer(), "Unknown installed build",
-                               "The installed identity cannot be verified. Continue only if you "
-                               "explicitly trust this build.",
-                               "Trust and install", PS_UI_TR(cancel), install_confirm_unknown,
-                               (void *)(intptr_t)id);
+            ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(unknown_build_title),
+                                    PS_UI_TR(unknown_build_body), PS_UI_TR(trust_and_install),
+                                    PS_UI_TR(cancel), install_confirm_unknown,
+                                    (void *)(intptr_t)id);
         } else {
-            m3e_confirm_dialog(
-                ps_ui_layer(), "Install PicoScreen update?",
-                "The printer must be idle. PicoScreen will verify the release again before "
-                "installing.",
-                "Install", PS_UI_TR(cancel), install_confirm, (void *)(intptr_t)id);
+            ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(install_update_title),
+                                    PS_UI_TR(install_update_body), PS_UI_TR(install_action),
+                                    PS_UI_TR(cancel), install_confirm, (void *)(intptr_t)id);
         }
         return;
     }
@@ -158,9 +156,11 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
     const char *installed = installed_version(model);
     const char *remote = model->self_update_available_version;
     bool available = newer(model);
-    const char *channel = channel_names[selected_channel()];
+    const ps_ui_model *ui_model = ps_ui_model_get();
+    int32_t language = ui_model ? ui_model->language : 0;
+    const char *channel = ps_tr(channel_keys[selected_channel()], language);
     bool unverified = model->self_update_status == PS_OK && !model->self_update_installed_commit[0];
-    const char *identity = unverified ? " (unverified)" : "";
+    const char *identity = unverified ? PS_UI_TR(suffix_unverified) : "";
     if (available)
         snprintf(detail, sizeof(detail), "v%s%s -> v%s",
                  installed + (*installed == 'v' || *installed == 'V'), identity,
@@ -169,16 +169,16 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
         snprintf(detail, sizeof(detail), "v%s%s (%s)",
                  installed + (*installed == 'v' || *installed == 'V'), identity, channel);
     lv_obj_t *row = ps_system_updates_row(parent, "picoscreen", detail);
-    const char *status = "Not checked";
+    const char *status = PS_UI_TR(update_status_not_checked);
     bool current = false;
     switch (model->self_install_phase) {
     case PS_UI_INSTALL_PREPARING:
-        status = "Preparing";
+        status = PS_UI_TR(update_status_preparing);
         break;
     case PS_UI_INSTALL_CONFIRMING:
     case PS_UI_INSTALL_LAUNCHING:
     case PS_UI_INSTALL_ACCEPTED:
-        status = "Updating";
+        status = PS_UI_TR(update_status_updating);
         break;
     default:
         if (model->self_install_phase == PS_UI_INSTALL_CONFIRM_READY ||
@@ -186,23 +186,24 @@ void ps_system_updates_build_pico(lv_obj_t *parent, const ps_ui_model *model) {
              (model->self_install_can_request || ps_print_state_is_active(model->snap.state)) &&
              model->self_install_phase != PS_UI_INSTALL_FAILED)) {
             lv_obj_t *button = ps_system_updates_action(
-                row, PS_UI_TR(update), 76, M3E_BUTTON_FILLED, install_action_pressed, NULL);
+                row, PS_UI_TR(update), 76, PS_UI_M3_BUTTON_FILLED, install_action_pressed, NULL);
             lv_obj_set_state(button, LV_STATE_DISABLED,
                              ps_print_state_is_active(model->snap.state));
             return;
         }
         if (model->self_update_status == PS_ERR_INCOMPLETE)
-            status = "Checking";
+            status = PS_UI_TR(update_status_checking);
         else if (model->self_install_phase == PS_UI_INSTALL_FAILED)
-            status = "Update failed";
+            status = PS_UI_TR(update_status_failed);
         else if (available)
-            status = "Available";
+            status = PS_UI_TR(update_status_available);
         else if (model->self_update_status == PS_OK && remote[0]) {
-            status = unverified ? "Unverified" : "Up to date";
+            status = unverified ? PS_UI_TR(update_status_unverified) : PS_UI_TR(up_to_date);
             current = !unverified;
         } else if (model->self_update_status != PS_OK && model->self_update_status != PS_ERR_STALE)
-            status = model->self_update_status == PS_ERR_UNSUPPORTED ? PS_UI_TR(unavailable)
-                                                                     : "Check failed";
+            status = model->self_update_status == PS_ERR_UNSUPPORTED
+                         ? PS_UI_TR(unavailable)
+                         : PS_UI_TR(update_status_check_failed);
         break;
     }
     ps_system_updates_status(row, status, current);

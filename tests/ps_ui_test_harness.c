@@ -8,7 +8,7 @@ void test_ui_fill_live(ps_ui_model *model, bool printing, bool full_caps) {
     model->link_state = PS_LINK_LIVE;
     const char *capture = getenv("PS_UI_CAPTURE_THEME");
     if (capture) {
-        model->theme = strcmp(capture, "light") == 0 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+        model->theme = strcmp(capture, "light") == 0 ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
         model->animations = false;
         if (getenv("PS_UI_CAPTURE_124"))
             model->screen_diagonal_tenths = 35;

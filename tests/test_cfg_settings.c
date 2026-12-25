@@ -188,3 +188,37 @@ void test_dev_mode(void) {
     PS_CHECK(!ps_setting_get_bool(&settings, PS_SET_DEV_MODE));
     expect_invalid("[ui]\ndev: maybe\n", "dev");
 }
+
+void test_setting_registry_classification(void) {
+    static const ps_setting_id disabled[] = {
+        PS_SET_LIGHT_COUNT,     PS_SET_LOG_LEVEL,     PS_SET_TOUCH_BEEP,      PS_SET_BED_MESH_3D,
+        PS_SET_SHAPER_GRAPH,    PS_SET_POLL_RATE_HZ,  PS_SET_LOW_POWER_POLL,  PS_SET_GCODE_PREVIEW,
+        PS_SET_HOST_STATS,      PS_SET_PRINT_HISTORY, PS_SET_CONSOLE_HISTORY, PS_SET_SCREENSAVER,
+        PS_SET_CHANGED_ONLY,    PS_SET_CONSOLE_LIMIT, PS_SET_DEBUG_OVERLAY,   PS_SET_TOUCH_TARGETS,
+        PS_SET_AMBIENT_CONTENT,
+    };
+    for (int32_t id = 0; id < PS_SET_COUNT; id++) {
+        const ps_setting_meta *meta = ps_setting_meta_at((ps_setting_id)id);
+        ps_setting_status status = ps_setting_status_at((ps_setting_id)id);
+        bool expect_disabled = false;
+        PS_CHECK(meta != NULL && (int32_t)meta->id == id && meta->key[0] != '\0');
+        for (size_t i = 0; i < sizeof(disabled) / sizeof(disabled[0]); i++) {
+            if ((int32_t)disabled[i] == id)
+                expect_disabled = true;
+        }
+        PS_CHECK(status ==
+                 (expect_disabled ? PS_SETTING_STATUS_DISABLED : PS_SETTING_STATUS_SUPPORTED));
+    }
+    {
+        const char *legacy = "[features]\npoll_rate_hz: 4\n";
+        ps_settings settings;
+        ps_cfg_error error;
+        char why[96];
+        ps_settings_defaults(&settings);
+        PS_CHECK(ps_cfg_parse(legacy, strlen(legacy), &settings, &error) == PS_OK);
+        PS_CHECK(ps_setting_get_int(&settings, PS_SET_POLL_RATE_HZ) == 4);
+        PS_CHECK(ps_settings_validate(&settings, why, sizeof(why)) == PS_OK);
+    }
+    PS_CHECK(ps_setting_status_at(PS_SET_COUNT) == PS_SETTING_STATUS_COUNT);
+    PS_CHECK(ps_setting_status_at((ps_setting_id)-1) == PS_SETTING_STATUS_COUNT);
+}

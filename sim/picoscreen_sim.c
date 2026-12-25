@@ -3,7 +3,7 @@
  * Ownership: Owns the LVGL display, framebuffer, and optional SDL window.
  * Threading: Single-threaded event/render loop.
  * Lifetime: Framebuffer is malloc'd per size and freed on resize/exit.
- * Related: sim/ps_mock.c, ui/ps_ui.h, libs/m3e/gallery/m3e_png.h
+ * Related: sim/ps_mock.c, ui/ps_ui.h, ui/ps_ui_png.h
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -17,7 +17,7 @@
 #include "core/ps_time.h"
 #include "net/ps_session.h"
 
-#include "m3e_png.h"
+#include "ui/ps_ui_png.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -34,7 +34,7 @@
 
 #ifdef PS_SIM_HAVE_SDL
 static void reapply(bool printing, bool full_caps) {
-    m3e_mode_t theme = ps_sim_model.theme;
+    ps_ui_m3_mode_t theme = ps_sim_model.theme;
     uint32_t seed = ps_sim_model.seed;
     ps_mock_fill(&ps_sim_model, printing, full_caps);
     ps_sim_model.theme = theme;
@@ -118,7 +118,7 @@ static int run_interactive(const char *url, bool allow_control) {
     result = 0;
     if (live) {
         memset(&ps_sim_model, 0, sizeof(ps_sim_model));
-        ps_sim_model.theme = M3E_MODE_DARK;
+        ps_sim_model.theme = PS_UI_M3_MODE_DARK;
         ps_sim_model.motion_level = ps_tier_current()->motion;
         ps_sim_model.animations = ps_sim_model.motion_level != PS_MOTION_OFF;
     } else {
@@ -154,8 +154,8 @@ static int run_interactive(const char *url, bool allow_control) {
             else if (sym == SDLK_5)
                 ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
             else if (s_key(sym, 't')) {
-                ps_sim_model.theme =
-                    ps_sim_model.theme == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+                ps_sim_model.theme = ps_sim_model.theme == PS_UI_M3_MODE_DARK ? PS_UI_M3_MODE_LIGHT
+                                                                              : PS_UI_M3_MODE_DARK;
                 ps_ui_set_model(&ps_sim_model);
             } else if (s_key(sym, 'i') || s_key(sym, 'p')) {
                 printing = s_key(sym, 'p');

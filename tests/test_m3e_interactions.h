@@ -3,11 +3,11 @@
  * Ownership: Fixture owns all displays and controls it creates.
  * Threading: Single LVGL test thread.
  * Lifetime: Uses the initialized LVGL state of the caller.
- * Related: tests/test_m3e.c, tests/test_m3e_interactions.c.
+ * Related: tests/test_m3e.c, tests/test_ps_ui_m3_interactions.c.
  */
-#ifndef TEST_M3E_INTERACTIONS_H
-#define TEST_M3E_INTERACTIONS_H
+#ifndef TEST_PS_UI_M3_INTERACTIONS_H
+#define TEST_PS_UI_M3_INTERACTIONS_H
 
-void test_m3e_interactions(void);
+void test_ps_ui_m3_interactions(void);
 
-#endif /* TEST_M3E_INTERACTIONS_H */
+#endif /* TEST_PS_UI_M3_INTERACTIONS_H */

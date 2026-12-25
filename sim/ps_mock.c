@@ -233,7 +233,7 @@ void ps_mock_fill(ps_ui_model *m, bool printing, bool full_caps) {
     m->diag.uptime_s = 20;
     m->diag.proc_ok = true;
 
-    m->theme = M3E_MODE_DARK;
+    m->theme = PS_UI_M3_MODE_DARK;
     m->seed = 0x3B82F6;
     m->rotation = 0;
     m->font = 0;

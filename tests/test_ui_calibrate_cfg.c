@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -28,6 +25,7 @@
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_calibration.h"
 #include "ui/screens/ps_console_autocomplete.h"
+#include "ui/screens/ps_console_calibrate_int.h"
 #include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_home_graph.h"
 #include "ui/screens/ps_modal_camera.h"
@@ -51,6 +49,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void fill_calibration(ps_ui_model *model) {
     ps_calibration *cal = &model->cal;
@@ -165,6 +164,39 @@ void check_m21_calibrate_cfg(int32_t w, int32_t h) {
              capture.intent.data.tune_all.jobs[0].mpc);
     PS_CHECK(capture.intent.data.tune_all.jobs[1].target == PS_HEATER_BED &&
              !capture.intent.data.tune_all.jobs[1].mpc);
+
+    {
+        ps_ui_model heater_model;
+        test_ui_fill_live(&heater_model, false, true);
+        fill_calibration(&heater_model);
+        heater_model.firmware = PS_FIRMWARE_KALICO;
+        heater_model.caps.flags |=
+            PS_CAP_MPC | PS_CAP_TOOLHEAD | PS_CAP_HEATER_BED | PS_CAP_CHAMBER;
+        heater_model.snap.chamber.target_c = 90.0f;
+        ps_calibrate_heaters_begin(&heater_model);
+        PS_CHECK(ps_calibrate_heater_target_value(PS_HEATER_CHAMBER) ==
+                 (int32_t)PS_INTENT_MAX_CHAMBER_C);
+        PS_CHECK(ps_calibrate_heater_use_mpc(&heater_model, PS_HEATER_TOOLHEAD));
+        heater_model.caps.flags &= ~(uint32_t)PS_CAP_MPC;
+        ps_calibrate_heaters_begin(&heater_model);
+        PS_CHECK(!ps_calibrate_heater_use_mpc(&heater_model, PS_HEATER_TOOLHEAD));
+    }
+    {
+        static const char *lock = "[policy]\nlock_settings = features.active_sheet\n";
+        PS_CHECK(ps_policy_parse(lock, strlen(lock)) == PS_OK);
+        lv_obj_clean(lv_layer_top());
+        ps_ui_build(lv_screen_active(), &model);
+        ps_ui_show_screen(PS_SCREEN_ID_console);
+        lv_obj_update_layout(ps_shell_content());
+        content = ps_shell_content();
+        test_ui_click_label_button(content, "Probe & Sheets");
+        lv_obj_update_layout(content);
+        lv_obj_t *sheet = test_ui_find_label_text(content, "Textured PEI  +0.000 mm", false);
+        PS_CHECK(sheet != NULL && lv_obj_has_state(lv_obj_get_parent(sheet), LV_STATE_DISABLED));
+        test_ui_click_label_button(content, "Textured PEI  +0.000 mm");
+        PS_CHECK(capture.calls == 3);
+        ps_policy_reset();
+    }
 
     empty = model;
     empty.caps.flags &= ~(uint32_t)(PS_CAP_RESONANCE_TESTER | PS_CAP_SCREWS_TILT);

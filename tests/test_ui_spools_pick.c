@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if PS_TIER_ID >= 3
 typedef struct spool_pick_capture {
@@ -106,7 +104,7 @@ void check_m21_spools_pick(int32_t w, int32_t h) {
     if (swatch) {
         PS_CHECK(lv_obj_get_width(swatch) == 20 && lv_obj_get_height(swatch) == 20);
         PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(swatch, LV_PART_MAIN),
-                             lv_color_make(0x1C, 0x1C, 0x1E)));
+                             lv_color_make(0x5B, 0x5B, 0x5D)));
     }
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m21-spools-pick", w, h);
@@ -201,7 +199,7 @@ static void check_material_quick_pick(const char *material) {
         PS_CHECK(!lv_obj_is_hidden(lv_obj_get_parent(extended)));
     test_ui_click_label_button(layer, "PC");
     PS_CHECK(test_ui_find_label_text(layer, "PC •", true) != NULL);
-    test_ui_click_label_button(layer, "Custom");
+    test_ui_click_label_button(layer, "Other...");
     lv_obj_update_layout(layer);
     lv_obj_t *custom_title = test_ui_find_label_text(layer, "Custom material", false);
     PS_CHECK(custom_title != NULL);

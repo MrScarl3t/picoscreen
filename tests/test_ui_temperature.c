@@ -1,7 +1,6 @@
 #include "ps_ui_test_harness.h"
 
-#include "m3e/m3e_motion.h"
-
+#include "ui/widgets/ps_ui_widgets.h"
 static ps_err_t sink_result(const ps_command_intent *intent, void *user_data) {
     (void)intent;
     return *(const ps_err_t *)user_data;
@@ -115,7 +114,7 @@ void check_temp_apply_toast(void) {
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_delete_cb, LV_EVENT_DELETE, &deleted);
     int32_t initial_y = lv_obj_get_style_translate_y(toast, 0);
-    bool slides = m3e_motion_mode() != M3E_MOTION_OFF;
+    bool slides = ps_ui_m3_motion_mode() != PS_UI_M3_MOTION_OFF;
     PS_CHECK(slides ? initial_y > 0 : initial_y == 0);
     test_ui_advance_ms(70);
     if (slides)
@@ -278,7 +277,7 @@ static void check_preheat_choice(lv_obj_t *layer, uint8_t tool, const char *summ
     if (chip) {
         PS_CHECK(!lv_obj_has_state(chip, LV_STATE_DISABLED));
         lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
-        PS_CHECK(m3e_button_get_checked(chip));
+        PS_CHECK(ps_ui_m3_button_get_checked(chip));
     }
 
     lv_obj_t *pla = preheat_button(modal, "PLA");
@@ -312,7 +311,7 @@ static void check_preheat_tool_colors(lv_obj_t *modal) {
         for (uint8_t j = 0; j < i; j++)
             PS_CHECK(!lv_color_eq(colors[i], colors[j]));
     }
-    PS_CHECK(lv_color_eq(colors[0], m3e_color(M3E_ROLE_PRIMARY)));
+    PS_CHECK(lv_color_eq(colors[0], ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY)));
 }
 
 void check_adaptive_preheat(void) {
@@ -365,8 +364,8 @@ void check_adaptive_preheat(void) {
     if (t0 && t1) {
         PS_CHECK(lv_obj_has_state(t1, LV_STATE_DISABLED));
         lv_obj_send_event(t1, LV_EVENT_CLICKED, NULL);
-        PS_CHECK(m3e_button_get_checked(t0));
-        PS_CHECK(!m3e_button_get_checked(t1));
+        PS_CHECK(ps_ui_m3_button_get_checked(t0));
+        PS_CHECK(!ps_ui_m3_button_get_checked(t1));
     }
     lv_obj_clean(layer);
 #if PS_TIER_ID >= 3

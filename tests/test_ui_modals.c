@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void check_stats_fits(lv_obj_t *obj, const lv_area_t *bounds) {
     if (lv_obj_is_hidden(obj))
@@ -63,7 +61,7 @@ static void check_stats_fits(lv_obj_t *obj, const lv_area_t *bounds) {
         check_stats_fits(lv_obj_get_child(obj, i), &area);
 }
 
-static void check_stats_theme(int32_t w, int32_t h, m3e_mode_t theme) {
+static void check_stats_theme(int32_t w, int32_t h, ps_ui_m3_mode_t theme) {
     ps_ui_model model;
     lv_obj_t *layer;
     lv_obj_t *close;
@@ -98,14 +96,15 @@ static void check_stats_theme(int32_t w, int32_t h, m3e_mode_t theme) {
         if (dialog) {
             lv_area_t bounds;
             lv_obj_get_coords(scrim, &bounds);
-            lv_obj_t *body = m3e_modal_body(dialog);
+            lv_obj_t *body = ps_ui_m3_modal_body(dialog);
             PS_CHECK(lv_obj_get_scroll_bottom(body) == 0);
             PS_CHECK(!lv_obj_is_scrollable(body));
             check_stats_fits(dialog, &bounds);
         }
     }
     lv_refr_now(lv_display_get_default());
-    test_ui_dump_ppm(theme == M3E_MODE_LIGHT ? "m16-stats-modal-light" : "m16-stats-modal", w, h);
+    test_ui_dump_ppm(theme == PS_UI_M3_MODE_LIGHT ? "m16-stats-modal-light" : "m16-stats-modal", w,
+                     h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
     model.snap.progress = 0.81f;
@@ -152,8 +151,8 @@ static void check_stats_theme(int32_t w, int32_t h, m3e_mode_t theme) {
 }
 
 void check_stats_modal(int32_t w, int32_t h) {
-    check_stats_theme(w, h, M3E_MODE_DARK);
-    check_stats_theme(w, h, M3E_MODE_LIGHT);
+    check_stats_theme(w, h, PS_UI_M3_MODE_DARK);
+    check_stats_theme(w, h, PS_UI_M3_MODE_LIGHT);
 }
 
 void check_exclude_modal(int32_t w, int32_t h) {

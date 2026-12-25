@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "ps_ui_test_harness.h"
@@ -52,6 +49,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void mock_usb_files(ps_ui_model *model) {
     static const char *const names[] = {"USB_Benchy.gcode", "USB_Cube.gcode"};
@@ -275,6 +273,7 @@ void check_m19_usb(int32_t w, int32_t h) {
     lv_obj_t *banner = test_ui_find_label_text(content, banner_text, false);
     if (banner)
         lv_obj_send_event(lv_obj_get_parent(banner), LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(10);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(ps_print_tab() == PS_PRINT_TAB_USB);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "USB drive", false) != NULL);

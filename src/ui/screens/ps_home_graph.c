@@ -3,19 +3,17 @@
  * Ownership: Creates children under the caller's parent; state freed with the card.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; ps_ui_apply() and a 1 s fallback timer refresh series.
- * Related: ui/screens/ps_home.c, ui/ps_ui.h, libs/m3e/m3e_viz.h
+ * Related: ui/screens/ps_home.c, ui/ps_ui.h, ui/widgets/ps_ui_widgets.h
  */
 #include "ui/screens/ps_home_graph.h"
 
 #include <string.h>
 
-#include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
-
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_history.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define GRAPH_MAX_SERIES 5
 #define GRAPH_POINTS 30
@@ -26,7 +24,7 @@ typedef struct graph_pill {
     lv_obj_t *box;
     lv_obj_t *label;
     lv_obj_t *chart;
-    m3e_graph_series_t *series;
+    ps_ui_m3_graph_series_t *series;
     const series_spec *spec;
     bool on;
     float last_value;
@@ -48,23 +46,23 @@ static graph_state *s_active;
 static bool s_paused;
 
 struct series_spec {
-    m3e_series_t id;
+    ps_ui_m3_series_t id;
     const char *name;
     bool (*present)(const ps_ui_model *m);
     float (*sample)(const ps_temp_sample_t *s);
 };
 
-static lv_subject_t *spec_subject(m3e_series_t id) {
+static lv_subject_t *spec_subject(ps_ui_m3_series_t id) {
     switch (id) {
-    case M3E_SERIES_T0:
+    case PS_UI_M3_SERIES_T0:
         return ps_subj_hotend;
-    case M3E_SERIES_BED:
+    case PS_UI_M3_SERIES_BED:
         return ps_subj_bed;
-    case M3E_SERIES_MCU:
+    case PS_UI_M3_SERIES_MCU:
         return ps_subj_mcu_temp;
-    case M3E_SERIES_HOST:
+    case PS_UI_M3_SERIES_HOST:
         return ps_subj_host_temp;
-    case M3E_SERIES_CHAMBER:
+    case PS_UI_M3_SERIES_CHAMBER:
         return ps_subj_chamber;
     default:
         return NULL;
@@ -101,11 +99,11 @@ static float sample_host(const ps_temp_sample_t *s) {
 }
 
 static const series_spec SERIES[] = {
-    {M3E_SERIES_T0, "T0", always, sample_hotend},
-    {M3E_SERIES_BED, "Bed", always, sample_bed},
-    {M3E_SERIES_MCU, "MCU", always, sample_mcu},
-    {M3E_SERIES_HOST, "Host", always, sample_host},
-    {M3E_SERIES_CHAMBER, "Chm", has_chamber, sample_chamber},
+    {PS_UI_M3_SERIES_T0, "T0", always, sample_hotend},
+    {PS_UI_M3_SERIES_BED, "Bed", always, sample_bed},
+    {PS_UI_M3_SERIES_MCU, "MCU", always, sample_mcu},
+    {PS_UI_M3_SERIES_HOST, "Host", always, sample_host},
+    {PS_UI_M3_SERIES_CHAMBER, "Chm", has_chamber, sample_chamber},
 };
 
 /* MCU/host report -1 until the first poll; render that as "--". */
@@ -129,15 +127,15 @@ static void pill_clicked(lv_event_t *e) {
         return;
     p->on = !p->on;
     if (p->series)
-        m3e_graph_set_series_visible(p->series, p->on);
-    m3e_style_apply_fg(p->label, p->on ? M3E_ROLE_ON_SURFACE : M3E_ROLE_OUTLINE);
+        ps_ui_m3_graph_set_series_visible(p->series, p->on);
+    ps_ui_m3_style_apply_fg(p->label, p->on ? PS_UI_M3_ROLE_ON_SURFACE : PS_UI_M3_ROLE_OUTLINE);
     /* Refit the axis immediately instead of waiting for the next sample. */
-    m3e_temp_graph_set_auto(p->chart, true);
+    ps_ui_m3_temp_graph_set_auto(p->chart, true);
 }
 
 static void add_pill(lv_obj_t *row, graph_pill *p, const series_spec *spec) {
-    lv_obj_t *box = m3e_series_legend_create(row, spec->id, spec->name);
-    lv_obj_t *label = m3e_series_legend_label(box);
+    lv_obj_t *box = ps_ui_m3_series_legend_create(row, spec->id, spec->name);
+    lv_obj_t *label = ps_ui_m3_series_legend_label(box);
     p->box = box;
     p->label = label;
     p->spec = spec;
@@ -189,7 +187,7 @@ static void push_history(graph_state *st) {
                 if (value < 0.0f || (value == 0.0f && !pill->have_value))
                     continue; /* Sensor absent: skip rather than plotting -1. */
                 /* Hidden series keep accumulating so re-enabling shows continuity. */
-                m3e_graph_push_series(pill->series, (int32_t)value);
+                ps_ui_m3_graph_push_series(pill->series, (int32_t)value);
                 pill->last_value = value;
                 pill->have_value = true;
             }
@@ -232,7 +230,7 @@ static void graph_delete(lv_event_t *e) {
 }
 
 lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
-    ps_card_parts card = ps_ui_card_std(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card_std(parent, NULL, PS_UI_M3_CARD_STANDARD);
     graph_state *st;
     lv_obj_t *legend;
     lv_obj_t *chart;
@@ -256,15 +254,15 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     legend = ps_ui_row(card.body);
     lv_obj_set_width(legend, LV_PCT(100));
-    lv_obj_set_height(legend, m3e_scale_px(20));
-    ps_ui_pad(legend, 0, 0, m3e_scale_px(2));
+    lv_obj_set_height(legend, ps_ui_m3_scale_px(20));
+    ps_ui_pad(legend, 0, 0, ps_ui_m3_scale_px(2));
 
-    chart = m3e_temp_graph_create(card.body, 20, 230);
+    chart = ps_ui_m3_temp_graph_create(card.body, 20, 230);
     lv_obj_set_width(chart, LV_PCT(100));
     lv_obj_set_height(chart, 0);
     lv_obj_set_flex_grow(chart, 1);
     ps_ui_min_height(chart, 24);
-    m3e_temp_graph_set_auto(chart, true);
+    ps_ui_m3_temp_graph_set_auto(chart, true);
     st->chart = chart;
 
     for (size_t i = 0; i < sizeof(SERIES) / sizeof(SERIES[0]); i++) {
@@ -274,7 +272,7 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             continue;
         pill = &st->pills[st->count++];
         pill->chart = chart;
-        pill->series = m3e_graph_add_series_rgb(chart, m3e_series_rgb(spec->id));
+        pill->series = ps_ui_m3_graph_add_series_rgb(chart, ps_ui_m3_series_rgb(spec->id));
         add_pill(legend, pill, spec);
     }
 

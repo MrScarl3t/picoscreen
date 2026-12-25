@@ -68,6 +68,13 @@ typedef struct ps_settings {
     ps_command_usage command_usage;
 } ps_settings;
 
+typedef enum ps_setting_status {
+    PS_SETTING_STATUS_SUPPORTED = 0,
+    PS_SETTING_STATUS_UI_ONLY,
+    PS_SETTING_STATUS_DISABLED,
+    PS_SETTING_STATUS_COUNT
+} ps_setting_status;
+
 typedef struct ps_setting_meta {
     ps_setting_id id;
     const char *key;
@@ -88,6 +95,7 @@ typedef struct ps_module_meta {
 
 void ps_settings_defaults(ps_settings *settings);
 const ps_setting_meta *ps_setting_meta_at(ps_setting_id id);
+ps_setting_status ps_setting_status_at(ps_setting_id id);
 const ps_module_meta *ps_module_meta_at(ps_module_id id);
 ps_setting_id ps_setting_find(const char *section, const char *key);
 ps_module_id ps_module_find(const char *section, const char *key);

@@ -1,12 +1,12 @@
 #include "ui/ps_shell_banners.h"
 
 #include "m3_tpl_snackbar.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define CONNECTION_WAIT_MS 30000u
 #define CONNECTION_WARNING_MS 6000u
@@ -130,35 +130,35 @@ static void connection_wait_elapsed(lv_timer_t *timer) {
 }
 
 void ps_shell_banners_build(lv_obj_t *content, bool narrow) {
-    s_status_banner = ps_ui_label(content, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR);
+    s_status_banner = ps_ui_label(content, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_ERROR);
     lv_obj_set_hidden(s_status_banner, true);
     lv_obj_set_width(s_status_banner, LV_PCT(100));
-    ps_ui_m3_num(s_status_banner, LV_STYLE_MIN_HEIGHT, narrow ? m3e_scale_px(32) : m3e_scale_px(36),
-                 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_MIN_HEIGHT,
+                 narrow ? ps_ui_m3_scale_px(32) : ps_ui_m3_scale_px(36), 0);
     ps_ui_m3_num(s_status_banner, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_role(s_status_banner, LV_STYLE_BG_COLOR, M3E_ROLE_ERROR, 0);
-    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_LEFT, m3e_space(1), 0);
-    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_RIGHT, m3e_space(1), 0);
-    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_TOP, m3e_space(1), 0);
-    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_BOTTOM, m3e_space(1), 0);
-    ps_ui_m3_num(s_status_banner, LV_STYLE_RADIUS, m3e_shape_radius(M3E_SHAPE_SM), 0);
+    ps_ui_m3_role(s_status_banner, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ERROR, 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_LEFT, ps_ui_m3_space(1), 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_RIGHT, ps_ui_m3_space(1), 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_TOP, ps_ui_m3_space(1), 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(1), 0);
+    ps_ui_m3_num(s_status_banner, LV_STYLE_RADIUS, ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_SM), 0);
     ps_ui_text_font(s_status_banner, narrow ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
     lv_label_set_long_mode(s_status_banner, LV_LABEL_LONG_DOT);
     lv_obj_set_clickable(s_status_banner, true);
-    lv_obj_set_ext_click_area(s_status_banner, m3e_scale_px(8));
+    lv_obj_set_ext_click_area(s_status_banner, ps_ui_m3_scale_px(8));
     lv_obj_add_event_cb(s_status_banner, banner_pressed, LV_EVENT_CLICKED, NULL);
 
-    s_banner = ps_ui_label(content, "", M3E_TEXT_LABEL, M3E_ROLE_ON_ERROR_CONTAINER);
+    s_banner = ps_ui_label(content, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_ERROR_CONTAINER);
     lv_obj_set_hidden(s_banner, true);
     lv_obj_set_width(s_banner, LV_PCT(100));
-    ps_ui_m3_num(s_banner, LV_STYLE_MIN_HEIGHT, m3e_scale_px(48), 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(48), 0);
     ps_ui_m3_num(s_banner, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_role(s_banner, LV_STYLE_BG_COLOR, M3E_ROLE_ERROR_CONTAINER, 0);
-    ps_ui_m3_num(s_banner, LV_STYLE_PAD_LEFT, m3e_space(2), 0);
-    ps_ui_m3_num(s_banner, LV_STYLE_PAD_RIGHT, m3e_space(2), 0);
-    ps_ui_m3_num(s_banner, LV_STYLE_PAD_TOP, m3e_space(2), 0);
-    ps_ui_m3_num(s_banner, LV_STYLE_PAD_BOTTOM, m3e_space(2), 0);
-    ps_ui_m3_num(s_banner, LV_STYLE_RADIUS, m3e_shape_radius(M3E_SHAPE_SM), 0);
+    ps_ui_m3_role(s_banner, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ERROR_CONTAINER, 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_PAD_LEFT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_PAD_RIGHT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_PAD_TOP, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_banner, LV_STYLE_RADIUS, ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_SM), 0);
     lv_obj_set_clickable(s_banner, true);
     lv_obj_add_event_cb(s_banner, banner_pressed, LV_EVENT_CLICKED, NULL);
 }
@@ -202,8 +202,8 @@ void ps_shell_banner(const char *text, bool error) {
     }
     lv_label_set_text(s_banner, text);
     ps_ui_m3_role(s_banner, LV_STYLE_BG_COLOR,
-                  error ? M3E_ROLE_ERROR_CONTAINER : M3E_ROLE_PRIMARY_CONTAINER, 0);
+                  error ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER, 0);
     ps_ui_m3_role(s_banner, LV_STYLE_TEXT_COLOR,
-                  error ? M3E_ROLE_ON_ERROR_CONTAINER : M3E_ROLE_ON_PRIMARY_CONTAINER, 0);
+                  error ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER, 0);
     lv_obj_set_hidden(s_banner, false);
 }

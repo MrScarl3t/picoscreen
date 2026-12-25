@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -52,6 +49,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if PS_TIER_ID >= 3
 static void capture_spools_frame(const char *tag, int32_t w, int32_t h) {
@@ -173,9 +171,9 @@ void check_task6_group_padding(int32_t w, int32_t h) {
     lv_obj_get_coords(caption, &caption_bounds);
     lv_obj_get_coords(adjacent, &adjacent_bounds);
     lv_obj_get_coords(button, &off_bounds);
-    PS_CHECK(caption_bounds.x1 - adjacent_bounds.x1 == m3e_space(2));
-    PS_CHECK(caption_bounds.x1 - row_bounds.x1 == m3e_space(2));
-    PS_CHECK(row_bounds.x2 - off_bounds.x2 == m3e_space(2));
+    PS_CHECK(caption_bounds.x1 - adjacent_bounds.x1 == ps_ui_m3_space(2));
+    PS_CHECK(caption_bounds.x1 - row_bounds.x1 == ps_ui_m3_space(2));
+    PS_CHECK(row_bounds.x2 - off_bounds.x2 == ps_ui_m3_space(2));
     PS_CHECK(off_bounds.x1 > caption_bounds.x2);
     PS_CHECK(off_bounds.x1 >= 0 && off_bounds.x2 < w);
     PS_CHECK(lv_display_get_horizontal_resolution(lv_display_get_default()) == w);
@@ -189,7 +187,7 @@ void check_task6_group_padding(int32_t w, int32_t h) {
     lv_obj_update_layout(layer);
     PS_CHECK(strcmp(lv_label_get_text(label), "Group A") == 0);
     lv_obj_get_coords(button, &on_bounds);
-    PS_CHECK(row_bounds.x2 - on_bounds.x2 == m3e_space(2));
+    PS_CHECK(row_bounds.x2 - on_bounds.x2 == ps_ui_m3_space(2));
     PS_CHECK(on_bounds.x1 > caption_bounds.x2 && on_bounds.x2 < w);
     lv_obj_get_coords(label, &label_bounds);
     PS_CHECK(abs(label_bounds.x1 + label_bounds.x2 - on_bounds.x1 - on_bounds.x2) <= 2);
@@ -233,7 +231,7 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     static const char *const toolbar_labels[] = {
         "Toolheads", "Spoolman", "All (2)", "T0", "T1", "Dryer", "MMU",
     };
-    static const char *const drying_labels[] = {"Drying 55C", "MMU", "T0"};
+    static const char *const drying_labels[] = {"Drying 55°C", "MMU", "T0"};
 
     test_ui_fill_live(&toolbar, false, true);
     toolbar.active_screen = PS_SCREEN_ID_spools;
@@ -270,7 +268,7 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     test_ui_click_label_button(ps_shell_content(), "Dryer");
     layer = ps_ui_layer();
     lv_obj_update_layout(layer);
-    test_ui_click_label_button(layer, "PETG/TPU 55C 6h");
+    test_ui_click_label_button(layer, "PETG/TPU 55°C 6h");
     test_ui_click_label_button(layer, "Start");
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
@@ -280,7 +278,7 @@ void check_m19_spools_toolbar(int32_t w, int32_t h) {
     for (size_t i = 0; i < sizeof(drying_labels) / sizeof(drying_labels[0]); i++)
         check_spools_toolbar_label_inside(ps_shell_content(), drying_labels[i]);
 
-    test_ui_click_label_button(ps_shell_content(), "Drying 55C");
+    test_ui_click_label_button(ps_shell_content(), "Drying 55°C");
     lv_obj_update_layout(layer);
     test_ui_click_label_button(layer, "Stop dryer");
     lv_obj_update_layout(layer);

@@ -80,7 +80,7 @@ typedef struct action_capture {
     int32_t arg;
 } action_capture;
 
-void capture_action(ps_ui_action, int32_t, void *);
+bool capture_action(ps_ui_action, int32_t, void *);
 bool near_int(int32_t, int32_t, int32_t);
 void check_m18_calibration(int32_t, int32_t);
 void check_extended_settings(void);

@@ -9,9 +9,6 @@
 #include <stdio.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -19,6 +16,7 @@
 #include "ui/screens/ps_console_calibrate.h"
 #include "ui/screens/ps_console_macros.h"
 #include "ui/screens/ps_console_terminal.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *s_root;
 static lv_obj_t *s_pane;
@@ -116,12 +114,12 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         root = ps_ui_col(parent);
         lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
         ps_ui_caption(root, "Terminal access is disabled by OEM policy.",
-                      M3E_ROLE_ON_SURFACE_VARIANT);
+                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         return root;
     }
     root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(root, 0, m3e_space(1), 0);
+    ps_ui_pad(root, 0, ps_ui_m3_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(root);
     lv_obj_set_width(top, LV_PCT(100));
@@ -129,12 +127,12 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_flow(top, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(top, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(top, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     const char *tabs[] = {"Terminal", "Tune", "Calibrate", "Macros"};
     int32_t tab = console_tab();
     seg = ps_ui_segment(top, tabs, 4, (uint32_t)tab, tab_selected);
     lv_obj_set_width(seg, LV_SIZE_CONTENT);
-    lv_obj_set_height(seg, m3e_scale_px(32));
+    lv_obj_set_height(seg, ps_ui_m3_scale_px(32));
     lv_obj_set_flex_flow(seg, LV_FLEX_FLOW_ROW);
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
         tiny(lv_obj_get_child(seg, (int32_t)i));
@@ -143,16 +141,16 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *right = ps_ui_row(top);
     lv_obj_set_width(right, LV_SIZE_CONTENT);
-    ps_ui_pad(right, 0, 0, m3e_space(1));
+    ps_ui_pad(right, 0, 0, ps_ui_m3_space(1));
     badge_text(ctx->model, badge, sizeof(badge));
-    lv_obj_t *pill =
-        ps_ui_chip(right, badge, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
-    m3e_style_apply_outline(pill, M3E_ROLE_OUTLINE_VARIANT);
+    lv_obj_t *pill = ps_ui_chip(right, badge, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+                                PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_m3_style_apply_outline(pill, PS_UI_M3_ROLE_OUTLINE_VARIANT);
     ps_ui_text_font(pill, &lv_font_montserrat_10);
 
     s_terminal_tools = ps_ui_row(right);
     lv_obj_set_width(s_terminal_tools, LV_SIZE_CONTENT);
-    ps_ui_pad(s_terminal_tools, 0, 0, m3e_space(2));
+    ps_ui_pad(s_terminal_tools, 0, 0, ps_ui_m3_space(2));
 
     s_root = root;
     s_pane = NULL;

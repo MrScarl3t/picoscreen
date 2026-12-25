@@ -7,18 +7,17 @@
  */
 #include "ui/screens/ps_system_pages.h"
 
-#include "m3e/m3e_progress.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <string.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_system_printers.h"
 #include "ui/screens/ps_system_safety.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #if PS_TIER_ID >= 3
 static void intent_pressed(lv_event_t *e) {
     ps_command_intent intent = ps_intent_make((ps_intent_kind)(intptr_t)lv_event_get_user_data(e));
@@ -42,18 +41,32 @@ static const char *link_name(const ps_ui_model *m) {
         return PS_UI_TR(offline);
     }
 }
+#if PS_TIER_ID >= 3
+static bool mmu_unload_allowed(const ps_ui_model *m) {
+    return m != NULL && (m->caps.flags & PS_CAP_FILAMENT_MACROS) != 0 &&
+           m->link_state == PS_LINK_LIVE && !m->link_stale && m->control_enabled &&
+           ps_ui_intent_control() && ps_policy_setting_key_allowed("modules.mmu");
+}
+
+static bool mmu_unload_policy_allowed(void) {
+    return ps_policy_setting_key_allowed("modules.mmu");
+}
+#endif
+
 static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     bool mmu = (m->caps.flags & PS_CAP_MMU) != 0;
     bool afc = (m->caps.flags & PS_CAP_AFC) != 0;
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Mode", mmu ? "MMU changer" : afc ? "AFC changer" : "Direct (1:1)");
+    ps_sys_info(card.body, PS_UI_TR(mode_label),
+                mmu ? PS_UI_TR(mmu_changer)
+                    : (afc ? PS_UI_TR(afc_changer) : PS_UI_TR(direct_1to1)));
     if (!mmu && !afc)
         return;
 #if PS_TIER_ID >= 3
     char text[64];
     snprintf(text, sizeof(text), "%u", (unsigned)m->spools.lane_count);
-    ps_sys_info(card.body, "Lanes", text);
+    ps_sys_info(card.body, PS_UI_TR(lanes_label), text);
     for (uint8_t i = 0; i < m->spools.lane_count && i < 6u; i++) {
         const ps_tool_lane *lane = &m->spools.lanes[i];
         char label[8];
@@ -64,51 +77,64 @@ static void mmu_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
             snprintf(text, sizeof(text), "%s  --", lane->material);
         ps_sys_info(card.body, label, text);
     }
-    if (m->spools.active_id != 0)
-        ps_sys_action(card.body, "Unload active spool", intent_pressed,
-                      (void *)(intptr_t)PS_INTENT_SPOOL_UNLOAD, M3E_BUTTON_OUTLINED);
-    else
-        ps_sys_info(card.body, "Active spool", "None");
+    if (m->spools.active_id != 0) {
+        bool ready = mmu_unload_allowed(m);
+        lv_obj_t *action =
+            ps_sys_action(card.body, PS_UI_TR(unload_active_spool), intent_pressed,
+                          (void *)(intptr_t)PS_INTENT_SPOOL_UNLOAD, PS_UI_M3_BUTTON_OUTLINED);
+        if (!ready) {
+            bool locked = false;
+            (void)ps_sys_policy_gate(action, false, &locked);
+            ps_sys_note(card.body, mmu_unload_policy_allowed() ? PS_UI_TR(controls_locked)
+                                                               : PS_UI_TR(locked_controls));
+        }
+    } else {
+        ps_sys_info(card.body, PS_UI_TR(active_spool_label), PS_UI_TR(impact_none));
+    }
 #else
-    ps_sys_info(card.body, "Lanes", "1");
-    ps_sys_info(card.body, "Active spool", "None");
+    ps_sys_info(card.body, PS_UI_TR(lanes_label), "1");
+    ps_sys_info(card.body, PS_UI_TR(active_spool_label), PS_UI_TR(impact_none));
 #endif
     ps_card_parts path = ps_sys_card(parent);
-    ps_sys_heading(path.body, "Path status");
-    ps_sys_info(path.body, "Prep", "No sensor data");
-    ps_sys_info(path.body, "Hub",
-                mmu ? "MMU detected"
-                    : ((m->caps.flags & PS_CAP_AFC) ? "AFC detected" : PS_UI_TR(unavailable)));
+    ps_sys_heading(path.body, PS_UI_TR(path_status_title));
+    ps_sys_info(path.body, PS_UI_TR(path_prep), PS_UI_TR(path_no_sensor_data));
+    ps_sys_info(
+        path.body, PS_UI_TR(path_hub),
+        mmu ? PS_UI_TR(path_mmu_detected)
+            : ((m->caps.flags & PS_CAP_AFC) ? PS_UI_TR(path_afc_detected) : PS_UI_TR(unavailable)));
     char tools[32];
-    snprintf(tools, sizeof(tools), "%u configured", (unsigned)(m->toolheads ? m->toolheads : 1));
-    ps_sys_info(path.body, "Tool", tools);
-    ps_sys_info(path.body, "Buffer", "No sensor data");
+    snprintf(tools, sizeof(tools), PS_UI_TR(configured_format),
+             (unsigned)(m->toolheads ? m->toolheads : 1));
+    ps_sys_info(path.body, PS_UI_TR(path_tool), tools);
+    ps_sys_info(path.body, PS_UI_TR(path_buffer), PS_UI_TR(path_no_sensor_data));
 }
 
 static void host_metrics(lv_obj_t *body, const ps_host_metrics *m) {
     char text[64];
     if (m->valid & PS_HOST_METRIC_CPU) {
         snprintf(text, sizeof(text), "%u%%", m->cpu_pct);
-        ps_ui_stat_bar_row(body, "CPU", text, m->cpu_pct);
+        ps_ui_stat_bar_row(body, PS_UI_TR(dev_cpu), text, m->cpu_pct);
     } else {
-        ps_ui_kv_row(body, "CPU", "--");
+        ps_ui_kv_row(body, PS_UI_TR(dev_cpu), "--");
     }
     if ((m->valid & PS_HOST_METRIC_RAM) && m->ram_total_mib) {
-        snprintf(text, sizeof(text), "%u/%u MiB", m->ram_used_mib, m->ram_total_mib);
+        snprintf(text, sizeof(text), PS_UI_TR(ram_mib_format), m->ram_used_mib, m->ram_total_mib);
         int32_t used = (int32_t)((uint64_t)m->ram_used_mib * 100 / m->ram_total_mib);
-        ps_ui_stat_bar_row(body, "RAM", text, used);
+        ps_ui_stat_bar_row(body, PS_UI_TR(dev_ram), text, used);
     } else {
-        ps_ui_kv_row(body, "RAM", "--");
+        ps_ui_kv_row(body, PS_UI_TR(dev_ram), "--");
     }
     if ((m->valid & PS_HOST_METRIC_STORAGE) && m->storage_total_gib) {
-        snprintf(text, sizeof(text), "%u/%u GiB free", m->storage_free_gib, m->storage_total_gib);
+        snprintf(text, sizeof(text), PS_UI_TR(storage_free_format), m->storage_free_gib,
+                 m->storage_total_gib);
         int32_t used = 100 - (int32_t)((uint64_t)m->storage_free_gib * 100 / m->storage_total_gib);
-        ps_ui_stat_bar_row(body, "Storage", text, used);
+        ps_ui_stat_bar_row(body, PS_UI_TR(storage_label), text, used);
     } else {
-        ps_ui_kv_row(body, "Storage", "--");
+        ps_ui_kv_row(body, PS_UI_TR(storage_label), "--");
     }
-    snprintf(text, sizeof(text), "%uh %um", m->uptime_s / 3600, m->uptime_s / 60 % 60);
-    ps_ui_kv_row(body, "Uptime", m->valid & PS_HOST_METRIC_UPTIME ? text : "--");
+    snprintf(text, sizeof(text), PS_UI_TR(uptime_format), m->uptime_s / 3600,
+             m->uptime_s / 60 % 60);
+    ps_ui_kv_row(body, PS_UI_TR(uptime_label), m->valid & PS_HOST_METRIC_UPTIME ? text : "--");
 }
 
 static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
@@ -118,33 +144,33 @@ static void health_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *row = ps_ui_row(maintenance.body);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, m3e_space(2));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(2));
     lv_obj_t *title = ps_sys_heading(row, PS_UI_TR(maintenance));
     lv_obj_set_flex_grow(title, 1);
     lv_obj_set_width(title, 0);
     if (m->maint_carbon_h >= 250 || m->maint_nozzle_h >= 150 || m->maint_lube_h >= 300)
-        ps_ui_chip(row, "Service due", M3E_ROLE_WARNING, M3E_ROLE_ON_WARNING);
-    ps_sys_action(row, "Open", section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
-                  M3E_BUTTON_OUTLINED);
+        ps_ui_chip(row, PS_UI_TR(service_due), PS_UI_M3_ROLE_WARNING, PS_UI_M3_ROLE_ON_WARNING);
+    ps_sys_action(row, PS_UI_TR(open_action), section_pressed, (void *)(intptr_t)PS_SYS_MAINTENANCE,
+                  PS_UI_M3_BUTTON_OUTLINED);
     ps_card_parts host = ps_sys_card(parent);
-    ps_sys_heading(host.body, "Host SBC Health");
+    ps_sys_heading(host.body, PS_UI_TR(host_sbc_health));
     host_metrics(host.body, &m->host_metrics);
     bool good = m->link_state == PS_LINK_LIVE && (m->mcu_temp_valid || m->host_temp_valid);
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Status", good ? PS_UI_TR(good) : PS_UI_TR(no_data));
+    ps_sys_info(card.body, PS_UI_TR(status_label), good ? PS_UI_TR(good) : PS_UI_TR(no_data));
     ps_sys_info(card.body, PS_UI_TR(link), link_name(m));
     if (m->mcu_temp_valid)
         snprintf(text, sizeof(text), "%.0f°C", (double)m->mcu_temp_c);
     else
         snprintf(text, sizeof(text), "%s", PS_UI_TR(no_data));
-    ps_sys_info(card.body, "MCU temp", text);
+    ps_sys_info(card.body, PS_UI_TR(mcu_temp_label), text);
     if (m->host_temp_valid)
         snprintf(text, sizeof(text), "%.0f°C", (double)m->host_temp_c);
     else
         snprintf(text, sizeof(text), "%s", PS_UI_TR(no_data));
-    ps_sys_info(card.body, "Host temp", text);
+    ps_sys_info(card.body, PS_UI_TR(host_temp_label), text);
     snprintf(text, sizeof(text), "%u", (unsigned)m->caps.object_count);
-    ps_sys_info(card.body, "Objects", text);
+    ps_sys_info(card.body, PS_UI_TR(objects_label), text);
     if (!good)
         ps_sys_note(card.body, PS_UI_TR(host_health_reason));
 }
@@ -197,7 +223,7 @@ void ps_system_build_page(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_system_sect
         return;
     if (!section_allowed(section)) {
         ps_card_parts card = ps_sys_card(parent);
-        ps_sys_note(card.body, "This section is disabled by OEM policy.");
+        ps_sys_note(card.body, PS_UI_TR(section_disabled_policy));
         return;
     }
     switch (section) {

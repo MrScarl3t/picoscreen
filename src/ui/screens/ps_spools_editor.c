@@ -6,9 +6,6 @@
  * Related: ui/screens/ps_spools_editor.h, ps_spools_host.h, ps_spools_remaining.h
  */
 #include "ui/screens/ps_spools_editor.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -18,6 +15,7 @@
 #include "ui/screens/ps_spools_host.h"
 #include "ui/screens/ps_spools_pick.h"
 #include "ui/screens/ps_spools_remaining.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <string.h>
 static const ps_ui_model *s_model;
@@ -27,6 +25,7 @@ static uint32_t s_rgb;
 static uint8_t s_group;
 static uint8_t s_slot_index;
 static uint32_t s_pick_id;
+static bool s_pick_changed;
 static lv_obj_t *s_dialog;
 static void editor_deleted(lv_event_t *e) {
     (void)e;
@@ -36,7 +35,7 @@ static void editor_deleted(lv_event_t *e) {
     s_group_btn = NULL;
 }
 static void close_editor(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 static const ps_spool *picked_spool(const ps_spool_host_slot *slot) {
     const ps_spool *spool = s_pick_id != 0 ? ps_spools_find(&s_model->spools, s_pick_id) : NULL;
@@ -49,7 +48,8 @@ static void repaint_summary(void) {
         return;
     const ps_spool_host_slot *slot = ps_spools_host_at(s_slot_index);
     const ps_spool *spool = picked_spool(slot);
-    const char *title = spool && spool->name[0] ? spool->name : (slot ? slot->label : "Slot");
+    const char *title =
+        spool && spool->name[0] ? spool->name : (slot ? slot->label : PS_UI_TR(spool_slot));
     ps_spools_editor_summary(s_summary, s_rgb, title, s_material,
                              ps_spools_host_group_label(s_group), ps_spools_remaining_pct(),
                              ps_spools_remaining_grams());
@@ -76,12 +76,13 @@ static void quick_picked(const ps_spool *spool, void *user) {
         return;
     s_rgb = spool->color_rgb;
     s_pick_id = spool->id;
+    s_pick_changed = true;
     if (spool->material[0] != '\0')
         snprintf(s_material, sizeof(s_material), "%s", spool->material);
     ps_spools_editor_materials_select(s_material);
     ps_spools_color_grid_select(s_rgb);
     float grams, total;
-    ps_spools_remaining_derive(ps_spools_host_at(s_slot_index), spool, &grams, &total);
+    ps_spools_remaining_derive(NULL, spool, &grams, &total);
     ps_spools_remaining_set_material(s_material);
     ps_spools_remaining_set_values(grams, total);
     repaint_summary();
@@ -95,7 +96,7 @@ static void pick_pressed(lv_event_t *e) {
 static void group_pressed(lv_event_t *e) {
     (void)e;
     s_group = (uint8_t)((s_group + 1) % (uint8_t)PS_SPOOL_GROUP_COUNT);
-    m3e_button_set_label(s_group_btn, ps_spools_host_group_label(s_group));
+    ps_ui_m3_button_set_label(s_group_btn, ps_spools_host_group_label(s_group));
     repaint_summary();
 }
 static bool intent_actions_ready(void) {
@@ -120,12 +121,16 @@ static void eject_pressed(lv_event_t *e) {
 }
 static void save_pressed(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
-    float remaining = ps_spools_remaining_touched() ? ps_spools_remaining_grams() : -1.0f;
-    if (!ps_spools_host_save(s_slot_index, s_material, s_rgb, s_group, remaining))
+    const ps_spool_host_slot *slot = ps_spools_host_at(s_slot_index);
+    float remaining =
+        (ps_spools_remaining_touched() || s_pick_changed) ? ps_spools_remaining_grams() : -1.0f;
+    uint32_t source = (s_pick_changed || (slot && slot->source_spool_id != 0)) ? s_pick_id : 0;
+    if (!ps_spools_host_save_with_source(s_slot_index, s_material, s_rgb, s_group, remaining,
+                                         source))
         return;
-    m3e_modal_close(dialog);
+    ps_ui_m3_modal_close(dialog);
     ps_ui_refresh_screen();
-    ps_ui_toast_show("Spool configuration saved", 2200, false);
+    ps_ui_toast_show(PS_UI_TR(spool_config_saved), 2200, false);
 }
 void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t slot_index) {
     if (s_dialog || !ctx || !ctx->model)
@@ -148,21 +153,22 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
     s_rgb = slot->rgb != 0 ? slot->rgb : ps_spools_color_grid_default();
     s_group = slot->group < PS_SPOOL_GROUP_COUNT ? slot->group : PS_SPOOL_GROUP_OFF;
     s_pick_id = slot->source_spool_id;
+    s_pick_changed = false;
     if (s_pick_id == 0 && s_model->spools.spool_count > 0)
         s_pick_id =
             s_model->spools.active_id ? s_model->spools.active_id : s_model->spools.spools[0].id;
     float rem_g, rem_total;
     ps_spools_remaining_derive(slot, picked_spool(slot), &rem_g, &rem_total);
-    lv_obj_t *dialog = ps_modal_open(parent, "Spool editor");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(spool_editor_title));
     if (!dialog)
         return;
     s_dialog = dialog;
     lv_obj_add_event_cb(dialog, editor_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     ps_spools_editor_prepare(dialog);
     s_summary = ps_ui_row(body);
     lv_obj_set_size(s_summary, LV_PCT(100), LV_SIZE_CONTENT);
-    ps_ui_pad(s_summary, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(s_summary, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     ps_spools_editor_materials_build(body, s_material, ps_spools_host_connected(&s_model->spools),
                                      pick_pressed, material_changed);
     ps_spools_editor_color_grid(body, s_rgb, color_picked);
@@ -170,18 +176,19 @@ void ps_spool_editor_open_slot(lv_obj_t *parent, const ps_ui_ctx *ctx, uint8_t s
                                  &s_group_btn);
     ps_spools_remaining_build(body, s_material, rem_g, rem_total, remaining_changed, NULL);
     repaint_summary();
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, "Cancel", M3E_BUTTON_TEXT);
-    lv_obj_t *eject = ps_modal_footer_button(dialog, "Eject", M3E_BUTTON_OUTLINED);
-    lv_obj_t *swap = ps_modal_footer_button(dialog, "Swap", M3E_BUTTON_TONAL);
-    lv_obj_t *load = ps_modal_footer_button(dialog, "Load", M3E_BUTTON_FILLED);
-    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), M3E_BUTTON_PILL);
-    lv_obj_set_width(save, m3e_scale_px(96));
-    lv_obj_set_flex_flow(m3e_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
-    ps_spools_editor_style_footer(cancel, M3E_ROLE_PRIMARY);
-    ps_spools_editor_style_footer(eject, M3E_ROLE_ON_SURFACE);
-    ps_spools_editor_style_footer(swap, M3E_ROLE_ON_PRIMARY_CONTAINER);
-    ps_spools_editor_style_footer(load, M3E_ROLE_ON_PRIMARY);
-    ps_spools_editor_style_footer(save, M3E_ROLE_ON_PRIMARY);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *eject =
+        ps_modal_footer_button(dialog, PS_UI_TR(spool_eject), PS_UI_M3_BUTTON_OUTLINED);
+    lv_obj_t *swap = ps_modal_footer_button(dialog, PS_UI_TR(spool_swap), PS_UI_M3_BUTTON_TONAL);
+    lv_obj_t *load = ps_modal_footer_button(dialog, PS_UI_TR(spool_load), PS_UI_M3_BUTTON_FILLED);
+    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), PS_UI_M3_BUTTON_PILL);
+    lv_obj_set_width(save, ps_ui_m3_scale_px(96));
+    lv_obj_set_flex_flow(ps_ui_m3_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
+    ps_spools_editor_style_footer(cancel, PS_UI_M3_ROLE_PRIMARY);
+    ps_spools_editor_style_footer(eject, PS_UI_M3_ROLE_ON_SURFACE);
+    ps_spools_editor_style_footer(swap, PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
+    ps_spools_editor_style_footer(load, PS_UI_M3_ROLE_ON_PRIMARY);
+    ps_spools_editor_style_footer(save, PS_UI_M3_ROLE_ON_PRIMARY);
     lv_obj_add_event_cb(cancel, close_editor, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(load, load_pressed, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(swap, swap_pressed, LV_EVENT_CLICKED, dialog);

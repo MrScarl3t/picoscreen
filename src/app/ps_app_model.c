@@ -34,7 +34,7 @@ void ps_app_model_apply_settings(ps_app *app) {
     const ps_settings *settings = &app->options.settings;
     app->model.modules = settings->modules | PS_MODULE_CONFIGURED;
     int32_t theme = ps_setting_get_int(settings, PS_SET_THEME_MODE);
-    app->model.theme = theme == 1 ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+    app->model.theme = theme == 1 ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
     app->model.seed = ps_setting_get_color(settings, PS_SET_SEED_COLOR);
     app->model.rotation = app->options.rotation;
     app->model.screen_diagonal_tenths = ps_setting_get_int(settings, PS_SET_SCREEN_DIAGONAL_IN);

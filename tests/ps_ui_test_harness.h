@@ -8,9 +8,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -47,6 +44,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct file_intent_capture {
     int calls;
@@ -70,7 +68,7 @@ lv_obj_t *find_square_obj(lv_obj_t *obj, int32_t min_size);
 ps_err_t sink_capture_file_intent(const ps_command_intent *intent, void *user_data);
 void mock_flat_files(ps_ui_model *model, uint8_t count);
 void render_dev_view(int32_t w, int32_t h);
-void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, const char *tag);
+void render_view(int32_t screen, bool printing, bool modal, ps_ui_m3_mode_t theme, const char *tag);
 void render_wave2_views(int32_t w, int32_t h);
 void check_print_preview(int32_t w, int32_t h);
 uint32_t test_ui_region_hash(lv_obj_t *obj);
@@ -105,7 +103,7 @@ void check_delete_registration_failure(void);
 void check_phase3b_widgets(void);
 void check_history_and_motion(int32_t w, int32_t h);
 void check_shared_styles_reinit(void);
-void check_console_terminal(int32_t w, int32_t h, m3e_mode_t theme);
+void check_console_terminal(int32_t w, int32_t h, ps_ui_m3_mode_t theme);
 void test_ui_harness_init(void);
 void test_ui_harness_destroy(void);
 bool test_ui_render_enabled(void);

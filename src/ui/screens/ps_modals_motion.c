@@ -9,12 +9,9 @@
 
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static int s_step = 10;
 static lv_obj_t *s_step_buttons[3];
@@ -45,8 +42,8 @@ static void motors_off_confirmed(void *user_data) {
 }
 
 static void motion_motors_off(lv_event_t *e) {
-    m3e_confirm_dialog(ps_ui_layer(), "Motors off", "Disable stepper motors?", "Motors off",
-                       PS_UI_TR(cancel), motors_off_confirmed, NULL);
+    ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(motors_off), PS_UI_TR(confirm_disable_steppers),
+                            PS_UI_TR(motors_off), PS_UI_TR(cancel), motors_off_confirmed, NULL);
     (void)e;
 }
 
@@ -55,7 +52,7 @@ static void motion_step(lv_event_t *e) {
     static const int STEPS[] = {1, 10, 50};
     s_step = STEPS[index];
     for (int i = 0; i < 3; i++)
-        m3e_button_set_checked(s_step_buttons[i], i == index);
+        ps_ui_m3_button_set_checked(s_step_buttons[i], i == index);
 }
 
 static void extrude_confirmed(void *user_data) {
@@ -75,9 +72,9 @@ static void motion_extrude(lv_event_t *e) {
         if (!owned_delta)
             return;
         *owned_delta = delta;
-        (void)m3e_confirm_dialog_owned(ps_ui_layer(), "Cold extrude",
-                                       "Nozzle is below 170 C. Extrude anyway?", "Extrude",
-                                       PS_UI_TR(cancel), extrude_confirmed, owned_delta, lv_free);
+        (void)ps_ui_m3_confirm_dialog_owned(
+            ps_ui_layer(), PS_UI_TR(cold_extrude_title), PS_UI_TR(cold_extrude_body),
+            PS_UI_TR(extrude), PS_UI_TR(cancel), extrude_confirmed, owned_delta, lv_free);
         return;
     }
     (void)ps_ui_intent_submit(ps_intent_extrude(0, (float)delta, 5.0f));
@@ -87,20 +84,20 @@ static void axis_row(lv_obj_t *body, int axis) {
     static const char AXES[] = "XYZ";
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     char name[2] = {AXES[axis], '\0'};
-    lv_obj_t *label = ps_ui_label(row, name, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_width(label, m3e_scale_px(16));
+    lv_obj_t *label = ps_ui_label(row, name, PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
+    lv_obj_set_width(label, ps_ui_m3_scale_px(16));
     lv_obj_t *minus = ps_modal_action_button(row, "-", motion_jog, (uintptr_t)((axis << 8) | 1),
-                                             M3E_BUTTON_TONAL);
+                                             PS_UI_M3_BUTTON_TONAL);
     lv_obj_t *plus =
-        ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), M3E_BUTTON_TONAL);
-    lv_obj_set_width(minus, m3e_scale_px(40));
-    lv_obj_set_width(plus, m3e_scale_px(40));
-    static const char *const HOME_LABELS[] = {"Home X", "Home Y", "Home Z"};
+        ps_modal_action_button(row, "+", motion_jog, (uintptr_t)(axis << 8), PS_UI_M3_BUTTON_TONAL);
+    lv_obj_set_width(minus, ps_ui_m3_scale_px(40));
+    lv_obj_set_width(plus, ps_ui_m3_scale_px(40));
+    const char *const HOME_LABELS[] = {PS_UI_TR(home_x), PS_UI_TR(home_y), PS_UI_TR(home_z)};
     lv_obj_t *home = ps_modal_action_button(row, HOME_LABELS[axis], motion_home,
-                                            (uintptr_t)(PS_HOME_X + axis), M3E_BUTTON_TEXT);
-    lv_obj_set_width(home, m3e_scale_px(80));
+                                            (uintptr_t)(PS_HOME_X + axis), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_set_width(home, ps_ui_m3_scale_px(80));
     lv_obj_set_flex_grow(minus, 0);
     lv_obj_set_flex_grow(plus, 0);
     lv_obj_set_flex_grow(home, 0);
@@ -110,44 +107,46 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)ctx;
     if (s_dialog)
         return;
-    lv_obj_t *dialog = ps_modal_open(parent, "Move / Home");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(move_home_title));
     if (!dialog)
         return;
     s_dialog = dialog;
     lv_obj_add_event_cb(dialog, motion_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
 
     lv_obj_t *steps = ps_ui_row(body);
     lv_obj_set_width(steps, LV_PCT(100));
-    ps_ui_pad(steps, 0, 0, m3e_space(1));
-    static const char *const LABELS[] = {"1 mm", "10 mm", "50 mm"};
+    ps_ui_pad(steps, 0, 0, ps_ui_m3_space(1));
+    const char *LABELS[] = {"1 mm", "10 mm", "50 mm"};
     for (int i = 0; i < 3; i++) {
         lv_obj_t *btn = ps_modal_action_button(steps, LABELS[i], motion_step, (uintptr_t)i,
-                                               M3E_BUTTON_OUTLINED);
+                                               PS_UI_M3_BUTTON_OUTLINED);
         s_step_buttons[i] = btn;
-        m3e_button_set_checked(btn, s_step == (i == 0 ? 1 : (i == 1 ? 10 : 50)));
+        ps_ui_m3_button_set_checked(btn, s_step == (i == 0 ? 1 : (i == 1 ? 10 : 50)));
     }
 
-    ps_modal_action_button(steps, "All", motion_home, PS_HOME_ALL, M3E_BUTTON_OUTLINED);
+    ps_modal_action_button(steps, PS_UI_TR(all), motion_home, PS_HOME_ALL,
+                           PS_UI_M3_BUTTON_OUTLINED);
 
     for (int axis = 0; axis < 3; axis++)
         axis_row(body, axis);
 
     /* Share the footer on short displays so the final action row stays visible. */
     int32_t height = lv_display_get_vertical_resolution(lv_obj_get_display(parent));
-    bool short_screen = height <= 320 || m3e_panel_dp(height) <= 320;
-    lv_obj_t *extrude = short_screen ? m3e_modal_footer(dialog) : ps_ui_row(body);
+    bool short_screen = height <= 320 || ps_ui_m3_panel_dp(height) <= 320;
+    lv_obj_t *extrude = short_screen ? ps_ui_m3_modal_footer(dialog) : ps_ui_row(body);
     if (!short_screen) {
         lv_obj_set_width(extrude, LV_PCT(100));
-        ps_ui_pad(extrude, 0, 0, m3e_space(1));
+        ps_ui_pad(extrude, 0, 0, ps_ui_m3_space(1));
     }
-    ps_modal_action_button(extrude, "Extrude 10", motion_extrude, 10, M3E_BUTTON_OUTLINED);
-    ps_modal_action_button(extrude, "Retract 10", motion_extrude, (uintptr_t)-10,
-                           M3E_BUTTON_OUTLINED);
+    ps_modal_action_button(extrude, PS_UI_TR(extrude_10), motion_extrude, 10,
+                           PS_UI_M3_BUTTON_OUTLINED);
+    ps_modal_action_button(extrude, PS_UI_TR(retract_10), motion_extrude, (uintptr_t)-10,
+                           PS_UI_M3_BUTTON_OUTLINED);
 
-    lv_obj_t *motors = ps_modal_footer_button(dialog, "Motors off", M3E_BUTTON_DANGER);
+    lv_obj_t *motors = ps_modal_footer_button(dialog, PS_UI_TR(motors_off), PS_UI_M3_BUTTON_DANGER);
     lv_obj_set_height(motors, ps_modal_action_height());
     lv_obj_add_event_cb(motors, motion_motors_off, LV_EVENT_CLICKED, NULL);
     ps_modal_finish(dialog);

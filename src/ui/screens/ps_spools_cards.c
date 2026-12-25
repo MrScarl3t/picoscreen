@@ -10,14 +10,11 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_card.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_spools_editor.h"
-#include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_item.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include "ui/widgets/ps_viz_spool.h"
 
 typedef struct {
@@ -60,7 +57,7 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
         snprintf(buf, cap, "Empty • tap to assign");
         return;
     }
-    const char *material = slot->material[0] ? slot->material : "Loaded";
+    const char *material = slot->material[0] ? slot->material : PS_UI_TR(spool_loaded);
     bool grouped = slot->group != PS_SPOOL_GROUP_OFF;
     const char *group = ps_spools_host_group_label(slot->group);
     if (grouped && slot->has_pct)
@@ -77,8 +74,9 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
 }
 
 static void act_pill(lv_obj_t *parent, bool active) {
-    lv_obj_t *pill = ps_ui_chip(parent, active ? "ACT" : "", M3E_ROLE_PRIMARY, M3E_ROLE_ON_PRIMARY);
-    lv_obj_set_size(pill, m3e_scale_px(30), m3e_scale_px(16));
+    lv_obj_t *pill =
+        ps_ui_chip(parent, active ? "ACT" : "", PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY);
+    lv_obj_set_size(pill, ps_ui_m3_scale_px(30), ps_ui_m3_scale_px(16));
     ps_ui_pad(pill, 0, 0, 0);
     ps_ui_text_center(pill);
     ps_ui_text_font(pill, &lv_font_montserrat_10);
@@ -88,7 +86,7 @@ static void act_pill(lv_obj_t *parent, bool active) {
 
 lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot, bool list,
                                 bool fill, bool inventory, int32_t ring_px) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_flex_grow(card.card, 1);
     lv_obj_set_height(card.card, fill ? LV_PCT(100) : (list ? 104 : 120));
     ps_ui_card_fill(&card);
@@ -112,19 +110,16 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_clickable(card.header, true);
     lv_obj_set_flex_align(card.header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_height(card.header, m3e_scale_px(22));
+    lv_obj_set_height(card.header, ps_ui_m3_scale_px(22));
     const char *name = card_title(slot, inventory);
     char title_text[32];
     const char *suffix = inventory ? NULL : strstr(name, " (T");
     if (suffix) {
-        if (ps_spools_filter_selected() >= 0)
-            snprintf(title_text, sizeof(title_text), "%.*s", (int)(suffix - name), name);
-        else
-            snprintf(title_text, sizeof(title_text), "%.*s - T%u", (int)(suffix - name), name,
-                     (unsigned)slot->tool);
+        snprintf(title_text, sizeof(title_text), "%.*s - T%u", (int)(suffix - name), name,
+                 (unsigned)slot->tool);
         name = title_text;
     }
-    lv_obj_t *title = ps_ui_label(card.header, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(card.header, name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_10);
     ps_ui_single_line(title);
     ps_ui_text_center(title);
@@ -149,7 +144,8 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
 
     char line[80];
     detail_text(line, sizeof(line), slot);
-    lv_obj_t *detail = ps_ui_label(card.body, line, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *detail =
+        ps_ui_label(card.body, line, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(detail, ring_px >= 100 ? &lv_font_montserrat_12 : &lv_font_montserrat_10);
     if (list) {
         lv_obj_set_flex_grow(detail, 1);

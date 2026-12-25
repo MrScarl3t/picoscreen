@@ -10,9 +10,9 @@
 
 #include <stdbool.h>
 
-#include "m3e/m3e.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 extern const char *const PS_TEMP_PRESET_NAMES[6];
 extern lv_obj_t *ps_temp_open_dialog;

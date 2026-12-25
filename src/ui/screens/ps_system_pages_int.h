@@ -8,8 +8,8 @@
 #ifndef PS_SYSTEM_PAGES_INT_H
 #define PS_SYSTEM_PAGES_INT_H
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
+#include "ui/widgets/ps_ui_widgets.h"
+#include <stdio.h>
 #include <string.h>
 
 #include "config/ps_policy.h"
@@ -25,7 +25,7 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx);
 
 /* Caption heading used above grouped settings rows. */
 static inline lv_obj_t *ps_sys_heading(lv_obj_t *parent, const char *text) {
-    lv_obj_t *label = ps_ui_label(parent, text, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *label = ps_ui_label(parent, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     return label;
 }
@@ -120,7 +120,7 @@ static inline lv_obj_t *ps_sys_segment_row(lv_obj_t *body, const char *title,
     lv_obj_set_width(seg, LV_PCT(100));
     ps_ui_segment_fill(seg);
     for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), m3e_scale_px(9));
+        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     return seg;
 }
 
@@ -138,7 +138,7 @@ void ps_system_build_display_ambient_page(lv_obj_t *parent, const ps_ui_ctx *ctx
 
 /* Full-width content-height standard card with a content-height body slot. */
 static inline ps_card_parts ps_sys_card(lv_obj_t *parent) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_size(card.card, LV_PCT(100), LV_SIZE_CONTENT);
     if (card.body)
         lv_obj_set_height(card.body, LV_SIZE_CONTENT);
@@ -152,55 +152,72 @@ static inline void ps_sys_info(lv_obj_t *body, const char *label, const char *va
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *left = ps_ui_label(row, label, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *left =
+        ps_ui_label(row, label, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_single_line(left);
-    lv_obj_t *right = ps_ui_label(row, value, M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *right = ps_ui_label(row, value, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(right, LV_PCT(58));
     lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
 }
 
-/* Content-width 34 px action button with a 42 px effective touch target. */
+/* Content-width 34 px action button with a 48 px effective touch target (34 + 2*7). */
 static inline lv_obj_t *ps_sys_action(lv_obj_t *body, const char *label, lv_event_cb_t cb,
-                                      void *data, m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(body, label, variant);
+                                      void *data, ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *button = ps_ui_m3_button_create(body, label, variant);
     lv_obj_set_width(button, LV_SIZE_CONTENT);
     lv_obj_set_height(button, 34);
     ps_ui_dense(button);
-    lv_obj_set_ext_click_area(button, 4);
+    lv_obj_set_ext_click_area(button, 7);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
     return button;
 }
 
 /* Wrapping 10 px explanatory note in the muted role. */
 static inline void ps_sys_note(lv_obj_t *body, const char *text) {
-    lv_obj_t *label = ps_ui_caption(body, text, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label = ps_ui_caption(body, text, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
     ps_ui_text_font(label, &lv_font_montserrat_10);
 }
 
 /* Content-height token-coloured row tile used by recovery, events, and guide rows. */
-static inline lv_obj_t *ps_sys_tile(lv_obj_t *parent, m3e_role_t bg) {
+static inline lv_obj_t *ps_sys_tile(lv_obj_t *parent, ps_ui_m3_role_t bg) {
     lv_obj_t *box = lv_obj_create(parent);
     lv_obj_set_scrollable(box, false);
     lv_obj_set_width(box, LV_PCT(100));
     lv_obj_set_height(box, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(box, m3e_space(1), m3e_space(1), 0);
-    m3e_style_apply_bg(box, bg);
-    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_SM);
+    ps_ui_pad(box, ps_ui_m3_space(1), ps_ui_m3_space(1), 0);
+    ps_ui_m3_style_apply_bg(box, bg);
+    ps_ui_m3_style_apply_outline(box, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_SM);
     return box;
 }
 
 /* Shared auto-sleep choice mapping for Display and Safety cards. */
+static inline bool ps_sys_sleep_in_ladder(int32_t seconds) {
+    static const int32_t values[7] = {0, 60, 180, 300, 600, 900, 1800};
+    for (int32_t i = 0; i < 7; i++)
+        if (values[i] == seconds)
+            return true;
+    return false;
+}
+/* Returns the ladder index, or -1 when the stored timeout is a custom value. */
 static inline int32_t ps_sys_sleep_index(int32_t seconds) {
     static const int32_t values[7] = {0, 60, 180, 300, 600, 900, 1800};
     for (int32_t i = 0; i < 7; i++)
         if (values[i] == seconds)
             return i;
-    return 4;
+    return -1;
+}
+/* Appends a custom-timeout note when the stored value is not on the ladder. */
+static inline void ps_sys_sleep_custom_note(lv_obj_t *body, int32_t seconds) {
+    if (ps_sys_sleep_in_ladder(seconds))
+        return;
+    char text[48];
+    snprintf(text, sizeof(text), "%s: %d s", PS_UI_TR(display_timeout), (int)seconds);
+    ps_sys_note(body, text);
 }
 static inline int32_t ps_sys_sleep_seconds(int32_t index) {
     static const int32_t values[7] = {0, 60, 180, 300, 600, 900, 1800};

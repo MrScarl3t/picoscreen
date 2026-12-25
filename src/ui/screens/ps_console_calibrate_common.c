@@ -8,12 +8,10 @@
 #include "ui/screens/ps_console_calibrate_int.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct calibrate_confirmation {
     ps_command_intent intent;
@@ -56,8 +54,8 @@ void ps_calibrate_ask(const char *title, const char *message, const char *action
     if (!pending)
         return;
     *pending = (calibrate_confirmation){intent, ps_ui_model_get()->generation};
-    m3e_confirm_dialog_owned(ps_ui_layer(), title, message, action, PS_UI_TR(back), confirm_submit,
-                             pending, lv_free);
+    ps_ui_m3_confirm_dialog_owned(ps_ui_layer(), title, message, action, PS_UI_TR(back),
+                                  confirm_submit, pending, lv_free);
 }
 
 void ps_calibrate_save_clicked(lv_event_t *e) {
@@ -73,36 +71,37 @@ lv_obj_t *ps_calibrate_scroll_col(lv_obj_t *parent) {
     lv_obj_set_scrollable(pane, true);
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(pane, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(pane, m3e_space(3), m3e_space(1), 0);
+    ps_ui_pad(pane, ps_ui_m3_space(3), ps_ui_m3_space(1), 0);
     return pane;
 }
 
 lv_obj_t *ps_calibrate_action_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
-                                     void *data, m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(parent, label, variant);
+                                     void *data, ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *button = ps_ui_m3_button_create(parent, label, variant);
     lv_obj_set_width(button, 0);
     lv_obj_set_flex_grow(button, 1);
-    lv_obj_set_height(button, m3e_scale_px(36));
+    lv_obj_set_height(button, ps_ui_m3_scale_px(36));
     ps_ui_dense(button);
     ps_ui_button_fit(button);
-    lv_obj_set_ext_click_area(button, m3e_space(2));
+    lv_obj_set_ext_click_area(button, ps_ui_m3_space(2));
     ps_calibrate_gate(button);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
     return button;
 }
 
 lv_obj_t *ps_calibrate_info_card(lv_obj_t *parent, const char *caption, const char *value) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_OUTLINED);
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_OUTLINED);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
-    ps_ui_pad(card.body, 0, m3e_space(1), 0);
-    lv_obj_t *cap = ps_ui_label(card.body, caption, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    ps_ui_pad(card.body, 0, ps_ui_m3_space(1), 0);
+    lv_obj_t *cap =
+        ps_ui_label(card.body, caption, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(cap, &lv_font_montserrat_10);
     lv_label_set_long_mode(cap, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(cap, LV_PCT(100));
-    lv_obj_t *val = ps_ui_label(card.body, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *val = ps_ui_label(card.body, value, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(val, &lv_font_montserrat_12);
     lv_label_set_long_mode(val, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(val, LV_PCT(100));

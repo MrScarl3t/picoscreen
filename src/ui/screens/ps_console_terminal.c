@@ -1,13 +1,12 @@
 #include "ui/screens/ps_console_terminal.h"
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_console_autocomplete.h"
 #include "ui/screens/ps_console_macros.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -94,7 +93,7 @@ static void render_log(lv_obj_t *box, const ps_ui_model *model) {
         }
         lv_obj_t *label = lv_obj_get_child(box, (int32_t)i);
         if (!label) {
-            label = ps_ui_label(box, text, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE);
+            label = ps_ui_label(box, text, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
             lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
             lv_obj_set_width(label, LV_PCT(100));
         } else if (strcmp(lv_label_get_text(label), text) != 0) {
@@ -135,6 +134,8 @@ static void link_changed(lv_observer_t *observer, lv_subject_t *subject) {
     (void)observer;
     (void)subject;
     sync_send();
+    if (s_log_box && s_history.count == 0 && !s_history.cleared)
+        render_log(s_log_box, ps_ui_model_get());
 }
 static void clear_pressed(lv_event_t *e) {
     (void)e;
@@ -152,38 +153,39 @@ static void scroll_caption(char *out, size_t capacity, bool enabled) {
 static int32_t scroll_width(void) {
     char text[64];
     lv_point_t on, off;
-    const lv_font_t *font = m3e_font_resolve(&lv_font_montserrat_10);
+    const lv_font_t *font = ps_ui_m3_font_resolve(&lv_font_montserrat_10);
     scroll_caption(text, sizeof(text), true);
     lv_text_get_size(&on, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     scroll_caption(text, sizeof(text), false);
     lv_text_get_size(&off, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    return LV_MAX(on.x, off.x) + m3e_scale_px(16);
+    return LV_MAX(on.x, off.x) + ps_ui_m3_scale_px(16);
 }
 static void scroll_pressed(lv_event_t *e) {
     s_auto_scroll = !s_auto_scroll;
     lv_obj_t *toggle = lv_event_get_current_target(e);
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
-    m3e_button_set_label(toggle, text);
-    m3e_button_set_checked(toggle, s_auto_scroll);
+    ps_ui_m3_button_set_label(toggle, text);
+    ps_ui_m3_button_set_checked(toggle, s_auto_scroll);
     if (s_auto_scroll && s_log_box) {
         lv_obj_update_layout(s_log_box);
         follow_latest(s_log_box);
     }
 }
 void ps_console_terminal_tools(lv_obj_t *parent) {
-    lv_obj_t *clear = m3e_button_create(parent, PS_UI_TR(clear), M3E_BUTTON_OUTLINED);
+    lv_obj_t *clear = ps_ui_m3_button_create(parent, PS_UI_TR(clear), PS_UI_M3_BUTTON_OUTLINED);
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
-    lv_obj_t *scroll = m3e_button_create(parent, text, M3E_BUTTON_TONAL);
+    lv_obj_t *scroll = ps_ui_m3_button_create(parent, text, PS_UI_M3_BUTTON_TONAL);
     lv_obj_set_width(scroll, scroll_width());
     lv_obj_t *const tools[] = {clear, scroll};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i) {
         ps_ui_dense(tools[i]);
-        lv_obj_set_height(tools[i], m3e_scale_px(28));
+        lv_obj_set_height(tools[i], ps_ui_m3_scale_px(32));
+        lv_obj_set_ext_click_area(tools[i], ps_ui_m3_space(2));
         ps_ui_text_font(lv_obj_get_child(tools[i], 0), &lv_font_montserrat_10);
     }
-    m3e_button_set_checked(scroll, s_auto_scroll);
+    ps_ui_m3_button_set_checked(scroll, s_auto_scroll);
     lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(scroll, scroll_pressed, LV_EVENT_CLICKED, NULL);
 }
@@ -219,10 +221,10 @@ static lv_obj_t *log_box(lv_obj_t *parent) {
     lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_ACTIVE);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    m3e_style_apply_bg(box, M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_MD);
-    ps_ui_pad(box, m3e_space(1), 0, 0);
+    ps_ui_m3_style_apply_bg(box, PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_style_apply_outline(box, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_MD);
+    ps_ui_pad(box, ps_ui_m3_space(1), 0, 0);
     lv_obj_add_event_cb(box, log_layout_changed, LV_EVENT_LAYOUT_CHANGED, NULL);
     return box;
 }
@@ -238,28 +240,28 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scrollable(pane, true);
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(pane, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, 0, ps_ui_m3_space(1), 0);
     s_log_box = log_box(pane);
     lv_obj_set_height(s_log_box, 0);
-    const lv_font_t *log_font = m3e_font_resolve(&lv_font_montserrat_10);
-    ps_ui_min_height(s_log_box, lv_font_get_line_height(log_font) + m3e_space(2));
+    const lv_font_t *log_font = ps_ui_m3_font_resolve(&lv_font_montserrat_10);
+    ps_ui_min_height(s_log_box, lv_font_get_line_height(log_font) + ps_ui_m3_space(2));
     lv_obj_t *row = ps_ui_row(pane);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, m3e_scale_px(30));
+    lv_obj_set_height(row, ps_ui_m3_scale_px(36));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *field = lv_obj_create(row);
     lv_obj_set_width(field, 0);
     lv_obj_set_flex_grow(field, 1);
-    lv_obj_set_height(field, m3e_scale_px(30));
+    lv_obj_set_height(field, ps_ui_m3_scale_px(36));
     lv_obj_set_scrollable(field, false);
     lv_obj_set_flex_flow(field, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(field, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(field, m3e_space(1), 0, 0);
-    m3e_style_apply_bg(field, M3E_ROLE_SURFACE_LOW);
-    m3e_style_apply_outline(field, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(field, M3E_SHAPE_SM);
+    ps_ui_pad(field, ps_ui_m3_space(1), 0, 0);
+    ps_ui_m3_style_apply_bg(field, PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_style_apply_outline(field, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+    ps_ui_m3_style_apply_shape(field, PS_UI_M3_SHAPE_SM);
     lv_obj_t *input = lv_textarea_create(field);
     lv_textarea_set_one_line(input, true);
     lv_textarea_set_placeholder_text(input, "Send G-code (G28, M105, PID_CALIBRATE)");
@@ -268,17 +270,18 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_transparent(input);
     lv_obj_set_height(input, LV_PCT(100));
     ps_ui_text_font(input, &lv_font_montserrat_12);
+    lv_obj_set_ext_click_area(input, ps_ui_m3_scale_px(10));
     s_input = input;
-    lv_obj_t *kb = m3e_button_create(row, LV_SYMBOL_KEYBOARD, M3E_BUTTON_OUTLINED);
+    lv_obj_t *kb = ps_ui_m3_button_create(row, LV_SYMBOL_KEYBOARD, PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_dense(kb);
-    ps_ui_compact_button(kb, m3e_scale_px(30));
-    lv_obj_set_width(kb, m3e_scale_px(40));
-    lv_obj_set_ext_click_area(kb, 8);
+    ps_ui_compact_button(kb, ps_ui_m3_scale_px(32));
+    lv_obj_set_width(kb, ps_ui_m3_scale_px(40));
+    lv_obj_set_ext_click_area(kb, ps_ui_m3_space(2));
     lv_obj_add_event_cb(kb, keyboard_toggled, LV_EVENT_CLICKED, NULL);
-    lv_obj_t *send = m3e_button_create(row, PS_UI_TR(console_send), M3E_BUTTON_PILL);
+    lv_obj_t *send = ps_ui_m3_button_create(row, PS_UI_TR(console_send), PS_UI_M3_BUTTON_PILL);
     ps_ui_dense(send);
-    lv_obj_set_height(send, m3e_scale_px(30));
-    lv_obj_set_ext_click_area(send, 6);
+    lv_obj_set_height(send, ps_ui_m3_scale_px(32));
+    lv_obj_set_ext_click_area(send, ps_ui_m3_space(2));
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
     s_send = send;

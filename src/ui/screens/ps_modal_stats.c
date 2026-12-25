@@ -11,14 +11,10 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_progress.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct stats_summary {
     uint32_t total;
@@ -72,7 +68,7 @@ static void summarize(const ps_ui_model *m, stats_summary *s) {
 static lv_obj_t *metric_row(lv_obj_t *body) {
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     return row;
 }
 
@@ -80,14 +76,15 @@ static lv_obj_t *metric(lv_obj_t *row, const char *name, const char *value) {
     lv_obj_t *column = ps_ui_col(row);
     lv_obj_set_width(column, 0);
     lv_obj_set_flex_grow(column, 1);
-    lv_obj_t *label = ps_ui_label(column, name, M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label =
+        ps_ui_label(column, name, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
-    lv_obj_t *result = ps_ui_label(column, value, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *result = ps_ui_label(column, value, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(result, LV_PCT(100));
     return result;
 }
 
-static ps_card_parts stats_card(lv_obj_t *body, m3e_card_variant_t variant) {
+static ps_card_parts stats_card(lv_obj_t *body, ps_ui_m3_card_variant_t variant) {
     ps_card_parts card = ps_ui_card_std(body, NULL, variant);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_hidden(card.header, true);
@@ -133,7 +130,7 @@ static void show_job(current_stats *view, const ps_ui_model *m) {
     if (view->progress)
         lv_obj_set_hidden(view->progress, !show_details);
     lv_obj_set_hidden(view->metrics, !show_details);
-    m3e_wavy_progress_set_paused(view->progress, !active || m->snap.state == PS_PRINT_PAUSED);
+    ps_ui_m3_wavy_progress_set_paused(view->progress, !active || m->snap.state == PS_PRINT_PAUSED);
     if (!show_details)
         return;
 
@@ -143,7 +140,7 @@ static void show_job(current_stats *view, const ps_ui_model *m) {
     if (percent != view->shown_progress) {
         snprintf(text, sizeof(text), "%d%%", (int)percent);
         set_text(view->percent, text);
-        m3e_wavy_progress_set_value(view->progress, percent);
+        ps_ui_m3_wavy_progress_set_value(view->progress, percent);
         view->shown_progress = percent;
     }
 
@@ -177,14 +174,14 @@ static void current_job(lv_obj_t *body, const ps_ui_model *m) {
     current_stats *view = lv_malloc_zeroed(sizeof(*view));
     if (!view)
         return;
-    ps_card_parts card = stats_card(body, M3E_CARD_STANDARD);
-    m3e_style_apply_fill(card.card, M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    ps_card_parts card = stats_card(body, PS_UI_M3_CARD_STANDARD);
+    ps_ui_m3_style_apply_fill(card.card, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
     lv_obj_t *heading = metric_row(card.body);
     lv_obj_set_flex_align(heading, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    view->state = ps_ui_label(heading, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
-    view->percent = ps_ui_label(heading, "", M3E_TEXT_TITLE, M3E_ROLE_PRIMARY);
-    view->progress = m3e_wavy_progress_create(card.body, 0);
+    view->state = ps_ui_label(heading, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
+    view->percent = ps_ui_label(heading, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_PRIMARY);
+    view->progress = ps_ui_m3_wavy_progress_create(card.body, 0);
     view->metrics = metric_row(card.body);
     view->elapsed = metric(view->metrics, PS_UI_TR(metric_elapsed), "");
     view->remaining = metric(view->metrics, PS_UI_TR(metric_remaining), "");
@@ -197,12 +194,13 @@ static void current_job(lv_obj_t *body, const ps_ui_model *m) {
 }
 
 static void recent_history(lv_obj_t *body, const ps_ui_model *m) {
-    ps_card_parts card = stats_card(body, M3E_CARD_OUTLINED);
-    ps_ui_label(card.body, PS_UI_TR(recent_print_history), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_card_parts card = stats_card(body, PS_UI_M3_CARD_OUTLINED);
+    ps_ui_label(card.body, PS_UI_TR(recent_print_history), PS_UI_M3_TEXT_LABEL,
+                PS_UI_M3_ROLE_ON_SURFACE);
     if (!m || !ps_ui_history_available(m) || m->history_count == 0) {
         const char *message = ps_ui_history_available(m) ? PS_UI_TR(no_print_history)
                                                          : PS_UI_TR(print_history_unavailable);
-        lv_obj_t *empty = ps_ui_caption(card.body, message, M3E_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_t *empty = ps_ui_caption(card.body, message, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(empty, LV_PCT(100));
         return;
     }
@@ -233,7 +231,7 @@ static void recent_history(lv_obj_t *body, const ps_ui_model *m) {
 }
 
 static void close_stats(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 
 void ps_modal_stats_pressed(lv_event_t *e) {
@@ -245,10 +243,10 @@ void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(print_statistics));
     if (!dialog)
         return;
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     current_job(body, m);
     recent_history(body, m);
-    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);
     if (close)
         lv_obj_add_event_cb(close, close_stats, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);

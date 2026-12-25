@@ -8,15 +8,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modal_file.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_actions.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct {
     lv_obj_t *dialog;
@@ -63,7 +61,7 @@ static void free_usb_state(lv_event_t *e) {
 }
 
 static void close_usb(lv_event_t *e) {
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 
 static void usb_print_pressed(lv_event_t *e) {
@@ -73,7 +71,7 @@ static void usb_print_pressed(lv_event_t *e) {
         return;
     ps_err_t err = ps_ui_intent_submit(ps_intent_print_start_ex(st->target, false, false, false));
     if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
-        m3e_modal_close(st->dialog);
+        ps_ui_m3_modal_close(st->dialog);
 }
 
 static void usb_copy_pressed(lv_event_t *e) {
@@ -85,12 +83,12 @@ static void usb_copy_pressed(lv_event_t *e) {
         return;
     if (!ps_print_action_is_gcode(st->target) ||
         !ps_print_action_copy_paths(source, sizeof(source), dest, sizeof(dest), st->target)) {
-        ps_ui_toast_show("Cannot copy this file", 2400, true);
+        ps_ui_toast_show(PS_UI_TR(usb_copy_unavailable), 2400, true);
         return;
     }
     ps_err_t err = ps_ui_intent_submit(ps_intent_file_copy(source, dest));
     if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
-        m3e_modal_close(st->dialog);
+        ps_ui_m3_modal_close(st->dialog);
 }
 
 void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_name) {
@@ -109,17 +107,17 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     const char *shown = (display_name && display_name[0] != '\0')
                             ? display_name
                             : (file && file->name[0] != '\0' ? file->name : raw);
-    lv_obj_t *dialog = ps_modal_open(parent, "USB File");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(usb_modal_title));
     if (!dialog)
         return;
-    bool compact = m3e_tokens_compact();
-    lv_obj_t *body = m3e_modal_body(dialog);
+    bool compact = ps_ui_m3_tokens_compact();
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(compact ? 1 : 2), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(compact ? 1 : 2), ps_ui_m3_space(1));
 
     usb_modal_state *st = lv_malloc(sizeof(*st));
     if (!st) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     memset(st, 0, sizeof(*st));
@@ -129,18 +127,20 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     lv_obj_add_event_cb(dialog, free_usb_state, LV_EVENT_DELETE, st);
     (void)ps_modal_file_head_create(body, file, st->display, ps_modal_file_preview_size());
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     lv_obj_add_event_cb(cancel, close_usb, LV_EVENT_CLICKED, dialog);
     char source[PS_INTENT_PATH_MAX];
     char dest[PS_INTENT_PATH_MAX];
     bool can_copy =
         ps_print_action_can_copy(model) && ps_print_action_is_gcode(st->target) &&
         ps_print_action_copy_paths(source, sizeof(source), dest, sizeof(dest), st->target);
-    lv_obj_t *copy = ps_modal_footer_button(dialog, "Copy to Internal", M3E_BUTTON_OUTLINED);
+    lv_obj_t *copy =
+        ps_modal_footer_button(dialog, PS_UI_TR(usb_copy_to_internal), PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_add_event_cb(copy, usb_copy_pressed, LV_EVENT_CLICKED, st);
     if (copy && !can_copy)
         lv_obj_add_state(copy, LV_STATE_DISABLED);
-    lv_obj_t *print = ps_modal_footer_button(dialog, "Print", M3E_BUTTON_FILLED);
+    lv_obj_t *print =
+        ps_modal_footer_button(dialog, PS_UI_TR(usb_print_action), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(print, usb_print_pressed, LV_EVENT_CLICKED, st);
     lv_obj_set_flex_grow(print, 1);
     if (print && !can_print_usb(model, st->target))

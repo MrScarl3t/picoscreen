@@ -3,17 +3,15 @@
  * Ownership: Static bounded bindings by button; one active confirm dialog on layer.
  * Thread/reentrancy: Single UI thread only; callbacks are LVGL event driven.
  * Allocation/lifetime: No heap; delete callbacks clear bindings; dialog self-deletes.
- * Related: ui/ps_ui.h, ui/ps_ui_intent.h, libs/m3e/m3e_button.h, m3e_modal.h.
+ * Related: ui/ps_ui.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_button.h, ps_ui_m3_modal.h.
  */
 #include "ui/screens/ps_modal_reset.h"
 
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define RESET_MAX_BINDINGS 96
 #define RESET_TEXT_CAP 64
@@ -49,13 +47,13 @@ static void reset_confirm_cb(void *user_data) {
     bool ok = ps_ui_cfg_reset(s_key);
     if (ok) {
         (void)ps_ui_request_action(PS_UI_ACTION_SAVE_CONFIG, 0);
-        ps_ui_toast_show("Reset to default", 2400, false);
+        ps_ui_toast_show(PS_UI_TR(modal_reset_ok_toast), 2400, false);
         if (on_applied)
             on_applied(NULL);
         else
             lv_async_call(reset_refresh_async, NULL);
     } else {
-        ps_ui_toast_show("Could not reset setting", 2400, true);
+        ps_ui_toast_show(PS_UI_TR(modal_reset_fail_toast), 2400, true);
     }
     s_on_applied = NULL;
     s_name[0] = '\0';
@@ -77,20 +75,22 @@ static void reset_hold_cb(lv_event_t *e) {
     lv_obj_t *layer = ps_ui_layer();
     if (!layer)
         return;
-    snprintf(s_name, sizeof(s_name), "%s", binding->name ? binding->name : "setting");
+    snprintf(s_name, sizeof(s_name), "%s",
+             binding->name ? binding->name : PS_UI_TR(modal_reset_setting_fallback));
     snprintf(s_key, sizeof(s_key), "%s", binding->key);
     s_on_applied = binding->on_applied;
     char message[128];
-    snprintf(message, sizeof(message), "Reset %s to its default value?", s_name);
-    s_dialog = m3e_confirm_dialog(layer, "Reset to default?", message, "Reset", "Cancel",
-                                  reset_confirm_cb, NULL);
+    snprintf(message, sizeof(message), PS_UI_TR(modal_reset_confirm_message), s_name);
+    s_dialog = ps_ui_m3_confirm_dialog(layer, PS_UI_TR(modal_reset_confirm_title), message,
+                                       PS_UI_TR(modal_reset_action), PS_UI_TR(cancel),
+                                       reset_confirm_cb, NULL);
     if (!s_dialog) {
         s_on_applied = NULL;
         s_name[0] = '\0';
         s_key[0] = '\0';
         return;
     }
-    m3e_modal_set_compact(s_dialog, true);
+    ps_ui_m3_modal_set_compact(s_dialog, true);
     lv_obj_add_event_cb(s_dialog, reset_dialog_delete_cb, LV_EVENT_DELETE, NULL);
 }
 
@@ -120,7 +120,7 @@ void ps_modal_reset_attach(lv_obj_t *button, const char *setting_name, const cha
     binding->name = setting_name ? setting_name : key;
     binding->key = key;
     binding->on_applied = on_applied;
-    m3e_hold_button_set_cb(button, reset_hold_cb);
+    ps_ui_m3_hold_button_set_cb(button, reset_hold_cb);
 }
 
 void ps_modal_reset_attach_segment(lv_obj_t *segment, const char *setting_name, const char *key,

@@ -188,53 +188,28 @@ void check_m19_camera(int32_t w, int32_t h) {
     test_ui_dump_ppm("m19-camera", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
-    test_ui_click_label_button(layer, "Overview");
-    test_ui_click_label_button(layer, "Toolhead");
-    test_ui_click_label_button(layer, "Timelapse: On");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Timelapse: Off", false) != NULL);
-    test_ui_click_label_button(layer, "Capture frame");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Enable timelapse first", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "Frames captured: 0", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "Captured frame", true) == NULL);
+    lv_obj_t *overview = test_ui_find_label_text(layer, "Overview", false);
+    lv_obj_t *timelapse = test_ui_find_label_text(layer, "Timelapse: On", false);
+    lv_obj_t *capture = test_ui_find_label_text(layer, "Capture frame", false);
+    lv_obj_t *refresh = test_ui_find_label_text(layer, "Refresh", false);
+    lv_obj_t *reset = test_ui_find_label_text(layer, "Reset frames", false);
+    PS_CHECK(overview && lv_obj_has_state(lv_obj_get_parent(overview), LV_STATE_DISABLED));
+    PS_CHECK(timelapse && lv_obj_has_state(lv_obj_get_parent(timelapse), LV_STATE_DISABLED));
+    PS_CHECK(capture && lv_obj_has_state(lv_obj_get_parent(capture), LV_STATE_DISABLED));
+    PS_CHECK(refresh && lv_obj_has_state(lv_obj_get_parent(refresh), LV_STATE_DISABLED));
+    PS_CHECK(reset && lv_obj_has_state(lv_obj_get_parent(reset), LV_STATE_DISABLED));
 
-    test_ui_click_label_button(layer, "Timelapse: Off");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Timelapse: On", false) != NULL);
-    test_ui_click_label_button(layer, "Capture frame");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Captured frame 1", true) != NULL);
-    test_ui_click_label_button(layer, "Capture frame");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Captured frame 2", true) != NULL);
-    test_ui_click_label_button(layer, "Reset frames");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Frames captured: 0", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "Captured frame", true) == NULL);
-
-    test_ui_click_label_button(layer, "Zoom 1x");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Zoom 2x", false) != NULL);
-    test_ui_click_label_button(layer, "Zoom 2x");
-    test_ui_click_label_button(layer, "Zoom 4x");
-    test_ui_click_label_button(layer, "Zoom 8x");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Zoom 1x", false) != NULL);
-    test_ui_click_label_button(layer, "Rotate: Off");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Rotate: On", false) != NULL);
-    test_ui_click_label_button(layer, "Flip: Off");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Flip: On", false) != NULL);
-    test_ui_click_label_button(layer, "Mirror: Off");
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Mirror: On", false) != NULL);
     test_ui_click_label_button(layer, "Refresh");
     lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "No live stream configured - refresh 1", false) !=
+    PS_CHECK(test_ui_find_label_text(layer, "No live stream configured", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "No live stream configured - refresh 1", false) ==
              NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "Refresh requested", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "Refresh requested", false) == NULL);
+
+    test_ui_click_label_button(layer, "Capture frame");
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Captured frame", true) == NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "No live stream configured", false) != NULL);
 
     test_ui_click_label_button(layer, "Close");
     lv_obj_update_layout(layer);

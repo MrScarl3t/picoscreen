@@ -1,11 +1,10 @@
 #include "config/ps_policy.h"
-#include "m3e/m3e_motion.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_overlays.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_internal.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static int32_t s_panel_diagonal;
 
@@ -24,12 +23,12 @@ void ps_ui_refresh_styles(void) {
 }
 
 void ps_ui_apply_font_family(const ps_ui_model *m) {
-    m3e_font_family_t family = M3E_FONT_SANS;
+    ps_ui_m3_font_family_t family = PS_UI_M3_FONT_SANS;
     if (m && m->font == 2)
-        family = M3E_FONT_MONO;
+        family = PS_UI_M3_FONT_MONO;
     else if (m && m->font == 4)
-        family = M3E_FONT_COMPACT;
-    m3e_tokens_set_font_family(family);
+        family = PS_UI_M3_FONT_COMPACT;
+    ps_ui_m3_tokens_set_font_family(family);
     ps_ui_m3_update();
 }
 
@@ -44,10 +43,10 @@ bool ps_ui_apply_scale(const ps_ui_model *m) {
     int32_t diag = m ? m->screen_diagonal_tenths : 0;
     if (diag <= 0)
         diag = s_panel_diagonal;
-    int32_t old_pct = m3e_tokens_scale_pct();
-    m3e_tokens_set_scale_pct(ps_layout_scale_pct(w, h, diag));
+    int32_t old_pct = ps_ui_m3_tokens_scale_pct();
+    ps_ui_m3_tokens_set_scale_pct(ps_layout_scale_pct(w, h, diag));
     ps_ui_m3_update();
-    return old_pct != m3e_tokens_scale_pct();
+    return old_pct != ps_ui_m3_tokens_scale_pct();
 }
 
 void ps_ui_apply_motion(const ps_ui_model *m) {
@@ -59,16 +58,16 @@ void ps_ui_apply_motion(const ps_ui_model *m) {
         level = 2;
     if (speed <= 0)
         speed = 100;
-    m3e_motion_set_speed((uint32_t)speed);
+    ps_ui_m3_motion_set_speed((uint32_t)speed);
     switch (level) {
     case 0:
-        m3e_motion_set_mode(M3E_MOTION_OFF);
+        ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
         break;
     case 1:
-        m3e_motion_set_mode(M3E_MOTION_ESSENTIAL);
+        ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_ESSENTIAL);
         break;
     default:
-        m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+        ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
         break;
     }
     ps_ui_m3_update();
@@ -78,8 +77,8 @@ ps_breakpoint ps_ui_resolve_breakpoint(void) {
     lv_display_t *disp = lv_display_get_default();
     if (!disp)
         return ps_ui_context.bp;
-    return ps_breakpoint_resolve(m3e_panel_dp(lv_display_get_horizontal_resolution(disp)),
-                                 m3e_panel_dp(lv_display_get_vertical_resolution(disp)));
+    return ps_breakpoint_resolve(ps_ui_m3_panel_dp(lv_display_get_horizontal_resolution(disp)),
+                                 ps_ui_m3_panel_dp(lv_display_get_vertical_resolution(disp)));
 }
 
 void ps_home_graph_set_paused(bool paused) __attribute__((weak));

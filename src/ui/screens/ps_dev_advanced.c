@@ -12,9 +12,8 @@
 #include <string.h>
 
 #include "config/ps_settings.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if !PS_OEM_LOCK_DEV
 typedef struct {
@@ -31,19 +30,9 @@ typedef struct {
     { "modules." key, PS_TR_##label, PS_SET_COUNT, 2, 1 }
 static const advanced_entry k_entries[] = {
     SETTING(0, "theme.motion_speed", motion_speed, MOTION_SPEED, 10),
-    SETTING(0, "features.bed_mesh_3d", dev_mesh_3d, BED_MESH_3D, 1),
-    SETTING(0, "features.low_power_poll", dev_low_poll, LOW_POWER_POLL, 1),
-    SETTING(0, "features.gcode_preview", dev_gcode_preview, GCODE_PREVIEW, 1),
-    SETTING(0, "features.host_stats", dev_host_stats, HOST_STATS, 1),
-    SETTING(0, "features.print_history", dev_print_history, PRINT_HISTORY, 1),
-    SETTING(0, "features.console_history", dev_console_history, CONSOLE_HISTORY, 1),
-    SETTING(0, "features.screensaver", dev_screensaver, SCREENSAVER, 1),
-    SETTING(0, "ui.touch_beep", dev_touch_beep, TOUCH_BEEP, 1),
-    SETTING(0, "ui.log_level", log_verbosity, LOG_LEVEL, 1),
     SETTING(0, "connection.auto_reconnect", dev_auto_reconnect, AUTO_RECONNECT, 1),
     SETTING(0, "connection.network_timeout", dev_network_timeout, NETWORK_TIMEOUT, 1),
     SETTING(0, "display.dim_level", dev_dim_level, DIM_LEVEL, 5),
-    SETTING(1, "home.light_count", dev_light_count, LIGHT_COUNT, 1),
     SETTING(1, "features.active_sheet", dev_active_sheet, ACTIVE_SHEET, 1),
     SETTING(1, "features.sheet_offset_0", dev_sheet_0, SHEET_OFFSET_0, 5),
     SETTING(1, "features.sheet_offset_1", dev_sheet_1, SHEET_OFFSET_1, 5),
@@ -120,7 +109,7 @@ static void apply_value(lv_event_t *event) {
         bool value = (uintptr_t)lv_event_get_user_data(event) != 0;
         snprintf(text, sizeof(text), "%s", value ? "true" : "false");
     } else {
-        snprintf(text, sizeof(text), "%ld", (long)m3e_stepper_get_value(s_stepper));
+        snprintf(text, sizeof(text), "%ld", (long)ps_ui_m3_stepper_get_value(s_stepper));
     }
     bool ok = ps_policy_allow_dev_mode() && ps_policy_allow_config_ui() &&
               ps_ui_cfg_set(entry->key, text);
@@ -149,12 +138,14 @@ static void render_editor(void) {
         const char *const labels[] = {PS_UI_TR(off), PS_UI_TR(on)};
         lv_obj_t *seg = ps_ui_segment(s_editor, labels, 2, strcmp(value, "true") == 0, apply_value);
         ps_ui_segment_fill(seg);
+        for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
+            lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     } else {
-        s_stepper = m3e_stepper_create(s_editor, meta->minimum, meta->maximum,
-                                       (int32_t)strtol(value, NULL, 10));
+        s_stepper = ps_ui_m3_stepper_create(s_editor, meta->minimum, meta->maximum,
+                                            (int32_t)strtol(value, NULL, 10));
         if (s_stepper) {
-            m3e_stepper_set_step(s_stepper, entry->step);
-            ps_sys_action(s_editor, PS_UI_TR(apply), apply_value, NULL, M3E_BUTTON_FILLED);
+            ps_ui_m3_stepper_set_step(s_stepper, entry->step);
+            ps_sys_action(s_editor, PS_UI_TR(apply), apply_value, NULL, PS_UI_M3_BUTTON_FILLED);
         }
     }
     ps_modal_finish(s_dialog);
@@ -163,7 +154,7 @@ static void render_editor(void) {
 static void close_editor(lv_event_t *event) {
     (void)event;
     if (s_dialog)
-        m3e_modal_close(s_dialog);
+        ps_ui_m3_modal_close(s_dialog);
 }
 
 static void delete_editor(lv_event_t *event) {
@@ -182,21 +173,21 @@ static void open_advanced(lv_event_t *event) {
     if (!s_dialog)
         return;
     lv_obj_add_event_cb(s_dialog, delete_editor, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(s_dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(s_dialog);
     const char *const groups[] = {PS_UI_TR(dev_profile), PS_UI_TR(dev_tuning),
                                   PS_UI_TR(dev_modules)};
     lv_obj_t *tabs = ps_ui_segment(body, groups, 3, 0, change_group);
     ps_ui_segment_fill(tabs);
     lv_obj_t *pager = ps_ui_row(body);
     lv_obj_set_width(pager, LV_PCT(100));
-    ps_sys_action(pager, LV_SYMBOL_LEFT, change_page, (void *)(intptr_t)-1, M3E_BUTTON_TONAL);
-    ps_sys_action(pager, LV_SYMBOL_RIGHT, change_page, (void *)(intptr_t)1, M3E_BUTTON_TONAL);
+    ps_sys_action(pager, LV_SYMBOL_LEFT, change_page, (void *)(intptr_t)-1, PS_UI_M3_BUTTON_TONAL);
+    ps_sys_action(pager, LV_SYMBOL_RIGHT, change_page, (void *)(intptr_t)1, PS_UI_M3_BUTTON_TONAL);
     s_editor = ps_ui_col(body);
     lv_obj_set_width(s_editor, LV_PCT(100));
     s_group = 0;
     s_index = (uint32_t)(sizeof(k_entries) / sizeof(k_entries[0])) - 1u;
     (void)seek(1);
-    lv_obj_t *close = ps_modal_footer_button(s_dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(s_dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);
     if (close)
         lv_obj_add_event_cb(close, close_editor, LV_EVENT_CLICKED, NULL);
     render_editor();
@@ -208,7 +199,7 @@ void ps_dev_build_advanced(lv_obj_t *root) {
         return;
     ps_card_parts card = ps_dev_card_new(root);
     ps_dev_heading(card.body, PS_UI_TR(dev_advanced));
-    ps_sys_action(card.body, PS_UI_TR(settings), open_advanced, NULL, M3E_BUTTON_TONAL);
+    ps_sys_action(card.body, PS_UI_TR(settings), open_advanced, NULL, PS_UI_M3_BUTTON_TONAL);
 }
 #else
 void ps_dev_build_advanced(lv_obj_t *root) {

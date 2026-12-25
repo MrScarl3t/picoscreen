@@ -27,7 +27,8 @@ static void indev_read(lv_indev_t *indev, lv_indev_data_t *data) {
         popped = true;
     }
     if (popped && ps_calibration_active()) {
-        ps_calibration_feed(app->touch_last.raw_x, app->touch_last.raw_y, app->touch_last.pressed);
+        ps_calibration_feed_point(app->touch_last.raw_x, app->touch_last.raw_y, app->touch_last.x,
+                                  app->touch_last.y, app->touch_last.pressed, true);
     }
     data->point.x = app->touch_last.x;
     data->point.y = app->touch_last.y;

@@ -1,7 +1,7 @@
-#include "m3e/m3e_modal.h"
 #include "ps_ui_test_harness.h"
 #include "ui/screens/ps_spools_editor.h"
 #include "ui/screens/ps_spools_host.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if PS_TIER_ID >= 3
 static void check_children(lv_obj_t *parent) {
@@ -32,7 +32,7 @@ static void check_fit(lv_obj_t *layer, const char *tag, int32_t w, int32_t h) {
     if (!title)
         return;
     lv_obj_t *dialog = lv_obj_get_parent(lv_obj_get_parent(title));
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     PS_CHECK(!lv_obj_is_scrollable(body));
     PS_CHECK(lv_obj_get_scroll_top(body) == 0);
     PS_CHECK(lv_obj_get_scroll_bottom(body) == 0);
@@ -59,7 +59,7 @@ void check_task8_editor_fit(void) {
             ps_ui_model model;
             test_ui_fill_live(&model, false, true);
             model.active_screen = PS_SCREEN_ID_spools;
-            model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+            model.theme = light ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
             model.animations = false;
             model.screen_diagonal_tenths = cases[i].diagonal;
             model.toolheads = 1;
@@ -78,7 +78,7 @@ void check_task8_editor_fit(void) {
             ps_ui_build(lv_screen_active(), &model);
             ps_ui_show_screen(PS_SCREEN_ID_spools);
             if (cases[i].diagonal == 43)
-                PS_CHECK(m3e_tokens_scale_pct() == 124);
+                PS_CHECK(ps_ui_m3_tokens_scale_pct() == 124);
             ps_spools_host_reset();
             ps_spools_host_sync(&model.spools, model.toolheads, true);
             lv_obj_t *layer = ps_ui_layer();
@@ -86,18 +86,18 @@ void check_task8_editor_fit(void) {
             ps_spool_editor_open_slot(layer, ps_ui_ctx_get(), 0);
             char tag[64];
             snprintf(tag, sizeof(tag), "task8-editor-%s-%d", light ? "light" : "dark",
-                     (int)m3e_tokens_scale_pct());
+                     (int)ps_ui_m3_tokens_scale_pct());
             check_fit(layer, tag, w, h);
             test_ui_click_label_button(layer, "More");
             lv_obj_t *extended = test_ui_find_label_text(layer, "PC", false);
             PS_CHECK(extended && effectively_visible(extended));
             snprintf(tag, sizeof(tag), "task8-editor-more-%s-%d", light ? "light" : "dark",
-                     (int)m3e_tokens_scale_pct());
+                     (int)ps_ui_m3_tokens_scale_pct());
             check_fit(layer, tag, w, h);
             test_ui_click_label_button(layer, "Less");
             PS_CHECK(extended && !effectively_visible(extended));
             snprintf(tag, sizeof(tag), "task8-editor-collapsed-%s-%d", light ? "light" : "dark",
-                     (int)m3e_tokens_scale_pct());
+                     (int)ps_ui_m3_tokens_scale_pct());
             check_fit(layer, tag, w, h);
             test_ui_click_label_button(layer, "Cancel");
             PS_CHECK(lv_obj_get_child_count(layer) == 0);

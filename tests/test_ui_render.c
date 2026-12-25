@@ -21,7 +21,8 @@ void render_dev_view(int32_t w, int32_t h) {
 #endif
 }
 
-void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, const char *tag) {
+void render_view(int32_t screen, bool printing, bool modal, ps_ui_m3_mode_t theme,
+                 const char *tag) {
     ps_ui_model model;
     test_ui_fill_live(&model, printing, true);
     model.theme = theme;
@@ -36,7 +37,7 @@ void render_view(int32_t screen, bool printing, bool modal, m3e_mode_t theme, co
                      lv_display_get_vertical_resolution(NULL));
     PS_CHECK(test_ui_distinct_colors(lv_display_get_horizontal_resolution(NULL),
                                      lv_display_get_vertical_resolution(NULL)) >= 3);
-    if (theme == M3E_MODE_LIGHT && !modal) {
+    if (theme == PS_UI_M3_MODE_LIGHT && !modal) {
         PS_CHECK(dominant_is_light(lv_display_get_horizontal_resolution(NULL),
                                    lv_display_get_vertical_resolution(NULL)));
     }
@@ -164,9 +165,9 @@ void render_wave2_views(int32_t w, int32_t h) {
     if (!test_ui_render_enabled() ||
         !((w == 800 && h == 480) || (w == 532 && h == 300) || (w == 480 && h == 320)))
         return;
-    int32_t original_scale = m3e_tokens_scale_pct();
+    int32_t original_scale = ps_ui_m3_tokens_scale_pct();
     if (w == 800) {
-        m3e_tokens_set_scale_pct(124);
+        ps_ui_m3_tokens_set_scale_pct(124);
         ps_ui_refresh_screen();
     }
     test_ui_render_system_pages(w, h);
@@ -189,6 +190,6 @@ void render_wave2_views(int32_t w, int32_t h) {
             test_ui_dump_ppm(views[i].tag, w, h);
         }
     }
-    m3e_tokens_set_scale_pct(original_scale);
+    ps_ui_m3_tokens_set_scale_pct(original_scale);
 }
 #endif

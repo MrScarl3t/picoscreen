@@ -3,21 +3,17 @@
  * Ownership: Modal scrim self-deletes; only modal state is heap allocated and freed on delete.
  * Thread/reentrancy: Single UI thread; Apply closes first, then invokes the callback once.
  * Allocation/lifetime: State freed on dialog delete; widgets are LVGL-owned.
- * Related: ps_modal_spool_color.h, ui/screens/ps_modals.h, libs/m3e/m3e_inputs.h
+ * Related: ps_modal_spool_color.h, ui/screens/ps_modals.h, libs/m3e/ps_ui_m3_inputs.h
  */
 #include "ui/screens/ps_modal_spool_color.h"
 
 #include <stdio.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct spool_color_state {
     lv_obj_t *dialog;
@@ -70,22 +66,22 @@ static void rgb_to_hsl(uint32_t rgb, int32_t *hue, int32_t *sat, int32_t *light)
 }
 
 static uint32_t current_rgb(const spool_color_state *st) {
-    return m3e_hsl_to_rgb(m3e_slider_get_value(st->hue_slider),
-                          m3e_slider_get_value(st->sat_slider),
-                          m3e_slider_get_value(st->light_slider));
+    return ps_ui_m3_hsl_to_rgb(ps_ui_m3_slider_get_value(st->hue_slider),
+                               ps_ui_m3_slider_get_value(st->sat_slider),
+                               ps_ui_m3_slider_get_value(st->light_slider));
 }
 
 static void update_preview(spool_color_state *st) {
-    int32_t hue = m3e_slider_get_value(st->hue_slider);
-    int32_t sat = m3e_slider_get_value(st->sat_slider);
-    int32_t light = m3e_slider_get_value(st->light_slider);
+    int32_t hue = ps_ui_m3_slider_get_value(st->hue_slider);
+    int32_t sat = ps_ui_m3_slider_get_value(st->sat_slider);
+    int32_t light = ps_ui_m3_slider_get_value(st->light_slider);
     uint32_t rgb = current_rgb(st);
     char text[24];
-    snprintf(text, sizeof(text), "Hue: %d", (int)hue);
+    snprintf(text, sizeof(text), PS_UI_TR(hue_format), (int)hue);
     lv_label_set_text(st->hue_label, text);
-    snprintf(text, sizeof(text), "Saturation: %d%%", (int)sat);
+    snprintf(text, sizeof(text), PS_UI_TR(saturation_format), (int)sat);
     lv_label_set_text(st->sat_label, text);
-    snprintf(text, sizeof(text), "Lightness: %d%%", (int)light);
+    snprintf(text, sizeof(text), PS_UI_TR(lightness_format), (int)light);
     lv_label_set_text(st->light_label, text);
     snprintf(text, sizeof(text), "#%02X%02X%02X", (unsigned)((rgb >> 16) & 255u),
              (unsigned)((rgb >> 8) & 255u), (unsigned)(rgb & 255u));
@@ -111,30 +107,31 @@ static void state_deleted(lv_event_t *e) {
 static void cancel_clicked(lv_event_t *e) {
     lv_obj_t *dialog = lv_event_get_user_data(e);
     if (dialog)
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
 }
 
 static void apply_clicked(lv_event_t *e) {
     spool_color_state *st = lv_event_get_user_data(e);
     if (!st)
         return;
-    uint32_t rgb =
-        m3e_hsl_to_rgb(m3e_slider_get_target(st->hue_slider), m3e_slider_get_target(st->sat_slider),
-                       m3e_slider_get_target(st->light_slider));
+    uint32_t rgb = ps_ui_m3_hsl_to_rgb(ps_ui_m3_slider_get_target(st->hue_slider),
+                                       ps_ui_m3_slider_get_target(st->sat_slider),
+                                       ps_ui_m3_slider_get_target(st->light_slider));
     ps_spool_color_apply_cb cb = st->on_apply;
     void *user = st->user;
     lv_obj_t *dialog = st->dialog;
-    m3e_modal_close(dialog);
+    ps_ui_m3_modal_close(dialog);
     if (cb)
         cb(rgb, user);
 }
 
 static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_t value,
                               spool_color_state *st, lv_obj_t **label_out, lv_obj_t **slider_out) {
-    lv_obj_t *label = ps_ui_label(parent, "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *label =
+        ps_ui_label(parent, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_font(label, &lv_font_montserrat_10);
-    lv_obj_t *slider = m3e_slider_safe_create(parent, min, max, value);
+    lv_obj_t *slider = ps_ui_m3_slider_safe_create(parent, min, max, value);
     lv_obj_add_event_cb(slider, slider_changed, LV_EVENT_VALUE_CHANGED, st);
     *label_out = label;
     *slider_out = slider;
@@ -147,12 +144,12 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
         parent = ps_ui_layer();
     if (!parent || s_dialog)
         return;
-    lv_obj_t *dialog = ps_modal_open(parent, "Custom Filament Color");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(spool_custom_filament_color));
     if (!dialog)
         return;
     spool_color_state *st = lv_malloc(sizeof(*st));
     if (!st) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
     memset(st, 0, sizeof(*st));
@@ -162,19 +159,19 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     s_dialog = dialog;
     lv_obj_add_event_cb(dialog, state_deleted, LV_EVENT_DELETE, st);
 
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
 
     lv_obj_t *preview = ps_ui_row(body);
     lv_obj_set_width(preview, LV_PCT(100));
     lv_obj_set_flex_align(preview, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(preview, 0, 0, m3e_space(2));
-    st->swatch_box = ps_ui_surface_box(preview, 36, M3E_ROLE_SURFACE_LOW, true);
+    ps_ui_pad(preview, 0, 0, ps_ui_m3_space(2));
+    st->swatch_box = ps_ui_surface_box(preview, 36, PS_UI_M3_ROLE_SURFACE_LOW, true);
     lv_obj_set_size(st->swatch_box, 44, 36);
     lv_obj_set_clickable(st->swatch_box, false);
     st->swatch = ps_ui_color_swatch(st->swatch_box, 0, 24);
-    st->hex_label = ps_ui_label(preview, "", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    st->hex_label = ps_ui_label(preview, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(st->hex_label, &lv_font_montserrat_16);
 
     int32_t hue = 0;
@@ -186,8 +183,8 @@ void ps_modal_spool_color_open(lv_obj_t *parent, uint32_t initial_rgb,
     (void)color_slider(body, 0, 100, sat, st, &st->sat_label, &st->sat_slider);
     (void)color_slider(body, 0, 100, light, st, &st->light_label, &st->light_slider);
 
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     if (cancel) {
         lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, cancel_clicked, LV_EVENT_CLICKED, dialog);

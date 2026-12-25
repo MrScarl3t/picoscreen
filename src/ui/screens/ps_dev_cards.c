@@ -12,41 +12,27 @@
 #include <string.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #if !PS_OEM_LOCK_DEV
-typedef enum {
-    F_SHOW_GRAPH = 0,
-    F_HISTORY,
-    F_THUMBNAILS,
-    F_ANIMATIONS,
-    F_MOTION,
-    F_POLL,
-    F_CHANGED_ONLY,
-    F_CONSOLE,
-    F_DEBUG,
-    F_TOUCH
-} dev_field;
+typedef enum { F_SHOW_GRAPH = 0, F_HISTORY, F_THUMBNAILS, F_ANIMATIONS, F_MOTION } dev_field;
 
 typedef struct dev_card {
-    const char *title;
-    const char *desc;
-    const char *cpu;
-    const char *ram;
+    ps_tr_key title;
+    ps_tr_key desc;
+    ps_tr_key cpu;
+    ps_tr_key ram;
     dev_field field;
-    const char *const *labels;
+    const ps_tr_key *labels;
     uint8_t count;
     lv_event_cb_t cb;
 } dev_card;
 
-static const char *const k_toggle[] = {"Off", "On"};
-static const char *const k_history[] = {"30", "60", "120"};
-static const char *const k_motion[] = {"Off", "Essential", "Full"};
-static const char *const k_poll[] = {"1 Hz", "2 Hz", "4 Hz"};
-static const char *const k_console[] = {"50", "100", "200"};
+static const ps_tr_key k_toggle[] = {PS_TR_off, PS_TR_on};
+static const ps_tr_key k_history[] = {PS_TR_count_30, PS_TR_count_60, PS_TR_count_120};
+static const ps_tr_key k_motion[] = {PS_TR_off, PS_TR_essential, PS_TR_full};
 
 static void refresh_async(void *unused) {
     (void)unused;
@@ -75,9 +61,6 @@ static void map_value(lv_event_t *e, ps_ui_setting_kind kind, const int32_t *val
 TOGGLE_CB(show_graph_cb, PS_UI_SETTING_SHOW_GRAPH)
 TOGGLE_CB(thumbnails_cb, PS_UI_SETTING_THUMBNAILS)
 TOGGLE_CB(animations_cb, PS_UI_SETTING_ANIMATIONS)
-TOGGLE_CB(changed_cb, PS_UI_SETTING_CHANGED_ONLY)
-TOGGLE_CB(debug_cb, PS_UI_SETTING_DEBUG_OVERLAY)
-TOGGLE_CB(touch_cb, PS_UI_SETTING_TOUCH_TARGETS)
 
 static void history_cb(lv_event_t *e) {
     static const int32_t values[] = {30, 60, 120};
@@ -87,16 +70,6 @@ static void history_cb(lv_event_t *e) {
 static void motion_cb(lv_event_t *e) {
     static const int32_t values[] = {0, 1, 2};
     map_value(e, PS_UI_SETTING_MOTION_LEVEL, values, 3);
-}
-
-static void poll_cb(lv_event_t *e) {
-    static const int32_t values[] = {1, 2, 4};
-    map_value(e, PS_UI_SETTING_POLL_RATE_HZ, values, 3);
-}
-
-static void console_cb(lv_event_t *e) {
-    static const int32_t values[] = {50, 100, 200};
-    map_value(e, PS_UI_SETTING_CONSOLE_LIMIT, values, 3);
 }
 
 static uint32_t card_active(dev_field field, const ps_ui_model *m) {
@@ -115,90 +88,69 @@ static uint32_t card_active(dev_field field, const ps_ui_model *m) {
         return m->animations ? 1u : 0u;
     case F_MOTION:
         return (m->motion_level >= 0 && m->motion_level <= 2) ? (uint32_t)m->motion_level : 0u;
-    case F_POLL:
-        if (m->poll_rate_hz == 1)
-            return 0u;
-        if (m->poll_rate_hz == 2)
-            return 1u;
-        return 2u;
-    case F_CHANGED_ONLY:
-        return m->changed_only ? 1u : 0u;
-    case F_CONSOLE:
-        if (m->console_limit <= 75)
-            return 0u;
-        if (m->console_limit <= 150)
-            return 1u;
-        return 2u;
-    case F_DEBUG:
-        return m->debug_overlay ? 1u : 0u;
-    case F_TOUCH:
-        return m->touch_targets ? 1u : 0u;
     default:
         return 0u;
     }
 }
 
-static m3e_role_t impact_bg(const char *level) {
-    if (strcmp(level, "High") == 0)
-        return M3E_ROLE_WARNING;
-    if (strcmp(level, "Medium") == 0)
-        return M3E_ROLE_PRIMARY_CONTAINER;
-    return M3E_ROLE_SURFACE_CONTAINER_HIGH;
+static ps_ui_m3_role_t impact_bg(ps_tr_key level) {
+    if (level == PS_TR_impact_high)
+        return PS_UI_M3_ROLE_WARNING;
+    if (level == PS_TR_impact_medium)
+        return PS_UI_M3_ROLE_PRIMARY_CONTAINER;
+    return PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH;
 }
 
-static m3e_role_t impact_fg(const char *level) {
-    m3e_role_t bg = impact_bg(level);
-    if (bg == M3E_ROLE_WARNING)
-        return M3E_ROLE_ON_WARNING;
-    if (bg == M3E_ROLE_PRIMARY_CONTAINER)
-        return M3E_ROLE_ON_PRIMARY_CONTAINER;
-    return M3E_ROLE_ON_SURFACE_VARIANT;
+static ps_ui_m3_role_t impact_fg(ps_tr_key level) {
+    ps_ui_m3_role_t bg = impact_bg(level);
+    if (bg == PS_UI_M3_ROLE_WARNING)
+        return PS_UI_M3_ROLE_ON_WARNING;
+    if (bg == PS_UI_M3_ROLE_PRIMARY_CONTAINER)
+        return PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER;
+    return PS_UI_M3_ROLE_ON_SURFACE_VARIANT;
 }
 
 static const dev_card k_cards[] = {
-    {"Home temperature graph", "Continuous history chart", "Medium", "Low", F_SHOW_GRAPH, k_toggle,
-     2, show_graph_cb},
-    {"Temperature history length", "More samples in the chart", "Low", "Medium", F_HISTORY,
-     k_history, 3, history_cb},
-    {"G-code thumbnails", "Image decode and bounded cache", "Medium", "Medium", F_THUMBNAILS,
-     k_toggle, 2, thumbnails_cb},
-    {"UI animations", "Decorative motion; fault alerts unaffected", "Medium", "Low", F_ANIMATIONS,
-     k_toggle, 2, animations_cb},
-    {"Motion level", "Essential avoids page effects", "Medium", "None", F_MOTION, k_motion, 3,
-     motion_cb},
-    {"Telemetry refresh", "Higher rate increases redraw work", "Medium", "Low", F_POLL, k_poll, 3,
-     poll_cb},
-    {"Changed-only rendering", "Reduces redundant UI updates", "None", "Low", F_CHANGED_ONLY,
-     k_toggle, 2, changed_cb},
-    {"Console history limit", "Bounded message buffer", "Low", "Medium", F_CONSOLE, k_console, 3,
-     console_cb},
-    {"Debug metrics", "Optional diagnostic redraws", "Medium", "Low", F_DEBUG, k_toggle, 2,
-     debug_cb},
-    {"Touch target outlines", "Visual debugging only", "Low", "None", F_TOUCH, k_toggle, 2,
-     touch_cb},
+    {PS_TR_dev_card_home_graph, PS_TR_dev_card_home_graph_desc, PS_TR_impact_medium,
+     PS_TR_impact_low, F_SHOW_GRAPH, k_toggle, 2, show_graph_cb},
+    {PS_TR_dev_card_history_len, PS_TR_dev_card_history_len_desc, PS_TR_impact_low,
+     PS_TR_impact_medium, F_HISTORY, k_history, 3, history_cb},
+    {PS_TR_dev_card_thumbnails, PS_TR_dev_card_thumbnails_desc, PS_TR_impact_medium,
+     PS_TR_impact_medium, F_THUMBNAILS, k_toggle, 2, thumbnails_cb},
+    {PS_TR_dev_card_animations, PS_TR_dev_card_animations_desc, PS_TR_impact_medium,
+     PS_TR_impact_low, F_ANIMATIONS, k_toggle, 2, animations_cb},
+    {PS_TR_dev_card_motion, PS_TR_dev_card_motion_desc, PS_TR_impact_medium, PS_TR_impact_none,
+     F_MOTION, k_motion, 3, motion_cb},
 };
 
-static void add_chip(lv_obj_t *row, const char *prefix, const char *level) {
-    char text[32];
-    snprintf(text, sizeof(text), "%s %s", prefix, level);
+static void add_chip(lv_obj_t *row, const char *prefix, ps_tr_key level, int32_t language) {
+    char text[64];
+    snprintf(text, sizeof(text), "%s %s", prefix, ps_tr(level, language));
     lv_obj_t *chip = ps_ui_chip(row, text, impact_bg(level), impact_fg(level));
     ps_ui_text_font(chip, &lv_font_montserrat_10);
 }
 
 static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_model *m) {
+    int32_t language = m->language;
     ps_card_parts card = ps_dev_card_new(parent);
-    ps_sys_describe(ps_dev_heading(card.body, card_def->title), card_def->desc);
-    ps_dev_note(card.body, card_def->desc);
+    const char *desc = ps_tr(card_def->desc, language);
+    ps_sys_describe(ps_dev_heading(card.body, ps_tr(card_def->title, language)), desc);
+    ps_dev_note(card.body, desc);
     lv_obj_t *chips = ps_ui_row(card.body);
     lv_obj_set_width(chips, LV_PCT(100));
     lv_obj_set_flex_flow(chips, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(chips, 0, m3e_space(1), m3e_space(1));
-    add_chip(chips, PS_UI_TR(dev_cpu), card_def->cpu);
-    add_chip(chips, PS_UI_TR(dev_ram), card_def->ram);
-    lv_obj_t *seg = ps_ui_segment(card.body, card_def->labels, card_def->count,
+    ps_ui_pad(chips, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
+    add_chip(chips, PS_UI_TR(dev_cpu), card_def->cpu, language);
+    add_chip(chips, PS_UI_TR(dev_ram), card_def->ram, language);
+    const char *labels[4] = {NULL, NULL, NULL, NULL};
+    for (uint8_t i = 0; i < card_def->count && i < 4; i++)
+        labels[i] = ps_tr(card_def->labels[i], language);
+    lv_obj_t *seg = ps_ui_segment(card.body, labels, card_def->count,
                                   card_active(card_def->field, m), card_def->cb);
     lv_obj_set_width(seg, LV_PCT(100));
     ps_ui_segment_fill(seg);
+    for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
+        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
 }
 
 static const char *field_policy_key(dev_field field) {
@@ -213,16 +165,6 @@ static const char *field_policy_key(dev_field field) {
         return "ui.animations";
     case F_MOTION:
         return "theme.motion_level";
-    case F_POLL:
-        return "features.poll_rate_hz";
-    case F_CHANGED_ONLY:
-        return "performance.changed_only";
-    case F_CONSOLE:
-        return "performance.console_limit";
-    case F_DEBUG:
-        return "performance.debug_overlay";
-    case F_TOUCH:
-        return "performance.touch_targets";
     default:
         return NULL;
     }

@@ -3,7 +3,7 @@
  * Ownership: Module owns chrome objects under the caller's screen.
  * Threading: Single UI thread; callbacks fire in the LVGL event loop.
  * Lifetime: Objects live until the screen is rebuilt; no heap outside LVGL.
- * Related: ui/ps_ui.c, ui/ps_usb_banner.c, ui/screens.def, libs/m3e/m3e_nav.h
+ * Related: ui/ps_ui.c, ui/ps_usb_banner.c, ui/screens.def, libs/m3e/ps_ui_m3_nav.h
  */
 #ifndef PS_SHELL_H
 #define PS_SHELL_H
@@ -12,8 +12,8 @@
 #include <stdint.h>
 
 #include "layout/ps_breakpoint.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui_types.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #include "lvgl.h"
 

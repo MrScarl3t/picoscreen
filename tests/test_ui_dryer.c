@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void check_m19_dryer(int32_t w, int32_t h) {
     ps_ui_model model;
@@ -87,17 +85,17 @@ void check_m19_dryer(int32_t w, int32_t h) {
     ps_modal_dryer_open(layer);
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "PLA 45C 4h", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "PETG/TPU 55C 6h", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "ABS/ASA 65C 6h", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "PA/PC 75C 8h", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "PLA 45°C 4h", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "PETG/TPU 55°C 6h", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "ABS/ASA 65°C 6h", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "PA/PC 75°C 8h", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Start", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Cancel", false) != NULL);
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m19-dryer", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
-    test_ui_click_label_button(layer, "PETG/TPU 55C 6h");
+    test_ui_click_label_button(layer, "PETG/TPU 55°C 6h");
     test_ui_click_label_button(layer, "Start");
     lv_obj_update_layout(layer);
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
@@ -106,8 +104,8 @@ void check_m19_dryer(int32_t w, int32_t h) {
     ps_modal_dryer_command_completed(cap.completion_tag + 1, PS_OK);
     PS_CHECK(!ps_modal_dryer_is_drying());
     ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
-    PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PETG/TPU (55C - 6h)", false) !=
-             NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PETG/TPU (55°C - 6h)",
+                                     false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer", false) == NULL);
     PS_CHECK(ps_modal_dryer_is_drying());
     PS_CHECK(ps_modal_dryer_temp_c() == 55);
@@ -118,7 +116,7 @@ void check_m19_dryer(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Drying PETG/TPU", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Stop dryer", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(layer, "PLA 45C 4h", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "PLA 45°C 4h", false) == NULL);
     test_ui_click_label_button(layer, "Cancel");
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer", false) == NULL);
@@ -172,13 +170,13 @@ void check_m19_dryer(int32_t w, int32_t h) {
     PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_GCODE);
     PS_CHECK(strcmp(cap.text, "DRYER_START TEMP=45 DURATION=240") == 0);
     ps_modal_dryer_command_completed(cap.completion_tag, PS_OK);
-    PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PLA (45C - 4h)", false) !=
+    PS_CHECK(test_ui_find_label_text(layer, "Filament Dryer started: PLA (45°C - 4h)", false) !=
              NULL);
     test_ui_advance_ms(20);
     lv_obj_update_layout(ps_shell_content());
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45C", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45°C", false) != NULL);
 
-    test_ui_click_label_button(ps_shell_content(), "Drying 45C");
+    test_ui_click_label_button(ps_shell_content(), "Drying 45°C");
     lv_obj_update_layout(layer);
     PS_CHECK(test_ui_find_label_text(layer, "Stop dryer", false) != NULL);
     test_ui_click_label_button(layer, "Stop dryer");
@@ -188,7 +186,7 @@ void check_m19_dryer(int32_t w, int32_t h) {
     test_ui_advance_ms(20);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Dryer", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45C", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45°C", false) == NULL);
 
     ps_ui_intent_set_sink(NULL, NULL);
     ps_ui_intent_set_control(false);
@@ -202,7 +200,7 @@ void check_m19_dryer(int32_t w, int32_t h) {
     ps_ui_show_screen(PS_SCREEN_ID_spools);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Dryer", false) == NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45C", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "Drying 45°C", false) == NULL);
     lv_obj_clean(lv_layer_top());
 #endif
     ps_modal_dryer_reset();

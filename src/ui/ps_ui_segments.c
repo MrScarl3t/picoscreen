@@ -3,14 +3,13 @@
  * Ownership: creates children of the caller's parent; caller owns the tree.
  * Thread/reentrancy: single UI thread only.
  * Allocation/lifetime: borrowed LVGL object pointers; no module state.
- * Related: ui/ps_ui_util.h, libs/m3e/m3e_inputs.h
+ * Related: ui/ps_ui_util.h, libs/m3e/ps_ui_m3_inputs.h
  */
 #include "ui/ps_ui_util.h"
 
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_motion.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static const lv_style_const_prop_t s_chip_props[] = {
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER),
@@ -20,26 +19,28 @@ static const lv_style_const_prop_t s_chip_props[] = {
 };
 static LV_STYLE_CONST_INIT(s_chip_style, s_chip_props);
 
-lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e_role_t fg_role) {
-    lv_obj_t *chip = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg_role);
-    lv_obj_add_style(chip, m3e_bg_style(bg_role), 0);
+lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
+                     ps_ui_m3_role_t fg_role) {
+    lv_obj_t *chip = ps_ui_m3_label_create(parent, text, PS_UI_M3_TEXT_LABEL, fg_role);
+    lv_obj_add_style(chip, ps_ui_m3_bg_style(bg_role), 0);
     lv_obj_add_style(chip, &s_chip_style, 0);
-    ps_ui_m3_num(chip, LV_STYLE_PAD_LEFT, m3e_space(2), 0);
-    ps_ui_m3_num(chip, LV_STYLE_PAD_RIGHT, m3e_space(2), 0);
-    ps_ui_m3_num(chip, LV_STYLE_PAD_TOP, m3e_space(1), 0);
-    ps_ui_m3_num(chip, LV_STYLE_PAD_BOTTOM, m3e_space(1), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_LEFT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_RIGHT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_TOP, ps_ui_m3_space(1), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(1), 0);
     return chip;
 }
 
 lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *bar = m3e_connected_group_create(parent);
+    lv_obj_t *bar = ps_ui_m3_connected_group_create(parent);
     if (!bar)
         return NULL;
     for (uint32_t i = 0; i < count; i++) {
         lv_obj_t *chip =
-            m3e_connected_group_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
-        lv_obj_set_height(chip, m3e_scale_px(30));
+            ps_ui_m3_connected_group_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
+        lv_obj_set_height(chip, ps_ui_m3_scale_px(30));
+        lv_obj_set_ext_click_area(chip, 10);
     }
     return bar;
 }
@@ -69,7 +70,7 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
     for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
         lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
         lv_obj_set_height(chip, 26);
-        lv_obj_set_ext_click_area(chip, 6);
+        lv_obj_set_ext_click_area(chip, 12);
         ps_ui_text_font(chip, &lv_font_montserrat_10);
         ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
     }
@@ -80,11 +81,11 @@ static uint32_t tab_motion_duration(void) {
     const ps_ui_model *model = ps_ui_model_get();
     if (!model || !model->animations || model->motion_level == 0)
         return 0;
-    return m3e_motion_duration(M3E_SPRING_EFFECTS, 160);
+    return ps_ui_m3_motion_duration(PS_UI_M3_SPRING_EFFECTS, 160);
 }
 
 void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active) {
-    m3e_connected_group_select(bar, active, previous != active && tab_motion_duration() != 0);
+    ps_ui_m3_connected_group_select(bar, active, previous != active && tab_motion_duration() != 0);
 }
 
 static void pane_fade(void *pane, int32_t progress) {

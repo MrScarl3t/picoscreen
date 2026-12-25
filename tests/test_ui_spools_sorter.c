@@ -50,7 +50,7 @@ void check_task10_sorter(int32_t w, int32_t h) {
         lv_obj_get_coords(toolbar, &toolbar_bounds);
         PS_CHECK(group_bounds.x1 > mmu_bounds.x2);
         PS_CHECK(group_bounds.y1 >= toolbar_bounds.y1 && group_bounds.y2 <= toolbar_bounds.y2);
-        PS_CHECK(lv_obj_get_height(button) == m3e_scale_px(30));
+        PS_CHECK(lv_obj_get_height(button) == ps_ui_m3_scale_px(30));
         lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
         PS_CHECK(ps_spools_host_sort() == (ps_spools_sort_mode)i);
         PS_CHECK(ps_spools_host_count() == 3);

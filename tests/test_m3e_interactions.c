@@ -10,12 +10,9 @@
 #include <string.h>
 
 #include "lvgl.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_motion.h"
-#include "m3e/m3e_tokens.h"
 #include "ps_test_util.h"
 #include "src/core/lv_obj_private.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void toast_deleted_cb(lv_event_t *e) {
     bool *deleted = lv_event_get_user_data(e);
@@ -37,14 +34,14 @@ static void toast_flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *p
 }
 
 static void check_motion_paths(void) {
-    for (int mode = M3E_MOTION_OFF; mode <= M3E_MOTION_EXPRESSIVE; ++mode) {
-        m3e_motion_set_mode((m3e_motion_mode_t)mode);
-        for (int kind = M3E_SPRING_SPATIAL; kind <= M3E_SPRING_EFFECTS; ++kind) {
+    for (int mode = PS_UI_M3_MOTION_OFF; mode <= PS_UI_M3_MOTION_EXPRESSIVE; ++mode) {
+        ps_ui_m3_motion_set_mode((ps_ui_m3_motion_mode_t)mode);
+        for (int kind = PS_UI_M3_SPRING_SPATIAL; kind <= PS_UI_M3_SPRING_EFFECTS; ++kind) {
             lv_anim_t a;
             lv_anim_init(&a);
             lv_anim_set_values(&a, 83, -36);
             lv_anim_set_duration(&a, 240);
-            lv_anim_path_cb_t path = m3e_motion_path((m3e_spring_kind_t)kind);
+            lv_anim_path_cb_t path = ps_ui_m3_motion_path((ps_ui_m3_spring_kind_t)kind);
             int32_t previous = a.start_value;
             for (a.act_time = -3; a.act_time <= a.duration + 3; ++a.act_time) {
                 int32_t value = path(&a);
@@ -70,7 +67,7 @@ static void snackbar_action_cb(void *user_data) {
 static void check_snackbar_alignment(lv_obj_t *layer, const char *message, bool two_lines) {
     int hits = 0;
     bool deleted = false;
-    lv_obj_t *bar = m3e_snackbar_create(layer, message, 0, "OK", snackbar_action_cb, &hits);
+    lv_obj_t *bar = ps_ui_m3_snackbar_create(layer, message, 0, "OK", snackbar_action_cb, &hits);
     PS_CHECK(bar != NULL);
     lv_obj_add_event_cb(bar, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
     lv_obj_t *label = lv_obj_get_child(bar, 0);
@@ -108,16 +105,16 @@ static void check_toast(void) {
     lv_screen_load(screen);
 
     lv_obj_t *layer = lv_layer_top();
-    m3e_motion_mode_t mode = m3e_motion_mode();
-    m3e_motion_set_mode(M3E_MOTION_OFF);
+    ps_ui_m3_motion_mode_t mode = ps_ui_m3_motion_mode();
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
     check_snackbar_alignment(layer, "Saved", false);
     check_snackbar_alignment(layer, "Settings saved\nReady to print", true);
-    m3e_motion_set_mode(mode);
-    lv_obj_t *toast = m3e_toast_create(layer, "Saved", 10);
+    ps_ui_m3_motion_set_mode(mode);
+    lv_obj_t *toast = ps_ui_m3_toast_create(layer, "Saved", 10);
     PS_CHECK(toast != NULL);
     PS_CHECK(lv_obj_get_parent(toast) == layer);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);
-    PS_CHECK(lv_obj_get_style_radius(toast, 0) == m3e_scale_px(10));
+    PS_CHECK(lv_obj_get_style_radius(toast, 0) == ps_ui_m3_scale_px(10));
     PS_CHECK(lv_obj_get_style_border_width(toast, 0) == 0);
     PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_COVER);
     PS_CHECK(lv_obj_get_style_bg_opa(toast, 0) == LV_OPA_COVER);
@@ -138,7 +135,7 @@ static void check_toast(void) {
     PS_CHECK(deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
 
-    toast = m3e_toast_create(layer, "Dismiss", 10);
+    toast = ps_ui_m3_toast_create(layer, "Dismiss", 10);
     lv_obj_send_event(lv_obj_get_child(toast, 1), LV_EVENT_CLICKED, NULL);
     advance_ms(500);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
@@ -165,7 +162,7 @@ static void check_hold(void) {
     lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_obj_t *screen = lv_obj_create(NULL);
     PS_CHECK(screen != NULL);
-    lv_obj_t *button = m3e_hold_button_create(screen, "Hold", hold_done_cb);
+    lv_obj_t *button = ps_ui_m3_hold_button_create(screen, "Hold", hold_done_cb);
     PS_CHECK(button != NULL);
     lv_obj_add_event_cb(button, hold_click_cb, LV_EVENT_CLICKED, NULL);
     s_hold_hits = 0;
@@ -193,22 +190,23 @@ static void check_hold(void) {
 static void check_style_count(void) {
     lv_display_t *display = lv_display_create(320, 240);
     lv_obj_t *obj = lv_obj_create(lv_screen_active());
-    m3e_style_apply_bg(obj, M3E_ROLE_SURFACE);
-    m3e_style_apply_text(obj, M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-    m3e_style_apply_outline(obj, M3E_ROLE_OUTLINE);
-    m3e_style_apply_shape(obj, M3E_SHAPE_MD);
+    ps_ui_m3_style_apply_bg(obj, PS_UI_M3_ROLE_SURFACE);
+    ps_ui_m3_style_apply_text(obj, PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
+    ps_ui_m3_style_apply_outline(obj, PS_UI_M3_ROLE_OUTLINE);
+    ps_ui_m3_style_apply_shape(obj, PS_UI_M3_SHAPE_MD);
     unsigned style_count = obj->style_cnt;
     for (unsigned tick = 0; tick < 100; tick++) {
-        m3e_style_apply_bg(obj, tick % 2 ? M3E_ROLE_SURFACE : M3E_ROLE_PRIMARY);
-        m3e_style_apply_fg(obj, tick % 2 ? M3E_ROLE_ON_SURFACE : M3E_ROLE_ON_PRIMARY);
-        m3e_style_apply_outline(obj, M3E_ROLE_OUTLINE);
-        m3e_style_apply_shape(obj, M3E_SHAPE_MD);
+        ps_ui_m3_style_apply_bg(obj, tick % 2 ? PS_UI_M3_ROLE_SURFACE : PS_UI_M3_ROLE_PRIMARY);
+        ps_ui_m3_style_apply_fg(obj,
+                                tick % 2 ? PS_UI_M3_ROLE_ON_SURFACE : PS_UI_M3_ROLE_ON_PRIMARY);
+        ps_ui_m3_style_apply_outline(obj, PS_UI_M3_ROLE_OUTLINE);
+        ps_ui_m3_style_apply_shape(obj, PS_UI_M3_SHAPE_MD);
         PS_CHECK(obj->style_cnt == style_count);
     }
     lv_display_delete(display);
 }
 
-void test_m3e_interactions(void) {
+void test_ps_ui_m3_interactions(void) {
     check_motion_paths();
     check_toast();
     check_hold();

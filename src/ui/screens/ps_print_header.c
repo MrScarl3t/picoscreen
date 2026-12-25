@@ -7,11 +7,6 @@
  */
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -21,6 +16,7 @@
 #include "ui/screens/ps_print_layout.h"
 #include "ui/screens/ps_print_screens.h"
 #include "ui/screens/ps_print_usb.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static ps_file_sort s_sort = PS_FILE_SORT_NEWEST;
 static char s_query[48];
@@ -29,6 +25,8 @@ static int32_t s_tab_from = -1;
 static bool s_refresh_pending;
 static bool s_show_tab_pending;
 static int32_t s_pending_tab;
+
+static void schedule_refresh(void);
 
 int ps_print_tab(void) {
     const ps_ui_model *m = ps_ui_model_get();
@@ -52,6 +50,11 @@ void ps_print_show_tab(int32_t tab) {
     ps_ui_set_screen_subtab(PS_SCREEN_ID_print, tab);
     if (m && m->active_screen == PS_SCREEN_ID_print) {
         s_tab_from = previous != tab ? previous : -1;
+        if (lv_indev_active() != NULL) {
+            s_tab_from = -1;
+            schedule_refresh();
+            return;
+        }
         ps_ui_refresh_screen();
         if (s_tab_from >= 0 && !ps_print_state_is_active(m->snap.state)) {
             lv_obj_t *page = lv_obj_get_child(ps_shell_content(), -1);
@@ -74,7 +77,8 @@ ps_print_grid ps_print_current_grid(void) {
     lv_display_t *disp = lv_display_get_default();
     int32_t w = disp ? lv_display_get_horizontal_resolution(disp) : 800;
     int32_t h = disp ? lv_display_get_vertical_resolution(disp) : 480;
-    return ps_print_grid_resolve(m3e_panel_dp(w), m3e_panel_dp(h), (uint8_t)ps_print_layout_mode());
+    return ps_print_grid_resolve(ps_ui_m3_panel_dp(w), ps_ui_m3_panel_dp(h),
+                                 (uint8_t)ps_print_layout_mode());
 }
 
 ps_file_sort ps_print_sort(void) {
@@ -142,7 +146,7 @@ static void search_deleted(lv_event_t *e) {
 static void close_search(lv_event_t *e) {
     (void)e;
     if (s_search_modal)
-        m3e_modal_close(s_search_modal);
+        ps_ui_m3_modal_close(s_search_modal);
     s_search_modal = NULL;
 }
 
@@ -164,29 +168,37 @@ static void search_pressed(lv_event_t *e) {
     (void)e;
     if (s_search_modal != NULL)
         return;
-    s_search_modal = m3e_modal_create(ps_ui_layer(), PS_UI_TR(search_files));
+    s_search_modal = ps_modal_open(ps_ui_layer(), PS_UI_TR(search_files));
     if (!s_search_modal)
         return;
+    ps_ui_m3_modal_set_compact(s_search_modal, ps_ui_m3_tokens_compact());
     lv_obj_add_event_cb(s_search_modal, search_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(s_search_modal);
+    lv_obj_t *body = ps_ui_m3_modal_body(s_search_modal);
+    lv_obj_set_width(body, LV_PCT(100));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), 0);
     lv_obj_set_scrollable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_t *textarea = lv_textarea_create(body);
     lv_textarea_set_one_line(textarea, true);
+    lv_textarea_set_max_length(textarea, sizeof(s_query) - 1);
     lv_textarea_set_placeholder_text(textarea, PS_UI_TR(name_or_folder));
     lv_textarea_set_text(textarea, s_query);
     lv_obj_set_width(textarea, LV_PCT(100));
     ps_ui_input_style(textarea);
-    lv_obj_t *kb = m3e_keyboard_create(body, textarea);
+    lv_obj_t *kb = ps_ui_m3_keyboard_create(body, textarea);
     lv_obj_set_width(kb, LV_PCT(100));
-    lv_obj_t *footer = m3e_modal_footer(s_search_modal);
-    lv_obj_t *clear = m3e_button_create(footer, PS_UI_TR(clear), M3E_BUTTON_TEXT);
-    lv_obj_t *cancel = m3e_button_create(footer, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *apply = m3e_button_create(footer, PS_UI_TR(apply), M3E_BUTTON_FILLED);
+    if (ps_ui_m3_tokens_compact() ||
+        ps_ui_m3_panel_dp(lv_display_get_vertical_resolution(NULL)) <= 360)
+        lv_obj_set_height(kb, ps_ui_m3_scale_px(132));
+    lv_obj_t *footer = ps_ui_m3_modal_footer(s_search_modal);
+    lv_obj_t *clear = ps_ui_m3_button_create(footer, PS_UI_TR(clear), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *cancel = ps_ui_m3_button_create(footer, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *apply = ps_ui_m3_button_create(footer, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(clear, search_clear, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(cancel, close_search, LV_EVENT_CLICKED, NULL);
     lv_obj_add_event_cb(apply, search_apply, LV_EVENT_CLICKED, textarea);
     lv_obj_add_event_cb(textarea, search_apply, LV_EVENT_READY, textarea);
+    ps_modal_finish(s_search_modal);
 }
 
 static void tab_pressed(lv_event_t *e) {
@@ -199,12 +211,12 @@ static void tab_pressed(lv_event_t *e) {
 /* Content-sized pill bar that never wraps; the row owns layout instead. */
 static lv_obj_t *pill_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
                           uint32_t active, lv_event_cb_t cb) {
-    lv_obj_t *bar = m3e_connected_group_create(parent);
+    lv_obj_t *bar = ps_ui_m3_connected_group_create(parent);
     lv_obj_set_width(bar, LV_SIZE_CONTENT);
     for (uint32_t i = 0; i < count; ++i) {
         lv_obj_t *button =
-            m3e_connected_group_add(bar, labels[i], i == active, cb, (void *)(uintptr_t)i);
-        lv_obj_set_height(button, m3e_scale_px(30));
+            ps_ui_m3_connected_group_add(bar, labels[i], i == active, cb, (void *)(uintptr_t)i);
+        lv_obj_set_height(button, ps_ui_m3_scale_px(30));
     }
     return bar;
 }
@@ -222,8 +234,8 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_t *tabs = pill_bar(parent, labels, count, initial, tab_pressed);
     if (tabs) {
         if (s_tab_from >= 0)
-            m3e_connected_group_select(tabs, active, true);
-        lv_obj_set_height(tabs, m3e_scale_px(30));
+            ps_ui_m3_connected_group_select(tabs, active, true);
+        lv_obj_set_height(tabs, ps_ui_m3_scale_px(30));
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++)
             lv_obj_set_ext_click_area(lv_obj_get_child(tabs, (int32_t)i), 9);
     }
@@ -231,7 +243,7 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
 
 static void tune_button(lv_obj_t *button, int32_t width, bool compact) {
     lv_obj_t *label;
-    lv_obj_set_size(button, width, compact ? 30 : m3e_space(9));
+    lv_obj_set_size(button, width, compact ? 30 : ps_ui_m3_space(9));
     ps_ui_button_fit(button);
     label = button ? lv_obj_get_child(button, 0) : NULL;
     if (compact && label)
@@ -243,8 +255,8 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
     char count_text[20];
     snprintf(count_text, sizeof(count_text), PS_UI_TR(print_file_count),
              (unsigned)(m ? m->file_count : 0));
-    lv_obj_t *count =
-        ps_ui_chip(row, count_text, M3E_ROLE_SURFACE_CONTAINER_HIGH, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *count = ps_ui_chip(row, count_text, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     if (count)
         ps_ui_text_font(count, &lv_font_montserrat_10);
     static const char *const sort_labels[] = {
@@ -253,18 +265,18 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
         [PS_FILE_SORT_NAME] = "A-Z " LV_SYMBOL_DOWN,
         [PS_FILE_SORT_SIZE] = "Size " LV_SYMBOL_DOWN,
     };
-    lv_obj_t *sort = ps_ui_action_button(row, sort_labels[s_sort], M3E_BUTTON_OUTLINED, false,
+    lv_obj_t *sort = ps_ui_action_button(row, sort_labels[s_sort], PS_UI_M3_BUTTON_OUTLINED, false,
                                          sort_pressed, NULL);
-    tune_button(sort, compact ? 72 : m3e_space(26), compact);
+    tune_button(sort, compact ? 72 : ps_ui_m3_space(26), compact);
     lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
     if (sort_label)
         lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);
 
-    lv_obj_t *search =
-        m3e_button_create(row, s_query[0] ? s_query : PS_UI_TR(search), M3E_BUTTON_STANDARD);
+    lv_obj_t *search = ps_ui_m3_button_create(row, s_query[0] ? s_query : PS_UI_TR(search),
+                                              PS_UI_M3_BUTTON_STANDARD);
     lv_obj_set_flex_grow(search, 1);
     lv_obj_set_width(search, 0);
-    lv_obj_set_height(search, compact ? 30 : m3e_space(9));
+    lv_obj_set_height(search, compact ? 30 : ps_ui_m3_space(9));
     ps_ui_button_fit(search);
     if (compact) {
         lv_obj_t *label = lv_obj_get_child(search, 0);
@@ -274,7 +286,7 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
     lv_obj_set_ext_click_area(search, 9);
     lv_obj_add_event_cb(search, search_pressed, LV_EVENT_CLICKED, NULL);
     if (s_query[0] != '\0') {
-        lv_obj_t *clear = m3e_button_create(row, LV_SYMBOL_CLOSE, M3E_BUTTON_TONAL);
+        lv_obj_t *clear = ps_ui_m3_button_create(row, LV_SYMBOL_CLOSE, PS_UI_M3_BUTTON_TONAL);
         ps_ui_compact_button(clear, 30);
         lv_obj_set_size(clear, 30, 30);
         lv_obj_set_ext_click_area(clear, 9);
@@ -292,14 +304,14 @@ static void start_next_pressed(lv_event_t *e) {
 static void queue_actions(lv_obj_t *row, const ps_ui_ctx *ctx, bool compact) {
     const ps_ui_model *m = ctx->model;
     if (ps_ui_queue_available(m)) {
-        lv_obj_t *start = m3e_button_create(row, PS_UI_TR(start_next), M3E_BUTTON_TONAL);
+        lv_obj_t *start = ps_ui_m3_button_create(row, PS_UI_TR(start_next), PS_UI_M3_BUTTON_TONAL);
         tune_button(start, compact ? 82 : 132, compact);
         lv_obj_add_event_cb(start, start_next_pressed, LV_EVENT_CLICKED, (void *)m);
         if (m->queue_count == 0 || ps_print_state_is_active(m->snap.state))
             lv_obj_add_state(start, LV_STATE_DISABLED);
     }
-    lv_obj_t *stats = m3e_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),
-                                        M3E_BUTTON_OUTLINED);
+    lv_obj_t *stats = ps_ui_m3_button_create(row, compact ? PS_UI_TR(stats) : PS_UI_TR(statistics),
+                                             PS_UI_M3_BUTTON_OUTLINED);
     tune_button(stats, compact ? 52 : 96, compact);
     lv_obj_add_event_cb(stats, ps_modal_stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
 }
@@ -309,7 +321,7 @@ lv_obj_t *ps_print_header(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     int tab = ps_print_tab();
     lv_obj_t *row = ps_ui_toolbar_row(parent);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     tab_bar(row, ctx->model);
     if (tab == PS_PRINT_TAB_QUEUE)
         queue_actions(row, ctx, compact);

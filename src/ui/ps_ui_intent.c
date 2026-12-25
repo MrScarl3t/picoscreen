@@ -3,14 +3,12 @@
  * Ownership: Each confirmation owns its intent copy. The toast and sink are static.
  * Threading: Single UI thread; never blocks or performs I/O itself.
  * Lifetime: Confirmation intent copies are freed when their dialogs close.
- * Related: ui/ps_ui_intent.h, ui/ps_shell.c, libs/m3e/m3e_modal.h.
+ * Related: ui/ps_ui_intent.h, ui/ps_shell.c, libs/m3e/ps_ui_m3_modal.h.
  */
 #include "ui/ps_ui_intent.h"
 
 #include <stdio.h>
 #include <string.h>
-
-#include "m3e/m3e_modal.h"
 
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
@@ -18,6 +16,7 @@
 #include "ui/ps_ui_events.h"
 #include "ui/screens/ps_console_commands.h"
 #include "ui/screens/ps_modal_dryer.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static ps_intent_sink_fn s_sink;
 static void *s_sink_user;
@@ -44,7 +43,7 @@ void ps_ui_toast_show(const char *text, uint32_t duration_ms, bool error) {
         lv_obj_delete(s_toast);
         s_toast = NULL;
     }
-    s_toast = m3e_toast_create(layer, text, duration_ms);
+    s_toast = ps_ui_m3_toast_create(layer, text, duration_ms);
     if (s_toast == NULL) {
         ps_shell_banner(text, error);
         return;
@@ -244,8 +243,8 @@ static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_consol
         if (track_console && intent.kind == PS_INTENT_GCODE)
             snprintf(message, sizeof(message), PS_UI_TR(confirm_gcode_console),
                      intent.data.gcode.text);
-        if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, PS_UI_TR(confirm),
-                                      PS_UI_TR(cancel), confirmed, pending, lv_free))
+        if (!ps_ui_m3_confirm_dialog_owned(ps_ui_layer(), title, message, PS_UI_TR(confirm),
+                                           PS_UI_TR(cancel), confirmed, pending, lv_free))
             return PS_ERR_NOMEM;
         return PS_ERR_CONFIRM_REQUIRED;
     }

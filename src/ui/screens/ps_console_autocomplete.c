@@ -3,17 +3,15 @@
  * Ownership: Creates row/chip children under the caller's parent; static pointers are module-local.
  * Threading: Single UI thread only; callbacks mutate the attached textarea inline.
  * Lifetime: Chip children are replaced on match changes; the quick row shares their slot.
- * Related: ui/screens/ps_console_autocomplete.h, ui/screens/ps_console.c, m3e/m3e_button.h
+ * Related: ui/screens/ps_console_autocomplete.h, ui/screens/ps_console.c, m3e/ps_ui_m3_button.h
  */
 #include "ui/screens/ps_console_autocomplete.h"
 
 #include <stdint.h>
 #include <string.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define SUGGEST_MAX 5
 
@@ -140,12 +138,16 @@ static void suggest_clicked(lv_event_t *e) {
 }
 
 static void add_chip(lv_obj_t *row, const char *command, int32_t height) {
-    lv_obj_t *chip = m3e_button_create(row, command, M3E_BUTTON_TONAL);
+    lv_obj_t *chip = ps_ui_m3_button_create(row, command, PS_UI_M3_BUTTON_TONAL);
     if (!chip)
         return;
     lv_obj_set_height(chip, height);
     ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
-    lv_obj_set_ext_click_area(chip, m3e_space(2));
+    int32_t target = ps_ui_m3_scale_px(48);
+    int32_t ext = ps_ui_m3_space(2);
+    if (height + 2 * ext < target)
+        ext = (target - height + 1) / 2;
+    lv_obj_set_ext_click_area(chip, ext);
     lv_obj_add_event_cb(chip, suggest_clicked, LV_EVENT_CLICKED, (void *)command);
 }
 
@@ -201,7 +203,7 @@ static lv_obj_t *chips_row(lv_obj_t *parent, int32_t height) {
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     return row;
 }
 
@@ -209,13 +211,13 @@ lv_obj_t *ps_console_autocomplete_create(lv_obj_t *parent, lv_obj_t *textarea, l
     ps_console_autocomplete_reset();
     s_textarea = textarea;
     s_quick = quick;
-    s_row = chips_row(parent, quick ? m3e_space(9) : m3e_scale_px(30));
+    s_row = chips_row(parent, quick ? ps_ui_m3_space(9) : ps_ui_m3_scale_px(30));
     if (quick) {
         /* Keep the standard shortcuts available until there is useful command history. */
-        s_defaults = chips_row(parent, m3e_space(9));
+        s_defaults = chips_row(parent, ps_ui_m3_space(9));
         lv_obj_move_to_index(s_defaults, lv_obj_get_index(quick) + 1);
         for (size_t i = 0; i < sizeof(s_default_commands) / sizeof(s_default_commands[0]); i++)
-            add_chip(s_defaults, s_default_commands[i], m3e_space(8));
+            add_chip(s_defaults, s_default_commands[i], ps_ui_m3_space(8));
     }
     lv_obj_add_event_cb(s_row, row_deleted, LV_EVENT_DELETE, NULL);
     if (textarea)

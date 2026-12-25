@@ -11,9 +11,8 @@
 #include <strings.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
@@ -53,12 +52,12 @@ static void quick_changed(lv_observer_t *observer, lv_subject_t *subject) {
                 lv_label_set_text(label, names[i]);
             continue;
         }
-        chip = m3e_button_create(row, names[i], M3E_BUTTON_TONAL);
+        chip = ps_ui_m3_button_create(row, names[i], PS_UI_M3_BUTTON_TONAL);
         if (!chip)
             break;
-        lv_obj_set_height(chip, m3e_space(8));
+        lv_obj_set_height(chip, ps_ui_m3_space(8));
         ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
-        lv_obj_set_ext_click_area(chip, m3e_space(2));
+        lv_obj_set_ext_click_area(chip, ps_ui_m3_space(2));
         lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);
     }
     ps_console_autocomplete_refresh_quick(row);
@@ -67,12 +66,12 @@ static void quick_changed(lv_observer_t *observer, lv_subject_t *subject) {
 lv_obj_t *ps_console_quick_row(lv_obj_t *parent, lv_obj_t *input) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, m3e_space(9));
+    lv_obj_set_height(row, ps_ui_m3_space(9));
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_scrollable(row, true);
     lv_obj_set_scroll_dir(row, LV_DIR_HOR);
     lv_obj_set_scrollbar_mode(row, LV_SCROLLBAR_MODE_OFF);
-    ps_ui_pad(row, 0, 0, m3e_space(1));
+    ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_subject_add_observer_obj(ps_subj_console_commands, quick_changed, row, input);
     return row;
 }
@@ -106,7 +105,7 @@ static const char *macro_unavailable(const ps_ui_model *model) {
     if (!model || model->link_state != PS_LINK_LIVE || model->link_stale)
         return "Printer connection unavailable";
     if (!model->control_enabled || !ps_ui_intent_control() || !ps_policy_allow_terminal())
-        return "Read-only session";
+        return PS_UI_TR(read_only_session);
     if (ps_print_state_is_active(model->snap.state))
         return "Macros are available when the printer is idle";
     return "";
@@ -163,12 +162,12 @@ static bool macro_add_button(lv_obj_t *grid, const char *name) {
     if (!owned)
         return false;
     memcpy(owned, name, length);
-    lv_obj_t *button = m3e_button_create(grid, name, M3E_BUTTON_TONAL);
+    lv_obj_t *button = ps_ui_m3_button_create(grid, name, PS_UI_M3_BUTTON_TONAL);
     if (!button) {
         lv_free(owned);
         return false;
     }
-    lv_obj_set_size(button, LV_PCT(48), m3e_scale_px(48));
+    lv_obj_set_size(button, LV_PCT(48), ps_ui_m3_scale_px(48));
     lv_obj_t *label = lv_obj_get_child(button, 0);
     ps_ui_text_font(label, &lv_font_montserrat_12);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
@@ -188,11 +187,30 @@ static bool macro_add_button(lv_obj_t *grid, const char *name) {
     return true;
 }
 
+static void configure_macro_grid(bool empty) {
+    if (!s_grid)
+        return;
+    if (empty) {
+        lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_height(s_grid, 0);
+        lv_obj_set_flex_grow(s_grid, 1);
+    } else {
+        lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_ROW_WRAP);
+        lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START,
+                              LV_FLEX_ALIGN_START);
+        lv_obj_set_flex_grow(s_grid, 0);
+        lv_obj_set_height(s_grid, LV_SIZE_CONTENT);
+    }
+}
+
 static void rebuild_grid(const ps_ui_model *model) {
     int added = 0;
     if (!s_grid)
         return;
     lv_obj_clean(s_grid);
+    configure_macro_grid(false);
     const char *filter = s_search ? lv_textarea_get_text(s_search) : "";
     for (int pass = 0; pass < 2; pass++) {
         bool internal = pass == 1;
@@ -206,11 +224,9 @@ static void rebuild_grid(const ps_ui_model *model) {
         }
     }
     if (added == 0) {
-        lv_obj_t *empty =
-            ps_ui_label(s_grid, *filter ? PS_UI_TR(macro_no_matches) : PS_UI_TR(macro_empty),
-                        M3E_TEXT_BODY, M3E_ROLE_ON_SURFACE);
-        lv_obj_set_width(empty, LV_PCT(100));
-        ps_ui_text_center(empty);
+        configure_macro_grid(true);
+        (void)ps_ui_empty_state(s_grid,
+                                *filter ? PS_UI_TR(macro_no_matches) : PS_UI_TR(macro_empty));
     }
 }
 
@@ -219,9 +235,9 @@ static void toggle_pressed(lv_event_t *e) {
     if (macro_count(ps_ui_model_get(), true) == 0)
         return;
     s_show_internal = !s_show_internal;
-    m3e_button_set_label(s_toggle,
-                         s_show_internal ? "Internal macros: On" : "Internal macros: Off");
-    m3e_button_set_checked(s_toggle, s_show_internal);
+    ps_ui_m3_button_set_label(s_toggle,
+                              s_show_internal ? "Internal macros: On" : "Internal macros: Off");
+    ps_ui_m3_button_set_checked(s_toggle, s_show_internal);
     rebuild_grid(ps_ui_model_get());
 }
 
@@ -247,36 +263,37 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_flow(pane, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(pane, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_transparent(pane);
-    ps_ui_pad(pane, 0, m3e_space(1), 0);
+    ps_ui_pad(pane, 0, ps_ui_m3_space(1), 0);
 
     lv_obj_t *top = ps_ui_row(pane);
     lv_obj_set_size(top, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(top, 0, 0, m3e_space(1));
-    lv_obj_t *title = ps_ui_label(top, "Printer macros", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_pad(top, 0, 0, ps_ui_m3_space(1));
+    lv_obj_t *title =
+        ps_ui_label(top, "Printer macros", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     int internal_count = macro_count(model, true);
     if (internal_count > 0) {
-        s_toggle =
-            m3e_button_create(top, s_show_internal ? "Internal macros: On" : "Internal macros: Off",
-                              M3E_BUTTON_TONAL);
+        s_toggle = ps_ui_m3_button_create(
+            top, s_show_internal ? "Internal macros: On" : "Internal macros: Off",
+            PS_UI_M3_BUTTON_TONAL);
         ps_ui_dense(s_toggle);
-        lv_obj_set_height(s_toggle, m3e_scale_px(36));
+        lv_obj_set_height(s_toggle, ps_ui_m3_scale_px(36));
         ps_ui_text_font(lv_obj_get_child(s_toggle, 0), &lv_font_montserrat_12);
-        lv_obj_set_ext_click_area(s_toggle, m3e_space(2));
-        m3e_button_set_checked(s_toggle, s_show_internal);
+        lv_obj_set_ext_click_area(s_toggle, ps_ui_m3_space(2));
+        ps_ui_m3_button_set_checked(s_toggle, s_show_internal);
         lv_obj_add_event_cb(s_toggle, toggle_pressed, LV_EVENT_CLICKED, NULL);
     }
 
-    lv_obj_t *status = ps_ui_caption(pane, "", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *status = ps_ui_caption(pane, "", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(status, LV_PCT(100));
     macro_bind_gate(status, pane);
 
     if (macro_count(model, false) + internal_count > 1) {
         lv_obj_t *filter = ps_ui_row(pane);
         lv_obj_set_width(filter, LV_PCT(100));
-        ps_ui_pad(filter, 0, 0, m3e_space(1));
+        ps_ui_pad(filter, 0, 0, ps_ui_m3_space(1));
         s_search = lv_textarea_create(filter);
         lv_textarea_set_one_line(s_search, true);
         lv_textarea_set_placeholder_text(s_search, PS_UI_TR(search));
@@ -295,7 +312,7 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_flow(s_grid, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(s_grid, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_transparent(s_grid);
-    ps_ui_pad(s_grid, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(s_grid, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     rebuild_grid(model);
     if (!lv_obj_add_event_cb(pane, macros_deleted, LV_EVENT_DELETE, NULL)) {
         s_grid = NULL;

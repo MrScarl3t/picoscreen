@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct cal_cfg_capture {
     int attempts;
@@ -176,6 +174,7 @@ void check_m18_calibration(int32_t w, int32_t h) {
     PS_CHECK(cancel != NULL);
     if (cancel)
         lv_obj_send_event(lv_obj_get_parent(cancel), LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(1);
     PS_CHECK(!ps_calibration_active());
 
     cal_cfg_capture cfg;
@@ -229,7 +228,10 @@ void check_m18_calibration(int32_t w, int32_t h) {
     ps_calibration_open();
     cal_feed_all(0, w, h);
     PS_CHECK(!ps_calibration_active());
-    PS_CHECK(cfg.attempts == 2 && cfg.sets == 1);
+    PS_CHECK(cfg.attempts == 3 && cfg.sets == 2);
+    PS_CHECK(strcmp(cfg.keys[0], "touch.min_x") == 0);
+    PS_CHECK(strcmp(cfg.keys[1], "touch.min_x") == 0);
+    PS_CHECK(strcmp(cfg.values[1], "0") == 0);
     PS_CHECK(action.calls == 0);
     PS_CHECK(test_ui_find_label_text(layer, "Could not save touch calibration", false) != NULL);
 

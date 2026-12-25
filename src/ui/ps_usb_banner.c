@@ -7,12 +7,11 @@
  */
 #include "ui/ps_usb_banner.h"
 
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_print_screens.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define USB_BANNER_MS 5000u
 
@@ -20,10 +19,12 @@ static lv_obj_t *s_root;
 static lv_timer_t *s_timer;
 static bool s_seen;
 static bool s_visible;
+static bool s_click_pending;
 
 static void hide_banner(bool clear_seen) {
     ps_overlay_stop_timer(&s_timer);
     s_visible = false;
+    s_click_pending = false;
     if (clear_seen)
         s_seen = false;
     if (s_root) {
@@ -42,11 +43,23 @@ static void banner_deleted(lv_event_t *e) {
     s_visible = false;
 }
 
-static void banner_clicked(lv_event_t *e) {
-    (void)e;
+static void banner_click_async(void *user_data) {
+    (void)user_data;
+    if (!s_click_pending)
+        return;
+    s_click_pending = false;
     hide_banner(false);
     ps_ui_show_screen(PS_SCREEN_ID_print);
     ps_print_show_tab(PS_PRINT_TAB_USB);
+}
+
+static void banner_clicked(lv_event_t *e) {
+    (void)e;
+    if (s_click_pending)
+        return;
+    s_click_pending = true;
+    if (lv_async_call(banner_click_async, NULL) != LV_RESULT_OK)
+        s_click_pending = false;
 }
 
 static void banner_timeout(lv_timer_t *timer) {
@@ -66,15 +79,15 @@ static void create_banner(void) {
         return;
     lv_obj_set_scrollable(box, false);
     lv_obj_set_clickable(box, true);
-    lv_obj_set_height(box, m3e_scale_px(48));
+    lv_obj_set_height(box, ps_ui_m3_scale_px(48));
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    m3e_style_apply_bg(box, M3E_ROLE_PRIMARY_CONTAINER);
-    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
+    ps_ui_m3_style_apply_bg(box, PS_UI_M3_ROLE_PRIMARY_CONTAINER);
+    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_FULL);
     lv_obj_set_width(box, LV_PCT(100));
-    ps_ui_pad(box, m3e_space(1), 0, m3e_space(1));
-    lv_obj_t *label = m3e_label_create(box, PS_UI_TR(usb_banner_text), M3E_TEXT_LABEL,
-                                       M3E_ROLE_ON_PRIMARY_CONTAINER);
+    ps_ui_pad(box, ps_ui_m3_space(1), 0, ps_ui_m3_space(1));
+    lv_obj_t *label = ps_ui_m3_label_create(box, PS_UI_TR(usb_banner_text), PS_UI_M3_TEXT_LABEL,
+                                            PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_single_line(label);
     lv_obj_add_event_cb(box, banner_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_add_event_cb(box, banner_clicked, LV_EVENT_CLICKED, NULL);

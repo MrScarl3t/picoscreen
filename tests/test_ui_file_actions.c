@@ -88,6 +88,21 @@ static void check_compare_bounds_clamped(void) {
     model.history[PS_UI_HISTORY_MAX - 1].grams = 0.0f;
     model.usb_files[PS_UI_USB_FILES_MAX - 1].size = 1;
     PS_CHECK(ps_ui_files_differ(&model));
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].size = 0;
+    model.usb_refreshing = true;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.usb_refreshing = false;
+    model.current_meta_valid = true;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.current_meta_valid = false;
+    model.current_estimated_s = 42;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.current_estimated_s = 0;
+    model.current_filament_g = 1.5f;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.current_filament_g = 0.0f;
+    snprintf(model.current_thumbnail, sizeof(model.current_thumbnail), "%s", "thumb-a");
+    PS_CHECK(ps_ui_files_differ(&model));
     memcpy(&s_model, &saved, sizeof(saved));
 }
 

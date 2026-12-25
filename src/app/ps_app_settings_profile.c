@@ -44,10 +44,6 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
             bool animations = !eco;
             bool thumbnails = !eco;
             int32_t graph_pts = full ? 120 : 30;
-            int32_t poll_hz = full ? 2 : 1;
-            bool bed_mesh = full;
-            bool shaper = !eco;
-            bool low_power = eco;
             bool camera = !eco;
             ps_settings *settings = &app->options.settings;
             if (preset_bool(settings, PS_SET_SHOW_GRAPH, show_graph))
@@ -58,11 +54,6 @@ bool ps_app_settings_profile(ps_app *app, ps_ui_setting_kind kind, int32_t value
                 app->model.thumbnails = thumbnails;
             if (preset_int(settings, PS_SET_GRAPH_HISTORY_PTS, graph_pts))
                 app->model.graph_history_pts = graph_pts;
-            if (preset_int(settings, PS_SET_POLL_RATE_HZ, poll_hz))
-                app->model.poll_rate_hz = poll_hz;
-            (void)preset_bool(settings, PS_SET_BED_MESH_3D, bed_mesh);
-            (void)preset_bool(settings, PS_SET_SHAPER_GRAPH, shaper);
-            (void)preset_bool(settings, PS_SET_LOW_POWER_POLL, low_power);
             if (ps_policy_setting_key_allowed("features.camera"))
                 (void)ps_module_set(settings, PS_MODULE_CAMERA, camera);
             app->model.modules = settings->modules | PS_MODULE_CONFIGURED;

@@ -1,8 +1,8 @@
 #include "ps_sim_display.h"
-#include "m3e_png.h"
 #include "ps_mock.h"
 #include "ps_sim_cli.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_png.h"
 #include "ui/screens/ps_modals.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -87,7 +87,7 @@ int ps_sim_run_snapshot(int argc, char **argv) {
     ps_mock_fill(&ps_sim_model, printing, true);
     ps_sim_model.link_state = PS_LINK_LIVE;
     ps_sim_model.control_enabled = true;
-    ps_sim_model.theme = light ? M3E_MODE_LIGHT : M3E_MODE_DARK;
+    ps_sim_model.theme = light ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK;
     ps_sim_model.active_screen = screen;
     ps_ui_init();
     ps_console_show_tab(tab);
@@ -97,7 +97,7 @@ int ps_sim_run_snapshot(int argc, char **argv) {
         ps_modal_temp(ps_ui_layer(), ps_ui_ctx_get(), "Toolhead", PS_HEATER_TOOLHEAD, 215);
     lv_refr_now(ps_sim_display);
 
-    int rc = m3e_png_write_rgb565(argv[5], ps_sim_fb, ps_sim_width, ps_sim_height);
+    int rc = ps_ui_png_write_rgb565(argv[5], ps_sim_fb, ps_sim_width, ps_sim_height);
     if (rc != 0)
         fprintf(stderr, "failed to write %s\n", argv[5]);
     lv_deinit();

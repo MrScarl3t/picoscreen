@@ -306,5 +306,6 @@ int main(void) {
     test_screen_diagonal_setting();
     test_printer_caps();
     test_printers_store();
+    test_setting_registry_classification();
     return ps_test_report("cfg");
 }

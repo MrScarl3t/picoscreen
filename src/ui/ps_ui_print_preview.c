@@ -9,9 +9,9 @@
 
 #include <stdlib.h>
 
-#include "m3e/m3e_motion.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 typedef struct {
     lv_timer_t *timer;
@@ -41,16 +41,16 @@ static void reveal_draw(lv_event_t *event) {
     area.y2 -= shown;
     lv_draw_rect_dsc_t rect;
     lv_draw_rect_dsc_init(&rect);
-    rect.bg_color = m3e_color(M3E_ROLE_SURFACE_CONTAINER_HIGH);
+    rect.bg_color = ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
     rect.bg_opa = LV_OPA_30;
-    rect.radius = m3e_shape_card_radius();
+    rect.radius = ps_ui_m3_shape_card_radius();
     lv_draw_rect(layer, &rect, &area);
 
     /* A one-pixel highlight follows the boundary and pulses without changing layer. */
     area.y1 = area.y2;
     if (area.y2 < last)
         area.y2++;
-    rect.bg_color = m3e_color(M3E_ROLE_PRIMARY);
+    rect.bg_color = ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY);
     rect.radius = 0;
     rect.bg_opa = (lv_opa_t)(105 + 7 * reveal->pulse);
     lv_draw_rect(layer, &rect, &area);
@@ -129,10 +129,11 @@ static void reveal_delete(lv_event_t *event) {
 }
 
 lv_obj_t *ps_ui_print_preview(lv_obj_t *parent, const ps_ui_model *model, int32_t size) {
-    lv_obj_t *preview =
-        ps_ui_thumb_box(parent, model->current_thumbnail, m3e_scale_px(size), m3e_scale_px(size));
+    lv_obj_t *preview = ps_ui_thumb_box(parent, model->current_thumbnail, ps_ui_m3_scale_px(size),
+                                        ps_ui_m3_scale_px(size));
     if (!preview || !model->animations || model->motion_level != 2 ||
-        m3e_motion_mode() != M3E_MOTION_EXPRESSIVE || model->snap.state != PS_PRINT_PRINTING)
+        ps_ui_m3_motion_mode() != PS_UI_M3_MOTION_EXPRESSIVE ||
+        model->snap.state != PS_PRINT_PRINTING)
         return preview;
 
     layer_reveal *reveal = calloc(1, sizeof(*reveal));

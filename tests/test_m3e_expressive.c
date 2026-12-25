@@ -5,8 +5,8 @@
  * Allocation/lifetime: all widgets and timers are deleted at test teardown.
  * Related: test_m3e.c, libs/m3e.
  */
-#include "m3e/m3e.h"
 #include "ps_test_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_point_t pointer;
 static bool pressed;
@@ -37,7 +37,7 @@ static void input_at(lv_indev_t *indev, int32_t x, int32_t y, bool down) {
 }
 
 static void check_slider(lv_obj_t *screen, lv_indev_t *indev, lv_display_t *display) {
-    lv_obj_t *slider = m3e_slider_safe_create(screen, 0, 100, 10);
+    lv_obj_t *slider = ps_ui_m3_slider_safe_create(screen, 0, 100, 10);
     lv_obj_update_layout(screen);
     lv_refr_now(display);
     lv_area_t area;
@@ -47,21 +47,21 @@ static void check_slider(lv_obj_t *screen, lv_indev_t *indev, lv_display_t *disp
 
     input_at(indev, x, y, true);
     input_at(indev, x, y, false);
-    PS_CHECK(m3e_slider_is_animating(slider));
+    PS_CHECK(ps_ui_m3_slider_is_animating(slider));
     PS_CHECK(lv_slider_get_value(slider) == 10);
     tick(64);
     PS_CHECK(lv_slider_get_value(slider) > 10 && lv_slider_get_value(slider) < 75);
     tick(240);
     PS_CHECK(lv_slider_get_value(slider) == 75);
-    PS_CHECK(!m3e_slider_is_animating(slider));
+    PS_CHECK(!ps_ui_m3_slider_is_animating(slider));
 
     input_at(indev, x, y, true);
     input_at(indev, (area.x1 + area.x2) / 2, y, true);
-    PS_CHECK(!m3e_slider_is_animating(slider));
+    PS_CHECK(!ps_ui_m3_slider_is_animating(slider));
     PS_CHECK(lv_slider_get_value(slider) >= 49 && lv_slider_get_value(slider) <= 51);
     input_at(indev, (area.x1 + area.x2) / 2, y, false);
 
-    m3e_slider_animate_to(slider, 95, 240);
+    ps_ui_m3_slider_animate_to(slider, 95, 240);
     tick(64);
     PS_CHECK(lv_slider_get_value(slider) > 51 && lv_slider_get_value(slider) < 95);
     lv_obj_delete(lv_obj_get_parent(slider));
@@ -69,10 +69,10 @@ static void check_slider(lv_obj_t *screen, lv_indev_t *indev, lv_display_t *disp
 }
 
 static void check_button(lv_obj_t *screen) {
-    lv_obj_t *button = m3e_button_create(screen, "Action", M3E_BUTTON_TONAL);
+    lv_obj_t *button = ps_ui_m3_button_create(screen, "Action", PS_UI_M3_BUTTON_TONAL);
     lv_refr_now(lv_obj_get_display(screen));
-    int32_t rest = m3e_scale_px(12);
-    int32_t down = m3e_scale_px(6);
+    int32_t rest = ps_ui_m3_scale_px(12);
+    int32_t down = ps_ui_m3_scale_px(6);
     PS_CHECK(lv_obj_get_style_radius(button, 0) == rest);
     lv_obj_add_state(button, LV_STATE_PRESSED);
     tick(32);
@@ -87,16 +87,16 @@ static void check_button(lv_obj_t *screen) {
 }
 
 static void check_filter_and_shadows(lv_obj_t *screen) {
-    lv_obj_t *card = m3e_card_create(screen, M3E_CARD_STANDARD);
+    lv_obj_t *card = ps_ui_m3_card_create(screen, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_width(card, LV_PCT(100));
-    lv_obj_t *body = m3e_card_body(card);
+    lv_obj_t *body = ps_ui_m3_card_body(card);
     PS_CHECK(lv_obj_is_overflow_visible(body));
     int32_t extent = 0;
     lv_obj_send_event(body, LV_EVENT_REFR_EXT_DRAW_SIZE, &extent);
-    PS_CHECK(extent >= m3e_scale_px(18));
-    lv_obj_t *bar = m3e_filter_bar_create(body);
-    lv_obj_t *a = m3e_filter_bar_add(bar, "Bed Mesh", false, NULL, NULL);
-    lv_obj_t *b = m3e_filter_bar_add(bar, "Purge Line", false, NULL, NULL);
+    PS_CHECK(extent >= ps_ui_m3_scale_px(18));
+    lv_obj_t *bar = ps_ui_m3_filter_bar_create(body);
+    lv_obj_t *a = ps_ui_m3_filter_bar_add(bar, "Bed Mesh", false, NULL, NULL);
+    lv_obj_t *b = ps_ui_m3_filter_bar_add(bar, "Purge Line", false, NULL, NULL);
     lv_obj_update_layout(screen);
     int32_t old_x = lv_obj_get_x(b);
     int32_t old_w = lv_obj_get_width(b);
@@ -105,31 +105,31 @@ static void check_filter_and_shadows(lv_obj_t *screen) {
     tick(300);
     lv_obj_update_layout(screen);
     PS_CHECK(lv_obj_get_x(b) == old_x && lv_obj_get_width(b) == old_w);
-    PS_CHECK(lv_obj_get_style_radius(a, 0) == m3e_scale_px(8));
+    PS_CHECK(lv_obj_get_style_radius(a, 0) == ps_ui_m3_scale_px(8));
     lv_obj_delete(card);
 }
 
 static void check_connected_indicator(lv_obj_t *screen) {
-    lv_obj_t *bar = m3e_connected_group_create(screen);
-    lv_obj_t *a = m3e_connected_group_add(bar, "1", true, NULL, NULL);
-    lv_obj_t *b = m3e_connected_group_add(bar, "5", false, NULL, NULL);
-    lv_obj_t *c = m3e_connected_group_add(bar, "10", false, NULL, NULL);
+    lv_obj_t *bar = ps_ui_m3_connected_group_create(screen);
+    lv_obj_t *a = ps_ui_m3_connected_group_add(bar, "1", true, NULL, NULL);
+    lv_obj_t *b = ps_ui_m3_connected_group_add(bar, "5", false, NULL, NULL);
+    lv_obj_t *c = ps_ui_m3_connected_group_add(bar, "10", false, NULL, NULL);
     lv_obj_update_layout(screen);
-    m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
-    m3e_connected_group_select(bar, 2, true);
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
+    ps_ui_m3_connected_group_select(bar, 2, true);
     PS_CHECK(lv_obj_has_state(c, LV_STATE_CHECKED));
     PS_CHECK(!lv_obj_has_state(a, LV_STATE_CHECKED));
     PS_CHECK(lv_anim_get(bar, NULL) != NULL);
     tick(48);
-    m3e_connected_group_select(bar, 1, true);
+    ps_ui_m3_connected_group_select(bar, 1, true);
     PS_CHECK(lv_anim_get(bar, NULL) != NULL);
     PS_CHECK(lv_obj_has_state(b, LV_STATE_CHECKED));
-    m3e_motion_set_mode(M3E_MOTION_OFF);
-    m3e_connected_group_select(bar, 0, true);
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
+    ps_ui_m3_connected_group_select(bar, 0, true);
     PS_CHECK(lv_anim_get(bar, NULL) == NULL);
     PS_CHECK(lv_obj_has_state(a, LV_STATE_CHECKED));
     lv_obj_delete(bar);
-    m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
 }
 
 static void check_legends(lv_obj_t *screen) {
@@ -137,11 +137,11 @@ static void check_legends(lv_obj_t *screen) {
                                      0xF59E0Bu, 0x8B5CF6u, 0x06B6D4u};
     for (int light = 0; light < 2; ++light) {
         for (size_t i = 0; i < sizeof(seeds) / sizeof(seeds[0]); ++i) {
-            m3e_tokens_retheme(seeds[i], light ? M3E_MODE_LIGHT : M3E_MODE_DARK);
-            lv_color_t expected = lv_color_hex(m3e_series_rgb(M3E_SERIES_T0));
-            lv_obj_t *pill = m3e_series_legend_create(screen, M3E_SERIES_T0, "T0");
+            ps_ui_m3_tokens_retheme(seeds[i], light ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK);
+            lv_color_t expected = lv_color_hex(ps_ui_m3_series_rgb(PS_UI_M3_SERIES_T0));
+            lv_obj_t *pill = ps_ui_m3_series_legend_create(screen, PS_UI_M3_SERIES_T0, "T0");
             lv_color_t dot = lv_obj_get_style_bg_color(lv_obj_get_child(pill, 0), 0);
-            lv_color_t surface = m3e_color(M3E_ROLE_SURFACE_LOW);
+            lv_color_t surface = ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_LOW);
             PS_CHECK(lv_color_eq(dot, expected));
             PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(pill, 0),
                                  lv_color_mix(expected, surface, LV_OPA_10)));
@@ -152,9 +152,9 @@ static void check_legends(lv_obj_t *screen) {
     }
 }
 
-void test_m3e_expressive(void);
+void test_ps_ui_m3_expressive(void);
 
-void test_m3e_expressive(void) {
+void test_ps_ui_m3_expressive(void) {
     static uint16_t pixels[320 * 240];
     lv_display_t *display = lv_display_create(320, 240);
     lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);

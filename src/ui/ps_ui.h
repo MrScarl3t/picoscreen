@@ -66,7 +66,7 @@ void ps_ui_set_display_dark(bool dark);
 
 /* Called after a user-driven theme/seed change so the app can keep its
  * authoritative model and settings in sync. Single UI thread only. */
-typedef void (*ps_ui_theme_observer)(m3e_mode_t mode, uint32_t seed, void *user);
+typedef void (*ps_ui_theme_observer)(ps_ui_m3_mode_t mode, uint32_t seed, void *user);
 void ps_ui_set_theme_observer(ps_ui_theme_observer observer, void *user);
 
 /* Settings changed from System screens; the app applies hardware, persists,
@@ -163,9 +163,10 @@ typedef enum ps_ui_action {
     PS_UI_ACTION_INSTALL_CONFIRM_UNKNOWN, /* arg: same ID, with explicit unknown identity consent */
     PS_UI_ACTION_INSTALL_CANCEL           /* arg: self_install_offer_id */
 } ps_ui_action;
-typedef void (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
+/* Returns true when the action was accepted or completed; false on failure/unavailable. */
+typedef bool (*ps_ui_action_observer)(ps_ui_action action, int32_t arg, void *user);
 void ps_ui_set_action_observer(ps_ui_action_observer observer, void *user);
-/* Returns true when an action observer handled the request; false otherwise. */
+/* Returns the observer result, or false when no observer or policy gate rejects the action. */
 bool ps_ui_request_action(ps_ui_action action, int32_t arg);
 
 int32_t ps_ui_screen_count(void);

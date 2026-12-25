@@ -80,7 +80,7 @@ EMSCRIPTEN_KEEPALIVE void ps_web_pointer(int x, int y, int pressed) {
 
 EMSCRIPTEN_KEEPALIVE void ps_web_set_printing(int printing) {
     const ps_ui_model *current = ps_ui_ctx_get()->model;
-    m3e_mode_t theme = current->theme;
+    ps_ui_m3_mode_t theme = current->theme;
     uint32_t seed = current->seed;
     int32_t language = current->language;
     fill_mock(printing != 0);
@@ -95,7 +95,7 @@ EMSCRIPTEN_KEEPALIVE void ps_web_set_theme(int dark) {
     const ps_ui_model *current = ps_ui_ctx_get()->model;
     if (!current)
         return;
-    m3e_mode_t mode = dark ? M3E_MODE_DARK : M3E_MODE_LIGHT;
+    ps_ui_m3_mode_t mode = dark ? PS_UI_M3_MODE_DARK : PS_UI_M3_MODE_LIGHT;
     if (current->theme == mode)
         return;
     if (current != &s_model)

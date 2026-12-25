@@ -3,7 +3,7 @@
  * Ownership: Modal scrim self-deletes; caller owns the seed-row parent.
  * Threading: Single UI thread; Apply defers seed persistence through lv_async_call.
  * Lifetime: Widgets are LVGL-owned; transient modal state is freed on delete.
- * Related: ps_modals.h, m3e/m3e_inputs.h, ui/ps_ui.h
+ * Related: ps_modals.h, m3e/ps_ui_m3_inputs.h, ui/ps_ui.h
  */
 #ifndef PS_MODAL_COLOR_H
 #define PS_MODAL_COLOR_H

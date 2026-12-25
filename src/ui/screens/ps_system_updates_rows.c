@@ -13,28 +13,27 @@
 #include "ps_build_config.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_system_pages_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *list_row(lv_obj_t *parent) {
-    lv_obj_t *row = ps_sys_tile(parent, M3E_ROLE_SURFACE_LOW);
+    lv_obj_t *row = ps_sys_tile(parent, PS_UI_M3_ROLE_SURFACE_LOW);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(row, m3e_space(1), 0, m3e_space(1));
-    ps_ui_min_height(row, m3e_scale_px(40));
+    ps_ui_pad(row, ps_ui_m3_space(1), 0, ps_ui_m3_space(1));
+    ps_ui_min_height(row, ps_ui_m3_scale_px(40));
     return row;
 }
 
 lv_obj_t *ps_system_updates_action(lv_obj_t *row, const char *label, int32_t min_width,
-                                   m3e_button_variant_t variant, lv_event_cb_t cb, void *data) {
-    lv_obj_t *button = m3e_button_create(row, label, variant);
+                                   ps_ui_m3_button_variant_t variant, lv_event_cb_t cb,
+                                   void *data) {
+    lv_obj_t *button = ps_ui_m3_button_create(row, label, variant);
     lv_obj_t *text = lv_obj_get_child(button, 0);
-    int32_t width = m3e_scale_px(min_width);
+    int32_t width = ps_ui_m3_scale_px(min_width);
     ps_ui_dense(button);
     ps_ui_button_fit(button);
     if (text) {
@@ -42,13 +41,13 @@ lv_obj_t *ps_system_updates_action(lv_obj_t *row, const char *label, int32_t min
         lv_point_t size = {0, 0};
         if (font) {
             lv_text_get_size(&size, label, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-            int32_t needed = size.x + 2 * m3e_scale_px(8) + 2;
+            int32_t needed = size.x + 2 * ps_ui_m3_scale_px(8) + 2;
             if (needed > width)
                 width = needed;
         }
     }
-    lv_obj_set_size(button, width, m3e_scale_px(34));
-    lv_obj_set_ext_click_area(button, m3e_scale_px(6));
+    lv_obj_set_size(button, width, ps_ui_m3_scale_px(34));
+    lv_obj_set_ext_click_area(button, ps_ui_m3_scale_px(7));
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
     return button;
 }
@@ -58,10 +57,10 @@ lv_obj_t *ps_system_updates_row(lv_obj_t *parent, const char *name, const char *
     lv_obj_t *info = ps_ui_col(row);
     lv_obj_set_flex_grow(info, 1);
     ps_ui_pad(info, 0, 0, 0);
-    lv_obj_t *title = ps_ui_label(info, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(info, name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     ps_ui_fit(title);
-    lv_obj_t *sub = ps_ui_caption(info, detail, M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *sub = ps_ui_caption(info, detail, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(sub, &lv_font_montserrat_10);
     ps_ui_fit(sub);
     return row;
@@ -96,8 +95,8 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
     if (!parent || !component) {
         return;
     }
-    current = component->current[0] ? component->current : "installed";
-    remote = component->remote[0] ? component->remote : "unknown";
+    current = component->current[0] ? component->current : PS_UI_TR(version_installed_fallback);
+    remote = component->remote[0] ? component->remote : PS_UI_TR(unknown);
     if (strcmp(component->name, "picoscreen") == 0) {
         const char *running = "v" PS_VERSION;
         if (component->state == PS_UPDATE_AVAILABLE) {
@@ -114,14 +113,15 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
                  ps_update_state_name(component->state));
     }
     lv_obj_t *row = ps_system_updates_row(parent, component->name, version);
-    lv_obj_t *button = ps_system_updates_action(row, PS_UI_TR(update), 76, M3E_BUTTON_FILLED,
+    lv_obj_t *button = ps_system_updates_action(row, PS_UI_TR(update), 76, PS_UI_M3_BUTTON_FILLED,
                                                 update_pressed, (void *)(intptr_t)index);
     lv_obj_set_state(button, LV_STATE_DISABLED, !component_update_ready(ps_ui_model_get()));
 }
 
 void ps_system_updates_status(lv_obj_t *row, const char *label, bool current) {
-    lv_obj_t *chip = ps_ui_chip(row, label, current ? M3E_ROLE_SUCCESS : M3E_ROLE_SURFACE_HIGH,
-                                current ? M3E_ROLE_ON_SUCCESS : M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *chip =
+        ps_ui_chip(row, label, current ? PS_UI_M3_ROLE_SUCCESS : PS_UI_M3_ROLE_SURFACE_HIGH,
+                   current ? PS_UI_M3_ROLE_ON_SUCCESS : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(chip, &lv_font_montserrat_10);
 }
 
@@ -131,11 +131,11 @@ void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component 
     char installed[64];
     if (strcmp(component->name, "picoscreen") == 0) {
         /* PicoScreen registers its Moonraker component on Stable. */
-        snprintf(installed, sizeof(installed), "%s", "v" PS_VERSION " (stable)");
+        snprintf(installed, sizeof(installed), PS_UI_TR(version_stable_format), PS_VERSION);
     } else {
         snprintf(installed, sizeof(installed), "%s",
-                 component->current[0] ? component->current : "installed");
+                 component->current[0] ? component->current : PS_UI_TR(version_installed_fallback));
     }
     lv_obj_t *row = ps_system_updates_row(parent, component->name, installed);
-    ps_system_updates_status(row, "Up to date", true);
+    ps_system_updates_status(row, PS_UI_TR(up_to_date), true);
 }

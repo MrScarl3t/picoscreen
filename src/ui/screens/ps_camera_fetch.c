@@ -32,8 +32,13 @@ struct ps_camera_fetch {
     ps_url media_url;
     const char *path;
     ps_camera_jpeg jpeg;
+    lv_image_dsc_t source_image;
     lv_image_dsc_t image;
     uint16_t pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
+    uint16_t view_pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
+    int user_rotation;
+    bool user_flip_h;
+    bool user_flip_v;
     char *buffer;
     char token[PS_HTTP_MAX_TOKEN];
     const char *status;
@@ -76,8 +81,104 @@ static void stop(ps_camera_fetch *cam) {
         ps_camera_dns_cancel(cam->dns_ticket);
         cam->dns_ticket = 0;
     }
+    cam->dns_deadline = 0;
+    cam->media_url = (ps_url){0};
+    cam->path = NULL;
     free(cam->buffer);
     cam->buffer = NULL;
+}
+
+static void orient_point(int x, int y, int w, int h, int rotation, bool flip_h, bool flip_v,
+                         int *dx, int *dy, int *dw, int *dh) {
+    int x1 = flip_h ? w - 1 - x : x;
+    int y1 = flip_v ? h - 1 - y : y;
+    int r = ((rotation % 360) + 360) % 360;
+    switch (r) {
+    case 90:
+        *dx = h - 1 - y1;
+        *dy = x1;
+        *dw = h;
+        *dh = w;
+        break;
+    case 180:
+        *dx = w - 1 - x1;
+        *dy = h - 1 - y1;
+        *dw = w;
+        *dh = h;
+        break;
+    case 270:
+        *dx = y1;
+        *dy = w - 1 - x1;
+        *dw = h;
+        *dh = w;
+        break;
+    default:
+        *dx = x1;
+        *dy = y1;
+        *dw = w;
+        *dh = h;
+        break;
+    }
+}
+
+static void apply_view_transform(ps_camera_fetch *cam) {
+    int w0 = (int)cam->source_image.header.w;
+    int h0 = (int)cam->source_image.header.h;
+    const ps_camera_entry *entry = cam->index < cam->count ? &cam->entries[cam->index] : NULL;
+    int entry_rotation = entry ? entry->rotation : 0;
+    bool entry_flip_h = entry ? entry->flip_horizontal : false;
+    bool entry_flip_v = entry ? entry->flip_vertical : false;
+    int x0 = 0, y0 = 0, w1 = w0, h1 = h0, x1 = 0, y1 = 0, w2 = w0, h2 = h0;
+    bool alpha;
+    size_t count;
+    const uint16_t *src_rgb;
+    const uint8_t *src_a;
+    uint16_t *dst_rgb;
+    uint8_t *dst_a;
+    if (w0 <= 0 || h0 <= 0)
+        return;
+    orient_point(0, 0, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &x0, &y0, &w1, &h1);
+    orient_point(0, 0, w1, h1, cam->user_rotation, cam->user_flip_h, cam->user_flip_v, &x1, &y1,
+                 &w2, &h2);
+    alpha = cam->source_image.header.cf == LV_COLOR_FORMAT_RGB565A8;
+    count = (size_t)w0 * (size_t)h0;
+    src_rgb = cam->pixels;
+    src_a = alpha ? (const uint8_t *)(cam->pixels + count) : NULL;
+    dst_rgb = cam->view_pixels;
+    dst_a = alpha ? (uint8_t *)(cam->view_pixels + count) : NULL;
+    for (int y = 0; y < h0; y++) {
+        for (int x = 0; x < w0; x++) {
+            int mx1, my1, mw1, mh1, mx2, my2, mw2, mh2;
+            size_t src_index = (size_t)y * (size_t)w0 + (size_t)x;
+            size_t dst_index;
+            orient_point(x, y, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &mx1, &my1, &mw1,
+                         &mh1);
+            orient_point(mx1, my1, w1, h1, cam->user_rotation, cam->user_flip_h, cam->user_flip_v,
+                         &mx2, &my2, &mw2, &mh2);
+            dst_index = (size_t)my2 * (size_t)w2 + (size_t)mx2;
+            dst_rgb[dst_index] = src_rgb[src_index];
+            if (alpha)
+                dst_a[dst_index] = src_a[src_index];
+        }
+    }
+    cam->image = cam->source_image;
+    cam->image.header.w = (uint32_t)w2;
+    cam->image.header.h = (uint32_t)h2;
+    cam->image.header.stride = (uint32_t)w2 * 2u;
+    cam->image.data_size = (uint32_t)(count * (alpha ? 3u : 2u));
+    cam->image.data = (const uint8_t *)cam->view_pixels;
+}
+
+void ps_camera_fetch_set_transform(ps_camera_fetch *cam, int rotation, bool flip_h, bool flip_v) {
+    int normalized = ((rotation % 360) + 360) % 360;
+    if (!cam || (cam->user_rotation == normalized && cam->user_flip_h == flip_h &&
+                 cam->user_flip_v == flip_v))
+        return;
+    cam->user_rotation = normalized;
+    cam->user_flip_h = flip_h;
+    cam->user_flip_v = flip_v;
+    if (cam->ready)
+        apply_view_transform(cam);
 }
 
 void ps_camera_fetch_destroy(ps_camera_fetch *cam) {
@@ -158,6 +259,8 @@ bool ps_camera_fetch_start(ps_camera_fetch *cam, bool next) {
     cam->ready = false;
     cam->status = "Loading camera";
     cam->listing = false;
+    cam->image = (lv_image_dsc_t){0};
+    cam->source_image = (lv_image_dsc_t){0};
     cam->buffer = malloc(CAMERA_BUFFER_SIZE);
     if (!cam->buffer) {
         cam->status = "Camera preview unavailable";
@@ -166,6 +269,7 @@ bool ps_camera_fetch_start(ps_camera_fetch *cam, bool next) {
     if (!cached) {
         cam->count = 0;
         cam->next_list = PS_CAMERA_NATIVE;
+        memset(cam->entries, 0, sizeof(cam->entries));
     }
     select_camera(cam, cached ? (cam->index + (unsigned)next) % cam->count : 0);
     return advance(cam);
@@ -189,13 +293,13 @@ bool ps_camera_fetch_step(ps_camera_fetch *cam) {
     if (cam->listing)
         return finish_list(cam);
     if (cam->dns_ticket) {
-        ps_url address;
+        ps_url address = {0};
         ps_err_t error = ps_camera_dns_poll(cam->dns_ticket, &address);
         if (error == PS_ERR_INCOMPLETE && ps_now_ms() < cam->dns_deadline)
             return false;
         ps_camera_dns_cancel(cam->dns_ticket);
         cam->dns_ticket = 0;
-        if (error != PS_OK ||
+        if (error != PS_OK || !address.host[0] ||
             ps_http_async_begin_address(&cam->request, &cam->media_url, &address, cam->path, NULL,
                                         &camera_timeouts) != PS_OK)
             return !advance(cam);
@@ -215,8 +319,9 @@ bool ps_camera_fetch_step(ps_camera_fetch *cam) {
         length = cam->response.body_length;
     }
     if (ps_http_async_error(&cam->request) != PS_OK || cam->response.status != 200 ||
-        ps_camera_decode((const uint8_t *)body, length, cam->pixels, &cam->image) != PS_OK)
+        ps_camera_decode((const uint8_t *)body, length, cam->pixels, &cam->source_image) != PS_OK)
         return !advance(cam);
+    apply_view_transform(cam);
     cam->ready = true;
     cam->status = cam->reading_stream ? "Stream frame" : "Snapshot";
     stop(cam);

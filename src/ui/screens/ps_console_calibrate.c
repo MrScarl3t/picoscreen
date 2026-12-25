@@ -3,20 +3,19 @@
  * Ownership: Creates children under caller's parent; static pane and sub-tab tracking.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; sub-pane modules reset on rebuild/delete.
- * Related: ui/screens/ps_console.c, ps_console_calibrate_int.h, libs/m3e/m3e_tokens.h
+ * Related: ui/screens/ps_console.c, ps_console_calibrate_int.h, libs/m3e/ps_ui_m3_tokens.h
  */
 #include "ui/screens/ps_console_calibrate.h"
 
 #include <stdio.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_console_calibrate_int.h"
 #include "ui/screens/ps_console_mesh.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *s_panes[4];
 static uint32_t s_sub_tab;
@@ -88,9 +87,10 @@ static void availability_changed(lv_observer_t *observer, lv_subject_t *subject)
 lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root = ps_ui_col(parent);
     lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
-    ps_ui_pad(root, 0, m3e_space(1), 0);
+    ps_ui_pad(root, 0, ps_ui_m3_space(1), 0);
     if (!ps_policy_allow_calibration()) {
-        ps_ui_caption(root, "Calibration is disabled by OEM policy.", M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_caption(root, "Calibration is disabled by OEM policy.",
+                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         return root;
     }
     bool kalico = ctx->model != NULL && ctx->model->firmware == PS_FIRMWARE_KALICO &&
@@ -101,14 +101,14 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *seg =
         ps_ui_segment(root, kalico ? pills_kalico : pills_classic, 4, s_sub_tab, sub_selected);
     ps_ui_segment_fill(seg);
-    lv_obj_set_height(seg, m3e_scale_px(32));
+    lv_obj_set_height(seg, ps_ui_m3_scale_px(32));
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
         lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
-        lv_obj_set_height(chip, m3e_scale_px(24));
+        lv_obj_set_height(chip, ps_ui_m3_scale_px(24));
         ps_ui_text_font(lv_obj_get_child(chip, 0), &lv_font_montserrat_10);
     }
 
-    lv_obj_t *notice = ps_ui_caption(root, "", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *notice = ps_ui_caption(root, "", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(notice, LV_PCT(100));
     lv_subject_add_observer_obj(ps_subj_state, availability_changed, notice, NULL);
     lv_subject_add_observer_obj(ps_subj_link, availability_changed, notice, NULL);

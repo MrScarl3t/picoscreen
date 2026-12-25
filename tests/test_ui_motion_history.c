@@ -1,7 +1,6 @@
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_motion.h"
 #include "ps_ui_test_harness.h"
 #include "ui/screens/ps_console_terminal.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void check_unclipped(lv_obj_t *obj, lv_obj_t *through) {
     lv_area_t bounds;
@@ -34,7 +33,7 @@ static void check_motion_actions(lv_obj_t *dialog) {
     ps_ui_intent_set_control(true);
     ps_ui_intent_set_sink(capture_motion, &capture);
     test_ui_click_label_button(dialog, "50 mm");
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     for (int axis = 0; axis < 3; axis++) {
         lv_obj_t *row = lv_obj_get_child(body, axis + 1);
         lv_obj_send_event(lv_obj_get_child(row, 1), LV_EVENT_CLICKED, NULL);
@@ -71,11 +70,11 @@ static void check_tab_transition(ps_ui_model *model) {
     model->motion_level = 2;
     ps_ui_set_model(model);
     ps_ui_segment_select(bar, 1, 0);
-    bool animated = m3e_motion_mode() != M3E_MOTION_OFF;
+    bool animated = ps_ui_m3_motion_mode() != PS_UI_M3_MOTION_OFF;
     PS_CHECK(lv_obj_has_state(first, LV_STATE_CHECKED));
-    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == m3e_scale_px(animated ? 8 : 20));
+    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == ps_ui_m3_scale_px(animated ? 8 : 20));
     test_ui_advance_ms(400);
-    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == m3e_scale_px(20));
+    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == ps_ui_m3_scale_px(20));
     model->animations = false;
     ps_ui_set_model(model);
     ps_ui_segment_select(bar, 0, 1);
@@ -88,7 +87,7 @@ static void check_scroll_toggle_spacing(void) {
     lv_obj_t *row = ps_ui_row(screen);
     ps_console_terminal_tools(row);
     lv_obj_t *toggle = lv_obj_get_child(row, 1);
-    lv_obj_t *marker = ps_ui_caption(row, "Terminal", M3E_ROLE_ON_SURFACE);
+    lv_obj_t *marker = ps_ui_caption(row, "Terminal", PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_update_layout(row);
     int32_t x = lv_obj_get_x(marker);
     int32_t width = lv_obj_get_width(toggle);
@@ -101,7 +100,7 @@ static void check_scroll_toggle_spacing(void) {
 }
 
 static void check_nav_badge(ps_ui_model *model, int32_t scale) {
-    m3e_tokens_set_scale_pct(scale);
+    ps_ui_m3_tokens_set_scale_pct(scale);
     ps_ui_rebuild();
     model->alert_count = 1;
     ps_shell_sync_model(model);
@@ -136,11 +135,11 @@ void check_history_and_motion(int32_t w, int32_t h) {
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_print);
     if ((w == 532 && h == 300) || (w == 800 && h == 480) || (w == 1024 && h == 600)) {
-        int32_t scale = m3e_tokens_scale_pct();
+        int32_t scale = ps_ui_m3_tokens_scale_pct();
         check_nav_badge(&model, scale);
         if (w == 800)
             check_nav_badge(&model, 124);
-        m3e_tokens_set_scale_pct(scale);
+        ps_ui_m3_tokens_set_scale_pct(scale);
         ps_ui_rebuild();
     }
     check_scroll_toggle_spacing();
@@ -183,7 +182,7 @@ void check_history_and_motion(int32_t w, int32_t h) {
     PS_CHECK(title != NULL);
     if (title) {
         lv_obj_t *dialog = lv_obj_get_parent(lv_obj_get_parent(title));
-        lv_obj_t *body = m3e_modal_body(dialog);
+        lv_obj_t *body = ps_ui_m3_modal_body(dialog);
         PS_CHECK(!lv_obj_is_scrollable(dialog));
         if ((w == 532 && h == 300) || (w == 800 && h == 480) || (w == 1024 && h == 600))
             PS_CHECK(!lv_obj_is_scrollable(body));

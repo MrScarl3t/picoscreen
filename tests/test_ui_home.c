@@ -12,9 +12,6 @@
 #include "lvgl.h"
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_inputs.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ps_mock.h"
 #include "ps_test_util.h"
 #include "test_ui_internal.h"
@@ -51,6 +48,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static bool hcenter_near(lv_obj_t *obj, lv_obj_t *reference, int32_t tolerance_px) {
     lv_area_t a;
@@ -251,7 +249,7 @@ void check_home_alerts_tile_800x480(void) {
     PS_CHECK(caption != NULL);
     body = caption ? lv_obj_get_parent(caption) : NULL;
     value = body ? test_ui_find_label_text(body, "2 Active", false) : NULL;
-    const char *alert_subtitle = m3e_tokens_compact() ? "View alerts" : "Nevermore";
+    const char *alert_subtitle = ps_ui_m3_tokens_compact() ? "View alerts" : "Nevermore";
     sub = body ? test_ui_find_label_text(body, alert_subtitle, true) : NULL;
     PS_CHECK(value != NULL);
     PS_CHECK(sub != NULL);

@@ -44,11 +44,12 @@ void capture_setting(ps_ui_setting_kind kind, int32_t value, void *user) {
     capture->kind = kind;
     capture->value = value;
 }
-void capture_action(ps_ui_action action, int32_t arg, void *user) {
+bool capture_action(ps_ui_action action, int32_t arg, void *user) {
     action_capture *capture = user;
     capture->calls++;
     capture->action = action;
     capture->arg = arg;
+    return true;
 }
 void mock_flat_files(ps_ui_model *model, uint8_t count) {
     model->file_count = count;

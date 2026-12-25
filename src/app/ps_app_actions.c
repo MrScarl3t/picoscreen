@@ -35,22 +35,23 @@ static bool eject_usb(ps_app *app) {
     return true;
 }
 
-void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
+bool ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
     ps_app *app = (ps_app *)user;
     if (app == NULL) {
-        return;
+        return false;
     }
     if ((action == PS_UI_ACTION_EXPORT_SETTINGS || action == PS_UI_ACTION_IMPORT_SETTINGS ||
          action == PS_UI_ACTION_RESET_SETTINGS) &&
         !ps_policy_allow_config_ui()) {
-        return;
+        return false;
     }
     if (action == PS_UI_ACTION_OPEN_SETUP_WIZARD && !ps_policy_allow_wizard()) {
-        return;
+        return false;
     }
     if (action == PS_UI_ACTION_PRINTER_SWITCH && !ps_policy_allow_printers_edit()) {
-        return;
+        return false;
     }
+    bool ok = false;
     switch (action) {
     case PS_UI_ACTION_RECONNECT:
         if (app->session_ready && app->session.started) {
@@ -62,11 +63,13 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
             app->link_seen = PS_LINK_DISCONNECTED;
             app->stale_seen = false;
             app->ui_refresh_pending = true;
+            ok = true;
         }
         break;
     case PS_UI_ACTION_EXPORT_SETTINGS:
         if (ps_app_config_export(app)) {
             ps_ui_events_record(PS_UI_TR(event_preferences_exported), PS_UI_TR(event_export_saved));
+            ok = true;
         } else {
             ps_ui_events_record(PS_UI_TR(event_export_failed),
                                 PS_UI_TR(event_export_failed_detail));
@@ -77,6 +80,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
         if (ps_app_config_import(app)) {
             ps_ui_events_record(PS_UI_TR(event_preferences_restored),
                                 PS_UI_TR(event_restored_detail));
+            ok = true;
         } else {
             ps_ui_events_record(PS_UI_TR(event_restore_failed), PS_UI_TR(event_restore_invalid));
         }
@@ -85,6 +89,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
     case PS_UI_ACTION_RESET_SETTINGS:
         if (ps_app_config_reset(app)) {
             ps_ui_events_record(PS_UI_TR(event_preferences_reset), PS_UI_TR(event_reset_detail));
+            ok = true;
         } else {
             ps_ui_events_record(PS_UI_TR(event_reset_failed), PS_UI_TR(event_reset_backup_failed));
         }
@@ -93,10 +98,12 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
     case PS_UI_ACTION_OPEN_SETUP_WIZARD:
         if (!ps_wizard_open()) {
             ps_ui_toast_show(PS_UI_TR(toast_setup_wizard_failed), 2500, false);
+        } else {
+            ok = true;
         }
         break;
     case PS_UI_ACTION_SAVE_CONFIG:
-        (void)ps_app_save_config_now(app);
+        ok = ps_app_save_config_now(app);
         break;
     case PS_UI_ACTION_PRINTER_SWITCH: {
         char url[192];
@@ -140,6 +147,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
         ps_app_caps_apply_model(app);
         if (result == PS_OK) {
             ps_ui_events_record(PS_UI_TR(event_printer_switched), profile->name);
+            ok = true;
         } else {
             ps_ui_events_record(PS_UI_TR(event_printer_switch_failed), ps_err_name(result));
             ps_ui_toast_show(PS_UI_TR(toast_moonraker_url_invalid), 2500, true);
@@ -151,6 +159,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
         if (eject_usb(app)) {
             ps_ui_set_model(&app->model);
             ps_ui_events_record(PS_UI_TR(event_usb_ejected), PS_UI_TR(event_usb_safe_remove));
+            ok = true;
         } else {
             ps_ui_toast_show(PS_UI_TR(toast_usb_eject_failed), 2500, true);
         }
@@ -165,6 +174,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
             } else if (result == PS_ERR_INVALID) {
                 ps_ui_toast_show(PS_UI_TR(toast_manifest_url), 2400, true);
             }
+            ok = result == PS_OK;
             ps_app_updates_copy_check_model(&app->updates, &app->model);
             ps_app_install_copy_model(app);
             app->ui_refresh_pending = true;
@@ -187,6 +197,7 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
                 error = ps_app_install_confirm(app, arg, now,
                                                action == PS_UI_ACTION_INSTALL_CONFIRM_UNKNOWN);
             }
+            ok = error == PS_OK;
             ps_app_install_copy_model(app);
             if (error != PS_OK) {
                 app->model.self_install_error = error;
@@ -198,4 +209,5 @@ void ps_app_action_requested(ps_ui_action action, int32_t arg, void *user) {
     default:
         break;
     }
+    return ok;
 }

@@ -10,17 +10,16 @@
 
 #include <stdbool.h>
 
-#include "m3e/m3e_button.h"
-
 #include "core/ps_intent.h"
 #include "ui/ps_ui.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 bool ps_calibrate_available(void);
 void ps_calibrate_gate(lv_obj_t *button);
 
 lv_obj_t *ps_calibrate_scroll_col(lv_obj_t *parent);
 lv_obj_t *ps_calibrate_action_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
-                                     void *data, m3e_button_variant_t variant);
+                                     void *data, ps_ui_m3_button_variant_t variant);
 void ps_calibrate_ask(const char *title, const char *message, const char *action,
                       ps_command_intent intent);
 void ps_calibrate_save_clicked(lv_event_t *e);

@@ -9,9 +9,8 @@
 
 #include <stdio.h>
 
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static void shaper_pressed(lv_event_t *e) {
     char axis = (char)(intptr_t)lv_event_get_user_data(e);
@@ -34,20 +33,20 @@ lv_obj_t *ps_calibrate_shaper_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *both = ps_ui_row(pane);
         lv_obj_set_width(both, LV_PCT(100));
         ps_calibrate_action_button(both, "Run Resonance Test", shaper_pressed, NULL,
-                                   M3E_BUTTON_FILLED);
+                                   PS_UI_M3_BUTTON_FILLED);
         lv_obj_t *axes = ps_ui_row(pane);
         lv_obj_set_width(axes, LV_PCT(100));
-        ps_ui_pad(axes, 0, 0, m3e_space(1));
+        ps_ui_pad(axes, 0, 0, ps_ui_m3_space(1));
         ps_calibrate_action_button(axes, "Calibrate X", shaper_pressed, (void *)(intptr_t)'X',
-                                   M3E_BUTTON_TONAL);
+                                   PS_UI_M3_BUTTON_TONAL);
         ps_calibrate_action_button(axes, "Calibrate Y", shaper_pressed, (void *)(intptr_t)'Y',
-                                   M3E_BUTTON_TONAL);
+                                   PS_UI_M3_BUTTON_TONAL);
         (void)ps_calibrate_info_card(pane, "Resonance results",
                                      "View recommendations in Terminal, then save config.");
         lv_obj_t *save = ps_ui_row(pane);
         lv_obj_set_width(save, LV_PCT(100));
         ps_calibrate_action_button(save, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
-                                   M3E_BUTTON_OUTLINED);
+                                   PS_UI_M3_BUTTON_OUTLINED);
     } else {
         (void)ps_calibrate_info_card(pane, "Resonance test unavailable",
                                      "A configured resonance_tester is required.");

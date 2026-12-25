@@ -7,7 +7,7 @@
  */
 #include "ui/screens/ps_console_calibrate_int.h"
 
-#include "m3e/m3e_tokens.h"
+#include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -44,24 +44,25 @@ static void tune_all_open(lv_event_t *e) {
 }
 
 lv_obj_t *ps_calibrate_tune_all_card(lv_obj_t *parent) {
-    ps_card_parts card = ps_ui_card(parent, NULL, M3E_CARD_STANDARD);
+    ps_card_parts card = ps_ui_card(parent, NULL, PS_UI_M3_CARD_STANDARD);
     lv_obj_set_width(card.card, LV_PCT(100));
     lv_obj_set_height(card.card, LV_SIZE_CONTENT);
     ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(card.body, 0, 0, m3e_space(1));
+    ps_ui_pad(card.body, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *info = ps_ui_col(card.body);
     lv_obj_set_width(info, 0);
     lv_obj_set_flex_grow(info, 1);
     ps_ui_pad(info, 0, 0, 0);
-    lv_obj_t *title = ps_ui_label(info, "Tune all heaters", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title =
+        ps_ui_label(info, "Tune all heaters", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
-    lv_obj_t *copy = ps_ui_label(info, "Sequential • review targets first", M3E_TEXT_MICRO,
-                                 M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *copy = ps_ui_label(info, "Sequential • review targets first", PS_UI_M3_TEXT_MICRO,
+                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(copy, &lv_font_montserrat_10);
-    lv_obj_t *button = m3e_button_create(card.body, "Tune all", M3E_BUTTON_FILLED);
+    lv_obj_t *button = ps_ui_m3_button_create(card.body, "Tune all", PS_UI_M3_BUTTON_FILLED);
     ps_ui_dense(button);
     lv_obj_set_height(button, 34);
     lv_obj_set_ext_click_area(button, 7);

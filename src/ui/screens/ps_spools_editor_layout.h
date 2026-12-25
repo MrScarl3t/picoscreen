@@ -8,12 +8,12 @@
 #ifndef PS_SPOOLS_EDITOR_LAYOUT_H
 #define PS_SPOOLS_EDITOR_LAYOUT_H
 
-#include "m3e/m3e_tokens.h"
 #include "ui/screens/ps_spools_color_grid.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 void ps_spools_editor_prepare(lv_obj_t *dialog);
 void ps_spools_editor_build_group(lv_obj_t *, const char *, lv_event_cb_t, lv_obj_t **);
-void ps_spools_editor_style_footer(lv_obj_t *, m3e_role_t);
+void ps_spools_editor_style_footer(lv_obj_t *, ps_ui_m3_role_t);
 void ps_spools_editor_color_grid(lv_obj_t *, uint32_t, ps_spool_color_pick_cb);
 void ps_spools_editor_summary(lv_obj_t *, uint32_t, const char *, const char *, const char *,
                               unsigned, float);

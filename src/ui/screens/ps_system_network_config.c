@@ -13,10 +13,6 @@
 #include <string.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -24,6 +20,7 @@
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 enum { F_IFACE, F_IP, F_GW, F_DNS1, F_DNS2, NET_FIELDS };
 
@@ -44,10 +41,11 @@ static lv_obj_t *s_kb_dialog, *s_kb_input;
 static const char *const s_field_keys[NET_FIELDS] = {"network.net_iface", "network.net_ip",
                                                      "network.net_gw", "network.net_dns1",
                                                      "network.net_dns2"};
-static const char *const s_field_names[NET_FIELDS] = {"Interface", "IP address", "Gateway", "DNS 1",
-                                                      "DNS 2"};
-static const char *const s_field_placeholders[NET_FIELDS] = {
-    "Network interface", "Static IP", "Gateway", "DNS server 1", "DNS server 2"};
+static const ps_tr_key s_field_names[NET_FIELDS] = {
+    PS_TR_iface_label, PS_TR_ip_address, PS_TR_gateway_label, PS_TR_dns1_label, PS_TR_dns2_label};
+static const ps_tr_key s_field_placeholders[NET_FIELDS] = {
+    PS_TR_iface_placeholder, PS_TR_ip_placeholder, PS_TR_gateway_label, PS_TR_dns1_placeholder,
+    PS_TR_dns2_placeholder};
 
 static void copy_text(char *dst, size_t cap, const char *src) {
     snprintf(dst, cap, "%s", src ? src : "");
@@ -60,7 +58,7 @@ void ps_system_network_config_reload(void) {
     s_cfg_loaded = false;
     s_kb_input = NULL;
     if (s_kb_dialog)
-        m3e_modal_close(s_kb_dialog);
+        ps_ui_m3_modal_close(s_kb_dialog);
 }
 
 static void cfg_load(const ps_wifi_state *live) {
@@ -124,27 +122,29 @@ static void kb_done(lv_event_t *e) {
                   lv_textarea_get_text(s_kb_input));
         ps_sys_refresh_async();
     }
-    m3e_modal_close(lv_event_get_user_data(e));
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
 }
 static void field_clicked(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e);
     if (!ps_policy_allow_network_edit() || index < 0 || index >= NET_FIELDS || s_kb_dialog)
         return;
-    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), s_field_names[index]);
+    int32_t language = ps_ui_model_get()->language;
+    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), ps_tr(s_field_names[index], language));
     if (!dialog)
         return;
     s_kb_dialog = dialog;
     s_kb_index = index;
     lv_obj_add_event_cb(dialog, kb_closed, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
-    s_kb_input = new_textarea(body, s_field_data[index], s_field_placeholders[index]);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+    s_kb_input =
+        new_textarea(body, s_field_data[index], ps_tr(s_field_placeholders[index], language));
     lv_textarea_set_max_length(s_kb_input, sizeof(s_field_data[index]) - 1);
     if (ps_text_keyboard(body, s_kb_input) == NULL) {
-        m3e_modal_close(dialog);
+        ps_ui_m3_modal_close(dialog);
         return;
     }
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *done = ps_modal_footer_button(dialog, PS_UI_TR(done), M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *done = ps_modal_footer_button(dialog, PS_UI_TR(done), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(done, kb_done, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
@@ -194,14 +194,19 @@ static void apply_pressed(lv_event_t *e) {
     bool ok = true;
     if (!ps_policy_allow_network_edit())
         return;
-    if ((s_ip_mode && !editable_address_valid(F_IP, true)) ||
-        !editable_address_valid(F_GW, false) || !editable_address_valid(F_DNS1, false) ||
-        !editable_address_valid(F_DNS2, false)) {
-        ps_ui_toast_show("Check IP, gateway and DNS addresses", 2200, true);
+    if ((s_ip_mode &&
+         (!editable_address_valid(F_IP, true) || !editable_address_valid(F_GW, false))) ||
+        (s_dns_mode &&
+         (!editable_address_valid(F_DNS1, false) || !editable_address_valid(F_DNS2, false)))) {
+        ps_ui_toast_show(PS_UI_TR(net_addresses_invalid), 2200, true);
         return;
     }
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
         if (!ps_policy_setting_key_allowed(keys[i]))
+            continue;
+        if ((i == 2 || i == 3) && !s_ip_mode)
+            continue;
+        if ((i == 5 || i == 6) && !s_dns_mode)
             continue;
         if (!ps_ui_cfg_set(keys[i], vals[i]))
             ok = false;
@@ -210,7 +215,8 @@ static void apply_pressed(lv_event_t *e) {
         ok = false;
     if (ok && s_refresh_network)
         s_refresh_network();
-    ps_ui_toast_show(ok ? "Network settings saved" : "Could not save network settings", 2200, !ok);
+    ps_ui_toast_show(ok ? PS_UI_TR(net_settings_saved) : PS_UI_TR(net_settings_save_failed), 2200,
+                     !ok);
     ps_sys_refresh_async();
 }
 static void enlarge_segment(lv_obj_t *seg) {
@@ -218,8 +224,8 @@ static void enlarge_segment(lv_obj_t *seg) {
         return;
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
         lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
-        lv_obj_set_height(chip, m3e_scale_px(34));
-        lv_obj_set_ext_click_area(chip, m3e_scale_px(5));
+        lv_obj_set_height(chip, ps_ui_m3_scale_px(38));
+        lv_obj_set_ext_click_area(chip, ps_ui_m3_scale_px(5));
     }
 }
 void ps_system_network_config_set_refresh(void (*refresh)(void)) {
@@ -232,14 +238,14 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
     if (!ps_policy_allow_network_edit())
         return;
     ps_card_parts card = ps_sys_card(parent);
-    static const char *const ip_modes[] = {"DHCP", "Static"};
-    static const char *const dns_modes[] = {"DNS Auto", "DNS Custom"};
+    const char *const ip_modes[] = {PS_UI_TR(dhcp_label), PS_UI_TR(static_label)};
+    const char *const dns_modes[] = {PS_UI_TR(dns_auto), PS_UI_TR(dns_custom)};
     bool edit_ip = ps_policy_setting_key_allowed("network.net_ip_mode");
     bool edit_dns = ps_policy_setting_key_allowed("network.net_dns_mode");
     if (edit_ip || edit_dns) {
         lv_obj_t *modes = ps_ui_row(card.body);
         lv_obj_set_width(modes, LV_PCT(100));
-        ps_ui_pad(modes, 0, 0, m3e_space(1));
+        ps_ui_pad(modes, 0, 0, ps_ui_m3_space(1));
         if (edit_ip)
             ps_ui_segment(modes, ip_modes, 2, (uint32_t)s_ip_mode, ip_sel);
         if (edit_dns)
@@ -252,6 +258,7 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
         }
         any_editable = true;
     }
+    int32_t language = ps_ui_model_get()->language;
     for (int i = 0; i < NET_FIELDS; i++) {
         if ((i == F_IP || i == F_GW) && !s_ip_mode)
             continue;
@@ -262,26 +269,27 @@ void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live)
         any_editable = true;
         lv_obj_t *field = ps_ui_row(card.body);
         lv_obj_set_width(field, LV_PCT(100));
-        ps_ui_pad(field, 0, 0, m3e_space(2));
-        lv_obj_t *label = ps_ui_caption(field, s_field_names[i], M3E_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_pad(field, 0, 0, ps_ui_m3_space(2));
+        lv_obj_t *label = ps_ui_caption(field, ps_tr(s_field_names[i], language),
+                                        PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(label, LV_PCT(22));
         ps_ui_single_line(label);
-        lv_obj_t *ta = new_textarea(field, s_field_data[i], s_field_placeholders[i]);
+        lv_obj_t *ta =
+            new_textarea(field, s_field_data[i], ps_tr(s_field_placeholders[i], language));
         lv_obj_set_width(ta, 0);
         lv_obj_set_flex_grow(ta, 1);
-        lv_obj_set_height(ta, m3e_scale_px(38));
+        lv_obj_set_height(ta, ps_ui_m3_scale_px(40));
+        lv_obj_set_ext_click_area(ta, ps_ui_m3_scale_px(4));
         lv_obj_set_scrollbar_mode(ta, LV_SCROLLBAR_MODE_OFF);
         ps_ui_text_font(ta, &lv_font_montserrat_14);
         lv_obj_add_event_cb(ta, field_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     if (!any_editable) {
-        ps_sys_note(card.body, "Network fields are locked by OEM policy.");
+        ps_sys_note(card.body, PS_UI_TR(net_fields_locked));
         return;
     }
-    lv_obj_t *apply =
-        ps_sys_action(card.body, "Apply network settings", apply_pressed, NULL, M3E_BUTTON_FILLED);
-    lv_obj_set_height(apply, m3e_scale_px(34));
-    lv_obj_set_ext_click_area(apply, m3e_scale_px(5));
+    (void)ps_sys_action(card.body, PS_UI_TR(apply_network_settings), apply_pressed, NULL,
+                        PS_UI_M3_BUTTON_FILLED);
 }
 
 void ps_ui_cfg_reloaded(void) {

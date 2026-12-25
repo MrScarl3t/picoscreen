@@ -3,7 +3,7 @@
  * Ownership: Creates one modal scrim under the caller's layer; callback result is copied.
  * Thread/reentrancy: Single UI thread only; only one picker dialog is active at a time.
  * Allocation/lifetime: Small dialog state freed on delete; widgets are LVGL-owned.
- * Related: ui/screens/ps_spools_editor.c, ui/screens/ps_modals.h, libs/m3e/m3e_inputs.h
+ * Related: ui/screens/ps_spools_editor.c, ui/screens/ps_modals.h, libs/m3e/ps_ui_m3_inputs.h
  */
 #ifndef PS_MODAL_SPOOL_COLOR_H
 #define PS_MODAL_SPOOL_COLOR_H

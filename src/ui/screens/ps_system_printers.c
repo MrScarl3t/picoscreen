@@ -13,16 +13,13 @@
 
 #include "config/ps_policy.h"
 #include "config/ps_printers.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *s_dialog, *s_name, *s_host, *s_port, *s_kb_box, *s_kb_target;
 static int32_t s_edit_index;
@@ -43,7 +40,7 @@ static void focus_field(lv_event_t *e) {
 }
 static lv_obj_t *modal_field(lv_obj_t *body, const char *label, const char *value,
                              const char *placeholder, uint32_t max_len) {
-    (void)ps_ui_caption(body, label, M3E_ROLE_ON_SURFACE_VARIANT);
+    (void)ps_ui_caption(body, label, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_t *ta = lv_textarea_create(body);
     lv_textarea_set_one_line(ta, true);
     lv_textarea_set_placeholder_text(ta, placeholder);
@@ -63,30 +60,30 @@ static void editor_save(lv_event_t *e) {
     const char *host = s_host ? lv_textarea_get_text(s_host) : "";
     const char *port_text = s_port ? lv_textarea_get_text(s_port) : "";
     if (!name[0] || !host[0]) {
-        ps_ui_toast_show("Printer name and host are required", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_required_fields), 2200, true);
         return;
     }
     if (strlen(name) >= PS_PRINTER_NAME_MAX || strlen(host) >= PS_PRINTER_HOST_MAX) {
-        ps_ui_toast_show("Printer name or host is too long", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_fields_too_long), 2200, true);
         return;
     }
     char *end = NULL;
     long port = strtol(port_text, &end, 10);
     if (!end || end == port_text || *end != '\0' || port < 1 || port > 65535) {
-        ps_ui_toast_show("Port must be 1-65535", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_port_range), 2200, true);
         return;
     }
     bool editing = s_edit_index >= 0;
     ps_err_t err = editing ? ps_printers_update((size_t)s_edit_index, name, host, (int32_t)port)
                            : ps_printers_add(name, host, (int32_t)port);
     if (err != PS_OK) {
-        ps_ui_toast_show(editing ? "Could not update printer" : "Could not add printer", 2200,
-                         true);
+        ps_ui_toast_show(editing ? PS_UI_TR(printer_update_failed) : PS_UI_TR(printer_add_failed),
+                         2200, true);
         return;
     }
     lv_obj_t *dialog = s_dialog;
-    m3e_modal_close(dialog);
-    ps_ui_toast_show(editing ? "Printer updated" : "Printer added", 2200, false);
+    ps_ui_m3_modal_close(dialog);
+    ps_ui_toast_show(editing ? PS_UI_TR(printer_updated) : PS_UI_TR(printer_added), 2200, false);
     ps_sys_refresh_async();
 }
 static void open_editor(int32_t index) {
@@ -98,34 +95,35 @@ static void open_editor(int32_t index) {
             (profile = ps_printers_at((size_t)index)) == NULL)
             return;
     } else if (ps_printers_count() >= PS_PRINTERS_MAX) {
-        ps_ui_toast_show("Printer list is full (max 8)", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_list_full), 2200, true);
         return;
     }
-    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), profile ? "Edit printer" : "Add printer");
+    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), profile ? PS_UI_TR(edit_printer_title)
+                                                            : PS_UI_TR(add_printer_title));
     if (!dialog)
         return;
     s_dialog = dialog;
     s_edit_index = profile ? index : -1;
     lv_obj_add_event_cb(dialog, editor_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_t *body = m3e_modal_body(dialog);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_flex_flow(body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scrollable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
-    ps_ui_pad(body, 0, m3e_space(1), m3e_space(1));
+    ps_ui_pad(body, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     char port[16] = "7125";
     if (profile)
         snprintf(port, sizeof(port), "%d", (int)profile->port);
-    s_name = modal_field(body, "Name", profile ? profile->name : "", "Printer name",
-                         PS_PRINTER_NAME_MAX - 1);
-    s_host = modal_field(body, "Host", profile ? profile->host : "", "Hostname or IP",
-                         PS_PRINTER_HOST_MAX - 1);
-    s_port = modal_field(body, "Port", port, "7125", 5);
+    s_name = modal_field(body, PS_UI_TR(name_label), profile ? profile->name : "",
+                         PS_UI_TR(printer_name_placeholder), PS_PRINTER_NAME_MAX - 1);
+    s_host = modal_field(body, PS_UI_TR(host), profile ? profile->host : "",
+                         PS_UI_TR(host_placeholder), PS_PRINTER_HOST_MAX - 1);
+    s_port = modal_field(body, PS_UI_TR(port), port, "7125", 5);
     s_kb_box = ps_ui_col(body);
     lv_obj_set_width(s_kb_box, LV_PCT(100));
     ps_text_keyboard(s_kb_box, s_name);
     s_kb_target = s_name;
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), M3E_BUTTON_FILLED);
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_t *save = ps_modal_footer_button(dialog, PS_UI_TR(save), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(cancel, ps_modal_close_cb, LV_EVENT_CLICKED, dialog);
     lv_obj_add_event_cb(save, editor_save, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
@@ -142,12 +140,12 @@ static void delete_confirm(void *user_data) {
     if (!ps_policy_allow_printers_edit())
         return;
     if (ps_printers_count() <= 1) {
-        ps_ui_toast_show("Cannot remove the last printer", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_remove_last), 2200, true);
         return;
     }
     ps_err_t err = ps_printers_remove((size_t)index);
-    ps_ui_toast_show(err == PS_OK ? "Printer removed" : "Could not remove printer", 2200,
-                     err != PS_OK);
+    ps_ui_toast_show(err == PS_OK ? PS_UI_TR(printer_removed) : PS_UI_TR(printer_remove_failed),
+                     2200, err != PS_OK);
     ps_sys_refresh_async();
 }
 static void delete_pressed(lv_event_t *e) {
@@ -155,48 +153,53 @@ static void delete_pressed(lv_event_t *e) {
     if (!ps_policy_allow_printers_edit())
         return;
     if (ps_printers_count() <= 1) {
-        ps_ui_toast_show("Cannot remove the last printer", 2200, true);
+        ps_ui_toast_show(PS_UI_TR(printer_remove_last), 2200, true);
         return;
     }
     const ps_printer_profile *profile = ps_printers_at((size_t)index);
     char message[160];
-    snprintf(message, sizeof(message), "Remove %s (%s)?",
-             profile && profile->name[0] ? profile->name : "printer", profile ? profile->host : "");
-    m3e_confirm_dialog(ps_ui_layer(), "Delete printer?", message, PS_UI_TR(delete),
-                       PS_UI_TR(cancel), delete_confirm, (void *)(intptr_t)index);
+    snprintf(message, sizeof(message), PS_UI_TR(remove_printer_format),
+             profile && profile->name[0] ? profile->name : PS_UI_TR(printer),
+             profile ? profile->host : "");
+    ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(delete_printer_title), message,
+                            PS_UI_TR(delete), PS_UI_TR(cancel), delete_confirm,
+                            (void *)(intptr_t)index);
 }
 static void switch_pressed(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     bool ok =
         ps_policy_allow_printers_edit() && ps_ui_request_action(PS_UI_ACTION_PRINTER_SWITCH, index);
-    ps_ui_toast_show(ok ? "Switching printer..." : "Printer switch unavailable", 2200, !ok);
+    ps_ui_toast_show(ok ? PS_UI_TR(switching_printer) : PS_UI_TR(printer_switch_unavailable), 2200,
+                     !ok);
 }
 static const char *link_name(const ps_ui_model *m) {
     switch (m->link_state) {
     case PS_LINK_LIVE:
-        return "Connected";
+        return PS_UI_TR(connected);
     case PS_LINK_CONNECTING:
-        return "Connecting";
+        return PS_UI_TR(connecting);
     case PS_LINK_STALE:
-        return "Stale";
+        return PS_UI_TR(stale);
     default:
-        return "Offline";
+        return PS_UI_TR(offline);
     }
 }
 static void build_summary(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx->model;
     char text[32];
     ps_card_parts card = ps_sys_card(parent);
-    ps_sys_info(card.body, "Host", m->snap.printer.host[0] ? m->snap.printer.host : "Not set");
+    ps_sys_info(card.body, PS_UI_TR(host),
+                m->snap.printer.host[0] ? m->snap.printer.host : PS_UI_TR(not_set));
     snprintf(text, sizeof(text), "%u", (unsigned)m->snap.printer.port);
-    ps_sys_info(card.body, "Port", text);
-    ps_sys_info(card.body, "Name", m->snap.printer.name[0] ? m->snap.printer.name : "Moonraker");
-    ps_sys_info(card.body, "Link", link_name(m));
-    ps_sys_info(card.body, "Firmware", ps_firmware_name(m->firmware));
+    ps_sys_info(card.body, PS_UI_TR(port), text);
+    ps_sys_info(card.body, PS_UI_TR(name_label),
+                m->snap.printer.name[0] ? m->snap.printer.name : "Moonraker");
+    ps_sys_info(card.body, PS_UI_TR(link), link_name(m));
+    ps_sys_info(card.body, PS_UI_TR(firmware), ps_firmware_name(m->firmware));
 }
 static lv_obj_t *row_action(lv_obj_t *row, const char *label, lv_event_cb_t cb, void *data,
-                            m3e_button_variant_t variant) {
-    lv_obj_t *button = m3e_button_create(row, label, variant);
+                            ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *button = ps_ui_m3_button_create(row, label, variant);
     lv_obj_set_width(button, 0);
     lv_obj_set_flex_grow(button, 1);
     lv_obj_set_height(button, 34);
@@ -211,12 +214,12 @@ static void build_profile_head(lv_obj_t *body, const char *name, bool active) {
     lv_obj_set_width(head, LV_PCT(100));
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *title = ps_ui_label(head, name, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title = ps_ui_label(head, name, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(title, 1);
     ps_ui_fit(title);
     if (active)
-        (void)ps_ui_chip(head, PS_UI_TR(printer_active), M3E_ROLE_PRIMARY_CONTAINER,
-                         M3E_ROLE_ON_PRIMARY_CONTAINER);
+        (void)ps_ui_chip(head, PS_UI_TR(printer_active), PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+                         PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
 }
 
 static void build_profile_card(lv_obj_t *parent, size_t index, size_t active) {
@@ -233,14 +236,14 @@ static void build_profile_card(lv_obj_t *parent, size_t index, size_t active) {
         return;
     lv_obj_t *actions = ps_ui_row(card.body);
     lv_obj_set_width(actions, LV_PCT(100));
-    ps_ui_pad(actions, 0, 0, m3e_space(1));
+    ps_ui_pad(actions, 0, 0, ps_ui_m3_space(1));
     if (index != active)
         (void)row_action(actions, PS_UI_TR(printer_switch), switch_pressed, (void *)(intptr_t)index,
-                         M3E_BUTTON_TONAL);
+                         PS_UI_M3_BUTTON_TONAL);
     (void)row_action(actions, PS_UI_TR(printer_edit), edit_pressed, (void *)(intptr_t)index,
-                     M3E_BUTTON_OUTLINED);
+                     PS_UI_M3_BUTTON_OUTLINED);
     (void)row_action(actions, PS_UI_TR(printer_delete), delete_pressed, (void *)(intptr_t)index,
-                     M3E_BUTTON_TEXT);
+                     PS_UI_M3_BUTTON_TEXT);
 }
 static void build_profiles(lv_obj_t *parent) {
     size_t count = ps_printers_count();
@@ -266,13 +269,13 @@ void ps_system_build_printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!ps_policy_allow_printers_edit()) {
         build_summary(parent, ctx);
         ps_card_parts card = ps_sys_card(parent);
-        ps_sys_note(card.body, "Printer editing is disabled by OEM policy.");
+        ps_sys_note(card.body, PS_UI_TR(printer_edit_locked));
         return;
     }
     ps_card_parts add_card = ps_sys_card(parent);
-    ps_ui_pad(add_card.body, m3e_space(1), m3e_space(1), 0);
-    lv_obj_t *add =
-        ps_sys_action(add_card.body, PS_UI_TR(printer_add), add_pressed, NULL, M3E_BUTTON_FILLED);
+    ps_ui_pad(add_card.body, ps_ui_m3_space(1), ps_ui_m3_space(1), 0);
+    lv_obj_t *add = ps_sys_action(add_card.body, PS_UI_TR(printer_add), add_pressed, NULL,
+                                  PS_UI_M3_BUTTON_FILLED);
     lv_obj_set_width(add, LV_SIZE_CONTENT);
     lv_obj_set_ext_click_area(add, 7);
     build_summary(parent, ctx);
@@ -284,6 +287,6 @@ void ps_system_build_printers_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_sys_note(add_card.body, note);
     if (ps_printers_count() == 0) {
         ps_card_parts empty = ps_sys_card(parent);
-        ps_sys_note(empty.body, "No saved printers. Add a Moonraker host to connect.");
+        ps_sys_note(empty.body, PS_UI_TR(printer_empty_note));
     }
 }

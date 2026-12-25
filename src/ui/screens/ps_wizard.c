@@ -11,14 +11,12 @@
 #include <string.h>
 
 #include "config/ps_policy.h"
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_modal.h"
-#include "m3e/m3e_tokens.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_wizard_int.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define WIZARD_TIMER_MS 950
 static lv_obj_t *s_root;
@@ -106,34 +104,34 @@ static void scanner_tick(lv_timer_t *timer) {
     }
 }
 static void build_scanner(lv_obj_t *bottom) {
-    lv_obj_t *strip = ps_ui_surface_box(bottom, m3e_space(8), M3E_ROLE_SURFACE_LOW, true);
+    lv_obj_t *strip = ps_ui_surface_box(bottom, ps_ui_m3_space(8), PS_UI_M3_ROLE_SURFACE_LOW, true);
     lv_obj_set_width(strip, LV_PCT(100));
     lv_obj_set_flex_align(strip, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(strip, 0, 0, m3e_space(2));
+    ps_ui_pad(strip, 0, 0, ps_ui_m3_space(2));
 
     lv_obj_t *left = ps_ui_row(strip);
     lv_obj_set_flex_grow(left, 1);
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(left, 0, 0, m3e_space(1));
+    ps_ui_pad(left, 0, 0, ps_ui_m3_space(1));
 
     lv_obj_t *wrap = lv_obj_create(left);
     lv_obj_set_scrollable(wrap, false);
     lv_obj_set_size(wrap, 12, 12);
     ps_ui_transparent(wrap);
-    s_scan_dot_amber = ps_ui_dot(wrap, M3E_ROLE_WARNING, 8);
+    s_scan_dot_amber = ps_ui_dot(wrap, PS_UI_M3_ROLE_WARNING, 8);
     lv_obj_center(s_scan_dot_amber);
-    s_scan_dot_green = ps_ui_dot(wrap, M3E_ROLE_SUCCESS, 8);
+    s_scan_dot_green = ps_ui_dot(wrap, PS_UI_M3_ROLE_SUCCESS, 8);
     lv_obj_center(s_scan_dot_green);
     lv_obj_set_hidden(s_scan_dot_green, true);
     if (s_stage < 4)
         pulse_start(s_scan_dot_amber);
 
-    s_scan_status = ps_ui_label(left, "", M3E_TEXT_CAPTION, M3E_ROLE_ON_SURFACE);
+    s_scan_status = ps_ui_label(left, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(s_scan_status, &lv_font_montserrat_10);
     lv_obj_set_flex_grow(s_scan_status, 1);
     lv_label_set_long_mode(s_scan_status, LV_LABEL_LONG_DOT);
-    s_scan_pct = ps_ui_label(strip, "", M3E_TEXT_CAPTION, M3E_ROLE_PRIMARY);
+    s_scan_pct = ps_ui_label(strip, "", PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_PRIMARY);
     ps_ui_text_font(s_scan_pct, &lv_font_montserrat_12);
     scanner_update();
 }
@@ -160,9 +158,9 @@ static void step_async(void *arg) {
 static void next_pressed(lv_event_t *e) {
     (void)e;
     if (s_step == 3 && ps_ui_model_get()->link_state != PS_LINK_LIVE) {
-        m3e_confirm_dialog(ps_ui_layer(), PS_UI_TR(wizard_offline_title),
-                           PS_UI_TR(wizard_offline_skip), PS_UI_TR(continue_anyway),
-                           PS_UI_TR(cancel), step_async, (void *)(intptr_t)1);
+        ps_ui_m3_confirm_dialog(ps_ui_layer(), PS_UI_TR(wizard_offline_title),
+                                PS_UI_TR(wizard_offline_skip), PS_UI_TR(continue_anyway),
+                                PS_UI_TR(cancel), step_async, (void *)(intptr_t)1);
         return;
     }
     lv_async_call(step_async, (void *)(intptr_t)1);
@@ -188,21 +186,21 @@ static void build_children(void) {
     lv_obj_set_scrollable(body, true);
     lv_obj_set_scroll_dir(body, LV_DIR_VER);
     lv_obj_set_flex_align(body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(body, m3e_space(1), m3e_space(2), 0);
+    ps_ui_pad(body, ps_ui_m3_space(1), ps_ui_m3_space(2), 0);
     ps_wizard_build_step(body, s_step, ps_wizard_active, ps_wizard_rebuild);
 
     lv_obj_t *bottom = ps_ui_col(s_root);
     lv_obj_set_width(bottom, LV_PCT(100));
-    ps_ui_pad(bottom, 0, m3e_space(2), 0);
+    ps_ui_pad(bottom, 0, ps_ui_m3_space(2), 0);
     lv_obj_t *nav = ps_ui_row(bottom);
     lv_obj_set_width(nav, LV_PCT(100));
     lv_obj_set_flex_align(nav, s_step == 1 ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_SPACE_BETWEEN,
                           LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(nav, 0, 0, m3e_space(2));
+    ps_ui_pad(nav, 0, 0, ps_ui_m3_space(2));
 
-    lv_obj_t *prev = m3e_button_create(nav, PS_UI_TR(back), M3E_BUTTON_OUTLINED);
+    lv_obj_t *prev = ps_ui_m3_button_create(nav, PS_UI_TR(back), PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_set_width(prev, LV_SIZE_CONTENT);
-    lv_obj_set_height(prev, m3e_scale_px(40));
+    lv_obj_set_height(prev, ps_ui_m3_scale_px(40));
     ps_ui_text_font(lv_obj_get_child(prev, 0), &lv_font_montserrat_12);
     if (s_step == 1)
         lv_obj_set_hidden(prev, true);
@@ -218,9 +216,9 @@ static void build_children(void) {
     char next_text[80];
     snprintf(next_text, sizeof(next_text), s_step == 5 ? LV_SYMBOL_OK " %s" : "%s " LV_SYMBOL_RIGHT,
              s_step == 5 ? PS_UI_TR(wizard_finish) : PS_UI_TR(wizard_next));
-    lv_obj_t *next = m3e_button_create(nav, next_text, M3E_BUTTON_FILLED);
+    lv_obj_t *next = ps_ui_m3_button_create(nav, next_text, PS_UI_M3_BUTTON_FILLED);
     lv_obj_set_width(next, LV_SIZE_CONTENT);
-    lv_obj_set_height(next, m3e_scale_px(40));
+    lv_obj_set_height(next, ps_ui_m3_scale_px(40));
     ps_ui_text_font(lv_obj_get_child(next, 0), &lv_font_montserrat_12);
     lv_obj_add_event_cb(next, next_pressed, LV_EVENT_CLICKED, NULL);
     build_scanner(bottom);
@@ -263,10 +261,10 @@ bool ps_wizard_open(void) {
     lv_obj_set_size(s_root, LV_PCT(100), LV_PCT(100));
     lv_obj_set_scrollable(s_root, false);
     lv_obj_set_clickable(s_root, true);
-    m3e_style_apply_bg(s_root, M3E_ROLE_SURFACE);
-    m3e_style_apply_shape(s_root, M3E_SHAPE_NONE);
-    int32_t pad = m3e_tokens_compact() ? m3e_space(2) : m3e_space(4);
-    ps_ui_pad(s_root, pad, m3e_space(2), m3e_space(2));
+    ps_ui_m3_style_apply_bg(s_root, PS_UI_M3_ROLE_SURFACE);
+    ps_ui_m3_style_apply_shape(s_root, PS_UI_M3_SHAPE_NONE);
+    int32_t pad = ps_ui_m3_tokens_compact() ? ps_ui_m3_space(2) : ps_ui_m3_space(4);
+    ps_ui_pad(s_root, pad, ps_ui_m3_space(2), ps_ui_m3_space(2));
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);

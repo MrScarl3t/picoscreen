@@ -10,14 +10,11 @@
 
 #include <stdio.h>
 
-#include "m3e/m3e_button.h"
-#include "m3e/m3e_icon.h"
-#include "m3e/m3e_tokens.h"
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
+#include "ui/widgets/ps_ui_widgets.h"
 
 #define LOCK_HOLD_DEFAULT_MS 2000
 #define LOCK_HOLD_MIN_MS 100
@@ -162,11 +159,11 @@ static bool create_root(void) {
     ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, 230, 0);
     ps_ui_m3_num(s_root, LV_STYLE_BORDER_WIDTH, 0, 0);
     ps_ui_m3_num(s_root, LV_STYLE_RADIUS, 0, 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, m3e_space(2), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, m3e_space(2), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, m3e_space(2), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, m3e_space(2), 0);
-    ps_ui_m3_num(s_root, LV_STYLE_PAD_ROW, m3e_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_ROW, ps_ui_m3_space(2), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     if (!lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL)) {
@@ -177,7 +174,8 @@ static bool create_root(void) {
         return false;
     }
 
-    title = m3e_label_create(s_root, "TOUCHSCREEN LOCKED", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    title = ps_ui_m3_label_create(s_root, "TOUCHSCREEN LOCKED", PS_UI_M3_TEXT_TITLE,
+                                  PS_UI_M3_ROLE_ON_SURFACE);
     if (!title) {
         lv_obj_delete(s_root);
         rollback_root();
@@ -210,15 +208,15 @@ static bool create_root(void) {
     ps_ui_m3_num(s_arc, LV_STYLE_ARC_WIDTH, 10, LV_PART_INDICATOR);
     ps_ui_m3_num(s_arc, LV_STYLE_ARC_ROUNDED, true, LV_PART_MAIN);
     ps_ui_m3_num(s_arc, LV_STYLE_ARC_ROUNDED, true, LV_PART_INDICATOR);
-    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, M3E_ROLE_OUTLINE_VARIANT, LV_PART_MAIN);
-    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, M3E_ROLE_PRIMARY, LV_PART_INDICATOR);
+    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, LV_PART_MAIN);
+    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, PS_UI_M3_ROLE_PRIMARY, LV_PART_INDICATOR);
     lv_arc_set_rotation(s_arc, 0);
     lv_arc_set_bg_angles(s_arc, 0, 359);
     lv_arc_set_range(s_arc, 0, 100);
     lv_arc_set_value(s_arc, 0);
     lv_obj_set_clickable(s_arc, false);
 
-    s_button = m3e_button_create(center, "LOCK", M3E_BUTTON_FILLED);
+    s_button = ps_ui_m3_button_create(center, "LOCK", PS_UI_M3_BUTTON_FILLED);
     if (!s_button) {
         lv_obj_delete(s_root);
         rollback_root();
@@ -227,15 +225,16 @@ static bool create_root(void) {
     lv_obj_set_size(s_button, 104, 104);
     lv_obj_center(s_button);
     ps_ui_m3_num(s_button, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-    m3e_style_apply_bg(s_button, M3E_ROLE_SECONDARY_CONTAINER);
+    ps_ui_m3_style_apply_bg(s_button, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
     ps_ui_m3_num(s_button, LV_STYLE_BORDER_WIDTH, 0, 0);
     lv_obj_set_flex_flow(s_button, LV_FLEX_FLOW_COLUMN);
-    lv_obj_t *icon = m3e_icon_create(s_button, M3E_ICON_LOCK, 24, M3E_ROLE_ON_SECONDARY_CONTAINER);
+    lv_obj_t *icon = ps_ui_m3_icon_create(s_button, PS_UI_M3_ICON_LOCK, 24,
+                                          PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
     if (icon)
         lv_obj_move_to_index(icon, 0);
     label = lv_obj_get_child(s_button, 1);
     if (label) {
-        m3e_style_apply_fg(label, M3E_ROLE_ON_SECONDARY_CONTAINER);
+        ps_ui_m3_style_apply_fg(label, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
         ps_ui_text_font(label, &lv_font_montserrat_16);
         ps_ui_m3_num(label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     }
@@ -244,7 +243,7 @@ static bool create_root(void) {
     lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_PRESS_LOST, NULL);
 
-    s_hint = m3e_label_create(s_root, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    s_hint = ps_ui_m3_label_create(s_root, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     if (!s_hint) {
         lv_obj_delete(s_root);
         rollback_root();
