@@ -132,7 +132,7 @@ static void build_assignment(lv_obj_t *body, bool enabled) {
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_height(row, 36);
     ps_ui_pad(row, 0, 0, 1);
-    lv_obj_t *btn = compact_btn(row, "Set active spool", M3E_BUTTON_TONAL);
+    lv_obj_t *btn = compact_btn(row, PS_UI_TR(set_active_spool), M3E_BUTTON_TONAL);
     lv_obj_add_event_cb(btn, assign_pressed, LV_EVENT_CLICKED, NULL);
     if (!enabled)
         lv_obj_add_state(btn, LV_STATE_DISABLED);
@@ -151,11 +151,12 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
         const char *name = spool->name[0] ? spool->name : spool->material;
         const char *mat = spool->name[0] ? spool->material : "";
         if (mat[0])
-            snprintf(title, sizeof(title), "Spoolman #%u • %s %s", (unsigned)spool->id, name, mat);
+            snprintf(title, sizeof(title), PS_UI_TR(spoolman_title_three), (unsigned)spool->id,
+                     name, mat);
         else
-            snprintf(title, sizeof(title), "Spoolman #%u • %s", (unsigned)spool->id, name);
+            snprintf(title, sizeof(title), PS_UI_TR(spoolman_title_two), (unsigned)spool->id, name);
     } else {
-        snprintf(title, sizeof(title), "Spoolman #%u", (unsigned)spool_id);
+        snprintf(title, sizeof(title), PS_UI_TR(spoolman_title_one), (unsigned)spool_id);
     }
     lv_obj_t *dialog = ps_modal_open(parent, title);
     if (!dialog)
@@ -184,7 +185,7 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
     lv_obj_t *col = ps_ui_col(rem);
     lv_obj_set_flex_grow(col, 1);
     lv_obj_set_width(col, 0);
-    lv_obj_t *caption = ps_ui_caption(col, "Remaining Weight", M3E_ROLE_ON_SURFACE_VARIANT);
+    lv_obj_t *caption = ps_ui_caption(col, PS_UI_TR(remaining_weight), M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(caption, &lv_font_montserrat_10);
     s_weight_label = ps_ui_label(col, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(s_weight_label, &lv_font_montserrat_16);
@@ -205,7 +206,8 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
     build_assignment(body, can_act);
 
     if (model->spools.active_id == spool_id) {
-        lv_obj_t *unmount = m3e_button_create(body, "Clear active spool", M3E_BUTTON_OUTLINED);
+        lv_obj_t *unmount =
+            m3e_button_create(body, PS_UI_TR(clear_active_spool), M3E_BUTTON_OUTLINED);
         lv_obj_set_width(unmount, LV_PCT(100));
         lv_obj_set_height(unmount, 32);
         lv_obj_set_ext_click_area(unmount, 8);
@@ -218,20 +220,20 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
     }
 
     if (!online || !ps_ui_intent_control() || !spool) {
-        const char *note = !online
-                               ? "Spoolman offline"
-                               : (!ps_ui_intent_control() ? "Read-only session" : "Spool missing");
+        const char *note = !online ? PS_UI_TR(spoolman_offline)
+                                   : (!ps_ui_intent_control() ? PS_UI_TR(read_only_session)
+                                                              : PS_UI_TR(spool_missing));
         lv_obj_t *label = ps_ui_caption(body, note, M3E_ROLE_ERROR);
         ps_ui_text_font(label, &lv_font_montserrat_10);
     }
 
-    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
     if (close) {
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     if (ps_spools_host_count() > 0) {
-        lv_obj_t *edit = ps_modal_footer_button(dialog, "Edit", M3E_BUTTON_TONAL);
+        lv_obj_t *edit = ps_modal_footer_button(dialog, PS_UI_TR(printer_edit), M3E_BUTTON_TONAL);
         if (edit) {
             lv_obj_set_ext_click_area(edit, 8);
             lv_obj_add_event_cb(edit, edit_pressed, LV_EVENT_CLICKED, dialog);

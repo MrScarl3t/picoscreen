@@ -242,6 +242,7 @@ void check_tab_memory_and_retap(void) {
     if (cal) {
         lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(cal)));
         lv_obj_send_event(card, LV_EVENT_CLICKED, NULL);
+        test_ui_advance_ms(1);
         lv_obj_update_layout(ps_shell_content());
     }
     PS_CHECK(strcmp(ps_print_folder_current(), "calibration") == 0);

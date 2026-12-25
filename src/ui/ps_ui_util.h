@@ -153,7 +153,6 @@ ps_thumb_cache *ps_ui_thumb_cache(void);
 
 /* Rounded single-row box with role background and optional outline. */
 lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline);
-lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline);
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);

@@ -10,6 +10,7 @@
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_motion.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_m3.h"
 
 static const lv_style_const_prop_t s_chip_props[] = {
     LV_STYLE_CONST_BG_OPA(LV_OPA_COVER),
@@ -23,8 +24,10 @@ lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, m3e_role_t bg_role, m3e
     lv_obj_t *chip = m3e_label_create(parent, text, M3E_TEXT_LABEL, fg_role);
     lv_obj_add_style(chip, m3e_bg_style(bg_role), 0);
     lv_obj_add_style(chip, &s_chip_style, 0);
-    lv_obj_set_style_pad_hor(chip, m3e_space(2), 0);
-    lv_obj_set_style_pad_ver(chip, m3e_space(1), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_LEFT, m3e_space(2), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_RIGHT, m3e_space(2), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_TOP, m3e_space(1), 0);
+    ps_ui_m3_num(chip, LV_STYLE_PAD_BOTTOM, m3e_space(1), 0);
     return chip;
 }
 
@@ -73,21 +76,6 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
     return bar;
 }
 
-lv_obj_t *ps_ui_flat_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline) {
-    lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_set_scrollable(box, false);
-    lv_obj_set_clickable(box, true);
-    lv_obj_set_height(box, height);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(box, 0, 0, 0);
-    m3e_style_apply_bg(box, bg);
-    if (outline)
-        m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
-    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
-    return box;
-}
-
 static uint32_t tab_motion_duration(void) {
     const ps_ui_model *model = ps_ui_model_get();
     if (!model || !model->animations || model->motion_level == 0)
@@ -100,8 +88,8 @@ void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active) {
 }
 
 static void pane_fade(void *pane, int32_t progress) {
-    lv_obj_set_style_opa(pane, (lv_opa_t)progress, 0);
-    lv_obj_set_style_translate_x(pane, (LV_OPA_COVER - progress) / 32, 0);
+    ps_ui_m3_num(pane, LV_STYLE_OPA, progress, 0);
+    ps_ui_m3_num(pane, LV_STYLE_TRANSLATE_X, (LV_OPA_COVER - progress) / 32, 0);
 }
 
 void ps_ui_tab_transition(lv_obj_t *pane) {

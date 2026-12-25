@@ -15,7 +15,6 @@
 #include "ui/screens/ps_print_screens.h"
 
 #define USB_BANNER_MS 5000u
-#define USB_BANNER_TEXT "USB drive connected - tap to view files"
 
 static lv_obj_t *s_root;
 static lv_timer_t *s_timer;
@@ -62,13 +61,20 @@ static void create_banner(void) {
     lv_obj_t *slot = ps_shell_usb_slot_open();
     if (!slot || s_root)
         return;
-    lv_obj_t *box = ps_ui_flat_box(slot, m3e_scale_px(48), M3E_ROLE_PRIMARY_CONTAINER, false);
+    lv_obj_t *box = lv_obj_create(slot);
     if (!box)
         return;
+    lv_obj_set_scrollable(box, false);
+    lv_obj_set_clickable(box, true);
+    lv_obj_set_height(box, m3e_scale_px(48));
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    m3e_style_apply_bg(box, M3E_ROLE_PRIMARY_CONTAINER);
+    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
     lv_obj_set_width(box, LV_PCT(100));
     ps_ui_pad(box, m3e_space(1), 0, m3e_space(1));
-    lv_obj_t *label =
-        m3e_label_create(box, USB_BANNER_TEXT, M3E_TEXT_LABEL, M3E_ROLE_ON_PRIMARY_CONTAINER);
+    lv_obj_t *label = m3e_label_create(box, PS_UI_TR(usb_banner_text), M3E_TEXT_LABEL,
+                                       M3E_ROLE_ON_PRIMARY_CONTAINER);
     ps_ui_single_line(label);
     lv_obj_add_event_cb(box, banner_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_add_event_cb(box, banner_clicked, LV_EVENT_CLICKED, NULL);

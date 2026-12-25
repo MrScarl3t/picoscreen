@@ -31,20 +31,7 @@ UI_STYLE_RULES = (
 )
 # Shrink-only legacy counts for raw style patterns in src/ui/ files that
 # predate the all-of-src/ui rollout. Never raise a cap; shrink toward {}.
-UI_STYLE_LEGACY_CAPS = {
-    "src/ui/ps_overlay_aod.c": {"set_style": 12},
-    "src/ui/ps_overlay_fault.c": {"set_style": 10},
-    "src/ui/ps_overlay_lock.c": {"set_style": 19},
-    "src/ui/ps_shell.c": {"set_style": 9},
-    "src/ui/ps_shell_banners.c": {"set_style": 12},
-    "src/ui/ps_shell_estop.c": {"set_style": 9},
-    "src/ui/ps_ui_print_preview.c": {"set_style": 1},
-    "src/ui/ps_ui_segments.c": {"set_style": 4, "flat_box": 1},
-    "src/ui/ps_ui_tpl.c": {"set_style": 1, "pad_card": 2, "flat_box": 1},
-    "src/ui/ps_ui_util.c": {"set_style": 36, "color_hex": 1},
-    "src/ui/ps_ui_util.h": {"flat_box": 1},
-    "src/ui/ps_usb_banner.c": {"flat_box": 1},
-}
+UI_STYLE_LEGACY_CAPS = {}
 CORE_FORBIDDEN_INCLUDE = re.compile(
     r"(?:^|/)(?:lvgl\.h|sys/socket\.h|arpa/inet\.h|ps_net[^/]*|ps_ui[^/]*|ps_app[^/]*)")
 UI_FORBIDDEN_INCLUDE = re.compile(

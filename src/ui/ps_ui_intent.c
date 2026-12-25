@@ -60,31 +60,31 @@ static void report(ps_err_t error) {
     char message[96];
     switch (error) {
     case PS_OK:
-        feedback("Command sent to Moonraker", false);
+        feedback(PS_UI_TR(intent_command_sent), false);
         return;
     case PS_ERR_STALE:
-        feedback("Snapshot stale - wait for the next update", true);
+        feedback(PS_UI_TR(intent_snapshot_stale), true);
         return;
     case PS_ERR_READ_ONLY:
-        feedback("Session is read-only; control is disabled", true);
+        feedback(PS_UI_TR(intent_session_read_only), true);
         return;
     case PS_ERR_UNSUPPORTED:
-        feedback("Command not supported by this printer", true);
+        feedback(PS_UI_TR(intent_command_unsupported), true);
         return;
     case PS_ERR_INVALID:
-        feedback("Command rejected by safety checks", true);
+        feedback(PS_UI_TR(intent_command_rejected), true);
         return;
     case PS_ERR_UNCERTAIN:
-        feedback("Outcome uncertain - verify the printer before retrying", true);
+        feedback(PS_UI_TR(intent_outcome_uncertain), true);
         return;
     case PS_ERR_IO:
-        feedback("Not connected to Moonraker", true);
+        feedback(PS_UI_TR(intent_not_connected), true);
         return;
     case PS_ERR_BUSY:
-        feedback("Command queue is busy; try again", true);
+        feedback(PS_UI_TR(intent_queue_busy), true);
         return;
     default:
-        snprintf(message, sizeof(message), "Command failed: %s", ps_err_name(error));
+        snprintf(message, sizeof(message), PS_UI_TR(intent_command_failed), ps_err_name(error));
         feedback(message, true);
         return;
     }
@@ -94,9 +94,10 @@ static void record_firmware_result(ps_intent_kind kind, ps_err_t error) {
     if (kind != PS_INTENT_FIRMWARE_RESTART)
         return;
     if (error == PS_OK)
-        ps_ui_events_record("Firmware recovery", "Firmware restart requested");
+        ps_ui_events_record(PS_UI_TR(event_firmware_recovery),
+                            PS_UI_TR(event_firmware_restart_requested));
     else
-        ps_ui_events_record("Firmware recovery failed", ps_err_name(error));
+        ps_ui_events_record(PS_UI_TR(event_firmware_recovery_failed), ps_err_name(error));
 }
 
 uint32_t ps_ui_intent_next_completion_tag(void) {
@@ -115,7 +116,7 @@ static ps_err_t deliver(ps_command_intent *intent, bool track_console) {
     if (s_sink == NULL) {
         error = PS_ERR_UNSUPPORTED;
         record_firmware_result(intent->kind, error);
-        feedback("Control is unavailable in this session", true);
+        feedback(PS_UI_TR(feedback_control_unavailable), true);
         return error;
     }
     if (track_console)
@@ -126,7 +127,7 @@ static ps_err_t deliver(ps_command_intent *intent, bool track_console) {
         ps_console_command_completed(intent->completion_tag, error);
     record_firmware_result(intent->kind, error);
     if (error == PS_OK && intent->kind == PS_INTENT_ESTOP)
-        ps_overlays_raise_fault("Emergency stop - restart required");
+        ps_overlays_raise_fault(PS_UI_TR(fault_estop_restart));
     report(error);
     return error;
 }
@@ -135,29 +136,29 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
                             char *message, size_t message_cap) {
     switch (intent->kind) {
     case PS_INTENT_PRINT_START:
-        snprintf(title, title_cap, "Start print?");
-        snprintf(message, message_cap, "Start %s? Heaters and motion will be commanded.",
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_start_print));
+        snprintf(message, message_cap, PS_UI_TR(confirm_start_print_body),
                  intent->data.print_start.filename);
         break;
     case PS_INTENT_PRINT_CANCEL:
-        snprintf(title, title_cap, "Cancel print?");
-        snprintf(message, message_cap, "The current job will stop and cannot be resumed.");
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_cancel_print));
+        snprintf(message, message_cap, "%s", PS_UI_TR(confirm_cancel_print_body));
         break;
     case PS_INTENT_MOTORS_OFF:
-        snprintf(title, title_cap, "Disable motors?");
-        snprintf(message, message_cap, "The printer will lose position during an active print.");
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_disable_motors));
+        snprintf(message, message_cap, "%s", PS_UI_TR(confirm_disable_motors_body));
         break;
     case PS_INTENT_ESTOP:
-        snprintf(title, title_cap, "Emergency stop?");
-        snprintf(message, message_cap, "This immediately halts motion and heaters.");
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_estop));
+        snprintf(message, message_cap, "%s", PS_UI_TR(confirm_estop_body));
         break;
     case PS_INTENT_FIRMWARE_RESTART:
-        snprintf(title, title_cap, "Firmware restart?");
-        snprintf(message, message_cap, "Restart printer firmware? Active prints will stop.");
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_firmware_restart));
+        snprintf(message, message_cap, "%s", PS_UI_TR(confirm_firmware_restart_body));
         break;
     case PS_INTENT_GCODE:
-        snprintf(title, title_cap, "Run G-code?");
-        snprintf(message, message_cap, "Send the entered command to the printer?");
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_run_gcode));
+        snprintf(message, message_cap, "%s", PS_UI_TR(confirm_run_gcode_body));
         break;
     case PS_INTENT_QUEUE_CLEAR:
         snprintf(title, title_cap, "%s", PS_UI_TR(queue_clear_confirm));
@@ -168,8 +169,8 @@ static void confirm_message(const ps_command_intent *intent, char *title, size_t
         snprintf(message, message_cap, "%s", PS_UI_TR(update_all_managed));
         break;
     default:
-        snprintf(title, title_cap, "Confirm command?");
-        snprintf(message, message_cap, "%s will be sent to the printer.",
+        snprintf(title, title_cap, "%s", PS_UI_TR(confirm_command));
+        snprintf(message, message_cap, PS_UI_TR(confirm_command_body),
                  ps_intent_kind_name(intent->kind));
         break;
     }
@@ -186,12 +187,12 @@ static void confirmed(void *user_data) {
     if (!pending)
         return;
     if (pending->sink_generation != s_sink_generation) {
-        feedback("Printer session changed - submit the command again", true);
+        feedback(PS_UI_TR(feedback_session_changed), true);
     } else if (s_control) {
         pending->intent.confirmed = true;
         (void)deliver(&pending->intent, pending->track_console);
     } else {
-        feedback("Session is read-only; control is disabled", true);
+        feedback(PS_UI_TR(intent_session_read_only), true);
     }
 }
 
@@ -222,12 +223,12 @@ static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_consol
     }
     if (s_sink == NULL) {
         record_firmware_result(intent.kind, PS_ERR_UNSUPPORTED);
-        feedback("Control is unavailable in this session", true);
+        feedback(PS_UI_TR(feedback_control_unavailable), true);
         return PS_ERR_UNSUPPORTED;
     }
     if (!s_control) {
         record_firmware_result(intent.kind, PS_ERR_READ_ONLY);
-        feedback("Session is read-only; control is disabled", true);
+        feedback(PS_UI_TR(intent_session_read_only), true);
         return PS_ERR_READ_ONLY;
     }
     intent.snapshot_gen = model == NULL ? 0 : model->generation;
@@ -241,10 +242,10 @@ static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_consol
             .intent = intent, .sink_generation = s_sink_generation, .track_console = track_console};
         confirm_message(&intent, title, sizeof(title), message, sizeof(message));
         if (track_console && intent.kind == PS_INTENT_GCODE)
-            snprintf(message, sizeof(message), "Send this command to the printer? %.95s",
+            snprintf(message, sizeof(message), PS_UI_TR(confirm_gcode_console),
                      intent.data.gcode.text);
-        if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, "Confirm", "Cancel", confirmed,
-                                      pending, lv_free))
+        if (!m3e_confirm_dialog_owned(ps_ui_layer(), title, message, PS_UI_TR(confirm),
+                                      PS_UI_TR(cancel), confirmed, pending, lv_free))
             return PS_ERR_NOMEM;
         return PS_ERR_CONFIRM_REQUIRED;
     }

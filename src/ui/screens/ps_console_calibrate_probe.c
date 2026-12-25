@@ -57,23 +57,20 @@ static void sheet_pressed(lv_event_t *e) {
     ps_ui_notify_setting(PS_UI_SETTING_ACTIVE_SHEET, index);
     highlight_sheets(index);
     char text[64];
-    snprintf(text, sizeof(text), "Sheet: %s", SHEET_NAMES[index]);
+    snprintf(text, sizeof(text), PS_UI_TR(sheet_toast_format), SHEET_NAMES[index]);
     ps_ui_toast_show(text, 2200, false);
 }
 
 static void probe_pressed(lv_event_t *e) {
     (void)e;
-    ps_calibrate_ask("Probe calibrate?",
-                     "The toolhead will probe the bed. Finish in Terminal with TESTZ and ACCEPT, "
-                     "or cancel with ABORT.",
-                     "Probe", ps_intent_probe_calibrate());
+    ps_calibrate_ask(PS_UI_TR(probe_calibrate_confirm), PS_UI_TR(probe_calibrate_body),
+                     PS_UI_TR(probe), ps_intent_probe_calibrate());
 }
 
 static void screws_pressed(lv_event_t *e) {
     (void)e;
-    ps_calibrate_ask("Screws tilt?",
-                     "Probes the bed at each screw position and reports the adjustments.",
-                     "Confirm", ps_intent_screws_tilt_calculate());
+    ps_calibrate_ask(PS_UI_TR(screws_tilt_confirm), PS_UI_TR(screws_tilt_body), PS_UI_TR(confirm),
+                     ps_intent_screws_tilt_calculate());
 }
 
 static lv_obj_t *sheet_box_create(lv_obj_t *parent, int32_t index, const ps_ui_model *model) {
@@ -134,11 +131,12 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         if (cal != NULL && cal->probe_z_valid) {
             char caption[48];
             char text[48];
-            snprintf(caption, sizeof(caption), "printer.cfg %.15s", cal->probe_section);
-            snprintf(text, sizeof(text), "Z-offset %+.3f mm", (double)cal->probe_z_offset);
+            snprintf(caption, sizeof(caption), PS_UI_TR(printer_cfg_format), cal->probe_section);
+            snprintf(text, sizeof(text), PS_UI_TR(z_offset_format), (double)cal->probe_z_offset);
             (void)ps_calibrate_info_card(pane, caption, text);
         } else {
-            (void)ps_calibrate_info_card(pane, "Saved probe offset", "Probe offset unavailable");
+            (void)ps_calibrate_info_card(pane, PS_UI_TR(saved_probe_offset),
+                                         PS_UI_TR(probe_offset_unavailable));
         }
     }
     bool can_probe = model && (model->caps.flags & PS_CAP_PROBE);
@@ -150,20 +148,20 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_width(actions, LV_PCT(100));
         ps_ui_pad(actions, 0, 0, m3e_space(1));
         if (can_probe)
-            ps_calibrate_action_button(actions, "Probe Calibrate", probe_pressed, NULL,
-                                       M3E_BUTTON_TONAL);
+            ps_calibrate_action_button(actions, PS_UI_TR(probe_calibrate_action), probe_pressed,
+                                       NULL, M3E_BUTTON_TONAL);
         if (can_level)
-            ps_calibrate_action_button(actions, "Screws Tilt", screws_pressed, NULL,
+            ps_calibrate_action_button(actions, PS_UI_TR(screws_tilt_action), screws_pressed, NULL,
                                        M3E_BUTTON_OUTLINED);
         if (can_probe)
             ps_calibrate_action_button(actions, "SAVE_CONFIG", ps_calibrate_save_clicked, NULL,
                                        M3E_BUTTON_OUTLINED);
     }
     if (!can_probe || !can_level)
-        (void)ps_calibrate_info_card(pane, "Calibration availability",
-                                     !can_probe && !can_level ? "Probe and screws tilt unavailable"
-                                     : !can_probe             ? "Probe calibration unavailable"
-                                                              : "Screws tilt unavailable");
+        (void)ps_calibrate_info_card(pane, PS_UI_TR(calibration_availability),
+                                     !can_probe && !can_level ? PS_UI_TR(probe_screws_unavailable)
+                                     : !can_probe ? PS_UI_TR(probe_calibrate_unavailable)
+                                                  : PS_UI_TR(screws_tilt_unavailable));
 
     ps_card_parts card = ps_ui_card(pane, NULL, M3E_CARD_OUTLINED);
     lv_obj_set_width(card.card, LV_PCT(100));
@@ -172,8 +170,8 @@ lv_obj_t *ps_calibrate_probe_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_COLUMN);
     ps_ui_pad(card.body, 0, m3e_space(1), 0);
 
-    lv_obj_t *title = ps_ui_label(card.body, "Build Plate / Sheet Z-Offset Profiles",
-                                  M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *title =
+        ps_ui_label(card.body, PS_UI_TR(build_plate_profiles), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     ps_ui_text_font(title, &lv_font_montserrat_12);
     lv_label_set_long_mode(title, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(title, LV_PCT(100));

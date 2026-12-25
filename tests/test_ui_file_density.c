@@ -49,6 +49,7 @@ void check_m21_print_gating_density(int32_t w, int32_t h) {
     PS_CHECK(clear_label != NULL);
     if (clear_label)
         lv_obj_send_event(lv_obj_get_parent(clear_label), LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(1);
     lv_obj_update_layout(ps_shell_content());
     content = ps_shell_content();
     PS_CHECK(ps_print_query()[0] == '\0');

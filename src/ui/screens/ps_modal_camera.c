@@ -46,13 +46,15 @@ static void camera_reset(void) {
 static void camera_update_labels(void) {
     static const char *const zooms[] = {"1x", "2x", "4x", "8x"};
     char text[40];
-    snprintf(text, sizeof(text), "Zoom %s", zooms[(uint32_t)s_cam.zoom_idx % 4u]);
+    snprintf(text, sizeof(text), PS_UI_TR(zoom_format), zooms[(uint32_t)s_cam.zoom_idx % 4u]);
     m3e_button_set_label(s_cam.zoom_btn, text);
-    m3e_button_set_label(s_cam.rotate_btn, s_cam.rotate ? "Rotate: On" : "Rotate: Off");
-    m3e_button_set_label(s_cam.flip_btn, s_cam.flip ? "Flip: On" : "Flip: Off");
-    m3e_button_set_label(s_cam.mirror_btn, s_cam.mirror ? "Mirror: On" : "Mirror: Off");
+    m3e_button_set_label(s_cam.rotate_btn,
+                         s_cam.rotate ? PS_UI_TR(rotate_on) : PS_UI_TR(rotate_off));
+    m3e_button_set_label(s_cam.flip_btn, s_cam.flip ? PS_UI_TR(flip_on) : PS_UI_TR(flip_off));
+    m3e_button_set_label(s_cam.mirror_btn,
+                         s_cam.mirror ? PS_UI_TR(mirror_on) : PS_UI_TR(mirror_off));
     m3e_button_set_label(s_cam.timelapse_btn,
-                         s_cam.timelapse_on ? "Timelapse: On" : "Timelapse: Off");
+                         s_cam.timelapse_on ? PS_UI_TR(timelapse_on) : PS_UI_TR(timelapse_off));
     m3e_button_set_checked(s_cam.timelapse_btn, s_cam.timelapse_on);
 }
 
@@ -94,7 +96,7 @@ static void camera_request(bool next) {
     lv_image_set_src(s_cam.preview, NULL);
     lv_obj_set_hidden(s_cam.preview, true);
     lv_obj_set_hidden(s_cam.stream_label, false);
-    lv_label_set_text(s_cam.stream_label, "Loading camera");
+    lv_label_set_text(s_cam.stream_label, PS_UI_TR(camera_loading));
     if (ps_camera_fetch_start(s_cam.fetch, next))
         s_cam.poll = ps_ui_timer_create(camera_poll, 50, NULL);
     else
@@ -139,12 +141,12 @@ static void refresh_pressed(lv_event_t *e) {
 #endif
     char text[64];
     s_cam.refreshes++;
-    snprintf(text, sizeof(text), "No live stream configured - refresh %u",
+    snprintf(text, sizeof(text), PS_UI_TR(camera_no_live_stream_refresh),
              (unsigned)s_cam.refreshes);
     lv_label_set_text(s_cam.stream_label, text);
-    snprintf(text, sizeof(text), "Refreshed at %u ms", (unsigned)lv_tick_get());
+    snprintf(text, sizeof(text), PS_UI_TR(camera_refreshed_at), (unsigned)lv_tick_get());
     lv_label_set_text(s_cam.status_label, text);
-    ps_ui_toast_show("Refresh requested", 1800, false);
+    ps_ui_toast_show(PS_UI_TR(camera_refresh_requested), 1800, false);
 }
 
 static void timelapse_pressed(lv_event_t *e) {
@@ -156,20 +158,20 @@ static void timelapse_pressed(lv_event_t *e) {
 static void capture_pressed(lv_event_t *e) {
     (void)e;
     if (!s_cam.timelapse_on) {
-        ps_ui_toast_show("Enable timelapse first", 2000, false);
+        ps_ui_toast_show(PS_UI_TR(camera_enable_timelapse_first), 2000, false);
         return;
     }
     char text[48];
     s_cam.frames++;
-    snprintf(text, sizeof(text), "Captured frame %u", (unsigned)s_cam.frames);
+    snprintf(text, sizeof(text), PS_UI_TR(camera_captured_frame), (unsigned)s_cam.frames);
     lv_label_set_text(s_cam.status_label, text);
     ps_ui_toast_show(text, 2000, false);
 }
 static void reset_frames_pressed(lv_event_t *e) {
     (void)e;
     s_cam.frames = 0;
-    lv_label_set_text(s_cam.status_label, "Frames captured: 0");
-    ps_ui_toast_show("Frames reset", 1800, false);
+    lv_label_set_text(s_cam.status_label, PS_UI_TR(camera_frames_captured_zero));
+    ps_ui_toast_show(PS_UI_TR(camera_frames_reset), 1800, false);
 }
 
 static lv_obj_t *row_button(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
@@ -197,11 +199,11 @@ static lv_obj_t *button_row(lv_obj_t *body) {
 static void build_sources(lv_obj_t *body) {
 #ifndef __EMSCRIPTEN__
     if (s_cam.fetch) {
-        (void)row_button(button_row(body), "Next camera", next_pressed, M3E_BUTTON_TONAL);
+        (void)row_button(button_row(body), PS_UI_TR(camera_next), next_pressed, M3E_BUTTON_TONAL);
         return;
     }
 #endif
-    const char *labels[] = {"Toolhead", "Overview"};
+    const char *labels[] = {PS_UI_TR(toolhead), PS_UI_TR(camera_overview)};
     ps_ui_segment_fill(ps_ui_segment(body, labels, 2, 0, NULL));
 }
 static void build_preview(lv_obj_t *body, bool small) {
@@ -213,24 +215,27 @@ static void build_preview(lv_obj_t *body, bool small) {
     lv_obj_set_size(s_cam.preview, LV_PCT(100), small ? 40 : 72);
     lv_image_set_inner_align(s_cam.preview, LV_IMAGE_ALIGN_CONTAIN);
     lv_obj_set_hidden(s_cam.preview, true);
-    s_cam.stream_label = ps_ui_label(frame, "No live stream configured", M3E_TEXT_LABEL,
+    s_cam.stream_label = ps_ui_label(frame, PS_UI_TR(camera_no_live_stream), M3E_TEXT_LABEL,
                                      M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(s_cam.stream_label, &lv_font_montserrat_10);
-    s_cam.status_label =
-        ps_ui_label(frame, "Frames captured: 0", M3E_TEXT_MICRO, M3E_ROLE_ON_SURFACE_VARIANT);
+    s_cam.status_label = ps_ui_label(frame, PS_UI_TR(camera_frames_captured_zero), M3E_TEXT_MICRO,
+                                     M3E_ROLE_ON_SURFACE_VARIANT);
     ps_ui_text_font(s_cam.status_label, &lv_font_montserrat_10);
 }
 static void build_controls(lv_obj_t *body) {
     lv_obj_t *row1 = button_row(body);
     lv_obj_t *row2 = button_row(body);
-    s_cam.zoom_btn = row_button(row1, "Zoom 1x", zoom_pressed, M3E_BUTTON_STANDARD);
-    s_cam.rotate_btn = row_button(row1, "Rotate: Off", rotate_pressed, M3E_BUTTON_STANDARD);
-    s_cam.flip_btn = row_button(row1, "Flip: Off", flip_pressed, M3E_BUTTON_STANDARD);
-    s_cam.mirror_btn = row_button(row1, "Mirror: Off", mirror_pressed, M3E_BUTTON_STANDARD);
-    (void)row_button(row2, "Refresh", refresh_pressed, M3E_BUTTON_STANDARD);
-    s_cam.timelapse_btn = row_button(row2, "Timelapse: On", timelapse_pressed, M3E_BUTTON_TONAL);
-    (void)row_button(row2, "Capture frame", capture_pressed, M3E_BUTTON_TONAL);
-    (void)row_button(row2, "Reset frames", reset_frames_pressed, M3E_BUTTON_STANDARD);
+    char zoom_label[40];
+    snprintf(zoom_label, sizeof(zoom_label), PS_UI_TR(zoom_format), "1x");
+    s_cam.zoom_btn = row_button(row1, zoom_label, zoom_pressed, M3E_BUTTON_STANDARD);
+    s_cam.rotate_btn = row_button(row1, PS_UI_TR(rotate_off), rotate_pressed, M3E_BUTTON_STANDARD);
+    s_cam.flip_btn = row_button(row1, PS_UI_TR(flip_off), flip_pressed, M3E_BUTTON_STANDARD);
+    s_cam.mirror_btn = row_button(row1, PS_UI_TR(mirror_off), mirror_pressed, M3E_BUTTON_STANDARD);
+    (void)row_button(row2, PS_UI_TR(refresh), refresh_pressed, M3E_BUTTON_STANDARD);
+    s_cam.timelapse_btn =
+        row_button(row2, PS_UI_TR(timelapse_on), timelapse_pressed, M3E_BUTTON_TONAL);
+    (void)row_button(row2, PS_UI_TR(capture_frame), capture_pressed, M3E_BUTTON_TONAL);
+    (void)row_button(row2, PS_UI_TR(reset_frames), reset_frames_pressed, M3E_BUTTON_STANDARD);
 }
 
 static bool live_discovery(const ps_ui_model *model) {
@@ -252,18 +257,18 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ctx = ps_ui_ctx_get();
     const ps_ui_model *model = ctx ? ctx->model : NULL;
     if (!ps_modal_camera_available(model)) {
-        ps_ui_toast_show("No camera stream configured", 2400, false);
+        ps_ui_toast_show(PS_UI_TR(camera_no_stream_configured), 2400, false);
         return;
     }
     if (!ps_ui_module_enabled(model, PS_MODULE_CAMERA)) {
-        ps_ui_toast_show("Camera disabled", 2400, false);
+        ps_ui_toast_show(PS_UI_TR(camera_disabled), 2400, false);
         return;
     }
     parent = parent ? parent : ps_ui_layer();
     if (!parent || s_cam.dialog)
         return;
     camera_reset();
-    lv_obj_t *dialog = ps_modal_open(parent, "Camera");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(camera));
     if (!dialog)
         return;
     m3e_modal_set_compact(dialog, true);

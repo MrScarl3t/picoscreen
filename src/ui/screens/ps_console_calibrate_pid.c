@@ -96,7 +96,8 @@ lv_obj_t *ps_calibrate_pid_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         }
     }
     if (!any_heater) {
-        (void)ps_calibrate_info_card(pane, "Heater tuning unavailable", "No heaters reported");
+        (void)ps_calibrate_info_card(pane, PS_UI_TR(heater_tuning_unavailable),
+                                     PS_UI_TR(no_heaters_reported));
         return pane;
     }
     if (model->firmware == PS_FIRMWARE_KALICO && (model->caps.flags & PS_CAP_MPC) &&

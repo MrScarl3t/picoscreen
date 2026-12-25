@@ -85,6 +85,7 @@ static void capture_final_views(m3e_mode_t theme) {
         PS_CHECK(sort != NULL);
         if (sort) {
             lv_obj_send_event(lv_obj_get_parent(sort), LV_EVENT_CLICKED, NULL);
+            test_ui_advance_ms(1);
             capture_frame("print-files-sorted", w, h);
         }
         check_history_and_motion(w, h);
@@ -270,6 +271,7 @@ int main(void) {
     check_network_keyboard_rebuild();
     check_cfg_reset();
     check_status_banner();
+    check_ui_event_transitions();
     check_overlay_cleanup();
     check_m17_autocomplete_direct();
     PS_CHECK(display_create(800, 480));

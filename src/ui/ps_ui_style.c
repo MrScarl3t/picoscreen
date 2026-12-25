@@ -4,11 +4,13 @@
 #include "ui/ps_overlays.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_internal.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 
 static int32_t s_panel_diagonal;
 
 void ps_ui_refresh_styles(void) {
+    ps_ui_m3_update();
     lv_obj_report_style_change(NULL);
     lv_obj_t *screen = lv_screen_active();
     if (screen) {
@@ -28,6 +30,7 @@ void ps_ui_apply_font_family(const ps_ui_model *m) {
     else if (m && m->font == 4)
         family = M3E_FONT_COMPACT;
     m3e_tokens_set_font_family(family);
+    ps_ui_m3_update();
 }
 
 void ps_ui_set_panel_diagonal(int32_t tenths) {
@@ -43,6 +46,7 @@ bool ps_ui_apply_scale(const ps_ui_model *m) {
         diag = s_panel_diagonal;
     int32_t old_pct = m3e_tokens_scale_pct();
     m3e_tokens_set_scale_pct(ps_layout_scale_pct(w, h, diag));
+    ps_ui_m3_update();
     return old_pct != m3e_tokens_scale_pct();
 }
 
@@ -67,6 +71,7 @@ void ps_ui_apply_motion(const ps_ui_model *m) {
         m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
         break;
     }
+    ps_ui_m3_update();
 }
 
 ps_breakpoint ps_ui_resolve_breakpoint(void) {

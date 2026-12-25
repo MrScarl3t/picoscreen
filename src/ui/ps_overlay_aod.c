@@ -16,6 +16,7 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 
 #define AOD_TIMER_MS 1000u
@@ -47,10 +48,10 @@ static uint8_t s_shift_index;
 static lv_obj_t *make_label(lv_obj_t *parent, m3e_text_role_t role, const lv_font_t *font,
                             lv_opa_t opa) {
     lv_obj_t *label = m3e_label_create(parent, "", role, M3E_ROLE_ON_SURFACE);
-    lv_obj_set_style_text_color(label, lv_color_white(), 0);
+    ps_ui_m3_color(label, LV_STYLE_TEXT_COLOR, lv_color_white(), 0);
     if (font)
         ps_ui_text_font(label, font);
-    lv_obj_set_style_text_opa(label, opa, 0);
+    ps_ui_m3_num(label, LV_STYLE_TEXT_OPA, opa, 0);
     return label;
 }
 
@@ -68,10 +69,16 @@ static void update_clock(void) {
 }
 
 static void apply_shift(void) {
+    int32_t x = 0;
+    int32_t y = 0;
     if (!s_content)
         return;
-    lv_obj_set_style_translate_x(s_content, m3e_scale_px(k_shift[s_shift_index][0]), 0);
-    lv_obj_set_style_translate_y(s_content, m3e_scale_px(k_shift[s_shift_index][1]), 0);
+    if (s_pixel_shift) {
+        x = m3e_scale_px(k_shift[s_shift_index][0]);
+        y = m3e_scale_px(k_shift[s_shift_index][1]);
+    }
+    ps_ui_m3_num(s_content, LV_STYLE_TRANSLATE_X, x, 0);
+    ps_ui_m3_num(s_content, LV_STYLE_TRANSLATE_Y, y, 0);
 }
 
 static void format_eta(uint32_t seconds, char *out, size_t cap) {
@@ -182,11 +189,14 @@ static void create_root(void) {
     s_shift_index = 0;
     s_shift_tick = lv_tick_get();
     s_root = ps_overlay_create_root(s_layer);
-    lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(s_root, 0, 0);
-    lv_obj_set_style_radius(s_root, 0, 0);
-    lv_obj_set_style_pad_all(s_root, 0, 0);
+    ps_ui_m3_color(s_root, LV_STYLE_BG_COLOR, lv_color_black(), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BORDER_WIDTH, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_RADIUS, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, 0, 0);
     lv_obj_add_event_cb(s_root, aod_deleted, LV_EVENT_DELETE, NULL);
 
     s_content = lv_obj_create(s_root);
@@ -198,7 +208,7 @@ static void create_root(void) {
     lv_obj_set_flex_flow(s_content, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_content, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_row(s_content, m3e_space(1), 0);
+    ps_ui_m3_num(s_content, LV_STYLE_PAD_ROW, m3e_space(1), 0);
 
     s_clock = make_label(s_content, M3E_TEXT_TITLE, &lv_font_montserrat_28, 220);
     s_status = make_label(s_content, M3E_TEXT_BODY, &lv_font_montserrat_14, 200);
@@ -212,13 +222,13 @@ static void create_root(void) {
     lv_obj_set_width(s_progress_box, LV_PCT(100));
     s_progress_bar = m3e_bar_create(s_progress_box);
     lv_obj_set_width(s_progress_bar, LV_PCT(100));
-    lv_obj_set_style_opa(s_progress_bar, 210, 0);
+    ps_ui_m3_num(s_progress_bar, LV_STYLE_OPA, 210, 0);
     s_progress_label = make_label(s_progress_box, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 180);
 
     s_job = make_label(s_content, M3E_TEXT_BODY, &lv_font_montserrat_14, 190);
     lv_obj_set_width(s_job, LV_PCT(100));
     lv_label_set_long_mode(s_job, LV_LABEL_LONG_DOT);
-    lv_obj_set_style_text_align(s_job, LV_TEXT_ALIGN_CENTER, 0);
+    ps_ui_m3_num(s_job, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     s_temps = make_label(s_content, M3E_TEXT_CAPTION, &lv_font_montserrat_12, 170);
 
     update_clock();
@@ -227,6 +237,7 @@ static void create_root(void) {
         s_pixel_shift = model->ambient_pixel_shift;
         update_content(model);
     }
+    apply_shift();
     if (!s_timer)
         s_timer = ps_ui_timer_create(aod_tick, AOD_TIMER_MS, NULL);
     lv_obj_move_background(s_root);
@@ -246,8 +257,11 @@ void ps_overlay_aod_update(const ps_ui_model *model) {
     if (!model)
         return;
     s_pixel_shift = model->ambient_pixel_shift;
+    if (!s_pixel_shift)
+        s_shift_index = 0;
     if (s_root)
         update_content(model);
+    apply_shift();
 }
 
 void ps_overlay_aod_set(bool show) {

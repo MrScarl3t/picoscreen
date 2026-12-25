@@ -9,6 +9,7 @@
 
 #include "config/ps_policy.h"
 #include "core/ps_time.h"
+#include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_policy.h"
 void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) {
@@ -55,7 +56,7 @@ void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         if (!app->session_ready || !app->session.started) {
             break;
         }
-        ps_ui_events_record("Reconnect requested", "Retrying Moonraker connection");
+        ps_ui_events_record(PS_UI_TR(event_reconnect_requested), PS_UI_TR(event_reconnect_retry));
         ps_session_reconnect(&app->session, ps_now_ms());
         app->model.link_state = PS_LINK_DISCONNECTED;
         app->model.link_stale = false;
@@ -71,20 +72,20 @@ void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         int32_t *field;
         if (which == 0) {
             id = PS_SET_MAINT_CARBON_H;
-            detail = "Carbon filter serviced";
+            detail = PS_UI_TR(event_carbon_filter_serviced);
             field = &app->model.maint_carbon_h;
         } else if (which == 1) {
             id = PS_SET_MAINT_NOZZLE_H;
-            detail = "Nozzle inspection serviced";
+            detail = PS_UI_TR(event_nozzle_inspection_serviced);
             field = &app->model.maint_nozzle_h;
         } else {
             id = PS_SET_MAINT_LUBE_H;
-            detail = "Motion lubrication serviced";
+            detail = PS_UI_TR(event_motion_lubrication_serviced);
             field = &app->model.maint_lube_h;
         }
         (void)ps_setting_set_int(&app->options.settings, id, 0);
         *field = 0;
-        ps_ui_events_record("Maintenance", detail);
+        ps_ui_events_record(PS_UI_TR(maintenance), detail);
         (void)ps_app_save_config_now(app);
         app->ui_refresh_pending = true;
         break;
@@ -95,25 +96,27 @@ void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         break;
     case PS_UI_SETTING_EXPORT_CONFIG:
         if (ps_app_config_export(app)) {
-            ps_ui_events_record("Preferences exported", "Settings export saved");
+            ps_ui_events_record(PS_UI_TR(event_preferences_exported), PS_UI_TR(event_export_saved));
         } else {
-            ps_ui_events_record("Export failed", "Settings export could not be saved");
+            ps_ui_events_record(PS_UI_TR(event_export_failed),
+                                PS_UI_TR(event_export_failed_detail));
         }
         app->ui_refresh_pending = true;
         break;
     case PS_UI_SETTING_RESTORE_CONFIG:
         if (ps_app_config_import(app)) {
-            ps_ui_events_record("Preferences restored", "Settings restored from export");
+            ps_ui_events_record(PS_UI_TR(event_preferences_restored),
+                                PS_UI_TR(event_restored_detail));
         } else {
-            ps_ui_events_record("Restore failed", "Export file missing or invalid");
+            ps_ui_events_record(PS_UI_TR(event_restore_failed), PS_UI_TR(event_restore_invalid));
         }
         app->ui_refresh_pending = true;
         break;
     case PS_UI_SETTING_RESET_CONFIG:
         if (ps_app_config_reset(app)) {
-            ps_ui_events_record("Preferences reset", "UI preferences restored to defaults");
+            ps_ui_events_record(PS_UI_TR(event_preferences_reset), PS_UI_TR(event_reset_detail));
         } else {
-            ps_ui_events_record("Reset failed", "Settings backup could not be saved");
+            ps_ui_events_record(PS_UI_TR(event_reset_failed), PS_UI_TR(event_reset_backup_failed));
         }
         app->ui_refresh_pending = true;
         break;

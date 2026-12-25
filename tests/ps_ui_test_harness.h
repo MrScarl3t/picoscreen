@@ -96,6 +96,7 @@ void check_print_header_sort_layout(int32_t w, int32_t h);
 void check_m21_print_gating_density(int32_t w, int32_t h);
 void check_print_layout_control_table(void);
 void check_display_policy_locks(void);
+void check_ui_event_transitions(void);
 void check_print_titles_and_badges(int32_t w, int32_t h);
 void check_m21_file_action_popups(int32_t w, int32_t h);
 void check_thumb_tiles_lvgl_heap(int32_t w, int32_t h);

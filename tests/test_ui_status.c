@@ -17,6 +17,7 @@
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/screens/ps_wizard.h"
@@ -31,6 +32,51 @@ static lv_obj_t *connection_text(const char *text) {
 static void advance_connection_clock(uint32_t ms) {
     lv_tick_inc(ms);
     lv_timer_handler();
+}
+
+static void expect_latest_event(const char *title, const char *detail) {
+    ps_ui_event events[1];
+    PS_CHECK(ps_ui_events_snapshot(events, 1) == 1);
+    if (ps_ui_events_snapshot(events, 1) == 1) {
+        PS_CHECK(strcmp(events[0].title, title) == 0);
+        PS_CHECK(strcmp(events[0].detail, detail) == 0);
+    }
+}
+
+void check_ui_event_transitions(void) {
+    ps_ui_model model;
+    test_ui_fill_live(&model, false, true);
+    model.link_state = PS_LINK_LIVE;
+    model.link_stale = false;
+    ps_ui_events_observe(&model);
+
+    model.link_state = PS_LINK_DISCONNECTED;
+    model.link_stale = false;
+    ps_ui_events_observe(&model);
+    expect_latest_event("Connection lost", "Moonraker link offline");
+
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_events_observe(&model);
+    model.link_state = PS_LINK_STALE;
+    ps_ui_events_observe(&model);
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_events_observe(&model);
+    expect_latest_event("Connection lost", "Moonraker link offline");
+
+    model.link_state = PS_LINK_LIVE;
+    ps_ui_events_observe(&model);
+    model.link_state = PS_LINK_CONNECTING;
+    ps_ui_events_observe(&model);
+    model.link_state = PS_LINK_DISCONNECTED;
+    ps_ui_events_observe(&model);
+    expect_latest_event("Connection failed", "Moonraker link offline");
+
+    model.link_state = PS_LINK_DISCONNECTED;
+    model.link_stale = true;
+    ps_ui_events_observe(&model);
+    model.link_stale = false;
+    ps_ui_events_observe(&model);
+    expect_latest_event("Link state", "Offline - disconnected");
 }
 
 void check_status_banner(void) {

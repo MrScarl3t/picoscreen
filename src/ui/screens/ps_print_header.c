@@ -26,6 +26,9 @@ static ps_file_sort s_sort = PS_FILE_SORT_NEWEST;
 static char s_query[48];
 static lv_obj_t *s_search_modal;
 static int32_t s_tab_from = -1;
+static bool s_refresh_pending;
+static bool s_show_tab_pending;
+static int32_t s_pending_tab;
 
 int ps_print_tab(void) {
     const ps_ui_model *m = ps_ui_model_get();
@@ -86,6 +89,31 @@ void ps_print_set_query(const char *query) {
     snprintf(s_query, sizeof(s_query), "%s", query ? query : "");
 }
 
+static void refresh_async(void *unused) {
+    (void)unused;
+    s_refresh_pending = false;
+    ps_ui_refresh_screen();
+}
+
+static void schedule_refresh(void) {
+    if (s_refresh_pending)
+        return;
+    s_refresh_pending = lv_async_call(refresh_async, NULL) == LV_RESULT_OK;
+}
+
+static void show_tab_async(void *unused) {
+    (void)unused;
+    s_show_tab_pending = false;
+    ps_print_show_tab(s_pending_tab);
+}
+
+static void schedule_show_tab(int32_t tab) {
+    s_pending_tab = tab;
+    if (s_show_tab_pending)
+        return;
+    s_show_tab_pending = lv_async_call(show_tab_async, NULL) == LV_RESULT_OK;
+}
+
 static void sort_pressed(lv_event_t *e) {
     (void)e;
     switch (s_sort) {
@@ -102,7 +130,7 @@ static void sort_pressed(lv_event_t *e) {
         s_sort = PS_FILE_SORT_NEWEST;
         break;
     }
-    ps_ui_refresh_screen();
+    schedule_refresh();
 }
 
 static void search_deleted(lv_event_t *e) {
@@ -122,14 +150,14 @@ static void search_apply(lv_event_t *e) {
     lv_obj_t *textarea = lv_event_get_user_data(e);
     ps_print_set_query(lv_textarea_get_text(textarea));
     close_search(NULL);
-    ps_ui_refresh_screen();
+    schedule_refresh();
 }
 
 static void search_clear(lv_event_t *e) {
     (void)e;
     ps_print_set_query("");
     close_search(NULL);
-    ps_ui_refresh_screen();
+    schedule_refresh();
 }
 
 static void search_pressed(lv_event_t *e) {
@@ -165,7 +193,7 @@ static void tab_pressed(lv_event_t *e) {
     int32_t tab = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (ps_ui_subtab_pressed(PS_SCREEN_ID_print, tab))
         return;
-    ps_print_show_tab(tab);
+    schedule_show_tab(tab);
 }
 
 /* Content-sized pill bar that never wraps; the row owns layout instead. */

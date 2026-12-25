@@ -118,14 +118,12 @@ static void sync_install(ps_app *app, int64_t now) {
     app->ui_refresh_pending = true;
     ps_app_update_progress progress = ps_app_update_flow_progress(app->update_install);
     if (progress.stage == PS_APP_UPDATE_ACCEPTED) {
-        ps_ui_toast_show("Update accepted. Waiting for the service to restart.", 3200, false);
+        ps_ui_toast_show(PS_UI_TR(toast_update_accepted), 3200, false);
     } else if (progress.stage == PS_APP_UPDATE_UNKNOWN) {
-        ps_ui_toast_show("Update outcome could not be confirmed. Check the update log.", 4500,
-                         true);
+        ps_ui_toast_show(PS_UI_TR(toast_update_outcome_unknown), 4500, true);
     } else if (progress.stage == PS_APP_UPDATE_FAILED) {
-        const char *message = progress.error == PS_ERR_BUSY
-                                  ? "Printer is busy or its state could not be verified."
-                                  : "Update cancelled. Check again before installing.";
+        const char *message = progress.error == PS_ERR_BUSY ? PS_UI_TR(toast_update_printer_busy)
+                                                            : PS_UI_TR(toast_update_cancelled);
         ps_ui_toast_show(message, 3200, true);
     }
 }

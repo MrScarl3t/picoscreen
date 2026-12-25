@@ -88,7 +88,6 @@ static void observe_link(int32_t state, bool stale) {
     if (state == s_last_link && stale == s_last_stale)
         return;
     bool was_online = s_last_link == PS_LINK_LIVE || s_last_link == PS_LINK_STALE;
-    bool is_online = state == PS_LINK_LIVE || state == PS_LINK_STALE;
     if (state == PS_LINK_LIVE && !stale) {
         if (was_online)
             ps_ui_events_record("Link state", "Connection live and fresh");
@@ -107,7 +106,7 @@ static void observe_link(int32_t state, bool stale) {
         else
             ps_ui_events_record("Link state", "Connecting");
     } else {
-        if (is_online)
+        if (was_online)
             ps_ui_events_record("Connection lost", "Moonraker link offline");
         else if (s_last_link == PS_LINK_CONNECTING)
             ps_ui_events_record("Connection failed", "Moonraker link offline");

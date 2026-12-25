@@ -99,22 +99,22 @@ static ps_card_parts stats_card(lv_obj_t *body, m3e_card_variant_t variant) {
 
 static const char *job_state(const ps_ui_model *m) {
     if (!m || m->link_state != PS_LINK_LIVE || m->link_stale)
-        return "Printer offline";
+        return PS_UI_TR(job_state_offline);
     switch (m->snap.state) {
     case PS_PRINT_PRINTING:
-        return "Printing";
+        return PS_UI_TR(job_state_printing);
     case PS_PRINT_PAUSED:
-        return "Paused";
+        return PS_UI_TR(job_state_paused);
     case PS_PRINT_COMPLETE:
-        return "Print complete";
+        return PS_UI_TR(job_state_complete);
     case PS_PRINT_CANCELLED:
-        return "Print cancelled";
+        return PS_UI_TR(job_state_cancelled);
     case PS_PRINT_ERROR:
-        return "Print error";
+        return PS_UI_TR(job_state_error);
     case PS_PRINT_STANDBY:
-        return "No active print";
+        return PS_UI_TR(job_state_standby);
     default:
-        return "Print state unavailable";
+        return PS_UI_TR(job_state_unavailable);
     }
 }
 
@@ -153,14 +153,14 @@ static void show_job(current_stats *view, const ps_ui_model *m) {
         format_duration(complete ? 0u : (m->eta_s - 1u) / 60u + 1u, text, sizeof(text));
         set_text(view->remaining, text);
     } else {
-        set_text(view->remaining, "Unknown");
+        set_text(view->remaining, PS_UI_TR(unknown));
     }
     if (m->snap.filament_used_valid && isfinite(m->snap.filament_used_mm) &&
         m->snap.filament_used_mm >= 0.0f) {
         snprintf(text, sizeof(text), "%.2f m", (double)m->snap.filament_used_mm / 1000.0);
         set_text(view->filament, text);
     } else {
-        set_text(view->filament, "Unknown");
+        set_text(view->filament, PS_UI_TR(unknown));
     }
 }
 
@@ -186,9 +186,9 @@ static void current_job(lv_obj_t *body, const ps_ui_model *m) {
     view->percent = ps_ui_label(heading, "", M3E_TEXT_TITLE, M3E_ROLE_PRIMARY);
     view->progress = m3e_wavy_progress_create(card.body, 0);
     view->metrics = metric_row(card.body);
-    view->elapsed = metric(view->metrics, "Elapsed", "");
-    view->remaining = metric(view->metrics, "Remaining", "");
-    view->filament = metric(view->metrics, "Filament", "");
+    view->elapsed = metric(view->metrics, PS_UI_TR(metric_elapsed), "");
+    view->remaining = metric(view->metrics, PS_UI_TR(metric_remaining), "");
+    view->filament = metric(view->metrics, PS_UI_TR(metric_filament), "");
     view->shown_progress = -1;
     show_job(view, m);
     if (m && m == ps_ui_model_get() && ps_subj_print_stats)
@@ -198,11 +198,10 @@ static void current_job(lv_obj_t *body, const ps_ui_model *m) {
 
 static void recent_history(lv_obj_t *body, const ps_ui_model *m) {
     ps_card_parts card = stats_card(body, M3E_CARD_OUTLINED);
-    ps_ui_label(card.body, "Recent print history", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    ps_ui_label(card.body, PS_UI_TR(recent_print_history), M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     if (!m || !ps_ui_history_available(m) || m->history_count == 0) {
-        const char *message = ps_ui_history_available(m)
-                                  ? "No print history yet"
-                                  : "Print history is not available on this printer";
+        const char *message = ps_ui_history_available(m) ? PS_UI_TR(no_print_history)
+                                                         : PS_UI_TR(print_history_unavailable);
         lv_obj_t *empty = ps_ui_caption(card.body, message, M3E_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(empty, LV_PCT(100));
         return;
@@ -224,13 +223,13 @@ static void recent_history(lv_obj_t *body, const ps_ui_model *m) {
     format_duration(s.average_minutes, average, sizeof(average));
 
     lv_obj_t *row = metric_row(card.body);
-    metric(row, "Completed", completed);
-    metric(row, "Total jobs", total);
-    metric(row, "Success rate", success);
+    metric(row, PS_UI_TR(metric_completed), completed);
+    metric(row, PS_UI_TR(metric_total_jobs), total);
+    metric(row, PS_UI_TR(metric_success_rate), success);
     row = metric_row(card.body);
-    metric(row, "Total time", duration);
-    metric(row, "Avg duration", average);
-    metric(row, "Filament used", filament);
+    metric(row, PS_UI_TR(metric_total_time), duration);
+    metric(row, PS_UI_TR(metric_avg_duration), average);
+    metric(row, PS_UI_TR(metric_filament_used), filament);
 }
 
 static void close_stats(lv_event_t *e) {
@@ -243,13 +242,13 @@ void ps_modal_stats_pressed(lv_event_t *e) {
 
 void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     const ps_ui_model *m = ctx ? ctx->model : ps_ui_model_get();
-    lv_obj_t *dialog = ps_modal_open(parent, "Print statistics");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(print_statistics));
     if (!dialog)
         return;
     lv_obj_t *body = m3e_modal_body(dialog);
     current_job(body, m);
     recent_history(body, m);
-    lv_obj_t *close = ps_modal_footer_button(dialog, "Close", M3E_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), M3E_BUTTON_TEXT);
     if (close)
         lv_obj_add_event_cb(close, close_stats, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);

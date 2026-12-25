@@ -31,6 +31,7 @@ typedef struct ps_folder_entry {
 
 static ps_folder_entry s_folders[FOLDER_MAX];
 static uint8_t s_folder_count;
+static bool s_refresh_pending;
 
 static char lower_char(char c) {
     return (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
@@ -104,9 +105,21 @@ static void build_folders(const ps_ui_model *m) {
     }
 }
 
+static void refresh_async(void *unused) {
+    (void)unused;
+    s_refresh_pending = false;
+    ps_ui_refresh_screen();
+}
+
+static void schedule_refresh(void) {
+    if (s_refresh_pending)
+        return;
+    s_refresh_pending = lv_async_call(refresh_async, NULL) == LV_RESULT_OK;
+}
+
 static void crumb_pressed(lv_event_t *e) {
     ps_print_folder_set_depth((int)(intptr_t)lv_event_get_user_data(e));
-    ps_ui_refresh_screen();
+    schedule_refresh();
 }
 
 static void add_crumb(lv_obj_t *bar, const char *text, int depth) {
@@ -152,7 +165,7 @@ void ps_print_folder_breadcrumbs(lv_obj_t *parent) {
 static void folder_pressed(lv_event_t *e) {
     int index = (int)(intptr_t)lv_event_get_user_data(e) - 1;
     if (index >= 0 && index < s_folder_count && ps_print_folder_enter(s_folders[index].name))
-        ps_ui_refresh_screen();
+        schedule_refresh();
 }
 
 static lv_obj_t *folder_card(lv_obj_t *parent, uint8_t index, const ps_print_grid *grid,

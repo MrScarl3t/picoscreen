@@ -9,9 +9,12 @@
 
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_progress.h"
+#include "m3e/m3e_tokens.h"
+#include "ui/ps_ui_m3.h"
 
 void ps_ui_pad_media_card(const ps_card_parts *card, int32_t inset) {
-    ps_ui_pad(card->card, inset, 0, 0);
+    lv_obj_t *card_obj = card ? card->card : NULL;
+    ps_ui_pad(card_obj, inset, 0, 0);
 }
 
 void ps_ui_card_inset(const ps_card_parts *card, ps_ui_card_insets insets) {
@@ -25,13 +28,23 @@ void ps_ui_card_inset(const ps_card_parts *card, ps_ui_card_insets insets) {
         [PS_UI_CARD_TILE] = {4, 4, 0},    [PS_UI_CARD_HOME] = {3, 2, 0},
         [PS_UI_CARD_WIDE] = {16, 4, 0},   [PS_UI_CARD_FLUSH] = {0, 2, 0},
     };
-    ps_ui_pad(card->card, m3e_scale_px(metrics[insets].pad), m3e_scale_px(metrics[insets].row),
+    lv_obj_t *card_obj = card ? card->card : NULL;
+    ps_ui_pad(card_obj, m3e_scale_px(metrics[insets].pad), m3e_scale_px(metrics[insets].row),
               m3e_scale_px(metrics[insets].column));
 }
 
 lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, m3e_role_t bg, bool outline) {
-    lv_obj_t *box = ps_ui_flat_box(parent, height, bg, outline);
+    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_set_scrollable(box, false);
     lv_obj_set_clickable(box, false);
+    lv_obj_set_height(box, height);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_pad(box, 0, 0, 0);
+    m3e_style_apply_bg(box, bg);
+    if (outline)
+        m3e_style_apply_outline(box, M3E_ROLE_OUTLINE_VARIANT);
+    m3e_style_apply_shape(box, M3E_SHAPE_FULL);
     return box;
 }
 
@@ -90,7 +103,7 @@ lv_obj_t *ps_ui_kv_row(lv_obj_t *parent, const char *key, const char *value) {
     lv_obj_t *text = ps_ui_caption(row, value, M3E_ROLE_ON_SURFACE);
     lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
     lv_obj_set_flex_grow(text, 1);
-    lv_obj_set_style_text_align(text, LV_TEXT_ALIGN_RIGHT, 0);
+    ps_ui_m3_num(text, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_RIGHT, 0);
     return row;
 }
 

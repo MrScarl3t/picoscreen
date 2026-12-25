@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_inputs.h"
 #include "m3e/m3e_modal.h"
@@ -70,17 +71,21 @@ static void rgb_to_hsl(uint32_t rgb, int32_t *hue, int32_t *sat, int32_t *light)
     *light = clamp_int((int32_t)(l * 100.0 + 0.5), 0, 100);
 }
 
+static bool seed_color_allowed(void) {
+    return ps_policy_setting_key_allowed("theme.seed_color");
+}
+
 static void update_preview(color_modal_state *st) {
     int32_t hue = m3e_slider_get_value(st->hue_slider);
     int32_t sat = m3e_slider_get_value(st->sat_slider);
     int32_t light = m3e_slider_get_value(st->light_slider);
     uint32_t rgb = m3e_hsl_to_rgb(hue, sat, light);
-    char text[24];
-    snprintf(text, sizeof(text), "Hue: %d°", (int)hue);
+    char text[64];
+    snprintf(text, sizeof(text), PS_UI_TR(hue_format), (int)hue);
     lv_label_set_text(st->hue_label, text);
-    snprintf(text, sizeof(text), "Saturation: %d%%", (int)sat);
+    snprintf(text, sizeof(text), PS_UI_TR(saturation_format), (int)sat);
     lv_label_set_text(st->sat_label, text);
-    snprintf(text, sizeof(text), "Lightness: %d%%", (int)light);
+    snprintf(text, sizeof(text), PS_UI_TR(lightness_format), (int)light);
     lv_label_set_text(st->light_label, text);
     snprintf(text, sizeof(text), "#%02X%02X%02X", (unsigned)((rgb >> 16) & 0xFFu),
              (unsigned)((rgb >> 8) & 0xFFu), (unsigned)(rgb & 0xFFu));
@@ -111,8 +116,9 @@ static void cancel_clicked(lv_event_t *e) {
 
 static void color_apply_async(void *unused) {
     (void)unused;
+    if (!seed_color_allowed())
+        return;
     uint32_t rgb = s_apply_rgb;
-    m3e_tokens_retheme(rgb, m3e_tokens_mode());
     ps_ui_set_seed(rgb);
     (void)ps_ui_request_action(PS_UI_ACTION_SAVE_CONFIG, 0);
     if (ps_wizard_active())
@@ -120,6 +126,10 @@ static void color_apply_async(void *unused) {
 }
 
 static void apply_color(color_modal_state *st) {
+    if (!seed_color_allowed()) {
+        m3e_modal_close(st->dialog);
+        return;
+    }
     s_apply_rgb =
         m3e_hsl_to_rgb(m3e_slider_get_value(st->hue_slider), m3e_slider_get_value(st->sat_slider),
                        m3e_slider_get_value(st->light_slider));
@@ -173,11 +183,13 @@ static lv_obj_t *color_slider(lv_obj_t *parent, int32_t min, int32_t max, int32_
 }
 
 void ps_modal_color_open(lv_obj_t *parent) {
+    if (!seed_color_allowed())
+        return;
     if (!parent)
         parent = ps_ui_layer();
     if (!parent || s_color_dialog)
         return;
-    lv_obj_t *dialog = ps_modal_open(parent, "Custom Seed Color");
+    lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(custom_seed_color));
     if (!dialog)
         return;
     color_modal_state *st = lv_malloc(sizeof(*st));
@@ -225,7 +237,7 @@ void ps_modal_color_open(lv_obj_t *parent) {
     (void)color_slider(advanced, 0, 100, light, st, &st->light_label, &st->light_slider);
 
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), M3E_BUTTON_TEXT);
-    lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", M3E_BUTTON_FILLED);
+    lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), M3E_BUTTON_FILLED);
     if (cancel) {
         lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, cancel_clicked, LV_EVENT_CLICKED, dialog);
@@ -240,18 +252,24 @@ void ps_modal_color_open(lv_obj_t *parent) {
 
 static void seed_async(void *unused) {
     (void)unused;
+    if (!seed_color_allowed())
+        return;
     ps_ui_set_seed(s_seed_arg);
     if (ps_wizard_active())
         ps_wizard_show_step(ps_wizard_step());
 }
 
 static void seed_pressed(lv_event_t *e) {
+    if (!seed_color_allowed())
+        return;
     s_seed_arg = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
     lv_async_call(seed_async, NULL);
 }
 
 static void rainbow_pressed(lv_event_t *e) {
     (void)e;
+    if (!seed_color_allowed())
+        return;
     ps_modal_color_open(ps_ui_layer());
 }
 
@@ -273,6 +291,7 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
         lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_ROW_WRAP);
     uint32_t current = ps_ui_model_get()->seed & 16777215u;
     bool matched = false;
+    bool locked = !seed_color_allowed();
     size_t count = 0;
     const ps_seed_preset *presets = ps_ui_seed_presets(&count);
     for (size_t i = 0; i < count; i++) {
@@ -285,11 +304,15 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
         lv_obj_set_clickable(swatch, false);
         lv_obj_set_event_bubble(swatch, true);
         lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)rgb);
+        if (locked)
+            lv_obj_add_state(button, LV_STATE_DISABLED);
     }
-    lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0, "Hue");
+    lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0, PS_UI_TR(hue));
     lv_obj_t *pill = m3e_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
     lv_obj_set_clickable(pill, false);
     lv_obj_set_event_bubble(pill, true);
     lv_obj_add_event_cb(rainbow, rainbow_pressed, LV_EVENT_CLICKED, NULL);
+    if (locked)
+        lv_obj_add_state(rainbow, LV_STATE_DISABLED);
     return parent;
 }

@@ -129,17 +129,33 @@ def nav_checks():
         return
     w, h, _ = img
     rail = 74
-    runs, active = [], False
+    for x in range(1, rail + 24):
+        if not near(pixel(img, x, h // 2), DARK["surface_low"], 12):
+            rail = x
+            break
+    # Group rows containing any lit pixel inside the rail interior; the UI-04
+    # non-compact rail has small icon/label gaps within each item at 78% scale.
+    rows = []
     for y in range(h):
-        x = rail // 2
-        c = pixel(img, x, y)
-        lit = not near(c, DARK["surface_low"], 12)
-        if lit and not active:
-            runs.append(y)
-        active = lit
+        lit = any(not near(pixel(img, x, y), DARK["surface_low"], 12)
+                  for x in range(4, max(5, rail - 6)))
+        rows.append(lit)
+    runs = []
+    start = None
+    last = None
+    for y, lit in enumerate(rows):
+        if lit:
+            if start is None:
+                start = y
+            last = y
+        elif start is not None and y - last > 6:
+            runs.append((start, last))
+            start = None
+    if start is not None:
+        runs.append((start, last))
     check("nav.item_count", len(runs) >= 6, "clusters=%d" % len(runs))
     # E-STOP must be fully inside the frame (red pixels near the bottom).
-    red = [y for y in range(h) if near(pixel(img, rail // 2, y), DARK["error"], 30)]
+    red = [y for y in range(h) if near(pixel(img, max(4, rail // 2), y), DARK["error"], 30)]
     check("nav.estop_visible", bool(red) and red[-1] < h - 2)
 
 

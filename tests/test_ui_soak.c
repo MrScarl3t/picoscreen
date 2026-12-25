@@ -105,6 +105,13 @@ static void mock_folder_files(ps_ui_model *model) {
     }
 }
 
+static void test_ui_advance_ms(uint32_t ms) {
+    for (uint32_t i = 0; i < ms; i += 10) {
+        lv_tick_inc(10);
+        lv_timer_handler();
+    }
+}
+
 static uint32_t lv_used_bytes(void) {
     lv_mem_monitor_t mon;
     lv_mem_monitor(&mon);
@@ -127,11 +134,14 @@ static void run_folders(ps_ui_model *model) {
         lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(cal)));
         lv_obj_send_event(card, LV_EVENT_CLICKED, NULL);
     }
+    test_ui_advance_ms(1);
     lv_obj_update_layout(ps_shell_content());
     lv_refr_now(lv_display_get_default());
     lv_obj_t *crumb = find_label(ps_shell_content(), LV_SYMBOL_LEFT " calibration");
     if (crumb)
         lv_obj_send_event(lv_obj_get_parent(crumb), LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(1);
+    lv_obj_update_layout(ps_shell_content());
 }
 
 static void run_modals(ps_ui_model *model) {

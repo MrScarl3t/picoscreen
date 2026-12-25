@@ -69,6 +69,7 @@ static const advanced_entry k_entries[] = {
 static lv_obj_t *s_dialog, *s_editor, *s_stepper;
 static uint32_t s_index;
 static uint8_t s_group;
+static bool s_render_pending;
 
 static bool eligible(uint32_t index) {
     return k_entries[index].group == s_group && ps_policy_setting_key_allowed(k_entries[index].key);
@@ -86,16 +87,29 @@ static bool seek(int32_t direction) {
 
 static void render_editor(void);
 
+static void render_async(void *unused) {
+    (void)unused;
+    s_render_pending = false;
+    if (s_dialog && s_editor)
+        render_editor();
+}
+
+static void schedule_render(void) {
+    if (s_render_pending)
+        return;
+    s_render_pending = lv_async_call(render_async, NULL) == LV_RESULT_OK;
+}
+
 static void change_page(lv_event_t *event) {
     if (seek((int32_t)(intptr_t)lv_event_get_user_data(event)))
-        render_editor();
+        schedule_render();
 }
 
 static void change_group(lv_event_t *event) {
     s_group = (uint8_t)(uintptr_t)lv_event_get_user_data(event);
     s_index = (uint32_t)(sizeof(k_entries) / sizeof(k_entries[0])) - 1u;
     (void)seek(1);
-    render_editor();
+    schedule_render();
 }
 
 static void apply_value(lv_event_t *event) {
@@ -112,7 +126,7 @@ static void apply_value(lv_event_t *event) {
               ps_ui_cfg_set(entry->key, text);
     ps_ui_toast_show(ok ? PS_UI_TR(applies_saves) : PS_UI_TR(dev_write_failed), 2200, !ok);
     if (s_dialog)
-        render_editor();
+        schedule_render();
 }
 
 static void render_editor(void) {
@@ -154,6 +168,9 @@ static void close_editor(lv_event_t *event) {
 
 static void delete_editor(lv_event_t *event) {
     (void)event;
+    if (s_render_pending)
+        lv_async_call_cancel(render_async, NULL);
+    s_render_pending = false;
     s_dialog = s_editor = s_stepper = NULL;
 }
 

@@ -15,6 +15,7 @@
 #include "m3e/m3e_tokens.h"
 
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 
 #define FAULT_REASON_MAX 128
@@ -41,16 +42,16 @@ static void attention_tick(lv_timer_t *timer) {
     }
     if (s_attention == 2) {
         lv_opa_t opa = (s_pulse_step % 2 == 0) ? (lv_opa_t)140 : LV_OPA_COVER;
-        lv_obj_set_style_bg_opa(s_root, opa, 0);
+        ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, opa, 0);
         s_pulse_step++;
         if (s_pulse_step >= 6) {
             ps_overlay_stop_timer(&s_timer);
-            lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+            ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
         }
     } else if (s_attention == 3) {
         uint32_t phase = lv_tick_get() % 1200u;
         uint32_t tri = phase < 600u ? phase * 95u / 600u : (1200u - phase) * 95u / 600u;
-        lv_obj_set_style_bg_opa(s_root, (lv_opa_t)(160u + tri), 0);
+        ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, (int32_t)(160u + tri), 0);
     }
 }
 
@@ -59,7 +60,7 @@ static void start_attention(void) {
     s_pulse_step = 0;
     if (!s_root)
         return;
-    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
     if (s_attention == 2)
         s_timer = ps_ui_timer_create(attention_tick, FAULT_PULSE_MS, NULL);
     else if (s_attention == 3)
@@ -121,10 +122,13 @@ static bool create_root(void) {
         return false;
     }
     m3e_style_apply_fill(s_root, M3E_ROLE_ERROR);
-    lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(s_root, 0, 0);
-    lv_obj_set_style_radius(s_root, 0, 0);
-    lv_obj_set_style_pad_all(s_root, m3e_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BORDER_WIDTH, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_RADIUS, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, m3e_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, m3e_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, m3e_space(4), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, m3e_space(4), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     if (!lv_obj_add_event_cb(s_root, fault_deleted, LV_EVENT_DELETE, NULL)) {
@@ -150,8 +154,8 @@ static bool create_root(void) {
     }
     lv_obj_set_width(s_label, LV_PCT(80));
     lv_label_set_long_mode(s_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_style_text_font(s_label, m3e_font_resolve(&lv_font_montserrat_20), 0);
+    ps_ui_m3_num(s_label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
+    ps_ui_text_font(s_label, &lv_font_montserrat_20);
 
     s_active = true;
     start_attention();

@@ -151,6 +151,21 @@ void check_aod_overlay(int32_t w, int32_t h) {
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     test_ui_advance_ms(1100);
     PS_CHECK(ps_overlays_ambient_aod());
+    lv_obj_t *root = lv_obj_get_child(layer, 0);
+    lv_obj_t *content = root ? lv_obj_get_child(root, 0) : NULL;
+    PS_CHECK(content != NULL);
+    if (content) {
+        lv_tick_inc(60000);
+        lv_timer_handler();
+        PS_CHECK(lv_obj_get_style_translate_x(content, 0) != 0 ||
+                 lv_obj_get_style_translate_y(content, 0) != 0);
+        model.ambient_pixel_shift = false;
+        ps_ui_set_model(&model);
+        PS_CHECK(lv_obj_get_style_translate_x(content, 0) == 0);
+        PS_CHECK(lv_obj_get_style_translate_y(content, 0) == 0);
+        model.ambient_pixel_shift = true;
+        ps_ui_set_model(&model);
+    }
     ps_overlays_set_ambient(PS_AMBIENT_OVERLAY_NONE);
     PS_CHECK(!ps_overlays_ambient_aod());
     PS_CHECK(lv_obj_get_child_count(layer) == 0);

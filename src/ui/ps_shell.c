@@ -21,6 +21,7 @@
 #include "ui/ps_shell_estop.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_system_pages.h"
@@ -31,7 +32,6 @@ static lv_obj_t *s_usb_slot;
 static lv_obj_t *s_estop;
 static ps_shell_nav_cb s_on_nav;
 static bool s_suppress;
-static bool s_labels;
 static bool s_badge;
 static bool s_tiny;
 
@@ -59,8 +59,9 @@ static void paint_nav(lv_obj_t *nav) {
             lv_obj_t *btn = lv_obj_get_child(nav, (int32_t)i);
             lv_obj_set_width(btn, LV_PCT(100));
             lv_obj_set_height(btn, m3e_scale_px(40));
-            lv_obj_set_style_min_height(btn, 0, 0);
-            lv_obj_set_style_pad_hor(btn, 0, 0);
+            ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, 0, 0);
+            ps_ui_m3_num(btn, LV_STYLE_PAD_LEFT, 0, 0);
+            ps_ui_m3_num(btn, LV_STYLE_PAD_RIGHT, 0, 0);
         }
     }
     for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
@@ -73,9 +74,9 @@ static void paint_nav(lv_obj_t *nav) {
             lv_obj_delete(dot);
         if (s_badge && !dot) {
             dot = ps_ui_dot(pill, M3E_ROLE_WARNING, m3e_scale_px(8));
-            lv_obj_set_style_border_width(dot, 1, 0);
-            lv_obj_set_style_border_opa(dot, LV_OPA_COVER, 0);
-            lv_obj_set_style_border_color(dot, m3e_color(M3E_ROLE_SURFACE), 0);
+            ps_ui_m3_num(dot, LV_STYLE_BORDER_WIDTH, 1, 0);
+            ps_ui_m3_num(dot, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
+            ps_ui_m3_role(dot, LV_STYLE_BORDER_COLOR, M3E_ROLE_SURFACE, 0);
             lv_obj_align(dot, LV_ALIGN_TOP_RIGHT, -m3e_scale_px(4), m3e_scale_px(4));
             lv_obj_move_foreground(dot);
         }
@@ -119,7 +120,6 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     int32_t disp_h = m3e_panel_dp(lv_display_get_vertical_resolution(disp));
     bool bottom = disp_h > disp_w;
     bool narrow = disp_w <= 480 && disp_h <= 320;
-    s_labels = !narrow;
     s_tiny = narrow;
     s_badge = model && model->alert_count > 0;
     const m3e_nav_item_t items[] = {
@@ -136,8 +136,8 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     lv_obj_remove_local_style_prop(root, LV_STYLE_BG_COLOR, 0);
     lv_obj_remove_local_style_prop(root, LV_STYLE_BG_OPA, 0);
     m3e_style_apply_fill(root, M3E_ROLE_SURFACE);
-    lv_obj_set_style_border_width(root, 0, 0);
-    lv_obj_set_style_radius(root, 0, 0);
+    ps_ui_m3_num(root, LV_STYLE_BORDER_WIDTH, 0, 0);
+    ps_ui_m3_num(root, LV_STYLE_RADIUS, 0, 0);
     ps_ui_pad(root, 0, 0, 0);
 
     int32_t edge = narrow ? m3e_scale_px(6) : m3e_scale_px(10);
@@ -154,15 +154,15 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
         lv_obj_remove_local_style_prop(side, LV_STYLE_BORDER_WIDTH, 0);
         m3e_style_apply_fill(side, M3E_ROLE_SURFACE_LOW);
         m3e_style_apply_outline(side, M3E_ROLE_OUTLINE_VARIANT);
-        lv_obj_set_style_border_side(side, LV_BORDER_SIDE_RIGHT, 0);
-        lv_obj_set_style_radius(side, 0, 0);
+        ps_ui_m3_num(side, LV_STYLE_BORDER_SIDE, LV_BORDER_SIDE_RIGHT, 0);
+        ps_ui_m3_num(side, LV_STYLE_RADIUS, 0, 0);
         ps_ui_pad(side, m3e_scale_px(3), m3e_scale_px(2), 0);
 
         s_nav = m3e_nav_create(side, items, PS_SCREEN_ID_COUNT);
         if (s_nav) {
             m3e_nav_set_adaptive(s_nav, false);
             m3e_nav_set_layout(s_nav, M3E_NAV_RAIL);
-            m3e_nav_set_compact(s_nav, s_labels);
+            m3e_nav_set_icon_only(s_nav, s_tiny);
             lv_obj_set_width(s_nav, LV_PCT(100));
             lv_obj_set_flex_grow(s_nav, 1);
             ps_ui_pad(s_nav, 0, m3e_scale_px(2), 0);

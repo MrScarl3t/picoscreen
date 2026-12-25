@@ -11,6 +11,7 @@
 
 #include "m3e/m3e_motion.h"
 #include "ui/ps_subjects.h"
+#include "ui/ps_ui_m3.h"
 
 typedef struct {
     lv_timer_t *timer;
@@ -58,7 +59,7 @@ static void reveal_draw(lv_event_t *event) {
 static void paint_initial_shade(lv_obj_t *preview, int32_t revealed) {
     lv_obj_t *image = lv_obj_get_child(preview, 0);
     if (image)
-        lv_obj_set_style_opa(image, revealed == 0 ? LV_OPA_70 : LV_OPA_COVER, 0);
+        ps_ui_m3_num(image, LV_STYLE_OPA, revealed == 0 ? LV_OPA_70 : LV_OPA_COVER, 0);
 }
 
 static bool reveal_terminal(int32_t target) {

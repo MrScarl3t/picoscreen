@@ -24,6 +24,7 @@
 #include "ui/ps_ui_config_internal.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_history.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_model_defaults.h"
 #include "ui/ps_ui_model_reset.h"
 #include "ui/ps_ui_policy.h"
@@ -48,8 +49,34 @@ ps_ui_cfg_reset_cb s_cfg_reset_cb;
 void *s_cfg_reset_user;
 static bool s_built_dev_mode;
 static bool s_usb_prev;
+static bool s_resize_pending;
+static lv_display_t *s_resize_display;
 void ps_home_graph_tick(void) __attribute__((weak));
 void ps_home_graph_tick(void) {}
+
+static void rebuild(void);
+
+static void resize_rebuild_async(void *user) {
+    (void)user;
+    s_resize_pending = false;
+    lv_display_t *display = lv_display_get_default();
+    if (!ps_ui_parent || !display || ps_ui_parent != lv_screen_active())
+        return;
+    rebuild();
+}
+
+static void display_resolution_cb(lv_event_t *event) {
+    (void)event;
+    if (s_resize_pending)
+        return;
+    s_resize_pending = true;
+    lv_async_call(resize_rebuild_async, NULL);
+}
+
+static void display_delete_cb(lv_event_t *event) {
+    if (lv_event_get_user_data(event) == &s_resize_display)
+        s_resize_display = NULL;
+}
 
 static void shell_selected(int32_t selected) {
     /* A re-tap returns to the tab root; switching tabs preserves their scroll. */
@@ -120,6 +147,11 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     lv_timer_t *animation = lv_anim_get_timer();
     if (animation)
         lv_timer_set_period(animation, period);
+    if (display && display != s_resize_display) {
+        s_resize_display = display;
+        lv_display_add_event_cb(display, display_resolution_cb, LV_EVENT_RESOLUTION_CHANGED, NULL);
+        lv_display_add_event_cb(display, display_delete_cb, LV_EVENT_DELETE, &s_resize_display);
+    }
     ps_ui_nav_clear_rendered();
     if (model)
         s_model = *model;
@@ -127,6 +159,7 @@ void ps_ui_build(lv_obj_t *parent, const ps_ui_model *model) {
     s_model.active_screen = ps_ui_allowed_screen(s_model.active_screen);
     ps_ui_events_observe(&s_model);
     m3e_tokens_init(s_model.seed ? s_model.seed : PS_UI_DEFAULT_SEED, s_model.theme);
+    ps_ui_m3_init(display ? display : lv_display_get_default());
     (void)ps_ui_apply_scale(&s_model);
     ps_ui_apply_font_family(&s_model);
     ps_ui_apply_motion(&s_model);

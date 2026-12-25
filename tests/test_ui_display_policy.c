@@ -33,6 +33,12 @@ void check_display_policy_locks(void) {
     PS_CHECK(backlight && lv_obj_has_state(backlight, LV_STATE_DISABLED));
     lv_obj_t *seed = find_rainbow_button(content);
     PS_CHECK(seed && lv_obj_has_state(seed, LV_STATE_DISABLED));
+    uint32_t seed_before = ps_ui_model_get()->seed;
+    size_t layer_before = lv_obj_get_child_count(ps_ui_layer());
+    if (seed)
+        lv_obj_send_event(seed, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(lv_obj_get_child_count(ps_ui_layer()) == layer_before);
+    PS_CHECK(ps_ui_model_get()->seed == seed_before);
     PS_CHECK(segment_disabled_state(content, "2x2") == 0);
     PS_CHECK(segment_disabled_state(content, "Black screen") == 0);
     lv_obj_t *cal = test_ui_find_label_text(content, "Calibrate touch", false);

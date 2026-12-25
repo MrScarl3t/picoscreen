@@ -131,6 +131,7 @@ void check_print_folders(int32_t w, int32_t h) {
         lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(lv_obj_get_parent(cal)));
         lv_obj_send_event(card, LV_EVENT_CLICKED, NULL);
     }
+    test_ui_advance_ms(1);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(strcmp(ps_print_folder_current(), "calibration") == 0);
     lv_obj_t *after = ps_shell_content();
@@ -145,6 +146,7 @@ void check_print_folders(int32_t w, int32_t h) {
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     if (crumb)
         lv_obj_send_event(lv_obj_get_parent(crumb), LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(1);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(strcmp(ps_print_folder_current(), "") == 0);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), LV_SYMBOL_LEFT " calibration", false) ==

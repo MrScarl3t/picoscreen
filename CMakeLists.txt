@@ -343,6 +343,7 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_state.c
   src/ui/ps_ui_nav.c
   src/ui/ps_ui_style.c
+  src/ui/ps_ui_m3.c
   src/ui/ps_ui_settings.c
   src/ui/ps_ui_compare.c
   src/ui/ps_ui_history.c
@@ -441,7 +442,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_reset.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_ui PUBLIC m3e ps_core ps_platform ps_net)
+target_link_libraries(ps_ui PUBLIC m3e m3_factory ps_core ps_platform ps_net)
 
 if(EMSCRIPTEN)
   add_custom_command(

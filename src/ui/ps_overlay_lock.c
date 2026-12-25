@@ -16,6 +16,7 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 
 #define LOCK_HOLD_DEFAULT_MS 2000
@@ -157,12 +158,15 @@ static bool create_root(void) {
         rollback_root();
         return false;
     }
-    lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
-    lv_obj_set_style_bg_opa(s_root, 230, 0);
-    lv_obj_set_style_border_width(s_root, 0, 0);
-    lv_obj_set_style_radius(s_root, 0, 0);
-    lv_obj_set_style_pad_all(s_root, m3e_space(2), 0);
-    lv_obj_set_style_pad_row(s_root, m3e_space(2), 0);
+    ps_ui_m3_color(s_root, LV_STYLE_BG_COLOR, lv_color_black(), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BG_OPA, 230, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_BORDER_WIDTH, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_RADIUS, 0, 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_LEFT, m3e_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_RIGHT, m3e_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_TOP, m3e_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_BOTTOM, m3e_space(2), 0);
+    ps_ui_m3_num(s_root, LV_STYLE_PAD_ROW, m3e_space(2), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     if (!lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL)) {
@@ -179,8 +183,8 @@ static bool create_root(void) {
         rollback_root();
         return false;
     }
-    lv_obj_set_style_text_color(title, lv_color_white(), 0);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+    ps_ui_m3_color(title, LV_STYLE_TEXT_COLOR, lv_color_white(), 0);
+    ps_ui_m3_num(title, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
 
     center = lv_obj_create(s_root);
     if (!center) {
@@ -202,12 +206,12 @@ static bool create_root(void) {
     lv_obj_set_size(s_arc, 132, 132);
     lv_obj_center(s_arc);
     lv_obj_remove_style(s_arc, NULL, LV_PART_KNOB);
-    lv_obj_set_style_arc_width(s_arc, 10, LV_PART_MAIN);
-    lv_obj_set_style_arc_width(s_arc, 10, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_MAIN);
-    lv_obj_set_style_arc_rounded(s_arc, true, LV_PART_INDICATOR);
-    lv_obj_set_style_arc_color(s_arc, m3e_color(M3E_ROLE_OUTLINE_VARIANT), LV_PART_MAIN);
-    lv_obj_set_style_arc_color(s_arc, m3e_color(M3E_ROLE_PRIMARY), LV_PART_INDICATOR);
+    ps_ui_m3_num(s_arc, LV_STYLE_ARC_WIDTH, 10, LV_PART_MAIN);
+    ps_ui_m3_num(s_arc, LV_STYLE_ARC_WIDTH, 10, LV_PART_INDICATOR);
+    ps_ui_m3_num(s_arc, LV_STYLE_ARC_ROUNDED, true, LV_PART_MAIN);
+    ps_ui_m3_num(s_arc, LV_STYLE_ARC_ROUNDED, true, LV_PART_INDICATOR);
+    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, M3E_ROLE_OUTLINE_VARIANT, LV_PART_MAIN);
+    ps_ui_m3_role(s_arc, LV_STYLE_ARC_COLOR, M3E_ROLE_PRIMARY, LV_PART_INDICATOR);
     lv_arc_set_rotation(s_arc, 0);
     lv_arc_set_bg_angles(s_arc, 0, 359);
     lv_arc_set_range(s_arc, 0, 100);
@@ -222,9 +226,9 @@ static bool create_root(void) {
     }
     lv_obj_set_size(s_button, 104, 104);
     lv_obj_center(s_button);
-    lv_obj_set_style_radius(s_button, LV_RADIUS_CIRCLE, 0);
+    ps_ui_m3_num(s_button, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
     m3e_style_apply_bg(s_button, M3E_ROLE_SECONDARY_CONTAINER);
-    lv_obj_set_style_border_width(s_button, 0, 0);
+    ps_ui_m3_num(s_button, LV_STYLE_BORDER_WIDTH, 0, 0);
     lv_obj_set_flex_flow(s_button, LV_FLEX_FLOW_COLUMN);
     lv_obj_t *icon = m3e_icon_create(s_button, M3E_ICON_LOCK, 24, M3E_ROLE_ON_SECONDARY_CONTAINER);
     if (icon)
@@ -233,7 +237,7 @@ static bool create_root(void) {
     if (label) {
         m3e_style_apply_fg(label, M3E_ROLE_ON_SECONDARY_CONTAINER);
         ps_ui_text_font(label, &lv_font_montserrat_16);
-        lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
+        ps_ui_m3_num(label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     }
     lv_obj_set_ext_click_area(s_button, 4);
     lv_obj_add_event_cb(s_button, press_cb, LV_EVENT_PRESSED, NULL);
@@ -246,9 +250,9 @@ static bool create_root(void) {
         rollback_root();
         return false;
     }
-    lv_obj_set_style_text_color(s_hint, lv_color_white(), 0);
+    ps_ui_m3_color(s_hint, LV_STYLE_TEXT_COLOR, lv_color_white(), 0);
     ps_ui_text_font(s_hint, &lv_font_montserrat_12);
-    lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
+    ps_ui_m3_num(s_hint, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     hint_update();
 
     s_locked = true;
