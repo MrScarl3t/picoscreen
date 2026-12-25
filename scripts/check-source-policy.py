@@ -2,6 +2,7 @@
 """Check PicoScreen's bounded-source and header contract conventions."""
 
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import re
@@ -9,6 +10,9 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+M3_FACTORY_DIR = "third_party/m3_factory"
+M3_FACTORY_PREFIX = M3_FACTORY_DIR + "/"
+M3_LOCK_FILE = "third_party/m3_factory.sha256"
 BANNED = re.compile(r"\b(strcpy|strcat|sprintf|vsprintf|strncpy|gets|system|popen)\s*\(")
 DEPRECATED_LVGL = re.compile(r"\blv_obj_add_flag\s*\(")
 UI_STYLE_RULES = (
@@ -111,6 +115,105 @@ def files(directories, suffixes):
         for path in sorted((ROOT / directory).rglob("*")):
             if path.is_file() and path.suffix in suffixes:
                 yield path
+
+
+def m3_lock_digest(path):
+    # Hash LF-normalized bytes so the lock is stable on host mounts.
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def m3_factory_files():
+    root = ROOT / M3_FACTORY_DIR
+    if not root.is_dir():
+        return []
+    result = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(ROOT).as_posix()
+        if "__pycache__" in relative.split("/"):
+            continue
+        result.append((relative, path))
+    return result
+
+
+def read_m3_lock():
+    lock = ROOT / M3_LOCK_FILE
+    failures = []
+    if not lock.is_file():
+        return None, [f"{M3_LOCK_FILE}: missing lockfile"]
+    entries = {}
+    for number, line in enumerate(lock.read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        parts = line.split()
+        if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+            failures.append(f"{M3_LOCK_FILE}:{number}: malformed manifest line")
+            continue
+        digest, relative = parts
+        if not relative.startswith(M3_FACTORY_PREFIX):
+            failures.append(
+                f"{M3_LOCK_FILE}:{number}: path outside {M3_FACTORY_DIR}/")
+            continue
+        if relative in entries:
+            failures.append(f"{M3_LOCK_FILE}:{number}: duplicate entry {relative}")
+            continue
+        entries[relative] = digest
+    return entries, failures
+
+
+def check_m3_factory_lock():
+    entries, failures = read_m3_lock()
+    if entries is None:
+        return failures
+    actual = dict(m3_factory_files())
+    for relative, path in sorted(actual.items()):
+        expected = entries.get(relative)
+        if expected is None:
+            failures.append(
+                f"{relative}: unexpected file missing from {M3_LOCK_FILE}")
+        elif m3_lock_digest(path) != expected:
+            failures.append(f"{relative}: sha256 mismatch against {M3_LOCK_FILE}")
+    for relative in sorted(entries):
+        if relative not in actual:
+            failures.append(f"{relative}: missing file listed in {M3_LOCK_FILE}")
+    return failures
+
+
+def update_m3_lock():
+    lock = ROOT / M3_LOCK_FILE
+    header = []
+    if lock.is_file():
+        for line in lock.read_text(encoding="utf-8").splitlines():
+            if line.startswith("#") or not line.strip():
+                header.append(line)
+            else:
+                break
+    while header and not header[-1].strip():
+        header.pop()
+    lines = list(header)
+    if lines:
+        lines.append("")
+    entries = m3_factory_files()
+    for relative, path in entries:
+        lines.append(f"{m3_lock_digest(path)}  {relative}")
+    lock.write_bytes(("\n".join(lines) + "\n").encode("utf-8"))
+    return len(entries)
+
+
+def touches_m3_factory(paths):
+    root = ROOT.resolve()
+    for given in paths:
+        candidate = (ROOT / given).resolve()
+        try:
+            relative = candidate.relative_to(root).as_posix()
+        except ValueError:
+            relative = str(given).replace("\\", "/")
+        while relative.startswith("./"):
+            relative = relative[2:]
+        if relative.startswith(M3_FACTORY_PREFIX):
+            return True
+    return False
 
 
 def mask(match):
@@ -305,6 +408,7 @@ def metric_warnings(paths):
 
 def check_source():
     failures = check_public_text(tracked_public_files())
+    failures.extend(check_m3_factory_lock())
     paths = list(files(("src", "libs/m3e/src", "libs/m3e/include"), (".c", ".h", ".def")))
     paths.extend(files(("third_party/m3_factory",), (".c", ".h")))
     for path in paths:
@@ -319,14 +423,23 @@ def main():
                       help="check release notes or QA reports")
     mode.add_argument("--files", nargs="+", metavar="PATH",
                       help="check only the listed repo-relative files")
+    mode.add_argument("--update-m3-lock", action="store_true",
+                      help="re-vendor only (never automatic): regenerate hash "
+                           f"entries in {M3_LOCK_FILE} preserving header comments")
     parser.add_argument("--warn-metrics", action="store_true",
                         help="warn on large C files and functions")
     args = parser.parse_args()
     metric_paths = []
+    if args.update_m3_lock:
+        count = update_m3_lock()
+        print(f"Updated {M3_LOCK_FILE} ({count} files)")
+        return 0
     if args.public_text:
         failures = check_public_text(args.public_text)
     elif args.files:
         failures, existing = check_files(args.files)
+        if touches_m3_factory(args.files):
+            failures.extend(check_m3_factory_lock())
         if args.warn_metrics:
             metric_paths = [path for path in existing if path.suffix == ".c"]
     else:

@@ -34,13 +34,16 @@ licensable. Do not submit code you cannot license under these terms.
   - In `src/ui/` (including `src/ui/widgets/` and `src/ui/screens/`): zero raw
     `lv_obj_set_style_*` calls and zero hardcoded hex colors; shrink-only legacy
     caps live in `scripts/check-source-policy.py`. Compose shared UI templates and
-    bind through `lv_subject`. Keep `third_party/m3_factory/` upstream-clean and do
-    not edit it for app widgets.
+    bind through `lv_subject`.
   - Keep public header 5-line contracts current (purpose, ownership,
     threading/reentrancy, allocation/lifetime, related module).
   - Register list-driven widgets, screens, and settings in `widgets.def`,
     `screens.def`, and `settings.def`; do not copy registry boilerplate.
   - Minimum 48 px touch targets, 4 px spacing grid, proportional layouts.
+- Treat `third_party/m3_factory/` as read-only (locked by
+  `third_party/m3_factory.sha256`); send bugs or Material 3 1.5.0 parity fixes as
+  PRs to the standalone `m3_factory` upstream, and keep app widgets in
+  `src/ui/widgets/`.
 - Keep `libs/m3e/` standalone: no Klipper, Moonraker, network, or filesystem
   dependency.
 - Update affected docs when behavior or public interfaces change.
