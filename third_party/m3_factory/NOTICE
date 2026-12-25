@@ -1,0 +1,15 @@
+material3factory (C11 / LVGL 9.6)
+Copyright 2026 mrscarl3t
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Component design, layout rules, and token concepts are adapted from Google's
+Material Design 3 and Jetpack Compose Material 3 (1.5.0) specifications.
+Jetpack Compose Material 3 source is generally licensed under Apache-2.0.
+
+"Material Design" and "Material 3" are trademarks of Google LLC.
+This repository is an unofficial, independent implementation not affiliated
+with or endorsed by Google LLC.
+
+LVGL is an external dependency and is not vendored in this repository.
+See the license in the upstream LVGL repository.

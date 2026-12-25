@@ -341,6 +341,7 @@ target_compile_options(lvgl PRIVATE -w)
 set(M3E_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
 set(M3E_BUILD_DUMPER OFF CACHE BOOL "" FORCE)
 add_subdirectory(libs/m3e)
+add_subdirectory(third_party/m3_factory)
 
 add_library(ps_ui STATIC
   src/ui/ps_ui.c
