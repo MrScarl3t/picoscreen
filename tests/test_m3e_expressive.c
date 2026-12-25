@@ -132,50 +132,6 @@ static void check_connected_indicator(lv_obj_t *screen) {
     m3e_motion_set_mode(M3E_MOTION_EXPRESSIVE);
 }
 
-static unsigned timers(void) {
-    unsigned count = 0;
-    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer))
-        ++count;
-    return count;
-}
-
-static void check_spool(lv_obj_t *screen, lv_display_t *display) {
-    unsigned idle = timers();
-    lv_obj_t *spool = m3e_spool_ring_create(screen, 72);
-    m3e_spool_ring_set_color(spool, 0xDE7639u);
-    lv_refr_now(display);
-    PS_CHECK(timers() == idle);
-    lv_obj_t *image = lv_obj_get_child(spool, 0);
-    const lv_image_dsc_t *dsc = lv_image_get_src(image);
-    PS_CHECK(dsc && dsc->header.cf == LV_COLOR_FORMAT_ARGB8888);
-    const uint32_t *pixels = (const uint32_t *)dsc->data;
-    PS_CHECK(pixels[0] == 0u);
-    uint32_t checksum = 0;
-    const int32_t samples[] = {0, 18, 48, 74, 92, 100};
-    for (size_t j = 0; j < sizeof(samples) / sizeof(samples[0]); ++j) {
-        m3e_spool_ring_set_value(spool, samples[j]);
-        uint32_t next = 0;
-        for (size_t i = 0; i < dsc->data_size / sizeof(*pixels); ++i)
-            next = next * 33U + pixels[i];
-        PS_CHECK(next != checksum);
-        checksum = next;
-    }
-    m3e_spool_ring_set_active(spool, true);
-    lv_refr_now(display);
-    PS_CHECK(timers() == idle + 1);
-    m3e_motion_set_decorations_paused(true);
-    tick(48);
-    PS_CHECK(timers() == idle);
-    m3e_motion_set_decorations_paused(false);
-    lv_obj_invalidate(spool);
-    lv_refr_now(display);
-    PS_CHECK(timers() == idle + 1);
-    m3e_spool_ring_set_paused(spool, true);
-    PS_CHECK(timers() == idle);
-    lv_obj_delete(spool);
-    PS_CHECK(timers() == idle);
-}
-
 static void check_legends(lv_obj_t *screen) {
     static const uint32_t seeds[] = {0x3B82F6u, 0xEF4444u, 0x10B981u,
                                      0xF59E0Bu, 0x8B5CF6u, 0x06B6D4u};
@@ -213,7 +169,6 @@ void test_m3e_expressive(void) {
     check_button(screen);
     check_filter_and_shadows(screen);
     check_connected_indicator(screen);
-    check_spool(screen, display);
     check_legends(screen);
     lv_indev_delete(indev);
     lv_display_delete(display);

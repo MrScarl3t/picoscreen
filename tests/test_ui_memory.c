@@ -1,6 +1,9 @@
 #include "ps_ui_test_harness.h"
 #include "ui/screens/ps_console_macros.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_temp_dialog.h"
+#include "ui/widgets/ps_viz_mesh.h"
+#include "ui/widgets/ps_viz_spool.h"
 
 #define DELETE_FAULT_REASON "delete-failure-injection"
 #define DELETE_MACRO_NAME "gcode_macro DELETE_MACRO"
@@ -17,6 +20,9 @@ typedef enum {
     FAIL_DELETE_KEYBOARD_PAD,
     FAIL_DELETE_MACRO_BUTTON,
     FAIL_DELETE_MACROS_PANE,
+    FAIL_DELETE_WIDGET_SPOOL,
+    FAIL_DELETE_WIDGET_MESH,
+    FAIL_DELETE_WIDGET_TEMP_DIALOG,
 } delete_failure_site;
 
 static delete_failure_site s_fail_delete;
@@ -54,6 +60,11 @@ lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb
             match = s_macro_armed && user_data != NULL;
         else if (s_fail_delete == FAIL_DELETE_MACROS_PANE && user_data == NULL)
             match = lv_obj_get_parent(obj) == s_fail_parent;
+        else if ((s_fail_delete == FAIL_DELETE_WIDGET_SPOOL ||
+                  s_fail_delete == FAIL_DELETE_WIDGET_MESH ||
+                  s_fail_delete == FAIL_DELETE_WIDGET_TEMP_DIALOG) &&
+                 user_data != NULL)
+            match = lv_obj_get_user_data(obj) == user_data;
         if (match) {
             s_fail_delete = FAIL_DELETE_NONE;
             s_macro_armed = false;
@@ -167,13 +178,15 @@ void check_delete_registration_failure(void) {
     test_ui_fill_live(&model, false, true);
     ps_ui_ctx ctx = {.model = &model};
     const delete_failure_site sites[] = {
-        FAIL_DELETE_TEMP,          FAIL_DELETE_GRAPH,
+        FAIL_DELETE_TEMP,         FAIL_DELETE_GRAPH,
 #if PS_THUMB_SLOTS > 0
         FAIL_DELETE_THUMB,
 #endif
-        FAIL_DELETE_FAULT,         FAIL_DELETE_LOCK,         FAIL_DELETE_GUIDE,
-        FAIL_DELETE_KEYBOARD_TEXT, FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACRO_BUTTON,
-        FAIL_DELETE_MACROS_PANE,
+        FAIL_DELETE_FAULT,        FAIL_DELETE_LOCK,
+        FAIL_DELETE_GUIDE,        FAIL_DELETE_KEYBOARD_TEXT,
+        FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACRO_BUTTON,
+        FAIL_DELETE_MACROS_PANE,  FAIL_DELETE_WIDGET_SPOOL,
+        FAIL_DELETE_WIDGET_MESH,  FAIL_DELETE_WIDGET_TEMP_DIALOG,
     };
 #if PS_THUMB_SLOTS > 0
     const char *thumb_key = "fault-test.png";
@@ -280,6 +293,15 @@ void check_delete_registration_failure(void) {
                     lv_obj_delete(pane);
                 PS_CHECK(lv_obj_get_child_count(parent) == 0);
                 model.caps.object_count = 0;
+            } else if (sites[i] == FAIL_DELETE_WIDGET_SPOOL) {
+                PS_CHECK(ps_viz_spool_create(parent, 72) == NULL);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_WIDGET_MESH) {
+                PS_CHECK(ps_viz_mesh_create(parent, 2, 2) == NULL);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_WIDGET_TEMP_DIALOG) {
+                PS_CHECK(ps_temp_dialog_create(parent, "Temperature", 100.0f, NULL, NULL) == NULL);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
             }
 
             PS_CHECK(s_delete_failures == failures_before + 1);

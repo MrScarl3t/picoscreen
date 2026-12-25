@@ -1,0 +1,375 @@
+#include "ps_ui_test_harness.h"
+
+#include <math.h>
+
+#include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_temp_dialog.h"
+#include "ui/widgets/ps_viz_mesh.h"
+#include "ui/widgets/ps_viz_spool.h"
+
+static unsigned widget_timer_count(void) {
+    unsigned count = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer))
+        count++;
+    return count;
+}
+
+static void widget_advance_ms(uint32_t ms) {
+    lv_tick_inc(ms);
+    lv_timer_handler();
+}
+
+static lv_obj_t *widget_find_label(lv_obj_t *obj, const char *text) {
+    if (!obj || !text)
+        return NULL;
+    if (lv_obj_check_type(obj, &lv_label_class) && strcmp(lv_label_get_text(obj), text) == 0)
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *match = widget_find_label(lv_obj_get_child(obj, (int32_t)i), text);
+        if (match)
+            return match;
+    }
+    return NULL;
+}
+
+static lv_obj_t *widget_control(lv_obj_t *root, const char *text) {
+    lv_obj_t *label = widget_find_label(root, text);
+    return label ? lv_obj_get_parent(label) : NULL;
+}
+
+static void widget_check_target(lv_obj_t *root, const char *text) {
+    lv_obj_t *control = widget_control(root, text);
+    PS_CHECK(control != NULL);
+    if (!control)
+        return;
+    lv_area_t area;
+    lv_obj_get_click_area(control, &area);
+    int32_t width = area.x2 - area.x1 + 1;
+    int32_t height = area.y2 - area.y1 + 1;
+    PS_CHECK(width >= 48);
+    PS_CHECK(height >= 48);
+}
+
+static uint32_t spool_checksum(const lv_image_dsc_t *dsc) {
+    const uint32_t *pixels = (const uint32_t *)dsc->data;
+    uint32_t checksum = 0;
+    for (size_t i = 0; i < dsc->data_size / sizeof(*pixels); i++)
+        checksum = checksum * 33U + pixels[i];
+    return checksum;
+}
+
+static void check_spool_widget(void) {
+    lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    PS_CHECK(parent != NULL);
+    if (!parent)
+        return;
+    lv_obj_set_size(parent, 200, 200);
+    unsigned timers_before = widget_timer_count();
+    lv_obj_t *spool = ps_viz_spool_create(parent, 72);
+    PS_CHECK(spool != NULL);
+    if (!spool) {
+        lv_obj_delete(parent);
+        return;
+    }
+    lv_obj_update_layout(parent);
+    PS_CHECK(lv_obj_get_width(spool) == 72);
+    ps_viz_spool_set_color(spool, 0xDE7639u);
+    lv_refr_now(lv_display_get_default());
+    lv_obj_t *image = lv_obj_get_child(spool, 0);
+    lv_obj_t *label = lv_obj_get_child(spool, 1);
+    PS_CHECK(image != NULL && label != NULL);
+    if (!image || !label) {
+        lv_obj_delete(parent);
+        return;
+    }
+    const lv_image_dsc_t *dsc = lv_image_get_src(image);
+    PS_CHECK(dsc != NULL);
+    if (!dsc) {
+        lv_obj_delete(parent);
+        return;
+    }
+    PS_CHECK(dsc->header.cf == LV_COLOR_FORMAT_ARGB8888);
+    PS_CHECK(dsc->header.w == 72 && dsc->header.h == 72);
+    const uint32_t *pixels = (const uint32_t *)dsc->data;
+    PS_CHECK(pixels[0] == 0u);
+    /* UI-31: label uses bridge-resolved Roboto and not raw Montserrat. */
+    PS_CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == ps_ui_m3_font_px(12, 400));
+    PS_CHECK(strcmp(lv_label_get_text(label), "0%") == 0);
+
+    uint32_t checksum = 0;
+    static const int32_t samples[] = {0, 18, 48, 74, 92, 100};
+    for (size_t i = 0; i < sizeof(samples) / sizeof(samples[0]); i++) {
+        ps_viz_spool_set_value(spool, samples[i]);
+        uint32_t next = spool_checksum(dsc);
+        PS_CHECK(next != checksum);
+        checksum = next;
+        char expect[8];
+        snprintf(expect, sizeof(expect), "%d%%", (int)samples[i]);
+        PS_CHECK(strcmp(lv_label_get_text(label), expect) == 0);
+    }
+    ps_viz_spool_set_value(spool, -5);
+    PS_CHECK(strcmp(lv_label_get_text(label), "0%") == 0);
+    ps_viz_spool_set_value(spool, 250);
+    PS_CHECK(strcmp(lv_label_get_text(label), "100%") == 0);
+
+    /* Retheme generation re-renders the existing raster in place. */
+    m3e_mode_t old_mode = m3e_tokens_mode();
+    uint32_t dark_sum = spool_checksum(dsc);
+    m3e_tokens_set_mode(old_mode == M3E_MODE_DARK ? M3E_MODE_LIGHT : M3E_MODE_DARK);
+    ps_ui_m3_update();
+    lv_obj_invalidate(spool);
+    lv_refr_now(lv_display_get_default());
+    PS_CHECK(spool_checksum(dsc) != dark_sum);
+    m3e_tokens_set_mode(old_mode);
+    ps_ui_m3_update();
+    lv_obj_invalidate(spool);
+    lv_refr_now(lv_display_get_default());
+
+    bool animations = ps_ui_m3_decorations_enabled();
+    ps_viz_spool_set_active(spool, true);
+    lv_refr_now(lv_display_get_default());
+    if (animations)
+        PS_CHECK(widget_timer_count() == timers_before + 1);
+    else
+        PS_CHECK(widget_timer_count() == timers_before);
+    ps_viz_spool_set_paused(spool, true);
+    PS_CHECK(widget_timer_count() == timers_before);
+    ps_viz_spool_set_active(spool, false);
+    lv_obj_delete(spool);
+    PS_CHECK(widget_timer_count() == timers_before);
+
+    /* Small spool uses the 10 px resolved font and clamps bounds. */
+    lv_obj_t *small = ps_viz_spool_create(parent, 8);
+    PS_CHECK(small != NULL);
+    if (small) {
+        lv_obj_update_layout(parent);
+        PS_CHECK(lv_obj_get_width(small) == 24);
+        lv_obj_t *small_label = lv_obj_get_child(small, 1);
+        PS_CHECK(small_label != NULL);
+        if (small_label)
+            PS_CHECK(lv_obj_get_style_text_font(small_label, LV_PART_MAIN) ==
+                     ps_ui_m3_font_px(10, 400));
+        lv_obj_delete(small);
+    }
+    lv_obj_t *large = ps_viz_spool_create(parent, 300);
+    PS_CHECK(large != NULL);
+    if (large) {
+        lv_obj_update_layout(parent);
+        PS_CHECK(lv_obj_get_width(large) == 128);
+        lv_obj_delete(large);
+    }
+    lv_obj_delete(parent);
+}
+
+static unsigned s_mesh_triangles;
+static void mesh_triangle_cb(lv_event_t *event) {
+    lv_draw_triangle_dsc_t *triangle = lv_draw_task_get_triangle_dsc(lv_event_get_param(event));
+    if (!triangle)
+        return;
+    s_mesh_triangles++;
+}
+
+static void check_mesh_widget(void) {
+    lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    PS_CHECK(parent != NULL);
+    if (!parent)
+        return;
+    lv_obj_set_size(parent, 200, 200);
+    lv_obj_t *mesh = ps_viz_mesh_create(parent, 2, 2);
+    PS_CHECK(mesh != NULL);
+    if (!mesh) {
+        lv_obj_delete(parent);
+        return;
+    }
+    lv_obj_set_size(mesh, 150, 150);
+    float lo = -1.0f, hi = -1.0f;
+    PS_CHECK(!ps_viz_mesh_get_range(mesh, &lo, &hi));
+    ps_viz_mesh_set_point(mesh, 0, 0, 1.0f);
+    ps_viz_mesh_set_point(mesh, 1, 0, 5.0f);
+    ps_viz_mesh_set_point(mesh, 0, 1, -3.0f);
+    ps_viz_mesh_set_point(mesh, 1, 1, 2.0f);
+    PS_CHECK(ps_viz_mesh_get_range(mesh, &lo, &hi));
+    PS_CHECK(fabsf(lo - (-3.0f)) < 1e-5f);
+    PS_CHECK(fabsf(hi - 5.0f) < 1e-5f);
+    /* UI-44: shrinking overwritten extremes must update both bounds. */
+    ps_viz_mesh_set_point(mesh, 1, 0, -1.0f);
+    ps_viz_mesh_set_point(mesh, 0, 0, 0.0f);
+    PS_CHECK(ps_viz_mesh_get_range(mesh, &lo, &hi));
+    PS_CHECK(fabsf(lo - (-3.0f)) < 1e-5f);
+    PS_CHECK(fabsf(hi - 2.0f) < 1e-5f);
+    ps_viz_mesh_set_point(mesh, 0, 1, 0.5f);
+    PS_CHECK(ps_viz_mesh_get_range(mesh, &lo, &hi));
+    PS_CHECK(fabsf(lo - (-1.0f)) < 1e-5f);
+    PS_CHECK(fabsf(hi - 2.0f) < 1e-5f);
+    ps_viz_mesh_clear(mesh);
+    PS_CHECK(!ps_viz_mesh_get_range(mesh, &lo, &hi));
+
+    ps_viz_mesh_set_point(mesh, 0, 0, -0.5f);
+    ps_viz_mesh_set_point(mesh, 1, 0, 0.5f);
+    ps_viz_mesh_set_point(mesh, 0, 1, -0.5f);
+    ps_viz_mesh_set_point(mesh, 1, 1, 0.5f);
+    s_mesh_triangles = 0;
+    lv_obj_set_send_draw_task_events(mesh, true);
+    lv_obj_add_event_cb(mesh, mesh_triangle_cb, LV_EVENT_DRAW_TASK_ADDED, NULL);
+    lv_obj_update_layout(parent);
+    lv_refr_now(lv_display_get_default());
+    PS_CHECK(s_mesh_triangles == 2);
+
+    lv_obj_t *clamped = ps_viz_mesh_create(parent, 1, 99);
+    PS_CHECK(clamped != NULL);
+    if (clamped) {
+        ps_viz_mesh_set_point(clamped, 0, 8, 1.0f);
+        PS_CHECK(ps_viz_mesh_get_range(clamped, &lo, &hi));
+        PS_CHECK(!ps_viz_mesh_get_range(NULL, &lo, &hi));
+        lv_obj_delete(clamped);
+    }
+    lv_obj_delete(parent);
+}
+
+static void check_temp_dialog_targets(lv_obj_t *dialog) {
+    static const char *const targets[] = {"1 °", "5 °", "10 °", "PLA", "PETG",   "ABS",  "-",
+                                          "+",   "1",   "0",    "<",   "Cancel", "Done", "X"};
+    for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); i++)
+        widget_check_target(dialog, targets[i]);
+}
+
+static int s_temp_apply_calls;
+static float s_temp_apply_value;
+static lv_obj_t *s_temp_apply_parent;
+static uint32_t s_temp_apply_children_during_cb;
+
+static void temp_apply_cb(float value, void *user_data) {
+    (void)user_data;
+    s_temp_apply_calls++;
+    s_temp_apply_value = value;
+    if (s_temp_apply_parent)
+        s_temp_apply_children_during_cb = lv_obj_get_child_count(s_temp_apply_parent);
+}
+
+static void check_temp_dialog_widget(void) {
+    lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    PS_CHECK(parent != NULL);
+    if (!parent)
+        return;
+    lv_obj_set_size(parent, 532, 300);
+    lv_obj_t *dialog = ps_temp_dialog_create(parent, "Temperature", 100.0f, temp_apply_cb, NULL);
+    PS_CHECK(dialog != NULL);
+    if (!dialog) {
+        lv_obj_delete(parent);
+        return;
+    }
+    lv_obj_update_layout(parent);
+    PS_CHECK(widget_find_label(dialog, "100 °C") != NULL);
+    PS_CHECK(widget_find_label(dialog, ".") == NULL);
+    check_temp_dialog_targets(dialog);
+
+    /* UI-43: integer entry + decimal input rejected/normalized to display. */
+    ps_temp_dialog_set_value(dialog, 0.0f);
+    static const char *const digits[] = {"1", "2", "3"};
+    for (size_t i = 0; i < sizeof(digits) / sizeof(digits[0]); i++) {
+        lv_obj_t *key = widget_control(dialog, digits[i]);
+        PS_CHECK(key != NULL);
+        if (key)
+            lv_obj_send_event(key, LV_EVENT_CLICKED, NULL);
+    }
+    PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - 123.0f) < 1e-5f);
+    PS_CHECK(widget_find_label(dialog, "123 °C") != NULL);
+    PS_CHECK(widget_find_label(dialog, "Apply 123 °C") != NULL);
+    ps_temp_dialog_set_value(dialog, 123.7f);
+    PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - 124.0f) < 1e-5f);
+    PS_CHECK(widget_find_label(dialog, "124 °C") != NULL);
+
+    /* Stepper + hold behavior and bounds. */
+    lv_obj_t *step = widget_control(dialog, "10 °");
+    lv_obj_t *minus = widget_control(dialog, "-");
+    lv_obj_t *plus = widget_control(dialog, "+");
+    PS_CHECK(step && minus && plus);
+    if (step && minus && plus) {
+        lv_obj_send_event(step, LV_EVENT_CLICKED, NULL);
+        ps_temp_dialog_set_value(dialog, 100.0f);
+        lv_obj_send_event(minus, LV_EVENT_PRESSED, NULL);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 90.0f);
+        widget_advance_ms(85);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 80.0f);
+        lv_obj_send_event(minus, LV_EVENT_RELEASED, NULL);
+        widget_advance_ms(85);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 80.0f);
+        lv_obj_send_event(plus, LV_EVENT_PRESSED, NULL);
+        widget_advance_ms(85);
+        lv_obj_send_event(plus, LV_EVENT_PRESS_LOST, NULL);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 100.0f);
+        ps_temp_dialog_set_value(dialog, 1.0f);
+        lv_obj_send_event(minus, LV_EVENT_PRESSED, NULL);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 0.0f);
+        lv_obj_send_event(minus, LV_EVENT_RELEASED, NULL);
+        ps_temp_dialog_set_value(dialog, 299.0f);
+        lv_obj_send_event(plus, LV_EVENT_PRESSED, NULL);
+        PS_CHECK(ps_temp_dialog_get_value(dialog) == 300.0f);
+        lv_obj_send_event(plus, LV_EVENT_RELEASED, NULL);
+    }
+
+    /* Presets and apply call after dismissal. */
+    static const struct {
+        const char *name;
+        float value;
+    } presets[] = {{"PLA", 210.0f}, {"PETG", 240.0f}, {"ABS", 260.0f}};
+    for (size_t i = 0; i < sizeof(presets) / sizeof(presets[0]); i++) {
+        lv_obj_t *chip = widget_control(dialog, presets[i].name);
+        PS_CHECK(chip != NULL);
+        if (chip) {
+            lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
+            PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - presets[i].value) < 1e-5f);
+        }
+    }
+    PS_CHECK(widget_find_label(dialog, "Apply 260 °C") != NULL);
+    lv_obj_t *apply = widget_control(dialog, "Apply 260 °C");
+    PS_CHECK(apply != NULL);
+    s_temp_apply_calls = 0;
+    s_temp_apply_value = 0.0f;
+    s_temp_apply_parent = parent;
+    s_temp_apply_children_during_cb = 99;
+    if (apply)
+        lv_obj_send_event(apply, LV_EVENT_CLICKED, NULL);
+    PS_CHECK(s_temp_apply_calls == 1);
+    PS_CHECK(fabsf(s_temp_apply_value - 260.0f) < 1e-5f);
+    PS_CHECK(s_temp_apply_children_during_cb == 0);
+    PS_CHECK(lv_obj_get_child_count(parent) == 0);
+
+    /* Cancel closes without applying. */
+    s_temp_apply_calls = 0;
+    dialog = ps_temp_dialog_create(parent, "Temperature", 50.0f, temp_apply_cb, NULL);
+    PS_CHECK(dialog != NULL);
+    if (dialog) {
+        lv_obj_t *cancel = widget_control(dialog, "Cancel");
+        PS_CHECK(cancel != NULL);
+        if (cancel)
+            lv_obj_send_event(cancel, LV_EVENT_CLICKED, NULL);
+        PS_CHECK(lv_obj_get_child_count(parent) == 0);
+        PS_CHECK(s_temp_apply_calls == 0);
+    }
+    s_temp_apply_parent = NULL;
+
+    /* UI-30 compact mode: all targets remain >=48 px effective. */
+    m3e_tokens_set_compact(true);
+    PS_CHECK(ps_ui_m3_compact());
+    dialog = ps_temp_dialog_create(parent, "Temperature", 180.0f, temp_apply_cb, NULL);
+    PS_CHECK(dialog != NULL);
+    if (dialog) {
+        lv_obj_update_layout(parent);
+        PS_CHECK(widget_find_label(dialog, "180 °C") != NULL);
+        check_temp_dialog_targets(dialog);
+        lv_obj_t *close = widget_control(dialog, "X");
+        PS_CHECK(close != NULL);
+        if (close)
+            lv_obj_send_event(close, LV_EVENT_CLICKED, NULL);
+        PS_CHECK(lv_obj_get_child_count(parent) == 0);
+    }
+    m3e_tokens_set_compact(false);
+    lv_obj_delete(parent);
+}
+
+void check_phase3b_widgets(void) {
+    check_spool_widget();
+    check_mesh_widget();
+    check_temp_dialog_widget();
+}

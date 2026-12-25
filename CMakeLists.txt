@@ -344,6 +344,9 @@ add_library(ps_ui STATIC
   src/ui/ps_ui_nav.c
   src/ui/ps_ui_style.c
   src/ui/ps_ui_m3.c
+  src/ui/widgets/ps_viz_spool.c
+  src/ui/widgets/ps_viz_mesh.c
+  src/ui/widgets/ps_temp_dialog.c
   src/ui/ps_ui_settings.c
   src/ui/ps_ui_compare.c
   src/ui/ps_ui_history.c
@@ -644,6 +647,7 @@ if(PS_BUILD_TESTS)
     tests/test_ui_spools_toolbar.c
     tests/test_ui_spools_sorter.c
     tests/test_ui_spools_activity.c
+    tests/test_ui_widgets.c
     sim/ps_mock.c
     tests/ps_test_util.c)
   target_include_directories(test_ui PRIVATE tests sim)

@@ -12,13 +12,13 @@
 
 #include "m3e/m3e_card.h"
 #include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_spools_editor.h"
 #include "ui/screens/ps_spools_filter.h"
 #include "ui/screens/ps_spools_item.h"
+#include "ui/widgets/ps_viz_spool.h"
 
 typedef struct {
     uint32_t spool_id;
@@ -142,10 +142,10 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_flex_align(ring_box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_clickable(ring_box, false);
-    lv_obj_t *ring = m3e_spool_ring_create(ring_box, ring_px);
-    m3e_spool_ring_set_color(ring, slot->present ? slot->rgb : 0);
-    m3e_spool_ring_set_active(ring, !inventory && slot->active);
-    m3e_spool_ring_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
+    lv_obj_t *ring = ps_viz_spool_create(ring_box, ring_px);
+    ps_viz_spool_set_color(ring, slot->present ? slot->rgb : 0);
+    ps_viz_spool_set_active(ring, !inventory && slot->active);
+    ps_viz_spool_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
 
     char line[80];
     detail_text(line, sizeof(line), slot);

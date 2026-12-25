@@ -22,10 +22,61 @@ typedef struct {
 
 static m3_context_t s_ctx;
 static bool s_frozen;
+static uint32_t s_generation;
 static ps_ui_m3_tracked_timer_t s_tracked[PS_UI_M3_MAX_TRACKED];
 
 static lv_color_t role(m3e_role_t r) {
     return m3e_color(r);
+}
+
+static const m3e_role_t s_role_map[PS_UI_M3_ROLE_COUNT] = {
+    M3E_ROLE_PRIMARY,
+    M3E_ROLE_ON_PRIMARY,
+    M3E_ROLE_PRIMARY_CONTAINER,
+    M3E_ROLE_ON_PRIMARY_CONTAINER,
+    M3E_ROLE_SECONDARY,
+    M3E_ROLE_ON_SECONDARY,
+    M3E_ROLE_SECONDARY_CONTAINER,
+    M3E_ROLE_ON_SECONDARY_CONTAINER,
+    M3E_ROLE_TERTIARY,
+    M3E_ROLE_ON_TERTIARY,
+    M3E_ROLE_TERTIARY_CONTAINER,
+    M3E_ROLE_ON_TERTIARY_CONTAINER,
+    M3E_ROLE_SURFACE,
+    M3E_ROLE_SURFACE_LOW,
+    M3E_ROLE_SURFACE_CONTAINER,
+    M3E_ROLE_SURFACE_CONTAINER_HIGH,
+    M3E_ROLE_ON_SURFACE,
+    M3E_ROLE_ON_SURFACE_VARIANT,
+    M3E_ROLE_OUTLINE,
+    M3E_ROLE_OUTLINE_VARIANT,
+    M3E_ROLE_ERROR,
+    M3E_ROLE_ON_ERROR,
+    M3E_ROLE_ERROR_CONTAINER,
+    M3E_ROLE_ON_ERROR_CONTAINER,
+    M3E_ROLE_WARNING,
+    M3E_ROLE_ON_WARNING,
+    M3E_ROLE_SUCCESS,
+    M3E_ROLE_ON_SUCCESS,
+    M3E_ROLE_SHADOW,
+    M3E_ROLE_SCRIM,
+};
+
+static const m3e_shape_t s_shape_map[] = {
+    M3E_SHAPE_NONE, M3E_SHAPE_XS, M3E_SHAPE_SM,  M3E_SHAPE_MD,
+    M3E_SHAPE_LG,   M3E_SHAPE_XL, M3E_SHAPE_XXL, M3E_SHAPE_FULL,
+};
+
+static m3e_role_t map_role(ps_ui_m3_color_role_t role_id) {
+    if ((unsigned)role_id >= (unsigned)PS_UI_M3_ROLE_COUNT)
+        return M3E_ROLE_SURFACE;
+    return s_role_map[role_id];
+}
+
+static m3e_shape_t map_shape(ps_ui_m3_shape_t shape) {
+    if ((unsigned)shape >= sizeof(s_shape_map) / sizeof(s_shape_map[0]))
+        return M3E_SHAPE_MD;
+    return s_shape_map[shape];
 }
 
 static void update_colors(void) {
@@ -98,6 +149,7 @@ void ps_ui_m3_update(void) {
     s_ctx.density.font_scale = (float)m3e_tokens_scale_pct() / 100.0f;
     update_colors();
     s_ctx.motion = resolve_motion();
+    s_generation++;
 }
 
 void ps_ui_m3_init(lv_display_t *display) {
@@ -304,7 +356,93 @@ void ps_ui_m3_role(lv_obj_t *obj, lv_style_prop_t prop, m3e_role_t role_color,
 }
 
 void ps_ui_m3_rgb(lv_obj_t *obj, lv_style_prop_t prop, uint32_t rgb, lv_style_selector_t sel) {
-    lv_color_t color = lv_color_make((uint8_t)((rgb >> 16) & 0xFF), (uint8_t)((rgb >> 8) & 0xFF),
-                                     (uint8_t)(rgb & 0xFF));
-    ps_ui_m3_color(obj, prop, color, sel);
+    ps_ui_m3_color(obj, prop, ps_ui_m3_color_from_rgb(rgb), sel);
+}
+
+lv_color_t ps_ui_m3_color_from_rgb(uint32_t rgb) {
+    return lv_color_make((uint8_t)((rgb >> 16) & 0xFFu), (uint8_t)((rgb >> 8) & 0xFFu),
+                         (uint8_t)(rgb & 0xFFu));
+}
+
+lv_color_t ps_ui_m3_white(void) {
+    return lv_color_make(255, 255, 255);
+}
+
+lv_color_t ps_ui_m3_role_color(ps_ui_m3_color_role_t role_id) {
+    return m3e_color(map_role(role_id));
+}
+
+uint32_t ps_ui_m3_role_rgb(ps_ui_m3_color_role_t role_id) {
+    return m3e_color_hex(map_role(role_id));
+}
+
+void ps_ui_m3_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role_id) {
+    m3e_style_apply_bg(obj, map_role(role_id));
+}
+
+void ps_ui_m3_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role_id) {
+    m3e_style_apply_fill(obj, map_role(role_id));
+}
+
+void ps_ui_m3_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role_id) {
+    m3e_style_apply_fg(obj, map_role(role_id));
+}
+
+void ps_ui_m3_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role_id) {
+    m3e_style_apply_outline(obj, map_role(role_id));
+}
+
+void ps_ui_m3_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape) {
+    m3e_style_apply_shape(obj, map_shape(shape));
+}
+
+int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape) {
+    return m3e_shape_radius(map_shape(shape));
+}
+
+int32_t ps_ui_m3_space(int32_t units) {
+    return m3e_space(units);
+}
+
+int32_t ps_ui_m3_scale_px(int32_t px) {
+    return m3e_scale_px(px);
+}
+
+bool ps_ui_m3_compact(void) {
+    return m3e_tokens_compact();
+}
+
+bool ps_ui_m3_dark(void) {
+    return m3e_tokens_mode() == M3E_MODE_DARK;
+}
+
+bool ps_ui_m3_decorations_enabled(void) {
+    return !s_frozen && resolve_motion() == M3_EXPRESSIVE && m3e_motion_decorations_enabled();
+}
+
+uint32_t ps_ui_m3_generation(void) {
+    return s_generation;
+}
+
+static inline float ui_m3_clamp01(float v) {
+    return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
+
+uint32_t ps_ui_m3_mix_rgb(uint32_t a, uint32_t b, float t) {
+    t = ui_m3_clamp01(t);
+    uint32_t ar = (a >> 16) & 0xFFu, ag = (a >> 8) & 0xFFu, ab = a & 0xFFu;
+    uint32_t br = (b >> 16) & 0xFFu, bg = (b >> 8) & 0xFFu, bb = b & 0xFFu;
+    uint32_t r = (uint32_t)((float)ar + (float)((int32_t)br - (int32_t)ar) * t);
+    uint32_t g = (uint32_t)((float)ag + (float)((int32_t)bg - (int32_t)ag) * t);
+    uint32_t bl = (uint32_t)((float)ab + (float)((int32_t)bb - (int32_t)ab) * t);
+    return (r << 16) | (g << 8) | bl;
+}
+
+uint32_t ps_ui_m3_lighten_rgb(uint32_t rgb, float t) {
+    const uint32_t white = (255u << 16) | (255u << 8) | 255u;
+    return ps_ui_m3_mix_rgb(rgb, white, t);
+}
+
+uint32_t ps_ui_m3_darken_rgb(uint32_t rgb, float t) {
+    return ps_ui_m3_mix_rgb(rgb, 0u, t);
 }

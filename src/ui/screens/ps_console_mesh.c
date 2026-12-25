@@ -13,12 +13,12 @@
 
 #include "m3e/m3e_button.h"
 #include "m3e/m3e_tokens.h"
-#include "m3e/m3e_viz.h"
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_text_keyboard.h"
+#include "ui/widgets/ps_viz_mesh.h"
 
 static lv_obj_t *s_mesh_pane, *s_mesh_body, *s_mesh_viz;
 static uint8_t s_rows;
@@ -34,10 +34,10 @@ static bool mesh_available(const ps_snapshot *snap) {
 static void fill_mesh(lv_obj_t *viz, const ps_snapshot *snap) {
     int32_t rows = snap->mesh_rows;
     int32_t cols = snap->mesh_cols;
-    m3e_mesh_clear(viz);
+    ps_viz_mesh_clear(viz);
     for (int32_t r = 0; r < rows; r++)
         for (int32_t c = 0; c < cols; c++)
-            m3e_mesh_set_point(viz, c, r, snap->mesh[r][c]);
+            ps_viz_mesh_set_point(viz, c, r, snap->mesh[r][c]);
 }
 
 static void update_mesh_body(const ps_snapshot *snap);
@@ -219,7 +219,7 @@ static void update_mesh_body(const ps_snapshot *snap) {
     }
     s_rows = snap->mesh_rows;
     s_cols = snap->mesh_cols;
-    s_mesh_viz = m3e_mesh_create(s_mesh_body, s_cols, s_rows);
+    s_mesh_viz = ps_viz_mesh_create(s_mesh_body, s_cols, s_rows);
     lv_obj_set_size(s_mesh_viz, LV_PCT(100), LV_PCT(100));
     fill_mesh(s_mesh_viz, snap);
 }

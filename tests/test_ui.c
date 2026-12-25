@@ -284,6 +284,7 @@ int main(void) {
     check_home_alerts_tile_800x480();
     check_screen_size_controls_800x480();
     check_wizard_screen_size_800x480();
+    check_phase3b_widgets();
     ps_policy_reset();
     ps_ui_set_setting_observer(NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
