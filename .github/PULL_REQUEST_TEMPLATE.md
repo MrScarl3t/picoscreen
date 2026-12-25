@@ -13,6 +13,7 @@
 
 - [ ] Host build and `ctest` pass (Release and ASan/UBSan where applicable)
 - [ ] `clang-format --dry-run --Werror` passes
+- [ ] Cohesion-based modularity (0 mutual C-file call pairs) and `src/ui/` style/layer checks (`python3 scripts/check-source-policy.py`) pass
 - [ ] `python3 scripts/check-ui-refs.py` reports `0 failed` (for UI changes)
 - [ ] No secrets, tokens, passwords, or private printer details are logged or committed
 

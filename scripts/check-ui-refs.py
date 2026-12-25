@@ -176,15 +176,13 @@ def modal_checks():
 
 def source_rules():
     screens = os.path.join(ROOT, "src/ui/screens")
-    raw_style, hexes, long_files, tofu = [], [], [], []
+    raw_style, hexes, tofu = [], [], []
     for name in sorted(os.listdir(screens)):
         if not name.endswith(".c"):
             continue
         path = os.path.join(screens, name)
         with open(path, encoding="utf-8") as fh:
             lines = fh.readlines()
-        if len(lines) > 300:
-            long_files.append("%s:%d" % (name, len(lines)))
         for no, line in enumerate(lines, 1):
             if "lv_obj_set_style_" in line:
                 raw_style.append("%s:%d" % (name, no))
@@ -194,7 +192,6 @@ def source_rules():
                 tofu.append("%s:%d" % (name, no))
     check("rules.no_raw_style", not raw_style, ",".join(raw_style[:3]))
     check("rules.no_hex_literals", not hexes, ",".join(hexes[:3]))
-    check("rules.max_300_lines", not long_files, ",".join(long_files[:4]))
     check("rules.no_tofu_glyphs", not tofu, ",".join(tofu[:4]))
 
 

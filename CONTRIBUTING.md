@@ -29,10 +29,13 @@ licensable. Do not submit code you cannot license under these terms.
   or refactoring.
 - Follow these project rules:
   - Pure C11 + LVGL 9.6; no new runtime dependencies in production builds.
-  - Keep `.c` files at 300 lines or fewer where practical, with modular splits.
+  - Keep `.c` files cohesive and modular; keep 0 mutual C-file call pairs.
   - Run `clang-format` on touched C/H files.
-  - In `src/ui/screens/`: zero raw `lv_obj_set_style_*` calls and zero hardcoded
-    hex colors. Compose `m3e_*` primitives and bind through `lv_subject`.
+  - In `src/ui/` (including `src/ui/widgets/` and `src/ui/screens/`): zero raw
+    `lv_obj_set_style_*` calls and zero hardcoded hex colors; shrink-only legacy
+    caps live in `scripts/check-source-policy.py`. Compose shared UI templates and
+    bind through `lv_subject`. Keep `third_party/m3_factory/` upstream-clean and do
+    not edit it for app widgets.
   - Keep public header 5-line contracts current (purpose, ownership,
     threading/reentrancy, allocation/lifetime, related module).
   - Register list-driven widgets, screens, and settings in `widgets.def`,
@@ -56,7 +59,8 @@ printer address in source or tests.
 
 The [Offline host tests workflow](.github/workflows/host-tests.yml) builds
 the Eco tier on pushes to `main` and pull requests. It runs CTest with
-`--exclude-regex '^release_pkg$'`. Release checks exercise packaging separately.
+`--exclude-regex '^release_pkg$'`. Release checks run full CTest including
+`release_pkg` separately.
 
 Host build, test, and syntax checks (run in WSL/Linux from the repository root):
 
@@ -66,8 +70,8 @@ cmake -S . -B "$HOME/.cache/picoscreen-build/eco" -G Ninja \
   -DPS_TIER=eco -DPS_BUILD_TESTS=ON
 cmake --build "$HOME/.cache/picoscreen-build/eco" --parallel
 
-# Run the full host test suite
-ctest --test-dir "$HOME/.cache/picoscreen-build/eco" --output-on-failure
+# Run the routine host test suite (release checks run full CTest including release_pkg)
+ctest --test-dir "$HOME/.cache/picoscreen-build/eco" --output-on-failure -E '^release_pkg$'
 
 # Optional host SDL2 simulator target (needs SDL2 via pkg-config)
 cmake --build "$HOME/.cache/picoscreen-build/eco" --target picoscreen-sim --parallel
@@ -77,8 +81,10 @@ Formatting and static checks:
 
 ```sh
 clang-format -i path/to/touched.c path/to/touched.h
-find src tests libs/m3e -type f \( -name '*.c' -o -name '*.h' \) -print0 \
+# third_party/m3_factory is upstream-clean and excluded, matching ci.yml
+find src tests sim libs/m3e -type f \( -name '*.c' -o -name '*.h' \) -print0 \
   | xargs -0 -r clang-format --dry-run --Werror
+python3 scripts/check-source-policy.py
 python3 scripts/check-ui-refs.py
 scripts/ps-syntax.sh path/to/touched.c
 ```
