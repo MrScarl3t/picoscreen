@@ -79,7 +79,7 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
     ps_ui_intent_set_control(true);
     memset(&cap, 0, sizeof(cap));
     ps_ui_intent_set_sink(sink_capture_file_intent, &cap);
-    content = build_print_files_view(&model, w, h, "smart-badges");
+    content = build_print_files_view(&model, w, h, "print-smart-badges");
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     for (size_t i = 0; i < sizeof(titles) / sizeof(titles[0]); i++) {
         PS_CHECK(test_ui_find_label_text(content, titles[i], false) != NULL);

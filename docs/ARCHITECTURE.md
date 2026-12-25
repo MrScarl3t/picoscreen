@@ -10,19 +10,22 @@ release bundles include checksum verification and upgrade/rollback support.
 picoscreen.cfg/layout.toml -> app -> session -> Moonraker socket
                                   |             |
                                   v             v
-                                model ------> ui/screens -> m3e -> platform
+                                model ------> ui/screens -> widgets/m3_factory -> platform
                                                             |
                                                             v
                                                      SDL2 simulator
 src/probe -------------------------------> net
 ```
 
-`libs/m3e` is standalone and depends only on LVGL 9.6. It has no printer,
-filesystem, or network knowledge.
+`third_party/m3_factory/` is vendored Material 3 Expressive 1.5.0 (LVGL 9.6
+only, locked by `third_party/m3_factory.sha256`, upstream PR workflow). First-party
+widgets live in `src/ui/widgets/`, with palette math in
+`src/core/ps_ui_palette.{c,h}` and the RGB565 PNG writer in
+`src/ui/ps_ui_png.{c,h}`. The retired `libs/m3e/` tree no longer exists.
 
 The configuration and layout files feed the single-owner app loop. The session
 turns the Moonraker socket into an immutable model, and screens render that
-model through shared `m3e` primitives; the SDL2 simulator uses the same UI
+model through shared `m3_factory` primitives and first-party widgets; the SDL2 simulator uses the same UI
 path. See the [milestone history](STATUS.md) and the existing [offline
 verification notes](ARCHITECTURE.md#testing).
 
@@ -96,8 +99,8 @@ refuses to write into a registered tree. See [INSTALL.md](INSTALL.md).
   display styles, `ps_ui_settings` dispatches setting mutations, and
   `ps_ui_history` owns the temperature history ring. Screens live in
   `src/ui/screens/` and compose
-  only `m3e_*` primitives. The shell uses a 74 px rail (44 px icon-only when
-  both dimensions are <= 480x320) with drawn `m3e_icon` glyphs, labels only
+  only `m3_factory` templates through `ps_ui_m3` plus `src/ui/widgets/`. The shell uses a 74 px rail (44 px icon-only when
+  both dimensions are <= 480x320) with Material Symbols glyphs, labels only
   when `min(w,h) > 360 px`, and a red octagon-style E-STOP at the rail foot.
   A tonal pill marks the selected icon within the rail.
 - Home is composed from `ps_home`, `ps_home_tiles`, `ps_home_graph`, and
@@ -308,8 +311,9 @@ remains unmeasured.
   draining via `ps_app_touch_poll()`; `ps_evdev` queues multi-SYN pending
   samples. The app skips duplicate UI updates by model fingerprint, emits diag
   only when values change, and idles around ~1.4% CPU.
-- Theme/light and scroll: `m3e_tokens` provides fill-only shared token styles
-  (`m3e_style_apply_fill()`); role-surface widgets bind token roles and fully
+- Theme/light and scroll: `ps_ui_m3` provides fill-only shared token styles
+  (`ps_ui_m3_apply_fill()`) backed by `ps_ui_palette` and the vendored
+  `m3_context_t`; role-surface widgets bind token roles and fully
   refresh on theme/seed changes. `ps_ui` recursively captures and restores
   nested vertical scroll offsets on same-screen refresh. Display & Theme and
   Wizard Step4 include a 7th rainbow seed pill opening the shared compact HSL
@@ -334,8 +338,9 @@ remains unmeasured.
   add/edit/rename/delete with confirm and last-printer guard, Active badge, and
   Switch; switching shuts down, reconfigures, and starts the live session
   without restarting the binary and persists `moonraker_url` in config.
-- Screen rules: screen `.c` files stay <=300 lines with zero raw
-  `lv_obj_set_style_*` calls and zero 6-digit hex literals.
+- Screen rules: modularity is cohesion-based (no fixed line cap; zero mutual
+  C-file call pairs), and `src/ui/` has zero raw `lv_obj_set_style_*` calls or
+  6-digit hex literals outside shrink-only legacy caps (currently empty).
 
 ## M18 network, platform, and calibration hardening
 
@@ -354,10 +359,11 @@ remains unmeasured.
   provides a full-screen 5-point rotation-aware touch calibration overlay on
   `ps_ui_layer()` opened from Display & Theme, fitting raw bounds by
   least-squares and saving via `touch.*` + `PS_UI_ACTION_SAVE_CONFIG`.
-- Cleanup/tests: dead `libs/m3e/src/m3e_hct.c`/`.h` removed; new offline tests
-  `http_async`, `spools_net`, and `updates_net` added; host suite is now 21
-  CTest tests. Screens remain <=300 lines with zero raw `lv_obj_set_style_*`
-  and zero 6-digit hex literals.
+- Cleanup/tests: retired `libs/m3e` palette/PNG helpers moved to first-party
+  `src/core/ps_ui_palette.{c,h}` and `src/ui/ps_ui_png.{c,h}`; new offline tests
+  `http_async`, `spools_net`, and `updates_net` added. Cohesion-based
+  modularity replaced the 300-line cap, with zero raw `lv_obj_set_style_*`
+  and zero 6-digit hex literals in `src/ui/`.
 
 ## M19 optional capabilities, camera/dryer UI, USB, and TLS
 
@@ -485,15 +491,17 @@ backends. The Pages 3DBenchy viewer plays sliced outer-wall geometry.
   This exercises LVGL after wake filtering, without a printer or evdev device.
 
 - Offline fixtures and POSIX loopback servers only; no live printer in tests.
-- `libs/m3e` will have its own SDL2 gallery and headless RGB565 snapshots.
+- `m3_factory` v1.5.0 is vendored read-only with an upstream PR workflow;
+  first-party widgets render through the shared UI snapshot harness.
 - CTest gates: core validation/freshness, cfg round-trip and legacy aliases,
   intent encoding and authorization (read-only, stale, generation replay,
   capabilities, bounds, cold extrusion, unhomed jog, filenames, confirmation),
   and loopback success/timeout/malformed/oversized/chunked/disconnect cases.
 - Warnings are errors in every tier build.
-- Offline CI checks formatting across `src`, `tests`, `libs/m3e` and `sim`.
-  `scripts/check-source-policy.py` enforces bounded production C modules,
-  header contracts, and the banned function list.
+- Offline CI checks formatting across `src`, `tests`, and `sim`.
+  `scripts/check-source-policy.py` enforces cohesion-based modularity (0 mutual
+  C-file call pairs), header contracts, locked m3_factory SHA-256, public-text
+  endpoint hygiene, and the banned function list.
 - The host suite has 41 functional CTest entries plus the optional release
   packaging test when cross-build tools are installed. UI tests use
   `ps_ui_test_harness` and domain modules, while core tests cover bounded
@@ -514,7 +522,7 @@ backends. The Pages 3DBenchy viewer plays sliced outer-wall geometry.
 ## Documentation map
 
 - `docs/PLAN.md`: milestones and acceptance criteria.
-- `docs/M3E_CATALOG.md`: m3e module and API catalog.
+- `docs/M3E_CATALOG.md`: locked `m3_factory` and first-party widget catalog.
 - `docs/WIDGET_GUIDE.md`: adding screens/widgets/settings.
 - The historical HTML prototype and screenshots are in
   `.local/archive/packet-07/reference/` on the archive owner's checkout and

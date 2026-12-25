@@ -35,10 +35,15 @@ void check_wizard_render(int32_t w, int32_t h) {
     PS_CHECK(ps_wizard_step() == 1);
     PS_CHECK(lv_obj_get_child_count(lv_layer_top()) > 0);
     ps_wizard_show_step(4);
+    PS_CHECK(ps_wizard_step() == 4);
     lv_obj_t *ready = test_ui_find_label_text(ps_ui_layer(), "Moonraker ready", false);
-    PS_CHECK(ready == NULL || !effectively_visible(ready));
+    PS_CHECK(ready != NULL);
+    if (ready)
+        PS_CHECK(!effectively_visible(ready));
+    lv_obj_t *theme_title = test_ui_find_label_text(ps_ui_layer(), "Theme & Appearance", false);
+    PS_CHECK(theme_title != NULL && effectively_visible(theme_title));
     lv_obj_t *theme_label = test_ui_find_label_text(ps_ui_layer(), "Day (Light)", false);
-    PS_CHECK(theme_label != NULL);
+    PS_CHECK(theme_label != NULL && effectively_visible(theme_label));
     if (theme_label)
         lv_obj_send_event(lv_obj_get_parent(theme_label), LV_EVENT_CLICKED, NULL);
     ps_wizard_close();

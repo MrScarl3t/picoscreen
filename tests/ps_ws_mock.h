@@ -23,6 +23,7 @@ typedef struct ps_ws_mock_config {
     const char *initial_status;
     const char *partial_status;
     bool send_ping;
+    bool withhold_pong;
     bool send_malformed;
     bool send_oversized;
     bool send_invalid_json;
@@ -40,6 +41,7 @@ typedef struct ps_ws_mock {
     bool started;
     atomic_bool stop;
     atomic_int connections;
+    atomic_int pings;
     atomic_int pongs;
     atomic_int commands;
     char last_command[256];

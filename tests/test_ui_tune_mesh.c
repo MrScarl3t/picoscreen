@@ -76,12 +76,57 @@ static bool control_disabled(lv_obj_t *root, const char *label) {
     return text && lv_obj_has_state(lv_obj_get_parent(text), LV_STATE_DISABLED);
 }
 
+static lv_obj_t *segment_bar(lv_obj_t *root, const char *anchor) {
+    lv_obj_t *label = test_ui_find_label_text(root, anchor, false);
+    if (!label)
+        return NULL;
+    lv_obj_t *chip = lv_obj_get_parent(label);
+    return chip ? lv_obj_get_parent(chip) : NULL;
+}
+
+static void check_segment_selected(lv_obj_t *root, const char *anchor, const char *expected) {
+    lv_obj_t *bar = segment_bar(root, anchor);
+    PS_CHECK(bar != NULL);
+    if (!bar)
+        return;
+    int checked = 0;
+    bool expected_checked = false;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+        lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
+        if (!lv_obj_has_state(chip, LV_STATE_CHECKED))
+            continue;
+        checked++;
+        lv_obj_t *text = lv_obj_get_child(chip, 0);
+        expected_checked = text && strcmp(lv_label_get_text(text), expected) == 0;
+    }
+    PS_CHECK(checked == 1);
+    PS_CHECK(expected_checked);
+}
+
+static void check_active_pane_opaque(lv_obj_t *root, const char *anchor, const char *visible) {
+    lv_obj_t *bar = segment_bar(root, anchor);
+    lv_obj_t *pane_root = bar ? lv_obj_get_parent(bar) : NULL;
+    lv_obj_t *label = test_ui_find_label_text(root, visible, false);
+    PS_CHECK(pane_root != NULL && label != NULL);
+    if (!pane_root || !label)
+        return;
+    lv_obj_t *pane = label;
+    while (pane && lv_obj_get_parent(pane) != pane_root)
+        pane = lv_obj_get_parent(pane);
+    PS_CHECK(pane != NULL);
+    if (pane) {
+        PS_CHECK(!lv_obj_is_hidden(pane));
+        PS_CHECK(lv_obj_get_style_opa(pane, LV_PART_MAIN) == LV_OPA_COVER);
+    }
+}
+
 void check_m17_tune(int32_t w, int32_t h) {
     ps_ui_model model;
     tune_capture capture = {0};
     lv_obj_t *content;
     lv_obj_t *card;
     test_ui_fill_live(&model, false, true);
+    model.animations = false;
     model.firmware = PS_FIRMWARE_KALICO;
     model.caps.flags |= PS_CAP_MPC | PS_CAP_TOOLHEAD;
     model.control_enabled = true;
@@ -162,11 +207,35 @@ void check_m17_tune(int32_t w, int32_t h) {
     lv_obj_update_layout(content);
     lv_refr_now(NULL);
     test_ui_dump_ppm("console-tune-telemetry-unavailable", w, h);
+    model.snap.max_accel_valid = false;
+    model.snap.max_velocity_valid = false;
+    ps_ui_set_model(&model);
+    lv_obj_t *accel = find_card_by_title(content, "Max accel (mm/s^2)");
+    PS_CHECK(accel != NULL);
+    if (accel) {
+        PS_CHECK(control_disabled(accel, "+"));
+        PS_CHECK(control_disabled(accel, "-"));
+        test_ui_click_label_button(accel, "+");
+        test_ui_click_label_button(accel, "-");
+    }
+    lv_obj_t *velocity = find_card_by_title(content, "Max velocity (mm/s)");
+    PS_CHECK(velocity != NULL);
+    if (velocity) {
+        PS_CHECK(control_disabled(velocity, "+"));
+        PS_CHECK(control_disabled(velocity, "-"));
+        test_ui_click_label_button(velocity, "+");
+        test_ui_click_label_button(velocity, "-");
+    }
+    PS_CHECK(capture.commands.calls == 7);
+    model.snap.max_accel_valid = true;
+    model.snap.max_velocity_valid = true;
     model.snap.state = PS_PRINT_STANDBY;
     ps_ui_set_model(&model);
     test_ui_click_label_button(content, "Calibrate");
     test_ui_click_label_button(content, "PID / MPC & Level");
     lv_obj_update_layout(content);
+    check_segment_selected(content, "PID / MPC & Level", "PID / MPC & Level");
+    check_active_pane_opaque(content, "PID / MPC & Level", "Kalico MPC filament feedforward");
     lv_refr_now(NULL);
     test_ui_dump_ppm("console-pid-mpc", w, h);
     card = find_card_by_title(content, "Kalico MPC filament feedforward");
@@ -249,6 +318,7 @@ void check_m17_mesh(int32_t w, int32_t h) {
     gcode_capture capture = {0};
     lv_obj_t *content;
     test_ui_fill_live(&model, false, true);
+    model.animations = false;
     model.control_enabled = true;
     model.active_screen = PS_SCREEN_ID_console;
     ps_console_show_tab(2);
@@ -302,6 +372,9 @@ void check_m17_mesh(int32_t w, int32_t h) {
         }
         PS_CHECK(test_ui_find_label_text(ps_ui_layer(), "Invalid mesh profile name", false) !=
                  NULL);
+        lv_obj_update_layout(content);
+        check_segment_selected(content, "Input Shaper", "Bed Mesh");
+        check_active_pane_opaque(content, "Input Shaper", "Moonraker bed mesh");
         lv_refr_now(NULL);
         test_ui_dump_ppm("console-mesh-profile-error", w, h);
     }

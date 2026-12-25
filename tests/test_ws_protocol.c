@@ -226,3 +226,92 @@ void test_init_resets_metadata_only(void) {
     PS_CHECK(session.ws.tx[0] == 'T' && session.console[0][0] == 'C');
     PS_CHECK(session.cmd_queue[0].intent.kind == PS_INTENT_HOME);
 }
+
+void test_handshake_request_bounds(void) {
+    ps_url url;
+    ps_ws ws;
+    ps_http_timeouts timeouts = fast_timeouts();
+    char path[1100];
+    char token[1100];
+    size_t max_request = 0;
+    bool rejected = false;
+    bool saw_1022 = false;
+    bool saw_1023 = false;
+    ps_err_t result;
+    PS_CHECK(ps_url_parse("http://127.0.0.1:1", &url) == PS_OK);
+
+    path[0] = '/';
+    memset(path + 1, 'a', sizeof(path) - 2);
+    path[sizeof(path) - 1] = '\0';
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, path, NULL, &timeouts, ps_now_ms()) == PS_ERR_TOO_LARGE);
+    PS_CHECK(ws.state == PS_WS_FAILED);
+    ps_ws_destroy(&ws);
+
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "websocket", NULL, &timeouts, ps_now_ms()) ==
+             PS_ERR_INVALID);
+    ps_ws_destroy(&ws);
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/bad path", NULL, &timeouts, ps_now_ms()) ==
+             PS_ERR_INVALID);
+    ps_ws_destroy(&ws);
+
+    for (size_t length = 700; length <= 1000; length++) {
+        path[length] = '\0';
+        ps_ws_init(&ws);
+        result = ps_ws_open_start(&ws, &url, path, NULL, &timeouts, ps_now_ms());
+        PS_CHECK(result == PS_OK || result == PS_ERR_TOO_LARGE);
+        if (result == PS_ERR_TOO_LARGE) {
+            rejected = true;
+            PS_CHECK(ws.state == PS_WS_FAILED);
+        } else {
+            PS_CHECK(ws.request_len > 0 && ws.request_len < sizeof(ws.request));
+            PS_CHECK(strstr(ws.request, "\r\n\r\n") != NULL);
+        }
+        ps_ws_destroy(&ws);
+        path[length] = 'a';
+    }
+
+    memset(token, 'b', sizeof(token) - 1);
+    token[sizeof(token) - 1] = '\0';
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms()) ==
+             PS_ERR_TOO_LARGE);
+    PS_CHECK(ws.state == PS_WS_FAILED);
+    ps_ws_destroy(&ws);
+
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", "bad token", &timeouts, ps_now_ms()) ==
+             PS_ERR_INVALID);
+    ps_ws_destroy(&ws);
+
+    for (size_t length = 700; length <= 1000; length++) {
+        token[length] = '\0';
+        ps_ws_init(&ws);
+        result = ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms());
+        PS_CHECK(result == PS_OK || result == PS_ERR_TOO_LARGE);
+        if (result == PS_ERR_TOO_LARGE) {
+            rejected = true;
+            PS_CHECK(ws.state == PS_WS_FAILED);
+        } else {
+            PS_CHECK(ws.request_len > 0 && ws.request_len < sizeof(ws.request));
+            PS_CHECK(strstr(ws.request, "\r\n\r\n") != NULL);
+            if (ws.request_len > max_request) {
+                max_request = ws.request_len;
+            }
+            if (ws.request_len == sizeof(ws.request) - 2) {
+                saw_1022 = true;
+            }
+            if (ws.request_len == sizeof(ws.request) - 1) {
+                saw_1023 = true;
+            }
+        }
+        ps_ws_destroy(&ws);
+        token[length] = 'b';
+    }
+    PS_CHECK(rejected);
+    PS_CHECK(max_request > 0 && max_request < sizeof(ws.request));
+    PS_CHECK(saw_1022);
+    PS_CHECK(saw_1023);
+}

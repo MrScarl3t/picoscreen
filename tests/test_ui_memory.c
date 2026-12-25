@@ -127,7 +127,7 @@ void check_thumb_tiles_lvgl_heap(int32_t w, int32_t h) {
     ps_ui_show_screen(PS_SCREEN_ID_print);
     lv_obj_update_layout(ps_shell_content());
     lv_refr_now(lv_display_get_default());
-    test_ui_dump_ppm("thumb-tiles-12", w, h);
+    test_ui_dump_ppm("print-thumb-tiles-12", w, h);
     content = ps_shell_content();
     for (uint8_t i = 0; i < model.file_count; i++) {
         snprintf(name, sizeof(name), "print %u", (unsigned)(i + 1));

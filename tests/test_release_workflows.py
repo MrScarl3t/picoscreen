@@ -3,6 +3,7 @@
 import io
 import os
 from pathlib import Path
+import re
 import runpy
 import subprocess
 import tarfile
@@ -13,6 +14,8 @@ ROOT = Path(__file__).resolve().parent.parent
 RELEASE = (ROOT / ".github/workflows/release.yml").read_text()
 RECOVER = (ROOT / ".github/workflows/recover-pages.yml").read_text()
 NIGHTLY = (ROOT / ".github/workflows/nightly.yml").read_text()
+SWITCH_BAT = (ROOT / "scripts/switch-printer-ui.bat").read_text()
+SWITCH_PS1 = (ROOT / "scripts/switch-printer-ui.ps1").read_text()
 
 
 class WorkflowChecks(unittest.TestCase):
@@ -42,7 +45,9 @@ class WorkflowChecks(unittest.TestCase):
         for guard in ("len(files)==48", "len(names)==len(set(names))",
                       "generate-release-manifest.py", "--draft", "--verify-tag",
                       'digest(p)==digest(remote/p.name)', 'sort_by(.published_at, .id)',
-                      'select(.tag_name == $tag and .draft == true)'):
+                      'select(.tag_name == $tag and .draft == true)', 'trap cleanup EXIT',
+                      'published=1', 'git/refs/tags/v$VERSION',
+                      'gh release edit "v$VERSION" --draft=false'):
             self.assertIn(guard, RELEASE)
         for guard in ("merge-base --is-ancestor", "sha256sum --check --status",
                       'sort_by(.published_at, .id)', 'd.get("channel")==c'):
@@ -53,13 +58,44 @@ class WorkflowChecks(unittest.TestCase):
             "public_endpoint_violations"
         ]
         subnet = ".".join(("192", "168", "4"))
+        private = (
+            ".".join(("10", "1", "2", "3")),
+            ".".join(("172", "16", "0", "1")),
+            ".".join(("172", "31", "255", "254")),
+            ".".join(("169", "254", "3", "4")),
+        )
         for value in (subnet + ".12", "." + str(145), "printer" + ":7125",
-                      "lab-printer" + ".local:8080", "10.1.2.3" + ":7125"):
+                      "lab-printer" + ".local:8080", private[0] + ":7125", *private):
             self.assertTrue(violates(f"'{value}'"))
         for value in ("127.0.0.1:7125", ".".join(("192", "0", "2", "141")) + ":7125",
                       "198.51.100.10:7125", "203.0.113.17:7125", "v0.0.145",
                       "oklch(59.6% 0.145 163.225)", "Creality K1 Max"):
             self.assertFalse(violates(f"'{value}'"))
+
+    def test_switch_wrappers_propagate_failures(self):
+        self.assertIn("exit /b %ERRORLEVEL%", SWITCH_BAT)
+        self.assertIn("fi && echo picoscreen started", SWITCH_BAT)
+        self.assertIn("fi && echo grumpyscreen started", SWITCH_BAT)
+        self.assertIn("exit $LASTEXITCODE", SWITCH_PS1)
+        self.assertIn('fi && echo "picoscreen: $(cat /var/run/picoscreen.pid 2>/dev/null)"', SWITCH_PS1)
+        self.assertIn('fi && echo "grumpyscreen: $(cat /var/run/gui.pid 2>/dev/null)"', SWITCH_PS1)
+        for script in (SWITCH_BAT, SWITCH_PS1):
+            for marker in ("failed to stop grumpyscreen", "failed to stop picoscreen",
+                           "failed to restore grumpyscreen", "failed to restore picoscreen"):
+                self.assertIn(marker, script)
+            self.assertNotIn("; echo picoscreen started", script)
+            self.assertNotIn("; echo grumpyscreen started", script)
+
+    def test_tier_strip_script_matches_cmake(self):
+        cmake = (ROOT / "CMakeLists.txt").read_text()
+        block = cmake.split("if(_ps_tier_id GREATER_EQUAL 3)", 1)[1].split("endif()", 1)[0]
+        entries = re.findall(r"list\(APPEND PS_TIER_(CORE|NET|UI|APP)_SOURCES (src/\S+)\)", block)
+        expected = {f"ps_{target.lower()}.dir/{source}.o" for target, source in entries}
+        script = (ROOT / "scripts/check-tier-strip.sh").read_text()
+        listed = set(re.findall(r"ps_(?:core|net|ui|app)\.dir/src/\S+\.c\.o", script))
+        listed.discard("ps_core.dir/src/core/ps_diag.c.o")
+        self.assertEqual(expected, listed)
+        self.assertIn("ps_core.dir/src/core/ps_diag.c.o", script)
 
     def test_recovery_extraction_rejects_bad_entries(self):
         command = next(line.strip() for line in RECOVER.splitlines()

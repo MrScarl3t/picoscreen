@@ -138,16 +138,16 @@ sha256_of() {
 verify_binary() {
     local bin=$1 isa=$2 machine
     [[ -f $bin ]] || fail "missing binary: $bin"
-    if readelf -d "$bin" 2>/dev/null | grep -q 'NEEDED'; then
+    if readelf -d "$bin" 2>/dev/null | grep 'NEEDED' >/dev/null; then
         fail "$isa binary has DT_NEEDED entries"
     fi
-    if readelf -l "$bin" 2>/dev/null | grep -q 'INTERP'; then
+    if readelf -l "$bin" 2>/dev/null | grep 'INTERP' >/dev/null; then
         fail "$isa binary has a dynamic interpreter"
     fi
-    if readelf -S "$bin" 2>/dev/null | grep -q '\.symtab'; then
+    if readelf -S "$bin" 2>/dev/null | grep '\.symtab' >/dev/null; then
         fail "$isa binary is not stripped"
     fi
-    file "$bin" | grep -q 'statically linked' ||
+    file "$bin" | grep 'statically linked' >/dev/null ||
         fail "$isa binary is not statically linked"
     machine=$(readelf -h "$bin" | sed -n 's/^ *Machine: *//p' | head -n 1)
     case $isa in

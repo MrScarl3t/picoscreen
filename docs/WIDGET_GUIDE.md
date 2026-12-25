@@ -8,7 +8,7 @@ Status: authoring contract for M1+; implementation starts in M2. Keep current.
   default `hw_guard`, and tier. Included by `src/layout/ps_layout.c` (defaults,
   id validation) and `src/ui/screens/ps_home_tiles.c` (captions).
 - `src/ui/screens.def`: `X(id, icon, title, symbol, guard, tier)` — screen id,
-  nav icon (`m3e_icon_id_t`), navigation label/fallback symbol, guard, tier.
+  nav icon (`ps_ui_m3_icon_id_t`), navigation label/fallback symbol, guard, tier.
   Included by `src/ui/ps_shell.c` (nav items), `src/ui/ps_ui_nav.c` (factory table
   `ps_screen_<id>`), and `src/ui/screens_ids.h` (`PS_SCREEN_ID_*` enum). Screen
   order is Home, Spools, Print, Console, System; Spools is tier-gated at 3.
@@ -25,10 +25,11 @@ factory; never copy switch tables or boilerplate lists into multiple files.
 ## Adding a screen or widget
 
 1. Add the registry entry in the matching `.def` file.
-2. Implement a factory in `src/ui/` using `m3e_*` primitives only.
+2. Implement a factory in `src/ui/` using `ps_ui_m3_*` primitives and
+   `src/ui/widgets/` (composing locked `third_party/m3_factory/`) only.
 3. Bind state through `lv_subject`; no direct backend access or blocking I/O.
 4. Add a headless RGB565 snapshot test at affected breakpoints.
-5. Update `docs/M3E_CATALOG.md` if a reusable m3e component changed.
+5. Update `docs/M3E_CATALOG.md` if a reusable first-party widget or m3_factory boundary changed.
 6. Run `/check` in WSL.
 
 The Home tile grid builds its widgets in `ps_home_tiles.c`.
@@ -43,14 +44,14 @@ all five JSON catalogs as described in [I18N.md](I18N.md).
   `ps_ui_pad` to remove gaps around unused slots and `ps_ui_scrollbar_gutter`
   on the list to keep the scrollbar clear of status chips.
 
-- Cards and tiles lead with `m3e_icon_badge_*` (26-32 px tonal squircle); the
+- Cards and tiles lead with `ps_ui_m3_icon_badge_*` (26-32 px tonal squircle); the
   badge is never clickable and bubbles events so the whole card stays the hit
   target. Bind clicks with `bind_clickable_tree()` in tiles.
 - Standard cards use `SURFACE_CONTAINER` with 8 dp compact or 12 dp regular
   padding. Use the Outlined variant where the card needs an explicit boundary.
 - Keep action and tab groups in flex rows that can wrap on narrow displays.
   Give live values and badges their own space inside the card header.
-- Segmented controls are one `m3e_chip_bar`/`ps_ui_segment` shell on
+- Segmented controls are one `ps_ui_m3_chip_bar`/`ps_ui_segment` shell on
   `SURFACE_LOW` with a 1 px `OUTLINE_VARIANT` hairline and a
   `PRIMARY_CONTAINER` active chip; never border the active chip. For tab
   changes, call `ps_ui_segment_select()` with the previous and new indices
@@ -58,7 +59,7 @@ all five JSON catalogs as described in [I18N.md](I18N.md).
   slides and content fades only when the model enables motion; the duration
   follows the configured motion speed.
 - Compact buttons cap at 30 px. `ps_ui_text_font(button, ...)` does not reach an
-  `m3e_button` label, which installs its own local font style; target
+  `ps_ui_m3_button` label; target
   `lv_obj_get_child(button, 0)` instead. The bundled Montserrat has no U+00B7,
   so separators use U+2022 (`•`).
 
@@ -74,10 +75,11 @@ that boundary. It uses the cached thumbnail or the standard cube. The preview
 owns a UI timer that stops with the screen
 and pauses when the display enters dark sleep.
 
-- Screens never call `lv_obj_set_style_*` directly; use `m3e_tokens` roles.
-  Text uses `m3e_label_create` with `M3E_TEXT_MICRO`/`CAPTION`/`LABEL`/`BODY`/
-  `TITLE`; do not hardcode fonts in screens.
-- Use `m3e_allow_child_shadows()` on containers that enclose elevated children
+- Screens never call `lv_obj_set_style_*` directly or use raw hex literals;
+  use `ps_ui_m3` role tokens.
+  Text uses `ps_ui_m3_label_create` with `ps_ui_m3_text_role_t` roles
+  (`MICRO`/`CAPTION`/`LABEL`/`BODY`/`TITLE`); do not hardcode fonts in screens.
+- Use `ps_ui_m3_allow_child_shadows()` on containers that enclose elevated children
   and need an expanded clip region. Keep padding symmetric.
 - Use `ps_ui_toast_show()` for timed command feedback. The Snackbar owns its
   dismissal timer and slides on expressive and essential motion settings.
@@ -89,9 +91,9 @@ and pauses when the display enters dark sleep.
   compact profiles and the Print media card factory for computed file grids.
   Use `ps_ui_surface_box()` for passive surfaces and `ps_ui_action_button()`
   for pressable controls.
-- `m3e_slider_safe_create()` returns the slider inside its padded touch wrapper.
-  Bind or listen on the slider. Use `m3e_slider_animate_to()` for preset changes
-  and `m3e_slider_is_animating()` to defer rebuilds until the glide completes.
+- `ps_ui_m3_slider_safe_create()` returns the slider inside its padded touch wrapper.
+  Bind or listen on the slider. Use `ps_ui_m3_slider_animate_to()` for preset changes
+  and `ps_ui_m3_slider_is_animating()` to defer rebuilds until the glide completes.
   Use `LV_EVENT_VALUE_CHANGED` for live previews and `LV_EVENT_READY` to submit
   a completed pointer change.
 - Prefer subject/observer updates over rebuilding objects. Bind values such as
@@ -109,7 +111,7 @@ and pauses when the display enters dark sleep.
   `ps_console_keyboard`, `ps_system_pages`, `ps_system_network`,
   `ps_system_printers`, `ps_system_recovery`, `ps_system_utility`,
   `ps_modals_actions`, `ps_modal_color`, `ps_text_keyboard`, `ps_calibration`)
-  to respect the 300-line rule instead of growing one screen file.
+  to keep cohesion high and avoid growing one screen file (no fixed line cap; zero mutual C-file call pairs).
 - System controls persist settings through `ps_ui_notify_setting()` (live
   hardware/settings apply + debounced config save) and app-hosted commands
   through `ps_ui_request_action()`; never touch config or printer files from a
@@ -126,7 +128,7 @@ rate, total and average duration, and filament mass.
 
 ## M14.5 shared UI additions
 
-- Theme/color: `m3e_style_apply_fill()` applies fill-only shared token styles;
+- Theme/color: `ps_ui_m3_style_apply_fill()` applies fill-only shared token styles;
   role surfaces rebind and fully refresh on theme/seed changes. Display & Theme
   and Wizard Step4 add a 7th rainbow seed pill opening the shared compact HSL
   Custom Seed Color modal (hue/sat/light sliders, live swatch/hex; Apply
@@ -147,8 +149,8 @@ rate, total and average duration, and filament mass.
   Active badge, add/edit/rename, delete confirmation + last-printer guard, and
   Switch; switching reconfigures the live session without a binary restart and
   persists `moonraker_url`.
-- Coverage: all screens keep <=300 lines with zero raw `lv_obj_set_style_*` and
-  zero 6-digit hex literals.
+- Coverage: all screens stay cohesive (no fixed line cap; zero mutual C-file call
+  pairs) with zero raw `lv_obj_set_style_*` and zero 6-digit hex literals.
 
 ## M17 Console tune & calibrate additions
 
@@ -182,10 +184,10 @@ rate, total and average duration, and filament mass.
   an error toast. Cancel and root delete clear static state for safe
   `lv_obj_clean(lv_layer_top())`.
 - Display & Theme adds a `Touch` heading and `Calibrate touch` action that
-  opens `ps_calibration_open()`; the overlay uses `m3e_tokens` role styles and
-  `m3e_button` without adding an m3e module.
+  opens `ps_calibration_open()`; the overlay uses `ps_ui_m3` role styles and
+  `ps_ui_m3_button` without adding a vendored module.
 - Coverage: offline CTest targets now include `http_async`, `spools_net`, and
-  `updates_net`; screen rules remain <=300 lines, zero raw
+  `updates_net`; screen rules remain cohesive with zero mutual C-file call pairs, zero raw
   `lv_obj_set_style_*`, and zero 6-digit hex literals.
 
 ## M19 optional hardware and capability-gated UI
@@ -263,20 +265,21 @@ Related: module or catalog entry.
   `E-STOP` label; it is never reduced to an unlabeled round icon.
 - Snapshot or device evidence exists before visual acceptance.
 - Graph legends are individual toggles: each visible series label toggles only
-  its own line (`m3e_graph_set_series_visible()`) and has horizontal padding
+  its own line (`ps_ui_m3_graph_set_series_visible()`) and has horizontal padding
   around the temperature label. Series colors come from
-  `m3e_series_rgb()`, never hex literals in screens.
-- Temperature dials use `m3e_temp_dial_*` inside a dialog; the dial is the
+  `ps_ui_m3_graph_add_series()` roles or `ps_ui_palette`, never hex literals in screens.
+- Temperature dials use `ps_ui_m3_temp_dial_*` inside a dialog; the dial is the
   single source of truth and presets/steps mutate it, Apply submits the value.
 - Theme/seed changes refresh role surfaces; fill-only surfaces use
-  `m3e_style_apply_fill()`. WiFi status must stay cached during rebuilds; never
+  `ps_ui_m3_style_apply_fill()`. WiFi status must stay cached during rebuilds; never
   fork `wpa_cli`/`ip` from a page builder.
 - Run `PS_UI_RENDER_DIR=<dir> test_ui` then
   `PS_UI_RENDER_DIR=<dir> python3 scripts/check-ui-refs.py` before claiming
   visual parity; the checker enforces palette, bounds, modal, and source rules.
-- Production C files stay <= 300 lines and warnings stay clean. Run
-  `python3 scripts/check-source-policy.py` to check size limits, contracts, and
-  banned functions before review.
+- Production C files follow cohesion-based modularity (no fixed line cap; zero
+  mutual C-file call pairs) and warnings stay clean. Run
+  `python3 scripts/check-source-policy.py` to check cohesion, contracts, zero raw
+  style/hex rules, and banned functions before review.
 
 ## Sizing widgets
 

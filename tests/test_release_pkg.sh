@@ -28,10 +28,10 @@ machine_of() {
 verify_binary() {
     local bin=$1 isa=$2 machine
     [[ -f $bin ]] || fail "missing binary $bin"
-    readelf -d "$bin" 2>/dev/null | grep -q 'NEEDED' && fail "$bin has DT_NEEDED"
-    readelf -l "$bin" 2>/dev/null | grep -q 'INTERP' && fail "$bin has INTERP"
-    readelf -S "$bin" 2>/dev/null | grep -q '\.symtab' && fail "$bin is not stripped"
-    file "$bin" | grep -q 'statically linked' || fail "$bin is not static"
+    readelf -d "$bin" 2>/dev/null | grep 'NEEDED' >/dev/null && fail "$bin has DT_NEEDED"
+    readelf -l "$bin" 2>/dev/null | grep 'INTERP' >/dev/null && fail "$bin has INTERP"
+    readelf -S "$bin" 2>/dev/null | grep '\.symtab' >/dev/null && fail "$bin is not stripped"
+    file "$bin" | grep 'statically linked' >/dev/null || fail "$bin is not static"
     machine=$(machine_of "$bin")
     case $isa in
     armv7) [[ $machine == ARM* ]] || fail "armv7 machine is '$machine'" ;;
@@ -40,6 +40,49 @@ verify_binary() {
     mipsel) [[ $machine == MIPS* ]] || fail "mipsel machine is '$machine'" ;;
     esac
 }
+
+check_forbidden_fixture() {
+    local section=$1 fakebin=$TMP/fakebin dummy=$TMP/fake.bin
+    mkdir -p "$fakebin"
+    : >"$dummy"
+    cat >"$fakebin/file" <<'SH'
+#!/bin/sh
+echo "ELF 64-bit LSB executable, statically linked"
+SH
+    cat >"$fakebin/readelf" <<'SH'
+#!/bin/sh
+case "$1:${FORBIDDEN_SECTION:-}" in
+-d:NEEDED)
+    echo " 0x0000000000000001 (NEEDED) Shared library: [libc.so.6]"
+    awk 'BEGIN { for (i = 0; i < 5000; i++) print " 0x0000000000000000 padding line for pipe pressure" }'
+    exit 0 ;;
+-l:INTERP)
+    echo "  INTERP 0x0000000000000318"
+    awk 'BEGIN { for (i = 0; i < 5000; i++) print "  LOAD padding line for pipe pressure" }'
+    exit 0 ;;
+-S:SYMTAB)
+    echo "  [12] .symtab           SYMTAB"
+    awk 'BEGIN { for (i = 0; i < 5000; i++) print "  [13] .padding          PROGBITS" }'
+    exit 0 ;;
+-h:*)
+    echo "  Machine: Advanced Micro Devices X86-64"
+    exit 0 ;;
+*)
+    echo "  harmless readelf output"
+    exit 0 ;;
+esac
+SH
+    chmod +x "$fakebin/file" "$fakebin/readelf"
+    if (PATH="$fakebin:$PATH" FORBIDDEN_SECTION="$section" verify_binary "$dummy" x86_64) \
+        >/dev/null 2>&1; then
+        fail "verify_binary accepted forbidden fixture '$section'"
+    fi
+    pass "verify_binary rejects forbidden fixture '$section'"
+}
+
+check_forbidden_fixture NEEDED
+check_forbidden_fixture INTERP
+check_forbidden_fixture SYMTAB
 
 validate_sbom() {
     local sbom=$1 expected_version=$2

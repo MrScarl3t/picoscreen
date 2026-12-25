@@ -582,6 +582,10 @@ if(PS_BUILD_TESTS)
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_stage_release_pages.py")
   add_test(NAME release_workflows
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_release_workflows.py")
+  add_test(NAME i18n
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_i18n.py")
+  add_test(NAME capture_html_refs
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_capture_html_refs.py")
   add_test(NAME publish_release
     COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_publish_release.sh")
   foreach(_ps_test core str file_atomic cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)

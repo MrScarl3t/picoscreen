@@ -193,6 +193,23 @@ void test_phase2_intents(void) {
     PS_CHECK(check_intent(ps_intent_spool_weight(2, INFINITY)) == PS_ERR_INVALID);
     caps.flags &= ~PS_CAP_SPOOLMAN;
     PS_CHECK(check_intent(ps_intent_spool_weight(2, 100.0f)) == PS_ERR_UNSUPPORTED);
+
+    setup();
+    context.firmware = PS_FIRMWARE_KALICO;
+    context.session = PS_INTENT_OFFLINE;
+    context.now_ms = 999999;
+    gate.session_gen = 99;
+    gate.accepted_gen = 999;
+    setup();
+    PS_CHECK(context.firmware == PS_FIRMWARE_UNKNOWN);
+    PS_CHECK(context.session == PS_INTENT_CONTROL);
+    PS_CHECK(context.now_ms == 1500);
+    PS_CHECK(gate.session_gen == 7);
+    PS_CHECK(gate.accepted_gen == 0);
+    PS_CHECK(check_intent(ps_intent_mpc_calibrate(PS_HEATER_BED, 100.0f)) == PS_ERR_UNSUPPORTED);
+    PS_CHECK(check_intent(ps_intent_screws_tilt_calculate()) == PS_ERR_UNSUPPORTED);
+    context.firmware = PS_FIRMWARE_KLIPPER;
+    PS_CHECK(check_intent(ps_intent_screws_tilt_calculate()) == PS_ERR_CONFIRM_REQUIRED);
 }
 
 void test_phase2_encoding(void) {

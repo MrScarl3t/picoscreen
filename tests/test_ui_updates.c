@@ -7,6 +7,7 @@
 #include "test_ui_internal.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_intent.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
@@ -193,8 +194,11 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     strcpy(model.self_update_installed_version, "0.0.1");
     strcpy(model.self_update_available_version, "0.0.2");
     model.self_install_can_request = true;
+    model.control_enabled = true;
     model.dev_mode = true;
     model.active_screen = PS_SCREEN_ID_system;
+    bool prev_control = ps_ui_intent_control();
+    ps_ui_intent_set_control(true);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
     ps_ui_build(lv_screen_active(), &model);
@@ -242,6 +246,22 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     PS_CHECK(check_update_button_labels(content, "Update") == 3);
     PS_CHECK(check_update_button_labels(content, "Refresh") == 1);
     PS_CHECK(test_ui_count_label_text(content, "Update All", false) == 1);
+    const char *update_rows[] = {"klipper", "moonraker"};
+    for (size_t i = 0; i < sizeof(update_rows) / sizeof(update_rows[0]); i++) {
+        lv_obj_t *row_name = test_ui_find_label_text(content, update_rows[i], false);
+        PS_CHECK(row_name != NULL);
+        if (row_name) {
+            lv_obj_t *row = lv_obj_get_parent(lv_obj_get_parent(row_name));
+            lv_obj_t *update_label = test_ui_find_label_text(row, "Update", false);
+            PS_CHECK(update_label != NULL);
+            if (update_label)
+                PS_CHECK(!lv_obj_has_state(lv_obj_get_parent(update_label), LV_STATE_DISABLED));
+        }
+    }
+    lv_obj_t *all_label = test_ui_find_label_text(content, "Update All", false);
+    PS_CHECK(all_label != NULL);
+    if (all_label)
+        PS_CHECK(!lv_obj_has_state(lv_obj_get_parent(all_label), LV_STATE_DISABLED));
     int checks = 0;
     (void)ps_updates_take_refresh_request();
     ps_ui_set_action_observer(capture_check, &checks);
@@ -298,5 +318,6 @@ void check_m21_system_updates(int32_t w, int32_t h) {
     ps_ui_set_cfg_io(NULL, NULL, NULL);
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
+    ps_ui_intent_set_control(prev_control);
 }
 #endif

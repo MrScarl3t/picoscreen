@@ -59,7 +59,7 @@ void test_printer_caps(void) {
     loaded.firmware[2] = '|';
     loaded.firmware[3] = '\0';
     PS_CHECK(ps_printers_set_caps(0, &loaded) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_add("Workshop", "10.0.0.5", 7126) == PS_OK);
+    PS_CHECK(ps_printers_add("Workshop", "192.0.2.5", 7126) == PS_OK);
     PS_CHECK(ps_printers_caps(1, &loaded));
     PS_CHECK(strcmp(loaded.firmware, "unknown") == 0 && !loaded.webcam);
     memset(&loaded, 0, sizeof(loaded));
@@ -76,10 +76,10 @@ void test_printer_caps(void) {
     PS_CHECK(loaded.webcam && strcmp(loaded.kinematics, "cartesian") == 0);
     profile = *ps_printers_at(1);
     PS_CHECK(strcmp(profile.caps.firmware, "klipper") == 0);
-    PS_CHECK(ps_printers_update(1, "Workshop Renamed", "10.0.0.5", 7126) == PS_OK);
+    PS_CHECK(ps_printers_update(1, "Workshop Renamed", "192.0.2.5", 7126) == PS_OK);
     PS_CHECK(ps_printers_caps(1, &loaded) && strcmp(loaded.firmware, "klipper") == 0);
     PS_CHECK(loaded.webcam);
-    PS_CHECK(ps_printers_update(1, "Workshop Moved", "10.0.0.6", 7126) == PS_OK);
+    PS_CHECK(ps_printers_update(1, "Workshop Moved", "192.0.2.6", 7126) == PS_OK);
     PS_CHECK(ps_printers_caps(1, &loaded) && strcmp(loaded.firmware, "unknown") == 0);
     PS_CHECK(!loaded.webcam);
     PS_CHECK(!ps_printers_caps(2, &loaded));
@@ -163,11 +163,11 @@ void test_printers_store(void) {
     PS_CHECK(ps_printers_remove(1) == PS_OK);
     PS_CHECK(ps_printers_add("Hostname", "example.test", 7125) == PS_OK);
     PS_CHECK(ps_printers_remove(1) == PS_OK);
-    PS_CHECK(ps_printers_add("Workshop", "10.0.0.5", 7126) == PS_OK);
+    PS_CHECK(ps_printers_add("Workshop", "192.0.2.5", 7126) == PS_OK);
     PS_CHECK(ps_printers_count() == 2);
-    PS_CHECK(ps_printers_add("Duplicate", "10.0.0.5", 7126) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_add("Bad port", "10.0.0.5", 0) == PS_ERR_INVALID);
-    PS_CHECK(ps_printers_add("Bad host", "10.0.0.5/evil", 7126) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Duplicate", "192.0.2.5", 7126) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Bad port", "192.0.2.5", 0) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Bad host", "192.0.2.5/evil", 7126) == PS_ERR_INVALID);
     PS_CHECK(ps_printers_update(1, "Workshop 2", "192.0.2.2", 80) == PS_OK);
     profile = ps_printers_at(1);
     PS_CHECK(profile != NULL);
@@ -205,11 +205,11 @@ void test_printers_store(void) {
         char name[32];
         char host[32];
         snprintf(name, sizeof(name), "Profile %u", (unsigned)index);
-        snprintf(host, sizeof(host), "10.0.0.%u", (unsigned)(index + 10));
+        snprintf(host, sizeof(host), "192.0.2.%u", (unsigned)(index + 10));
         PS_CHECK(ps_printers_add(name, host, (int32_t)(7100 + index)) == PS_OK);
     }
     PS_CHECK(ps_printers_count() == PS_PRINTERS_MAX);
-    PS_CHECK(ps_printers_add("Overflow", "10.0.0.99", 7200) == PS_ERR_TOO_LARGE);
+    PS_CHECK(ps_printers_add("Overflow", "192.0.2.99", 7200) == PS_ERR_TOO_LARGE);
     file = fopen(store_path, "wb");
     PS_CHECK(file != NULL);
     if (file != NULL) {

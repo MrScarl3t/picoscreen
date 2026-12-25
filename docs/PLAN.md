@@ -7,8 +7,9 @@ milestone reports referenced below. Supersedes earlier phase plans and the
 ## Product
 
 PicoScreen is a native touchscreen control panel for Klipper/Moonraker printers,
-implemented in pure C11 with LVGL 9.6 and a standalone Material 3 Expressive
-component library (`libs/m3e`). It is a universal adapter: one source tree, no
+implemented in pure C11 with LVGL 9.6 and locked `third_party/m3_factory/`
+v1.5.0 Material 3 Expressive primitives (plus first-party widgets in
+`src/ui/widgets/`). It is a universal adapter: one source tree, no
 per-printer or per-board application builds, with runtime hardware and firmware
 discovery. It targets small kiosk displays from 480x320 upward, runs
 offline-first, and never requires a browser or cloud service.
@@ -39,8 +40,9 @@ HTML prototype and captures are archived from the tree at `05f1d3b`.
 - No `libuv`, `libhv`, `curl`, async runtime, FreeType, X11, or Wayland in the
   production path. mbedTLS is optional and compiled only for `pro`/`full`.
 - List-driven code uses single-source X-macro registries (`widgets.def`,
-  `screens.def`, `settings.def`). Source files stay modular and <= 300 lines
-  where practical. Every public header carries a 5-line contract comment.
+  `screens.def`, `settings.def`). Source files stay cohesive and modular
+  (zero mutual C-file call pairs; no fixed line cap). Every public header
+  carries a 5-line contract comment.
 
 ## Tier contract (locked at M1)
 
@@ -70,7 +72,7 @@ artifact.
 Acyclic module dependencies:
 
 ```
-app  -> ui   -> m3e
+app  -> ui   -> third_party/m3_factory
 app  -> ui   -> core
 app  -> net  -> core
 app  -> hal  -> core
@@ -79,11 +81,11 @@ src/probe -> net
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core` | Pure C11 domain types, snapshots, freshness, capabilities, typed intents/policy, layout schema and safe `hw_guard` AST. No I/O. |
+| `src/core` | Pure C11 domain types, snapshots, freshness, capabilities, typed intents/policy, layout schema, palette (`ps_ui_palette`), and safe `hw_guard` AST. No I/O. |
 | `src/net` | Non-blocking raw POSIX sockets, minimal HTTP/1.1 and WebSocket, streaming `jsmn`/`yyjson` parsing into fixed structs, capability introspection, reconnect. |
 | `src/hal` | Runtime framebuffer/input/backlight discovery, RGB565/BGR565/XRGB8888 conversion, touch calibration, host SDL2 adapter. |
-| `src/ui` | Screens and app widgets composed from `m3e` primitives, layout rendering, `lv_subject` bindings. |
-| `libs/m3e` | Standalone Material 3 Expressive component library. Zero Moonraker/printer dependency; own SDL2 gallery and headless RGB565 snapshots. |
+| `src/ui` | Screens, first-party widgets in `src/ui/widgets/`, palette/m3 bridge (`ps_ui_m3`), PNG writer (`ps_ui_png`), layout rendering, `lv_subject` bindings. |
+| `third_party/m3_factory` | Locked Material 3 Expressive 1.5.0 core and templates (`third_party/m3_factory.sha256`); upstream PR workflow. Retired `libs/m3e/` is gone. |
 | `src/app` | Tier/module selection, configuration, single `poll()` owner, bounded snapshot/intent queues, simulator wiring. |
 | `src/probe` | Read-only CLI diagnostics; no mutating endpoints. M1. |
 
@@ -94,28 +96,26 @@ transport attempt. Queues and parsers have fixed upper bounds. UI state uses
 native `lv_subject`/`lv_observer` bindings; screens do not poll or copy state
 manually.
 
-## Standalone Material 3 Expressive library (`libs/m3e`)
+## Vendored Material 3 Expressive library (`third_party/m3_factory`)
 
-`libs/m3e` compiles independently of PicoScreen and has no Klipper, Moonraker,
-filesystem, or network dependency. It ships its own SDL2 `gallery` preview and
-headless RGB565 snapshot tests so components can be reviewed in isolation.
+`third_party/m3_factory/` contains upstream Material 3 Expressive 1.5.0 `core/`
+(themes, HCT dynamic color, motion, depth, shape, typography, fonts, symbols,
+ripple, focus/IME hooks) and the 53 enabled `templates/` (`m3_tpl_*`), pinned
+by `third_party/m3_factory.sha256` and kept strictly read-only. Bugs or parity
+fixes go upstream in standalone `m3_factory` first, then re-vendor in a
+dedicated `chore(m3_factory): vendor ...` commit with `--update-m3-lock`.
+PicoScreen-specific composition lives in `src/ui/ps_ui_m3.{c,h}` and
+`src/ui/widgets/` (`ps_ui_button/card/nav/inputs/modal/viz`, `ps_viz_mesh`,
+`ps_viz_spool`, `ps_temp_dialog`). The pure-C palette/contrast math lives in
+`src/core/ps_ui_palette.{c,h}`; RGB565 PNG output lives in
+`src/ui/ps_ui_png.{c,h}`.
 
-| Module | Responsibility |
-| --- | --- |
-| `m3e_tokens` | HCT dynamic-seed palettes, shape/spacing/typography tokens, global `lv_style_t` roles. |
-| `m3e_motion` | `lv_anim_path_cb_t` Spatial (underdamped) and Effects (critically damped) springs; `off`/`essential`/`expressive` policies. |
-| `m3e_button` | Buttons, M3E Button Groups, Split Button, Hold-to-Wobble. |
-| `m3e_card` | Cards, surfaces, elevation/tonal containers. |
-| `m3e_nav` | Navigation rail/bar, tabs, breadcrumbs. |
-| `m3e_progress` | Linear/circular progress, activity indicators. |
-| `m3e_modal` | Dialogs, sheets, confirmation surfaces. |
-| `m3e_inputs` | Sliders, switches, segmented controls, fields, steppers. |
-| `m3e_viz` | Graphs, gauges, mesh/plot primitives with bounded buffers. |
-
-Screens and app widgets MUST compose `m3e_*` primitives and bind through
-`lv_subject`. Direct `lv_obj_set_style_*` calls, duplicated colors, or copied
-layout constants in `src/ui/screens/` are review failures unless explicitly
-documented as an app-specific override.
+Screens and widgets compose `third_party/m3_factory/` templates or
+`src/ui/widgets/` helpers through `ps_ui_m3` and bind through `lv_subject`.
+`src/ui/` (including screens and widgets) enforces zero raw
+`lv_obj_set_style_*` calls and zero 6-digit hex literals outside shrink-only
+legacy caps (currently empty); direct style calls, duplicated colors, or copied
+layout constants are review failures.
 
 ## Universal adapter contract
 
@@ -160,12 +160,13 @@ Runtime discovery, with safe fallback and diagnostics:
 - `picoscreen.cfg` remains the compatibility/import path for existing panel
   settings. Unknown keys are preserved where practical; secrets are never
   written to snapshots or logs.
-- Material 3 Expressive uses the `m3e_tokens` HCT generator to update global
-  `lv_style_t` role tokens, with dark/light roles and checked contrast.
-- `m3e_motion` implements underdamped Spatial springs and critically damped
-  Effects springs as custom `lv_anim_path_cb_t` curves. Policies are `off`
-  (`ultra-eco`), `essential` (`eco`), and `expressive` (`balanced`-`full`).
-  Reduced-motion always wins over expressive motion.
+- Material 3 Expressive uses HCT dynamic color and the first-party tonal
+  palette generator (`src/core/ps_ui_palette`) with `ps_ui_m3` style bridges
+  for global `lv_style_t` role tokens, dark/light roles, and checked contrast.
+- `ps_ui_m3` uses the vendored `m3_factory` motion curves (underdamped Spatial
+  and critically damped Effects springs) as custom `lv_anim_path_cb_t` curves.
+  Policies are `off` (`ultra-eco`), `essential` (`eco`), and `expressive`
+  (`balanced`-`full`). Reduced-motion always wins over expressive motion.
 - Reference breakpoints: `480x320`, `532x300`, `800x480`, `1024x600`,
   `480x800`, `720x720`. Layouts use proportional constraints and 48 px minimum
   touch targets, not printer-specific screens.
@@ -195,8 +196,9 @@ These documents are maintained at every milestone and kept concise:
 
 - `docs/ARCHITECTURE.md`: module graph, ownership, `poll()` loop, tier/dependency
   rules, and data flow.
-- `docs/M3E_CATALOG.md`: every `m3e_*` module, public API, motion/token variants,
-  and gallery/snapshot evidence.
+- `docs/M3E_CATALOG.md`: vendored `m3_factory` 1.5.0 core/templates, lock and
+  upstream workflow, first-party `src/ui/widgets/` APIs, palette/PNG modules,
+  motion/token variants, and snapshot evidence.
 - `docs/WIDGET_GUIDE.md`: how to add a screen/widget/setting through X-macro
   registries, `lv_subject` binding rules, and review checklist.
 - Every public `.h` file starts with a 5-line contract: purpose, ownership,
@@ -230,7 +232,7 @@ no `curl`/`libuv`/`libhv`/TLS in the artifact and zero `DT_NEEDED` for static
 production builds; no test contacts a printer. Cross ISA support is claimed only
 for targets that build and inspect successfully.
 
-### M2 - libs/m3e, LVGL 9.6, universal display/input, simulator, and layout engine
+### M2 - Material 3 components, LVGL 9.6, universal display/input, simulator, and layout engine
 
 M2 is split into two independently verifiable sub-milestones; each is committed
 only after `/check` passes.
@@ -242,10 +244,11 @@ only after `/check` passes.
   `532x300`, `480x320`, `480x800`, and `720x720` dark.
 - Vendor and configure LVGL 9.6 with `LV_COLOR_DEPTH 16`, 1/10-screen partial
   draw buffer, `lv_subject`/`lv_observer`, no FreeType/SVG/blur.
-- Build `libs/m3e` standalone (zero imports from `src/`) with `m3e_tokens`,
-  `m3e_motion`, buttons, cards, nav, progress, modal, inputs, and viz; ship its
-  SDL2 gallery and headless RGB565 dumper in Dark and Light modes.
-- Publish `docs/M3E_CATALOG.md` with the implemented component surface.
+- Build the initial standalone component library (retired in Phase 3D; current
+  UI composes locked `third_party/m3_factory` plus `src/ui/widgets/`) with
+  tokens, motion, buttons, cards, nav, progress, modal, inputs, and viz; ship
+  gallery and headless RGB565 snapshots in Dark and Light modes.
+- Publish `docs/M3E_CATALOG.md` with the component surface.
 
 #### M2b - Application UI
 
@@ -255,7 +258,7 @@ only after `/check` passes.
   `hw_guard`, and `picoscreen.cfg` import against the reference HTML.
 - Add headless framebuffer snapshot tests at all six breakpoints.
 
-Exit criteria: m3e gallery and snapshot matrices inspected; LVGL configuration
+Exit criteria: first-party snapshot matrices inspected; LVGL configuration
 and dependency inspection prove the required memory/display constraints;
 config/guard, calibration, and pixel-conversion tests pass; screens contain no
 raw style calls or duplicated tokens; no device claim without an on-device

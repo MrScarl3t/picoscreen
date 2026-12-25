@@ -8,7 +8,7 @@ on:
     inputs:
       tier:
         type: string
-        default: balanced
+        default: ''
 
 permissions:
   contents: read
@@ -19,13 +19,19 @@ concurrency:
 
 jobs:
   host:
-    name: Host ${{ matrix.build }}
+    name: Host ${{ matrix.build }} (${{ inputs.tier || matrix.tier }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        build: [release, sanitizer]
+        include:
+          - build: release
+            tier: balanced
+          - build: sanitizer
+            tier: ultra-eco
+          - build: sanitizer
+            tier: full
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -41,7 +47,7 @@ jobs:
       - name: Configure
         shell: bash
         env:
-          PS_TEST_TIER: ${{ inputs.tier || 'balanced' }}
+          PS_TEST_TIER: ${{ inputs.tier || matrix.tier }}
         run: |
           if [[ '${{ matrix.build }}' == sanitizer ]]; then
             cmake -S . -B build -G Ninja -DPS_TIER="$PS_TEST_TIER" -DPS_BUILD_TESTS=ON \
@@ -60,7 +66,7 @@ jobs:
           ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
           UBSAN_OPTIONS: halt_on_error=1
         run: |
-          export PS_UI_RENDER_DIR="$RUNNER_TEMP/picoscreen-ui-${{ matrix.build }}"
+          export PS_UI_RENDER_DIR="$RUNNER_TEMP/picoscreen-ui-${{ matrix.build }}-${{ inputs.tier || matrix.tier }}"
           mkdir -p "$PS_UI_RENDER_DIR"
           ctest --test-dir build --output-on-failure --no-tests=error
           python3 scripts/check-ui-refs.py

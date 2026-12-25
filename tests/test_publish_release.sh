@@ -117,6 +117,10 @@ if args[:2] == ["release", "create"]:
     sys.exit(0)
 
 if args[:2] == ["release", "edit"]:
+    marker = os.environ.get("GH_TEST_FAIL_PUBLISH_ONCE")
+    if marker and not pathlib.Path(marker).exists():
+        pathlib.Path(marker).write_text("injected publish failure\n")
+        sys.exit(1)
     if "--draft=false" in args:
         tag = args[2]
         state = load_state()
@@ -167,6 +171,17 @@ doc = json.load(open(sys.argv[1]))
 assert doc['bomFormat'] == 'CycloneDX' and {'LVGL', 'yyjson', 'musl'} <= {c['name'] for c in doc['components']}
 PY
 grep -q 'Device Creality K1 Max: passed' "$tmp/release/release-notes.md"
+fail_marker="$tmp/fail-publish-$version"
+if GH_TEST_FAIL_PUBLISH_ONCE="$fail_marker" bash "$root/scripts/publish-release.sh" upload "$version" stable "$tmp/release" 2>/dev/null; then
+    exit 1
+fi
+test -e "$fail_marker"
+python3 - "$tmp/gh-state.json" "$version" <<'PY'
+import json, pathlib, sys
+state = json.loads(pathlib.Path(sys.argv[1]).read_text())
+tag = "v" + sys.argv[2]
+assert not any(r.get("tag_name") == tag for r in state["releases"]), "failed publish left draft behind"
+PY
 bash "$root/scripts/publish-release.sh" upload "$version" stable "$tmp/release"
 if [ "$version" = 0.0.24 ]; then
     grep -qx -- '--prerelease' "$tmp/gh.args"
@@ -186,4 +201,4 @@ rm "$tmp/gh.args"
 if bash "$root/scripts/publish-release.sh" upload "$version" stable "$tmp/release" 2>/dev/null; then exit 1; fi
 test ! -e "$tmp/gh.args"
 done
-echo 'ok - full matrix prepare and fake upload; invalid inputs rejected'
+echo 'ok - full matrix prepare, retry after failed publish, and fake upload; invalid inputs rejected'

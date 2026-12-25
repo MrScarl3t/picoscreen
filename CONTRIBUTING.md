@@ -44,8 +44,8 @@ licensable. Do not submit code you cannot license under these terms.
   `third_party/m3_factory.sha256`); send bugs or Material 3 1.5.0 parity fixes as
   PRs to the standalone `m3_factory` upstream, and keep app widgets in
   `src/ui/widgets/`.
-- Keep `libs/m3e/` standalone: no Klipper, Moonraker, network, or filesystem
-  dependency.
+- Keep app-specific widgets in `src/ui/widgets/`; never modify the vendored
+  `third_party/m3_factory/` tree or its SHA-256 manifest.
 - Update affected docs when behavior or public interfaces change.
 - Do not edit `CMakeLists.txt` in unrelated PRs; call out needed build changes
   in the PR description.
@@ -85,7 +85,7 @@ Formatting and static checks:
 ```sh
 clang-format -i path/to/touched.c path/to/touched.h
 # third_party/m3_factory is upstream-clean and excluded, matching ci.yml
-find src tests sim libs/m3e -type f \( -name '*.c' -o -name '*.h' \) -print0 \
+find src tests sim -type f \( -name '*.c' -o -name '*.h' \) -print0 \
   | xargs -0 -r clang-format --dry-run --Werror
 python3 scripts/check-source-policy.py
 python3 scripts/check-ui-refs.py

@@ -346,6 +346,8 @@ static void test_adaptive_preheat(void) {
     PS_CHECK(check_intent(ps_intent_preheat_tool(0, 3, false)) == PS_OK);
 }
 
+void teardown(void);
+
 int main(void) {
     test_valid_kinds();
     test_session_and_freshness();
@@ -365,5 +367,6 @@ int main(void) {
     test_select_tool_capabilities();
     test_phase2_intents();
     test_phase2_encoding();
+    teardown();
     return ps_test_report("intent");
 }

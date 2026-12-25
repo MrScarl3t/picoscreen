@@ -31,7 +31,7 @@ static void test_status_and_routes(void) {
     PS_CHECK(got);
     PS_CHECK(st.connected);
     PS_CHECK(strcmp(st.ssid, "Cafe Lab") == 0);
-    PS_CHECK(strcmp(st.ip, "10.0.0.42") == 0);
+    PS_CHECK(strcmp(st.ip, "192.0.2.42") == 0);
     PS_CHECK(fixture_text("wifi_status_disconnected.txt", text, sizeof(text)));
     memset(&st, 0, sizeof(st));
     got = false;
@@ -46,21 +46,21 @@ static void test_status_and_routes(void) {
     PS_CHECK(fixture_text("wifi_ip_addr.txt", text, sizeof(text)));
     out[0] = '\0';
     ps_wifi_parse_ipv4_inet(text, out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.42") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.42") == 0);
     PS_CHECK(fixture_text("wifi_ip_route.txt", text, sizeof(text)));
     out[0] = '\0';
     ps_wifi_parse_gateway(text, "wlan0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.1") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.1") == 0);
     out[0] = '\0';
     ps_wifi_parse_gateway(text, "eth0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.254") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.254") == 0);
     out[0] = '\0';
     ps_wifi_parse_gateway(text, "wwan0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.254") == 0);
-    ps_wifi_parse_gateway("default via 10.1.0.1 dev wlan00\n"
-                          "default via 10.0.0.1 dev wlan0 metric 200\n",
+    PS_CHECK(strcmp(out, "192.0.2.254") == 0);
+    ps_wifi_parse_gateway("default via 198.51.100.1 dev wlan00\n"
+                          "default via 192.0.2.1 dev wlan0 metric 200\n",
                           "wlan0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.1") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.1") == 0);
     ps_wifi_parse_gateway("default via 192.0.2.1 dev eth0\n"
                           "default via 192.0.2.2 nexthop dev wlan00 nexthop dev wlan0\n",
                           "wlan0", out, sizeof(out));
@@ -68,15 +68,15 @@ static void test_status_and_routes(void) {
     PS_CHECK(fixture_text("wifi_proc_route.txt", text, sizeof(text)));
     out[0] = '\0';
     ps_wifi_parse_proc_gateway(text, "wlan0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.1") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.1") == 0);
     out[0] = '\0';
     ps_wifi_parse_proc_gateway(text, "eth0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.254") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.254") == 0);
     out[0] = '\0';
     ps_wifi_parse_proc_gateway(text, "missing0", out, sizeof(out));
-    PS_CHECK(strcmp(out, "10.0.0.254") == 0);
+    PS_CHECK(strcmp(out, "192.0.2.254") == 0);
     out[0] = '\0';
-    ps_wifi_parse_proc_gateway("wlan0\t00000000\t0100000A\t0000\t0\t0\t0\t00000000\t0\t0\t0\n",
+    ps_wifi_parse_proc_gateway("wlan0\t00000000\t010200C0\t0000\t0\t0\t0\t00000000\t0\t0\t0\n",
                                "wlan0", out, sizeof(out));
     PS_CHECK(out[0] == '\0');
 }

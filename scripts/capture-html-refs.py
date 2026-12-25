@@ -19,6 +19,8 @@ reproduces the same pixels.  Only the local ``file://`` document loads and
 ``http(s)`` requests are aborted, so the printer is never contacted.
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime
 import json
@@ -153,6 +155,23 @@ SET_PROBE_FONT_JS = """
 """
 
 GENERIC_FONT_RE = re.compile(r"^(?:ui-)?(?:serif|sans-serif|monospace|system-ui|cursive|fantasy)$", re.I)
+
+
+def requested_primary_font(stack: str) -> str | None:
+    """Return the first concrete (non-generic) family requested by a CSS stack."""
+    for family in re.split(r",\s*", stack):
+        family = family.strip(" '\"")
+        if family and not GENERIC_FONT_RE.match(family):
+            return family
+    return None
+
+
+def font_substitution(stack: str, rendered: set[str]) -> str | None:
+    """Return the missing primary family, ignoring unused fallbacks after a hit."""
+    primary = requested_primary_font(stack)
+    if primary is None or primary in rendered:
+        return None
+    return primary
 NETWORK_RE = re.compile(r"^https?://")
 
 
@@ -281,10 +300,9 @@ def font_fallbacks(browser: Browser, html_url: str) -> str:
             page.evaluate(SET_PROBE_FONT_JS, stack)
             fonts = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": probe})["fonts"]
             rendered = {font["familyName"] for font in fonts}
-            for family in re.split(r",\s*", stack):
-                family = family.strip(" '\"")
-                if family and not GENERIC_FONT_RE.match(family) and family not in rendered:
-                    substituted.setdefault(", ".join(sorted(rendered)) or "?", set()).add(family)
+            primary = font_substitution(stack, rendered)
+            if primary is not None:
+                substituted.setdefault(", ".join(sorted(rendered)) or "?", set()).add(primary)
     finally:
         context.close()
     return "; ".join(f"{', '.join(sorted(wanted))} -> {used}" for used, wanted in sorted(substituted.items()))

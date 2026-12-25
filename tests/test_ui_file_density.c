@@ -168,8 +168,22 @@ void check_print_layout_control_table(void) {
     lv_obj_t *chip = test_ui_find_label_text(content, "2x2", false);
     if (chip)
         PS_CHECK(lv_obj_has_state(lv_obj_get_parent(chip), LV_STATE_CHECKED));
-    test_ui_click_label_button(content, "Auto");
+    lv_obj_t *twobytwo_label = test_ui_find_label_text(content, "2x2", false);
+    PS_CHECK(twobytwo_label != NULL);
+    lv_obj_t *layout_seg =
+        twobytwo_label ? lv_obj_get_parent(lv_obj_get_parent(twobytwo_label)) : NULL;
+    lv_obj_t *auto_chip = layout_seg ? lv_obj_get_child(layout_seg, 0) : NULL;
+    lv_obj_t *twobytwo_chip = layout_seg ? lv_obj_get_child(layout_seg, 2) : NULL;
+    PS_CHECK(auto_chip != NULL);
+    PS_CHECK(twobytwo_chip != NULL);
+    if (auto_chip)
+        lv_obj_send_event(auto_chip, LV_EVENT_CLICKED, NULL);
     lv_obj_update_layout(content);
+    PS_CHECK(ps_ui_model_get()->file_layout == PS_PRINT_LAYOUT_AUTO);
+    if (auto_chip)
+        PS_CHECK(lv_obj_has_state(auto_chip, LV_STATE_CHECKED));
+    if (twobytwo_chip)
+        PS_CHECK(!lv_obj_has_state(twobytwo_chip, LV_STATE_CHECKED));
     ps_system_section_set(PS_SYS_COUNT);
     lv_obj_clean(lv_layer_top());
 }

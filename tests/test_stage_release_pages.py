@@ -91,8 +91,59 @@ def test_web_embed():
         assert not (beta / "embed.html").exists()
 
 
+def test_untrusted_release_notes_url():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for url in ("https://evil.test/releases/tag/v0.0.9",
+                    "javascript:alert(1)",
+                    "https://github.com/attacker/picoscreen/releases/tag/v0.0.9"):
+            release = stage(root / str(abs(hash(url))), "stable", release_notes_url=url)
+            index = (release / "index.html").read_text()
+            assert "v0.0.9 · Stable" in index
+            assert "https://github.com/MrScarl3t/picoscreen/releases/tag/v0.0.9" in index
+            assert url not in index
+
+
+def test_invalid_manifest_and_previous_channel():
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        first = stage(root, "stable")
+        bad_channel = {"channel": "beta", "version": "0.0.9",
+                       "sha256sums_url": "https://example.test/channels/stable-SHA256SUMS"}
+        manifest = root / "bad-channel.json"
+        manifest.write_text(json.dumps(bad_channel))
+        sums = root / "bad-channel.sums"
+        sums.write_text("checksums\n")
+        command = [sys.executable, str(SCRIPT), "--output", str(root / "bad-out"),
+                   "--channel", "stable", "--manifest", str(manifest), "--sha256sums", str(sums)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        assert result.returncode != 0 and "manifest channel mismatch" in result.stderr
+        for url in ("http://example.test/channels/stable-SHA256SUMS",
+                    "https://example.test/channels/wrong.txt",
+                    ""):
+            bad_channel.update(channel="stable", sha256sums_url=url)
+            manifest.write_text(json.dumps(bad_channel))
+            result = subprocess.run(command, capture_output=True, text=True)
+            assert result.returncode != 0 and "invalid manifest checksum URL" in result.stderr
+        previous = root / "bad-previous"
+        (previous / "channels").mkdir(parents=True)
+        (previous / "channels/stable.json").write_text(json.dumps(dict(bad_channel, channel="beta")))
+        (previous / "channels/stable-SHA256SUMS").write_text("checksums\n")
+        good = {"channel": "nightly", "version": "0.0.10",
+                "sha256sums_url": "https://example.test/channels/nightly-SHA256SUMS"}
+        manifest.write_text(json.dumps(good))
+        command = [sys.executable, str(SCRIPT), "--output", str(root / "prev-out"),
+                   "--channel", "nightly", "--manifest", str(manifest),
+                   "--sha256sums", str(sums), "--previous", str(previous)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        assert result.returncode != 0 and "invalid previous channel: stable" in result.stderr
+        assert (first / "channels/stable.json").exists()
+
+
 if __name__ == "__main__":
     test_staging()
     test_legacy_nightly_release()
     test_web_embed()
+    test_untrusted_release_notes_url()
+    test_invalid_manifest_and_previous_channel()
     print("ok - initial and sequential Pages staging")

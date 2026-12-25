@@ -1,5 +1,16 @@
 # PicoScreen Status
 
+Phase 0-4 migration complete (2026-12-25): `libs/m3e/` is retired and active UI
+code composes locked `third_party/m3_factory/` v1.5.0 (pinned by
+`third_party/m3_factory.sha256`; upstream PR workflow), first-party widgets in
+`src/ui/widgets/`, the pure-C palette in `src/core/ps_ui_palette.{c,h}`, and the
+PNG writer in `src/ui/ps_ui_png.{c,h}`. Cohesion-based modularity replaced the
+300-line cap (zero mutual C-file call pairs), `src/ui/` enforces zero raw
+`lv_obj_set_style_*`/hex outside shrink-only legacy caps (currently empty), and
+Phase 4 closes audit items T-01..T-12, S-19, and T31 capture fixes with the full
+eco/ASan/UBSan/balanced exit gate. Historical milestone entries below are kept
+as written.
+
 Hardware pass (2026-12-22): `0.0.30` Full builds for Elegoo Centauri Carbon 2
 and Creality K1 Max were installed with matching executable and build-info
 hashes. The K1 Max boot handoff was started successfully, but reboot

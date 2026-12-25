@@ -22,11 +22,16 @@
 #include "ps_ws_test_support.h"
 #include "test_ws_protocol.h"
 
+void test_handshake_request_bounds(void);
+
 static void test_discovery_and_merge(void) {
     ps_ws_mock mock;
     ps_ws_mock_config config = base_config();
     ps_session session;
     int64_t start;
+    int connections;
+    int commands;
+    int round;
     PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
     session_setup(&session, &mock);
     PS_CHECK(wait_live(&session, 3000));
@@ -57,8 +62,31 @@ static void test_discovery_and_merge(void) {
     PS_CHECK(session.snapshot.sequence >= 2);
     PS_CHECK(session.status.eventtime_s > 1234.0);
     ps_session_shutdown(&session);
-    ps_session_step(&session, ps_now_ms() + 3000);
     PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(session.status.state == PS_SESSION_DISCONNECTED);
+    PS_CHECK(!session.started);
+    PS_CHECK(!session.status.connected);
+    PS_CHECK(session.ws.fd == -1);
+    PS_CHECK(!ps_ws_is_open(&session.ws));
+    PS_CHECK(!ps_ws_tx_pending(&session.ws));
+    PS_CHECK(session.ws.request_len == 0 && session.ws.tx_len == 0);
+    PS_CHECK(session.next_action_ms == INT64_MAX);
+    connections = atomic_load(&mock.connections);
+    commands = atomic_load(&mock.commands);
+    for (round = 1; round <= 5; round++) {
+        ps_session_step(&session, ps_now_ms() + (int64_t)round * 3000);
+        PS_CHECK(session.state == PS_SESSION_DISCONNECTED);
+        PS_CHECK(session.status.state == PS_SESSION_DISCONNECTED);
+        PS_CHECK(!session.started);
+        PS_CHECK(!session.status.connected);
+        PS_CHECK(session.ws.fd == -1);
+        PS_CHECK(!ps_ws_is_open(&session.ws));
+        PS_CHECK(!ps_ws_tx_pending(&session.ws));
+        PS_CHECK(session.ws.request_len == 0 && session.ws.tx_len == 0);
+        PS_CHECK(session.next_action_ms == INT64_MAX);
+    }
+    PS_CHECK(atomic_load(&mock.connections) == connections);
+    PS_CHECK(atomic_load(&mock.commands) == commands);
     ps_ws_mock_stop(&mock);
 }
 
@@ -141,6 +169,45 @@ static void test_ping_keepalive(void) {
     PS_CHECK(atomic_load(&mock.pongs) > 0);
     ps_session_shutdown(&session);
     ps_ws_mock_stop(&mock);
+
+    config = base_config();
+    config.partial_status = NULL;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    session.ping_interval_ms = 30;
+    session.pong_timeout_ms = 200;
+    PS_CHECK(wait_live(&session, 3000));
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 1500 &&
+           !(atomic_load(&mock.pings) > 0 && session.status.last_rtt_ms > 0)) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(atomic_load(&mock.pings) > 0);
+    PS_CHECK(session.state == PS_SESSION_LIVE);
+    PS_CHECK(session.status.last_rtt_ms > 0);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
+
+    config = base_config();
+    config.partial_status = NULL;
+    config.withhold_pong = true;
+    PS_CHECK(ps_ws_mock_start(&mock, &config) == PS_OK);
+    session_setup(&session, &mock);
+    session.ping_interval_ms = 30;
+    session.pong_timeout_ms = 80;
+    PS_CHECK(wait_live(&session, 3000));
+    start = ps_now_ms();
+    while (ps_now_ms() - start < 1500 && session.state == PS_SESSION_LIVE) {
+        ps_session_step(&session, ps_now_ms());
+        sleep_us(2000);
+    }
+    PS_CHECK(atomic_load(&mock.pings) > 0);
+    PS_CHECK(session.state != PS_SESSION_LIVE);
+    PS_CHECK(strstr(session.status.error, "pong timeout") != NULL);
+    PS_CHECK(session.status.reconnect_count > 0);
+    ps_session_shutdown(&session);
+    ps_ws_mock_stop(&mock);
 }
 
 static void test_zeroed_ws_destroy_preserves_stdin(void) {
@@ -180,46 +247,6 @@ static void test_close_is_nonblocking_under_pressure(void) {
     PS_CHECK(elapsed >= 0 && elapsed < 100);
     PS_CHECK(session.ws.fd == -1);
     close(sockets[1]);
-}
-
-static void test_handshake_request_bounds(void) {
-    ps_url url;
-    ps_ws ws;
-    ps_http_timeouts timeouts = {500, 500, 1000, 2000};
-    char path[1000];
-    char token[1100];
-    size_t max_request = 0;
-    bool rejected = false;
-    PS_CHECK(ps_url_parse("http://127.0.0.1:1", &url) == PS_OK);
-    path[0] = '/';
-    memset(path + 1, 'a', sizeof(path) - 2);
-    path[sizeof(path) - 1] = '\0';
-    ps_ws_init(&ws);
-    PS_CHECK(ps_ws_open_start(&ws, &url, path, NULL, &timeouts, ps_now_ms()) == PS_ERR_TOO_LARGE);
-    PS_CHECK(ws.state == PS_WS_FAILED);
-    ps_ws_destroy(&ws);
-    memset(token, 'b', sizeof(token) - 1);
-    token[sizeof(token) - 1] = '\0';
-    ps_ws_init(&ws);
-    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms()) ==
-             PS_ERR_TOO_LARGE);
-    PS_CHECK(ws.state == PS_WS_FAILED);
-    ps_ws_destroy(&ws);
-    for (size_t length = 700; length <= 1000; length++) {
-        token[length] = '\0';
-        ps_ws_init(&ws);
-        if (ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms()) ==
-            PS_ERR_TOO_LARGE) {
-            rejected = true;
-        } else if (ws.request_len > max_request) {
-            max_request = ws.request_len;
-            PS_CHECK(ws.request_len < sizeof(ws.request));
-        }
-        ps_ws_destroy(&ws);
-        token[length] = 'b';
-    }
-    PS_CHECK(rejected);
-    PS_CHECK(max_request > 0 && max_request < sizeof(ws.request));
 }
 
 int main(void) {

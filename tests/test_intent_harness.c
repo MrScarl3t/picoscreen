@@ -13,7 +13,7 @@ ps_capabilities caps;
 ps_intent_context context;
 ps_intent_gate gate;
 
-void setup(void) {
+static void reset_intent_state(void) {
     memset(&snap, 0, sizeof(snap));
     ps_snapshot_init(&snap);
     snap.state = PS_PRINT_STANDBY;
@@ -27,12 +27,23 @@ void setup(void) {
     ps_snapshot_touch(&snap, 1000);
     memset(&caps, 0, sizeof(caps));
     caps.flags = 0xFFFFFFFFu;
+    memset(&gate, 0, sizeof(gate));
     gate.session_gen = 7;
-    gate.accepted_gen = 0;
+    memset(&context, 0, sizeof(context));
     context.snapshot = &snap;
     context.caps = &caps;
     context.now_ms = 1500;
     context.session = PS_INTENT_CONTROL;
+    context.firmware = PS_FIRMWARE_UNKNOWN;
+}
+
+void setup(void) {
+    reset_intent_state();
+}
+
+void teardown(void) {
+    memset(&context, 0, sizeof(context));
+    memset(&gate, 0, sizeof(gate));
 }
 
 ps_err_t check_intent(ps_command_intent intent) {

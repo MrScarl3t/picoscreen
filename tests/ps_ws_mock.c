@@ -143,7 +143,10 @@ static void serve_client(ps_ws_mock *mock, int client) {
             break;
         }
         if (opcode == 0x9u) {
-            (void)ps_ws_mock_send_frame(client, 0xAu, payload, length);
+            atomic_fetch_add(&mock->pings, 1);
+            if (!mock->config.withhold_pong) {
+                (void)ps_ws_mock_send_frame(client, 0xAu, payload, length);
+            }
             continue;
         }
         if (opcode == 0xAu) {

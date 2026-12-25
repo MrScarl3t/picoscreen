@@ -80,8 +80,10 @@ def public_endpoint_violations(line):
             continue
         if octet in LOCAL_NUMBERS:
             return True
-        if port and (network.startswith(("10.", "169.254.", "127.")) or
-                     (network.startswith("172.") and 16 <= int(network.split(".")[1]) <= 31)):
+        if network.startswith(("10.", "169.254.")) or (
+                network.startswith("172.") and 16 <= int(network.split(".")[1]) <= 31):
+            return True
+        if port and network.startswith("127."):
             return True
     return False
 

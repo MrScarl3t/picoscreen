@@ -15,8 +15,8 @@
 ## What is PicoScreen?
 
 PicoScreen is a native kiosk-style control panel for 3D printer host displays.
-It is written in pure C11 on LVGL 9.6 with a standalone Material 3 Expressive
-component library (`libs/m3e`), speaks directly to Moonraker over raw
+It is written in pure C11 on LVGL 9.6 with Material 3 Expressive primitives from
+the locked `third_party/m3_factory/` v1.5.0 library, speaks directly to Moonraker over raw
 non-blocking POSIX HTTP/WebSocket in one `poll()` loop, and ships as a stripped
 static `musl` ELF with zero runtime library dependencies.
 
