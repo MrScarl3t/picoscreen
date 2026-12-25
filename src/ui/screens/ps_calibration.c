@@ -3,7 +3,7 @@
  * Ownership: Static root/widget pointers and bounded samples on ps_ui_layer().
  * Threading: Single UI thread only; touch feed and callbacks are inline.
  * Lifetime: No heap; delete callback clears statics so lv_obj_clean(layer_top) is safe.
- * Related: ui/screens/ps_calibration.h, ui/ps_ui.h, ui/ps_ui_intent.h, libs/m3e
+ * Related: ui/screens/ps_calibration.h, ui/ps_ui.h, ui/ps_ui_intent.h, ui/ps_ui_m3.h
  */
 #include "ui/screens/ps_calibration.h"
 

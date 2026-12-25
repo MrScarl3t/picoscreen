@@ -3,7 +3,8 @@
  * Ownership: Appends content to caller's body; service counters live in the model.
  * Threading: Single UI thread; confirmations and actions run in LVGL callbacks.
  * Lifetime: LVGL-owned widgets; no heap; static item tables only.
- * Related: ps_system_pages.h, ps_system_recovery.c, ps_ui_m3_progress.h, ps_ui_m3_modal.h
+ * Related: ui/screens/ps_system_pages.h, ui/screens/ps_system_recovery.c,
+ * ui/widgets/ps_ui_widgets.h, ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_system_pages.h"
 

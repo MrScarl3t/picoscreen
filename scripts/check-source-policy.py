@@ -285,11 +285,10 @@ def check_source_file(path, relative):
     if relative.startswith("third_party/m3_factory/"):
         return include_failures(commentless, relative, UPSTREAM_FORBIDDEN_INCLUDE,
                                 "upstream m3_factory must not include PicoScreen code")
-    if relative.startswith(("src/", "libs/m3e/src/")):
-        if relative.startswith("src/"):
-            for match in BANNED.finditer(code):
-                line = code.count("\n", 0, match.start()) + 1
-                failures.append(f"{relative}:{line}: banned function {match.group(1)}")
+    if relative.startswith("src/"):
+        for match in BANNED.finditer(code):
+            line = code.count("\n", 0, match.start()) + 1
+            failures.append(f"{relative}:{line}: banned function {match.group(1)}")
         for match in DEPRECATED_LVGL.finditer(code):
             line = code.count("\n", 0, match.start()) + 1
             failures.append(f"{relative}:{line}: use the dedicated LVGL flag setter")
@@ -308,8 +307,7 @@ def check_source_file(path, relative):
     if relative.startswith("src/ui/widgets/"):
         failures.extend(include_failures(commentless, relative, WIDGET_FORBIDDEN_INCLUDE,
                                          "widgets must stay below app and config layers"))
-    if path.suffix == ".h" and (relative.startswith("src/") or
-                                relative.startswith("libs/m3e/include/")):
+    if path.suffix == ".h" and relative.startswith("src/"):
         if not has_contract(raw):
             failures.append(f"{relative}:1: missing five-line header contract")
     return failures
@@ -396,7 +394,7 @@ def metric_warnings(paths):
 def check_source():
     failures = check_public_text(tracked_public_files())
     failures.extend(check_m3_factory_lock())
-    paths = list(files(("src", "libs/m3e/src", "libs/m3e/include"), (".c", ".h", ".def")))
+    paths = list(files(("src",), (".c", ".h", ".def")))
     paths.extend(files(("third_party/m3_factory",), (".c", ".h")))
     for path in paths:
         failures.extend(check_source_file(path, path.relative_to(ROOT).as_posix()))
@@ -432,7 +430,7 @@ def main():
     else:
         failures = check_source()
         if args.warn_metrics:
-            metric_paths = list(files(("src", "libs/m3e/src", "sim"), (".c",)))
+            metric_paths = list(files(("src", "sim"), (".c",)))
     if args.warn_metrics:
         for warning in metric_warnings(metric_paths):
             print(warning, file=sys.stderr)

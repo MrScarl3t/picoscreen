@@ -75,7 +75,7 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_sys_action(backup.body, PS_UI_TR(backup_restore), backup_pressed, NULL,
                       PS_UI_M3_BUTTON_TONAL);
     }
-    ps_sys_info(card.body, "UI", "LVGL 9.6 / m3e");
+    ps_sys_info(card.body, "UI", "LVGL 9.6 / m3_factory");
 }
 
 static bool s_ambient_locked;

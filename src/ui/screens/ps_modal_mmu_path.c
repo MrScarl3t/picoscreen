@@ -3,7 +3,7 @@
  * Ownership: Creates a modal subtree under parent; reads model values without retaining them.
  * Thread/reentrancy: Single UI thread only; no heap state and no network/sensor probing.
  * Allocation/lifetime: LVGL-owned widgets; absent sensors render as neutral unknown rows.
- * Related: ps_modal_mmu_path.h, ui/screens/ps_modals.h, libs/m3e/ps_ui_m3_modal.h
+ * Related: ps_modal_mmu_path.h, ui/screens/ps_modals.h, ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_modal_mmu_path.h"
 

@@ -3,7 +3,7 @@
  * Ownership: Creates children under the supplied parent; caller owns widgets.
  * Threading: Single UI thread only.
  * Lifetime: No retained allocations beyond LVGL children.
- * Related: ui/screens/ps_spools_editor.c, m3e button and token APIs.
+ * Related: ui/screens/ps_spools_editor.c, ui/widgets/ps_ui_widgets.h.
  */
 #include "ui/screens/ps_spools_editor_layout.h"
 #include "core/ps_spools.h"

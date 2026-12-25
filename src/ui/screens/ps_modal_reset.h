@@ -3,7 +3,7 @@
  * Ownership: Callers own widgets; module owns a bounded binding table and one modal.
  * Thread/reentrancy: Single UI thread only; hold callbacks run from LVGL events.
  * Allocation/lifetime: No heap; bindings clear on button delete; modal self-deletes.
- * Related: ui/ps_ui.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_button.h, ps_ui_m3_modal.h.
+ * Related: ui/ps_ui.h, ui/ps_ui_intent.h, ui/widgets/ps_ui_button.h, ui/widgets/ps_ui_modal.h.
  */
 #ifndef PS_MODAL_RESET_H
 #define PS_MODAL_RESET_H

@@ -3,7 +3,7 @@
  * Ownership: Creates the filter row under parent; module owns one static selection index.
  * Thread/reentrancy: Single UI thread only; callbacks refresh the screen synchronously.
  * Allocation/lifetime: Static bounded index; widgets are LVGL-owned and rebuilt per screen.
- * Related: ui/screens/ps_spools.c, ui/ps_ui.h, libs/m3e/ps_ui_m3_button.h
+ * Related: ui/screens/ps_spools.c, ui/ps_ui.h, ui/widgets/ps_ui_button.h
  */
 #ifndef PS_SPOOLS_FILTER_H
 #define PS_SPOOLS_FILTER_H

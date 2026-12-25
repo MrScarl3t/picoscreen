@@ -1,9 +1,9 @@
 /*
- * Purpose: verifies m3e token contrast, spacing/radius scales, and motion policy mapping.
+ * Purpose: verifies Material 3 token contrast, spacing/radius scales, and motion policy mapping.
  * Ownership: test owns no persistent state; LVGL is initialised once for the run.
  * Threading: single-threaded; no display or indev is created.
  * Lifetime: static LVGL state lives for the process.
- * Related: libs/m3e/include/m3e/ps_ui_m3_tokens.h, ps_ui_m3_motion.h, tests/ps_test_util.h.
+ * Related: ui/ps_ui_m3.h, ui/widgets/ps_ui_widgets.h, tests/ps_test_util.h.
  */
 #include <math.h>
 #include <stdio.h>
@@ -299,5 +299,5 @@ int main(void) {
     test_ps_ui_m3_interactions();
     test_ps_ui_m3_expressive();
 
-    return ps_test_report("m3e");
+    return ps_test_report("ui_m3");
 }

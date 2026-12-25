@@ -3,7 +3,7 @@
  * Ownership: Static bounded bindings by button; one active confirm dialog on layer.
  * Thread/reentrancy: Single UI thread only; callbacks are LVGL event driven.
  * Allocation/lifetime: No heap; delete callbacks clear bindings; dialog self-deletes.
- * Related: ui/ps_ui.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_button.h, ps_ui_m3_modal.h.
+ * Related: ui/ps_ui.h, ui/ps_ui_intent.h, ui/widgets/ps_ui_button.h, ui/widgets/ps_ui_modal.h.
  */
 #include "ui/screens/ps_modal_reset.h"
 

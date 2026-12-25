@@ -3,7 +3,7 @@
  * Ownership: Modal owns preview, asynchronous fetch and local controls.
  * Thread/reentrancy: Single UI thread; callbacks are LVGL event driven.
  * Allocation/lifetime: Preview job released on dialog deletion.
- * Related: ps_modal_camera.h, ui/screens/ps_modals.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_modal.h
+ * Related: ps_modal_camera.h, ui/screens/ps_modals.h, ui/ps_ui_intent.h, ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_modal_camera.h"
 #include "ui/screens/ps_camera_fetch.h"

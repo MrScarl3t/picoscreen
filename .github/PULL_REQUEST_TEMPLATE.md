@@ -4,7 +4,7 @@
 
 ## Area
 
-- [ ] UI / `libs/m3e`
+- [ ] UI / widgets
 - [ ] Backend / Moonraker / config / platform
 - [ ] Docs / packaging / release tooling
 - [ ] Tests

@@ -3,7 +3,7 @@
  * Ownership: Module owns static selection; row widgets belong to the caller's tree.
  * Thread/reentrancy: Single UI thread only; click callbacks refresh the active screen.
  * Allocation/lifetime: No heap; bounded static selection and strip objects.
- * Related: ps_spools_filter.h, ui/screens/ps_spools.c, libs/m3e/ps_ui_m3_button.h
+ * Related: ps_spools_filter.h, ui/screens/ps_spools.c, ui/widgets/ps_ui_button.h
  */
 #include "ui/screens/ps_spools_filter.h"
 

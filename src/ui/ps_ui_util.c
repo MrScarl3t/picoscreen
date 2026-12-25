@@ -3,7 +3,7 @@
  * Ownership: Creates LVGL children under the caller's parent.
  * Threading: Single UI thread only.
  * Lifetime: Borrowed object pointers; no heap beyond LVGL objects.
- * Related: ui/ps_ui_util.h, libs/m3e/ps_ui_m3_tokens.h
+ * Related: ui/ps_ui_util.h, ui/ps_ui_m3.h
  */
 #include "ui/ps_ui_util.h"
 

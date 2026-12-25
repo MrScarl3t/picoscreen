@@ -3,7 +3,7 @@
  * Ownership: creates children of the caller's parent; caller owns the tree.
  * Thread/reentrancy: single UI thread only.
  * Allocation/lifetime: borrowed LVGL object pointers; no module state.
- * Related: ui/ps_ui_util.h, libs/m3e/ps_ui_m3_inputs.h
+ * Related: ui/ps_ui_util.h, ui/widgets/ps_ui_inputs.h
  */
 #include "ui/ps_ui_util.h"
 

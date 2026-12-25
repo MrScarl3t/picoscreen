@@ -3,7 +3,7 @@
  * Ownership: Creates one modal subtree under parent; no heap allocation.
  * Thread/reentrancy: Single UI thread only; selection closes modal before callback.
  * Allocation/lifetime: Widgets LVGL-owned; static dialog/callback state cleared on delete.
- * Related: ps_spools_pick.h, ps_spools_editor.c, ui/ps_ui_util.h, libs/m3e/ps_ui_m3_modal.h
+ * Related: ps_spools_pick.h, ps_spools_editor.c, ui/ps_ui_util.h, ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_spools_pick.h"
 

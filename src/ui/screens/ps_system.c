@@ -3,7 +3,7 @@
  * Ownership: Creates widgets under the shell content parent; section state is module-static.
  * Threading: Single UI thread; tile clicks rebuild only the System screen.
  * Lifetime: Widgets are LVGL-owned; section state is a plain enum.
- * Related: ui/screens/ps_system_pages.c, ps_system_display.c, libs/m3e
+ * Related: ui/screens/ps_system_pages.c, ps_system_display.c, ui/ps_ui_m3.h
  */
 #include <stdio.h>
 

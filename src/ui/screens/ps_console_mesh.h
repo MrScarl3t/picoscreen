@@ -3,7 +3,7 @@
  * Ownership: Caller owns the returned LVGL subtree; module keeps one active pane ref.
  * Threading: Single UI thread; mesh updates observe lv_subject and defer rebuilds.
  * Lifetime: Returned widgets are LVGL-owned; statics reset on pane delete.
- * Related: ui/screens/ps_console_calibrate.c, ui/ps_subjects.h, libs/m3e/ps_ui_m3_viz.h
+ * Related: ui/screens/ps_console_calibrate.c, ui/ps_subjects.h, ui/widgets/ps_ui_viz.h
  */
 #ifndef PS_CONSOLE_MESH_H
 #define PS_CONSOLE_MESH_H

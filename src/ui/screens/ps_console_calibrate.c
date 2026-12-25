@@ -3,7 +3,7 @@
  * Ownership: Creates children under caller's parent; static pane and sub-tab tracking.
  * Threading: Single UI thread only.
  * Lifetime: Widgets are LVGL-owned; sub-pane modules reset on rebuild/delete.
- * Related: ui/screens/ps_console.c, ps_console_calibrate_int.h, libs/m3e/ps_ui_m3_tokens.h
+ * Related: ui/screens/ps_console.c, ps_console_calibrate_int.h, ui/ps_ui_m3.h
  */
 #include "ui/screens/ps_console_calibrate.h"
 

@@ -3,7 +3,7 @@
  * Ownership: Creates one LVGL button under parent; no retained state.
  * Thread/reentrancy: Single UI thread only; callback opens modal on the UI layer.
  * Allocation/lifetime: Widget is LVGL-owned; returns NULL without capability.
- * Related: ps_spools_dryer.h, ps_modal_dryer.h, ui/ps_ui_util.h, libs/m3e/ps_ui_m3_button.h
+ * Related: ps_spools_dryer.h, ps_modal_dryer.h, ui/ps_ui_util.h, ui/widgets/ps_ui_button.h
  */
 #include "ui/screens/ps_spools_dryer.h"
 

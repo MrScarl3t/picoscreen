@@ -3,7 +3,7 @@
  * Ownership: Module owns one static pending delete path and active dialog pointer.
  * Threading: Single UI thread only; callbacks fire from LVGL events.
  * Lifetime: Static bounded buffers; modal self-deletes and clears the pointer.
- * Related: ui/screens/ps_print_actions.h, ui/ps_ui_intent.h, m3e/ps_ui_m3_modal.h
+ * Related: ui/screens/ps_print_actions.h, ui/ps_ui_intent.h, ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_print_actions.h"
 

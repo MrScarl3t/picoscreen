@@ -3,7 +3,7 @@
  * Ownership: Creates LVGL children under the caller's parent.
  * Thread/reentrancy: Single UI thread only.
  * Allocation/lifetime: Widgets are owned by the parent tree; no heap state.
- * Related: ui/screens/ps_print_badge.h, ui/ps_ui_util.h, libs/m3e/ps_ui_m3_tokens.h
+ * Related: ui/screens/ps_print_badge.h, ui/ps_ui_util.h, ui/ps_ui_m3.h
  */
 #include "ui/screens/ps_print_badge.h"
 

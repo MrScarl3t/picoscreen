@@ -3,7 +3,7 @@
  * Ownership: Subjects are module globals owned by ps_subjects.c.
  * Threading: Update from the single UI thread only.
  * Lifetime: Value subjects live for the process; string buffers are static.
- * Related: ui/ps_subjects.c, libs/m3e, LVGL 9.6 lv_subject
+ * Related: ui/ps_subjects.c, ui/ps_ui_m3.h, LVGL 9.6 lv_subject
  */
 #ifndef PS_SUBJECTS_H
 #define PS_SUBJECTS_H

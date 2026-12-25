@@ -3,7 +3,7 @@
  * Ownership: Modal scrim self-deletes; only modal state is heap allocated and freed on delete.
  * Thread/reentrancy: Single UI thread; Apply closes first, then invokes the callback once.
  * Allocation/lifetime: State freed on dialog delete; widgets are LVGL-owned.
- * Related: ps_modal_spool_color.h, ui/screens/ps_modals.h, libs/m3e/ps_ui_m3_inputs.h
+ * Related: ps_modal_spool_color.h, ui/screens/ps_modals.h, ui/widgets/ps_ui_inputs.h
  */
 #include "ui/screens/ps_modal_spool_color.h"
 

@@ -3,7 +3,7 @@
  * Ownership: test owns its display and associated input device.
  * Thread/reentrancy: single LVGL thread only.
  * Allocation/lifetime: all widgets and timers are deleted at test teardown.
- * Related: test_m3e.c, libs/m3e.
+ * Related: test_m3e.c, ui/widgets/ps_ui_widgets.h.
  */
 #include "ps_test_util.h"
 #include "ui/widgets/ps_ui_widgets.h"

@@ -157,7 +157,7 @@ lv_obj_t *find_square_obj(lv_obj_t *obj, int32_t min_size) {
     return NULL;
 }
 
-/* Media cards always own exactly three m3e card slots (header/body/footer). */
+/* Media cards always own exactly three shared card slots (header/body/footer). */
 lv_obj_t *tile_card_for_label(lv_obj_t *root, const char *name) {
     lv_obj_t *obj = test_ui_find_label_text(root, name, false);
     while (obj) {

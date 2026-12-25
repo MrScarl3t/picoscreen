@@ -3,7 +3,7 @@
  * Ownership: Creates row/chip children under the caller's parent; static pointers are module-local.
  * Threading: Single UI thread only; callbacks mutate the attached textarea inline.
  * Lifetime: Chip children are replaced on match changes; the quick row shares their slot.
- * Related: ui/screens/ps_console_autocomplete.h, ui/screens/ps_console.c, m3e/ps_ui_m3_button.h
+ * Related: ui/screens/ps_console_autocomplete.h, ui/screens/ps_console.c, ui/widgets/ps_ui_button.h
  */
 #include "ui/screens/ps_console_autocomplete.h"
 

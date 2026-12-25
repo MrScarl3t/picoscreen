@@ -3,7 +3,7 @@
  * Ownership: Helpers create children of the caller's parent; caller owns the tree.
  * Threading: Single UI thread only.
  * Lifetime: Returns borrowed LVGL objects; no module state.
- * Related: ui/screens, libs/m3e
+ * Related: ui/screens, ui/ps_ui_m3.h
  */
 #ifndef PS_UI_UTIL_H
 #define PS_UI_UTIL_H

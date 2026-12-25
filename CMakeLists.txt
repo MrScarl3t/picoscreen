@@ -333,10 +333,6 @@ add_subdirectory(third_party/lvgl EXCLUDE_FROM_ALL)
 # Third-party code is not warning-clean under our -Werror policy.
 target_compile_options(lvgl PRIVATE -w)
 
-# Host-only gallery/dumper are built standalone from libs/m3e.
-set(M3E_BUILD_GALLERY OFF CACHE BOOL "" FORCE)
-set(M3E_BUILD_DUMPER OFF CACHE BOOL "" FORCE)
-add_subdirectory(libs/m3e)
 add_subdirectory(third_party/m3_factory)
 
 add_library(ps_ui STATIC
@@ -453,7 +449,7 @@ add_library(ps_ui STATIC
   src/ui/screens/ps_modal_reset.c
   ${PS_TIER_UI_SOURCES})
 target_include_directories(ps_ui PUBLIC ${PS_PUBLIC_INCLUDE_DIRS})
-target_link_libraries(ps_ui PUBLIC m3e m3_factory ps_core ps_platform ps_net)
+target_link_libraries(ps_ui PUBLIC m3_factory ps_core ps_platform ps_net)
 
 if(EMSCRIPTEN)
   add_custom_command(
@@ -704,16 +700,16 @@ if(PS_BUILD_TESTS)
   target_link_libraries(test_device_cfg PRIVATE ps_core Threads::Threads m)
   add_test(NAME device_cfg COMMAND test_device_cfg)
 
-  add_executable(test_m3e
+  add_executable(test_ui_m3
     tests/test_m3e.c
     tests/test_m3e_expressive.c
     tests/test_m3e_interactions.c
     tests/ps_test_util.c)
-  target_include_directories(test_m3e PRIVATE tests)
-  target_compile_definitions(test_m3e PRIVATE
+  target_include_directories(test_ui_m3 PRIVATE tests)
+  target_compile_definitions(test_ui_m3 PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
-  target_link_libraries(test_m3e PRIVATE ps_ui ps_net Threads::Threads m)
-  add_test(NAME m3e COMMAND test_m3e)
+  target_link_libraries(test_ui_m3 PRIVATE ps_ui ps_net Threads::Threads m)
+  add_test(NAME ui_m3 COMMAND test_ui_m3)
 
   add_executable(test_http_async tests/test_http_async.c tests/test_http_async_protocol.c tests/ps_test_util.c tests/test_http_async_harness.c)
   target_include_directories(test_http_async PRIVATE tests)

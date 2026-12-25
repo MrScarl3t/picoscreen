@@ -4,7 +4,7 @@
  * Thread/reentrancy: Single UI thread only; callbacks are LVGL event driven.
  * Allocation/lifetime: No heap; widgets self-delete; drying state is static until reset.
  * Related: ps_modal_dryer.h, ui/screens/ps_spools_dryer.c, ui/ps_ui_intent.h,
- * libs/m3e/ps_ui_m3_modal.h
+ * ui/widgets/ps_ui_modal.h
  */
 #include "ui/screens/ps_modal_dryer.h"
 

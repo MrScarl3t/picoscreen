@@ -3,7 +3,7 @@
  * Ownership: Stateless value helpers; no widgets or retained state.
  * Thread/reentrancy: Single UI thread for image sizing (reads default display).
  * Allocation/lifetime: No heap; fixed stack locals only.
- * Related: ui/screens/ps_print_layout.h, libs/m3e/ps_ui_m3_tokens.h
+ * Related: ui/screens/ps_print_layout.h, ui/ps_ui_m3.h
  */
 #include "ui/screens/ps_print_layout.h"
 

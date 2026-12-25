@@ -3,7 +3,7 @@
  * Ownership: Modal creates its own LVGL subtree under the given parent/layer.
  * Thread/reentrancy: Single UI thread only; callbacks run in the LVGL event loop.
  * Allocation/lifetime: No heap; widgets self-delete and pending name is static storage.
- * Related: ui/screens/ps_print_active.c, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_modal.h
+ * Related: ui/screens/ps_print_active.c, ui/ps_ui_intent.h, ui/widgets/ps_ui_modal.h
  */
 #ifndef PS_MODAL_EXCLUDE_H
 #define PS_MODAL_EXCLUDE_H

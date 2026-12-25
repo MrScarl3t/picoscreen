@@ -34,7 +34,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ninja-build clang-format
       - name: Check formatting
         run: |
-          find src tests libs/m3e sim -type f \( -name '*.c' -o -name '*.h' \) -print0 |
+          find src tests sim -type f \( -name '*.c' -o -name '*.h' \) -print0 |
             xargs -0 -r clang-format --dry-run --Werror
       - name: Check source policy
         run: python3 scripts/check-source-policy.py

@@ -3,7 +3,7 @@
  * Ownership: Allocates one bounded callback state freed on dialog delete.
  * Threading: Single UI thread; callbacks fire in the LVGL loop.
  * Lifetime: Modal subtree and its state self-delete with the dialog.
- * Related: ui/screens/ps_modals.h, ps_modal_file.h, ui/ps_ui_intent.h, libs/m3e/ps_ui_m3_modal.h
+ * Related: ui/screens/ps_modals.h, ps_modal_file.h, ui/ps_ui_intent.h, ui/widgets/ps_ui_modal.h
  */
 #include <stdio.h>
 #include <string.h>

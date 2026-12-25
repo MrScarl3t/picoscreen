@@ -3,7 +3,7 @@
  * Ownership: Each confirmation owns its intent copy. The toast and sink are static.
  * Threading: Single UI thread; never blocks or performs I/O itself.
  * Lifetime: Confirmation intent copies are freed when their dialogs close.
- * Related: ui/ps_ui_intent.h, ui/ps_shell.c, libs/m3e/ps_ui_m3_modal.h.
+ * Related: ui/ps_ui_intent.h, ui/ps_shell.c, ui/widgets/ps_ui_modal.h.
  */
 #include "ui/ps_ui_intent.h"
 

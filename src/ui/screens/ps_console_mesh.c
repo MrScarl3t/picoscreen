@@ -3,7 +3,7 @@
  * Ownership: Creates children under the caller's parent; mesh viz/dims tracked statically.
  * Threading: Single UI thread; mesh updates defer screen rebuilds through lv_async_call.
  * Lifetime: Widgets are LVGL-owned; observer auto-detaches with the pane.
- * Related: ui/screens/ps_console_mesh.h, ui/ps_subjects.h, libs/m3e/ps_ui_m3_viz.h
+ * Related: ui/screens/ps_console_mesh.h, ui/ps_subjects.h, ui/widgets/ps_ui_viz.h
  */
 #include "ui/screens/ps_console_mesh.h"
 #include "ui/screens/ps_console_calibrate_int.h"

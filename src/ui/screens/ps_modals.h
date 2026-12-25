@@ -4,7 +4,7 @@
  * Ownership: Modals create their own LVGL subtree under the given layer.
  * Threading: Single UI thread; all callbacks fire in the LVGL loop.
  * Lifetime: Modal objects self-delete on close; action state is freed with the dialog.
- * Related: ui/screens/ps_modals.c, ps_modal_print.c, ps_modal_usb.c, libs/m3e/ps_ui_m3_modal.h
+ * Related: ui/screens/ps_modals.c, ps_modal_print.c, ps_modal_usb.c, ui/widgets/ps_ui_modal.h
  */
 #ifndef PS_MODALS_H
 #define PS_MODALS_H

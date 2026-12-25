@@ -3,7 +3,7 @@
  * Ownership: Modal scrim self-deletes; only modal slider state is heap allocated.
  * Threading: Single UI thread; Apply defers retheme/save through lv_async_call.
  * Lifetime: Modal state freed on dialog delete; widgets are LVGL-owned.
- * Related: ps_modal_color.h, ps_modals.h, ps_wizard.h, libs/m3e
+ * Related: ps_modal_color.h, ps_modals.h, ps_wizard.h, ui/ps_ui_m3.h
  */
 #include "ui/screens/ps_modal_color.h"
 
