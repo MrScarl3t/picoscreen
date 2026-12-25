@@ -10,17 +10,33 @@
 
 #include "core/ps_str.h"
 #include "net/ps_json_access.h"
+#include <float.h>
 #include <math.h>
 #include <string.h>
 
 static inline double finite_number(yyjson_val *object, const char *key, double fallback) {
-    yyjson_val *value = yyjson_obj_get(object, key);
+    yyjson_val *value;
     double number;
+    if (!yyjson_is_obj(object)) {
+        return fallback;
+    }
+    value = yyjson_obj_get(object, key);
     if (!yyjson_is_num(value)) {
         return fallback;
     }
     number = yyjson_get_num(value);
     return isfinite(number) ? number : fallback;
+}
+
+static inline float finite_float(yyjson_val *object, const char *key, float fallback) {
+    double number = finite_number(object, key, (double)fallback);
+    if (number > (double)FLT_MAX) {
+        return FLT_MAX;
+    }
+    if (number < -(double)FLT_MAX) {
+        return -FLT_MAX;
+    }
+    return (float)number;
 }
 
 static inline uint64_t number_u64(yyjson_val *object, const char *key, uint64_t fallback) {

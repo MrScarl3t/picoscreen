@@ -243,10 +243,49 @@ static void test_profiles_and_detect(void) {
     (void)rmdir(directory);
 }
 
+static void test_overlong_file(void) {
+    char directory[] = "/tmp/psdevlargeXXXXXX";
+    char path[256];
+    char buffer[PS_DEVICE_CFG_MAX_BYTES + 1];
+    ps_device_cfg cfg;
+    FILE *file;
+    if (mkdtemp(directory) == NULL) {
+        PS_CHECK(false);
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/device.cfg", directory);
+    for (size_t i = 0; i < sizeof(buffer); i++) {
+        buffer[i] = (i % 128 == 127) ? '\n' : '#';
+    }
+    buffer[PS_DEVICE_CFG_MAX_BYTES] = '\n';
+    file = fopen(path, "wb");
+    PS_CHECK(file != NULL);
+    if (file != NULL) {
+        PS_CHECK(fwrite(buffer, 1, PS_DEVICE_CFG_MAX_BYTES, file) == PS_DEVICE_CFG_MAX_BYTES);
+        PS_CHECK(fclose(file) == 0);
+    }
+    ps_device_cfg_defaults(&cfg);
+    PS_CHECK(ps_device_cfg_load(&cfg, path) == PS_OK);
+    PS_CHECK(strcmp(cfg.fb_path, "/dev/fb0") == 0);
+
+    file = fopen(path, "wb");
+    PS_CHECK(file != NULL);
+    if (file != NULL) {
+        PS_CHECK(fwrite(buffer, 1, PS_DEVICE_CFG_MAX_BYTES + 1, file) ==
+                 PS_DEVICE_CFG_MAX_BYTES + 1);
+        PS_CHECK(fclose(file) == 0);
+    }
+    PS_CHECK(ps_device_cfg_load(&cfg, path) == PS_ERR_TOO_LARGE);
+    PS_CHECK(strcmp(cfg.fb_path, "/dev/fb0") == 0);
+    (void)unlink(path);
+    (void)rmdir(directory);
+}
+
 int main(void) {
     test_defaults_and_parse();
     test_invalid();
     test_save_load_and_seed();
     test_profiles_and_detect();
+    test_overlong_file();
     return ps_test_report("device_cfg");
 }

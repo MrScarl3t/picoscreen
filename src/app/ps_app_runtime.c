@@ -12,6 +12,11 @@
 #include "core/ps_time.h"
 void ps_app_touch_disable(ps_app *app) {
     ps_evdev_close(&app->touch);
+    if (app->indev != NULL) {
+        if (app->display != NULL)
+            lv_indev_delete(app->indev);
+        app->indev = NULL;
+    }
     app->touch_ready = false;
     app->touch_retry_ms = ps_now_ms() + 2000;
     app->touch_last.pressed = false;

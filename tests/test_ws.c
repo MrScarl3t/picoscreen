@@ -52,7 +52,7 @@ static void test_discovery_and_merge(void) {
              session.snapshot.hotend.target_c < 211.0f);
     PS_CHECK(strcmp(session.snapshot.filename, "benchy.gcode") == 0);
     PS_CHECK(session.snapshot.print_duration_s == 100);
-    PS_CHECK(session.snapshot.estimated_total_s == 200);
+    PS_CHECK(session.snapshot.estimated_total_s == 400);
     PS_CHECK(session.snapshot.file_position == 123);
     PS_CHECK(session.snapshot.sequence >= 2);
     PS_CHECK(session.status.eventtime_s > 1234.0);
@@ -143,8 +143,90 @@ static void test_ping_keepalive(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static void test_zeroed_ws_destroy_preserves_stdin(void) {
+    int before = fcntl(STDIN_FILENO, F_GETFD);
+    ps_ws ws;
+    memset(&ws, 0, sizeof(ws));
+    PS_CHECK(!ps_ws_is_open(&ws));
+    ps_ws_destroy(&ws);
+    PS_CHECK(fcntl(STDIN_FILENO, F_GETFD) == before);
+    PS_CHECK(ws.fd == -1);
+    PS_CHECK(ws.state == PS_WS_CLOSED);
+}
+
+static void test_close_is_nonblocking_under_pressure(void) {
+    int sockets[2];
+    int flags;
+    int size = 4096;
+    char fill[1024];
+    int64_t start;
+    int64_t elapsed;
+    ps_session session;
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    flags = fcntl(sockets[0], F_GETFL, 0);
+    PS_CHECK(flags >= 0);
+    PS_CHECK(fcntl(sockets[0], F_SETFL, flags | O_NONBLOCK) == 0);
+    (void)setsockopt(sockets[0], SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
+    memset(fill, 'f', sizeof(fill));
+    while (send(sockets[0], fill, sizeof(fill), MSG_DONTWAIT) > 0) {
+    }
+    ps_session_init(&session);
+    session.started = true;
+    session.ws.fd = sockets[0];
+    session.ws.state = PS_WS_OPEN;
+    start = ps_now_ms();
+    ps_session_shutdown(&session);
+    elapsed = ps_now_ms() - start;
+    PS_CHECK(elapsed >= 0 && elapsed < 100);
+    PS_CHECK(session.ws.fd == -1);
+    close(sockets[1]);
+}
+
+static void test_handshake_request_bounds(void) {
+    ps_url url;
+    ps_ws ws;
+    ps_http_timeouts timeouts = {500, 500, 1000, 2000};
+    char path[1000];
+    char token[1100];
+    size_t max_request = 0;
+    bool rejected = false;
+    PS_CHECK(ps_url_parse("http://127.0.0.1:1", &url) == PS_OK);
+    path[0] = '/';
+    memset(path + 1, 'a', sizeof(path) - 2);
+    path[sizeof(path) - 1] = '\0';
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, path, NULL, &timeouts, ps_now_ms()) == PS_ERR_TOO_LARGE);
+    PS_CHECK(ws.state == PS_WS_FAILED);
+    ps_ws_destroy(&ws);
+    memset(token, 'b', sizeof(token) - 1);
+    token[sizeof(token) - 1] = '\0';
+    ps_ws_init(&ws);
+    PS_CHECK(ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms()) ==
+             PS_ERR_TOO_LARGE);
+    PS_CHECK(ws.state == PS_WS_FAILED);
+    ps_ws_destroy(&ws);
+    for (size_t length = 700; length <= 1000; length++) {
+        token[length] = '\0';
+        ps_ws_init(&ws);
+        if (ps_ws_open_start(&ws, &url, "/websocket", token, &timeouts, ps_now_ms()) ==
+            PS_ERR_TOO_LARGE) {
+            rejected = true;
+        } else if (ws.request_len > max_request) {
+            max_request = ws.request_len;
+            PS_CHECK(ws.request_len < sizeof(ws.request));
+        }
+        ps_ws_destroy(&ws);
+        token[length] = 'b';
+    }
+    PS_CHECK(rejected);
+    PS_CHECK(max_request > 0 && max_request < sizeof(ws.request));
+}
+
 int main(void) {
     load_fixtures();
+    test_zeroed_ws_destroy_preserves_stdin();
+    test_close_is_nonblocking_under_pressure();
+    test_handshake_request_bounds();
     test_tls_websocket_rejected();
     test_init_resets_metadata_only();
     test_accept_key();

@@ -48,9 +48,7 @@ static void hint_update(void) {
     lv_label_set_text(s_hint, text);
 }
 
-static void lock_deleted(lv_event_t *e) {
-    if (lv_event_get_target(e) != s_root)
-        return;
+static void rollback_root(void) {
     ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_arc = NULL;
@@ -59,6 +57,12 @@ static void lock_deleted(lv_event_t *e) {
     s_pressed = false;
     s_locked = false;
     ps_overlays_sync_motion();
+}
+
+static void lock_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_root)
+        return;
+    rollback_root();
 }
 
 static void finish_unlock(void) {
@@ -134,18 +138,25 @@ static int32_t sanise_hold(int32_t value) {
     return value;
 }
 
-static void create_root(void) {
+static bool create_root(void) {
     const ps_ui_model *model;
     lv_obj_t *title;
     lv_obj_t *center;
     lv_obj_t *label;
-    if (!s_layer || s_root)
-        return;
+    if (!s_layer)
+        return false;
+    if (s_root) {
+        s_locked = true;
+        return true;
+    }
     model = ps_ui_model_get();
     if (model)
         s_hold_ms = sanise_hold(model->touch_lock_hold_ms);
-    s_locked = true;
     s_root = ps_overlay_create_root(s_layer);
+    if (!s_root) {
+        rollback_root();
+        return false;
+    }
     lv_obj_set_style_bg_color(s_root, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(s_root, 230, 0);
     lv_obj_set_style_border_width(s_root, 0, 0);
@@ -154,19 +165,40 @@ static void create_root(void) {
     lv_obj_set_style_pad_row(s_root, m3e_space(2), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL);
+    if (!lv_obj_add_event_cb(s_root, lock_deleted, LV_EVENT_DELETE, NULL)) {
+        lv_obj_t *root = s_root;
+        s_root = NULL;
+        lv_obj_delete(root);
+        rollback_root();
+        return false;
+    }
 
     title = m3e_label_create(s_root, "TOUCHSCREEN LOCKED", M3E_TEXT_TITLE, M3E_ROLE_ON_SURFACE);
+    if (!title) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_style_text_color(title, lv_color_white(), 0);
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 
     center = lv_obj_create(s_root);
+    if (!center) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_size(center, 132, 132);
     lv_obj_set_scrollable(center, false);
     lv_obj_set_clickable(center, false);
     ps_ui_transparent(center);
 
     s_arc = lv_arc_create(center);
+    if (!s_arc) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_size(s_arc, 132, 132);
     lv_obj_center(s_arc);
     lv_obj_remove_style(s_arc, NULL, LV_PART_KNOB);
@@ -183,6 +215,11 @@ static void create_root(void) {
     lv_obj_set_clickable(s_arc, false);
 
     s_button = m3e_button_create(center, "LOCK", M3E_BUTTON_FILLED);
+    if (!s_button) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_size(s_button, 104, 104);
     lv_obj_center(s_button);
     lv_obj_set_style_radius(s_button, LV_RADIUS_CIRCLE, 0);
@@ -190,7 +227,8 @@ static void create_root(void) {
     lv_obj_set_style_border_width(s_button, 0, 0);
     lv_obj_set_flex_flow(s_button, LV_FLEX_FLOW_COLUMN);
     lv_obj_t *icon = m3e_icon_create(s_button, M3E_ICON_LOCK, 24, M3E_ROLE_ON_SECONDARY_CONTAINER);
-    lv_obj_move_to_index(icon, 0);
+    if (icon)
+        lv_obj_move_to_index(icon, 0);
     label = lv_obj_get_child(s_button, 1);
     if (label) {
         m3e_style_apply_fg(label, M3E_ROLE_ON_SECONDARY_CONTAINER);
@@ -203,14 +241,21 @@ static void create_root(void) {
     lv_obj_add_event_cb(s_button, cancel_cb, LV_EVENT_PRESS_LOST, NULL);
 
     s_hint = m3e_label_create(s_root, "", M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    if (!s_hint) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_style_text_color(s_hint, lv_color_white(), 0);
     ps_ui_text_font(s_hint, &lv_font_montserrat_12);
     lv_obj_set_style_text_align(s_hint, LV_TEXT_ALIGN_CENTER, 0);
     hint_update();
 
+    s_locked = true;
     lv_obj_move_foreground(s_root);
     if (ps_overlay_fault_is_active())
         ps_overlay_fault_front();
+    return true;
 }
 
 void ps_overlay_lock_attach(lv_obj_t *layer) {
@@ -218,7 +263,7 @@ void ps_overlay_lock_attach(lv_obj_t *layer) {
         return;
     s_layer = layer;
     if (s_locked && !s_root)
-        create_root();
+        (void)create_root();
 }
 
 void ps_overlay_lock_update(const ps_ui_model *model) {
@@ -250,9 +295,11 @@ void ps_overlay_lock_set(bool locked) {
     }
     if (s_locked && s_root)
         return;
-    s_locked = true;
-    if (s_layer && !s_root)
-        create_root();
+    if (!s_layer) {
+        s_locked = true;
+        return;
+    }
+    (void)create_root();
 }
 
 bool ps_overlay_lock_is_locked(void) {

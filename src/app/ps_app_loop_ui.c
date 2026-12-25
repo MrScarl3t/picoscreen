@@ -24,6 +24,9 @@
 #define PS_HASH_OFFSET 1469598103934665603ULL
 #define PS_HASH_PRIME 1099511628211ULL
 
+void ps_app_model_observe_print(ps_app *app);
+bool ps_app_model_sync_alerts(ps_ui_model *model);
+
 uint64_t ps_app_loop_model_fingerprint(ps_ui_model *model) {
     uint64_t sequence = model->snap.sequence;
     int64_t updated = model->snap.updated_monotonic_ms;
@@ -148,6 +151,11 @@ void ps_app_loop_sync_ui(ps_app *app) {
         ui_changed = true;
         (void)ps_app_files_reapply(&app->files, &app->model);
         (void)ps_app_usb_reapply(&app->usb, &app->model);
+    }
+    ps_app_model_observe_print(app);
+    if (ps_app_model_sync_alerts(&app->model)) {
+        ui_changed = true;
+        refresh_screen = true;
     }
     if (live && (!app->caps_live || ui_changed))
         app->caps_live = ps_app_caps_persist(app, true);

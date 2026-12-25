@@ -87,6 +87,9 @@ lv_obj_t *ps_ui_bind_int(lv_obj_t *parent, lv_subject_t *subject, const char *fm
                          m3e_text_role_t text_role, m3e_role_t color_role);
 lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
                          m3e_role_t color_role);
+/* Binds a temperature label: negative/unavailable subjects render "--", else "%d°". */
+lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
+                          m3e_role_t color_role);
 
 /* Small uppercase caption used above tile values. */
 lv_obj_t *ps_ui_caption(lv_obj_t *parent, const char *text, m3e_role_t color_role);

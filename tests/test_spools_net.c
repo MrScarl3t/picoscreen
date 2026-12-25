@@ -5,6 +5,8 @@
  * Lifetime: Mock and responses are stack values stopped before return.
  * Related: net/ps_spools_net.h, tests/ps_test_util.h.
  */
+#include <float.h>
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -88,6 +90,21 @@ static void test_parse_status_and_id(void) {
     PS_CHECK(ps_parse_spoolman_spool_id(zero_id, strlen(zero_id), &spools) == PS_OK);
     PS_CHECK(spools.active_id == 0);
     PS_CHECK(ps_parse_spoolman_spool_id(bad_id, strlen(bad_id), &spools) == PS_ERR_PROTOCOL);
+    {
+        char huge[] = "{\"result\":{\"enabled\":true,\"spools\":[{\"id\":1,"
+                      "\"remaining_weight\":1e300,\"initial_weight\":1e300},"
+                      "{\"id\":2,\"remaining_weight\":-1e300},"
+                      "{\"id\":3,\"remaining_weight\":3.4028234663852886e38}],"
+                      "\"lane_status\":[{\"index\":300,\"spool_id\":3000000000}]}}";
+        PS_CHECK(ps_parse_spoolman_status(huge, strlen(huge), &spools) == PS_OK);
+        PS_CHECK(spools.spool_count == 3);
+        PS_CHECK(isfinite(spools.spools[0].remaining_g) && spools.spools[0].remaining_g == FLT_MAX);
+        PS_CHECK(isfinite(spools.spools[1].remaining_g) && spools.spools[1].remaining_g == 0.0f);
+        PS_CHECK(isfinite(spools.spools[2].remaining_g) && spools.spools[2].remaining_g == FLT_MAX);
+        PS_CHECK(spools.lane_count == 1);
+        PS_CHECK(spools.lanes[0].index == UINT8_MAX);
+        PS_CHECK(spools.lanes[0].spool_id == INT32_MAX);
+    }
 }
 
 static void test_parse_real_status_and_spool_list(void) {

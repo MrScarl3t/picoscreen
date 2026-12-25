@@ -216,10 +216,13 @@ int ps_wifi_run_cmd(const char *tool, char *const argv[], char *out, size_t out_
 }
 
 void ps_wifi_iface(char *out, size_t cap) {
-    const char *env = getenv("PS_NET_IFACE");
+    const char *env;
+    size_t i = 0;
+    if (!out || cap == 0)
+        return;
+    env = getenv("PS_NET_IFACE");
     if (!env || !env[0])
         env = "wlan0";
-    size_t i = 0;
     for (; env[i] && i + 1 < cap; i++) {
         char c = env[i];
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
@@ -229,7 +232,7 @@ void ps_wifi_iface(char *out, size_t cap) {
             out[i] = '_';
     }
     out[i] = '\0';
-    if (!out[0])
+    if (!out[0] && cap >= sizeof("wlan0"))
         ps_wifi_copy_str(out, cap, "wlan0");
 }
 

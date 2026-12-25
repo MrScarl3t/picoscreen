@@ -49,6 +49,39 @@ static bool filename_ok(const char *name, size_t cap) {
     return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
 }
 
+/* Validates a print/queue target: gcode-root relative or "usb/" root prefixed. */
+static bool print_target_ok(const char *path, size_t cap) {
+    size_t index;
+    size_t length = 0;
+    size_t segment = 0;
+    if (path == NULL || path[0] == '\0') {
+        return false;
+    }
+    for (length = 0; length < cap && path[length] != '\0'; length++) {
+        unsigned char character = (unsigned char)path[length];
+        if (character < 0x20u || character == 0x7fu || character == '\\' || character == '"' ||
+            character == '\'' || character == ':') {
+            return false;
+        }
+    }
+    if (length == 0 || length >= cap) {
+        return false;
+    }
+    for (index = 0; index <= length; index++) {
+        size_t segment_length;
+        if (index < length && path[index] != '/') {
+            continue;
+        }
+        segment_length = index - segment;
+        if (segment_length == 0 || (segment_length == 1 && path[segment] == '.') ||
+            (segment_length == 2 && path[segment] == '.' && path[segment + 1] == '.')) {
+            return false;
+        }
+        segment = index + 1;
+    }
+    return strcmp(path, "gcodes") != 0 && strcmp(path, "usb") != 0;
+}
+
 static bool path_prefix_ok(const char *path, const char *prefix) {
     size_t prefix_length = strlen(prefix);
     size_t length = 0;
@@ -116,8 +149,8 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
     }
     if (intent->kind == PS_INTENT_PRINT_START) {
         return !intent->data.print_start.truncated &&
-                       filename_ok(intent->data.print_start.filename,
-                                   sizeof(intent->data.print_start.filename))
+                       print_target_ok(intent->data.print_start.filename,
+                                       sizeof(intent->data.print_start.filename))
                    ? PS_OK
                    : PS_ERR_INVALID;
     }
@@ -153,8 +186,8 @@ ps_err_t ps_intent_check_levels(const ps_command_intent *intent) {
     }
     if (intent->kind == PS_INTENT_QUEUE_ADD) {
         return !intent->data.print_start.truncated &&
-                       filename_ok(intent->data.print_start.filename,
-                                   sizeof(intent->data.print_start.filename))
+                       print_target_ok(intent->data.print_start.filename,
+                                       sizeof(intent->data.print_start.filename))
                    ? PS_OK
                    : PS_ERR_INVALID;
     }

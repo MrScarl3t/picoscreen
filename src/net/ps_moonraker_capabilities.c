@@ -16,18 +16,18 @@ static uint32_t capability_for(const char *name) {
     if (strncmp(name, "gcode_macro ", 12) == 0) {
         const char *macro = name + 12;
         if (strcasecmp(macro, "PURGE_LINE") == 0) {
-            return PS_CAP_PURGE_LINE;
+            flags |= PS_CAP_PURGE_LINE;
         }
         if (strcasecmp(macro, "LOAD_FILAMENT") == 0 || strcasecmp(macro, "UNLOAD_FILAMENT") == 0) {
-            return PS_CAP_FILAMENT_MACROS;
+            flags |= PS_CAP_FILAMENT_MACROS;
         }
-        return 0;
+        return flags;
     }
     if (strcmp(name, "extruder") == 0 || strncmp(name, "extruder", 8) == 0) {
-        return PS_CAP_EXTRUDER;
+        flags |= PS_CAP_EXTRUDER;
     }
     if (strcmp(name, "heater_bed") == 0) {
-        return PS_CAP_HEATER_BED;
+        flags |= PS_CAP_HEATER_BED;
     }
     if (strstr(name, "chamber") != NULL) {
         flags |= PS_CAP_CHAMBER;
@@ -36,23 +36,25 @@ static uint32_t capability_for(const char *name) {
         flags |= PS_CAP_CAMERA;
     }
     if (contains_ci(name, "dryer") || contains_ci(name, "filament_dryer")) {
-        return flags | PS_CAP_DRYER;
+        flags |= PS_CAP_DRYER;
     }
     if (strcmp(name, "probe") == 0 || strcmp(name, "probe_eddy_current") == 0) {
-        return flags | PS_CAP_PROBE;
+        flags |= PS_CAP_PROBE;
     }
     if (strcmp(name, "bed_mesh") == 0) {
-        return flags | PS_CAP_BED_MESH;
+        flags |= PS_CAP_BED_MESH;
     }
     if (strcmp(name, "input_shaper") == 0) {
-        return flags | PS_CAP_INPUT_SHAPER;
+        flags |= PS_CAP_INPUT_SHAPER;
     }
-    if (strcmp(name, "resonance_tester") == 0)
-        return flags | PS_CAP_RESONANCE_TESTER;
-    if (strcmp(name, "screws_tilt_adjust") == 0)
-        return flags | PS_CAP_SCREWS_TILT;
+    if (strcmp(name, "resonance_tester") == 0) {
+        flags |= PS_CAP_RESONANCE_TESTER;
+    }
+    if (strcmp(name, "screws_tilt_adjust") == 0) {
+        flags |= PS_CAP_SCREWS_TILT;
+    }
     if (strcmp(name, "mpc") == 0) {
-        return flags | PS_CAP_MPC;
+        flags |= PS_CAP_MPC;
     }
     if (strncmp(name, "temperature_sensor", 18) == 0 || is_temperature_host(name) ||
         strncmp(name, "temperature_fan", 15) == 0) {
@@ -60,28 +62,28 @@ static uint32_t capability_for(const char *name) {
     }
     if (strstr(name, "filament_switch_sensor") != NULL ||
         strstr(name, "filament_motion_sensor") != NULL) {
-        return flags | PS_CAP_FILAMENT_SENSOR;
+        flags |= PS_CAP_FILAMENT_SENSOR;
     }
     if (strstr(name, "mmu") != NULL) {
-        return flags | PS_CAP_MMU;
+        flags |= PS_CAP_MMU;
     }
     if (strncasecmp(name, "AFC", 3) == 0) {
-        return flags | PS_CAP_AFC;
+        flags |= PS_CAP_AFC;
     }
     if (strcmp(name, "toolhead") == 0) {
-        return flags | PS_CAP_TOOLHEAD;
+        flags |= PS_CAP_TOOLHEAD;
     }
     if (strcmp(name, "gcode_move") == 0) {
-        return flags | PS_CAP_GCODE_MOVE;
+        flags |= PS_CAP_GCODE_MOVE;
     }
     if (strcmp(name, "print_stats") == 0) {
-        return flags | PS_CAP_PRINT_STATS;
+        flags |= PS_CAP_PRINT_STATS;
     }
     if (strcmp(name, "virtual_sdcard") == 0) {
-        return flags | PS_CAP_VIRTUAL_SDCARD;
+        flags |= PS_CAP_VIRTUAL_SDCARD;
     }
     if (strcmp(name, "exclude_object") == 0) {
-        return flags | PS_CAP_EXCLUDE_OBJECT;
+        flags |= PS_CAP_EXCLUDE_OBJECT;
     }
     if (strcmp(name, "fan") == 0 || strstr(name, "fan_generic") != NULL ||
         strcmp(name, "heater_fan") == 0 || strcmp(name, "controller_fan") == 0 ||

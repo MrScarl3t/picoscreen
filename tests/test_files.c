@@ -1,4 +1,6 @@
 #include <arpa/inet.h>
+#include <float.h>
+#include <math.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -117,6 +119,20 @@ static void test_metadata(void) {
         PS_CHECK(entry.estimated_s == UINT32_MAX);
     }
     {
+        const char *max_float = "{\"result\":{\"filament_total\":3.4028234663852886e38,"
+                                "\"filament_weight_total\":1e300}}";
+        const char *huge =
+            "{\"result\":{\"filament_total\":1e300,\"filament_weight_total\":-1e300}}";
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)max_float, strlen(max_float), &entry) == PS_OK);
+        PS_CHECK(isfinite(entry.filament_mm) && entry.filament_mm == FLT_MAX);
+        PS_CHECK(isfinite(entry.filament_g) && entry.filament_g == FLT_MAX);
+        memset(&entry, 0, sizeof(entry));
+        PS_CHECK(ps_parse_file_metadata((char *)huge, strlen(huge), &entry) == PS_OK);
+        PS_CHECK(isfinite(entry.filament_mm));
+        PS_CHECK(isfinite(entry.filament_g) && entry.filament_g == 0.0f);
+    }
+    {
         const char *plus_meta =
             "{\"result\":{\"filename\":\"base+miffy+box_PLA_0.16mm_2h35m.gcode\","
             "\"size\":14574327,\"thumbnails\":["
@@ -202,6 +218,28 @@ static void test_queue_history(void) {
     PS_CHECK(queue.count == 2 && !queue.truncated);
     PS_CHECK(ps_parse_history((char *)"not-json", 8, &history) != PS_OK);
     PS_CHECK(history.available == false);
+    {
+        char extreme_queue[] =
+            "{\"result\":{\"queued_jobs\":[{\"filename\":\"a.gcode\",\"filament_total\":1e300},"
+            "{\"filename\":\"b.gcode\",\"filament_total\":-1e300},"
+            "{\"filename\":\"c.gcode\",\"filament_total\":3.4028234663852886e38}]}}";
+        char extreme_history[] =
+            "{\"result\":{\"jobs\":[{\"filename\":\"a.gcode\",\"filament_used\":1e300},"
+            "{\"filename\":\"b.gcode\",\"filament_used\":-1e300},"
+            "{\"filename\":\"c.gcode\",\"filament_used\":3.4028234663852886e38}]}}";
+        PS_CHECK(ps_parse_job_queue(extreme_queue, strlen(extreme_queue), &queue) == PS_OK);
+        PS_CHECK(queue.count == 3);
+        for (size_t i = 0; i < queue.count; i++) {
+            PS_CHECK(isfinite(queue.entries[i].filament_mm));
+        }
+        PS_CHECK(queue.entries[0].filament_mm == FLT_MAX);
+        PS_CHECK(ps_parse_history(extreme_history, strlen(extreme_history), &history) == PS_OK);
+        PS_CHECK(history.count == 3);
+        for (size_t i = 0; i < history.count; i++) {
+            PS_CHECK(isfinite(history.entries[i].filament_mm));
+        }
+        PS_CHECK(history.entries[0].filament_mm == FLT_MAX);
+    }
     queue.dirty = true;
     ps_job_queue_clear(&queue);
     PS_CHECK(queue.count == 0);

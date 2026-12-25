@@ -66,7 +66,7 @@ ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, ui
 bool ps_fbdev_present(ps_fbdev *fb, int32_t x1, int32_t y1, int32_t x2, int32_t y2,
                       const uint16_t *pixels, int32_t pixel_stride);
 void ps_fbdev_clear(ps_fbdev *fb);
-/* Unmaps and closes; safe on a zeroed struct. */
+/* Unmaps and closes; safe on a zeroed struct (fd <= 0 is never closed). */
 void ps_fbdev_close(ps_fbdev *fb);
 /* Internal: lazily mmap the framebuffer and drop pwrite state; true if mapped. */
 bool ps_fbdev_fallback_mmap(ps_fbdev *fb);

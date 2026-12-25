@@ -132,7 +132,8 @@ typedef struct ps_command_intent {
             uint8_t percent;
         } level;
         struct {
-            char filename[PS_FILENAME_MAX];
+            /* Canonical target: "<rel>" under gcodes root or "usb/<rel>" under USB root. */
+            char filename[PS_INTENT_PATH_MAX];
             bool truncated;
             bool bed_mesh;
             bool level;
@@ -231,6 +232,7 @@ ps_command_intent ps_intent_make(ps_intent_kind kind);
 ps_command_intent ps_intent_home(ps_home_axes axes);
 ps_command_intent ps_intent_jog(char axis, float delta_mm, uint32_t feedrate);
 ps_command_intent ps_intent_motors_off(void);
+/* Cold extrude (< PS_INTENT_MIN_EXTRUDE_C) requires intent.confirmed = true. */
 ps_command_intent ps_intent_extrude(uint8_t extruder, float delta_mm, float speed_mm_s);
 ps_command_intent ps_intent_heater(ps_heater_target target, float target_c);
 ps_command_intent ps_intent_preheat(uint8_t preset);
@@ -238,6 +240,8 @@ ps_command_intent ps_intent_preheat_tool(uint8_t preset, uint8_t tool, bool heat
 ps_command_intent ps_intent_cooldown(void);
 ps_command_intent ps_intent_fan(uint8_t index, uint8_t percent);
 ps_command_intent ps_intent_light(uint8_t index, uint8_t percent);
+/* Targets are gcode-root relative ("dir/file.gcode") or USB-root prefixed
+ * ("usb/file.gcode"); a "gcodes/" prefix is accepted and normalized away. */
 ps_command_intent ps_intent_print_start(const char *filename);
 ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, bool level,
                                            bool purge);

@@ -18,6 +18,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
+#define PS_FBDEV_MAX_LINE_LENGTH (1u << 20)
+
 static bool format_supported(const struct fb_var_screeninfo *var);
 
 const char *ps_fbdev_discover(char *path, size_t capacity) {
@@ -97,9 +99,10 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
         close(fd);
         return PS_ERR_UNSUPPORTED;
     }
-    if ((size_t)fix.line_length > SIZE_MAX / (size_t)var.yres ||
-        fix.line_length < (uint32_t)var.xres * (var.bits_per_pixel / 8u) || var.xres > 16384 ||
-        var.yres > 16384) {
+    if (var.xres == 0 || var.yres == 0 || var.xres > 16384 || var.yres > 16384 ||
+        fix.line_length > (uint32_t)INT32_MAX || fix.line_length > PS_FBDEV_MAX_LINE_LENGTH ||
+        (uint64_t)fix.line_length < (uint64_t)var.xres * (uint64_t)(var.bits_per_pixel / 8u) ||
+        (size_t)fix.line_length > SIZE_MAX / (size_t)var.yres) {
         close(fd);
         return PS_ERR_UNSUPPORTED;
     }
@@ -165,7 +168,7 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
 bool ps_fbdev_fallback_mmap(ps_fbdev *fb) {
     size_t length;
     void *mem;
-    if (fb == NULL || fb->fd < 0) {
+    if (fb == NULL || fb->fd <= 0) {
         return false;
     }
     if (fb->mem != NULL) {
@@ -200,7 +203,8 @@ bool ps_fbdev_fallback_mmap(ps_fbdev *fb) {
 
 bool ps_fbdev_pwrite_row(ps_fbdev *fb, int32_t y, int32_t x, const uint8_t *data, size_t bytes) {
     size_t offset;
-    if (fb == NULL || fb->fd < 0 || data == NULL || y < 0 || x < 0 || bytes == 0) {
+    if (fb == NULL || fb->fd <= 0 || fb->stride <= 0 || data == NULL || y < 0 || x < 0 ||
+        bytes == 0) {
         return false;
     }
     offset = (size_t)y * (size_t)fb->stride + (size_t)x * 4u;
@@ -227,7 +231,7 @@ bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked) {
     const char *name;
     int fd;
     ssize_t wrote;
-    if (fb == NULL || fb->fd < 0) {
+    if (fb == NULL || fb->fd <= 0) {
         return false;
     }
     if (ioctl(fb->fd, FBIOBLANK, blanked ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK) == 0) {
@@ -268,7 +272,7 @@ void ps_fbdev_close(ps_fbdev *fb) {
         }
     }
     free(fb->row_buf);
-    if (fb->fd >= 0) {
+    if (fb->fd > 0) {
         close(fb->fd);
     }
     memset(fb, 0, sizeof(*fb));

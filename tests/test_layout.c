@@ -99,6 +99,13 @@ static void test_parse_and_isolation(void) {
                                     "id = \"light\"\n";
     PS_CHECK(!ps_layout_parse(&layout, duplicate));
     PS_CHECK(!layout.valid);
+
+    PS_CHECK(!ps_layout_parse(&layout, "[[tile]]\nid = \"light\"\nvisible = flase\n"));
+    PS_CHECK(!ps_layout_parse(&layout, "bogus = 1\n[[tile]]\nid = \"light\"\n"));
+    PS_CHECK(!ps_layout_parse(&layout, "[[tile]]\nid = \"light\"\nbogus = 1\n"));
+    PS_CHECK(!ps_layout_parse(&layout, "[[tile]]\nid = \"light\"\nid = \"graph\"\n"));
+    PS_CHECK(
+        !ps_layout_parse(&layout, "[[tile]]\nid = \"light\"\nvisible = true\nvisible = false\n"));
 }
 
 static void test_reorder_persist(void) {

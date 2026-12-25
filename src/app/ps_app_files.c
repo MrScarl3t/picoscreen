@@ -36,7 +36,7 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
     files->jobs_visible = false;
     files->meta_path[0] = '\0';
     files->thumb_key[0] = '\0';
-    files->meta_index = 0;
+    files->meta_index = UINT16_MAX;
     files->meta_current = false;
     files->current_key[0] = '\0';
     files->current_thumb[0] = '\0';
@@ -137,6 +137,18 @@ static bool sync_thumbnails(ps_app_files *files, ps_ui_model *model) {
     return true;
 }
 
+static uint32_t job_meta_mask(const ps_ui_model *model, const char *path) {
+    for (uint8_t i = 0; i < model->queue_count && i < PS_UI_QUEUE_MAX; i++) {
+        if (strcmp(model->queue[i].name, path) == 0)
+            return 1u << i;
+    }
+    for (uint8_t i = 0; i < model->history_count && i < PS_UI_HISTORY_MAX; i++) {
+        if (strcmp(model->history[i].name, path) == 0)
+            return 1u << (PS_UI_QUEUE_MAX + i);
+    }
+    return 0;
+}
+
 static bool start_history_queue_thumb(ps_app_files *files, const ps_ui_model *model, int64_t now) {
     if (!files->thumbnails || model->active_screen != PS_SCREEN_ID_print ||
         now < files->next_meta_ms)
@@ -152,7 +164,6 @@ static bool start_history_queue_thumb(ps_app_files *files, const ps_ui_model *mo
             path = model->history[i - PS_UI_QUEUE_MAX].name;
         if (!path || !path[0])
             continue;
-        files->job_meta_done |= mask;
         char key[PS_THUMB_KEY_MAX];
         ps_thumb_view view;
         ps_ui_job_thumb_key(key, sizeof(key), files->url.host, files->url.port, path);
@@ -167,7 +178,11 @@ static bool start_history_queue_thumb(ps_app_files *files, const ps_ui_model *mo
             }
         if (cached)
             continue;
-        return ps_app_files_start_job_meta(files, path, now);
+        if (ps_app_files_start_job_meta(files, path, now)) {
+            files->job_meta_done |= mask;
+            return true;
+        }
+        files->job_meta_done &= ~mask;
     }
     return false;
 }
@@ -194,6 +209,8 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
                     ps_app_files_copy_files(files, model);
                     ps_app_files_copy_current(files, model);
                     changed = true;
+                } else if (!files->meta_current && files->meta_index == UINT16_MAX) {
+                    files->job_meta_done &= ~job_meta_mask(model, files->meta_path);
                 }
             } else if (files->kind == PS_APP_FILES_THUMB) {
                 if (ps_app_files_finish_thumb(files, now)) {
@@ -202,6 +219,8 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
                     ps_app_files_copy_files(files, model);
                     ps_app_files_copy_current(files, model);
                     changed = true;
+                } else if (!files->meta_current && files->meta_index == UINT16_MAX) {
+                    files->job_meta_done &= ~job_meta_mask(model, files->meta_path);
                 }
             } else if (files->kind == PS_APP_FILES_HISTORY) {
                 if (ps_app_files_finish_history(files, now) &&
@@ -221,8 +240,10 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
         } else if (files->kind == PS_APP_FILES_META) {
             if (files->meta_current)
                 files->next_current_ms = now + PS_FILES_CURRENT_RETRY_MS;
-            else
-                ps_app_files_mark_meta_done(files);
+            else if (files->meta_index < ps_app_files_visible_count(files))
+                files->meta_done &= (uint16_t)(~(1u << files->meta_index));
+            if (!files->meta_current && files->meta_index == UINT16_MAX)
+                files->job_meta_done &= ~job_meta_mask(model, files->meta_path);
             files->next_meta_ms = now + PS_FILES_RETRY_MS;
         } else if (files->kind == PS_APP_FILES_HISTORY) {
             files->next_history_ms = now + PS_FILES_HISTORY_RETRY_MS;
@@ -230,6 +251,10 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
             files->next_queue_ms = now + PS_FILES_QUEUE_RETRY_MS;
         } else {
             ps_app_files_thumb_failed(files, now);
+            if (!files->meta_current && files->meta_index < ps_app_files_visible_count(files))
+                files->meta_done &= (uint16_t)(~(1u << files->meta_index));
+            if (!files->meta_current && files->meta_index == UINT16_MAX)
+                files->job_meta_done &= ~job_meta_mask(model, files->meta_path);
         }
         if (files->kind == completed)
             cancel_request(files);

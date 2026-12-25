@@ -47,17 +47,21 @@ static bool parse_string(const char *value, char *dst, size_t cap) {
     return true;
 }
 
-static bool parse_bool(const char *value, bool fallback) {
+static bool parse_bool(const char *value, bool *out) {
     while (*value == ' ' || *value == '\t')
         value++;
     size_t len = strlen(value);
     while (len > 0 && (value[len - 1] == ' ' || value[len - 1] == '\t'))
         len--;
-    if (len == 4 && strncmp(value, "true", 4) == 0)
+    if (len == 4 && strncmp(value, "true", 4) == 0) {
+        *out = true;
         return true;
-    if (len == 5 && strncmp(value, "false", 5) == 0)
-        return false;
-    return fallback;
+    }
+    if (len == 5 && strncmp(value, "false", 5) == 0) {
+        *out = false;
+        return true;
+    }
+    return false;
 }
 
 static bool parse_rotation(const char *value, int32_t *out) {
@@ -123,6 +127,8 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
     layout->valid = false;
 
     ps_layout_tile *current = NULL;
+    uint8_t current_seen = 0;
+    uint8_t top_seen = 0;
     const char *line = text;
     while (*line) {
         const char *end = strchr(line, '\n');
@@ -157,6 +163,7 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
             current = &layout->tiles[layout->count++];
             memset(current, 0, sizeof(*current));
             current->visible = true;
+            current_seen = 0;
         } else if (*s) {
             char *eq = strchr(s, '=');
             if (!eq)
@@ -170,16 +177,37 @@ bool ps_layout_parse(ps_layout *layout, const char *text) {
             if (klen == 0)
                 return false;
             if (strcmp(key, "rotation") == 0) {
+                if ((top_seen & 1u) != 0)
+                    return false;
+                top_seen |= 1u;
                 if (!parse_rotation(value, &layout->rotation))
                     return false;
+            } else if (strcmp(key, "version") == 0) {
+                if ((top_seen & 2u) != 0)
+                    return false;
+                top_seen |= 2u;
             } else if (current && strcmp(key, "id") == 0) {
+                if ((current_seen & 1u) != 0)
+                    return false;
+                current_seen |= 1u;
                 if (!parse_string(value, current->id, sizeof(current->id)))
                     return false;
             } else if (current && strcmp(key, "guard") == 0) {
+                if ((current_seen & 2u) != 0)
+                    return false;
+                current_seen |= 2u;
                 if (!parse_string(value, current->guard_text, sizeof(current->guard_text)))
                     return false;
             } else if (current && strcmp(key, "visible") == 0) {
-                current->visible = parse_bool(value, true);
+                bool visible;
+                if ((current_seen & 4u) != 0)
+                    return false;
+                current_seen |= 4u;
+                if (!parse_bool(value, &visible))
+                    return false;
+                current->visible = visible;
+            } else {
+                return false;
             }
         }
 

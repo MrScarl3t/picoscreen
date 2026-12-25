@@ -33,14 +33,18 @@ bool ps_sim_display_create(int32_t w, int32_t h) {
         ps_sim_display = NULL;
     }
     free(ps_sim_fb);
+    ps_sim_fb = NULL;
     ps_sim_fb = malloc((size_t)w * (size_t)h * sizeof(uint16_t));
     if (!ps_sim_fb)
         return false;
     ps_sim_width = w;
     ps_sim_height = h;
     ps_sim_display = lv_display_create(w, h);
-    if (!ps_sim_display)
+    if (!ps_sim_display) {
+        free(ps_sim_fb);
+        ps_sim_fb = NULL;
         return false;
+    }
     lv_display_set_buffers(ps_sim_display, ps_sim_fb, NULL, (uint32_t)((size_t)w * h * 2),
                            LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_color_format(ps_sim_display, LV_COLOR_FORMAT_RGB565);
@@ -75,7 +79,9 @@ int ps_sim_run_snapshot(int argc, char **argv) {
     lv_init();
     if (!ps_sim_display_create(w, h)) {
         lv_deinit();
+        ps_sim_display = NULL;
         free(ps_sim_fb);
+        ps_sim_fb = NULL;
         return 1;
     }
     ps_mock_fill(&ps_sim_model, printing, true);
@@ -95,6 +101,7 @@ int ps_sim_run_snapshot(int argc, char **argv) {
     if (rc != 0)
         fprintf(stderr, "failed to write %s\n", argv[5]);
     lv_deinit();
+    ps_sim_display = NULL;
     free(ps_sim_fb);
     ps_sim_fb = NULL;
     return rc == 0 ? 0 : 1;

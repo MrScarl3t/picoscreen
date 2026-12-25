@@ -36,7 +36,7 @@ static void indev_read(lv_indev_t *indev, lv_indev_data_t *data) {
 }
 
 void ps_app_indev_init(ps_app *app) {
-    if (app == NULL || app->display == NULL) {
+    if (app == NULL || app->display == NULL || app->indev != NULL) {
         return;
     }
     app->indev = lv_indev_create();
@@ -111,6 +111,8 @@ int ps_app_poll_timeout(const ps_app *app, bool dark, uint32_t idle_ms, int64_t 
     int timeout;
     fold_deadline(&deadline, app->deadline_ms);
     fold_deadline(&deadline, app->config_save_due_ms);
+    fold_deadline(&deadline, app->next_usb_poll_ms);
+    fold_deadline(&deadline, app->next_diag_ms);
     if (!app->bench && !app->touch_ready) {
         fold_deadline(&deadline, app->touch_retry_ms);
     }

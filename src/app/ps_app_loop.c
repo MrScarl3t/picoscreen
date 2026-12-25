@@ -77,6 +77,8 @@ ps_err_t ps_app_loop(ps_app *app) {
                 app->touch_ready = true;
                 ps_evdev_set_screen(&app->touch, app->fb.width, app->fb.height);
                 ps_app_touch_apply_calibration(app, false);
+                if (app->indev == NULL)
+                    ps_app_indev_init(app);
             }
         }
         dark = ps_app_display_dark(app);
@@ -156,8 +158,6 @@ ps_err_t ps_app_loop(ps_app *app) {
             }
         }
         ps_app_loop_sync_ui(app);
-        if (mounts >= 0)
-            app->next_usb_poll_ms = INT64_MAX;
         {
             int64_t step_now = ps_now_ms();
             bool keep_awake = !app->bench && ((ps_print_state_is_active(app->model.snap.state) &&

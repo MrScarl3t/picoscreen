@@ -7,6 +7,7 @@
  */
 #include <arpa/inet.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
 #include <pthread.h>
@@ -276,6 +277,78 @@ static void test_connection_failure(void) {
     PS_CHECK(!ps_http_async_active(&job));
 }
 
+static bool make_receiving_job(ps_http_async *job, int pair[2]) {
+    if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK, 0, pair) != 0) {
+        return false;
+    }
+    ps_http_async_reset(job);
+    job->fd = pair[0];
+    job->state = PS_HTTP_ASYNC_RECEIVING;
+    job->deadline_ms = ps_now_ms() + 1000;
+    return true;
+}
+
+static ps_err_t ignore_prefix(const ps_http_response *response, const char *buffer, size_t length,
+                              void *ctx) {
+    (void)response;
+    (void)buffer;
+    (void)length;
+    (void)ctx;
+    return PS_OK;
+}
+
+static void test_step_wrapper_validation(void) {
+    ps_http_async job;
+    ps_http_response response;
+    char buffer[PS_HTTP_MAX_HEADER + 64];
+    const char *body = (const char *)1;
+    int pair[2] = {-1, -1};
+    PS_CHECK(make_receiving_job(&job, pair));
+    PS_CHECK(ps_http_async_step_buffered(&job, &response, buffer, sizeof(buffer), NULL));
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    PS_CHECK(!ps_http_async_active(&job));
+    close(pair[1]);
+
+    PS_CHECK(make_receiving_job(&job, pair));
+    body = (const char *)1;
+    PS_CHECK(ps_http_async_step_buffered(&job, NULL, buffer, sizeof(buffer), &body));
+    PS_CHECK(body == NULL);
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    PS_CHECK(!ps_http_async_active(&job));
+    close(pair[1]);
+
+    PS_CHECK(make_receiving_job(&job, pair));
+    PS_CHECK(ps_http_async_step_buffered(&job, &response, NULL, sizeof(buffer), &body));
+    PS_CHECK(body == NULL);
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    close(pair[1]);
+
+    PS_CHECK(make_receiving_job(&job, pair));
+    PS_CHECK(ps_http_async_step_buffered(&job, &response, buffer, PS_HTTP_MAX_HEADER + 2u, &body));
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    close(pair[1]);
+
+    PS_CHECK(make_receiving_job(&job, pair));
+    PS_CHECK(ps_http_async_step_prefix(&job, NULL, buffer, sizeof(buffer), ignore_prefix, NULL));
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    close(pair[1]);
+
+    PS_CHECK(make_receiving_job(&job, pair));
+    PS_CHECK(ps_http_async_step_prefix(&job, &response, buffer, sizeof(buffer), NULL, NULL));
+    PS_CHECK(ps_http_async_error(&job) == PS_ERR_INVALID);
+    close(pair[1]);
+}
+
+static void test_zeroed_abort_preserves_stdin(void) {
+    int before = fcntl(STDIN_FILENO, F_GETFD);
+    ps_http_async job;
+    memset(&job, 0, sizeof(job));
+    ps_http_async_abort(&job);
+    PS_CHECK(fcntl(STDIN_FILENO, F_GETFD) == before);
+    PS_CHECK(job.fd == -1);
+    PS_CHECK(job.state == PS_HTTP_ASYNC_IDLE);
+}
+
 int main(void) {
     test_tls_unavailable();
     test_begin_step_ok();
@@ -291,5 +364,7 @@ int main(void) {
     test_oversized_and_status_errors();
     test_post_request_format();
     test_header_safety();
+    test_step_wrapper_validation();
+    test_zeroed_abort_preserves_stdin();
     return ps_test_report("http_async");
 }

@@ -7,6 +7,7 @@
  */
 #include "app/ps_app_runtime_internal.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "config/ps_policy.h"
@@ -251,9 +252,106 @@ static void model_reset_fields(ps_ui_model *m) {
     ps_diag_init(&m->diag);
 }
 
+static struct {
+    const ps_app *owner;
+    int32_t last_state;
+    bool has_state;
+    uint32_t pending_s;
+} s_maint_tracker;
+
+static void maintenance_reset(const ps_app *app) {
+    s_maint_tracker.owner = app;
+    s_maint_tracker.last_state = PS_PRINT_UNKNOWN;
+    s_maint_tracker.has_state = false;
+    s_maint_tracker.pending_s = 0;
+}
+
+static int32_t clamp_maint_hours(int32_t value) {
+    if (value < 0)
+        return 0;
+    if (value > 100000)
+        return 100000;
+    return value;
+}
+
+static void add_maintenance_hours(ps_app *app, uint32_t hours) {
+    int32_t add = (int32_t)hours;
+    int32_t carbon = clamp_maint_hours(app->model.maint_carbon_h + add);
+    int32_t nozzle = clamp_maint_hours(app->model.maint_nozzle_h + add);
+    int32_t lube = clamp_maint_hours(app->model.maint_lube_h + add);
+    app->model.maint_carbon_h = carbon;
+    app->model.maint_nozzle_h = nozzle;
+    app->model.maint_lube_h = lube;
+    (void)ps_setting_set_int(&app->options.settings, PS_SET_MAINT_CARBON_H, carbon);
+    (void)ps_setting_set_int(&app->options.settings, PS_SET_MAINT_NOZZLE_H, nozzle);
+    (void)ps_setting_set_int(&app->options.settings, PS_SET_MAINT_LUBE_H, lube);
+    ps_app_mark_config_dirty(app);
+}
+
+void ps_app_model_observe_print(ps_app *app) {
+    ps_print_state state;
+    if (app == NULL)
+        return;
+    if (s_maint_tracker.owner != app)
+        maintenance_reset(app);
+    state = app->model.snap.state;
+    if (state == PS_PRINT_COMPLETE && s_maint_tracker.has_state &&
+        (s_maint_tracker.last_state == PS_PRINT_PRINTING ||
+         s_maint_tracker.last_state == PS_PRINT_PAUSED)) {
+        uint32_t duration = app->model.snap.print_duration_s;
+        uint64_t total = (uint64_t)s_maint_tracker.pending_s + (uint64_t)duration;
+        uint32_t hours = (uint32_t)(total / 3600u);
+        s_maint_tracker.pending_s = (uint32_t)(total % 3600u);
+        if (hours > 0)
+            add_maintenance_hours(app, hours);
+    }
+    s_maint_tracker.last_state = (int32_t)state;
+    s_maint_tracker.has_state = true;
+}
+
+static void alert_add(char alerts[PS_UI_ALERTS_MAX][PS_MESSAGE_MAX], uint8_t *count,
+                      const char *text) {
+    if (text == NULL || text[0] == '\0' || *count >= PS_UI_ALERTS_MAX)
+        return;
+    for (uint8_t i = 0; i < *count; i++) {
+        if (strcmp(alerts[i], text) == 0)
+            return;
+    }
+    snprintf(alerts[*count], PS_MESSAGE_MAX, "%s", text);
+    (*count)++;
+}
+
+bool ps_app_model_sync_alerts(ps_ui_model *model) {
+    char next[PS_UI_ALERTS_MAX][PS_MESSAGE_MAX];
+    uint8_t count = 0;
+    if (model == NULL)
+        return false;
+    memset(next, 0, sizeof(next));
+    if (model->klippy_shutdown)
+        alert_add(next, &count, "Firmware shutdown - restart required");
+    if (model->snap.state == PS_PRINT_ERROR) {
+        alert_add(next, &count, model->snap.message[0] ? model->snap.message : "Printer error");
+    } else if (model->snap.state != PS_PRINT_STANDBY && model->snap.state != PS_PRINT_COMPLETE &&
+               model->snap.state != PS_PRINT_CANCELLED && model->snap.message[0] != '\0') {
+        alert_add(next, &count, model->snap.message);
+    }
+    if (model->maint_carbon_h >= 250)
+        alert_add(next, &count, "Carbon filter service due");
+    if (model->maint_nozzle_h >= 150)
+        alert_add(next, &count, "Nozzle inspection due");
+    if (model->maint_lube_h >= 300)
+        alert_add(next, &count, "Motion lubrication due");
+    if (model->alert_count == count && memcmp(model->alerts, next, sizeof(next)) == 0)
+        return false;
+    memcpy(model->alerts, next, sizeof(next));
+    model->alert_count = count;
+    return true;
+}
+
 void ps_app_model_defaults(ps_app *app) {
     model_reset_fields(&app->model);
     ps_app_model_apply_identity(app);
+    maintenance_reset(app);
 }
 
 void ps_app_apply_settings_effects(ps_app *app) {
@@ -276,6 +374,8 @@ void ps_app_apply_settings_effects(ps_app *app) {
     app->power.dim_percent =
         ps_app_clamp_i32(ps_setting_get_int(&app->options.settings, PS_SET_DIM_LEVEL), 0, 100);
     if (app->session_ready) {
+        int32_t seconds = app->model.network_timeout > 0 ? app->model.network_timeout : 5;
+        app->session.timeouts.total_ms = (uint32_t)seconds * 1000u;
         ps_session_set_auto_reconnect(&app->session, app->model.auto_reconnect);
     }
     app->ui_refresh_pending = true;

@@ -67,6 +67,8 @@ bool ps_snapshot_validate(const ps_snapshot *snapshot, char *why, size_t why_cap
         reason = "filename is not terminated";
     } else if (!bounded_string(snapshot->message, sizeof(snapshot->message))) {
         reason = "message is not terminated";
+    } else if (!bounded_string(snapshot->mesh_profile, sizeof(snapshot->mesh_profile))) {
+        reason = "mesh profile is not terminated";
     } else if (!bounded_names(snapshot->excluded, snapshot->excluded_count, PS_MAX_EXCLUDED)) {
         reason = "excluded object list is invalid";
     } else if (!bounded_names(snapshot->objects, snapshot->object_count, PS_SNAPSHOT_OBJECTS_MAX)) {
@@ -74,6 +76,10 @@ bool ps_snapshot_validate(const ps_snapshot *snapshot, char *why, size_t why_cap
     } else if (!temperature_ok(&snapshot->hotend) || !temperature_ok(&snapshot->bed) ||
                !temperature_ok(&snapshot->chamber)) {
         reason = "heater value is out of range";
+    } else if (snapshot->mesh_valid &&
+               (snapshot->mesh_rows < 1 || snapshot->mesh_rows > PS_MESH_MAX ||
+                snapshot->mesh_cols < 1 || snapshot->mesh_cols > PS_MESH_MAX)) {
+        reason = "bed mesh dimensions are out of range";
     } else if (!isfinite(snapshot->progress) || snapshot->progress < 0.0f ||
                snapshot->progress > 1.0f) {
         reason = "progress is out of range";
@@ -85,6 +91,17 @@ bool ps_snapshot_validate(const ps_snapshot *snapshot, char *why, size_t why_cap
         reason = "flow factor is out of range";
     } else if (snapshot->state < PS_PRINT_UNKNOWN || snapshot->state > PS_PRINT_CANCELLED) {
         reason = "print state is invalid";
+    }
+    if (reason == NULL && snapshot != NULL && snapshot->mesh_valid) {
+        for (uint8_t row = 0; row < snapshot->mesh_rows && reason == NULL; row++) {
+            for (uint8_t col = 0; col < snapshot->mesh_cols; col++) {
+                float value = snapshot->mesh[row][col];
+                if (!isfinite(value) || value < -50.0f || value > 50.0f) {
+                    reason = "bed mesh value is out of range";
+                    break;
+                }
+            }
+        }
     }
     if (reason != NULL && why != NULL && why_cap > 0) {
         snprintf(why, why_cap, "%s", reason);

@@ -3,7 +3,7 @@
  * Ownership: Caller owns cache storage; views point into cache-owned slots.
  * Threading: Single UI owner across caches; decodes share lazy process-lifetime scratch.
  * Lifetime: Views stay valid until evicted or cleared; retain pins a slot
- *            against eviction and clear resets all pins to zero.
+ *            against eviction and clear invalidates outstanding view generations.
  * Related: core/ps_png_decode.h, core/ps_files.h, ui/ps_ui_util.c.
  */
 #ifndef PS_THUMB_CACHE_H
@@ -42,6 +42,7 @@ typedef struct ps_thumb_view {
     uint16_t height;
     const uint8_t *data;
     size_t data_size;
+    uint32_t generation;
 } ps_thumb_view;
 
 #if PS_THUMB_SLOTS > 0
@@ -58,6 +59,7 @@ typedef struct ps_thumb_slot {
     uint64_t age;
     uint16_t pins;
     bool used;
+    uint32_t generation;
 } ps_thumb_slot;
 #endif
 
@@ -67,6 +69,7 @@ typedef struct ps_thumb_slot {
  */
 typedef struct ps_thumb_cache {
     uint64_t clock;
+    uint32_t generation;
     uint16_t used_slots;
 #if PS_THUMB_SLOTS > 0
     ps_thumb_slot slots[PS_THUMB_SLOTS];
@@ -88,7 +91,7 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
 bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *view);
 /* Non-pinning lookup plus pin increment and LRU age touch. */
 bool ps_thumb_cache_retain(ps_thumb_cache *cache, const char *key, ps_thumb_view *view);
-/* Decrement pin count for the slot matching view->data; safe no-op otherwise. */
+/* Decrement pin count for the slot matching view->data and generation; safe no-op otherwise. */
 void ps_thumb_cache_release(ps_thumb_cache *cache, const ps_thumb_view *view);
 void ps_thumb_cache_clear(ps_thumb_cache *cache);
 ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,

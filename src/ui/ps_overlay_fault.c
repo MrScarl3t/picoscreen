@@ -74,16 +74,20 @@ static int32_t clamp_attention(int32_t value) {
     return value;
 }
 
-static void fault_deleted(lv_event_t *e) {
-    if (lv_event_get_target(e) != s_root)
-        return;
+static void rollback_root(void) {
     ps_overlay_stop_timer(&s_timer);
     s_root = NULL;
     s_label = NULL;
     s_active = false;
-    ps_overlays_sync_motion();
     s_pulse_step = 0;
     s_reason[0] = '\0';
+    ps_overlays_sync_motion();
+}
+
+static void fault_deleted(lv_event_t *e) {
+    if (lv_event_get_target(e) != s_root)
+        return;
+    rollback_root();
 }
 
 static void fault_clicked(lv_event_t *e) {
@@ -100,15 +104,22 @@ static void fault_clicked(lv_event_t *e) {
     }
 }
 
-static void create_root(void) {
+static bool create_root(void) {
     const ps_ui_model *model;
     char text[FAULT_TEXT_MAX];
-    if (!s_layer || s_root)
-        return;
-    s_active = true;
+    if (!s_layer)
+        return false;
+    if (s_root) {
+        s_active = true;
+        return true;
+    }
     model = ps_ui_model_get();
     s_attention = clamp_attention(model ? model->fault_attention : 1);
     s_root = ps_overlay_create_root(s_layer);
+    if (!s_root) {
+        rollback_root();
+        return false;
+    }
     m3e_style_apply_fill(s_root, M3E_ROLE_ERROR);
     lv_obj_set_style_bg_opa(s_root, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(s_root, 0, 0);
@@ -116,19 +127,36 @@ static void create_root(void) {
     lv_obj_set_style_pad_all(s_root, m3e_space(4), 0);
     lv_obj_set_flex_flow(s_root, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s_root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_event_cb(s_root, fault_deleted, LV_EVENT_DELETE, NULL);
-    lv_obj_add_event_cb(s_root, fault_clicked, LV_EVENT_CLICKED, NULL);
+    if (!lv_obj_add_event_cb(s_root, fault_deleted, LV_EVENT_DELETE, NULL)) {
+        lv_obj_t *root = s_root;
+        s_root = NULL;
+        lv_obj_delete(root);
+        rollback_root();
+        return false;
+    }
+    if (!lv_obj_add_event_cb(s_root, fault_clicked, LV_EVENT_CLICKED, NULL)) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
 
     snprintf(text, sizeof(text), "%s\n\nTouch screen to acknowledge",
              s_reason[0] ? s_reason : "Printer fault");
     s_label = m3e_label_create(s_root, text, M3E_TEXT_TITLE, M3E_ROLE_ON_ERROR);
+    if (!s_label) {
+        lv_obj_delete(s_root);
+        rollback_root();
+        return false;
+    }
     lv_obj_set_width(s_label, LV_PCT(80));
     lv_label_set_long_mode(s_label, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(s_label, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_font(s_label, m3e_font_resolve(&lv_font_montserrat_20), 0);
 
+    s_active = true;
     start_attention();
     lv_obj_move_foreground(s_root);
+    return true;
 }
 
 static void raise_internal(const char *reason) {
@@ -137,9 +165,11 @@ static void raise_internal(const char *reason) {
     copy_ascii_reason(s_reason, sizeof(s_reason), reason);
     if (s_suppressed[0] && strcmp(s_suppressed, s_reason) == 0)
         return;
-    s_active = true;
-    if (s_layer && !s_root)
-        create_root();
+    if (!s_layer) {
+        s_active = true;
+        return;
+    }
+    (void)create_root();
 }
 
 static bool contains_ci(const char *hay, const char *needle) {

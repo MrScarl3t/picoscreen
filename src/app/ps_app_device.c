@@ -115,8 +115,12 @@ void ps_app_device_save(ps_app *app) {
 }
 
 static int32_t resolved_diagonal(const ps_app *app, int32_t setting) {
-    return ps_layout_screen_diagonal_tenths(
-        setting > 0 ? setting : app->fb.reported_diagonal_tenths, app->fb.width, app->fb.height);
+    int32_t configured = setting;
+    if (configured <= 0)
+        configured = app->device_cfg.screen_diagonal_tenths;
+    if (configured <= 0)
+        configured = app->fb.reported_diagonal_tenths;
+    return ps_layout_screen_diagonal_tenths(configured, app->fb.width, app->fb.height);
 }
 
 void ps_app_device_sync(ps_app *app) {

@@ -69,6 +69,7 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
     const char *end = raw + header_length;
     char line[256];
     bool have_status = false;
+    bool terminated = false;
     while (cursor < end) {
         const char *line_end = find_crlf(cursor, end);
         size_t length;
@@ -76,7 +77,7 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
         char *name;
         char *value;
         if (line_end == NULL) {
-            break;
+            return PS_ERR_PROTOCOL;
         }
         length = (size_t)(line_end - cursor);
         if (memchr(cursor, '\0', length) != NULL) {
@@ -120,6 +121,7 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             continue;
         }
         if (line[0] == '\0') {
+            terminated = true;
             break;
         }
         colon = strchr(line, ':');
@@ -157,11 +159,14 @@ ps_err_t ps_http_parse_headers(const char *raw, size_t header_length, ps_http_re
             snprintf(response->content_type, sizeof(response->content_type), "%s", value);
         }
     }
+    if (!have_status || !terminated) {
+        return PS_ERR_PROTOCOL;
+    }
     if (*chunked) {
         response->has_content_length = false;
         response->content_length = 0;
     }
-    return have_status ? PS_OK : PS_ERR_PROTOCOL;
+    return PS_OK;
 }
 
 static int hex_digit(char character) {

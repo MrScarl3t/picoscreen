@@ -24,14 +24,28 @@ typedef struct {
     char display[PS_FILENAME_MAX];
 } usb_modal_state;
 
-static const ps_ui_file *find_usb_file(const ps_ui_model *model, const char *path,
-                                       const char *display_name) {
+static bool usb_path_matches(const char *candidate, const char *raw, const char *canonical) {
+    char normalized[PS_UI_PATH_MAX];
+    if (!candidate || candidate[0] == '\0')
+        return false;
+    if (raw && strcmp(candidate, raw) == 0)
+        return true;
+    if (canonical && strcmp(candidate, canonical) == 0)
+        return true;
+    return canonical && ps_print_action_path(normalized, sizeof(normalized), "usb", candidate) &&
+           strcmp(normalized, canonical) == 0;
+}
+
+static const ps_ui_file *find_usb_file(const ps_ui_model *model, const char *raw,
+                                       const char *canonical, const char *display_name) {
     if (!model)
         return NULL;
-    for (uint8_t i = 0; i < model->usb_file_count; i++) {
+    for (uint8_t i = 0; i < model->usb_file_count && i < PS_UI_USB_FILES_MAX; i++) {
         const ps_ui_file *file = &model->usb_files[i];
-        if (strcmp(file->path, path) == 0 || strcmp(file->name, path) == 0 ||
-            (display_name && strcmp(file->name, display_name) == 0))
+        if (usb_path_matches(file->path, raw, canonical) ||
+            usb_path_matches(file->name, raw, canonical) ||
+            (display_name &&
+             (strcmp(file->name, display_name) == 0 || strcmp(file->path, display_name) == 0)))
             return file;
     }
     return NULL;
@@ -83,10 +97,15 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     const char *raw = (path && path[0] != '\0')                   ? path
                       : (display_name && display_name[0] != '\0') ? display_name
                                                                   : "";
+    char canonical[PS_UI_PATH_MAX];
+    const char *target;
     if (!parent || raw[0] == '\0')
         return;
+    if (!ps_print_action_path(canonical, sizeof(canonical), "usb", raw))
+        snprintf(canonical, sizeof(canonical), "%s", raw);
+    target = canonical;
     const ps_ui_model *model = ps_ui_model_get();
-    const ps_ui_file *file = find_usb_file(model, raw, display_name);
+    const ps_ui_file *file = find_usb_file(model, raw, target, display_name);
     const char *shown = (display_name && display_name[0] != '\0')
                             ? display_name
                             : (file && file->name[0] != '\0' ? file->name : raw);
@@ -105,7 +124,7 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     }
     memset(st, 0, sizeof(*st));
     st->dialog = dialog;
-    snprintf(st->target, sizeof(st->target), "%s", raw);
+    snprintf(st->target, sizeof(st->target), "%s", target);
     snprintf(st->display, sizeof(st->display), "%s", shown);
     lv_obj_add_event_cb(dialog, free_usb_state, LV_EVENT_DELETE, st);
     (void)ps_modal_file_head_create(body, file, st->display, ps_modal_file_preview_size());
@@ -114,8 +133,9 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     lv_obj_add_event_cb(cancel, close_usb, LV_EVENT_CLICKED, dialog);
     char source[PS_INTENT_PATH_MAX];
     char dest[PS_INTENT_PATH_MAX];
-    bool can_copy = ps_print_action_can_copy(model) && ps_print_action_is_gcode(raw) &&
-                    ps_print_action_copy_paths(source, sizeof(source), dest, sizeof(dest), raw);
+    bool can_copy =
+        ps_print_action_can_copy(model) && ps_print_action_is_gcode(st->target) &&
+        ps_print_action_copy_paths(source, sizeof(source), dest, sizeof(dest), st->target);
     lv_obj_t *copy = ps_modal_footer_button(dialog, "Copy to Internal", M3E_BUTTON_OUTLINED);
     lv_obj_add_event_cb(copy, usb_copy_pressed, LV_EVENT_CLICKED, st);
     if (copy && !can_copy)
@@ -123,7 +143,7 @@ void ps_modal_usb_file(lv_obj_t *parent, const char *path, const char *display_n
     lv_obj_t *print = ps_modal_footer_button(dialog, "Print", M3E_BUTTON_FILLED);
     lv_obj_add_event_cb(print, usb_print_pressed, LV_EVENT_CLICKED, st);
     lv_obj_set_flex_grow(print, 1);
-    if (print && !can_print_usb(model, raw))
+    if (print && !can_print_usb(model, st->target))
         lv_obj_add_state(print, LV_STATE_DISABLED);
     ps_modal_finish(dialog);
 }

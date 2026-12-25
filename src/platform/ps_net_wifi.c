@@ -145,6 +145,35 @@ void ps_wifi_collect_lan(const char *root, const struct ifaddrs *addresses, ps_w
     closedir(dir);
 }
 
+static bool wpa_output_failed(const char *text, int rc) {
+    const char *p;
+    if (rc != 0)
+        return true;
+    if (!text)
+        return false;
+    p = text;
+    while (*p) {
+        const char *e = strchr(p, '\n');
+        const char *start = p;
+        size_t length = e ? (size_t)(e - p) : strlen(p);
+        while (length > 0 && (*start == ' ' || *start == '\t' || *start == '\r')) {
+            start++;
+            length--;
+        }
+        while (length > 0 &&
+               (start[length - 1] == '\r' || start[length - 1] == ' ' || start[length - 1] == '\t'))
+            length--;
+        if ((length >= 4 && strncmp(start, "FAIL", 4) == 0) ||
+            (length >= 17 && strncmp(start, "Failed to connect", 17) == 0) ||
+            (length >= 11 && strncmp(start, "Not running", 11) == 0))
+            return true;
+        if (!e)
+            break;
+        p = e + 1;
+    }
+    return false;
+}
+
 static void status_collect(ps_wifi_state *out) {
     memset(out, 0, sizeof(*out));
     out->status = PS_WIFI_UNAVAILABLE;
@@ -184,7 +213,7 @@ static void status_collect(ps_wifi_state *out) {
     }
     const char *status_args[] = {"status"};
     rc = ps_wifi_wpa_run(wpa_tool, iface, status_args, 1, buf, sizeof(buf), WIFI_CMD_TIMEOUT_MS);
-    if (rc != 0 || strstr(buf, "Failed to connect") != NULL || strstr(buf, "Not running") != NULL) {
+    if (wpa_output_failed(buf, rc)) {
         ps_wifi_set_notice(out->notice, sizeof(out->notice), "Wi-Fi control unavailable");
         return;
     }
@@ -263,7 +292,7 @@ int ps_wifi_scan(ps_wifi_ap *out, size_t max) {
     if (rem <= 50)
         return -1;
     int rc = ps_wifi_wpa_run(wpa_tool, iface, scan_args, 1, buf, sizeof(buf), rem);
-    if (rc != 0 || strstr(buf, "Failed to connect") != NULL || strstr(buf, "Not running") != NULL)
+    if (wpa_output_failed(buf, rc))
         return -1;
     ps_wifi_sleep_ms(450);
     const char *results_args[] = {"scan_results"};
@@ -275,7 +304,7 @@ int ps_wifi_scan(ps_wifi_ap *out, size_t max) {
         if (rem > 1100)
             rem = 1100;
         rc = ps_wifi_wpa_run(wpa_tool, iface, results_args, 1, results, sizeof(results), rem);
-        if (rc == 0 && results[0] != '\0' && strstr(results, "FAIL") == NULL) {
+        if (rc == 0 && results[0] != '\0' && !wpa_output_failed(results, rc)) {
             have_results = true;
             break;
         }

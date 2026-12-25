@@ -1,5 +1,96 @@
 #include "ps_ui_test_harness.h"
 
+#include "ui/ps_ui_compare.h"
+
+extern ps_ui_model s_model;
+
+static void open_print_action_popup(ps_ui_model *model, const char *submitted) {
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    lv_obj_update_layout(ps_shell_content());
+    ps_modal_print(ps_ui_layer(), submitted);
+    lv_obj_update_layout(ps_ui_layer());
+}
+
+static void check_io19_modal_targets(void) {
+    static const char *const inputs[] = {"calibration/cube.gcode", "gcodes/calibration/cube.gcode"};
+    ps_ui_model model;
+    file_intent_capture cap;
+    test_ui_fill_live(&model, false, true);
+    model.control_enabled = true;
+    model.active_screen = PS_SCREEN_ID_print;
+    model.file_count = 1;
+    snprintf(model.files[0].name, sizeof(model.files[0].name), "%s", "cube.gcode");
+    snprintf(model.files[0].path, sizeof(model.files[0].path), "%s", "calibration/cube.gcode");
+    snprintf(model.files[0].filament_type, sizeof(model.files[0].filament_type), "%s", "PLA");
+    model.files[0].minutes = 30;
+    model.files[0].grams = 20.0f;
+    model.files[0].size = 100000;
+    model.files[0].modified = 1700000000;
+    ps_print_set_query("");
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_file_intent, &cap);
+    for (size_t i = 0; i < sizeof(inputs) / sizeof(inputs[0]); i++) {
+        lv_obj_t *layer;
+        open_print_action_popup(&model, inputs[i]);
+        layer = ps_ui_layer();
+        PS_CHECK(test_ui_find_label_text(layer, "File Actions", false) != NULL);
+        PS_CHECK(test_ui_find_label_text(layer, "cube.gcode", false) != NULL);
+        memset(&cap, 0, sizeof(cap));
+        test_ui_click_label_button(layer, "Print");
+        lv_obj_update_layout(layer);
+        PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+        test_ui_click_label_button(layer, "Confirm");
+        lv_obj_update_layout(layer);
+        PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_PRINT_START);
+        PS_CHECK(strcmp(cap.text, "calibration/cube.gcode") == 0);
+        lv_obj_clean(ps_ui_layer());
+
+        open_print_action_popup(&model, inputs[i]);
+        layer = ps_ui_layer();
+        memset(&cap, 0, sizeof(cap));
+        test_ui_click_label_button(layer, "+ Queue");
+        lv_obj_update_layout(layer);
+        PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_QUEUE_ADD);
+        PS_CHECK(strcmp(cap.text, "calibration/cube.gcode") == 0);
+        lv_obj_clean(ps_ui_layer());
+    }
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    lv_obj_clean(lv_layer_top());
+}
+
+static void check_compare_bounds_clamped(void) {
+    static ps_ui_model saved;
+    ps_ui_model model;
+    memcpy(&saved, &s_model, sizeof(saved));
+    memset(&model, 0, sizeof(model));
+    memset(&s_model, 0, sizeof(s_model));
+    model.file_count = 255;
+    model.queue_count = 255;
+    model.history_count = 255;
+    model.usb_file_count = 255;
+    s_model.file_count = 255;
+    s_model.queue_count = 255;
+    s_model.history_count = 255;
+    s_model.usb_file_count = 255;
+    PS_CHECK(!ps_ui_files_differ(&model));
+    model.files[PS_UI_FILES_MAX - 1].minutes = 1;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.files[PS_UI_FILES_MAX - 1].minutes = 0;
+    model.queue[PS_UI_QUEUE_MAX - 1].minutes = 1;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.queue[PS_UI_QUEUE_MAX - 1].minutes = 0;
+    model.history[PS_UI_HISTORY_MAX - 1].grams = 1.0f;
+    PS_CHECK(ps_ui_files_differ(&model));
+    model.history[PS_UI_HISTORY_MAX - 1].grams = 0.0f;
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].size = 1;
+    PS_CHECK(ps_ui_files_differ(&model));
+    memcpy(&s_model, &saved, sizeof(saved));
+}
+
 void check_m21_file_action_popups(int32_t w, int32_t h) {
     static const char *const meta_expected =
         "30m \xE2\x80\xA2 20 g \xE2\x80\xA2 PLA \xE2\x80\xA2 97 KB";
@@ -236,4 +327,7 @@ void check_m21_file_action_popups(int32_t w, int32_t h) {
     ps_ui_intent_set_control(false);
     ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
     lv_obj_clean(lv_layer_top());
+
+    check_io19_modal_targets();
+    check_compare_bounds_clamped();
 }

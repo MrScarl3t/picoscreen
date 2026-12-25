@@ -7,6 +7,7 @@
  */
 #include "ui/ps_ui_util.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "m3e/m3e_modal.h"
@@ -137,6 +138,39 @@ lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_
                          m3e_role_t color_role) {
     lv_obj_t *label = ps_ui_label(parent, "", text_role, color_role);
     lv_label_bind_text(label, subject, NULL);
+    return label;
+}
+
+static void temp_text(char *out, size_t cap, int32_t value) {
+    if (!out || cap == 0)
+        return;
+    if (value < 0)
+        snprintf(out, cap, "--");
+    else
+        snprintf(out, cap, "%d\xC2\xB0", (int)value);
+}
+
+static void bind_temp_observer(lv_observer_t *observer, lv_subject_t *subject) {
+    lv_obj_t *label = lv_observer_get_target_obj(observer);
+    char text[16];
+    if (!label || !subject)
+        return;
+    temp_text(text, sizeof(text), lv_subject_get_int(subject));
+    ps_ui_label_set_if_changed(label, text);
+}
+
+lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, m3e_text_role_t text_role,
+                          m3e_role_t color_role) {
+    lv_obj_t *label = ps_ui_label(parent, "--", text_role, color_role);
+    char text[16];
+    if (!label)
+        return NULL;
+    if (!subject)
+        return label;
+    if (lv_subject_add_observer_obj(subject, bind_temp_observer, label, NULL))
+        return label;
+    temp_text(text, sizeof(text), lv_subject_get_int(subject));
+    ps_ui_label_set_if_changed(label, text);
     return label;
 }
 

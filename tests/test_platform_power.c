@@ -200,4 +200,33 @@ void test_backlight_and_power(void) {
     PS_CHECK(!ps_fbdev_set_blank(&fb, true));
     PS_CHECK(!fb.blanked);
     ps_fbdev_close(&fb);
+    {
+        int saved_stdin = dup(STDIN_FILENO);
+        int fds[2] = {-1, -1};
+        ps_backlight zeroed_bl;
+        ps_fbdev zeroed_fb;
+        ps_evdev zeroed_ev;
+        memset(&zeroed_bl, 0, sizeof(zeroed_bl));
+        memset(&zeroed_fb, 0, sizeof(zeroed_fb));
+        memset(&zeroed_ev, 0, sizeof(zeroed_ev));
+        PS_CHECK(pipe(fds) == 0);
+        if (saved_stdin >= 0 && fds[0] >= 0 && dup2(fds[0], STDIN_FILENO) >= 0) {
+            ps_backlight_close(&zeroed_bl);
+            ps_fbdev_close(&zeroed_fb);
+            ps_evdev_close(&zeroed_ev);
+            PS_CHECK(fcntl(STDIN_FILENO, F_GETFD) != -1);
+            PS_CHECK(zeroed_bl.fd == -1);
+            PS_CHECK(zeroed_fb.fd == -1);
+            PS_CHECK(zeroed_ev.fd == -1);
+            PS_CHECK(!ps_backlight_set(&zeroed_bl, 50));
+            PS_CHECK(fcntl(STDIN_FILENO, F_GETFD) != -1);
+            (void)dup2(saved_stdin, STDIN_FILENO);
+        }
+        if (saved_stdin >= 0)
+            close(saved_stdin);
+        if (fds[0] >= 0)
+            close(fds[0]);
+        if (fds[1] >= 0)
+            close(fds[1]);
+    }
 }

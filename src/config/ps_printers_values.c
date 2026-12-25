@@ -35,8 +35,117 @@ bool ps_printers_valid_name(const char *name) {
     return true;
 }
 
+static bool host_range_valid(const char *text, size_t length) {
+    for (size_t i = 0; i < length; i++) {
+        unsigned char cursor = (unsigned char)text[i];
+        if (cursor <= 0x20u || cursor == 0x7fu || cursor == '|' || cursor == '/' || cursor == '?' ||
+            cursor == '#' || cursor == '[' || cursor == ']') {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool valid_ipv4_literal(const char *text, size_t length) {
+    size_t octets = 0;
+    size_t index = 0;
+    while (index < length) {
+        size_t start = index;
+        unsigned value = 0;
+        while (index < length && text[index] != '.') {
+            if (!isdigit((unsigned char)text[index]) || index - start >= 3) {
+                return false;
+            }
+            value = value * 10u + (unsigned)(text[index] - '0');
+            index++;
+        }
+        if (index == start || value > 255u) {
+            return false;
+        }
+        octets++;
+        if (index < length) {
+            index++;
+            if (index == length) {
+                return false;
+            }
+        }
+    }
+    return octets == 4;
+}
+
+static bool valid_ipv6_literal(const char *text, size_t length) {
+    size_t groups = 0;
+    size_t index = 0;
+    bool compressed = false;
+    if (length < 2) {
+        return false;
+    }
+    if (text[0] == ':') {
+        if (text[1] != ':') {
+            return false;
+        }
+        compressed = true;
+        index = 2;
+        if (index == length) {
+            return true;
+        }
+    }
+    while (index < length) {
+        size_t start = index;
+        while (index < length && text[index] != ':') {
+            index++;
+        }
+        size_t segment_length = index - start;
+        if (segment_length == 0) {
+            return false;
+        }
+        if (memchr(text + start, '.', segment_length) != NULL) {
+            if (index != length || !valid_ipv4_literal(text + start, segment_length)) {
+                return false;
+            }
+            if ((!compressed && groups != 6) || groups > 6) {
+                return false;
+            }
+            groups += 2;
+            return compressed || groups == 8;
+        }
+        if (segment_length > 4) {
+            return false;
+        }
+        for (size_t i = start; i < index; i++) {
+            if (!isxdigit((unsigned char)text[i])) {
+                return false;
+            }
+        }
+        groups++;
+        if (groups > 8) {
+            return false;
+        }
+        if (index < length) {
+            if (index + 1 < length && text[index + 1] == ':') {
+                if (compressed) {
+                    return false;
+                }
+                compressed = true;
+                index += 2;
+                if (index == length) {
+                    break;
+                }
+            } else {
+                index++;
+                if (index == length) {
+                    return false;
+                }
+            }
+        }
+    }
+    if (compressed) {
+        return groups >= 1 && groups <= 7;
+    }
+    return groups == 8;
+}
+
 bool ps_printers_valid_host(const char *host) {
-    const unsigned char *cursor;
     size_t length;
     if (host == NULL) {
         return false;
@@ -45,11 +154,17 @@ bool ps_printers_valid_host(const char *host) {
     if (length == 0 || length >= PS_PRINTER_HOST_MAX) {
         return false;
     }
-    for (cursor = (const unsigned char *)host; *cursor != '\0'; cursor++) {
-        if (*cursor <= 0x20u || *cursor == 0x7fu || *cursor == '|' || *cursor == '/' ||
-            *cursor == '?' || *cursor == '#') {
+    if (host[0] == '[') {
+        if (length < 4 || host[length - 1] != ']') {
             return false;
         }
+        return host_range_valid(host + 1, length - 2) && valid_ipv6_literal(host + 1, length - 2);
+    }
+    if (!host_range_valid(host, length)) {
+        return false;
+    }
+    if (strchr(host, ':') != NULL) {
+        return valid_ipv6_literal(host, length);
     }
     return true;
 }

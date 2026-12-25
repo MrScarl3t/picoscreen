@@ -47,6 +47,15 @@ static uint32_t preview_pixels(lv_obj_t *preview) {
     return test_ui_region_hash(preview);
 }
 
+static unsigned preview_timer_count(lv_obj_t *preview) {
+    unsigned count = 0;
+    for (lv_timer_t *timer = lv_timer_get_next(NULL); timer; timer = lv_timer_get_next(timer)) {
+        if (lv_timer_get_user_data(timer) == preview)
+            count++;
+    }
+    return count;
+}
+
 void check_print_preview(int32_t w, int32_t h) {
     ps_ui_model model;
     test_ui_fill_live(&model, true, true);
@@ -80,18 +89,27 @@ void check_print_preview(int32_t w, int32_t h) {
 #if PS_THUMB_SLOTS > 0
     PS_CHECK(lv_obj_check_type(lv_obj_get_child(preview, 0), &lv_image_class));
 #endif
+    PS_CHECK(preview_timer_count(preview) == 0);
     uint32_t start = preview_pixels(preview);
     lv_subject_set_int(ps_subj_layer, 100);
+    PS_CHECK(preview_timer_count(preview) == 1);
     test_ui_advance_ms(950);
+    PS_CHECK(preview_timer_count(preview) == 1);
     uint32_t halfway = preview_pixels(preview);
     ps_ui_set_display_dark(true);
     lv_subject_set_int(ps_subj_layer, 200);
     test_ui_advance_ms(950);
+    PS_CHECK(preview_timer_count(preview) == 1);
     PS_CHECK(preview_pixels(preview) == halfway);
     ps_ui_set_display_dark(false);
     test_ui_advance_ms(950);
+    PS_CHECK(preview_timer_count(preview) == 0);
     uint32_t done = preview_pixels(preview);
     PS_CHECK(start != halfway && halfway != done);
+    lv_subject_set_int(ps_subj_layer, 0);
+    PS_CHECK(preview_timer_count(preview) == 1);
+    test_ui_advance_ms(950);
+    PS_CHECK(preview_timer_count(preview) == 0);
     lv_obj_delete(preview);
 
     for (int level = 0; level <= 2; ++level) {

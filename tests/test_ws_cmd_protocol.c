@@ -60,13 +60,21 @@ void test_command_result_variants(void) {
     char null_result[] = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":null}";
     char object_result[] = "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ok\":true}}";
     char missing_result[] = "{\"jsonrpc\":\"2.0\",\"id\":3}";
-    char error_object[] = "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":null,\"error\":{\"code\":-1}}";
-    char error_string[] = "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":null,\"error\":\"boom\"}";
+    char null_error[] = "{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":null,\"error\":null}";
+    char error_object[] = "{\"jsonrpc\":\"2.0\",\"id\":5,\"result\":null,\"error\":{\"code\":-1}}";
+    char error_string[] = "{\"jsonrpc\":\"2.0\",\"id\":6,\"result\":null,\"error\":\"boom\"}";
+    char error_bool[] = "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":null,\"error\":true}";
+    char error_number[] = "{\"jsonrpc\":\"2.0\",\"id\":8,\"result\":null,\"error\":3}";
+    char error_array[] = "{\"jsonrpc\":\"2.0\",\"id\":9,\"result\":null,\"error\":[]}";
     check_command_result(null_result, 1, PS_OK);
     check_command_result(object_result, 2, PS_OK);
     check_command_result(missing_result, 3, PS_ERR_PROTOCOL);
-    check_command_result(error_object, 4, PS_ERR_PROTOCOL);
-    check_command_result(error_string, 5, PS_ERR_PROTOCOL);
+    check_command_result(null_error, 4, PS_OK);
+    check_command_result(error_object, 5, PS_ERR_PROTOCOL);
+    check_command_result(error_string, 6, PS_ERR_PROTOCOL);
+    check_command_result(error_bool, 7, PS_ERR_PROTOCOL);
+    check_command_result(error_number, 8, PS_ERR_PROTOCOL);
+    check_command_result(error_array, 9, PS_ERR_PROTOCOL);
 }
 
 void test_command_backpressure(void) {

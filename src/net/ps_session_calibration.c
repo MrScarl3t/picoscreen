@@ -107,9 +107,26 @@ static bool cal_pair(yyjson_val *configfile, const char *section, const char *ke
 
 static bool cal_count(yyjson_val *configfile, const char *section, const char *key, uint16_t *first,
                       uint16_t *second) {
+    yyjson_val *value = cal_value(configfile, section, key);
     float x;
     float y;
-    if (!cal_pair(configfile, section, key, 1.0, 64.0, &x, &y)) {
+    if (yyjson_is_arr(value) && yyjson_arr_size(value) >= 2 &&
+        yyjson_is_num(yyjson_arr_get(value, 0)) && yyjson_is_num(yyjson_arr_get(value, 1))) {
+        double a = yyjson_get_num(yyjson_arr_get(value, 0));
+        double b = yyjson_get_num(yyjson_arr_get(value, 1));
+        if (!isfinite(a) || !isfinite(b) || a < 1.0 || a > 64.0 || b < 1.0 || b > 64.0) {
+            return false;
+        }
+        x = (float)a;
+        y = (float)b;
+    } else if (yyjson_is_num(value)) {
+        double a = yyjson_get_num(value);
+        if (!isfinite(a) || a < 1.0 || a > 64.0) {
+            return false;
+        }
+        x = (float)a;
+        y = x;
+    } else {
         return false;
     }
     *first = (uint16_t)(x + 0.5f);
@@ -144,10 +161,17 @@ static void parse_shaper_cfg(yyjson_val *configfile, ps_calibration *cal) {
     type[0] = '\0';
     type_ok = cal_string(configfile, "input_shaper", "shaper_type_x", type, sizeof(type)) &&
               type[0] != '\0';
+    if (!type_ok) {
+        type_ok = cal_string(configfile, "input_shaper", "shaper_type", type, sizeof(type)) &&
+                  type[0] != '\0';
+    }
     if (type_ok) {
         snprintf(cal->shaper_type_x, sizeof(cal->shaper_type_x), "%s", type);
     }
     freq_ok = cal_number(configfile, "input_shaper", "shaper_freq_x", 0.01, 1000.0, &freq);
+    if (!freq_ok) {
+        freq_ok = cal_number(configfile, "input_shaper", "shaper_freq", 0.01, 1000.0, &freq);
+    }
     if (freq_ok) {
         cal->shaper_freq_x = freq;
     }
@@ -157,10 +181,17 @@ static void parse_shaper_cfg(yyjson_val *configfile, ps_calibration *cal) {
     freq = 0.0f;
     type_ok = cal_string(configfile, "input_shaper", "shaper_type_y", type, sizeof(type)) &&
               type[0] != '\0';
+    if (!type_ok) {
+        type_ok = cal_string(configfile, "input_shaper", "shaper_type", type, sizeof(type)) &&
+                  type[0] != '\0';
+    }
     if (type_ok) {
         snprintf(cal->shaper_type_y, sizeof(cal->shaper_type_y), "%s", type);
     }
     freq_ok = cal_number(configfile, "input_shaper", "shaper_freq_y", 0.01, 1000.0, &freq);
+    if (!freq_ok) {
+        freq_ok = cal_number(configfile, "input_shaper", "shaper_freq", 0.01, 1000.0, &freq);
+    }
     if (freq_ok) {
         cal->shaper_freq_y = freq;
     }

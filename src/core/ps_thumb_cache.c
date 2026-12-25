@@ -26,8 +26,30 @@ static decode_workspace *workspace(void) {
 }
 #endif
 
+static uint32_t next_generation(uint32_t current) {
+    current++;
+    return current == 0 ? 1u : current;
+}
+
 void ps_thumb_cache_init(ps_thumb_cache *cache) {
-    ps_thumb_cache_clear(cache);
+    if (cache == NULL) {
+        return;
+    }
+#if PS_THUMB_SLOTS > 0
+    {
+        size_t index;
+        for (index = 0; index < PS_THUMB_SLOTS; index++) {
+            cache->slots[index].used = false;
+            cache->slots[index].pins = 0;
+            cache->slots[index].age = 0;
+            cache->slots[index].key[0] = '\0';
+            cache->slots[index].generation = 0;
+        }
+    }
+#endif
+    cache->used_slots = 0;
+    cache->clock = 0;
+    cache->generation = 1u;
 }
 
 bool ps_thumb_cache_enabled(const ps_thumb_cache *cache) {
@@ -142,6 +164,8 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
         cache->slots[target].used = true;
         cache->used_slots++;
     }
+    cache->generation = next_generation(cache->generation);
+    cache->slots[target].generation = cache->generation;
     memcpy(cache->pixels[target].bytes, work->pixels, PS_THUMB_TILE_BYTES);
     memcpy(cache->slots[target].key, key, key_length + 1);
     cache->slots[target].age = ++cache->clock;
@@ -169,6 +193,7 @@ bool ps_thumb_cache_get(ps_thumb_cache *cache, const char *key, ps_thumb_view *v
             view->height = PS_THUMB_TILE;
             view->data = cache->pixels[index].bytes;
             view->data_size = PS_THUMB_TILE_BYTES;
+            view->generation = slot->generation;
             return true;
         }
     }
@@ -198,6 +223,7 @@ bool ps_thumb_cache_retain(ps_thumb_cache *cache, const char *key, ps_thumb_view
             view->height = PS_THUMB_TILE;
             view->data = cache->pixels[index].bytes;
             view->data_size = PS_THUMB_TILE_BYTES;
+            view->generation = slot->generation;
             return true;
         }
     }
@@ -218,7 +244,8 @@ void ps_thumb_cache_release(ps_thumb_cache *cache, const ps_thumb_view *view) {
     }
     for (index = 0; index < PS_THUMB_SLOTS; index++) {
         ps_thumb_slot *slot = &cache->slots[index];
-        if (slot->used && cache->pixels[index].bytes == view->data) {
+        if (slot->used && slot->generation == view->generation &&
+            cache->pixels[index].bytes == view->data) {
             if (slot->pins > 0) {
                 slot->pins--;
             }
@@ -243,9 +270,11 @@ void ps_thumb_cache_clear(ps_thumb_cache *cache) {
             cache->slots[index].pins = 0;
             cache->slots[index].age = 0;
             cache->slots[index].key[0] = '\0';
+            cache->slots[index].generation = 0;
         }
     }
 #endif
     cache->used_slots = 0;
     cache->clock = 0;
+    cache->generation = next_generation(cache->generation);
 }

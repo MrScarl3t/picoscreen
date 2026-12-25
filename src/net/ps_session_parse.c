@@ -18,7 +18,7 @@
 static ps_err_t handle_result(ps_session *session, yyjson_val *root, int64_t now) {
     yyjson_val *result;
     ps_err_t error;
-    if (yyjson_obj_get(root, "error") != NULL && !yyjson_is_null(yyjson_obj_get(root, "error"))) {
+    if (!jsonrpc_envelope_ok(root) || yyjson_obj_get(root, "result") == NULL) {
         return PS_ERR_PROTOCOL;
     }
     result = yyjson_obj_get(root, "result");
@@ -65,6 +65,12 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, int64_t now
             session->status.klippy_ready = true;
         }
         session->generation++;
+        if (session->cmd_state == PS_CMD_UNCERTAIN) {
+            session->cmd_state = PS_CMD_IDLE;
+            session->status.command_state = PS_CMD_IDLE;
+            session->cmd_result = PS_OK;
+            session->status.command_result = PS_OK;
+        }
         session->state = PS_SESSION_LIVE;
         session->status.state = PS_SESSION_LIVE;
         session->status.connected = true;

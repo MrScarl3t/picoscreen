@@ -112,6 +112,25 @@ static void test_bounds(void) {
     snap.hotend.current_c = 20.0f;
     PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_extrude(0, -5.0f, 5.0f)) == PS_ERR_INVALID);
+    intent = ps_intent_extrude(0, 5.0f, 5.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_extrude(0, -5.0f, 5.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_extrude(0, 5.0f, 0.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_INVALID);
+    intent = ps_intent_extrude(1, 5.0f, 5.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_ERR_UNSUPPORTED);
+    snap.hotend.current_c = PS_INTENT_MIN_EXTRUDE_C - 0.1f;
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_ERR_INVALID);
+    intent = ps_intent_extrude(0, 5.0f, 5.0f);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    snap.hotend.current_c = PS_INTENT_MIN_EXTRUDE_C;
+    PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 5.0f)) == PS_OK);
     snap.hotend.current_c = 220.0f;
     PS_CHECK(check_intent(ps_intent_extrude(0, 0.0f, 5.0f)) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_extrude(0, 5.0f, 0.0f)) == PS_ERR_INVALID);
@@ -131,18 +150,59 @@ static void test_bounds(void) {
 
 static void test_filenames(void) {
     char name[140];
+    char long_path[PS_INTENT_PATH_MAX + 8];
+    ps_command_intent intent;
     setup();
+    intent = ps_intent_print_start("benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_print_start("sub/benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_print_start("a/b/benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_print_start("gcodes/benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(strcmp(intent.data.print_start.filename, "benchy.gcode") == 0);
+    intent = ps_intent_print_start("usb/USB_Benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(strcmp(intent.data.print_start.filename, "usb/USB_Benchy.gcode") == 0);
+    intent = ps_intent_print_start("usb/sub/USB_Benchy.gcode");
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("sub/part.gcode")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("usb/USB_Benchy.gcode")) == PS_OK);
     PS_CHECK(check_intent(ps_intent_print_start("../secret.gcode")) == PS_ERR_INVALID);
-    PS_CHECK(check_intent(ps_intent_print_start("sub/benchy.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("/abs/benchy.gcode")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("sub\\benchy.gcode")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("bad\tname.gcode")) == PS_ERR_INVALID);
     PS_CHECK(check_intent(ps_intent_print_start("a\"b.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("a'b.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("a:b.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("sub//benchy.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("sub/")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("usb/")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("usb")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("gcodes")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("usb/../x.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_print_start("./benchy.gcode")) == PS_ERR_INVALID);
+    PS_CHECK(check_intent(ps_intent_queue_add("sub/../x.gcode")) == PS_ERR_INVALID);
     memset(name, 'a', sizeof(name) - 1);
     name[sizeof(name) - 1] = '\0';
     PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_INVALID);
     name[PS_FILENAME_MAX - 1] = '\0';
     PS_CHECK(check_intent(ps_intent_print_start(name)) == PS_ERR_CONFIRM_REQUIRED);
+    memset(long_path, 'a', sizeof(long_path));
+    memcpy(long_path, "usb/", 4);
+    long_path[PS_INTENT_PATH_MAX - 1] = '\0';
+    PS_CHECK(check_intent(ps_intent_queue_add(long_path)) == PS_OK);
+    long_path[PS_INTENT_PATH_MAX - 1] = 'a';
+    long_path[PS_INTENT_PATH_MAX] = '\0';
+    PS_CHECK(check_intent(ps_intent_queue_add(long_path)) == PS_ERR_INVALID);
 }
 
 static void test_intent_string_capacity(void) {
@@ -223,6 +283,12 @@ static void test_encoding(void) {
                 "{\"script\":\"SET_GCODE_OFFSET Z_ADJUST=-0.020 MOVE=1\"}");
     expect_text(ps_intent_print_start("benchy.gcode"), PS_CMD_PRINT_START,
                 "{\"filename\":\"benchy.gcode\"}");
+    expect_text(ps_intent_print_start("sub/benchy.gcode"), PS_CMD_PRINT_START,
+                "{\"filename\":\"sub/benchy.gcode\"}");
+    expect_text(ps_intent_print_start("usb/USB_Benchy.gcode"), PS_CMD_PRINT_START,
+                "{\"filename\":\"usb/USB_Benchy.gcode\"}");
+    expect_text(ps_intent_print_start("gcodes/sub/benchy.gcode"), PS_CMD_PRINT_START,
+                "{\"filename\":\"sub/benchy.gcode\"}");
     expect_text(ps_intent_print_start("a\"b.gcode"), PS_CMD_PRINT_START,
                 "{\"filename\":\"a\\\"b.gcode\"}");
     expect_text(ps_intent_print(PS_INTENT_PRINT_PAUSE), PS_CMD_PRINT_PAUSE, "{}");

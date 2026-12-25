@@ -57,6 +57,17 @@ static void test_atomic(void) {
     PS_CHECK(chmod(path, 0600) == 0);
     PS_CHECK(ps_file_atomic_write(path, "second", 6) == PS_OK);
     PS_CHECK(stat(path, &status) == 0 && (status.st_mode & 0777) == 0600);
+    {
+        static const mode_t modes[] = {0600, 0640, 0660, 0755};
+        for (size_t i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+            PS_CHECK(chmod(path, modes[i]) == 0);
+            PS_CHECK(ps_file_atomic_write(path, "mode", 4) == PS_OK);
+            PS_CHECK(stat(path, &status) == 0 && (status.st_mode & 0777) == modes[i]);
+        }
+    }
+    PS_CHECK(chmod(path, 0600) == 0);
+    PS_CHECK(ps_file_atomic_write(path, "second", 6) == PS_OK);
+    PS_CHECK(stat(path, &status) == 0 && (status.st_mode & 0777) == 0600);
     PS_CHECK(ps_file_atomic_stream(path, fail_after_write, NULL) == PS_ERR_IO);
     PS_CHECK(contents_match(path, "second"));
     check_no_temporaries(directory);

@@ -59,6 +59,13 @@ void test_fetch_list(void) {
     PS_CHECK(ps_files_fetch_list(&fetcher, &list) == PS_OK);
     PS_CHECK(list.count == 4);
     ps_mock_stop(&server);
+    {
+        char long_path[128];
+        char metadata[PS_HTTP_MAX_PATH];
+        memset(long_path, ' ', 90);
+        memcpy(long_path + 90, ".gcode", 7);
+        PS_CHECK(ps_files_metadata_path(long_path, metadata, sizeof(metadata)) == PS_ERR_TOO_LARGE);
+    }
 }
 
 void test_fetch_queue(void) {

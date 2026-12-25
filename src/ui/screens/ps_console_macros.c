@@ -175,8 +175,16 @@ static bool macro_add_button(lv_obj_t *grid, const char *name) {
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_center(label);
     macro_bind_gate(button, NULL);
-    lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, owned);
-    lv_obj_add_event_cb(button, macro_button_deleted, LV_EVENT_DELETE, owned);
+    if (!lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, owned)) {
+        lv_obj_delete(button);
+        lv_free(owned);
+        return false;
+    }
+    if (!lv_obj_add_event_cb(button, macro_button_deleted, LV_EVENT_DELETE, owned)) {
+        lv_obj_delete(button);
+        lv_free(owned);
+        return false;
+    }
     return true;
 }
 
@@ -289,6 +297,12 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_transparent(s_grid);
     ps_ui_pad(s_grid, 0, m3e_space(1), m3e_space(1));
     rebuild_grid(model);
-    lv_obj_add_event_cb(pane, macros_deleted, LV_EVENT_DELETE, NULL);
+    if (!lv_obj_add_event_cb(pane, macros_deleted, LV_EVENT_DELETE, NULL)) {
+        s_grid = NULL;
+        s_toggle = NULL;
+        s_search = NULL;
+        lv_obj_delete(pane);
+        return NULL;
+    }
     return pane;
 }

@@ -32,6 +32,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
     char message[PS_MESSAGE_MAX];
     char state[32];
     double progress;
+    bool timing_updated = false;
     ps_session_merge_configfile(status, cal);
     ps_session_merge_heaters(status, snapshot);
     ps_session_merge_extruder_telemetry(status, snapshot);
@@ -48,9 +49,7 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         (void)string_at(print_stats, "filename", snapshot->filename, sizeof(snapshot->filename));
         if (number_present(print_stats, "print_duration", &value)) {
             snapshot->print_duration_s = seconds_or_zero(value);
-        }
-        if (number_present(print_stats, "total_duration", &value)) {
-            snapshot->estimated_total_s = seconds_or_zero(value);
+            timing_updated = true;
         }
         message[0] = '\0';
         if (string_at(print_stats, "message", message, sizeof(message))) {
@@ -62,9 +61,10 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         progress = number_at(display, "progress", NAN);
         if (isfinite(progress) && progress >= 0.0 && progress <= 1.0) {
             snapshot->progress = (float)progress;
+            timing_updated = true;
         }
         message[0] = '\0';
-        if (string_at(display, "message", message, sizeof(message))) {
+        if (string_at(display, "message", message, sizeof(message)) && message[0] != '\0') {
             snprintf(snapshot->message, sizeof(snapshot->message), "%s", message);
         }
     }
@@ -75,9 +75,19 @@ static void merge_status_object(ps_session *session, yyjson_val *status) {
         if (!(isfinite(displayed) && displayed >= 0.0 && displayed <= 1.0) && isfinite(progress) &&
             progress >= 0.0 && progress <= 1.0) {
             snapshot->progress = (float)progress;
+            timing_updated = true;
         }
         if (number_present(sdcard, "file_position", &value)) {
             snapshot->file_position = seconds_or_zero(value);
+        }
+    }
+    if (timing_updated) {
+        if (snapshot->progress > 0.0f && snapshot->progress <= 1.0f &&
+            snapshot->print_duration_s > 0) {
+            snapshot->estimated_total_s =
+                seconds_or_zero((double)snapshot->print_duration_s / snapshot->progress);
+        } else {
+            snapshot->estimated_total_s = 0;
         }
     }
     if (gcode != NULL) {

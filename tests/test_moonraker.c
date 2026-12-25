@@ -8,7 +8,9 @@
 
 #include "core/ps_intent.h"
 #include "core/ps_snapshot.h"
+#include "net/ps_files_net.h"
 #include "net/ps_json.h"
+#include "net/ps_json_access.h"
 #include "net/ps_moonraker.h"
 #include "net/ps_session_internal.h"
 #include "net/ps_session_merge.h"
@@ -119,8 +121,99 @@ static void test_query(void) {
     PS_CHECK(snapshot.chamber.present);
     PS_CHECK(snapshot.chamber.target_c > 44.0f);
     PS_CHECK(snapshot.print_duration_s == 1234u);
-    PS_CHECK(snapshot.estimated_total_s == 3600u);
+    PS_CHECK(snapshot.estimated_total_s >= 2937u && snapshot.estimated_total_s <= 2940u);
     PS_CHECK(strcmp(snapshot.message, "Printing") == 0);
+
+    {
+        char paused[] = "{\"result\":{\"status\":{\"print_stats\":{\"state\":\"paused\","
+                        "\"print_duration\":600.0,\"total_duration\":1800.0},"
+                        "\"display_status\":{\"progress\":0.5}}}}";
+        PS_CHECK(ps_parse_query(paused, strlen(paused), &snapshot) == PS_OK);
+        PS_CHECK(snapshot.state == PS_PRINT_PAUSED);
+        PS_CHECK(snapshot.print_duration_s == 600u);
+        PS_CHECK(snapshot.estimated_total_s == 1200u);
+    }
+}
+
+static void test_jsonrpc_envelopes(void) {
+    static char missing_error[] = "{\"result\":{\"moonraker_version\":\"v1\"}}";
+    static char null_error[] = "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":null}";
+    static char object_error[] =
+        "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":{\"code\":-1}}";
+    static char string_error[] = "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":\"boom\"}";
+    static char bool_error[] = "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":true}";
+    static char number_error[] = "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":3}";
+    static char array_error[] = "{\"result\":{\"moonraker_version\":\"v1\"},\"error\":[]}";
+    static char files_missing[] = "{\"result\":[]}";
+    static char files_null_error[] = "{\"result\":[],\"error\":null}";
+    static char files_object_error[] = "{\"result\":[],\"error\":{\"code\":-1}}";
+    static char files_array_error[] = "{\"result\":[],\"error\":[]}";
+    ps_server_info server;
+    ps_file_list list;
+    PS_CHECK(text_value(NULL, "x") == NULL);
+    PS_CHECK(ps_parse_server_info(missing_error, strlen(missing_error), &server) == PS_OK);
+    PS_CHECK(ps_parse_server_info(null_error, strlen(null_error), &server) == PS_OK);
+    PS_CHECK(ps_parse_server_info(object_error, strlen(object_error), &server) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_server_info(string_error, strlen(string_error), &server) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_server_info(bool_error, strlen(bool_error), &server) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_server_info(number_error, strlen(number_error), &server) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_server_info(array_error, strlen(array_error), &server) == PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_file_list(files_missing, strlen(files_missing), &list) == PS_OK);
+    PS_CHECK(ps_parse_file_list(files_null_error, strlen(files_null_error), &list) == PS_OK);
+    PS_CHECK(ps_parse_file_list(files_object_error, strlen(files_object_error), &list) ==
+             PS_ERR_PROTOCOL);
+    PS_CHECK(ps_parse_file_list(files_array_error, strlen(files_array_error), &list) ==
+             PS_ERR_PROTOCOL);
+}
+
+static void test_display_message_and_object_names(void) {
+    static const char WITH_MESSAGE[] =
+        "{\"result\":{\"status\":{\"print_stats\":{\"message\":\"Printing\"}}}}";
+    static const char NULL_DISPLAY[] =
+        "{\"result\":{\"status\":{\"display_status\":{\"message\":null}}}}";
+    static const char EMPTY_DISPLAY[] =
+        "{\"result\":{\"status\":{\"display_status\":{\"message\":\"\"}}}}";
+    static const char NEW_DISPLAY[] =
+        "{\"result\":{\"status\":{\"display_status\":{\"message\":\"Paused\"}}}}";
+    char ok_name[PS_NAME_MAX];
+    char long_name[PS_NAME_MAX + 1];
+    char json[512];
+    ps_session session;
+    memset(ok_name, 'b', sizeof(ok_name) - 1);
+    ok_name[sizeof(ok_name) - 1] = '\0';
+    memset(long_name, 'a', sizeof(long_name) - 1);
+    long_name[sizeof(long_name) - 1] = '\0';
+    ps_session_init(&session);
+    PS_CHECK(merge_status_json(&session, WITH_MESSAGE, strlen(WITH_MESSAGE), 100));
+    PS_CHECK(strcmp(session.snapshot.message, "Printing") == 0);
+    PS_CHECK(merge_status_json(&session, NULL_DISPLAY, strlen(NULL_DISPLAY), 110));
+    PS_CHECK(strcmp(session.snapshot.message, "Printing") == 0);
+    PS_CHECK(merge_status_json(&session, EMPTY_DISPLAY, strlen(EMPTY_DISPLAY), 120));
+    PS_CHECK(strcmp(session.snapshot.message, "Printing") == 0);
+    PS_CHECK(merge_status_json(&session, NEW_DISPLAY, strlen(NEW_DISPLAY), 130));
+    PS_CHECK(strcmp(session.snapshot.message, "Paused") == 0);
+    snprintf(json, sizeof(json),
+             "{\"result\":{\"status\":{\"exclude_object\":{\"objects\":[\"%s\",\"%s\"],"
+             "\"excluded_objects\":[\"%s\",\"%s\"]}}}}",
+             ok_name, long_name, long_name, ok_name);
+    PS_CHECK(merge_status_json(&session, json, strlen(json), 140));
+    PS_CHECK(session.snapshot.object_count == 1);
+    PS_CHECK(strcmp(session.snapshot.objects[0], ok_name) == 0);
+    PS_CHECK(session.snapshot.excluded_count == 1);
+    PS_CHECK(strcmp(session.snapshot.excluded[0], ok_name) == 0);
+}
+
+static void test_dryer_capabilities(void) {
+    static const char SENSOR[] = "{\"result\":{\"objects\":[\"temperature_sensor dryer\"]}}";
+    static const char FAN[] = "{\"result\":{\"objects\":[\"temperature_fan dryer\"]}}";
+    ps_capabilities capabilities;
+    PS_CHECK(ps_parse_objects_list((char *)SENSOR, strlen(SENSOR), &capabilities) == PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_TEMP_SENSOR) != 0);
+    PS_CHECK(ps_parse_objects_list((char *)FAN, strlen(FAN), &capabilities) == PS_OK);
+    PS_CHECK((capabilities.flags & PS_CAP_DRYER) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_TEMP_SENSOR) != 0);
+    PS_CHECK((capabilities.flags & PS_CAP_FAN) != 0);
 }
 
 static void test_query_m17_telemetry(void) {
@@ -222,5 +315,8 @@ int main(void) {
     test_k1_chamber_and_mcu();
     test_configfile_calibration();
     test_raw_calibration_cfg();
+    test_jsonrpc_envelopes();
+    test_display_message_and_object_names();
+    test_dryer_capabilities();
     return ps_test_report("moonraker");
 }

@@ -52,6 +52,7 @@ typedef struct ps_ws_event {
 } ps_ws_event;
 
 typedef struct ps_ws {
+    /* -1 when closed; fd <= 0 is never opened by destroy or treated as open. */
     int fd;
     ps_ws_state state;
     uint8_t rx[PS_WS_MAX_HEADER];

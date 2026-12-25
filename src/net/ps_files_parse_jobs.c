@@ -46,7 +46,7 @@ ps_err_t ps_parse_job_queue(char *json, size_t length, ps_job_queue *queue) {
         memset(&entry, 0, sizeof(entry));
         ps_copy_text(entry.name, sizeof(entry.name), base_name(name));
         entry.estimated_s = number_u32(item, "estimated_time", 0);
-        entry.filament_mm = (float)finite_number(item, "filament_total", 0.0);
+        entry.filament_mm = finite_float(item, "filament_total", 0.0f);
         entry.added = number_i64(item, "time_added", 0);
         if (ps_job_queue_add(queue, &entry) != PS_OK) {
             queue->truncated = true;
@@ -100,7 +100,7 @@ ps_err_t ps_parse_history(char *json, size_t length, ps_history *history) {
         ps_copy_text(entry.name, sizeof(entry.name), name);
         ps_copy_text(entry.status, sizeof(entry.status), text_value(item, "status"));
         entry.duration_s = number_u32(item, "print_duration", 0);
-        entry.filament_mm = (float)finite_number(item, "filament_used", 0.0);
+        entry.filament_mm = finite_float(item, "filament_used", 0.0f);
         entry.ended = number_i64(item, "end_time", 0);
         if (ps_history_add(history, &entry) != PS_OK) {
             history->truncated = true;

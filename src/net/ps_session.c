@@ -162,7 +162,7 @@ static void drain(ps_session *session, int64_t now) {
             session->awaiting_pong = false;
         } else if (event.type == PS_WS_EVENT_CLOSE) {
             uint16_t code = event.close_code == 0 ? 1000u : event.close_code;
-            (void)ps_ws_send_close(&session->ws, code, 200u);
+            (void)ps_ws_send_close(&session->ws, code, 0u);
             ps_session_fail(session, PS_ERR_IO, "server closed connection", now);
             return;
         }
@@ -270,7 +270,7 @@ void ps_session_shutdown(ps_session *session) {
     session->started = false;
     ps_session_cmd_fail(session);
     if (ps_ws_is_open(&session->ws)) {
-        (void)ps_ws_send_close(&session->ws, 1000u, 200u);
+        (void)ps_ws_send_close(&session->ws, 1000u, 0u);
     }
     ps_ws_destroy(&session->ws);
     session->status.connected = false;

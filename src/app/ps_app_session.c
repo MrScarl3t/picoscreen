@@ -6,6 +6,7 @@
  * Related: app/ps_app.c, net/ps_session.h, ui/ps_ui_intent.h.
  */
 #include "app/ps_app_internal.h"
+#include "app/ps_app_runtime_internal.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -106,6 +107,8 @@ ps_err_t ps_app_session_switch(ps_app *app, const char *url) {
     ps_updates_init(&app->model.updates);
     ps_power_devices_init(&app->model.power);
 #endif
+    /* Restore settings-derived model state, especially configured modules. */
+    ps_app_model_apply_settings(app);
     app->caps_live = false;
     app->console_seeded = false;
     app->console_retry_ms = 0;

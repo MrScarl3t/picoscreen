@@ -102,11 +102,16 @@ ps_err_t ps_parse_query(char *json, size_t length, ps_snapshot *snapshot) {
         }
         (void)string_at(print_stats, "filename", snapshot->filename, sizeof(snapshot->filename));
         snapshot->print_duration_s = seconds_or_zero(number_at(print_stats, "print_duration", 0.0));
-        snapshot->estimated_total_s =
-            seconds_or_zero(number_at(print_stats, "total_duration", 0.0));
     }
     snapshot->progress =
         (float)number_at(display_status, "progress", number_at(virtual_sdcard, "progress", 0.0));
+    if (isfinite(snapshot->progress) && snapshot->progress > 0.0f && snapshot->progress <= 1.0f &&
+        snapshot->print_duration_s > 0) {
+        snapshot->estimated_total_s =
+            seconds_or_zero((double)snapshot->print_duration_s / snapshot->progress);
+    } else {
+        snapshot->estimated_total_s = 0;
+    }
     message[0] = '\0';
     (void)string_at(print_stats, "message", message, sizeof(message));
     if (message[0] == '\0') {

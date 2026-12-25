@@ -5,6 +5,7 @@
 
 #include "config/ps_cfg.h"
 #include "config/ps_printers.h"
+#include "config/ps_printers_int.h"
 #include "config/ps_settings.h"
 #include "ps_test_util.h"
 #include "test_cfg_internal.h"
@@ -38,6 +39,20 @@ void test_printer_caps(void) {
     caps.extruder_mpc = true;
     PS_CHECK(ps_printers_set_caps(0, &caps) == PS_OK);
     PS_CHECK(ps_printers_set_caps(3, &caps) == PS_ERR_INVALID);
+    {
+        ps_printer_caps_cache empty_caps;
+        ps_printer_profile parsed[1];
+        bool has_caps[1] = {false};
+        char empty_firmware[] = "|corexy|1";
+        char empty_kinematics[] = "klipper||1";
+        memset(&empty_caps, 0, sizeof(empty_caps));
+        PS_CHECK(!ps_printers_caps_valid(&empty_caps));
+        PS_CHECK(ps_printers_set_caps(0, &empty_caps) == PS_ERR_INVALID);
+        memset(parsed, 0, sizeof(parsed));
+        PS_CHECK(!ps_printers_caps_parse_line(empty_firmware, parsed, 1, has_caps));
+        PS_CHECK(!ps_printers_caps_parse_line(empty_kinematics, parsed, 1, has_caps));
+        PS_CHECK(!has_caps[0]);
+    }
     loaded = caps;
     loaded.firmware[0] = 'b';
     loaded.firmware[1] = 'a';
@@ -135,6 +150,19 @@ void test_printers_store(void) {
     PS_CHECK(ps_printers_url(1, url, sizeof(url)) == false);
     PS_CHECK(access(temporary, F_OK) != 0);
     PS_CHECK(access(store_path, F_OK) == 0);
+    PS_CHECK(ps_printers_add("Host port", "192.0.2.5:7125", 7125) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Name port", "example.test:7125", 7125) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("Bad v6", "2001:db8:::1", 7125) == PS_ERR_INVALID);
+    PS_CHECK(ps_printers_add("IPv6", "2001:db8::1", 7125) == PS_OK);
+    PS_CHECK(ps_printers_url(1, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "http://[2001:db8::1]:7125") == 0);
+    PS_CHECK(ps_printers_remove(1) == PS_OK);
+    PS_CHECK(ps_printers_add("IPv6 bracket", "[2001:db8::2]", 7125) == PS_OK);
+    PS_CHECK(ps_printers_url(1, url, sizeof(url)));
+    PS_CHECK(strcmp(url, "http://[2001:db8::2]:7125") == 0);
+    PS_CHECK(ps_printers_remove(1) == PS_OK);
+    PS_CHECK(ps_printers_add("Hostname", "example.test", 7125) == PS_OK);
+    PS_CHECK(ps_printers_remove(1) == PS_OK);
     PS_CHECK(ps_printers_add("Workshop", "10.0.0.5", 7126) == PS_OK);
     PS_CHECK(ps_printers_count() == 2);
     PS_CHECK(ps_printers_add("Duplicate", "10.0.0.5", 7126) == PS_ERR_INVALID);

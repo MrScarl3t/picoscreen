@@ -163,6 +163,16 @@ void test_fbdev_memory_overflow(void) {
     PS_CHECK(ps_fbdev_open_memory_ex(&fb, 1, -1, 16, 0) == PS_ERR_INVALID);
     PS_CHECK(ps_fbdev_open_memory_ex(&fb, 4, 3, 8, 0) == PS_ERR_INVALID);
     PS_CHECK(ps_fbdev_open_memory_ex(&fb, 4, 3, 16, 45) == PS_ERR_INVALID);
+    {
+        ps_fbdev bad;
+        uint8_t row[4] = {0};
+        memset(&bad, 0, sizeof(bad));
+        bad.fd = STDOUT_FILENO;
+        bad.stride = -3200;
+        PS_CHECK(!ps_fbdev_pwrite_row(&bad, 0, 0, row, sizeof(row)));
+        bad.stride = 0;
+        PS_CHECK(!ps_fbdev_pwrite_row(&bad, 0, 0, row, sizeof(row)));
+    }
 }
 
 void test_fbdev_set_rotation_live(void) {

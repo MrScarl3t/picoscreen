@@ -113,6 +113,18 @@ static void test_scan_results(void) {
     PS_CHECK(strcmp(aps[0].ssid, "Lab WiFi") == 0);
     PS_CHECK(strcmp(aps[1].ssid, "Guest") == 0);
     PS_CHECK(aps[2].signal_pct == 123);
+    {
+        static const char crowded[] = "bssid / frequency / signal level / flags / ssid\n"
+                                      "AA:00\t2412\t-90\t[WPA2-PSK][ESS]\tLab WiFi\n"
+                                      "AA:01\t2412\t-40\t[WPA2-PSK][ESS]\tStrong A\n"
+                                      "AA:02\t2412\t-30\t[WPA2-PSK][ESS]\tStrong B\n";
+        ps_wifi_ap small[2];
+        memset(small, 0, sizeof(small));
+        count = ps_wifi_parse_scan_results(crowded, small, 2, "Lab WiFi");
+        PS_CHECK(count == 2);
+        PS_CHECK(strcmp(small[0].ssid, "Strong B") == 0);
+        PS_CHECK(strcmp(small[1].ssid, "Lab WiFi") == 0 && small[1].connected);
+    }
     PS_CHECK(ps_wifi_parse_scan_results(text, aps, 0, NULL) == 0);
     PS_CHECK(ps_wifi_parse_scan_results(NULL, aps, sizeof(aps) / sizeof(aps[0]), NULL) == 0);
     PS_CHECK(ps_wifi_parse_scan_results("", aps, sizeof(aps) / sizeof(aps[0]), NULL) == 0);
@@ -154,6 +166,15 @@ static void test_text_and_network_id(void) {
     PS_CHECK(!ps_wifi_valid_text(long_text, 64));
     long_text[64] = '\0';
     PS_CHECK(ps_wifi_valid_text(long_text, 64));
+    {
+        char ssid[34];
+        memset(ssid, 's', 32);
+        ssid[32] = '\0';
+        PS_CHECK(ps_wifi_valid_text(ssid, 32));
+        ssid[32] = 's';
+        ssid[33] = '\0';
+        PS_CHECK(!ps_wifi_valid_text(ssid, 32));
+    }
     PS_CHECK(ps_wifi_parse_network_id("0\n", &id) && id == 0);
     PS_CHECK(ps_wifi_parse_network_id("12", &id) && id == 12);
     PS_CHECK(!ps_wifi_parse_network_id("FAIL\n", &id));

@@ -1,14 +1,29 @@
 #include "ps_ui_test_harness.h"
+#include "ui/screens/ps_console_macros.h"
+#include "ui/screens/ps_text_keyboard.h"
+
+#define DELETE_FAULT_REASON "delete-failure-injection"
+#define DELETE_MACRO_NAME "gcode_macro DELETE_MACRO"
 
 typedef enum {
     FAIL_DELETE_NONE,
     FAIL_DELETE_TEMP,
     FAIL_DELETE_GRAPH,
     FAIL_DELETE_THUMB,
+    FAIL_DELETE_FAULT,
+    FAIL_DELETE_LOCK,
+    FAIL_DELETE_GUIDE,
+    FAIL_DELETE_KEYBOARD_TEXT,
+    FAIL_DELETE_KEYBOARD_PAD,
+    FAIL_DELETE_MACRO_BUTTON,
+    FAIL_DELETE_MACROS_PANE,
 } delete_failure_site;
 
 static delete_failure_site s_fail_delete;
 static lv_obj_t *s_fault_parent;
+static lv_obj_t *s_fail_parent;
+static lv_obj_t *s_fail_obj;
+static bool s_macro_armed;
 static unsigned s_delete_failures;
 
 lv_event_dsc_t *__real_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb,
@@ -16,17 +31,38 @@ lv_event_dsc_t *__real_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb
 
 lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb,
                                            lv_event_code_t filter, void *user_data) {
-    if (filter == LV_EVENT_DELETE && user_data) {
-        bool match =
-            (s_fail_delete == FAIL_DELETE_TEMP && event_cb == ps_temp_free) ||
-            (s_fail_delete == FAIL_DELETE_GRAPH && lv_obj_get_parent(obj) == s_fault_parent) ||
-            (s_fail_delete == FAIL_DELETE_THUMB && lv_obj_check_type(obj, &lv_image_class));
+    if (filter == LV_EVENT_DELETE) {
+        bool match = false;
+        if (s_fail_delete == FAIL_DELETE_TEMP && user_data)
+            match = event_cb == ps_temp_free;
+        else if (s_fail_delete == FAIL_DELETE_GRAPH && user_data)
+            match = lv_obj_get_parent(obj) == s_fault_parent;
+        else if (s_fail_delete == FAIL_DELETE_THUMB && user_data)
+            match = lv_obj_check_type(obj, &lv_image_class);
+        else if (s_fail_delete == FAIL_DELETE_FAULT && user_data == NULL)
+            match = lv_obj_get_parent(obj) == s_fail_parent;
+        else if (s_fail_delete == FAIL_DELETE_LOCK && user_data == NULL)
+            match = lv_obj_get_parent(obj) == s_fail_parent;
+        else if (s_fail_delete == FAIL_DELETE_GUIDE && user_data == NULL) {
+            lv_obj_t *scrim = lv_obj_get_parent(obj);
+            match = scrim && lv_obj_get_parent(scrim) == s_fail_parent;
+        } else if (s_fail_delete == FAIL_DELETE_KEYBOARD_TEXT && user_data == NULL)
+            match = obj == s_fail_obj;
+        else if (s_fail_delete == FAIL_DELETE_KEYBOARD_PAD && user_data == NULL)
+            match = obj != s_fail_obj && lv_obj_get_parent(obj) == s_fail_parent;
+        else if (s_fail_delete == FAIL_DELETE_MACRO_BUTTON)
+            match = s_macro_armed && user_data != NULL;
+        else if (s_fail_delete == FAIL_DELETE_MACROS_PANE && user_data == NULL)
+            match = lv_obj_get_parent(obj) == s_fail_parent;
         if (match) {
             s_fail_delete = FAIL_DELETE_NONE;
+            s_macro_armed = false;
             s_delete_failures++;
             return NULL;
         }
     }
+    if (filter == LV_EVENT_CLICKED && user_data && s_fail_delete == FAIL_DELETE_MACRO_BUTTON)
+        s_macro_armed = true;
     return __real_lv_obj_add_event_cb(obj, event_cb, filter, user_data);
 }
 
@@ -125,14 +161,19 @@ static unsigned timer_count(void) {
 void check_delete_registration_failure(void) {
     ps_ui_model model;
     lv_obj_clean(ps_ui_layer());
+    lv_obj_clean(lv_layer_top());
+    ps_overlays_set_locked(false);
+    ps_overlays_set_ambient(PS_AMBIENT_OVERLAY_NONE);
     test_ui_fill_live(&model, false, true);
     ps_ui_ctx ctx = {.model = &model};
     const delete_failure_site sites[] = {
-        FAIL_DELETE_TEMP,
-        FAIL_DELETE_GRAPH,
+        FAIL_DELETE_TEMP,          FAIL_DELETE_GRAPH,
 #if PS_THUMB_SLOTS > 0
         FAIL_DELETE_THUMB,
 #endif
+        FAIL_DELETE_FAULT,         FAIL_DELETE_LOCK,         FAIL_DELETE_GUIDE,
+        FAIL_DELETE_KEYBOARD_TEXT, FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACRO_BUTTON,
+        FAIL_DELETE_MACROS_PANE,
     };
 #if PS_THUMB_SLOTS > 0
     const char *thumb_key = "fault-test.png";
@@ -151,6 +192,9 @@ void check_delete_registration_failure(void) {
             lv_obj_t *parent = lv_obj_create(lv_screen_active());
             lv_obj_set_size(parent, 320, 240);
             s_fault_parent = parent;
+            s_fail_parent = parent;
+            s_fail_obj = NULL;
+            s_macro_armed = false;
             s_fail_delete = sites[i];
 
             if (sites[i] == FAIL_DELETE_TEMP) {
@@ -161,17 +205,89 @@ void check_delete_registration_failure(void) {
                 lv_obj_t *card = ps_home_graph_card(parent, &ctx);
                 PS_CHECK(card != NULL && lv_obj_get_user_data(card) == NULL);
 #if PS_THUMB_SLOTS > 0
-            } else {
+            } else if (sites[i] == FAIL_DELETE_THUMB) {
                 lv_obj_t *fallback = ps_ui_thumb_box(parent, thumb_key, 64, 64);
                 PS_CHECK(fallback != NULL && count_image_objects(parent) == 0);
                 for (size_t j = 0; j < PS_THUMB_SLOTS; j++)
                     PS_CHECK(cache->slots[j].pins == 0);
 #endif
+            } else if (sites[i] == FAIL_DELETE_FAULT) {
+                ps_overlays_attach(parent);
+                ps_overlays_raise_fault(DELETE_FAULT_REASON);
+                PS_CHECK(!ps_overlays_fault_active());
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+                s_fail_delete = FAIL_DELETE_NONE;
+                ps_overlays_raise_fault(DELETE_FAULT_REASON);
+                PS_CHECK(ps_overlays_fault_active());
+                PS_CHECK(lv_obj_get_child_count(parent) == 1);
+                lv_obj_clean(parent);
+                PS_CHECK(!ps_overlays_fault_active());
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_LOCK) {
+                ps_overlays_attach(parent);
+                ps_overlays_set_locked(true);
+                PS_CHECK(!ps_overlays_locked());
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+                s_fail_delete = FAIL_DELETE_NONE;
+                ps_overlays_set_locked(true);
+                PS_CHECK(ps_overlays_locked());
+                PS_CHECK(lv_obj_get_child_count(parent) == 1);
+                ps_overlays_set_locked(false);
+                PS_CHECK(!ps_overlays_locked());
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_GUIDE) {
+                PS_CHECK(!ps_guide_tour_open(parent));
+                PS_CHECK(!ps_guide_tour_active());
+                PS_CHECK(ps_guide_tour_slide() == 0);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+            } else if (sites[i] == FAIL_DELETE_KEYBOARD_TEXT ||
+                       sites[i] == FAIL_DELETE_KEYBOARD_PAD) {
+                lv_obj_t *textarea = lv_textarea_create(parent);
+                lv_obj_t *pad;
+                PS_CHECK(textarea != NULL);
+                s_fail_obj = textarea;
+                pad = ps_text_keyboard(parent, textarea);
+                PS_CHECK(pad == NULL);
+                PS_CHECK(lv_obj_get_child_count(parent) == 1);
+                s_fail_delete = FAIL_DELETE_NONE;
+                pad = ps_text_keyboard(parent, textarea);
+                PS_CHECK(pad != NULL);
+                if (pad)
+                    lv_obj_delete(pad);
+                PS_CHECK(lv_obj_get_child_count(parent) == 1);
+            } else if (sites[i] == FAIL_DELETE_MACRO_BUTTON ||
+                       sites[i] == FAIL_DELETE_MACROS_PANE) {
+                lv_obj_t *pane;
+                model.caps.object_count = 1;
+                snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "%s",
+                         DELETE_MACRO_NAME);
+                pane = ps_console_macros_pane(parent, &ctx);
+                if (sites[i] == FAIL_DELETE_MACRO_BUTTON) {
+                    PS_CHECK(pane != NULL);
+                    if (pane) {
+                        PS_CHECK(test_ui_find_label_text(pane, PS_UI_TR(macro_empty), false) !=
+                                 NULL);
+                        lv_obj_delete(pane);
+                    }
+                } else {
+                    PS_CHECK(pane == NULL);
+                }
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+                s_fail_delete = FAIL_DELETE_NONE;
+                pane = ps_console_macros_pane(parent, &ctx);
+                PS_CHECK(pane != NULL);
+                if (pane)
+                    lv_obj_delete(pane);
+                PS_CHECK(lv_obj_get_child_count(parent) == 0);
+                model.caps.object_count = 0;
             }
 
             PS_CHECK(s_delete_failures == failures_before + 1);
             s_fail_delete = FAIL_DELETE_NONE;
+            s_macro_armed = false;
             s_fault_parent = NULL;
+            s_fail_parent = NULL;
+            s_fail_obj = NULL;
             PS_CHECK(timer_count() == timers_before);
             lv_obj_delete(parent);
             ps_home_graph_set_paused(true);
@@ -187,6 +303,7 @@ void check_delete_registration_failure(void) {
             PS_CHECK(after.free_size == settled_free);
         }
     }
+    ps_overlays_attach(lv_layer_top());
 #if PS_THUMB_SLOTS > 0
     ps_thumb_cache_clear(cache);
 #endif

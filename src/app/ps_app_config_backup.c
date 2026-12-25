@@ -87,7 +87,8 @@ bool ps_app_config_export(ps_app *app) {
 
 static void preserve_locked_settings(ps_settings *target, const ps_settings *before) {
     for (int32_t id = 0; id < (int32_t)PS_SET_COUNT; id++) {
-        if (ps_policy_setting_locked((ps_setting_id)id)) {
+        const ps_setting_meta *meta = ps_setting_meta_at((ps_setting_id)id);
+        if (meta == NULL || !ps_policy_setting_key_allowed(meta->key)) {
             if (before->values[id].type == PS_SETTING_STRING)
                 (void)ps_setting_set_string(target, id, ps_setting_get_string(before, id));
             else
@@ -96,7 +97,7 @@ static void preserve_locked_settings(ps_settings *target, const ps_settings *bef
     }
     for (ps_module_id id = 0; id < PS_MODULE_COUNT; id++) {
         const ps_module_meta *meta = ps_module_meta_at(id);
-        if (ps_policy_setting_key_locked(meta->key))
+        if (meta == NULL || !ps_policy_setting_key_allowed(meta->key))
             (void)ps_module_set(target, id, ps_module_enabled(before, id));
     }
     if (!ps_policy_allow_dev_mode()) {

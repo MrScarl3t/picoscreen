@@ -231,6 +231,33 @@ void test_configfile_calibration(void) {
     PS_CHECK(cal->extruder_present && cal->extruder_control[0] == '\0');
     PS_CHECK(!cal->extruder_pa_valid);
     PS_CHECK(cal->bed_present && !cal->bed_pid_valid);
+
+    {
+        static const char SCALAR_LEGACY[] =
+            "{\"result\":{\"status\":{\"configfile\":{\"settings\":{"
+            "\"bed_mesh\":{\"probe_count\":9},"
+            "\"input_shaper\":{\"shaper_type\":\"mzv\",\"shaper_freq\":50.0}}}}}}";
+        static const char CONFIG_LEGACY[] =
+            "{\"result\":{\"status\":{\"configfile\":{\"config\":{"
+            "\"bed_mesh\":{\"probe_count\":5},"
+            "\"input_shaper\":{\"shaper_type\":\"ei\",\"shaper_freq\":40.0}}}}}}";
+        PS_CHECK(merge_status_json(&session, SCALAR_LEGACY, strlen(SCALAR_LEGACY), 600));
+        cal = ps_session_calibration_get(&session);
+        PS_CHECK(cal != NULL && cal->mesh_count_valid);
+        PS_CHECK(cal->probe_count_x == 9 && cal->probe_count_y == 9);
+        PS_CHECK(cal->shaper_x_valid && cal->shaper_y_valid);
+        PS_CHECK(strcmp(cal->shaper_type_x, "mzv") == 0);
+        PS_CHECK(strcmp(cal->shaper_type_y, "mzv") == 0);
+        PS_CHECK(fabsf(cal->shaper_freq_x - 50.0f) < 0.001f);
+        PS_CHECK(fabsf(cal->shaper_freq_y - 50.0f) < 0.001f);
+        PS_CHECK(merge_status_json(&session, CONFIG_LEGACY, strlen(CONFIG_LEGACY), 700));
+        cal = ps_session_calibration_get(&session);
+        PS_CHECK(cal != NULL && cal->mesh_count_valid);
+        PS_CHECK(cal->probe_count_x == 5 && cal->probe_count_y == 5);
+        PS_CHECK(cal->shaper_x_valid && cal->shaper_y_valid);
+        PS_CHECK(strcmp(cal->shaper_type_x, "ei") == 0);
+        PS_CHECK(fabsf(cal->shaper_freq_y - 40.0f) < 0.001f);
+    }
 }
 
 void test_raw_calibration_cfg(void) {

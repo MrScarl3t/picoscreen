@@ -66,26 +66,37 @@ void ps_files_clear(ps_file_list *list) {
     ps_files_init(list);
 }
 
+static const char *path_basename(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
 ps_err_t ps_files_add(ps_file_list *list, const ps_file_entry *entry) {
-    ps_file_entry *target;
+    ps_file_entry copy;
+    const char *name;
     if (list == NULL || entry == NULL || !ps_file_path_safe(entry->path)) {
         return PS_ERR_INVALID;
     }
     if (list->count >= PS_FILES_MAX) {
         return PS_ERR_NOMEM;
     }
-    target = &list->entries[list->count++];
-    memset(target, 0, sizeof(*target));
-    ps_copy_text(target->path, sizeof(target->path), entry->path);
-    ps_copy_text(target->name, sizeof(target->name),
-                 entry->name[0] != '\0' ? entry->name : entry->path);
-    target->size = entry->size;
-    target->modified = entry->modified;
-    target->estimated_s = entry->estimated_s;
-    target->filament_mm = entry->filament_mm;
-    target->filament_g = entry->filament_g;
-    ps_copy_text(target->filament_type, sizeof(target->filament_type), entry->filament_type);
-    ps_copy_text(target->thumbnail, sizeof(target->thumbnail), entry->thumbnail);
+    name = entry->name[0] != '\0' ? entry->name : path_basename(entry->path);
+    if (name[0] == '\0') {
+        return PS_ERR_INVALID;
+    }
+    memset(&copy, 0, sizeof(copy));
+    if (!ps_copy_text(copy.path, sizeof(copy.path), entry->path) ||
+        !ps_copy_text(copy.name, sizeof(copy.name), name) ||
+        !ps_copy_text(copy.filament_type, sizeof(copy.filament_type), entry->filament_type) ||
+        !ps_copy_text(copy.thumbnail, sizeof(copy.thumbnail), entry->thumbnail)) {
+        return PS_ERR_INVALID;
+    }
+    copy.size = entry->size;
+    copy.modified = entry->modified;
+    copy.estimated_s = entry->estimated_s;
+    copy.filament_mm = entry->filament_mm;
+    copy.filament_g = entry->filament_g;
+    list->entries[list->count++] = copy;
     return PS_OK;
 }
 
@@ -163,16 +174,18 @@ void ps_job_queue_clear(ps_job_queue *queue) {
 }
 
 ps_err_t ps_job_queue_add(ps_job_queue *queue, const ps_queue_entry *entry) {
-    ps_queue_entry *target;
+    ps_queue_entry copy;
     if (queue == NULL || entry == NULL || entry->name[0] == '\0' || queue->count >= PS_QUEUE_MAX) {
         return queue != NULL && queue->count >= PS_QUEUE_MAX ? PS_ERR_NOMEM : PS_ERR_INVALID;
     }
-    target = &queue->entries[queue->count++];
-    memset(target, 0, sizeof(*target));
-    ps_copy_text(target->name, sizeof(target->name), entry->name);
-    target->estimated_s = entry->estimated_s;
-    target->filament_mm = entry->filament_mm;
-    target->added = entry->added;
+    memset(&copy, 0, sizeof(copy));
+    if (!ps_copy_text(copy.name, sizeof(copy.name), entry->name)) {
+        return PS_ERR_INVALID;
+    }
+    copy.estimated_s = entry->estimated_s;
+    copy.filament_mm = entry->filament_mm;
+    copy.added = entry->added;
+    queue->entries[queue->count++] = copy;
     return PS_OK;
 }
 
@@ -199,20 +212,22 @@ void ps_history_clear(ps_history *history) {
 }
 
 ps_err_t ps_history_add(ps_history *history, const ps_history_entry *entry) {
-    ps_history_entry *target;
+    ps_history_entry copy;
     if (history == NULL || entry == NULL || entry->name[0] == '\0') {
         return PS_ERR_INVALID;
     }
     if (history->count >= PS_HISTORY_MAX) {
         return PS_ERR_NOMEM;
     }
-    target = &history->entries[history->count++];
-    memset(target, 0, sizeof(*target));
-    ps_copy_text(target->name, sizeof(target->name), entry->name);
-    ps_copy_text(target->status, sizeof(target->status), entry->status);
-    target->duration_s = entry->duration_s;
-    target->filament_mm = entry->filament_mm;
-    target->ended = entry->ended;
+    memset(&copy, 0, sizeof(copy));
+    if (!ps_copy_text(copy.name, sizeof(copy.name), entry->name) ||
+        !ps_copy_text(copy.status, sizeof(copy.status), entry->status)) {
+        return PS_ERR_INVALID;
+    }
+    copy.duration_s = entry->duration_s;
+    copy.filament_mm = entry->filament_mm;
+    copy.ended = entry->ended;
+    history->entries[history->count++] = copy;
     return PS_OK;
 }
 

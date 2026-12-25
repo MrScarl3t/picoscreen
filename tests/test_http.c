@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include "net/ps_http.h"
+#include "net/ps_http_internal.h"
 #include "net/ps_tls.h"
 #include "net/ps_url.h"
 #include "ps_build_config.h"
@@ -236,8 +237,32 @@ static void test_malformed_http(void) {
     ps_mock_stop(&server);
 }
 
+static void test_truncated_headers(void) {
+    static const char truncated[] = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n";
+    static const char status_only[] = "HTTP/1.1 200 OK\r\n";
+    static const char complete[] = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n";
+    static const char status_complete[] = "HTTP/1.1 200 OK\r\n\r\n";
+    ps_http_response response;
+    bool chunked = false;
+    ps_http_response_reset(&response);
+    PS_CHECK(ps_http_parse_headers(truncated, sizeof(truncated) - 1, &response, &chunked, 1024) ==
+             PS_ERR_PROTOCOL);
+    ps_http_response_reset(&response);
+    PS_CHECK(ps_http_parse_headers(status_only, sizeof(status_only) - 1, &response, &chunked,
+                                   1024) == PS_ERR_PROTOCOL);
+    ps_http_response_reset(&response);
+    PS_CHECK(ps_http_parse_headers(complete, sizeof(complete) - 1, &response, &chunked, 1024) ==
+             PS_OK);
+    PS_CHECK(response.status == 200 && response.content_length == 2);
+    ps_http_response_reset(&response);
+    PS_CHECK(ps_http_parse_headers(status_complete, sizeof(status_complete) - 1, &response,
+                                   &chunked, 1024) == PS_OK);
+    PS_CHECK(response.status == 200);
+}
+
 int main(void) {
     test_url();
+    test_truncated_headers();
     test_tls_unavailable();
     test_success();
     test_response_reset_and_reuse();

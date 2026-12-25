@@ -12,6 +12,9 @@
 
 static bool valid_cap_field(const char *text, size_t cap) {
     const unsigned char *cursor;
+    if (text == NULL || cap == 0 || text[0] == '\0') {
+        return false;
+    }
     if (memchr(text, '\0', cap) == NULL) {
         return false;
     }

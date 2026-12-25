@@ -177,6 +177,22 @@ void test_release_safety(void) {
     }
     PS_CHECK(ps_thumb_cache_put_png(&cache, "extra", png, length) == PS_OK);
     PS_CHECK(ps_thumb_cache_get(&cache, "tile-0", &view) == false);
+    {
+        ps_thumb_cache reused;
+        ps_thumb_view old_view;
+        ps_thumb_view live_view;
+        ps_thumb_cache_init(&reused);
+        PS_CHECK(ps_thumb_cache_put_png(&reused, "old", png, length) == PS_OK);
+        PS_CHECK(ps_thumb_cache_retain(&reused, "old", &old_view));
+        ps_thumb_cache_clear(&reused);
+        PS_CHECK(ps_thumb_cache_put_png(&reused, "new", png, length) == PS_OK);
+        PS_CHECK(ps_thumb_cache_retain(&reused, "new", &live_view));
+        PS_CHECK(live_view.data == old_view.data);
+        ps_thumb_cache_release(&reused, &old_view);
+        PS_CHECK(ps_thumb_cache_put_png(&reused, "new", png, length) == PS_ERR_BUSY);
+        ps_thumb_cache_release(&reused, &live_view);
+        PS_CHECK(ps_thumb_cache_put_png(&reused, "new", png, length) == PS_OK);
+    }
 }
 
 #endif

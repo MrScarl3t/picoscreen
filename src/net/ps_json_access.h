@@ -36,18 +36,36 @@ static inline yyjson_val *first_prefixed(yyjson_val *parent, const char *prefix)
     return NULL;
 }
 
+/* JSON-RPC error is absent or explicit null on success; any other value fails. */
+static inline bool jsonrpc_envelope_ok(yyjson_val *root) {
+    yyjson_val *error;
+    if (!yyjson_is_obj(root)) {
+        return false;
+    }
+    error = yyjson_obj_get(root, "error");
+    return error == NULL || yyjson_is_null(error);
+}
+
+static inline yyjson_val *jsonrpc_result(yyjson_val *root) {
+    if (!jsonrpc_envelope_ok(root)) {
+        return NULL;
+    }
+    return yyjson_obj_get(root, "result");
+}
+
 static inline yyjson_val *result_value(ps_json_doc *document) {
-    if (!yyjson_is_obj(document->root)) {
+    if (document == NULL) {
         return NULL;
     }
-    if (yyjson_obj_get(document->root, "error") != NULL) {
-        return NULL;
-    }
-    return yyjson_obj_get(document->root, "result");
+    return jsonrpc_result(document->root);
 }
 
 static inline const char *text_value(yyjson_val *object, const char *key) {
-    yyjson_val *value = yyjson_obj_get(object, key);
+    yyjson_val *value;
+    if (!yyjson_is_obj(object) || key == NULL) {
+        return NULL;
+    }
+    value = yyjson_obj_get(object, key);
     return yyjson_is_str(value) ? yyjson_get_str(value) : NULL;
 }
 

@@ -161,6 +161,15 @@ void test_extended_intents(void) {
     ps_command_intent intent;
     setup();
     PS_CHECK(check_intent(ps_intent_queue_add("part.gcode")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("sub/part.gcode")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("usb/USB_Benchy.gcode")) == PS_OK);
+    PS_CHECK(check_intent(ps_intent_queue_add("sub/../part.gcode")) == PS_ERR_INVALID);
+    intent = ps_intent_print_start_ex("sub/part.gcode", false, false, false);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
+    intent = ps_intent_print_start_ex("usb/USB_Benchy.gcode", false, false, false);
+    intent.confirmed = true;
+    PS_CHECK(check_intent(intent) == PS_OK);
     PS_CHECK(check_intent(ps_intent_gcode("M105")) == PS_OK);
     PS_CHECK(check_intent(ps_intent_input_shaper('X')) == PS_ERR_CONFIRM_REQUIRED);
     intent = ps_intent_input_shaper('X');
@@ -258,6 +267,13 @@ void test_select_tool_capabilities(void) {
 void test_extended_encoding(void) {
     setup();
     expect_text(ps_intent_make(PS_INTENT_QUEUE_CLEAR), PS_CMD_QUEUE_CLEAR, "{\"all\":true}");
+    expect_text(ps_intent_queue_add("sub/part.gcode"), PS_CMD_QUEUE_ADD,
+                "{\"filenames\":[\"sub/part.gcode\"]}");
+    expect_text(ps_intent_queue_add("usb/USB_Benchy.gcode"), PS_CMD_QUEUE_ADD,
+                "{\"filenames\":[\"usb/USB_Benchy.gcode\"]}");
+    expect_text(ps_intent_print_start_ex("sub/part.gcode", true, false, false), PS_CMD_GCODE_SCRIPT,
+                "{\"script\":\"BED_MESH_CALIBRATE\\nSDCARD_PRINT_FILE "
+                "FILENAME=\\\"sub/part.gcode\\\"\"}");
     expect_text(ps_intent_queue_add("part.gcode"), PS_CMD_QUEUE_ADD,
                 "{\"filenames\":[\"part.gcode\"]}");
     expect_text(ps_intent_gcode("M105"), PS_CMD_GCODE_SCRIPT, "{\"script\":\"M105\"}");

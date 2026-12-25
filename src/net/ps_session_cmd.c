@@ -7,8 +7,16 @@
  */
 #include "net/ps_session_internal.h"
 
+#include "net/ps_json_access.h"
+
 #include <stdio.h>
 #include <string.h>
+
+typedef struct completion_batch {
+    uint32_t tags[1u + PS_CMD_QUEUE_MAX];
+    ps_err_t errors[1u + PS_CMD_QUEUE_MAX];
+    uint8_t count;
+} completion_batch;
 
 static void set_cmd_state(ps_session *session, ps_cmd_state state) {
     session->cmd_state = state;
@@ -20,6 +28,19 @@ static void notify_completed(ps_session *session, uint32_t tag, ps_err_t error) 
         session->command_completed(tag, error);
 }
 
+static void batch_add(completion_batch *batch, uint32_t tag, ps_err_t error) {
+    if (tag == 0 || batch->count >= (uint8_t)(1u + PS_CMD_QUEUE_MAX))
+        return;
+    batch->tags[batch->count] = tag;
+    batch->errors[batch->count] = error;
+    batch->count++;
+}
+
+static void batch_notify(ps_session *session, const completion_batch *batch) {
+    for (uint8_t i = 0; i < batch->count; i++)
+        notify_completed(session, batch->tags[i], batch->errors[i]);
+}
+
 static void complete_inflight(ps_session *session, ps_err_t error) {
     uint32_t tag = session->cmd_completion_tag;
     session->cmd_completion_tag = 0;
@@ -27,20 +48,28 @@ static void complete_inflight(ps_session *session, ps_err_t error) {
 }
 
 static void clear_queue(ps_session *session) {
+    completion_batch batch = {0};
     uint8_t count = session->cmd_queue_count;
-    session->cmd_queue_count = 0;
     for (uint8_t i = 0; i < count; i++)
-        notify_completed(session, session->cmd_queue[i].intent.completion_tag, PS_ERR_IO);
+        batch_add(&batch, session->cmd_queue[i].intent.completion_tag, PS_ERR_IO);
+    session->cmd_queue_count = 0;
+    batch_notify(session, &batch);
 }
 
 static void mark_uncertain(ps_session *session) {
+    completion_batch batch = {0};
+    uint8_t count = session->cmd_queue_count;
+    for (uint8_t i = 0; i < count; i++)
+        batch_add(&batch, session->cmd_queue[i].intent.completion_tag, PS_ERR_IO);
+    batch_add(&batch, session->cmd_completion_tag, PS_ERR_UNCERTAIN);
     session->cmd_id = 0;
     session->cmd_deadline_ms = 0;
-    clear_queue(session);
+    session->cmd_completion_tag = 0;
+    session->cmd_queue_count = 0;
     session->cmd_result = PS_ERR_UNCERTAIN;
     session->status.command_result = PS_ERR_UNCERTAIN;
     set_cmd_state(session, PS_CMD_UNCERTAIN);
-    complete_inflight(session, PS_ERR_UNCERTAIN);
+    batch_notify(session, &batch);
 }
 
 static ps_err_t queue_insert(ps_session *session, uint8_t index, const ps_command_intent *intent) {
@@ -83,11 +112,12 @@ static ps_err_t validate_intent(const ps_session *session, const ps_command_inte
 static ps_err_t send_now(ps_session *session, const ps_command_intent *intent, ps_cmd_method method,
                          const char *params, int64_t now) {
     uint32_t id = 0;
-    ps_err_t error = ps_session_send_request_id(session, ps_cmd_method_name(method), params, &id);
+    ps_err_t error;
+    session->cmd_completion_tag = intent->completion_tag;
+    error = ps_session_send_request_id(session, ps_cmd_method_name(method), params, &id);
     if (error == PS_OK) {
         session->cmd_id = id;
         session->cmd_kind = intent->kind;
-        session->cmd_completion_tag = intent->completion_tag;
         session->cmd_deadline_ms = now + (int64_t)PS_CMD_TIMEOUT_MS;
         session->cmd_result = PS_OK;
         session->status.command_result = PS_OK;
@@ -95,10 +125,18 @@ static ps_err_t send_now(ps_session *session, const ps_command_intent *intent, p
         return PS_OK;
     }
     if (error == PS_ERR_INCOMPLETE) {
-        return queue_insert(session, 0, intent);
+        session->cmd_completion_tag = 0;
+        error = queue_insert(session, 0, intent);
+        if (error != PS_OK) {
+            session->status.command_result = error;
+            notify_completed(session, intent->completion_tag, error);
+        }
+        return error;
     }
     if (error == PS_ERR_INVALID || error == PS_ERR_TOO_LARGE || error == PS_ERR_BUSY) {
+        session->cmd_completion_tag = 0;
         session->status.command_result = error;
+        notify_completed(session, intent->completion_tag, error);
         return error;
     }
     mark_uncertain(session);
@@ -151,6 +189,11 @@ ps_err_t ps_session_submit_intent(ps_session *session, const ps_command_intent *
     if (session == NULL || intent == NULL) {
         return PS_ERR_INVALID;
     }
+    if (session->cmd_state == PS_CMD_UNCERTAIN) {
+        session->status.rejected_commands++;
+        session->status.command_result = PS_ERR_UNCERTAIN;
+        return PS_ERR_UNCERTAIN;
+    }
     error = validate_intent(session, intent, now, &gate);
     if (error == PS_OK) {
         error =
@@ -198,7 +241,13 @@ void ps_session_cmd_step(ps_session *session, int64_t now) {
         }
         return;
     }
-    if (session->cmd_state == PS_CMD_UNCERTAIN || session->cmd_queue_count == 0) {
+    if (session->cmd_state == PS_CMD_UNCERTAIN) {
+        if (session->cmd_queue_count > 0) {
+            clear_queue(session);
+        }
+        return;
+    }
+    if (session->cmd_queue_count == 0) {
         return;
     }
     if (session->state != PS_SESSION_LIVE || !ps_ws_is_open(&session->ws)) {
@@ -225,30 +274,26 @@ void ps_session_cmd_step(ps_session *session, int64_t now) {
     error = send_now(session, &entry.intent, method, params, now);
     if (error == PS_OK)
         session->gate = gate;
-    else
-        notify_completed(session, entry.intent.completion_tag, error);
 }
 
 void ps_session_cmd_fail(ps_session *session) {
     if (session == NULL) {
         return;
     }
-    clear_queue(session);
     if (session->cmd_state == PS_CMD_INFLIGHT) {
         mark_uncertain(session);
+        return;
     }
+    clear_queue(session);
 }
 
 bool ps_session_cmd_handle_result(ps_session *session, uint32_t id, yyjson_val *root) {
-    yyjson_val *error;
-    yyjson_val *result;
     if (session == NULL || session->cmd_state != PS_CMD_INFLIGHT || id != session->cmd_id) {
         return false;
     }
-    error = yyjson_obj_get(root, "error");
-    result = yyjson_obj_get(root, "result");
-    session->cmd_result =
-        yyjson_is_obj(error) || yyjson_is_str(error) || result == NULL ? PS_ERR_PROTOCOL : PS_OK;
+    session->cmd_result = (jsonrpc_envelope_ok(root) && yyjson_obj_get(root, "result") != NULL)
+                              ? PS_OK
+                              : PS_ERR_PROTOCOL;
     session->status.command_result = session->cmd_result;
     session->cmd_id = 0;
     session->cmd_deadline_ms = 0;

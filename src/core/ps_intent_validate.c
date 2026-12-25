@@ -85,7 +85,10 @@ static ps_err_t check_extrude(const ps_command_intent *intent, const ps_snapshot
         intent->data.extrude.speed_mm_s > PS_INTENT_MAX_EXTRUDE_SPEED) {
         return PS_ERR_INVALID;
     }
-    if (snapshot != NULL && !(snapshot->hotend.current_c >= PS_INTENT_MIN_EXTRUDE_C)) {
+    /* Cold extrude is allowed only after explicit confirmation; all other extruder,
+     * speed, delta, and print-state gates still apply. */
+    if (snapshot != NULL && !(snapshot->hotend.current_c >= PS_INTENT_MIN_EXTRUDE_C) &&
+        !intent->confirmed) {
         return PS_ERR_INVALID;
     }
     return PS_OK;

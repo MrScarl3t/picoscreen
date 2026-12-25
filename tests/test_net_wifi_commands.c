@@ -67,6 +67,20 @@ void test_connect_and_unavailable_cache(void) {
     notice[0] = '\0';
     PS_CHECK(!ps_wifi_connect("", "", notice, sizeof(notice)));
     PS_CHECK(strstr(notice, "Invalid network name") != NULL);
+    {
+        char ssid32[33];
+        char ssid33[34];
+        memset(ssid32, 's', 32);
+        ssid32[32] = '\0';
+        memset(ssid33, 's', 33);
+        ssid33[33] = '\0';
+        notice[0] = '\0';
+        PS_CHECK(!ps_wifi_connect(ssid33, "", notice, sizeof(notice)));
+        PS_CHECK(strstr(notice, "Invalid network name") != NULL);
+        notice[0] = '\0';
+        PS_CHECK(!ps_wifi_connect(ssid32, "", notice, sizeof(notice)));
+        PS_CHECK(notice[0] != '\0' && strstr(notice, "Invalid network name") == NULL);
+    }
     PS_CHECK(!ps_wifi_connect("Lab WiFi", "1234567", notice, sizeof(notice)));
     PS_CHECK(strstr(notice, "Passphrase") != NULL);
     PS_CHECK(!ps_wifi_connect("Lab WiFi", "12345678", NULL, 0));
@@ -121,6 +135,19 @@ void test_connect_and_unavailable_cache(void) {
     PS_CHECK(ps_wifi_job_start(PS_WIFI_JOB_REFRESH, NULL, NULL));
     ps_wifi_job_close();
     PS_CHECK(!ps_wifi_job_busy());
+    {
+        char iface_test[8];
+        iface_test[0] = 'X';
+        ps_wifi_iface(NULL, 8);
+        ps_wifi_iface(iface_test, 0);
+        PS_CHECK(iface_test[0] == 'X');
+        PS_CHECK(setenv("PS_NET_IFACE", "", 1) == 0);
+        ps_wifi_iface(iface_test, 1);
+        PS_CHECK(iface_test[0] == '\0');
+        ps_wifi_iface(iface_test, 6);
+        PS_CHECK(strcmp(iface_test, "wlan0") == 0);
+        PS_CHECK(setenv("PS_NET_IFACE", "psnone0", 1) == 0);
+    }
     restore_env("PS_NET_IFACE", saved_iface, had_iface);
     restore_env("PATH", saved_path, had_path);
 }
@@ -171,6 +198,39 @@ void test_connect_psk_arguments(void) {
     char notice[120];
     PS_CHECK(ps_wifi_connect("Mock WiFi", raw, notice, sizeof(notice)));
     PS_CHECK(ps_wifi_connect("Mock WiFi", "example-password", notice, sizeof(notice)));
+    {
+        int scan_fd = open(mock, O_WRONLY | O_TRUNC);
+        PS_CHECK(scan_fd >= 0);
+        if (scan_fd >= 0) {
+            const char *script =
+                "#!/bin/sh\n"
+                "case \"$3\" in\n"
+                "status) printf 'wpa_state=COMPLETED\\nid=7\\nssid=Not running\\n';;\n"
+                "scan) printf 'OK\\n';;\n"
+                "scan_results) printf 'bssid / frequency / signal level / "
+                "flags / ssid\\nAA:00\\t2412\\t-50\\t[WPA2-PSK][ESS]\\tFAIL club\\n"
+                "AB:00\\t2437\\t-60\\t[WPA2-PSK][ESS]\\tFailed to connect\\n';;\n"
+                "*) printf 'OK\\n';;\n"
+                "esac\n";
+            int written = dprintf(scan_fd, "%s", script);
+            PS_CHECK(written > 0);
+            PS_CHECK(close(scan_fd) == 0);
+            ps_wifi_ap aps[4];
+            int count = ps_wifi_scan(aps, 4);
+            PS_CHECK(count == 2);
+            if (count == 2) {
+                bool fail_club = false;
+                bool failed_connect = false;
+                for (int i = 0; i < count; i++) {
+                    if (strcmp(aps[i].ssid, "FAIL club") == 0)
+                        fail_club = true;
+                    if (strcmp(aps[i].ssid, "Failed to connect") == 0)
+                        failed_connect = true;
+                }
+                PS_CHECK(fail_club && failed_connect);
+            }
+        }
+    }
     s_mock_wpa = NULL;
     restore_env("PATH", saved_path, had_path);
     PS_CHECK(unlink(mock) == 0);

@@ -15,7 +15,7 @@ static bool sync_file(int fd, const char *path) {
     mode_t mode = 0644;
     if (lstat(path, &existing) == 0) {
         if (S_ISREG(existing.st_mode)) {
-            mode &= existing.st_mode;
+            mode = (mode_t)(existing.st_mode & 0777);
             if (geteuid() == 0) {
                 struct stat staged;
                 if (fstat(fd, &staged) != 0 ||
@@ -68,15 +68,25 @@ ps_err_t ps_file_atomic_stream(const char *path, bool (*emit)(FILE *, void *), v
     } else {
         close(fd);
     }
-    if (ok)
-        ok = rename(temporary, path) == 0;
-    if (ok)
-        ok = fsync(dirfd) == 0;
-    else
-        unlink(temporary);
-    if (close(dirfd) != 0)
+    if (ok && rename(temporary, path) != 0)
         ok = false;
-    return ok ? PS_OK : PS_ERR_IO;
+    if (!ok) {
+        unlink(temporary);
+        (void)close(dirfd);
+        return PS_ERR_IO;
+    }
+    /* The rename committed the replacement; report post-rename fsync/close issues explicitly. */
+    if (fsync(dirfd) != 0) {
+        fprintf(stderr, "picoscreen: atomic write committed but directory fsync failed: %s\n",
+                path);
+        (void)close(dirfd);
+        return PS_ERR_IO;
+    }
+    if (close(dirfd) != 0) {
+        fprintf(stderr, "picoscreen: atomic write committed but directory close failed: %s\n",
+                path);
+    }
+    return PS_OK;
 }
 
 typedef struct {

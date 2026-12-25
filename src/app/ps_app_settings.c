@@ -43,11 +43,8 @@ void ps_app_setting_changed(ps_ui_setting_kind kind, int32_t value, void *user) 
         if (ps_setting_set_int(&app->options.settings, PS_SET_NETWORK_TIMEOUT, seconds) != PS_OK) {
             return;
         }
-        app->model.network_timeout = seconds;
-        if (app->session_ready) {
-            app->session.timeouts.total_ms = (uint32_t)seconds * 1000u;
-        }
         ps_app_mark_config_dirty(app);
+        ps_app_apply_settings_effects(app);
         break;
     }
     case PS_UI_SETTING_USB_REFRESH:

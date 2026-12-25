@@ -249,8 +249,193 @@ static void test_command_queue_dropped_on_disconnect(void) {
     ps_ws_mock_stop(&mock);
 }
 
+static uint32_t g_completed_tags[8];
+static ps_err_t g_completed_errors[8];
+static unsigned g_completed_count;
+static ps_session *g_reenter_session;
+static ps_command_intent g_reenter_intent;
+static ps_err_t g_reenter_result;
+static unsigned g_reenter_calls;
+
+static void reset_completions(void) {
+    memset(g_completed_tags, 0, sizeof(g_completed_tags));
+    memset(g_completed_errors, 0, sizeof(g_completed_errors));
+    g_completed_count = 0;
+    g_reenter_session = NULL;
+    g_reenter_calls = 0;
+    g_reenter_result = PS_OK;
+}
+
+static void record_completion(uint32_t tag, ps_err_t error) {
+    if (g_completed_count < 8) {
+        g_completed_tags[g_completed_count] = tag;
+        g_completed_errors[g_completed_count] = error;
+    }
+    g_completed_count++;
+}
+
+static void reentrant_completion(uint32_t tag, ps_err_t error) {
+    record_completion(tag, error);
+    if (g_reenter_session != NULL && g_reenter_calls == 0 && tag == 88) {
+        g_reenter_calls++;
+        g_reenter_result =
+            ps_session_submit_intent(g_reenter_session, &g_reenter_intent, ps_now_ms());
+    }
+}
+
+static void configure_live_session(ps_session *session, int sockets[2]) {
+    ps_session_init(session);
+    session->ws.fd = sockets[0];
+    session->ws.state = PS_WS_OPEN;
+    session->state = PS_SESSION_LIVE;
+    session->status.state = PS_SESSION_LIVE;
+    session->generation = 1;
+    session->status.connected = true;
+    session->status.klippy_ready = true;
+    session->snapshot.state = PS_PRINT_STANDBY;
+    session->snapshot.hotend.present = true;
+    session->snapshot.bed.present = true;
+    session->capabilities.flags = PS_CAP_EXTRUDER | PS_CAP_HEATER_BED;
+    session->timeouts.write_ms = 0;
+    ps_session_set_control(session, true);
+    ps_snapshot_touch(&session->snapshot, ps_now_ms());
+}
+
+static void test_command_send_failure_completion_tag(void) {
+    int sockets[2];
+    ps_session session;
+    ps_command_intent intent;
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    configure_live_session(&session, sockets);
+    session.command_completed = record_completion;
+    close(sockets[1]);
+    reset_completions();
+    intent = ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f);
+    intent.snapshot_gen = session.generation;
+    intent.completion_tag = 77;
+    PS_CHECK(ps_session_submit_intent(&session, &intent, ps_now_ms()) == PS_ERR_UNCERTAIN);
+    PS_CHECK(g_completed_count == 1);
+    PS_CHECK(g_completed_tags[0] == 77);
+    PS_CHECK(g_completed_errors[0] == PS_ERR_UNCERTAIN);
+    PS_CHECK(session.status.command_state == PS_CMD_UNCERTAIN);
+    PS_CHECK(session.status.rejected_commands == 1);
+    PS_CHECK(session.cmd_completion_tag == 0);
+    ps_session_shutdown(&session);
+}
+
+static void test_command_uncertain_queue_and_reject(void) {
+    int sockets[2];
+    ps_session session;
+    ps_command_intent first;
+    ps_command_intent second;
+    ps_command_intent third;
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    configure_live_session(&session, sockets);
+    session.command_completed = record_completion;
+    reset_completions();
+    first = ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f);
+    first.snapshot_gen = session.generation;
+    first.completion_tag = 11;
+    second = ps_intent_heater(PS_HEATER_BED, 60.0f);
+    second.snapshot_gen = session.generation;
+    second.completion_tag = 22;
+    PS_CHECK(ps_session_submit_intent(&session, &first, ps_now_ms()) == PS_OK);
+    PS_CHECK(session.cmd_state == PS_CMD_INFLIGHT);
+    PS_CHECK(ps_session_submit_intent(&session, &second, ps_now_ms()) == PS_OK);
+    PS_CHECK(session.cmd_queue_count == 1);
+    ps_session_cmd_step(&session, ps_now_ms() + (int64_t)PS_CMD_TIMEOUT_MS + 1);
+    PS_CHECK(session.cmd_state == PS_CMD_UNCERTAIN);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(g_completed_count == 2);
+    PS_CHECK(g_completed_tags[0] == 22 && g_completed_errors[0] == PS_ERR_IO);
+    PS_CHECK(g_completed_tags[1] == 11 && g_completed_errors[1] == PS_ERR_UNCERTAIN);
+    third = ps_intent_heater(PS_HEATER_TOOLHEAD, 180.0f);
+    third.snapshot_gen = session.generation;
+    third.completion_tag = 33;
+    PS_CHECK(ps_session_submit_intent(&session, &third, ps_now_ms()) == PS_ERR_UNCERTAIN);
+    PS_CHECK(session.cmd_state == PS_CMD_UNCERTAIN);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(g_completed_count == 2);
+    PS_CHECK(session.status.rejected_commands == 1);
+    PS_CHECK(session.status.accepted_commands == 2);
+    ps_session_shutdown(&session);
+    close(sockets[1]);
+}
+
+static void test_command_reentrant_completion(void) {
+    int sockets[2];
+    ps_session session;
+    ps_command_intent intent;
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    configure_live_session(&session, sockets);
+    session.command_completed = reentrant_completion;
+    close(sockets[1]);
+    reset_completions();
+    g_reenter_session = &session;
+    g_reenter_intent = ps_intent_heater(PS_HEATER_BED, 60.0f);
+    g_reenter_intent.snapshot_gen = session.generation;
+    g_reenter_intent.completion_tag = 89;
+    intent = ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f);
+    intent.snapshot_gen = session.generation;
+    intent.completion_tag = 88;
+    PS_CHECK(ps_session_submit_intent(&session, &intent, ps_now_ms()) == PS_ERR_UNCERTAIN);
+    PS_CHECK(g_reenter_calls == 1);
+    PS_CHECK(g_reenter_result == PS_ERR_UNCERTAIN);
+    PS_CHECK(g_completed_count == 1);
+    PS_CHECK(g_completed_tags[0] == 88 && g_completed_errors[0] == PS_ERR_UNCERTAIN);
+    PS_CHECK(session.cmd_state == PS_CMD_UNCERTAIN);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(session.status.rejected_commands == 2);
+    ps_session_shutdown(&session);
+}
+
+static void test_command_immediate_incomplete(void) {
+    int sockets[2];
+    int flags;
+    int size = 4096;
+    char fill[1024];
+    char drain[4096];
+    ps_session session;
+    ps_command_intent intent;
+    int64_t now;
+    PS_CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+    flags = fcntl(sockets[0], F_GETFL, 0);
+    PS_CHECK(flags >= 0);
+    PS_CHECK(fcntl(sockets[0], F_SETFL, flags | O_NONBLOCK) == 0);
+    (void)setsockopt(sockets[0], SOL_SOCKET, SO_SNDBUF, &size, sizeof(size));
+    memset(fill, 'f', sizeof(fill));
+    while (send(sockets[0], fill, sizeof(fill), MSG_DONTWAIT) > 0) {
+    }
+    configure_live_session(&session, sockets);
+    session.command_completed = record_completion;
+    reset_completions();
+    PS_CHECK(ps_ws_send_ping(&session.ws, 0) == PS_ERR_INCOMPLETE);
+    PS_CHECK(ps_ws_tx_pending(&session.ws));
+    now = ps_now_ms();
+    intent = ps_intent_heater(PS_HEATER_TOOLHEAD, 200.0f);
+    intent.snapshot_gen = session.generation;
+    intent.completion_tag = 55;
+    PS_CHECK(ps_session_submit_intent(&session, &intent, now) == PS_OK);
+    PS_CHECK(session.cmd_state == PS_CMD_IDLE);
+    PS_CHECK(session.cmd_queue_count == 1);
+    PS_CHECK(session.status.accepted_commands == 1);
+    PS_CHECK(g_completed_count == 0);
+    while (recv(sockets[1], drain, sizeof(drain), MSG_DONTWAIT) > 0) {
+    }
+    ps_session_cmd_step(&session, now);
+    PS_CHECK(session.cmd_queue_count == 0);
+    PS_CHECK(session.cmd_state == PS_CMD_INFLIGHT);
+    PS_CHECK(session.cmd_completion_tag == 55);
+    ps_session_shutdown(&session);
+    close(sockets[1]);
+}
+
 int main(void) {
     load_fixtures();
+    test_command_send_failure_completion_tag();
+    test_command_uncertain_queue_and_reject();
+    test_command_reentrant_completion();
+    test_command_immediate_incomplete();
     test_command_offline_before_live();
     test_command_offline_after_disconnect();
     test_command_ack();

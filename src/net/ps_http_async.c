@@ -61,7 +61,7 @@ static ps_err_t finish_body(ps_http_async *job, ps_http_response *response, char
 static bool finish(ps_http_async *job, ps_err_t error) {
     if (job->tls.active)
         ps_tls_close(&job->tls);
-    if (job->fd >= 0)
+    if (job->fd > 0)
         close(job->fd);
     job->fd = -1;
     job->state = PS_HTTP_ASYNC_IDLE;
@@ -225,15 +225,29 @@ static bool step(ps_http_async *job, ps_http_response *response, char *raw, size
 }
 
 bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
-    return job == NULL || step(job, response, job->raw, sizeof(job->raw), NULL, NULL);
+    if (job == NULL || !ps_http_async_active(job))
+        return true;
+    if (response == NULL)
+        return finish(job, PS_ERR_INVALID);
+    return step(job, response, job->raw, sizeof(job->raw), NULL, NULL);
 }
 
 bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response, char *buffer,
                                  size_t capacity, const char **body) {
-    *body = NULL;
-    if (!job || !ps_http_async_active(job))
+    if (job == NULL) {
+        if (body != NULL)
+            *body = NULL;
         return true;
-    if (!buffer || capacity <= PS_HTTP_MAX_HEADER + 2u)
+    }
+    if (!ps_http_async_active(job)) {
+        if (body != NULL)
+            *body = NULL;
+        return true;
+    }
+    if (body == NULL)
+        return finish(job, PS_ERR_INVALID);
+    *body = NULL;
+    if (response == NULL || buffer == NULL || capacity <= PS_HTTP_MAX_HEADER + 2u)
         return finish(job, PS_ERR_INVALID);
     if (!step(job, response, buffer, capacity, NULL, NULL))
         return false;
@@ -244,9 +258,9 @@ bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response,
 
 bool ps_http_async_step_prefix(ps_http_async *job, ps_http_response *response, char *buffer,
                                size_t capacity, ps_http_prefix_reader reader, void *ctx) {
-    if (!ps_http_async_active(job))
+    if (job == NULL || !ps_http_async_active(job))
         return true;
-    if (!buffer || capacity <= PS_HTTP_MAX_HEADER + 2u || !reader)
+    if (response == NULL || buffer == NULL || capacity <= PS_HTTP_MAX_HEADER + 2u || !reader)
         return finish(job, PS_ERR_INVALID);
     return step(job, response, buffer, capacity, reader, ctx);
 }

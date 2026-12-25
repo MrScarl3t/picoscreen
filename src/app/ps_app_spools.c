@@ -132,6 +132,16 @@ static bool start_list(ps_app_spools *spools, int64_t now) {
     return false;
 }
 
+static bool publish_disabled(ps_app_spools *spools, ps_spools *out) {
+    ps_spools cleared;
+    ps_spools_init(&cleared);
+    spools->enabled = false;
+    spools->have_status = false;
+    ps_spools_init(&spools->status);
+    ps_spools_init(&spools->spools);
+    return publish(spools, &cleared, out);
+}
+
 bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools *out_spools) {
     if (spools == NULL || out_spools == NULL || !spools->enabled)
         return false;
@@ -176,10 +186,9 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
             }
             if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_AUTH ||
                 (error == PS_ERR_HTTP && spools->response->status == 404)) {
-                spools->enabled = false;
                 ps_http_async_abort(&spools->job);
                 spools->busy = false;
-                return false;
+                return publish_disabled(spools, out_spools);
             }
             ps_http_async_abort(&spools->job);
             spools->busy = false;
@@ -206,10 +215,8 @@ bool ps_app_spools_step(ps_app_spools *spools, bool live, int64_t now, ps_spools
         ps_http_async_abort(&spools->job);
         spools->busy = false;
         spools->next_ms = now + PS_SPOOLS_RETRY_MS;
-        if (error == PS_ERR_AUTH) {
-            spools->enabled = false;
-            return false;
-        }
+        if (error == PS_ERR_AUTH)
+            return publish_disabled(spools, out_spools);
         if (spools->have_status) {
             ps_spools combined;
             combine(&combined, &spools->status, &spools->spools);

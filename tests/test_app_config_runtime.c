@@ -19,8 +19,10 @@
 
 #include "app/ps_app_caps.h"
 #include "app/ps_app_cli.h"
+#include "app/ps_app_device.h"
 #include "app/ps_app_runtime_internal.h"
 #include "config/ps_cfg.h"
+#include "config/ps_device_cfg.h"
 #include "config/ps_policy.h"
 #include "config/ps_printers.h"
 #include "net/ps_moonraker.h"
@@ -142,6 +144,51 @@ void test_language_config(void) {
     free(app);
 }
 
+static void test_device_diagonal_precedence(void) {
+    char directory[] = "/tmp/ps-app-device-XXXXXX";
+    char path[256];
+    ps_app *app = calloc(1, sizeof(*app));
+    ps_device_cfg cfg;
+    ps_device_cfg loaded;
+    PS_CHECK(app != NULL);
+    if (app == NULL) {
+        return;
+    }
+    if (mkdtemp(directory) == NULL) {
+        PS_CHECK(false);
+        free(app);
+        return;
+    }
+    snprintf(path, sizeof(path), "%s/device.cfg", directory);
+    ps_device_cfg_defaults(&cfg);
+    cfg.screen_diagonal_tenths = 35;
+    cfg.native_width = 800;
+    cfg.native_height = 480;
+    PS_CHECK(ps_device_cfg_save(path, &cfg) == PS_OK);
+    PS_CHECK(setenv("PICOSCREEN_DEVICE_CFG", path, 1) == 0);
+    ps_settings_defaults(&app->options.settings);
+    app->fb.width = 800;
+    app->fb.height = 480;
+    app->fb.phys_w = 800;
+    app->fb.phys_h = 480;
+    app->fb.reported_diagonal_tenths = 0;
+    (void)ps_app_device_prepare(app);
+    PS_CHECK(app->device_cfg.screen_diagonal_tenths == 35);
+    ps_app_device_sync(app);
+    PS_CHECK(app->device_cfg.screen_diagonal_tenths == 35);
+    PS_CHECK(ps_device_cfg_load(&loaded, path) == PS_OK);
+    PS_CHECK(loaded.screen_diagonal_tenths == 35);
+    PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_SCREEN_DIAGONAL_IN, 50) == PS_OK);
+    ps_app_device_sync_settings(app);
+    PS_CHECK(app->device_cfg.screen_diagonal_tenths == 50);
+    PS_CHECK(ps_device_cfg_load(&loaded, path) == PS_OK);
+    PS_CHECK(loaded.screen_diagonal_tenths == 50);
+    unsetenv("PICOSCREEN_DEVICE_CFG");
+    (void)unlink(path);
+    (void)rmdir(directory);
+    free(app);
+}
+
 void test_config_backup(void) {
     char directory[] = "/tmp/ps-app-backup-XXXXXX";
     char backup[256], previous[256], reset[256], target[128];
@@ -194,6 +241,48 @@ void test_config_backup(void) {
     PS_CHECK(access(previous, F_OK) == 0);
     PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE) == 2);
     PS_CHECK(ps_module_enabled(&app->options.settings, PS_MODULE_CAMERA));
+    {
+        static const char surface_policy[] =
+            "[policy]\nallow_config_ui = true\nallow_theme_edit = false\n"
+            "allow_network_edit = false\nallow_printers_edit = false\n"
+            "allow_calibration = false\n";
+        PS_CHECK(ps_policy_parse(surface_policy, sizeof(surface_policy) - 1) == PS_OK);
+        ps_settings_defaults(&app->options.settings);
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE, 2) == PS_OK);
+        PS_CHECK(ps_setting_set_string(&app->options.settings, PS_SET_NET_IFACE, "eth0") == PS_OK);
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_TOUCH_MIN_X, 123) == PS_OK);
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_ACTIVE_SHEET, 2) == PS_OK);
+        PS_CHECK(ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL,
+                                       "http://192.0.2.10:7125") == PS_OK);
+        PS_CHECK(ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, false) == PS_OK);
+        PS_CHECK(ps_app_config_reset(app));
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE) == 2);
+        PS_CHECK(strcmp(ps_setting_get_string(&app->options.settings, PS_SET_NET_IFACE), "eth0") ==
+                 0);
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_X) == 123);
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_ACTIVE_SHEET) == 2);
+        PS_CHECK(strcmp(ps_setting_get_string(&app->options.settings, PS_SET_MOONRAKER_URL),
+                        "http://192.0.2.10:7125") == 0);
+        PS_CHECK(ps_setting_get_bool(&app->options.settings, PS_SET_SHOW_GRAPH));
+        PS_CHECK(ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, false) == PS_OK);
+        PS_CHECK(ps_app_config_export(app));
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_THEME_MODE, 1) == PS_OK);
+        PS_CHECK(ps_setting_set_string(&app->options.settings, PS_SET_NET_IFACE, "eth1") == PS_OK);
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_TOUCH_MIN_X, 456) == PS_OK);
+        PS_CHECK(ps_setting_set_int(&app->options.settings, PS_SET_ACTIVE_SHEET, 3) == PS_OK);
+        PS_CHECK(ps_setting_set_string(&app->options.settings, PS_SET_MOONRAKER_URL,
+                                       "http://192.0.2.11:7125") == PS_OK);
+        PS_CHECK(ps_setting_set_bool(&app->options.settings, PS_SET_SHOW_GRAPH, true) == PS_OK);
+        PS_CHECK(ps_app_config_import(app));
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_THEME_MODE) == 1);
+        PS_CHECK(strcmp(ps_setting_get_string(&app->options.settings, PS_SET_NET_IFACE), "eth1") ==
+                 0);
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_TOUCH_MIN_X) == 456);
+        PS_CHECK(ps_setting_get_int(&app->options.settings, PS_SET_ACTIVE_SHEET) == 3);
+        PS_CHECK(strcmp(ps_setting_get_string(&app->options.settings, PS_SET_MOONRAKER_URL),
+                        "http://192.0.2.11:7125") == 0);
+        PS_CHECK(!ps_setting_get_bool(&app->options.settings, PS_SET_SHOW_GRAPH));
+    }
     lv_deinit();
     ps_policy_reset();
 
@@ -203,4 +292,5 @@ void test_config_backup(void) {
     PS_CHECK(unlink(reset) == 0);
     PS_CHECK(rmdir(directory) == 0);
     free(app);
+    test_device_diagonal_precedence();
 }

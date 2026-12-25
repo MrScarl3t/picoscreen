@@ -61,24 +61,69 @@ static void paint_initial_shade(lv_obj_t *preview, int32_t revealed) {
         lv_obj_set_style_opa(image, revealed == 0 ? LV_OPA_70 : LV_OPA_COVER, 0);
 }
 
+static bool reveal_terminal(int32_t target) {
+    return target <= 0 || target >= 1000;
+}
+
 static void scan_tick(lv_timer_t *timer) {
     lv_obj_t *preview = lv_timer_get_user_data(timer);
-    layer_reveal *reveal = lv_obj_get_user_data(preview);
-    int32_t target = reveal_target();
-    int32_t delta = target - reveal->revealed;
+    layer_reveal *reveal = preview ? lv_obj_get_user_data(preview) : NULL;
+    int32_t target;
+    int32_t delta;
+    bool terminal;
+    if (!reveal)
+        return;
+    target = reveal_target();
+    delta = target - reveal->revealed;
+    terminal = reveal_terminal(target);
     if (delta != 0) {
         reveal->revealed += delta / 3 + (delta > 0 ? 1 : -1);
+        if ((delta > 0 && reveal->revealed > target) || (delta < 0 && reveal->revealed < target))
+            reveal->revealed = target;
         paint_initial_shade(preview, reveal->revealed);
-    } else if (target == 1000)
+        if (reveal->revealed == target && terminal) {
+            reveal->pulse = 0;
+            lv_obj_invalidate(preview);
+            ps_overlay_stop_timer(&reveal->timer);
+            return;
+        }
+    } else if (terminal) {
+        reveal->pulse = 0;
+        ps_overlay_stop_timer(&reveal->timer);
         return;
+    }
     unsigned phase = (unsigned)(lv_tick_get() % 1600u) / 50u;
     reveal->pulse = (uint8_t)(phase < 16 ? phase : 31u - phase);
     lv_obj_invalidate(preview);
 }
 
+static void reveal_sync(lv_obj_t *preview, layer_reveal *reveal) {
+    int32_t target;
+    bool active;
+    if (!preview || !reveal)
+        return;
+    target = reveal_target();
+    active = target != reveal->revealed || (target > 0 && target < 1000);
+    if (!active) {
+        ps_overlay_stop_timer(&reveal->timer);
+        return;
+    }
+    if (!reveal->timer)
+        reveal->timer = ps_ui_timer_create(scan_tick, 50, preview);
+}
+
+static void reveal_changed(lv_observer_t *observer, lv_subject_t *subject) {
+    (void)subject;
+    lv_obj_t *preview = lv_observer_get_target_obj(observer);
+    layer_reveal *reveal = lv_observer_get_user_data(observer);
+    reveal_sync(preview, reveal);
+}
+
 static void reveal_delete(lv_event_t *event) {
     layer_reveal *reveal = lv_event_get_user_data(event);
-    ps_ui_timer_delete(reveal->timer);
+    if (!reveal)
+        return;
+    ps_overlay_stop_timer(&reveal->timer);
     free(reveal);
 }
 
@@ -100,7 +145,10 @@ lv_obj_t *ps_ui_print_preview(lv_obj_t *parent, const ps_ui_model *model, int32_
     if (lv_obj_add_event_cb(preview, reveal_draw, LV_EVENT_DRAW_POST, reveal)) {
         paint_initial_shade(preview, reveal->revealed);
         lv_obj_set_user_data(preview, reveal);
-        reveal->timer = ps_ui_timer_create(scan_tick, 50, preview);
+        (void)lv_subject_add_observer_obj(ps_subj_layers, reveal_changed, preview, reveal);
+        (void)lv_subject_add_observer_obj(ps_subj_layer, reveal_changed, preview, reveal);
+        (void)lv_subject_add_observer_obj(ps_subj_progress, reveal_changed, preview, reveal);
+        reveal_sync(preview, reveal);
     }
     return preview;
 }

@@ -94,15 +94,21 @@ int ps_wifi_parse_scan_results(const char *text, ps_wifi_ap *out, size_t max, co
                             }
                         } else {
                             ps_wifi_ap *ap = NULL;
+                            bool incoming_connected =
+                                current && current[0] && strcmp(ssid_text, current) == 0;
                             if ((size_t)count < max) {
                                 ap = &out[count++];
                             } else {
-                                size_t weakest = 0;
-                                for (size_t i = 1; i < max; i++) {
-                                    if (out[i].signal_pct < out[weakest].signal_pct)
+                                size_t weakest = max;
+                                for (size_t i = 0; i < max; i++) {
+                                    if (out[i].connected)
+                                        continue;
+                                    if (weakest == max ||
+                                        out[i].signal_pct < out[weakest].signal_pct)
                                         weakest = i;
                                 }
-                                if (pct > out[weakest].signal_pct)
+                                if (weakest < max &&
+                                    (incoming_connected || pct > out[weakest].signal_pct))
                                     ap = &out[weakest];
                             }
                             if (ap != NULL) {

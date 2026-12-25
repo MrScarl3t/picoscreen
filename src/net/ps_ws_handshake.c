@@ -44,26 +44,33 @@ static ps_err_t build_request(ps_ws *ws, const ps_url *url, const char *path, co
                     "Connection: Upgrade\r\nSec-WebSocket-Key: %s\r\n"
                     "Sec-WebSocket-Version: 13\r\n",
                     path, host, ws->key);
-    if (used < 0 || (size_t)used >= sizeof(ws->request) - 64) {
+    if (used < 0 || (size_t)used + 3u > sizeof(ws->request) - 64u) {
         return PS_ERR_TOO_LARGE;
     }
     if (token != NULL && token[0] != '\0') {
-        int written = snprintf(ws->request + used, sizeof(ws->request) - (size_t)used,
-                               "Authorization: Bearer %s\r\n", token);
-        if (written < 0 || (size_t)written >= sizeof(ws->request) - (size_t)used) {
+        size_t available = sizeof(ws->request) - (size_t)used;
+        int written =
+            snprintf(ws->request + used, available, "Authorization: Bearer %s\r\n", token);
+        if (written < 0 || (size_t)written + 3u > available) {
             return PS_ERR_TOO_LARGE;
         }
         used += written;
     }
+    if ((size_t)used + 3u > sizeof(ws->request)) {
+        return PS_ERR_TOO_LARGE;
+    }
     memcpy(ws->request + used, "\r\n", 3);
     used += 2;
     ws->request_len = (size_t)used;
+    if (ws->request_len >= sizeof(ws->request)) {
+        return PS_ERR_TOO_LARGE;
+    }
     ws->request_sent = 0;
     return PS_OK;
 }
 
 static ps_err_t fail(ps_ws *ws, ps_err_t error) {
-    if (ws->fd >= 0) {
+    if (ws->fd > 0) {
         close(ws->fd);
         ws->fd = -1;
     }

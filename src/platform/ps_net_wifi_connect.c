@@ -72,7 +72,7 @@ static void remove_duplicate_networks(const char *tool, const char *iface, const
 bool ps_wifi_connect(const char *ssid, const char *passphrase, char *notice, size_t cap) {
     if (notice && cap)
         notice[0] = '\0';
-    if (!ps_wifi_valid_text(ssid, 64)) {
+    if (!ps_wifi_valid_text(ssid, 32)) {
         ps_wifi_set_notice(notice, cap, "Invalid network name");
         return false;
     }

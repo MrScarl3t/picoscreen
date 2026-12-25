@@ -9,6 +9,7 @@
 #define PS_MOONRAKER_PARSE_INTERNAL_H
 
 #include "net/ps_json.h"
+#include "net/ps_json_access.h"
 #include <string.h>
 
 #include "net/ps_moonraker.h"
@@ -19,11 +20,7 @@ ps_err_t ps_parse_printer_result(yyjson_val *result, ps_server_info *server,
 ps_err_t ps_parse_objects_result(yyjson_val *result, ps_capabilities *capabilities);
 
 static inline yyjson_val *result_object(ps_json_doc *document) {
-    yyjson_val *result;
-    if (!yyjson_is_obj(document->root)) {
-        return NULL;
-    }
-    result = yyjson_obj_get(document->root, "result");
+    yyjson_val *result = result_value(document);
     return yyjson_is_obj(result) ? result : NULL;
 }
 

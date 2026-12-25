@@ -58,6 +58,22 @@ void test_live_telemetry(void) {
     PS_CHECK(merge_status_json(&session, BAD_SCALARS, strlen(BAD_SCALARS), 400));
     PS_CHECK(!session.snapshot.max_accel_valid);
     PS_CHECK(!session.snapshot.max_velocity_valid);
+
+    {
+        static const char TIMING[] =
+            "{\"result\":{\"status\":{\"print_stats\":{\"print_duration\":600.0,"
+            "\"total_duration\":1800.0},\"display_status\":{\"progress\":0.5}}}}";
+        static const char PAUSED_ELAPSED[] =
+            "{\"result\":{\"status\":{\"print_stats\":{\"total_duration\":3000.0}}}}";
+        ps_session timing;
+        ps_session_init(&timing);
+        PS_CHECK(merge_status_json(&timing, TIMING, strlen(TIMING), 500));
+        PS_CHECK(timing.snapshot.print_duration_s == 600u);
+        PS_CHECK(timing.snapshot.estimated_total_s == 1200u);
+        PS_CHECK(merge_status_json(&timing, PAUSED_ELAPSED, strlen(PAUSED_ELAPSED), 600));
+        PS_CHECK(timing.snapshot.print_duration_s == 600u);
+        PS_CHECK(timing.snapshot.estimated_total_s == 1200u);
+    }
 }
 
 void test_bed_mesh_validation(void) {

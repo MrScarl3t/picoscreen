@@ -33,7 +33,23 @@ ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
         return PS_ERR_IO;
     }
     for (;;) {
-        ssize_t got = read(fd, buffer + used, sizeof(buffer) - 1 - used);
+        ssize_t got;
+        if (used == PS_DEVICE_CFG_MAX_BYTES) {
+            char extra;
+            do {
+                got = read(fd, &extra, 1);
+            } while (got < 0 && errno == EINTR);
+            if (got < 0) {
+                (void)close(fd);
+                return PS_ERR_IO;
+            }
+            if (got > 0) {
+                (void)close(fd);
+                return PS_ERR_TOO_LARGE;
+            }
+            break;
+        }
+        got = read(fd, buffer + used, PS_DEVICE_CFG_MAX_BYTES - used);
         if (got < 0) {
             if (errno == EINTR) {
                 continue;
@@ -45,10 +61,6 @@ ps_err_t ps_device_cfg_load(ps_device_cfg *cfg, const char *path) {
             break;
         }
         used += (size_t)got;
-        if (used > PS_DEVICE_CFG_MAX_BYTES) {
-            (void)close(fd);
-            return PS_ERR_TOO_LARGE;
-        }
     }
     (void)close(fd);
     if (used == 0 || memchr(buffer, '\0', used) != NULL) {

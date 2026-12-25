@@ -169,7 +169,7 @@ bool ps_app_cfg_set(ps_app *app, const char *key, const char *value) {
     }
     ps_app_mark_config_dirty(app);
     if (id == PS_SET_BACKLIGHT || id == PS_SET_AUTO_SLEEP || id == PS_SET_DISPLAY_ROTATE ||
-        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT) {
+        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT || id == PS_SET_NETWORK_TIMEOUT) {
         ps_app_apply_settings_effects(app);
     } else {
         ps_app_model_apply_settings(app);
@@ -219,7 +219,7 @@ bool ps_app_cfg_reset_cb(const char *key, void *user) {
     }
     ps_app_mark_config_dirty(app);
     if (id == PS_SET_BACKLIGHT || id == PS_SET_AUTO_SLEEP || id == PS_SET_DISPLAY_ROTATE ||
-        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT) {
+        id == PS_SET_DIM_LEVEL || id == PS_SET_AUTO_RECONNECT || id == PS_SET_NETWORK_TIMEOUT) {
         ps_app_apply_settings_effects(app);
     } else {
         ps_app_model_apply_settings(app);

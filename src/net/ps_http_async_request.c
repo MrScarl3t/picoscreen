@@ -150,7 +150,7 @@ void ps_http_async_abort(ps_http_async *job) {
         return;
     if (job->tls.active)
         ps_tls_close(&job->tls);
-    if (job->fd >= 0)
+    if (job->fd > 0)
         close(job->fd);
     ps_http_async_reset(job);
 }

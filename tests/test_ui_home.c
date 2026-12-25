@@ -115,6 +115,85 @@ static void check_colors_tile(void) {
     }
 }
 
+static lv_obj_t *metric_value(lv_obj_t *root, const char *caption) {
+    lv_obj_t *name = test_ui_find_label_text(root, caption, false);
+    lv_obj_t *tile;
+    if (!name)
+        return NULL;
+    tile = lv_obj_get_parent(name);
+    if (!tile)
+        return NULL;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(tile); i++) {
+        lv_obj_t *child = lv_obj_get_child(tile, (int32_t)i);
+        if (child != name && lv_obj_check_type(child, &lv_label_class))
+            return child;
+    }
+    return NULL;
+}
+
+static bool label_equals(lv_obj_t *label, const char *expected) {
+    return label && strcmp(lv_label_get_text(label), expected) == 0;
+}
+
+static void check_home_overview_temperatures(void) {
+    ps_ui_model model;
+    lv_obj_t *content;
+    lv_obj_t *hotend;
+    lv_obj_t *host;
+    lv_obj_t *mcu;
+    int32_t prev_hotend = lv_subject_get_int(ps_subj_hotend);
+    int32_t prev_host = lv_subject_get_int(ps_subj_host_temp);
+    int32_t prev_mcu = lv_subject_get_int(ps_subj_mcu_temp);
+
+    test_ui_fill_live(&model, false, true);
+    model.show_graph = false;
+    model.overview_mode = 1;
+    model.active_screen = PS_SCREEN_ID_home;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    lv_subject_set_int(ps_subj_hotend, -1);
+    lv_subject_set_int(ps_subj_host_temp, -1);
+    lv_subject_set_int(ps_subj_mcu_temp, -1);
+    content = ps_shell_content();
+    hotend = metric_value(content, "Toolhead");
+    host = metric_value(content, "Host");
+    PS_CHECK(label_equals(hotend, "--"));
+    PS_CHECK(label_equals(host, "--"));
+    PS_CHECK(test_ui_count_label_text(content, "-1\xC2\xB0", false) == 0);
+    lv_subject_set_int(ps_subj_hotend, 215);
+    lv_subject_set_int(ps_subj_host_temp, 48);
+    PS_CHECK(label_equals(hotend, "215\xC2\xB0"));
+    PS_CHECK(label_equals(host, "48\xC2\xB0"));
+    PS_CHECK(test_ui_count_label_text(content, "-1\xC2\xB0", false) == 0);
+
+    model.overview_mode = 3;
+    lv_obj_clean(lv_layer_top());
+    ps_ui_build(lv_screen_active(), &model);
+    ps_ui_show_screen(PS_SCREEN_ID_home);
+    lv_obj_update_layout(ps_shell_content());
+    lv_subject_set_int(ps_subj_hotend, -1);
+    lv_subject_set_int(ps_subj_host_temp, -1);
+    lv_subject_set_int(ps_subj_mcu_temp, -1);
+    content = ps_shell_content();
+    host = metric_value(content, "Host");
+    mcu = metric_value(content, "MCU");
+    PS_CHECK(label_equals(host, "--"));
+    PS_CHECK(label_equals(mcu, "--"));
+    PS_CHECK(test_ui_count_label_text(content, "-1\xC2\xB0", false) == 0);
+    lv_subject_set_int(ps_subj_host_temp, 48);
+    lv_subject_set_int(ps_subj_mcu_temp, 42);
+    PS_CHECK(label_equals(host, "48\xC2\xB0"));
+    PS_CHECK(label_equals(mcu, "42\xC2\xB0"));
+    PS_CHECK(test_ui_count_label_text(content, "-1\xC2\xB0", false) == 0);
+
+    lv_obj_clean(lv_layer_top());
+    lv_subject_set_int(ps_subj_hotend, prev_hotend);
+    lv_subject_set_int(ps_subj_host_temp, prev_host);
+    lv_subject_set_int(ps_subj_mcu_temp, prev_mcu);
+}
+
 void check_home_alerts_tile_800x480(void) {
     ps_ui_model model;
     lv_obj_t *content;
@@ -183,6 +262,7 @@ void check_home_alerts_tile_800x480(void) {
         PS_CHECK(hcenter_near(sub, body, 2));
     }
     lv_obj_clean(lv_layer_top());
+    check_home_overview_temperatures();
 }
 
 void check_m22_home_typography(int32_t w, int32_t h) {

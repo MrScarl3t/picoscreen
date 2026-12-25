@@ -190,8 +190,14 @@ bool ps_guide_tour_open(lv_obj_t *parent) {
     if (!dialog)
         return false;
     m3e_modal_set_compact(dialog, m3e_tokens_compact());
+    if (!lv_obj_add_event_cb(dialog, tour_deleted, LV_EVENT_DELETE, NULL)) {
+        s_dialog = NULL;
+        s_skip = s_back = s_next = NULL;
+        s_slide = 0;
+        m3e_modal_close(dialog);
+        return false;
+    }
     s_dialog = dialog;
-    lv_obj_add_event_cb(dialog, tour_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = m3e_modal_body(dialog);
     if (body) {
         lv_obj_set_width(body, LV_PCT(100));

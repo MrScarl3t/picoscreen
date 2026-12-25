@@ -23,6 +23,10 @@
 #include "test_platform_internal.h"
 
 static unsigned touch_protocol;
+static bool fb_mock_active;
+static struct fb_var_screeninfo fb_mock_var;
+static struct fb_fix_screeninfo fb_mock_fix;
+static bool fail_next_poll;
 
 int __real_ioctl(int fd, unsigned long request, ...);
 
@@ -41,6 +45,14 @@ int __wrap_ioctl(int fd, unsigned long request, ...) {
     }
     void *result = va_arg(args, void *);
     va_end(args);
+    if (fb_mock_active && _IOC_NR(request) == _IOC_NR(FBIOGET_VSCREENINFO)) {
+        *(struct fb_var_screeninfo *)result = fb_mock_var;
+        return 0;
+    }
+    if (fb_mock_active && _IOC_NR(request) == _IOC_NR(FBIOGET_FSCREENINFO)) {
+        *(struct fb_fix_screeninfo *)result = fb_mock_fix;
+        return 0;
+    }
     if (touch_protocol == 0) {
         return __real_ioctl(fd, request, result);
     }
@@ -257,6 +269,11 @@ enum { SIM_WS_FD = 1000000 };
 int __real_poll(struct pollfd *fds, nfds_t count, int timeout);
 
 int __wrap_poll(struct pollfd *fds, nfds_t count, int timeout) {
+    if (fail_next_poll) {
+        fail_next_poll = false;
+        errno = EIO;
+        return -1;
+    }
     if (expected_ws_events == 0)
         return __real_poll(fds, count, timeout);
     unsigned matching = 0;
@@ -288,8 +305,92 @@ static void test_ws_poll(void) {
     expected_ws_events = 0;
 }
 
+static void test_fbdev_stride_validation(void) {
+    ps_fbdev fb;
+    memset(&fb_mock_var, 0, sizeof(fb_mock_var));
+    memset(&fb_mock_fix, 0, sizeof(fb_mock_fix));
+    fb_mock_var.bits_per_pixel = 32;
+    fb_mock_var.xres = 800;
+    fb_mock_var.yres = 480;
+    fb_mock_var.red.offset = 16;
+    fb_mock_var.red.length = 8;
+    fb_mock_var.green.offset = 8;
+    fb_mock_var.green.length = 8;
+    fb_mock_var.blue.offset = 0;
+    fb_mock_var.blue.length = 8;
+    fb_mock_fix.line_length = 3200;
+    fb_mock_fix.smem_len = 3200u * 480u;
+    fb_mock_active = true;
+    PS_CHECK(ps_fbdev_open(&fb, "/dev/null", 0) == PS_OK);
+    PS_CHECK(fb.stride == 3200);
+    ps_fbdev_close(&fb);
+    fb_mock_fix.line_length = (uint32_t)INT32_MAX + 1u;
+    PS_CHECK(ps_fbdev_open(&fb, "/dev/null", 0) == PS_ERR_UNSUPPORTED);
+    fb_mock_fix.line_length = (1u << 20) + 4u;
+    PS_CHECK(ps_fbdev_open(&fb, "/dev/null", 0) == PS_ERR_UNSUPPORTED);
+    fb_mock_fix.line_length = 3199;
+    PS_CHECK(ps_fbdev_open(&fb, "/dev/null", 0) == PS_ERR_UNSUPPORTED);
+    fb_mock_fix.line_length = 3200;
+    fb_mock_fix.smem_len = 100;
+    PS_CHECK(ps_fbdev_open(&fb, "/dev/null", 0) == PS_ERR_UNSUPPORTED);
+    fb_mock_active = false;
+}
+
+static void test_flush_cb(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
+    (void)area;
+    (void)pixels;
+    lv_display_flush_ready(display);
+}
+
+static void test_delayed_touch_indev(void) {
+    static uint8_t draw[320 * 10 * 2];
+    ps_app app;
+    lv_display_t *display;
+    init_test_app(&app);
+    lv_init();
+    display = lv_display_create(320, 240);
+    PS_CHECK(display != NULL);
+    if (display == NULL) {
+        lv_deinit();
+        return;
+    }
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, draw, NULL, sizeof(draw), LV_DISPLAY_RENDER_MODE_PARTIAL);
+    lv_display_set_flush_cb(display, test_flush_cb);
+    app.display = display;
+    app.fb.width = 320;
+    app.fb.height = 240;
+    snprintf(app.options.touch_path, sizeof(app.options.touch_path), "/dev/null");
+    app.touch_ready = false;
+    app.touch_retry_ms = 0;
+    app.bench = false;
+    touch_protocol = 1;
+    fail_next_poll = true;
+    PS_CHECK(ps_app_loop(&app) == PS_ERR_IO);
+    touch_protocol = 0;
+    PS_CHECK(app.touch_ready);
+    PS_CHECK(app.indev != NULL);
+    if (app.indev != NULL)
+        PS_CHECK(lv_indev_get_read_cb(app.indev) != NULL);
+    ps_app_touch_disable(&app);
+    PS_CHECK(!app.touch_ready && app.indev == NULL);
+    app.touch_retry_ms = 0;
+    touch_protocol = 1;
+    fail_next_poll = true;
+    PS_CHECK(ps_app_loop(&app) == PS_ERR_IO);
+    touch_protocol = 0;
+    PS_CHECK(app.touch_ready && app.indev != NULL);
+    ps_app_touch_disable(&app);
+    ps_evdev_close(&app.touch);
+    app.display = NULL;
+    lv_display_delete(display);
+    lv_deinit();
+}
+
 void test_platform_followups(void) {
     test_evdev_protocols();
     test_display_ready_durable();
     test_ws_poll();
+    test_fbdev_stride_validation();
+    test_delayed_touch_indev();
 }

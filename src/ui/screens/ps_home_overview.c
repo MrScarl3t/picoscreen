@@ -76,13 +76,15 @@ static lv_obj_t *metric_tile(lv_obj_t *parent) {
 }
 
 static void metric_add(lv_obj_t *row, const char *caption, lv_subject_t *subject, const char *fmt,
-                       bool compact) {
+                       bool compact, bool temp) {
     lv_obj_t *tile = metric_tile(row);
     lv_obj_t *name = ps_ui_caption(tile, caption, M3E_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_single_line(name);
     ps_ui_text_font(name, &lv_font_montserrat_10);
-    lv_obj_t *value = ps_ui_bind_int(tile, subject, fmt, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
+    lv_obj_t *value = temp
+                          ? ps_ui_bind_temp(tile, subject, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE)
+                          : ps_ui_bind_int(tile, subject, fmt, M3E_TEXT_LABEL, M3E_ROLE_ON_SURFACE);
     lv_obj_set_width(value, LV_PCT(100));
     ps_ui_single_line(value);
     ps_ui_text_font(value, compact ? &lv_font_montserrat_10 : &lv_font_montserrat_12);
@@ -175,11 +177,11 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_set_width(metrics, LV_PCT(100));
     lv_obj_set_flex_grow(metrics, 1);
     ps_ui_pad(metrics, 0, 0, m3e_space(1));
-    metric_add(metrics, "Progress", ps_subj_progress, "%d%%", compact);
-    metric_add(metrics, PS_UI_TR(toolhead), ps_subj_hotend, "%d°", compact);
-    metric_add(metrics, "ETA", ps_subj_eta_min, "%dm", compact);
-    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact);
-    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
+    metric_add(metrics, "Progress", ps_subj_progress, "%d%%", compact, false);
+    metric_add(metrics, PS_UI_TR(toolhead), ps_subj_hotend, "%d°", compact, true);
+    metric_add(metrics, "ETA", ps_subj_eta_min, "%dm", compact, false);
+    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact, true);
+    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact, false);
 }
 
 static void actions_card(lv_obj_t *body, bool compact) {
@@ -227,9 +229,9 @@ static void host_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     lv_obj_set_width(metrics, LV_PCT(100));
     lv_obj_set_flex_grow(metrics, 1);
     ps_ui_pad(metrics, 0, 0, m3e_space(1));
-    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact);
-    metric_add(metrics, "MCU", ps_subj_mcu_temp, "%d°", compact);
-    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact);
+    metric_add(metrics, PS_UI_TR(host), ps_subj_host_temp, "%d°", compact, true);
+    metric_add(metrics, "MCU", ps_subj_mcu_temp, "%d°", compact, true);
+    metric_add(metrics, "Queue", ps_subj_queue_count, "%d", compact, false);
 
     health = m3e_button_create(body, "Host health", M3E_BUTTON_OUTLINED);
     lv_obj_set_width(health, LV_PCT(100));

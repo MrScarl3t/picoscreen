@@ -17,6 +17,7 @@
 
 #include "ps_mock.h"
 #include "ps_test_util.h"
+#include "ps_ui_test_harness.h"
 #include "test_ui_internal.h"
 #include "ui/ps_overlays.h"
 #include "ui/ps_shell.h"
@@ -100,6 +101,113 @@ static void check_quick_action_geometry(lv_obj_t *content, lv_obj_t *banner_box,
     PS_CHECK(label_area.y1 >= banner_area.y2);
     PS_CHECK(button_area.x1 >= content_area.x1 && button_area.x2 <= content_area.x2);
     PS_CHECK(label_area.x1 >= content_area.x1 && label_area.x2 <= content_area.x2);
+}
+
+static void open_usb_modal(ps_ui_model *model, const char *path, const char *display) {
+    lv_obj_clean(lv_layer_top());
+    ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
+    ps_ui_build(lv_screen_active(), model);
+    ps_ui_show_screen(PS_SCREEN_ID_print);
+    lv_obj_update_layout(ps_shell_content());
+    ps_modal_usb_file(ps_ui_layer(), path, display);
+    lv_obj_update_layout(ps_ui_layer());
+}
+
+static void check_io19_usb_targets(void) {
+    ps_ui_model model;
+    file_intent_capture cap;
+    lv_obj_t *layer;
+    test_ui_fill_live(&model, false, true);
+    model.control_enabled = true;
+    model.active_screen = PS_SCREEN_ID_print;
+    mock_usb_files(&model);
+    model.usb_file_count = 3;
+    snprintf(model.usb_files[0].name, sizeof(model.usb_files[0].name), "%s", "nested.gcode");
+    snprintf(model.usb_files[0].path, sizeof(model.usb_files[0].path), "%s",
+             "usb/folder/nested.gcode");
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_file_intent, &cap);
+
+    open_usb_modal(&model, "usb/folder/nested.gcode", NULL);
+    layer = ps_ui_layer();
+    PS_CHECK(test_ui_find_label_text(layer, "USB File", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "nested.gcode", false) != NULL);
+    memset(&cap, 0, sizeof(cap));
+    test_ui_click_label_button(layer, "Print");
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+    test_ui_click_label_button(layer, "Confirm");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_PRINT_START);
+    PS_CHECK(strcmp(cap.text, "usb/folder/nested.gcode") == 0);
+    lv_obj_clean(ps_ui_layer());
+
+    open_usb_modal(&model, "USB_Cube.gcode", NULL);
+    layer = ps_ui_layer();
+    PS_CHECK(test_ui_find_label_text(layer, "USB_Cube.gcode", false) != NULL);
+    memset(&cap, 0, sizeof(cap));
+    test_ui_click_label_button(layer, "Print");
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+    test_ui_click_label_button(layer, "Confirm");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_PRINT_START);
+    PS_CHECK(strcmp(cap.text, "usb/USB_Cube.gcode") == 0);
+    lv_obj_clean(ps_ui_layer());
+
+    open_usb_modal(&model, "USB_Cube.gcode", NULL);
+    layer = ps_ui_layer();
+    memset(&cap, 0, sizeof(cap));
+    test_ui_click_label_button(layer, "Copy to Internal");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_FILE_COPY);
+    PS_CHECK(strcmp(cap.text, "usb/USB_Cube.gcode") == 0);
+    PS_CHECK(strcmp(cap.dest, "gcodes/USB_Cube.gcode") == 0);
+    lv_obj_clean(ps_ui_layer());
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+}
+
+static void check_usb_modal_oversized_count(void) {
+    ps_ui_model model;
+    file_intent_capture cap;
+    lv_obj_t *layer;
+    test_ui_fill_live(&model, false, true);
+    model.control_enabled = true;
+    model.active_screen = PS_SCREEN_ID_print;
+    model.usb_present = true;
+    snprintf(model.usb_mount, sizeof(model.usb_mount), "%s", "/media/usb0");
+    memset(model.usb_files, 0, sizeof(model.usb_files));
+    model.usb_file_count = 255;
+    snprintf(model.usb_files[PS_UI_USB_FILES_MAX - 1].name,
+             sizeof(model.usb_files[PS_UI_USB_FILES_MAX - 1].name), "%s", "found-at-15.gcode");
+    snprintf(model.usb_files[PS_UI_USB_FILES_MAX - 1].path,
+             sizeof(model.usb_files[PS_UI_USB_FILES_MAX - 1].path), "%s", "usb/oversized.gcode");
+    snprintf(model.usb_files[PS_UI_USB_FILES_MAX - 1].filament_type,
+             sizeof(model.usb_files[PS_UI_USB_FILES_MAX - 1].filament_type), "%s", "PLA");
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].minutes = 12;
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].grams = 8.0f;
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].size = 4096;
+    model.usb_files[PS_UI_USB_FILES_MAX - 1].modified = 1700000000;
+    ps_ui_intent_set_control(true);
+    ps_ui_intent_set_sink(sink_capture_file_intent, &cap);
+
+    open_usb_modal(&model, "usb/oversized.gcode", NULL);
+    layer = ps_ui_layer();
+    PS_CHECK(test_ui_find_label_text(layer, "found-at-15.gcode", false) != NULL);
+    PS_CHECK(test_ui_find_label_text(layer, "usb/oversized.gcode", false) == NULL);
+    memset(&cap, 0, sizeof(cap));
+    test_ui_click_label_button(layer, "Print");
+    lv_obj_update_layout(layer);
+    PS_CHECK(test_ui_find_label_text(layer, "Start print?", false) != NULL);
+    test_ui_click_label_button(layer, "Confirm");
+    lv_obj_update_layout(layer);
+    PS_CHECK(cap.calls == 1 && cap.kind == PS_INTENT_PRINT_START);
+    PS_CHECK(strcmp(cap.text, "usb/oversized.gcode") == 0);
+    lv_obj_clean(ps_ui_layer());
+    ps_ui_intent_set_sink(NULL, NULL);
+    ps_ui_intent_set_control(false);
+    lv_obj_clean(lv_layer_top());
 }
 
 void check_m19_usb(int32_t w, int32_t h) {
@@ -251,6 +359,9 @@ void check_m19_usb(int32_t w, int32_t h) {
     model.active_screen = PS_SCREEN_ID_home;
     ps_ui_build(lv_screen_active(), &model);
     ps_ui_show_screen(PS_SCREEN_ID_home);
+
+    check_io19_usb_targets();
+    check_usb_modal_oversized_count();
 }
 
 #if PS_TIER_ID >= 3

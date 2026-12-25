@@ -40,7 +40,7 @@ static bool copy_object_name(const char *name, char *out) {
     }
     length = strlen(name);
     if (length >= PS_NAME_MAX) {
-        length = PS_NAME_MAX - 1;
+        return false;
     }
     for (index = 0; index < length; index++) {
         unsigned char character = (unsigned char)name[index];

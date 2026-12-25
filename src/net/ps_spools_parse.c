@@ -8,7 +8,9 @@
 #include "core/ps_str.h"
 #include "net/ps_json_access.h"
 #include "net/ps_spools_net.h"
+#include <float.h>
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 static yyjson_val *child(yyjson_val *object, const char *key) {
@@ -29,7 +31,25 @@ static const char *child_text(yyjson_val *object, const char *key) {
 }
 static double child_number(yyjson_val *object, const char *key, double fallback) {
     yyjson_val *value = child(object, key);
-    return yyjson_is_num(value) ? yyjson_get_num(value) : fallback;
+    double number;
+    if (!yyjson_is_num(value)) {
+        return fallback;
+    }
+    number = yyjson_get_num(value);
+    return isfinite(number) ? number : fallback;
+}
+
+static float bounded_float(double value) {
+    if (!isfinite(value)) {
+        return 0.0f;
+    }
+    if (value > (double)FLT_MAX) {
+        return FLT_MAX;
+    }
+    if (value < -(double)FLT_MAX) {
+        return -FLT_MAX;
+    }
+    return (float)value;
 }
 static uint32_t number_u32(yyjson_val *object, const char *key, uint32_t fallback) {
     double number = child_number(object, key, (double)fallback);
@@ -118,7 +138,7 @@ static bool parse_spool(yyjson_val *item, ps_spool *spool) {
         remaining = initial - used;
     if (remaining < 0.0)
         remaining = 0.0;
-    spool->remaining_g = (float)remaining;
+    spool->remaining_g = bounded_float(remaining);
     spool->remaining_pct =
         computed_percent(remaining, initial, child_number(item, "remaining_pct", -1.0));
     spool->active = yyjson_is_true(yyjson_obj_get(item, "active"));
@@ -127,9 +147,11 @@ static bool parse_spool(yyjson_val *item, ps_spool *spool) {
 static void parse_lane(yyjson_val *item, ps_tool_lane *lane, uint8_t fallback_index) {
     if (!yyjson_is_obj(item))
         return;
+    uint32_t index = number_u32(item, "index", number_u32(item, "lane", fallback_index));
+    uint32_t spool_id = number_u32(item, "spool_id", 0);
     lane->present = true;
-    lane->index = (uint8_t)number_u32(item, "index", number_u32(item, "lane", fallback_index));
-    lane->spool_id = (int32_t)number_u32(item, "spool_id", 0);
+    lane->index = index > UINT8_MAX ? UINT8_MAX : (uint8_t)index;
+    lane->spool_id = spool_id > (uint32_t)INT32_MAX ? INT32_MAX : (int32_t)spool_id;
     ps_copy_text(lane->material, sizeof(lane->material), child_text(item, "material"));
     lane->color_rgb = ps_spool_color_parse(child_text(item, "color_hex"));
     lane->remaining_pct = percent_value(item, "remaining_pct");

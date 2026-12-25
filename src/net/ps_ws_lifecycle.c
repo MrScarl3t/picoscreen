@@ -42,12 +42,12 @@ void ps_ws_destroy(ps_ws *ws) {
     if (ws == NULL) {
         return;
     }
-    if (ws->fd >= 0) {
+    if (ws->fd > 0) {
         close(ws->fd);
     }
     ps_ws_init(ws);
 }
 
 bool ps_ws_is_open(const ps_ws *ws) {
-    return ws != NULL && ws->state == PS_WS_OPEN && ws->fd >= 0;
+    return ws != NULL && ws->state == PS_WS_OPEN && ws->fd > 0;
 }

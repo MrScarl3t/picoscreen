@@ -115,7 +115,7 @@ static void reset_touch_state(ps_evdev *dev) {
 }
 
 static void fail_device(ps_evdev *dev) {
-    if (dev->fd >= 0) {
+    if (dev->fd > 0) {
         close(dev->fd);
     }
     dev->fd = -1;
@@ -180,7 +180,7 @@ int ps_evdev_read(ps_evdev *dev, ps_touch_event *event) {
     struct input_event events[64];
     ssize_t got;
     size_t count, index;
-    if (dev == NULL || event == NULL || dev->fd < 0) {
+    if (dev == NULL || event == NULL || dev->fd <= 0) {
         return -1;
     }
     if (queue_pop(dev, event)) {
@@ -270,7 +270,7 @@ void ps_evdev_close(ps_evdev *dev) {
     if (dev == NULL) {
         return;
     }
-    if (dev->fd >= 0) {
+    if (dev->fd > 0) {
         close(dev->fd);
     }
     memset(dev, 0, sizeof(*dev));

@@ -77,10 +77,40 @@ lv_obj_t *ps_modal_file_head_create(lv_obj_t *parent, const ps_ui_file *file,
     return head;
 }
 
+static bool canonical_target(char *out, size_t cap, const char *raw) {
+    char rooted[PS_INTENT_PATH_MAX];
+    int written;
+    if (!out || cap == 0 || !raw || raw[0] == '\0')
+        return false;
+    if (strncmp(raw, "usb/", 4) == 0)
+        return ps_print_action_path(out, cap, "usb", raw);
+    if (!ps_print_action_path(rooted, sizeof(rooted), "gcodes", raw))
+        return false;
+    written = snprintf(out, cap, "%s", rooted + (sizeof("gcodes/") - 1));
+    if (written < 0 || (size_t)written >= cap) {
+        out[0] = '\0';
+        return false;
+    }
+    return true;
+}
+
+static void canonical_relative(char *out, size_t cap, const char *raw) {
+    char rooted[PS_INTENT_PATH_MAX];
+    int written;
+    if (!out || cap == 0)
+        return;
+    if (raw && ps_print_action_path(rooted, sizeof(rooted), "gcodes", raw))
+        written = snprintf(out, cap, "%s", rooted + (sizeof("gcodes/") - 1));
+    else
+        written = snprintf(out, cap, "%s", raw ? raw : "");
+    if (written < 0 || (size_t)written >= cap)
+        out[0] = '\0';
+}
+
 static const ps_ui_file *find_file(const ps_ui_model *model, const char *path) {
-    if (!model)
+    if (!model || !path)
         return NULL;
-    for (uint8_t i = 0; i < model->file_count; i++) {
+    for (uint8_t i = 0; i < model->file_count && i < PS_UI_FILES_MAX; i++) {
         if (strcmp(model->files[i].name, path) == 0 || strcmp(model->files[i].path, path) == 0)
             return &model->files[i];
     }
@@ -147,7 +177,15 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         return;
     bool compact = m3e_tokens_compact();
     const ps_ui_model *model = ps_ui_model_get();
-    const ps_ui_file *file = find_file(model, filename);
+    char canonical[PS_INTENT_PATH_MAX];
+    const char *target;
+    const ps_ui_file *file;
+    if (!canonical_target(canonical, sizeof(canonical), filename))
+        snprintf(canonical, sizeof(canonical), "%s", filename);
+    target = canonical;
+    file = find_file(model, filename);
+    if (!file)
+        file = find_file(model, target);
     lv_obj_t *dialog = ps_modal_open(parent, "File Actions");
     if (!dialog)
         return;
@@ -162,13 +200,13 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     }
     memset(st, 0, sizeof(*st));
     st->dialog = dialog;
-    snprintf(st->target, sizeof(st->target), "%s", filename);
+    snprintf(st->target, sizeof(st->target), "%s", target);
     snprintf(st->display, sizeof(st->display), "%s",
              file && file->name[0] != '\0' ? file->name : filename);
-    snprintf(st->relative, sizeof(st->relative), "%s",
-             file && file->path[0] != '\0'   ? file->path
-             : file && file->name[0] != '\0' ? file->name
-                                             : filename);
+    canonical_relative(st->relative, sizeof(st->relative),
+                       file && file->path[0] != '\0'   ? file->path
+                       : file && file->name[0] != '\0' ? file->name
+                                                       : target);
     st->unsupported = ps_print_file_type_of(st->display) == PS_PRINT_FILE_UNKNOWN;
     lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st);
 

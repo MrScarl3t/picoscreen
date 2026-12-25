@@ -152,12 +152,14 @@ bool ps_backlight_apply(ps_backlight *bl, int32_t percent) {
     if (length <= 0)
         return false;
     for (unsigned attempt = 0; attempt < 2; attempt++) {
-        if (bl->fd < 0) {
+        if (bl->fd <= 0) {
             if (!bl->path[0])
                 return false;
             bl->fd = open(bl->path, O_WRONLY | O_CLOEXEC);
-            if (bl->fd < 0)
+            if (bl->fd <= 0) {
+                bl->fd = -1;
                 return false;
+            }
         }
         if (percent > 0 && bl->applied == 0)
             set_bl_power(bl, true);
@@ -186,9 +188,9 @@ void ps_backlight_close(ps_backlight *bl) {
     if (bl == NULL) {
         return;
     }
-    if (bl->fd >= 0) {
+    if (bl->fd > 0) {
         ps_backlight_apply(bl, bl->percent);
-        if (bl->fd >= 0)
+        if (bl->fd > 0)
             close(bl->fd);
     }
     memset(bl, 0, sizeof(*bl));

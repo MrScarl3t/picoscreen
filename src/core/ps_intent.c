@@ -88,6 +88,17 @@ static bool copy_bounded(char *out, size_t capacity, const char *text) {
     return written >= 0 && (size_t)written < capacity;
 }
 
+/* Canonicalizes root-prefixed gcode paths while preserving USB-root targets. */
+static bool copy_target(char *out, size_t capacity, const char *path) {
+    if (path == NULL) {
+        return false;
+    }
+    if (strncmp(path, "gcodes/", 7) == 0) {
+        path += 7;
+    }
+    return copy_bounded(out, capacity, path);
+}
+
 ps_command_intent ps_intent_print_start(const char *filename) {
     return ps_intent_print_start_ex(filename, false, false, false);
 }
@@ -95,7 +106,7 @@ ps_command_intent ps_intent_print_start(const char *filename) {
 ps_command_intent ps_intent_print_start_ex(const char *filename, bool bed_mesh, bool level,
                                            bool purge) {
     ps_command_intent intent = ps_intent_make(PS_INTENT_PRINT_START);
-    intent.data.print_start.truncated = !copy_bounded(
+    intent.data.print_start.truncated = !copy_target(
         intent.data.print_start.filename, sizeof(intent.data.print_start.filename), filename);
     intent.data.print_start.bed_mesh = bed_mesh;
     intent.data.print_start.level = level;
@@ -193,7 +204,7 @@ ps_command_intent ps_intent_update_refresh(void) {
 
 ps_command_intent ps_intent_queue_add(const char *filename) {
     ps_command_intent intent = ps_intent_make(PS_INTENT_QUEUE_ADD);
-    intent.data.print_start.truncated = !copy_bounded(
+    intent.data.print_start.truncated = !copy_target(
         intent.data.print_start.filename, sizeof(intent.data.print_start.filename), filename);
     return intent;
 }

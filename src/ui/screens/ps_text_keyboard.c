@@ -152,8 +152,6 @@ static void key_pressed(lv_event_t *e) {
 lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
     if (!parent || !textarea || s_pad)
         return NULL;
-    s_textarea = textarea;
-    lv_obj_add_event_cb(textarea, textarea_deleted, LV_EVENT_DELETE, NULL);
     s_shift = false;
     s_page = 0;
     for (int i = 0; i < KB_KEYS; i++) {
@@ -161,9 +159,26 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
         s_actions[i] = K_NONE;
         s_texts[i] = NULL;
     }
+    s_textarea = textarea;
+    if (!lv_obj_add_event_cb(textarea, textarea_deleted, LV_EVENT_DELETE, NULL)) {
+        s_textarea = NULL;
+        return NULL;
+    }
     lv_obj_t *pad = ps_ui_col(parent);
+    if (!pad) {
+        lv_obj_remove_event_cb_with_user_data(textarea, textarea_deleted, NULL);
+        s_textarea = NULL;
+        return NULL;
+    }
     s_pad = pad;
-    lv_obj_add_event_cb(pad, keyboard_deleted, LV_EVENT_DELETE, NULL);
+    if (!lv_obj_add_event_cb(pad, keyboard_deleted, LV_EVENT_DELETE, NULL)) {
+        lv_obj_remove_event_cb_with_user_data(textarea, textarea_deleted, NULL);
+        lv_obj_delete(pad);
+        s_pad = NULL;
+        s_textarea = NULL;
+        memset(s_buttons, 0, sizeof(s_buttons));
+        return NULL;
+    }
     lv_obj_set_width(pad, LV_PCT(100));
     ps_ui_pad(pad, 0, 4, 0);
     for (int row_index = 0; row_index < KB_ROWS; row_index++) {

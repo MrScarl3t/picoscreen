@@ -26,7 +26,6 @@ void ps_app_request_stop(void) {
 }
 
 bool ps_app_stop_open_pipe(ps_app *app) {
-    s_stop_requested = 0;
     if (pipe(app->wake_fds) != 0) {
         return false;
     }
@@ -46,6 +45,7 @@ bool ps_app_stop_open_pipe(ps_app *app) {
 
 void ps_app_stop_close_pipe(ps_app *app) {
     s_wake_fd = -1;
+    s_stop_requested = 0;
     if (app->wake_fds[0] >= 0) {
         close(app->wake_fds[0]);
     }

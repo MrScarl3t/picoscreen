@@ -125,14 +125,21 @@ bool ps_diag_read_proc(ps_diag *diag) {
     unsigned status_found;
     unsigned rollup_found;
     bool rollup_opened = false;
-    bool rss;
+    bool have_rss;
+    bool have_pss = false;
     if (diag == NULL) {
         return false;
     }
+    diag->rss_kib = 0;
+    diag->hwm_kib = 0;
+    diag->pss_kib = 0;
+    diag->anon_kib = 0;
+    diag->private_dirty_kib = 0;
+    diag->proc_ok = false;
     /* status supplies RSS/HWM; smaps_rollup supplies PSS/anon/private dirty. */
     status_found = scan_kib_file("/proc/self/status", STATUS_KEYS, 2, status_values, false, NULL);
-    rss = (status_found & 1u) != 0;
-    if (rss) {
+    have_rss = (status_found & 1u) != 0;
+    if (have_rss) {
         diag->rss_kib = status_values[0];
     }
     if ((status_found & 2u) != 0) {
@@ -143,6 +150,7 @@ bool ps_diag_read_proc(ps_diag *diag) {
     if (rollup_opened) {
         if ((rollup_found & 1u) != 0) {
             diag->pss_kib = rollup_values[0];
+            have_pss = true;
         }
         if ((rollup_found & 2u) != 0) {
             diag->anon_kib = rollup_values[1];
@@ -153,11 +161,13 @@ bool ps_diag_read_proc(ps_diag *diag) {
     } else {
         unsigned smaps_found =
             scan_kib_file("/proc/self/smaps", SMAPS_KEYS, 4, smaps_values, true, NULL);
-        if ((smaps_found & 1u) != 0 && !rss) {
+        if ((smaps_found & 1u) != 0 && !have_rss) {
             diag->rss_kib = smaps_values[0];
+            have_rss = true;
         }
         if ((smaps_found & 2u) != 0) {
             diag->pss_kib = smaps_values[1];
+            have_pss = true;
         }
         if ((smaps_found & 4u) != 0) {
             diag->anon_kib = smaps_values[2];
@@ -166,7 +176,7 @@ bool ps_diag_read_proc(ps_diag *diag) {
             diag->private_dirty_kib = smaps_values[3];
         }
     }
-    diag->proc_ok = rss || diag->pss_kib > 0;
+    diag->proc_ok = have_rss || have_pss;
     return diag->proc_ok;
 }
 
