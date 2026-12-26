@@ -53,10 +53,6 @@ static const char *card_title(const ps_spool_host_slot *slot, bool inventory) {
 }
 
 static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
-    if (!slot->present) {
-        snprintf(buf, cap, "Empty • tap to assign");
-        return;
-    }
     const char *material = slot->material[0] ? slot->material : PS_UI_TR(spool_loaded);
     bool grouped = slot->group != PS_SPOOL_GROUP_OFF;
     const char *group = ps_spools_host_group_label(slot->group);
@@ -125,6 +121,11 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     ps_ui_text_center(title);
     lv_obj_set_width(title, 0);
     lv_obj_set_flex_grow(title, 1);
+    if (!slot->present) {
+        lv_obj_t *empty = ps_ui_empty_state(card.body, "Empty • tap to assign");
+        lv_obj_set_clickable(lv_obj_get_parent(empty), false);
+        return card.card;
+    }
     act_pill(card.header, slot->active);
 
     lv_obj_set_flex_flow(card.body, list ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
@@ -138,7 +139,7 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_clickable(ring_box, false);
     lv_obj_t *ring = ps_viz_spool_create(ring_box, ring_px);
-    ps_viz_spool_set_color(ring, slot->present ? slot->rgb : 0);
+    ps_viz_spool_set_color(ring, slot->rgb);
     ps_viz_spool_set_active(ring, !inventory && slot->active);
     ps_viz_spool_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);
 
