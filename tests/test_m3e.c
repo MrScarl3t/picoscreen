@@ -11,6 +11,7 @@
 
 #include "lvgl.h"
 
+#include "core/ps_budget.h"
 #include "ps_test_util.h"
 #include "test_m3e_interactions.h"
 #include "ui/widgets/ps_ui_widgets.h"
@@ -292,6 +293,18 @@ int main(void) {
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
     ps_ui_m3_motion_set_speed(100);
     PS_CHECK(ps_ui_m3_motion_duration(PS_UI_M3_SPRING_SPATIAL, 200) == 220);
+    const bool tier_suspends = ps_tier_current()->tier <= PS_TIER_ECO;
+    ps_ui_m3_set_frozen(false);
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
+    PS_CHECK(ps_ui_m3_motion_suspended() == tier_suspends);
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
+    PS_CHECK(ps_ui_m3_motion_suspended());
+    ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
+    PS_CHECK(ps_ui_m3_motion_suspended() == tier_suspends);
+    ps_ui_m3_set_frozen(true);
+    PS_CHECK(ps_ui_m3_motion_suspended());
+    ps_ui_m3_set_frozen(false);
+    PS_CHECK(ps_ui_m3_motion_suspended() == tier_suspends);
     check_nav_click();
     check_nav_adaptive_and_ring();
     check_overlay();

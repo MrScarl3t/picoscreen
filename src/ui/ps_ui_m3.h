@@ -192,6 +192,7 @@ lv_obj_t *ps_ui_m3_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t 
 /* Motion policy, spring paths, and speed scaling. */
 void ps_ui_m3_motion_set_mode(ps_ui_m3_motion_mode_t mode);
 ps_ui_m3_motion_mode_t ps_ui_m3_motion_mode(void);
+bool ps_ui_m3_motion_suspended(void);
 void ps_ui_m3_motion_set_decorations_paused(bool paused);
 bool ps_ui_m3_motion_decorations_enabled(void);
 void ps_ui_m3_motion_set_speed(uint32_t percent);

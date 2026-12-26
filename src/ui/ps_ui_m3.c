@@ -11,7 +11,6 @@
 #include "core/ps_ui_palette.h"
 #include "m3_roboto_fonts.h"
 #include "ui/ps_ui_symbol_fonts.h"
-#include <lvgl/themes/lv_theme_default.h>
 
 #include <math.h>
 #include <string.h>
@@ -671,12 +670,29 @@ static int32_t path_effects(const lv_anim_t *a) {
     return motion_interpolate(a, (1.0 - exp(-wn * t) * (1.0 + wn * t)) / endpoint);
 }
 
+/* Suspends upstream spring integration and ripples during reduced-motion states. */
+static bool motion_should_suspend(void) {
+    const ps_tier_budget *tier = ps_tier_current();
+    if (s_frozen || (tier && tier->tier <= PS_TIER_ECO))
+        return true;
+    return s_motion_mode == PS_UI_M3_MOTION_OFF;
+}
+
+static void sync_motion_suspend(void) {
+    m3_motion_set_suspended(motion_should_suspend());
+}
+
 void ps_ui_m3_motion_set_mode(ps_ui_m3_motion_mode_t mode) {
     s_motion_mode = mode;
+    sync_motion_suspend();
 }
 
 ps_ui_m3_motion_mode_t ps_ui_m3_motion_mode(void) {
     return s_motion_mode;
+}
+
+bool ps_ui_m3_motion_suspended(void) {
+    return m3_motion_is_suspended();
 }
 
 void ps_ui_m3_motion_set_decorations_paused(bool paused) {
@@ -791,6 +807,7 @@ void ps_ui_m3_update(void) {
     s_ctx.density.font_scale = (float)ps_ui_m3_tokens_scale_pct() / 100.0f;
     update_colors();
     s_ctx.motion = resolve_motion();
+    sync_motion_suspend();
     s_generation++;
 }
 
@@ -800,18 +817,10 @@ const m3_context_t *ps_ui_m3_context(void) {
 
 void ps_ui_m3_init(lv_display_t *display) {
     if (display) {
-        m3_theme_install(display);
-        lv_theme_t *fallback = lv_theme_default_get();
-        if (!fallback)
-            fallback = lv_theme_default_init(display, lv_palette_main(LV_PALETTE_BLUE),
-                                             lv_palette_main(LV_PALETTE_RED), false,
-                                             roboto_font_wrapped(14, 400));
-        if (fallback) {
-            lv_display_set_theme(display, fallback);
-            lv_obj_t *screen = lv_display_get_screen_active(display);
-            if (screen)
-                ps_ui_m3_ptr(screen, LV_STYLE_TEXT_FONT, roboto_font_wrapped(14, 400), 0);
-        }
+        m3_theme_install_preserve(display);
+        lv_obj_t *screen = lv_display_get_screen_active(display);
+        if (screen)
+            ps_ui_m3_ptr(screen, LV_STYLE_TEXT_FONT, roboto_font_wrapped(14, 400), 0);
     }
     ps_ui_m3_update();
 }
