@@ -239,6 +239,7 @@ target_compile_options(ps_yyjson PRIVATE -w)
 
 add_library(ps_net STATIC
   src/net/ps_url.c
+  src/net/ps_addr.c
   src/net/ps_http.c
   src/net/ps_http_request.c
   src/net/ps_http_async.c

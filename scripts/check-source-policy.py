@@ -40,13 +40,8 @@ WIDGET_FORBIDDEN_INCLUDE = re.compile(
     r"(?:^|/)(?:sys/socket\.h|ps_net[^/]*|ps_cfg[^/]*|ps_app[^/]*|ps_wifi[^/]*)")
 UPSTREAM_FORBIDDEN_INCLUDE = re.compile(r"(?:^|/)(?:ps_|m3e_)")
 UI_FORBIDDEN_CALL = re.compile(r"\b(fork|execve|execvp|connect|socket|bind|listen)\s*\(")
-# Shrink-only exceptions for pre-existing layer includes in src/ui screens.
-UI_INCLUDE_LEGACY = frozenset({
-    "src/ui/screens/ps_camera_dns.c",
-    "src/ui/screens/ps_system_network.c",
-    "src/ui/screens/ps_system_network_config.c",
-    "src/ui/screens/ps_system_network_config.h",
-})
+# No remaining layer-include exceptions in src/ui screens.
+UI_INCLUDE_LEGACY = frozenset()
 # Mask C comments and literals while preserving diagnostic line numbers.
 NON_CODE = re.compile(r'''//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*' ''', re.S | re.X)
 COMMENT_OR_LITERAL = re.compile(

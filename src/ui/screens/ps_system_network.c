@@ -3,10 +3,10 @@
  * Ownership: Appends LVGL content to caller's body; scan/config state is module-static.
  * Threading: Single UI thread; platform worker performs network commands.
  * Lifetime: Widgets are LVGL-owned; fixed static buffers hold scan/config state.
- * Related: platform/ps_net_wifi.h, ui/screens/ps_system_pages.h, ps_text_keyboard.h
+ * Related: app/ps_app_wifi.h, ui/screens/ps_system_pages.h, ps_text_keyboard.h
  */
+#include "app/ps_app_wifi.h"
 #include "config/ps_policy.h"
-#include "platform/ps_net_wifi.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -297,5 +297,5 @@ void ps_system_build_network_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         return;
     ps_sys_action(parent, PS_UI_TR(ip_dns_settings), expand_config, NULL, PS_UI_M3_BUTTON_TONAL);
     if (s_config_expanded)
-        ps_system_network_build_config(parent, &s_live);
+        ps_system_network_build_config(parent, s_live.iface, s_live.ip, s_live.gateway);
 }

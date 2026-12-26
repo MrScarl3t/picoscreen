@@ -7,12 +7,12 @@
  */
 #include "ui/screens/ps_system_network_config.h"
 
-#include <arpa/inet.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "config/ps_policy.h"
+#include "net/ps_addr.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -61,7 +61,7 @@ void ps_system_network_config_reload(void) {
         ps_ui_m3_modal_close(s_kb_dialog);
 }
 
-static void cfg_load(const ps_wifi_state *live) {
+static void cfg_load(const char *iface, const char *ip, const char *gateway) {
     network_settings saved = {0};
     for (int i = 0; i < NET_FIELDS; i++) {
         if (!ps_ui_cfg_get(s_field_keys[i], saved.fields[i], sizeof(saved.fields[i])))
@@ -82,11 +82,11 @@ static void cfg_load(const ps_wifi_state *live) {
     memcpy(s_field_data, saved.fields, sizeof(s_field_data));
     if (!s_field_data[F_IFACE][0])
         copy_text(s_field_data[F_IFACE], sizeof(s_field_data[F_IFACE]),
-                  live->iface[0] ? live->iface : "wlan0");
-    if (!s_field_data[F_IP][0] && live->ip[0])
-        copy_text(s_field_data[F_IP], sizeof(s_field_data[F_IP]), live->ip);
-    if (!s_field_data[F_GW][0] && live->gateway[0])
-        copy_text(s_field_data[F_GW], sizeof(s_field_data[F_GW]), live->gateway);
+                  iface && iface[0] ? iface : "wlan0");
+    if (!s_field_data[F_IP][0] && ip && ip[0])
+        copy_text(s_field_data[F_IP], sizeof(s_field_data[F_IP]), ip);
+    if (!s_field_data[F_GW][0] && gateway && gateway[0])
+        copy_text(s_field_data[F_GW], sizeof(s_field_data[F_GW]), gateway);
     s_ip_mode = saved.ip_mode;
     s_dns_mode = saved.dns_mode;
 }
@@ -149,38 +149,10 @@ static void field_clicked(lv_event_t *e) {
     lv_obj_add_event_cb(done, kb_done, LV_EVENT_CLICKED, dialog);
     ps_modal_finish(dialog);
 }
-static bool address_valid(const char *text, bool allow_prefix) {
-    char host[sizeof(s_field_data[F_IP])];
-    unsigned char address[16];
-    const char *prefix = strchr(text, '/');
-    if (prefix) {
-        if (!allow_prefix || prefix == text || prefix[1] == '\0')
-            return false;
-        size_t length = (size_t)(prefix - text);
-        memcpy(host, text, length);
-        host[length] = '\0';
-        text = host;
-    }
-    bool ipv4 = inet_pton(AF_INET, text, address) == 1;
-    if (!ipv4 && inet_pton(AF_INET6, text, address) != 1)
-        return false;
-    if (!prefix)
-        return true;
-    unsigned bits = 0;
-    for (++prefix; *prefix; prefix++) {
-        if (*prefix < '0' || *prefix > '9')
-            return false;
-        bits = bits * 10u + (unsigned)(*prefix - '0');
-        if (bits > (ipv4 ? 32u : 128u))
-            return false;
-    }
-    return true;
-}
-
 static bool editable_address_valid(int field, bool required) {
     const char *text = s_field_data[field];
     return !ps_policy_setting_key_allowed(s_field_keys[field]) ||
-           ((!required && !text[0]) || address_valid(text, field == F_IP));
+           ((!required && !text[0]) || ps_addr_literal_valid(text, field == F_IP));
 }
 
 static void apply_pressed(lv_event_t *e) {
@@ -232,9 +204,10 @@ void ps_system_network_config_set_refresh(void (*refresh)(void)) {
     s_refresh_network = refresh;
 }
 
-void ps_system_network_build_config(lv_obj_t *parent, const ps_wifi_state *live) {
+void ps_system_network_build_config(lv_obj_t *parent, const char *iface, const char *ip,
+                                    const char *gateway) {
     bool any_editable = false;
-    cfg_load(live);
+    cfg_load(iface, ip, gateway);
     if (!ps_policy_allow_network_edit())
         return;
     ps_card_parts card = ps_sys_card(parent);

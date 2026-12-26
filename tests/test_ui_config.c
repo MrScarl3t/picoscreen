@@ -196,12 +196,11 @@ static bool network_address_set(const char *key, const char *value, void *user) 
 
 void check_network_keyboard_rebuild(void) {
     char iface[16] = "wlan-test";
-    ps_wifi_state wifi = {0};
     lv_obj_t *layer = ps_ui_layer();
     lv_obj_clean(layer);
     ps_ui_set_cfg_io(network_cfg_get, NULL, iface);
     lv_obj_t *page = lv_obj_create(lv_screen_active());
-    ps_system_network_build_config(page, &wifi);
+    ps_system_network_build_config(page, "wlan0", "", "");
     lv_obj_t *field = test_ui_find_textarea(page);
     PS_CHECK(field != NULL);
     if (field) {
@@ -215,7 +214,7 @@ void check_network_keyboard_rebuild(void) {
             lv_obj_clean(page);
             test_ui_click_label_button(layer, "Done");
             PS_CHECK(lv_obj_get_child_count(layer) == 0);
-            ps_system_network_build_config(page, &wifi);
+            ps_system_network_build_config(page, "wlan0", "", "");
             field = test_ui_find_textarea(page);
             PS_CHECK(field && strcmp(lv_textarea_get_text(field), "wlan-edit") == 0);
         }
@@ -229,7 +228,7 @@ void check_network_keyboard_rebuild(void) {
     PS_CHECK(test_ui_find_textarea(layer) == NULL);
     snprintf(iface, sizeof(iface), "%s", "wlan-restored");
     lv_obj_clean(page);
-    ps_system_network_build_config(page, &wifi);
+    ps_system_network_build_config(page, "wlan0", "", "");
     field = test_ui_find_textarea(page);
     PS_CHECK(field && strcmp(lv_textarea_get_text(field), "wlan-restored") == 0);
 
@@ -243,7 +242,7 @@ void check_network_keyboard_rebuild(void) {
         ps_ui_set_cfg_io(network_address_get, network_address_set, &invalid[i]);
         ps_ui_cfg_reloaded();
         lv_obj_clean(page);
-        ps_system_network_build_config(page, &wifi);
+        ps_system_network_build_config(page, "wlan0", "", "");
         test_ui_click_label_button(page, "Apply network settings");
         PS_CHECK(invalid[i].writes == 0);
         lv_obj_clean(layer);

@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "net/ps_addr.h"
 #include "net/ps_http.h"
 #include "net/ps_http_internal.h"
 #include "net/ps_tls.h"
@@ -38,6 +39,24 @@ static void test_url(void) {
         }
         PS_CHECK(path_error == PS_ERR_UNSUPPORTED);
     }
+}
+
+static void test_addr(void) {
+    PS_CHECK(ps_addr_literal_valid("192.0.2.2", true));
+    PS_CHECK(ps_addr_literal_valid("192.0.2.2", false));
+    PS_CHECK(ps_addr_literal_valid("192.0.2.2/24", true));
+    PS_CHECK(!ps_addr_literal_valid("192.0.2.2/24", false));
+    PS_CHECK(!ps_addr_literal_valid("192.0.2.2/33", true));
+    PS_CHECK(!ps_addr_literal_valid("192.0.2.2/", true));
+    PS_CHECK(!ps_addr_literal_valid("/24", true));
+    PS_CHECK(!ps_addr_literal_valid("300.0.2.53", true));
+    PS_CHECK(ps_addr_literal_valid("2001:db8::1", true));
+    PS_CHECK(ps_addr_literal_valid("2001:db8::1", false));
+    PS_CHECK(ps_addr_literal_valid("2001:db8::1/64", true));
+    PS_CHECK(!ps_addr_literal_valid("2001:db8::1/64", false));
+    PS_CHECK(!ps_addr_literal_valid("2001:db8::1/129", true));
+    PS_CHECK(!ps_addr_literal_valid("2001:db8::zz", true));
+    PS_CHECK(!ps_addr_literal_valid(NULL, true));
 }
 
 static void test_tls_unavailable(void) {
@@ -262,6 +281,7 @@ static void test_truncated_headers(void) {
 
 int main(void) {
     test_url();
+    test_addr();
     test_truncated_headers();
     test_tls_unavailable();
     test_success();

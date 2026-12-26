@@ -85,12 +85,23 @@ static uint32_t parse_rgb(const char *text) {
 /* Recompute swatch size when the card receives its final layout. */
 static void colors_size_changed(lv_event_t *event) {
     lv_obj_t *body = lv_event_get_target(event);
-    uint32_t count = lv_obj_get_child_count(body) - 1; /* hidden accessible caption */
+    if (lv_obj_get_child_count(body) < 2)
+        return;
+    lv_obj_t *caption = lv_obj_get_child(body, 0);
+    uint32_t count = lv_obj_get_child_count(body) - 1; /* caption stays on row one */
     int32_t width = lv_obj_get_content_width(body);
     int32_t height = lv_obj_get_content_height(body);
-    if (!count || width <= 0 || height <= 0)
-        return;
     int32_t gap = ps_ui_m3_scale_px(2);
+    if (caption) {
+        int32_t caption_h = lv_obj_get_height(caption);
+        if (caption_h <= 0)
+            caption_h = lv_font_get_line_height(ps_ui_m3_font_base(10));
+        height -= caption_h + gap;
+    }
+    if (!count || width <= 0)
+        return;
+    if (height <= 0)
+        height = 1;
     int32_t best = 1;
     for (uint32_t cols = 1; cols <= count; cols++) {
         uint32_t rows = (count + cols - 1) / cols;
@@ -147,16 +158,17 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(t.card.body, 0, ps_ui_m3_scale_px(2), 0);
     if (id == PS_TILE_COLORS) {
-        /* Keep a semantic label in the object tree without rendering text. */
         t.caption = muted_label(t.card.body, caption, ps_ui_m3_font_base(10));
-        lv_obj_set_hidden(t.caption, true);
         lv_obj_set_flex_flow(t.card.body, LV_FLEX_FLOW_ROW_WRAP);
         lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
         ps_ui_pad(t.card.body, 0, ps_ui_m3_scale_px(2), ps_ui_m3_scale_px(2));
         uint32_t count = m->color_count < PS_UI_COLORS_MAX ? m->color_count : PS_UI_COLORS_MAX;
-        for (uint32_t i = 0; i < count; i++)
-            ps_ui_m3_icon_badge_swatch(t.card.body, parse_rgb(m->colors[i]), badge);
+        for (uint32_t i = 0; i < count; i++) {
+            uint32_t rgb = parse_rgb(m->colors[i]);
+            lv_obj_t *swatch = ps_ui_m3_icon_badge_swatch(t.card.body, rgb, badge);
+            ps_ui_color_swatch_set(swatch, rgb);
+        }
         if (!count)
             ps_ui_m3_icon_badge_glyph(t.card.body, LV_SYMBOL_LIST, badge);
         lv_obj_add_event_cb(t.card.body, colors_size_changed, LV_EVENT_SIZE_CHANGED, NULL);

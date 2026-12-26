@@ -1,7 +1,6 @@
 /* One bounded resolver job keeps DNS off the UI thread, including on modal close. */
 #include "ui/screens/ps_camera_dns.h"
 
-#include <arpa/inet.h>
 #include <netdb.h>
 #include <pthread.h>
 #include <string.h>

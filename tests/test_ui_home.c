@@ -21,6 +21,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 #include "ui/ps_usb_banner.h"
 #include "ui/screens/ps_calibration.h"
@@ -85,11 +86,20 @@ static void check_colors_tile(void) {
         PS_CHECK(caption != NULL);
         if (!caption)
             continue;
-        PS_CHECK(lv_obj_is_hidden(caption));
+        PS_CHECK(!lv_obj_is_hidden(caption));
+        PS_CHECK(lv_obj_get_height(caption) > 0);
         lv_obj_t *body = lv_obj_get_parent(caption);
         PS_CHECK(lv_obj_get_child_count(body) == (uint32_t)(counts[n] ? counts[n] : 1) + 1);
         lv_area_t bounds;
         lv_obj_get_coords(body, &bounds);
+        if (!counts[n]) {
+            lv_obj_t *glyph = lv_obj_get_child(body, 1);
+            lv_area_t ga;
+            lv_obj_get_coords(glyph, &ga);
+            PS_CHECK(ga.x1 >= bounds.x1 && ga.y1 >= bounds.y1);
+            PS_CHECK(ga.x2 <= bounds.x2 && ga.y2 <= bounds.y2);
+            PS_CHECK(lv_obj_get_width(glyph) > 0 && lv_obj_get_height(glyph) > 0);
+        }
         for (uint32_t i = 1; i <= counts[n]; i++) {
             lv_obj_t *swatch = lv_obj_get_child(body, (int32_t)i);
             lv_area_t area;
@@ -99,9 +109,27 @@ static void check_colors_tile(void) {
             PS_CHECK(lv_obj_get_width(swatch) > 0);
             lv_color_t actual = lv_obj_get_style_bg_color(swatch, LV_PART_MAIN);
             uint32_t expected = (i - 1) * 12345;
-            PS_CHECK(actual.red == (uint8_t)(expected >> 16));
-            PS_CHECK(actual.green == (uint8_t)(expected >> 8));
-            PS_CHECK(actual.blue == (uint8_t)expected);
+            PS_CHECK(lv_obj_get_style_border_width(swatch, LV_PART_MAIN) == 1);
+            if (expected == 0) {
+                lv_color_t outline = ps_ui_m3_role_color(PS_UI_M3_ROLE_OUTLINE);
+                PS_CHECK(actual.red == outline.red);
+                PS_CHECK(actual.green == outline.green);
+                PS_CHECK(actual.blue == outline.blue);
+            } else {
+                uint32_t shown = expected;
+                if (ps_ui_m3_dark()) {
+                    uint32_t peak = (expected >> 16) & 0xFFu;
+                    if (((expected >> 8) & 0xFFu) > peak)
+                        peak = (expected >> 8) & 0xFFu;
+                    if ((expected & 0xFFu) > peak)
+                        peak = expected & 0xFFu;
+                    if (peak < 0x40u)
+                        shown = ps_ui_m3_lighten_rgb(expected, 0.28f);
+                }
+                PS_CHECK(actual.red == (uint8_t)(shown >> 16));
+                PS_CHECK(actual.green == (uint8_t)(shown >> 8));
+                PS_CHECK(actual.blue == (uint8_t)shown);
+            }
             for (uint32_t j = 1; j < i; j++) {
                 lv_area_t other;
                 lv_obj_get_coords(lv_obj_get_child(body, (int32_t)j), &other);

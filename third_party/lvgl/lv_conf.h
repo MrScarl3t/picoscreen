@@ -1015,6 +1015,9 @@
 /** Montserrat 14 */
 #define LV_FONT_MONTSERRAT_14 0
 
+/** Montserrat 14 aligned (disabled: unused, keeps binary small) */
+#define LV_FONT_MONTSERRAT_14_ALIGNED 0
+
 /** Montserrat 16 */
 #define LV_FONT_MONTSERRAT_16 0
 
