@@ -426,9 +426,8 @@ lv_obj_t *ps_ui_m3_icon_badge_icon(lv_obj_t *parent, ps_ui_m3_icon_id_t icon, in
     lv_obj_t *badge = badge_base(parent, size);
     if (!badge || icon == PS_UI_M3_ICON_NONE)
         return badge;
-    int32_t inner = size - 12;
-    if (inner < 12)
-        inner = 12;
+    /* Leave room for the 1x vector grid and its stroke on compact badges. */
+    int32_t inner = LV_MAX(size - 12, LV_MIN(size, 24));
     lv_obj_t *glyph = ps_ui_m3_icon_create(badge, icon, inner, PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     if (glyph) {
         lv_obj_set_clickable(glyph, false);
