@@ -175,18 +175,20 @@ static void bind_temp_observer(lv_observer_t *observer, lv_subject_t *subject) {
     ps_ui_label_set_if_changed(label, text);
 }
 
+void ps_ui_bind_temp_label(lv_obj_t *label, lv_subject_t *subject) {
+    if (!label || !subject)
+        return;
+    if (lv_subject_add_observer_obj(subject, bind_temp_observer, label, NULL))
+        return;
+    char text[16];
+    temp_text(text, sizeof(text), lv_subject_get_int(subject));
+    ps_ui_label_set_if_changed(label, text);
+}
+
 lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, ps_ui_m3_text_role_t text_role,
                           ps_ui_m3_role_t color_role) {
     lv_obj_t *label = ps_ui_label(parent, "--", text_role, color_role);
-    char text[16];
-    if (!label)
-        return NULL;
-    if (!subject)
-        return label;
-    if (lv_subject_add_observer_obj(subject, bind_temp_observer, label, NULL))
-        return label;
-    temp_text(text, sizeof(text), lv_subject_get_int(subject));
-    ps_ui_label_set_if_changed(label, text);
+    ps_ui_bind_temp_label(label, subject);
     return label;
 }
 

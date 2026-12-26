@@ -4,6 +4,7 @@
 
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui.h"
+#include "ui/ps_ui_util.h"
 
 static const char *thermal_status(const ps_ui_model *m, const ps_heater_state *h) {
     bool compact = ps_ui_m3_tokens_compact();
@@ -169,20 +170,20 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
                 observe_status(t.sub, ps_subj_fan_part, id);
             break;
         case PS_TILE_TOOLHEAD:
-            lv_label_bind_text(t.value, ps_subj_hotend, "%d °");
+            ps_ui_bind_temp_label(t.value, ps_subj_hotend);
             observe_status(t.sub, ps_subj_hotend, id);
             observe_status(t.sub, ps_subj_hotend_tgt, id);
             observe_status(t.sub, ps_subj_link, id);
             break;
         case PS_TILE_BED:
-            lv_label_bind_text(t.value, ps_subj_bed, "%d °");
+            ps_ui_bind_temp_label(t.value, ps_subj_bed);
             observe_status(t.sub, ps_subj_bed, id);
             observe_status(t.sub, ps_subj_bed_tgt, id);
             observe_status(t.sub, ps_subj_link, id);
             break;
         case PS_TILE_CHAMBER:
             if (!motors_tile(m, id)) {
-                lv_label_bind_text(t.value, ps_subj_chamber, "%d °");
+                ps_ui_bind_temp_label(t.value, ps_subj_chamber);
                 observe_status(t.sub, ps_subj_chamber, id);
                 observe_status(t.sub, ps_subj_chamber_tgt, id);
                 observe_status(t.sub, ps_subj_link, id);

@@ -86,6 +86,7 @@ lv_obj_t *ps_ui_bind_int(lv_obj_t *parent, lv_subject_t *subject, const char *fm
 lv_obj_t *ps_ui_bind_str(lv_obj_t *parent, lv_subject_t *subject, ps_ui_m3_text_role_t text_role,
                          ps_ui_m3_role_t color_role);
 /* Binds a temperature label: negative/unavailable subjects render "--", else "%d°". */
+void ps_ui_bind_temp_label(lv_obj_t *label, lv_subject_t *subject);
 lv_obj_t *ps_ui_bind_temp(lv_obj_t *parent, lv_subject_t *subject, ps_ui_m3_text_role_t text_role,
                           ps_ui_m3_role_t color_role);
 
