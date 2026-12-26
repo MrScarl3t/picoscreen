@@ -129,6 +129,7 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     scrim = media ? ps_ui_m3_overlay_scrim_create(media) : NULL;
     if (scrim) {
         lv_obj_set_size(scrim, LV_PCT(100), LV_SIZE_CONTENT);
+        ps_ui_m3_num(scrim, LV_STYLE_MARGIN_TOP, ps_ui_m3_space(1), 0);
         lv_obj_set_clickable(scrim, false);
         lv_obj_set_event_bubble(scrim, true);
         ps_print_smart_title(raw_name(file), title, sizeof(title));

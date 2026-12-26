@@ -77,13 +77,14 @@ lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, con
     lv_obj_set_flex_align(holder, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
                           LV_FLEX_ALIGN_START);
 
-    thumb = ps_ui_thumb_image_box(holder, thumb_key, width, height);
-    if (thumb) {
-        lv_obj_set_floating(thumb, true);
-        lv_obj_align(thumb, LV_ALIGN_CENTER, 0, 0);
-    }
+    thumb = ps_ui_thumb_image_box(holder, thumb_key, width, 0);
+    if (thumb)
+        lv_obj_set_flex_grow(thumb, 1);
     badge = ps_print_type_badge(holder, filename);
-    if (badge) {
+    if (badge && thumb) {
+        lv_obj_set_floating(badge, true);
+        lv_obj_align(badge, LV_ALIGN_TOP_LEFT, inset, inset);
+    } else if (badge) {
         ps_ui_m3_num(badge, LV_STYLE_MARGIN_TOP, inset, 0);
         ps_ui_m3_num(badge, LV_STYLE_MARGIN_LEFT, inset, 0);
     }
