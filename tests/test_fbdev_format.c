@@ -9,12 +9,18 @@
 
 static const char s_explicit_path[] = "/mock/framebuffer";
 static struct fb_var_screeninfo s_format;
+static unsigned s_blank_ioctl_calls;
+static unsigned s_blank_sysfs_calls;
 
 int __real_open(const char *path, int flags, ...);
 
 int __wrap_open(const char *path, int flags, ...) {
     if (strcmp(path, s_explicit_path) == 0)
         return __real_open("/dev/null", flags);
+    if (strcmp(path, "/sys/class/graphics/framebuffer/blank") == 0) {
+        s_blank_sysfs_calls++;
+        return __real_open("/dev/null", flags);
+    }
     if (strcmp(path, "/dev/fb0") == 0 || strcmp(path, "/dev/fb1") == 0) {
         s_format.yres = strcmp(path, "/dev/fb0") == 0 ? 0 : 4;
         return __real_open("/dev/null", flags);
@@ -39,8 +45,22 @@ int __wrap_ioctl(int fd, unsigned long request, ...) {
         va_end(args);
         return 0;
     }
+    if (request == FBIOBLANK)
+        s_blank_ioctl_calls++;
     errno = ENOTTY;
     return -1;
+}
+
+static void test_blank_fallback(void) {
+    ps_fbdev fb;
+    PS_CHECK(ps_fbdev_open(&fb, s_explicit_path, 0) == PS_OK);
+    PS_CHECK(ps_fbdev_set_blank(&fb, true) && fb.blanked);
+    PS_CHECK(ps_fbdev_set_blank(&fb, false) && !fb.blanked);
+    ps_fbdev_close(&fb);
+    PS_CHECK(s_blank_ioctl_calls == 1 && s_blank_sysfs_calls == 3);
+    PS_CHECK(ps_fbdev_open(&fb, s_explicit_path, 0) == PS_OK);
+    ps_fbdev_close(&fb);
+    PS_CHECK(s_blank_ioctl_calls == 2 && s_blank_sysfs_calls == 4);
 }
 
 static void test_present_custom_channels(void) {
@@ -83,6 +103,7 @@ int main(void) {
     s_format.red.offset = 16;
     PS_CHECK(ps_fbdev_discover(path, sizeof(path)) == path);
     PS_CHECK(strcmp(path, "/dev/fb1") == 0);
+    test_blank_fallback();
     test_present_custom_channels();
     return ps_test_report("fbdev_format");
 }

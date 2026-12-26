@@ -234,9 +234,12 @@ bool ps_fbdev_set_blank(ps_fbdev *fb, bool blanked) {
     if (fb == NULL || fb->fd <= 0) {
         return false;
     }
-    if (ioctl(fb->fd, FBIOBLANK, blanked ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK) == 0) {
-        fb->blanked = blanked;
-        return true;
+    if (!fb->blank_ioctl_unsupported) {
+        if (ioctl(fb->fd, FBIOBLANK, blanked ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK) == 0) {
+            fb->blanked = blanked;
+            return true;
+        }
+        fb->blank_ioctl_unsupported = errno == ENOTTY || errno == EOPNOTSUPP || errno == ENOSYS;
     }
     /* simpledrm keeps the sysfs knob usable even when FBIOBLANK is refused. */
     name = strrchr(fb->path, '/');
