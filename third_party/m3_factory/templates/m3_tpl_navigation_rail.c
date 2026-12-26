@@ -234,6 +234,17 @@ static bool width_moving(const m3_tpl_navigation_rail_state_t *rail) {
            fabsf(rail->width.velocity) > 0.05f;
 }
 
+static void rail_resized(lv_event_t *event) {
+    m3_tpl_navigation_rail_state_t *rail = lv_event_get_user_data(event);
+    if (rail == NULL || rail->relayouting || rail->root == NULL || rail->panel == NULL ||
+        rail->ctx == NULL) {
+        return;
+    }
+    rail->relayouting = true;
+    layout_rail(rail, false);
+    rail->relayouting = false;
+}
+
 static void rail_tick(lv_timer_t *timer) {
     m3_tpl_navigation_rail_state_t *rail = lv_timer_get_user_data(timer);
     const uint32_t now = lv_tick_get();
@@ -462,6 +473,9 @@ static void remove_controls(rail_control_t *control, bool delete_objects) {
 
 static void root_deleted(lv_event_t *event) {
     m3_tpl_navigation_rail_state_t *rail = lv_event_get_user_data(event);
+    if (rail->size_event != NULL && rail->root != NULL) {
+        lv_obj_remove_event_dsc(rail->root, rail->size_event);
+    }
     if (rail->clock) {
         lv_timer_delete(rail->clock);
     }
@@ -523,6 +537,12 @@ lv_obj_t *m3_tpl_navigation_rail_create(lv_obj_t *parent, const m3_context_t *ct
 
     state->width.position = target_width(cfg);
     m3_tpl_navigation_rail_sync(state, cfg);
+    state->size_event =
+        lv_obj_add_event_cb(state->root, rail_resized, LV_EVENT_SIZE_CHANGED, state);
+    if (state->size_event == NULL) {
+        m3_tpl_navigation_rail_destroy(state);
+        return NULL;
+    }
     return state->root;
 }
 

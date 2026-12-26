@@ -32,7 +32,7 @@ typedef struct m3_menu_row m3_menu_row_t;
 
 typedef struct {
     lv_obj_t *root, *anchor, *overlay, *popup;
-    lv_event_dsc_t *anchor_event;
+    lv_event_dsc_t *anchor_event, *overlay_size_event;
     lv_timer_t *clock;
     const m3_context_t *ctx;
     m3_tpl_menu_cfg_t cfg;
@@ -40,7 +40,7 @@ typedef struct {
     m3_spring_t spatial, effects;
     int64_t content_height;
     uint32_t last_tick;
-    bool above;
+    bool above, relayouting;
 } m3_tpl_menu_state_t;
 
 /* A null anchor uses parent. The anchor must be clickable to toggle by pointer.

@@ -32,6 +32,7 @@ typedef struct m3_tpl_fab_menu_row m3_tpl_fab_menu_row_t;
 typedef struct {
     lv_obj_t *root, *close, *close_icon, *overlay, *outside[4];
     lv_timer_t *clock;
+    lv_event_dsc_t *size_event, *overlay_size_event;
     const m3_context_t *ctx;
     m3_tpl_fab_menu_cfg_t cfg;
     m3_tpl_fab_menu_row_t *rows;
@@ -39,6 +40,7 @@ typedef struct {
     m3_ripple_t close_ripple;
     m3_material_symbol_t close_symbol;
     uint32_t last_tick;
+    bool relayouting;
 } m3_tpl_fab_menu_state_t;
 
 lv_obj_t *m3_tpl_fab_menu_create(lv_obj_t *parent, const m3_context_t *ctx,

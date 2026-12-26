@@ -78,6 +78,18 @@ static bool spring_settled(const m3_spring_t *spring) {
     return fabsf(spring->position - spring->target) < 0.001f && fabsf(spring->velocity) < 0.001f;
 }
 
+static void menu_resized(lv_event_t *event) {
+    m3_tpl_menu_state_t *state = lv_event_get_user_data(event);
+    if (state == NULL || state->relayouting || state->overlay == NULL || state->popup == NULL ||
+        state->anchor == NULL || state->ctx == NULL || !state->cfg.open) {
+        return;
+    }
+    state->relayouting = true;
+    lv_obj_update_layout(state->anchor);
+    place_popup(state);
+    state->relayouting = false;
+}
+
 static void menu_tick(lv_timer_t *timer) {
     m3_tpl_menu_state_t *state = lv_timer_get_user_data(timer);
     const uint32_t now = lv_tick_get();
@@ -187,6 +199,9 @@ static void anchor_event(lv_event_t *event) {
         } else if (key == LV_KEY_DOWN) {
             set_open(state, true, false);
         }
+    } else if (code == LV_EVENT_SIZE_CHANGED && state->cfg.open && state->popup != NULL &&
+               !state->relayouting) {
+        place_popup(state);
     }
 }
 
@@ -194,6 +209,7 @@ static void overlay_event(lv_event_t *event) {
     m3_tpl_menu_state_t *state = lv_event_get_user_data(event);
     if (lv_event_get_code(event) == LV_EVENT_DELETE) {
         state->overlay = NULL;
+        state->overlay_size_event = NULL;
     } else if (lv_event_get_code(event) == LV_EVENT_CLICKED &&
                lv_event_get_target(event) == state->overlay) {
         set_open(state, false, true);
@@ -441,6 +457,10 @@ static void rebuild(m3_tpl_menu_state_t *state) {
 static void root_deleted(lv_event_t *event) {
     m3_tpl_menu_state_t *state = lv_event_get_user_data(event);
     state->root = NULL;
+    if (state->overlay_size_event != NULL && state->overlay != NULL) {
+        lv_obj_remove_event_dsc(state->overlay, state->overlay_size_event);
+    }
+    state->overlay_size_event = NULL;
     bind_anchor(state, NULL);
     if (state->clock) {
         lv_timer_delete(state->clock);
@@ -492,6 +512,12 @@ lv_obj_t *m3_tpl_menu_create(lv_obj_t *parent, const m3_context_t *ctx, m3_tpl_m
     state->clock = lv_timer_create(menu_tick, 16, state);
     lv_timer_pause(state->clock);
     m3_tpl_menu_sync(state, cfg);
+    state->overlay_size_event =
+        lv_obj_add_event_cb(state->overlay, menu_resized, LV_EVENT_SIZE_CHANGED, state);
+    if (state->overlay_size_event == NULL) {
+        m3_tpl_menu_destroy(state);
+        return NULL;
+    }
     return state->root;
 }
 

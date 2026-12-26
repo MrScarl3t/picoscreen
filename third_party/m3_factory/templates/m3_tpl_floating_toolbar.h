@@ -39,10 +39,11 @@ typedef struct {
     lv_timer_t *clock;
     const m3_context_t *ctx;
     m3_floating_toolbar_item_t *items;
+    lv_event_dsc_t *size_event, *parent_size_event;
     size_t action_count;
     m3_spring_t expansion, visibility;
     uint32_t last_tick;
-    bool vertical, docked, has_fab;
+    bool vertical, docked, has_fab, resizing;
 } m3_tpl_floating_toolbar_state_t;
 
 lv_obj_t *m3_tpl_floating_toolbar_create(lv_obj_t *parent, const m3_context_t *ctx,

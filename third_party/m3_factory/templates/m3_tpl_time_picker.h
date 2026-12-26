@@ -29,12 +29,13 @@ typedef struct {
         m3_ripple_t ripple;
     } controls[17];
     lv_timer_t *clock;
+    lv_event_dsc_t *size_event, *parent_size_event;
     const m3_context_t *ctx;
     m3_tpl_time_picker_cfg_t cfg;
     m3_spring_t hand, radius, field_effect, period_effect;
     uint32_t last_tick;
     char draft[3];
-    bool ready, running, dragging, editing;
+    bool ready, running, dragging, editing, relayouting;
 } m3_tpl_time_picker_state_t;
 
 lv_obj_t *m3_tpl_time_picker_create(lv_obj_t *parent, const m3_context_t *ctx,

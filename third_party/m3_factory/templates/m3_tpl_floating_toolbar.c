@@ -257,6 +257,17 @@ static void layout(m3_tpl_floating_toolbar_state_t *state) {
               showing && entering && state->has_fab);
 }
 
+static void toolbar_resized(lv_event_t *event) {
+    m3_tpl_floating_toolbar_state_t *state = lv_event_get_user_data(event);
+    if (state == NULL || state->resizing || state->root == NULL || state->bar == NULL ||
+        state->ctx == NULL || state->items == NULL || state->fab == NULL) {
+        return;
+    }
+    state->resizing = true;
+    layout(state);
+    state->resizing = false;
+}
+
 static void tick(lv_timer_t *timer) {
     m3_tpl_floating_toolbar_state_t *state = lv_timer_get_user_data(timer);
     uint32_t elapsed = lv_tick_elaps(state->last_tick);
@@ -278,6 +289,14 @@ static void tick(lv_timer_t *timer) {
 
 static void deleted(lv_event_t *event) {
     m3_tpl_floating_toolbar_state_t *state = lv_event_get_user_data(event);
+    lv_obj_t *root = state->root;
+    lv_obj_t *parent = root != NULL ? lv_obj_get_parent(root) : NULL;
+    if (state->size_event != NULL && root != NULL) {
+        lv_obj_remove_event_dsc(root, state->size_event);
+    }
+    if (state->parent_size_event != NULL && parent != NULL) {
+        lv_obj_remove_event_dsc(parent, state->parent_size_event);
+    }
     if (state->clock != NULL) {
         lv_timer_delete(state->clock);
     }
@@ -306,6 +325,21 @@ lv_obj_t *m3_tpl_floating_toolbar_create(lv_obj_t *parent, const m3_context_t *c
     if (state->items == NULL) {
         m3_tpl_floating_toolbar_destroy(state);
         return NULL;
+    }
+    state->size_event =
+        lv_obj_add_event_cb(state->root, toolbar_resized, LV_EVENT_SIZE_CHANGED, state);
+    if (state->size_event == NULL) {
+        m3_tpl_floating_toolbar_destroy(state);
+        return NULL;
+    }
+    lv_obj_t *parent_obj = lv_obj_get_parent(state->root);
+    if (parent_obj != NULL) {
+        state->parent_size_event =
+            lv_obj_add_event_cb(parent_obj, toolbar_resized, LV_EVENT_SIZE_CHANGED, state);
+        if (state->parent_size_event == NULL) {
+            m3_tpl_floating_toolbar_destroy(state);
+            return NULL;
+        }
     }
     return state->root;
 }

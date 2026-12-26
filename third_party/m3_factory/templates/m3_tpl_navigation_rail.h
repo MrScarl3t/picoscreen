@@ -46,8 +46,9 @@ typedef struct {
     m3_tpl_navigation_rail_cfg_t cfg;
     struct m3_navigation_rail_control *controls;
     m3_spring_t width;
+    lv_event_dsc_t *size_event;
     uint32_t last_tick;
-    bool wide, overlay, clock_running;
+    bool wide, overlay, clock_running, relayouting;
 } m3_tpl_navigation_rail_state_t;
 
 lv_obj_t *m3_tpl_navigation_rail_create(lv_obj_t *parent, const m3_context_t *ctx,

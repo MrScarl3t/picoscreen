@@ -141,6 +141,7 @@ static void outside_event(lv_event_t *event) {
 static void overlay_deleted(lv_event_t *event) {
     m3_tpl_fab_menu_state_t *state = lv_event_get_user_data(event);
     state->overlay = NULL;
+    state->overlay_size_event = NULL;
 }
 
 static void place_zone(lv_obj_t *zone, int32_t x, int32_t y, int32_t width, int32_t height) {
@@ -262,6 +263,25 @@ static void update_menu(m3_tpl_fab_menu_state_t *state) {
     update_overlay(state);
 }
 
+static void fab_menu_resized(lv_event_t *event) {
+    m3_tpl_fab_menu_state_t *state = lv_event_get_user_data(event);
+    if (state == NULL || state->relayouting || state->root == NULL || state->close == NULL ||
+        state->close_icon == NULL || state->ctx == NULL) {
+        return;
+    }
+    if (state->cfg.action_count > 0 && state->rows == NULL) {
+        return;
+    }
+    for (size_t i = 0; i < state->cfg.action_count; ++i) {
+        if (state->rows[i].face == NULL) {
+            return;
+        }
+    }
+    state->relayouting = true;
+    update_menu(state);
+    state->relayouting = false;
+}
+
 static bool spring_moving(const m3_spring_t *spring) {
     return spring->position != spring->target || spring->velocity != 0.0f;
 }
@@ -362,19 +382,34 @@ static void set_action(m3_tpl_fab_menu_row_t *row, const m3_tpl_fab_menu_action_
 
 static void root_deleted(lv_event_t *event) {
     m3_tpl_fab_menu_state_t *state = lv_event_get_user_data(event);
+    lv_obj_t *root = state->root;
+    if (state->size_event != NULL && root != NULL) {
+        lv_obj_remove_event_dsc(root, state->size_event);
+    }
+    if (state->overlay_size_event != NULL && state->overlay != NULL) {
+        lv_obj_remove_event_dsc(state->overlay, state->overlay_size_event);
+    }
+    state->size_event = NULL;
+    state->overlay_size_event = NULL;
     state->root = NULL;
-    lv_timer_delete(state->clock);
+    if (state->clock) {
+        lv_timer_delete(state->clock);
+    }
     state->clock = NULL;
     if (state->overlay)
         lv_obj_delete(state->overlay);
-    lv_obj_remove_event_cb(state->close, control_event);
-    for (size_t i = 0; i < state->cfg.action_count; ++i)
-        lv_obj_remove_event_cb(state->rows[i].face, control_event);
+    if (state->close)
+        lv_obj_remove_event_cb(state->close, control_event);
+    for (size_t i = 0; i < state->cfg.action_count; ++i) {
+        if (state->rows && state->rows[i].face)
+            lv_obj_remove_event_cb(state->rows[i].face, control_event);
+    }
     lv_free(state->rows);
     state->rows = NULL;
     state->close = NULL;
     state->close_icon = NULL;
     state->cfg.action_count = 0;
+    state->relayouting = false;
 }
 
 void m3_tpl_fab_menu_sync(m3_tpl_fab_menu_state_t *state, const m3_tpl_fab_menu_cfg_t *cfg) {
@@ -468,6 +503,20 @@ lv_obj_t *m3_tpl_fab_menu_create(lv_obj_t *parent, const m3_context_t *ctx,
     lv_obj_add_event_cb(state->root, root_deleted, LV_EVENT_DELETE, state);
     state->clock = lv_timer_create(tick, 16, state);
     m3_tpl_fab_menu_sync(state, cfg);
+    state->size_event =
+        lv_obj_add_event_cb(state->root, fab_menu_resized, LV_EVENT_SIZE_CHANGED, state);
+    if (state->size_event == NULL) {
+        m3_tpl_fab_menu_destroy(state);
+        return NULL;
+    }
+    if (state->overlay != NULL) {
+        state->overlay_size_event =
+            lv_obj_add_event_cb(state->overlay, fab_menu_resized, LV_EVENT_SIZE_CHANGED, state);
+        if (state->overlay_size_event == NULL) {
+            m3_tpl_fab_menu_destroy(state);
+            return NULL;
+        }
+    }
     return state->root;
 }
 

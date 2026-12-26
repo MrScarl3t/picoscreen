@@ -210,6 +210,23 @@ static void layout_picker(m3_tpl_time_picker_state_t *state) {
     lv_label_set_text(state->controls[MODE_CONTROL].label, input ? "Use clock" : "Enter time");
 }
 
+static void picker_resized(lv_event_t *event) {
+    m3_tpl_time_picker_state_t *state = lv_event_get_user_data(event);
+    if (state == NULL || state->relayouting || state->root == NULL || state->ctx == NULL ||
+        state->dial == NULL || state->period == NULL || state->separator == NULL ||
+        state->keypad == NULL) {
+        return;
+    }
+    for (unsigned i = 0; i < CONTROL_COUNT; ++i) {
+        if (state->controls[i].box == NULL) {
+            return;
+        }
+    }
+    state->relayouting = true;
+    layout_picker(state);
+    state->relayouting = false;
+}
+
 static void wake_clock(m3_tpl_time_picker_state_t *state) {
     if (!state->running && state->clock != NULL) {
         state->running = true;
@@ -645,6 +662,14 @@ static void make_keypad(m3_tpl_time_picker_state_t *state) {
 
 static void root_deleted(lv_event_t *event) {
     m3_tpl_time_picker_state_t *state = lv_event_get_user_data(event);
+    lv_obj_t *root = state->root;
+    lv_obj_t *parent = root != NULL ? lv_obj_get_parent(root) : NULL;
+    if (state->size_event != NULL && root != NULL) {
+        lv_obj_remove_event_dsc(root, state->size_event);
+    }
+    if (state->parent_size_event != NULL && parent != NULL) {
+        lv_obj_remove_event_dsc(parent, state->parent_size_event);
+    }
     for (unsigned i = 0; i < CONTROL_COUNT; ++i) {
         lv_obj_remove_event_cb_with_user_data(state->controls[i].box, control_event, state);
     }
@@ -686,6 +711,21 @@ lv_obj_t *m3_tpl_time_picker_create(lv_obj_t *parent, const m3_context_t *ctx,
     }
     lv_obj_add_event_cb(state->root, root_deleted, LV_EVENT_DELETE, state);
     m3_tpl_time_picker_sync(state, &initial);
+    state->size_event =
+        lv_obj_add_event_cb(state->root, picker_resized, LV_EVENT_SIZE_CHANGED, state);
+    if (state->size_event == NULL) {
+        m3_tpl_time_picker_destroy(state);
+        return NULL;
+    }
+    lv_obj_t *parent_obj = lv_obj_get_parent(state->root);
+    if (parent_obj != NULL) {
+        state->parent_size_event =
+            lv_obj_add_event_cb(parent_obj, picker_resized, LV_EVENT_SIZE_CHANGED, state);
+        if (state->parent_size_event == NULL) {
+            m3_tpl_time_picker_destroy(state);
+            return NULL;
+        }
+    }
     return state->root;
 }
 

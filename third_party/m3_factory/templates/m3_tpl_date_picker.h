@@ -44,6 +44,7 @@ typedef struct {
     lv_obj_t *previous_icon, *next_icon, *month_icon;
     lv_obj_t *fields[2], *keys[12], *apply, *error;
     lv_timer_t *clock;
+    lv_event_dsc_t *size_event;
     const m3_context_t *ctx;
     m3_tpl_date_picker_cfg_t cfg;
     m3_picker_day_t days[42];
@@ -52,7 +53,7 @@ typedef struct {
     uint32_t last_tick;
     char digits[2][9];
     unsigned field;
-    bool ticking, invalid;
+    bool ticking, invalid, relayouting;
 } m3_tpl_date_picker_state_t;
 
 lv_obj_t *m3_tpl_date_picker_create(lv_obj_t *parent, const m3_context_t *ctx,

@@ -1,6 +1,31 @@
 #include "m3_motion.h"
 #include <math.h>
 
+static bool motion_suspended;
+static uint32_t motion_suspend_started;
+static uint32_t motion_suspend_total;
+
+void m3_motion_set_suspended(bool suspended) {
+    if (suspended == motion_suspended)
+        return;
+    if (suspended) {
+        motion_suspend_started = lv_tick_get();
+    } else {
+        motion_suspend_total += lv_tick_elaps(motion_suspend_started);
+    }
+    motion_suspended = suspended;
+}
+
+bool m3_motion_is_suspended(void) {
+    return motion_suspended;
+}
+
+uint32_t m3_motion_clock(uint32_t tick) {
+    if (motion_suspended)
+        return motion_suspend_started - motion_suspend_total;
+    return tick - motion_suspend_total;
+}
+
 void m3_spring_target(m3_spring_t *s, float target, m3_motion_t mode, m3_motion_token_t token) {
     static const float stiffness[][3] = {{800, 380, 200}, {1400, 700, 300}, {3800, 1600, 800}};
     static const float damping[][3] = {{0.6F, 0.8F, 0.8F}, {0.9F, 0.9F, 0.9F}, {1, 1, 1}};
@@ -16,8 +41,11 @@ void m3_spring_target(m3_spring_t *s, float target, m3_motion_t mode, m3_motion_
 }
 
 bool m3_spring_step(m3_spring_t *s, float seconds) {
-    if (seconds <= 0)
-        return s->position != s->target || s->velocity != 0;
+    if (s == NULL)
+        return false;
+    const bool moving = s->position != s->target || s->velocity != 0;
+    if (m3_motion_is_suspended() || seconds <= 0)
+        return moving;
     float w = sqrtf(s->stiffness);
     float decay = s->damping * w;
     float x = s->position - s->target;

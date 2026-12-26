@@ -533,6 +533,18 @@ static void render(m3_tpl_date_picker_state_t *s) {
     }
 }
 
+static void picker_resized(lv_event_t *event) {
+    m3_tpl_date_picker_state_t *s = lv_event_get_user_data(event);
+    if (s == NULL || s->relayouting || s->root == NULL || s->ctx == NULL || s->header == NULL ||
+        s->title == NULL || s->headline == NULL || s->toggle == NULL || s->panels[0] == NULL ||
+        s->panels[1] == NULL || s->panels[2] == NULL) {
+        return;
+    }
+    s->relayouting = true;
+    render(s);
+    s->relayouting = false;
+}
+
 static void wake(m3_tpl_date_picker_state_t *s) {
     if (s->clock && !s->ticking) {
         s->last_tick = lv_tick_get();
@@ -890,13 +902,19 @@ static void build_input(m3_tpl_date_picker_state_t *s) {
 
 static void deleted(lv_event_t *event) {
     m3_tpl_date_picker_state_t *s = lv_event_get_user_data(event);
-    lv_obj_clean(lv_event_get_current_target(event));
+    lv_obj_t *root = lv_event_get_current_target(event);
+    if (s->size_event != NULL && root != NULL) {
+        lv_obj_remove_event_dsc(root, s->size_event);
+    }
+    s->size_event = NULL;
+    lv_obj_clean(root);
     if (s->clock) {
         lv_timer_delete(s->clock);
     }
     s->clock = NULL;
     s->root = NULL;
     s->ticking = false;
+    s->relayouting = false;
 }
 
 lv_obj_t *m3_tpl_date_picker_create(lv_obj_t *parent, const m3_context_t *ctx,
@@ -932,6 +950,11 @@ lv_obj_t *m3_tpl_date_picker_create(lv_obj_t *parent, const m3_context_t *ctx,
     }
     lv_obj_add_event_cb(s->root, deleted, LV_EVENT_DELETE, s);
     m3_tpl_date_picker_sync(s, &initial);
+    s->size_event = lv_obj_add_event_cb(s->root, picker_resized, LV_EVENT_SIZE_CHANGED, s);
+    if (s->size_event == NULL) {
+        m3_tpl_date_picker_destroy(s);
+        return NULL;
+    }
     return s->root;
 }
 
