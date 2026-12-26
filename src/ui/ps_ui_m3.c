@@ -168,7 +168,11 @@ static const lv_font_t *font_for_scaled_base(int32_t base_px, int32_t scale_pct)
 static const lv_font_t *font_for_text_role(ps_ui_m3_text_role_t role, int32_t scale_pct) {
     if (!PS_UI_M3_TEXT_OK(role))
         role = PS_UI_M3_TEXT_BODY;
-    return font_for_scaled_base(s_default_px[role], scale_pct);
+    int32_t base_px = s_default_px[role];
+    /* Keep text readable on shallow panels while reserving 10 px for micro text. */
+    if (role != PS_UI_M3_TEXT_MICRO && base_px * scale_pct < 1200)
+        return roboto_font_wrapped(12, 400);
+    return font_for_scaled_base(base_px, scale_pct);
 }
 
 static const lv_font_t *family_font(const lv_font_t *font) {

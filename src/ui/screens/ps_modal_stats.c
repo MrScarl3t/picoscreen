@@ -244,6 +244,8 @@ void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!dialog)
         return;
     lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+    if (lv_display_get_vertical_resolution(lv_obj_get_display(dialog)) <= 320)
+        ps_ui_m3_num(body, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
     current_job(body, m);
     recent_history(body, m);
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);

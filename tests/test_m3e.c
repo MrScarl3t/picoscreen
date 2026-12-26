@@ -90,6 +90,13 @@ static void check_scale(void) {
     PS_CHECK(ps_ui_m3_scale_px(10) == 8);
     PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10)) == ps_ui_m3_font_base(10));
     PS_CHECK(ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(28)) == ps_ui_m3_font_base(22));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12)));
+    ps_ui_m3_tokens_set_font_family(PS_UI_M3_FONT_COMPACT);
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_MICRO, ps_ui_m3_font_base(10)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_CAPTION, ps_ui_m3_font_base(12)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_LABEL, ps_ui_m3_font_base(12)));
+    PS_CHECK(style_font_is(PS_UI_M3_TEXT_BODY, ps_ui_m3_font_base(12)));
+    ps_ui_m3_tokens_set_font_family(PS_UI_M3_FONT_SANS);
 
     ps_ui_m3_tokens_set_scale_pct(999);
     PS_CHECK(ps_ui_m3_tokens_scale_pct() == 135);
