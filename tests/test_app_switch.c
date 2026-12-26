@@ -436,6 +436,7 @@ static void test_stop_signal_latch_survives_pipe_open(void) {
 int main(void) {
 #if PS_TIER_ID >= 3
     test_refresh_timeout();
+    test_power_poll_404();
     test_spools_disable_clears_model();
 #endif
     test_job_descriptors();

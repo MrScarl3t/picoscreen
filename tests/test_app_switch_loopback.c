@@ -133,6 +133,59 @@ static const char list_a[] =
 static const char list_b[] =
     "{\"result\":[{\"path\":\"shared.gcode\",\"size\":222,\"modified\":2}]}";
 
+#if PS_TIER_ID >= 3
+void test_power_poll_404(void) {
+    static const char missing[] =
+        "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    static const char status[] = "{\"result\":{\"version_info\":{}}}";
+    static const char power[] =
+        "{\"result\":{\"devices\":[{\"device\":\"relay\",\"status\":\"on\"}]}}";
+    static const char power_request[] = "GET /machine/device_power/devices ";
+    ps_app *app = calloc(1, sizeof(*app));
+    PS_CHECK(app != NULL);
+    if (app == NULL)
+        return;
+    int server = listen_loopback(app->options.url, sizeof(app->options.url));
+    PS_CHECK(server >= 0);
+    if (server < 0) {
+        free(app);
+        return;
+    }
+    ps_app_updates_init(&app->updates, &app->options, true, &app->startup_resp);
+    int64_t now = ps_now_ms();
+    exchange(app, UPDATES, server, now, initial_requests[UPDATES], status, sizeof(status) - 1);
+    int peer = receive_request(app, UPDATES, server, now, power_request);
+    PS_CHECK(peer >= 0);
+    if (peer >= 0) {
+        PS_CHECK(send(peer, missing, sizeof(missing) - 1, MSG_NOSIGNAL) == sizeof(missing) - 1);
+        close(peer);
+        step_client(app, UPDATES, now);
+
+        struct pollfd listener = {.fd = server, .events = POLLIN};
+        now += 60000;
+        peer = receive_request(app, UPDATES, server, now, initial_requests[UPDATES]);
+        PS_CHECK(peer >= 0);
+        if (peer >= 0) {
+            PS_CHECK(reply(peer, status, sizeof(status) - 1));
+            close(peer);
+            step_client(app, UPDATES, now);
+            PS_CHECK(poll(&listener, 1, 0) == 0);
+        }
+        exchange(app, UPDATES, server, now, initial_requests[UPDATES], status, sizeof(status) - 1);
+        PS_CHECK(poll(&listener, 1, 0) == 0);
+
+        (void)ps_app_updates_step(&app->updates, false, false, now, &app->model.updates,
+                                  &app->model.power);
+        exchange(app, UPDATES, server, now, initial_requests[UPDATES], status, sizeof(status) - 1);
+        exchange(app, UPDATES, server, now, power_request, power, sizeof(power) - 1);
+        PS_CHECK(app->model.power.count == 1);
+    }
+    ps_app_updates_close(&app->updates);
+    close(server);
+    free(app);
+}
+#endif
+
 static uint32_t pixel_checksum(const ps_thumb_view *view) {
     uint32_t checksum = 2166136261u;
     for (size_t i = 0; i < view->data_size; ++i)

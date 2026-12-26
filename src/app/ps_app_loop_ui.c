@@ -136,7 +136,7 @@ void ps_app_loop_sync_ui(ps_app *app) {
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
     int64_t now = ps_now_ms();
     ps_app_seed_console(app, live, now);
-    if (ps_app_seed_config(app, live, now)) {
+    if (ps_app_seed_config(app, live)) {
         const ps_calibration *live_cal = ps_session_calibration_get(&app->session);
         if (live_cal != NULL && live_cal->seen) {
             app->model.cal = *live_cal;

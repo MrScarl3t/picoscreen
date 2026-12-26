@@ -72,6 +72,7 @@ void ps_app_updates_init(ps_app_updates *updates, const ps_app_options *options,
     updates->busy = false;
     updates->refreshing = false;
     updates->enabled = false;
+    updates->power_unavailable = false;
     updates->check_enabled = allow;
     updates->check_requested = false;
     updates->check = NULL;
@@ -127,6 +128,7 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
         updates->busy = false;
         updates->refreshing = false;
         updates->next_ms = 0;
+        updates->power_unavailable = false;
         return false;
     }
     if (!refresh_rpc_pending && ps_updates_take_refresh_request() && updates->enabled) {
@@ -158,13 +160,17 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
                 updates->updates = parsed;
                 *out_updates = parsed;
             }
-            ps_http_async_abort(&updates->job);
-            updates->busy = false;
-            updates->stage = 1;
-            start_stage(updates, now);
-            return changed;
         }
-        if (error == PS_OK) {
+        if (updates->stage == 0 &&
+            (error == PS_OK || error == PS_ERR_UNSUPPORTED || error == PS_ERR_HTTP)) {
+            if (!updates->power_unavailable) {
+                ps_http_async_abort(&updates->job);
+                updates->stage = 1;
+                start_stage(updates, now);
+                return changed;
+            }
+            updates->next_ms = now + PS_UPDATES_REFRESH_MS;
+        } else if (error == PS_OK) {
             ps_power_devices parsed;
             ps_power_devices_init(&parsed);
             if (ps_parse_power_devices(updates->response->body, updates->response->body_length,
@@ -175,15 +181,10 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
             }
             updates->next_ms = now + PS_UPDATES_REFRESH_MS;
         } else if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_HTTP) {
-            if (updates->stage == 1) {
-                updates->next_ms = now + PS_UPDATES_REFRESH_MS;
-            } else {
-                updates->busy = false;
-                ps_http_async_abort(&updates->job);
-                updates->stage = 1;
-                start_stage(updates, now);
-                return changed;
+            if (error == PS_ERR_HTTP && updates->response->status == 404) {
+                updates->power_unavailable = true;
             }
+            updates->next_ms = now + PS_UPDATES_REFRESH_MS;
         } else {
             updates->next_ms = now + PS_UPDATES_RETRY_MS;
         }

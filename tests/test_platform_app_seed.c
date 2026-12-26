@@ -91,15 +91,18 @@ static void pump_console(ps_app *app, int64_t now) {
     PS_CHECK(!ps_http_async_active(&app->seed_job));
 }
 
-static void pump_kinematics(ps_app *app, int64_t now) {
+static bool pump_config(ps_app *app) {
     int64_t deadline = ps_now_ms() + 2000;
-    ps_app_seed_kinematics(app, true, now);
+    ps_app_seed_config(app, true);
+    if (!ps_http_async_active(&app->seed_job))
+        return false;
     while (ps_http_async_active(&app->seed_job) && ps_now_ms() < deadline) {
         struct pollfd probe = {app->seed_job.fd, ps_http_async_events(&app->seed_job), 0};
         (void)poll(&probe, 1, 10);
-        ps_app_seed_kinematics(app, true, now);
+        ps_app_seed_config(app, true);
     }
     PS_CHECK(!ps_http_async_active(&app->seed_job));
+    return true;
 }
 
 void test_console_direction_restart(void) {
@@ -182,98 +185,77 @@ void test_config_seed_shared(void) {
     }
     ps_mock_url(&server, base, sizeof(base));
     PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    PS_CHECK(!ps_app_seed_config(&app, true, ps_now_ms()));
+    PS_CHECK(!ps_app_seed_config(&app, true));
     PS_CHECK(ps_http_async_active(&app.seed_job));
-    PS_CHECK(app.seed_owner == PS_SEED_KINEMATICS);
+    PS_CHECK(app.seed_owner == PS_SEED_CONFIG);
     ps_app_seed_console(&app, true, ps_now_ms());
-    PS_CHECK(app.seed_owner == PS_SEED_KINEMATICS && !app.console_seeded);
+    PS_CHECK(app.seed_owner == PS_SEED_CONFIG && !app.console_seeded);
     bool updated = false;
     while (ps_http_async_active(&app.seed_job) && ps_now_ms() < deadline) {
         struct pollfd probe = {app.seed_job.fd, ps_http_async_events(&app.seed_job), 0};
         (void)poll(&probe, 1, 10);
-        updated = ps_app_seed_config(&app, true, ps_now_ms());
+        updated = ps_app_seed_config(&app, true);
     }
     const ps_calibration *cal = ps_session_calibration_get(&app.session);
     PS_CHECK(updated && cal != NULL && cal->shaper_x_valid && cal->shaper_freq_x == 41.0f);
-    PS_CHECK(app.kinematics_seeded && strcmp(app.session.kinematics, "CoreXY") == 0);
-    PS_CHECK(app.calibration_path == 1 && !app.calibration_shares_job);
-    (void)ps_app_seed_config(&app, false, ps_now_ms());
+    PS_CHECK(strcmp(app.session.kinematics, "CoreXY") == 0);
+    PS_CHECK(app.config_probe == 1);
+    (void)ps_app_seed_config(&app, false);
     ps_mock_stop(&server);
 }
 
-void test_kinematics_seed_fallback(void) {
+static void serve_config_probe(ps_app *app, const char *response) {
+    ps_mock_server server;
+    char base[64];
+    if (ps_mock_start(&server, response, strlen(response), 0, 0) != PS_OK) {
+        PS_CHECK(false);
+        return;
+    }
+    ps_mock_url(&server, base, sizeof(base));
+    PS_CHECK(ps_session_configure(&app->session, base, NULL, NULL) == PS_OK);
+    if (!pump_config(app)) {
+        PS_CHECK(false);
+        (void)shutdown(server.listen_fd, SHUT_RDWR);
+    }
+    ps_mock_stop(&server);
+}
+
+void test_config_seed_fallback(void) {
     static const char missing[] =
         "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
     static const char cfg[] = "[printer]\nkinematics: corexy\n";
     char response[256];
-    int response_length;
-    ps_mock_server server;
     ps_app app;
-    char base[64];
-    int64_t now = ps_now_ms();
-    response_length = snprintf(response, sizeof(response),
-                               "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
-                               sizeof(cfg) - 1, cfg);
-    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
     init_test_app(&app);
     ps_session_init(&app.session);
-    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    pump_kinematics(&app, now);
-    PS_CHECK(!app.kinematics_seeded);
-    PS_CHECK(app.kinematics_path == 1);
-    PS_CHECK(app.session.kinematics[0] == '\0');
-    ps_mock_stop(&server);
-    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    pump_kinematics(&app, now);
-    PS_CHECK(app.kinematics_seeded);
-    PS_CHECK(app.kinematics_path == 1);
+    int length = snprintf(response, sizeof(response),
+                          "HTTP/1.1 200 OK\r\nContent-Length: %zu\r\n\r\n%s", sizeof(cfg) - 1, cfg);
+    PS_CHECK(length > 0 && (size_t)length < sizeof(response));
+
+    serve_config_probe(&app, missing);
+    serve_config_probe(&app, missing);
+    serve_config_probe(&app, missing);
+    PS_CHECK(app.config_probe == 3 && app.session.kinematics[0] == '\0');
+    serve_config_probe(&app, response);
     PS_CHECK(strcmp(app.session.kinematics, "CoreXY") == 0);
-    ps_mock_stop(&server);
+    PS_CHECK(app.config_probe == 4);
 }
 
-void test_kinematics_seed_retry(void) {
+void test_config_seed_single_shot(void) {
     static const char missing[] =
         "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-    static const char cfg[] = "[printer]\nkinematics: delta\n";
-    char response[256];
-    int response_length;
-    ps_mock_server server;
     ps_app app;
-    char base[64];
-    int64_t now = ps_now_ms();
-    response_length = snprintf(response, sizeof(response),
-                               "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
-                               "Content-Length: %zu\r\nConnection: close\r\n\r\n%s",
-                               sizeof(cfg) - 1, cfg);
-    PS_CHECK(response_length > 0 && (size_t)response_length < sizeof(response));
     init_test_app(&app);
     ps_session_init(&app.session);
-    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    pump_kinematics(&app, now);
-    PS_CHECK(app.kinematics_path == 1);
-    ps_mock_stop(&server);
-    PS_CHECK(ps_mock_start(&server, missing, sizeof(missing) - 1, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    pump_kinematics(&app, now);
-    PS_CHECK(!app.kinematics_seeded);
-    PS_CHECK(app.kinematics_path == 0);
-    PS_CHECK(app.kinematics_retry_ms == now + 15000);
-    ps_mock_stop(&server);
-    ps_app_seed_kinematics(&app, true, now + 14999);
-    PS_CHECK(!ps_http_async_active(&app.seed_job));
-    PS_CHECK(ps_mock_start(&server, response, (size_t)response_length, 0, 0) == PS_OK);
-    ps_mock_url(&server, base, sizeof(base));
-    PS_CHECK(ps_session_configure(&app.session, base, NULL, NULL) == PS_OK);
-    pump_kinematics(&app, now + 15000);
-    PS_CHECK(app.kinematics_seeded);
-    PS_CHECK(strcmp(app.session.kinematics, "Delta") == 0);
-    ps_mock_stop(&server);
+    for (unsigned probe = 0; probe < 4; probe++) {
+        serve_config_probe(&app, missing);
+        PS_CHECK(app.config_probe == probe + 1);
+    }
+    PS_CHECK(app.session.kinematics[0] == '\0');
+    PS_CHECK(!ps_app_seed_config(&app, true));
+    PS_CHECK(!ps_http_async_active(&app.seed_job) && app.config_probe == 4);
+
+    PS_CHECK(!ps_app_seed_config(&app, false));
+    serve_config_probe(&app, missing);
+    PS_CHECK(app.config_probe == 1);
 }

@@ -67,8 +67,8 @@ int main(void) {
     test_console_seed_async();
     test_console_direction_restart();
     test_config_seed_shared();
-    test_kinematics_seed_fallback();
-    test_kinematics_seed_retry();
+    test_config_seed_fallback();
+    test_config_seed_single_shot();
     test_model_sync_preserves_settings();
     test_model_sync_klippy_state();
     test_usb_mount_parse();

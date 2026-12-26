@@ -80,13 +80,7 @@ void ps_app_reset_runtime(ps_app *app) {
     app->console_seeded = false;
     app->console_retry_ms = 0;
     ps_http_async_reset(&app->seed_job);
-    app->kinematics_seeded = false;
-    app->kinematics_retry_ms = 0;
-    app->kinematics_path = 0;
-    app->calibration_seeded = false;
-    app->calibration_retry_ms = 0;
-    app->calibration_path = 0;
-    app->calibration_shares_job = false;
+    app->config_probe = 0;
     ps_http_response_reset(&app->startup_resp);
     app->touch_head = 0;
     app->touch_tail = 0;

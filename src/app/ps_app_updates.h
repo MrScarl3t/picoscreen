@@ -32,6 +32,7 @@ typedef struct ps_app_updates {
     bool busy;
     bool refreshing;
     bool enabled;
+    bool power_unavailable;
     bool check_enabled;
     bool check_requested;
     ps_app_self_update_check *check;
