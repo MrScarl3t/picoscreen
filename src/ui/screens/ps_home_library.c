@@ -55,10 +55,9 @@ static bool smart_name(const ps_ui_model *m, char *out, size_t cap) {
     return false;
 }
 
-/* One muted line: job time/weight/material or the queue-up-next hint. */
+/* One muted line with the available job time, weight, and material. */
 static void meta_text(char *out, size_t cap, const ps_ui_model *m) {
     const ps_ui_file *file = job_file(m);
-    const char *mat = file && file->filament_type[0] ? file->filament_type : "PLA";
     float grams = 0.0f;
     unsigned minutes = 0;
     if (m->current_meta_valid && m->current_estimated_s > 0)
@@ -69,15 +68,19 @@ static void meta_text(char *out, size_t cap, const ps_ui_model *m) {
         grams = m->current_filament_g;
     else if (file)
         grams = file->grams;
-    if (minutes == 0 && grams <= 0.0f) {
-        snprintf(out, cap, "Print queue " LV_SYMBOL_BULLET " Up next " LV_SYMBOL_BULLET " %s", mat);
-        return;
+    out[0] = '\0';
+    if (minutes > 0)
+        snprintf(out, cap, "%uh %02um", minutes / 60u, minutes % 60u);
+    if (grams > 0.0f) {
+        size_t len = strlen(out);
+        snprintf(out + len, cap - len, "%s%.1fg", len ? " " LV_SYMBOL_BULLET " " : "",
+                 (double)grams);
     }
-    if (grams > 0.0f)
-        snprintf(out, cap, "%uh %02um " LV_SYMBOL_BULLET " %.1fg " LV_SYMBOL_BULLET " %s",
-                 minutes / 60u, minutes % 60u, (double)grams, mat);
-    else
-        snprintf(out, cap, "%uh %02um " LV_SYMBOL_BULLET " %s", minutes / 60u, minutes % 60u, mat);
+    if (file && file->filament_type[0] != '\0') {
+        size_t len = strlen(out);
+        snprintf(out + len, cap - len, "%s%s", len ? " " LV_SYMBOL_BULLET " " : "",
+                 file->filament_type);
+    }
 }
 
 static lv_obj_t *line_label(lv_obj_t *parent, const char *text, ps_ui_m3_role_t role,
@@ -102,29 +105,32 @@ static void passthrough(lv_obj_t *parent) {
 
 static void name_meta(lv_obj_t *parent, const ps_ui_model *m) {
     char title[64];
-    char meta[80];
+    char meta[80] = "";
     bool has_name = smart_name(m, title, sizeof(title));
     (void)line_label(parent, title,
                      has_name ? PS_UI_M3_ROLE_ON_SURFACE : PS_UI_M3_ROLE_ON_SURFACE_VARIANT,
                      pick_font(ps_ui_m3_font_base(12), ps_ui_m3_font_base(14)));
-    meta_text(meta, sizeof(meta), m);
-    (void)line_label(parent, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
+    if (has_name)
+        meta_text(meta, sizeof(meta), m);
+    if (meta[0])
+        (void)line_label(parent, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
 }
 
 static void caption_pill(lv_obj_t *parent, const ps_ui_model *m) {
     char title[64];
-    char meta[80];
+    char meta[80] = "";
     lv_obj_t *pill = ps_ui_m3_overlay_pill_create(parent);
     if (!pill)
         return;
-    smart_name(m, title, sizeof(title));
-    meta_text(meta, sizeof(meta), m);
+    if (smart_name(m, title, sizeof(title)))
+        meta_text(meta, sizeof(meta), m);
     lv_obj_set_floating(pill, true);
     lv_obj_set_width(pill, LV_PCT(92));
     lv_obj_align(pill, LV_ALIGN_BOTTOM_MID, 0, -ps_ui_m3_scale_px(1));
     (void)line_label(pill, title, PS_UI_M3_ROLE_ON_SURFACE,
                      pick_font(ps_ui_m3_font_base(12), ps_ui_m3_font_base(14)));
-    (void)line_label(pill, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
+    if (meta[0])
+        (void)line_label(pill, meta, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, ps_ui_m3_font_base(10));
     passthrough(pill);
 }
 
