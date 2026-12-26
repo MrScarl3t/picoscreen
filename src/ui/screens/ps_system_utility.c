@@ -224,8 +224,16 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
         if (s_guide[i].target == PS_SYS_ABOUT && !ps_policy_allow_dev_mode())
             continue;
         ps_card_parts card = ps_sys_card(body);
-        add_heading(card.body, ps_tr(s_guide[i].title, language));
-        ps_sys_note(card.body, ps_tr(s_guide[i].description, language));
+        lv_obj_set_flex_flow(card.body, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        ps_ui_pad(card.body, 0, 0, ps_ui_m3_space(2));
+        lv_obj_t *info = ps_ui_col(card.body);
+        lv_obj_set_flex_grow(info, 1);
+        ps_ui_pad(info, 0, ps_ui_m3_space(1), 0);
+        lv_obj_t *title = ps_sys_heading(info, ps_tr(s_guide[i].title, language));
+        lv_obj_set_width(title, LV_PCT(100));
+        ps_sys_note(info, ps_tr(s_guide[i].description, language));
         ps_sys_action(card.body, PS_UI_TR(open_action), guide_open_pressed,
                       (void *)(intptr_t)s_guide[i].target, PS_UI_M3_BUTTON_TONAL);
     }
