@@ -239,6 +239,7 @@ void test_loopback_switch(void) {
             if (retained)
                 old_pixels = pixel_checksum(&old_view);
             now += 15000;
+            app->model.link_stale = true;
         }
         app->model.usb_present = true;
         snprintf(app->model.usb_mount, sizeof(app->model.usb_mount), "/media/test-usb");

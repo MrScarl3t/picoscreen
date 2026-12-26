@@ -59,6 +59,7 @@ typedef struct ps_app_files {
     int64_t next_history_ms;
     int64_t next_queue_ms;
     uint8_t kind;
+    bool list_refresh_pending;
     bool have_list;
     bool have_history;
     bool have_queue;

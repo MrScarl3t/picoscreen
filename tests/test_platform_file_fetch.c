@@ -169,8 +169,10 @@ void test_file_retry_and_versions(void) {
 #else
     PS_CHECK(original_key[0] == '\0' && model.files[0].thumbnail[0] == '\0');
 #endif
+    model.link_stale = true;
     no_file_request(listener, &files, &model, 16999);
     file_exchange(listener, &files, &model, 17000, FILE_LIST_PATH, initial, strlen(initial));
+    model.link_stale = false;
     no_file_request(listener, &files, &model, 17200);
     ps_app_files_note_dirty(&files, PS_SESSION_DIRTY_FILES);
     file_exchange(listener, &files, &model, 17200, FILE_LIST_PATH, initial, strlen(initial));
@@ -205,6 +207,31 @@ void test_file_retry_and_versions(void) {
                   strlen(replacement));
     PS_CHECK(model.files[0].minutes == 0 && model.files[1].minutes == 7);
     file_exchange(listener, &files, &model, 19802, META_A_PATH, meta_a, strlen(meta_a));
+    ps_app_files_close(&files);
+    close(listener);
+}
+
+void test_file_poll_gating(void) {
+    static const char empty_list[] = "{\"result\":[]}";
+    ps_app_files files;
+    ps_ui_model model;
+    int listener = file_server_start(&files, &model);
+    if (listener < 0)
+        return;
+
+    file_exchange(listener, &files, &model, 0, FILE_LIST_PATH, empty_list, strlen(empty_list));
+    PS_CHECK(files.have_list);
+    no_file_request(listener, &files, &model, 15000);
+    model.link_stale = true;
+    file_exchange(listener, &files, &model, 15000, FILE_LIST_PATH, empty_list, strlen(empty_list));
+
+    model.link_stale = false;
+    ps_app_files_note_dirty(&files, PS_SESSION_DIRTY_FILES);
+    file_exchange(listener, &files, &model, 15001, FILE_LIST_PATH, empty_list, strlen(empty_list));
+    no_file_request(listener, &files, &model, 30001);
+    (void)ps_app_files_step(&files, &model, false, 30001);
+    PS_CHECK(files.kind == PS_APP_FILES_LIST);
+
     ps_app_files_close(&files);
     close(listener);
 }

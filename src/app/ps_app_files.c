@@ -50,6 +50,7 @@ void ps_app_files_init(ps_app_files *files, const ps_app_options *options, bool 
     files->next_history_ms = 0;
     files->next_queue_ms = 0;
     files->kind = PS_APP_FILES_IDLE;
+    files->list_refresh_pending = true;
     files->have_list = false;
     files->have_history = false;
     files->have_queue = false;
@@ -79,8 +80,10 @@ int64_t ps_app_files_deadline(const ps_app_files *files) {
 void ps_app_files_note_dirty(ps_app_files *files, uint32_t dirty) {
     if (files == NULL)
         return;
-    if (dirty & PS_SESSION_DIRTY_FILES)
+    if (dirty & PS_SESSION_DIRTY_FILES) {
+        files->list_refresh_pending = true;
         files->next_list_ms = 0;
+    }
     if (dirty & PS_SESSION_DIRTY_HISTORY)
         files->next_history_ms = 0;
     if (dirty & PS_SESSION_DIRTY_QUEUE)
@@ -236,6 +239,7 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
                 }
             }
         } else if (files->kind == PS_APP_FILES_LIST) {
+            files->list_refresh_pending = true;
             files->next_list_ms = now + PS_FILES_RETRY_MS;
         } else if (files->kind == PS_APP_FILES_META) {
             if (files->meta_current)
@@ -260,12 +264,12 @@ bool ps_app_files_step(ps_app_files *files, ps_ui_model *model, bool live, int64
             cancel_request(files);
         return changed;
     }
-    if (!live)
-        return changed;
-    if (now >= files->next_list_ms) {
+    if (now >= files->next_list_ms && (files->list_refresh_pending || !live || model->link_stale)) {
         ps_app_files_start_list(files, now);
         return changed;
     }
+    if (!live)
+        return changed;
     {
         bool history_allowed = model->caps.flags == 0 || (model->caps.flags & PS_CAP_HISTORY) != 0;
         if (history_allowed && now >= files->next_history_ms &&

@@ -46,6 +46,7 @@ void test_usb_mount_poll(void);
 void test_usb_list_async(void);
 void test_files_history_async(void);
 void test_file_retry_and_versions(void);
+void test_file_poll_gating(void);
 void test_current_file_and_thumbnail_setting(void);
 void test_headless_bench(void);
 #endif

@@ -23,9 +23,11 @@ void ps_app_files_start_list(ps_app_files *files, int64_t now) {
     ps_http_timeouts_default(&timeouts);
     if (ps_http_async_begin(&files->job, &files->url, PS_FILES_LIST_PATH, files->token,
                             &timeouts) != PS_OK) {
+        files->list_refresh_pending = true;
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
     }
+    files->list_refresh_pending = false;
     files->kind = PS_APP_FILES_LIST;
 }
 
@@ -160,6 +162,7 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
     uint16_t old_done = files->meta_done;
     ps_file_entry *old = old_count ? malloc(old_count * sizeof(*old)) : NULL;
     if (old_count && !old) {
+        files->list_refresh_pending = true;
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
     }
@@ -168,6 +171,7 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
     if (ps_parse_file_list(files->response->body, files->response->body_length, &files->list) !=
         PS_OK) {
         free(old);
+        files->list_refresh_pending = true;
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
     }
@@ -192,7 +196,8 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
     }
     free(old);
     files->have_list = true;
-    files->next_list_ms = now + PS_FILES_REFRESH_MS;
+    if (!files->list_refresh_pending)
+        files->next_list_ms = now + PS_FILES_REFRESH_MS;
 }
 
 static ps_file_entry *meta_row(ps_app_files *files) {

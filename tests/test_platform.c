@@ -77,6 +77,7 @@ int main(void) {
     test_usb_list_async();
     test_files_history_async();
     test_file_retry_and_versions();
+    test_file_poll_gating();
     test_current_file_and_thumbnail_setting();
     test_indev_continue_reading();
     test_headless_bench();

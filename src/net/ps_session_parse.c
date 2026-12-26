@@ -71,6 +71,8 @@ static ps_err_t handle_result(ps_session *session, yyjson_val *root, int64_t now
             session->cmd_result = PS_OK;
             session->status.command_result = PS_OK;
         }
+        /* Reconcile any file changes missed while disconnected. */
+        session->dirty |= PS_SESSION_DIRTY_FILES;
         session->state = PS_SESSION_LIVE;
         session->status.state = PS_SESSION_LIVE;
         session->status.connected = true;
