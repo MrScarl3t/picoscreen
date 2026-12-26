@@ -109,7 +109,7 @@ static void check_filter_and_shadows(lv_obj_t *screen) {
     lv_obj_delete(card);
 }
 
-static void check_connected_indicator(lv_obj_t *screen) {
+static void check_connected_selection(lv_obj_t *screen) {
     lv_obj_t *bar = ps_ui_m3_connected_group_create(screen);
     lv_obj_t *a = ps_ui_m3_connected_group_add(bar, "1", true, NULL, NULL);
     lv_obj_t *b = ps_ui_m3_connected_group_add(bar, "5", false, NULL, NULL);
@@ -119,10 +119,16 @@ static void check_connected_indicator(lv_obj_t *screen) {
     ps_ui_m3_connected_group_select(bar, 2, true);
     PS_CHECK(lv_obj_has_state(c, LV_STATE_CHECKED));
     PS_CHECK(!lv_obj_has_state(a, LV_STATE_CHECKED));
-    PS_CHECK(lv_anim_get(bar, NULL) != NULL);
+    PS_CHECK(lv_anim_get(bar, NULL) == NULL);
+    PS_CHECK(lv_anim_get(c, NULL) != NULL);
+    PS_CHECK(
+        lv_color_eq(lv_obj_get_style_bg_color(c, 0), ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY)));
+    PS_CHECK(lv_color_eq(lv_obj_get_style_text_color(lv_obj_get_child(c, 0), 0),
+                         ps_ui_m3_role_color(PS_UI_M3_ROLE_ON_PRIMARY)));
     tick(48);
     ps_ui_m3_connected_group_select(bar, 1, true);
-    PS_CHECK(lv_anim_get(bar, NULL) != NULL);
+    PS_CHECK(lv_anim_get(bar, NULL) == NULL);
+    PS_CHECK(lv_anim_get(b, NULL) != NULL);
     PS_CHECK(lv_obj_has_state(b, LV_STATE_CHECKED));
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
     ps_ui_m3_connected_group_select(bar, 0, true);
@@ -168,7 +174,7 @@ void test_ps_ui_m3_expressive(void) {
     check_slider(screen, indev, display);
     check_button(screen);
     check_filter_and_shadows(screen);
-    check_connected_indicator(screen);
+    check_connected_selection(screen);
     check_legends(screen);
     lv_indev_delete(indev);
     lv_display_delete(display);
