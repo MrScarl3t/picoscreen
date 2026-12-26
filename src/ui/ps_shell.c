@@ -46,9 +46,6 @@ static void paint_nav(lv_obj_t *nav) {
     if (!nav)
         return;
     apply_policy_visibility(nav);
-#if !PS_OEM_LOCK_DEV
-    ps_ui_m3_nav_set_item_fg_role(nav, PS_SCREEN_ID_dev, PS_UI_M3_ROLE_WARNING);
-#endif
     if (s_tiny) {
         ps_ui_pad(nav, ps_ui_m3_scale_px(4), ps_ui_m3_scale_px(2), 0);
         for (uint32_t i = 0; i < lv_obj_get_child_count(nav); i++) {
