@@ -144,7 +144,7 @@ static void layout_targets(m3_tpl_bottom_app_bar_state_t *state) {
     const int32_t preferred_gap = m3_dp(d, FAB_GAP);
     const int32_t gap = LV_CLAMP(0, fab_x - start - action_size, preferred_gap);
     const int32_t limit = fab_visible ? fab_x - gap : width - start;
-    const bool interactive = state->offset.target < BAR_HEIGHT;
+    const bool interactive = state->offset.target < (float)BAR_HEIGHT;
 
     for (unsigned i = 0; i < M3_BOTTOM_APP_BAR_MAX_ACTIONS; ++i) {
         const int32_t x = start + (int32_t)i * action_size;

@@ -72,7 +72,7 @@ static void draw_motion(m3_tpl_dialog_state_t *state) {
     lv_obj_set_style_bg_opa(
         state->root, state->cfg.modal ? (lv_opa_t)(alpha * (float)DIALOG_SCRIM_OPA) : LV_OPA_TRANSP,
         0);
-    lv_obj_set_style_opa(state->panel, (lv_opa_t)(alpha * LV_OPA_COVER), 0);
+    lv_obj_set_style_opa(state->panel, (lv_opa_t)(alpha * (float)LV_OPA_COVER), 0);
     if (state->expanded) {
         lv_obj_set_style_translate_y(state->panel,
                                      m3_dp(state->ctx->density, 16.0f * (1.0f - position)), 0);

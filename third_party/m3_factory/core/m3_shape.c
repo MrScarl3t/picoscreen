@@ -32,7 +32,7 @@ static float boundary(unsigned shape, float angle) {
 void m3_shape_morph(lv_point_precise_t out[M3_SHAPE_POINTS], unsigned from, unsigned to,
                     float amount, float radius) {
     for (unsigned i = 0; i < M3_SHAPE_POINTS; ++i) {
-        float angle = (float)i * (6.283185307F / M3_SHAPE_POINTS);
+        float angle = (float)i * (6.283185307F / (float)M3_SHAPE_POINTS);
         float r = radius * m3_lerp(boundary(from, angle), boundary(to, angle), amount);
         out[i].x = (lv_value_precise_t)lroundf(r * cosf(angle));
         out[i].y = (lv_value_precise_t)lroundf(r * sinf(angle));

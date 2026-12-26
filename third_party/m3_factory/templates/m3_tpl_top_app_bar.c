@@ -290,7 +290,7 @@ void m3_tpl_top_app_bar_sync(m3_tpl_top_app_bar_state_t *state,
         sync_control(action, cfg->actions[index]);
         if (action->action.icon != M3_TOP_APP_BAR_ICON_NONE) {
             lv_obj_align(action->hit, LV_ALIGN_TOP_RIGHT,
-                         -edge - m3_dp(d, (float)visible * CONTROL_DP), top);
+                         -edge - m3_dp(d, (float)visible * (float)CONTROL_DP), top);
             ++visible;
         }
     }
