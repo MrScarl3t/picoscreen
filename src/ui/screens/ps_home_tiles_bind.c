@@ -133,8 +133,8 @@ void ps_home_tile_bind(ps_tile t, int id, const ps_ui_model *m) {
         break;
     case PS_TILE_CHAMBER:
         if (motors_tile(m, id)) {
-            lv_label_set_text(t.value, PS_UI_TR(off));
-            lv_label_set_text(t.sub, "Tap: Disable");
+            lv_label_set_text(t.value, "--");
+            lv_label_set_text(t.sub, PS_UI_TR(unavailable));
             break;
         }
         heat = PS_HEATER_CHAMBER;

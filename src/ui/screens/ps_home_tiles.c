@@ -153,7 +153,7 @@ static ps_tile tile_create(lv_obj_t *parent, int id, const ps_ui_ctx *ctx) {
     lv_obj_set_height(t.card.card, LV_PCT(100));
     ps_ui_card_fill(&t.card);
     ps_ui_card_inset(&t.card, compact ? PS_UI_CARD_FLUSH : PS_UI_CARD_HOME);
-    lv_obj_set_clickable(t.card.card, true);
+    lv_obj_set_clickable(t.card.card, !motors);
     lv_obj_set_flex_align(t.card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(t.card.body, 0, ps_ui_m3_scale_px(2), 0);
@@ -236,9 +236,7 @@ static void tile_pressed(lv_event_t *e) {
                       (int)heater_state(m, PS_HEATER_BED)->target_c);
         break;
     case PS_TILE_CHAMBER:
-        if (motors_tile(m, id))
-            (void)ps_ui_intent_submit(ps_intent_motors_off());
-        else if (m->caps.flags & PS_CAP_CHAMBER)
+        if (m->caps.flags & PS_CAP_CHAMBER)
             ps_modal_temp(ps_ui_layer(), ctx, "Chamber", PS_HEATER_CHAMBER,
                           (int)m->snap.chamber.target_c);
         break;

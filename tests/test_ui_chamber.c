@@ -88,7 +88,14 @@ void check_m19_chamber(int32_t w, int32_t h) {
     ps_ui_show_screen(PS_SCREEN_ID_home);
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "CHAMBER", false) == NULL);
-    PS_CHECK(test_ui_find_label_text(ps_shell_content(), "MOTORS", false) != NULL);
+    lv_obj_t *motors = test_ui_find_label_text(ps_shell_content(), "MOTORS", false);
+    PS_CHECK(motors != NULL);
+    if (motors) {
+        lv_obj_t *body = lv_obj_get_parent(motors);
+        PS_CHECK(test_ui_find_label_text(body, "--", false) != NULL);
+        PS_CHECK(test_ui_find_label_text(body, "Unavailable", false) != NULL);
+        PS_CHECK(!lv_obj_is_clickable(lv_obj_get_parent(body)));
+    }
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "TOOLHEAD", false) != NULL);
     PS_CHECK(test_ui_find_label_text(ps_shell_content(), "BED", false) != NULL);
 
