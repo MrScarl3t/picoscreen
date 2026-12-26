@@ -28,10 +28,10 @@ typedef struct hub_entry {
 static const hub_entry s_entries[8] = {
     {NULL, PS_TR_printers, PS_SYS_PRINTERS, PS_UI_M3_ICON_PRINT},
     {LV_SYMBOL_WIFI, PS_TR_network, PS_SYS_NETWORK, PS_UI_M3_ICON_NONE},
-    {LV_SYMBOL_IMAGE, PS_TR_display_theme, PS_SYS_DISPLAY, PS_UI_M3_ICON_NONE},
+    {LV_SYMBOL_EYE_OPEN, PS_TR_display_theme, PS_SYS_DISPLAY, PS_UI_M3_ICON_NONE},
     {LV_SYMBOL_DOWNLOAD, PS_TR_updates, PS_SYS_UPDATES, PS_UI_M3_ICON_NONE},
     {LV_SYMBOL_WARNING, PS_TR_safety_ui, PS_SYS_SAFETY, PS_UI_M3_ICON_NONE},
-    {LV_SYMBOL_DRIVE, PS_TR_afc_mmu, PS_SYS_MMU, PS_UI_M3_ICON_NONE},
+    {NULL, PS_TR_afc_mmu, PS_SYS_MMU, PS_UI_M3_ICON_SPOOL},
     {NULL, PS_TR_host_health, PS_SYS_HEALTH, PS_UI_M3_ICON_PULSE},
     {NULL, PS_TR_about, PS_SYS_ABOUT, PS_UI_M3_ICON_INFO},
 };
