@@ -260,17 +260,17 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         ps_ui_fit(status);
     }
 
-    lv_obj_t *del =
-        ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_OUTLINED);
+    lv_obj_t *del = ps_ui_m3_button_create(body, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_DANGER);
     lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
-    lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
     char delete_path[PS_INTENT_PATH_MAX];
     bool can_delete =
         ps_print_action_can_delete(model) &&
         ps_print_action_path(delete_path, sizeof(delete_path), "gcodes", st->relative);
     if (del && !can_delete)
         lv_obj_add_state(del, LV_STATE_DISABLED);
+
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
     lv_obj_t *queue = NULL;
     if (ps_ui_queue_available(model)) {
         queue = ps_modal_footer_button(dialog, "+ Queue", PS_UI_M3_BUTTON_TONAL);
