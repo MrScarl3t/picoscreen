@@ -9,6 +9,11 @@
 #define PS_APP_FILES_INTERNAL_H
 
 #include "app/ps_app_files.h"
+#include "core/ps_thumb_cache.h"
+
+static inline bool ps_app_files_thumbs_supported(void) {
+    return PS_THUMB_SLOTS > 0;
+}
 
 #define PS_FILES_LIST_PATH "/server/files/list?root=gcodes"
 #define PS_FILES_REFRESH_MS 15000

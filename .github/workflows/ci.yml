@@ -65,8 +65,9 @@ jobs:
         env:
           ASAN_OPTIONS: halt_on_error=1:detect_leaks=1
           UBSAN_OPTIONS: halt_on_error=1
+          PS_TEST_TIER: ${{ inputs.tier || matrix.tier }}
         run: |
           export PS_UI_RENDER_DIR="$RUNNER_TEMP/picoscreen-ui-${{ matrix.build }}-${{ inputs.tier || matrix.tier }}"
           mkdir -p "$PS_UI_RENDER_DIR"
           ctest --test-dir build --output-on-failure --no-tests=error
-          python3 scripts/check-ui-refs.py
+          python3 scripts/check-ui-refs.py --tier "$PS_TEST_TIER"

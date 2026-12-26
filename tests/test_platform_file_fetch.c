@@ -154,7 +154,11 @@ void test_file_retry_and_versions(void) {
     file_exchange(listener, &files, &model, 2000, FILE_LIST_PATH, initial, strlen(initial));
     PS_CHECK(model.file_count == 2);
     file_exchange(listener, &files, &model, 2001, META_A_PATH, meta_a, strlen(meta_a));
+#if PS_THUMB_SLOTS > 0
     file_exchange(listener, &files, &model, 2001, THUMB_PATH, png, png_length);
+#else
+    no_file_request(listener, &files, &model, 2001);
+#endif
     file_exchange(listener, &files, &model, 4002, META_B_PATH, meta_b, strlen(meta_b));
     PS_CHECK(model.files[0].minutes == 3 && model.files[1].minutes == 7);
     PS_CHECK(model.files[0].grams == 2.5f && strcmp(model.files[0].filament_type, "PLA") == 0);
@@ -162,6 +166,8 @@ void test_file_retry_and_versions(void) {
     snprintf(original_key, sizeof(original_key), "%s", model.files[0].thumbnail);
 #if PS_THUMB_SLOTS > 0
     PS_CHECK(original_key[0] != '\0');
+#else
+    PS_CHECK(original_key[0] == '\0' && model.files[0].thumbnail[0] == '\0');
 #endif
     no_file_request(listener, &files, &model, 16999);
     file_exchange(listener, &files, &model, 17000, FILE_LIST_PATH, initial, strlen(initial));
@@ -181,7 +187,12 @@ void test_file_retry_and_versions(void) {
     PS_CHECK(model.files[0].minutes == 0 && model.files[0].thumbnail[0] == '\0');
     PS_CHECK(model.files[1].minutes == 7);
     file_exchange(listener, &files, &model, 17401, META_A_PATH, meta_a, strlen(meta_a));
+#if PS_THUMB_SLOTS > 0
     file_exchange(listener, &files, &model, 17401, THUMB_PATH, png, png_length);
+#else
+    no_file_request(listener, &files, &model, 17401);
+    PS_CHECK(model.files[0].thumbnail[0] == '\0');
+#endif
     if (original_key[0] != '\0') {
         PS_CHECK(model.files[0].thumbnail[0] != '\0');
         PS_CHECK(strcmp(model.files[0].thumbnail, original_key) != 0);
@@ -226,32 +237,52 @@ void test_current_file_and_thumbnail_setting(void) {
     PS_CHECK(model.current_meta_valid && model.current_estimated_s == 180);
     no_file_request(listener, &files, &model, 5);
     model.thumbnails = true;
+#if PS_THUMB_SLOTS > 0
     stale = file_request(listener, &files, &model, 6, THUMB_PATH);
+#else
+    no_file_request(listener, &files, &model, 6);
+#endif
     model.thumbnails = false;
     (void)ps_app_files_step(&files, &model, true, 7);
+#if PS_THUMB_SLOTS > 0
     if (stale >= 0)
         close(stale);
+#endif
     PS_CHECK(model.current_meta_valid && model.current_thumbnail[0] == '\0');
     no_file_request(listener, &files, &model, 8);
     model.thumbnails = true;
+#if PS_THUMB_SLOTS > 0
     stale = file_request(listener, &files, &model, 9, THUMB_PATH);
+#else
+    no_file_request(listener, &files, &model, 9);
+#endif
     snprintf(model.snap.filename, sizeof(model.snap.filename), "b.gcode");
+#if PS_THUMB_SLOTS > 0
     file_reply(stale, png, png_length);
+#endif
     file_exchange(listener, &files, &model, 10, META_B_PATH, meta_b, strlen(meta_b));
     PS_CHECK(model.current_estimated_s == 420 && model.current_thumbnail[0] == '\0');
     snprintf(model.snap.filename, sizeof(model.snap.filename), "a.gcode");
     file_exchange(listener, &files, &model, 11, META_A_PATH, meta_a, strlen(meta_a));
+#if PS_THUMB_SLOTS > 0
     stale = file_request(listener, &files, &model, 12, THUMB_PATH);
     model.snap.filename[0] = '\0';
     file_reply(stale, png, png_length);
+#else
+    model.snap.filename[0] = '\0';
+#endif
     no_file_request(listener, &files, &model, 13);
     PS_CHECK(!model.current_meta_valid && model.current_estimated_s == 0 &&
              model.current_thumbnail[0] == '\0');
     snprintf(model.snap.filename, sizeof(model.snap.filename), "a.gcode");
     file_exchange(listener, &files, &model, 14, META_A_PATH, meta_a, strlen(meta_a));
-    file_exchange(listener, &files, &model, 15, THUMB_PATH, png, png_length);
 #if PS_THUMB_SLOTS > 0
+    file_exchange(listener, &files, &model, 15, THUMB_PATH, png, png_length);
     PS_CHECK(model.current_thumbnail[0] != '\0');
+#else
+    no_file_request(listener, &files, &model, 15);
+    PS_CHECK(model.current_meta_valid && model.current_estimated_s == 180 &&
+             model.current_thumbnail[0] == '\0');
 #endif
     model.thumbnails = false;
     no_file_request(listener, &files, &model, 16);

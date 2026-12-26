@@ -106,8 +106,8 @@ bool ps_app_files_start_current(ps_app_files *files, int64_t now) {
     if (name[0] == '\0' || now < files->next_current_ms)
         return false;
     if (files->current_valid) {
-        if (!files->thumbnails || files->current_relative[0] == '\0' ||
-            files->current_thumb[0] != '\0')
+        if (!files->thumbnails || !ps_app_files_thumbs_supported() ||
+            files->current_relative[0] == '\0' || files->current_thumb[0] != '\0')
             return false;
         files->meta_index = UINT16_MAX;
         snprintf(files->meta_path, sizeof(files->meta_path), "%s", name);
@@ -232,7 +232,7 @@ bool ps_app_files_finish_meta(ps_app_files *files, int64_t now) {
         files->current_filament_g = meta.filament_g;
         memcpy(files->current_relative, meta.thumbnail, sizeof(files->current_relative));
     }
-    if (meta.thumbnail[0] == '\0' || !files->thumbnails) {
+    if (meta.thumbnail[0] == '\0' || !files->thumbnails || !ps_app_files_thumbs_supported()) {
         ps_app_files_mark_meta_done(files);
         files->next_meta_ms = now + PS_FILES_META_GAP_MS;
         return true;

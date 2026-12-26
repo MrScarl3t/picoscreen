@@ -3,7 +3,9 @@
 
 Checks palette colors, navigation, modal geometry, and clipping in the
 test_ui PPM captures from PS_UI_RENDER_DIR, plus the screen-source rules.
-Pass --html PATH to also check an archived HTML prototype.
+Pass --html PATH to also check an archived HTML prototype. Pass --tier to
+match the rendered build tier's navigation item count (ultra-eco/eco have
+five items; balanced and above have six).
 """
 
 import argparse
@@ -122,7 +124,7 @@ def html_checks(path):
     check("html.tempdialog.presets", html.count("temp-preset") >= 6)
 
 
-def nav_checks():
+def nav_checks(tier="balanced"):
     img = load("home-532x300")
     if img is None:
         check("nav.render", False, "missing home-532x300.ppm")
@@ -153,7 +155,9 @@ def nav_checks():
             start = None
     if start is not None:
         runs.append((start, last))
-    check("nav.item_count", len(runs) >= 6, "clusters=%d" % len(runs))
+    min_items = 5 if tier in ("ultra-eco", "eco") else 6
+    check("nav.item_count", len(runs) >= min_items,
+          "clusters=%d required=%d" % (len(runs), min_items))
     # E-STOP must be fully inside the frame (red pixels near the bottom).
     red = [y for y in range(h) if near(pixel(img, max(4, rail // 2), y), DARK["error"], 30)]
     check("nav.estop_visible", bool(red) and red[-1] < h - 2)
@@ -214,6 +218,9 @@ def source_rules():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--html", help="also check an archived HTML prototype")
+    parser.add_argument("--tier", default="balanced",
+                        choices=("ultra-eco", "eco", "balanced", "pro", "full", "full-custom"),
+                        help="build tier whose rendered navigation is expected")
     args = parser.parse_args()
     if not os.path.isdir(RENDER):
         print("FAIL render.dir missing " + RENDER)
@@ -224,7 +231,7 @@ def main():
         except (OSError, UnicodeError) as exc:
             check("html.file", False, str(exc))
     palette_checks()
-    nav_checks()
+    nav_checks(args.tier)
     bounds_checks()
     modal_checks()
     source_rules()

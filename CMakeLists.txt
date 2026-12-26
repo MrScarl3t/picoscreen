@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(picoscreen VERSION 0.0.30 LANGUAGES C CXX ASM)
+project(picoscreen VERSION 0.0.32 LANGUAGES C CXX ASM)
 
 set(PS_RELEASE_VERSION "" CACHE STRING "Packaged release version (defaults to the project version)")
 set(PS_BUILD_VERSION "${PROJECT_VERSION}")

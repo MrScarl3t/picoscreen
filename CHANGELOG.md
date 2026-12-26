@@ -2,6 +2,18 @@
 
 All notable changes to PicoScreen are documented in this file.
 
+## v0.0.32
+
+- Migrate the UI stack to vendored `m3_factory` v1.5.0 (upstream `72245db`),
+  wiring theme-preserve installation, motion suspension, and resize fixes.
+- Remove bundled Montserrat, keep a symbol-only fallback, and trim Roboto
+  opt-outs plus an unused font to reduce binary and UI heap footprint.
+- Address T31, UI, and audit findings; stop ultra-eco thumbnail fetches when
+  the tier has no thumbnail cache slots; scope UI navigation checks by tier.
+- Hardware QA passed on Elegoo Centauri Carbon 2 (0.5663% idle CPU, 2112 kB
+  VmRSS) and Creality K1 Max (0.6997% settled CPU, 2484 kB VmRSS), including
+  sleep/wake, AOD, glyph, overlay, and repaint checks.
+
 ## v0.0.27
 
 - Confirm Reprint Last, show shorter Home statuses, and group saved printer

@@ -150,8 +150,8 @@ static uint32_t job_meta_mask(const ps_ui_model *model, const char *path) {
 }
 
 static bool start_history_queue_thumb(ps_app_files *files, const ps_ui_model *model, int64_t now) {
-    if (!files->thumbnails || model->active_screen != PS_SCREEN_ID_print ||
-        now < files->next_meta_ms)
+    if (!files->thumbnails || !ps_app_files_thumbs_supported() ||
+        model->active_screen != PS_SCREEN_ID_print || now < files->next_meta_ms)
         return false;
     for (unsigned i = 0; i < PS_UI_QUEUE_MAX + PS_UI_HISTORY_MAX; i++) {
         uint32_t mask = 1u << i;
