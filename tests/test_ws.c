@@ -105,6 +105,31 @@ static void test_console_seed(void) {
     PS_CHECK(strcmp(session.console[2], "latest") == 0);
 }
 
+static void test_console_cap(void) {
+    ps_session session;
+    char line[PS_SESSION_CONSOLE_WIDTH + 1];
+    const size_t prefix = PS_SESSION_CONSOLE_WIDTH - sizeof("...");
+    ps_session_init(&session);
+    memset(line, 'x', sizeof(line));
+    line[sizeof(line) - 2] = '\0';
+    ps_session_console_push(&session, line);
+    PS_CHECK(strcmp(session.console[0], line) == 0);
+
+    line[sizeof(line) - 2] = 'x';
+    line[sizeof(line) - 1] = '\0';
+    ps_session_console_push(&session, line);
+    PS_CHECK(memcmp(session.console[1], line, prefix) == 0);
+    PS_CHECK(strcmp(session.console[1] + prefix, "...") == 0);
+
+    memcpy(line + prefix - 1, "\xc2\xb0", 2);
+    ps_session_console_push(&session, line);
+    PS_CHECK(memcmp(session.console[2], line, prefix - 1) == 0);
+    PS_CHECK(strcmp(session.console[2] + prefix - 1, "...") == 0);
+
+    ps_session_console_push(&session, "time\r\n");
+    PS_CHECK(strcmp(session.console[3], "time") == 0);
+}
+
 static void test_kalico_host_sensor(void) {
     static const char *OBJECTS = "{\"result\":{\"objects\":[\"temperature_host mainboard\"]}}";
     static const char *STATUS = "{\"temperature_host mainboard\":{\"temperature\":35.71},"
@@ -261,6 +286,7 @@ int main(void) {
     test_send_timeout_errors();
     test_discovery_and_merge();
     test_console_seed();
+    test_console_cap();
     test_kalico_host_sensor();
     test_fragmented_message();
     test_ping_keepalive();

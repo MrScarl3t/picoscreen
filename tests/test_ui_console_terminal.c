@@ -154,5 +154,15 @@ void check_console_terminal(int32_t w, int32_t h, ps_ui_m3_mode_t theme) {
     PS_CHECK(lv_obj_get_child_count(box) == 1);
     PS_CHECK(find_entry(box, 27) == lv_obj_get_child(box, 0));
     PS_CHECK(find_entry(box, 26) == NULL);
+
+    char *line = model.console[model.console_count - 1];
+    memset(line, 'W', PS_UI_CONSOLE_WIDTH - 1);
+    line[PS_UI_CONSOLE_WIDTH - 1] = '\0';
+    model.console_seq++;
+    ps_ui_set_model(&model);
+    lv_obj_update_layout(box);
+    lv_obj_t *wrapped = lv_obj_get_child(box, 0);
+    PS_CHECK(strcmp(lv_label_get_text(wrapped), line) == 0);
+    PS_CHECK(lv_obj_get_height(wrapped) > lv_obj_get_style_text_font(wrapped, 0)->line_height);
     lv_obj_clean(lv_layer_top());
 }

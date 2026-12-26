@@ -122,11 +122,20 @@ void ps_session_console_push(ps_session *session, const char *line) {
     if (length == 0) {
         return;
     }
-    if (length >= PS_SESSION_CONSOLE_WIDTH) {
-        length = PS_SESSION_CONSOLE_WIDTH - 1;
+    char *entry = session->console[session->console_head];
+    bool truncated = length >= PS_SESSION_CONSOLE_WIDTH;
+    static const char ellipsis[] = "...";
+    if (truncated) {
+        length = PS_SESSION_CONSOLE_WIDTH - sizeof(ellipsis);
+        /* Back up to a UTF-8 code point boundary before adding the marker. */
+        while (length > 0 && ((unsigned char)line[length] & 0xc0u) == 0x80u)
+            length--;
     }
-    memcpy(session->console[session->console_head], line, length);
-    session->console[session->console_head][length] = '\0';
+    memcpy(entry, line, length);
+    if (truncated)
+        memcpy(entry + length, ellipsis, sizeof(ellipsis));
+    else
+        entry[length] = '\0';
     session->console_head = (session->console_head + 1u) % PS_SESSION_CONSOLE_LINES;
     if (session->console_count < PS_SESSION_CONSOLE_LINES) {
         session->console_count++;

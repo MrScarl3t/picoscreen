@@ -16,6 +16,8 @@
 #define PS_NAME_MAX 64
 #define PS_FILENAME_MAX 128
 #define PS_MESSAGE_MAX 128
+/* Shared fixed entry width for the session ring and both UI model copies. */
+#define PS_CONSOLE_ENTRY_BYTES 160
 #define PS_VERSION_MAX 48
 #define PS_OBJECT_NAME_MAX 48
 /* Centauri/Cosmos exposes 126 objects; keep headroom for larger configs. */

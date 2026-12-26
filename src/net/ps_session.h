@@ -87,7 +87,7 @@ typedef struct ps_session_status {
 
 /* Bounded console ring mirrored into ps_ui_model by ps_app_sync. */
 #define PS_SESSION_CONSOLE_LINES 24
-#define PS_SESSION_CONSOLE_WIDTH 96
+#define PS_SESSION_CONSOLE_WIDTH PS_CONSOLE_ENTRY_BYTES
 
 typedef struct ps_session {
     ps_url url;
