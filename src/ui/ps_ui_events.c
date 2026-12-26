@@ -62,6 +62,15 @@ void ps_ui_events_acknowledge_all(void) {
     }
 }
 
+bool ps_ui_events_has_unread(void) {
+    for (size_t i = 0; i < s_count; i++) {
+        size_t offset = (s_head + PS_UI_EVENTS_MAX - 1u - i) % PS_UI_EVENTS_MAX;
+        if (!s_events[offset].acknowledged)
+            return true;
+    }
+    return false;
+}
+
 size_t ps_ui_events_count(void) {
     return s_count;
 }

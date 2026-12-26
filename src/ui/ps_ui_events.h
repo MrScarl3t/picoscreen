@@ -37,6 +37,9 @@ size_t ps_ui_events_snapshot(ps_ui_event *out, size_t max);
 /* Marks every stored event acknowledged without clearing faults. */
 void ps_ui_events_acknowledge_all(void);
 
+/* Returns whether any stored event is unacknowledged. */
+bool ps_ui_events_has_unread(void);
+
 /* Returns the number of events currently stored in the ring. */
 size_t ps_ui_events_count(void);
 

@@ -129,10 +129,12 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
     ps_ui_text_font(cap, ps_ui_m3_font_base(10));
     char count[12];
     snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
+    bool active = model->alert_count > 0;
     lv_obj_t *chip =
-        ps_ui_chip(head, count, PS_UI_M3_ROLE_ERROR_CONTAINER, PS_UI_M3_ROLE_ON_ERROR_CONTAINER);
+        ps_ui_chip(head, count, active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_HIGH,
+                   active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE);
     ps_ui_text_font(chip, ps_ui_m3_font_base(10));
-    if (model->alert_count == 0) {
+    if (!active) {
         lv_obj_t *empty = ps_ui_label(body, PS_UI_TR(alerts_empty), PS_UI_M3_TEXT_BODY,
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(empty, LV_PCT(100));
@@ -192,8 +194,7 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_add_event_cb(dialog, alerts_deleted, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
-    lv_obj_set_scrollable(body, true);
-    lv_obj_set_scroll_dir(body, LV_DIR_VER);
+    lv_obj_set_scroll_elastic(body, false);
     /* Reserve a small gutter so the scrollbar cannot cover the alert-count chip. */
     ps_ui_pad(body, ps_ui_m3_space(2), compact ? ps_ui_m3_space(2) : ps_ui_m3_space(3), 0);
     ps_ui_scrollbar_gutter(body);
@@ -209,6 +210,9 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     for (size_t i = 0; i < count; i++)
         alerts_event_row(body, &s_alert_events[i]);
 
+    lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
+    lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW_WRAP);
+    ps_ui_pad(footer, 0, ps_ui_m3_space(2), ps_ui_m3_space(2));
     lv_obj_t *ack =
         ps_modal_footer_button(dialog, PS_UI_TR(alerts_acknowledge), PS_UI_M3_BUTTON_TONAL);
     lv_obj_t *history =
@@ -217,6 +221,8 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (ack) {
         lv_obj_set_ext_click_area(ack, 8);
         lv_obj_add_event_cb(ack, alerts_ack, LV_EVENT_CLICKED, NULL);
+        if (!ps_ui_events_has_unread())
+            lv_obj_add_state(ack, LV_STATE_DISABLED);
     }
     if (history) {
         lv_obj_set_ext_click_area(history, 8);
@@ -226,6 +232,7 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
     }
+    /* Measure the footer before assigning the remaining height to the scrollable body. */
     ps_modal_finish(dialog);
 }
 
