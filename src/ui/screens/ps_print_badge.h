@@ -20,7 +20,7 @@ lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename);
 /* Square full-bleed thumbnail with a compact file-type badge overlaid top-left. */
 lv_obj_t *ps_print_badged_thumb(lv_obj_t *parent, const char *thumb_key, const char *filename,
                                 int32_t size);
-/* Rectangular full-bleed thumbnail box (CONTAIN) with the same floating top-left badge. */
+/* Rectangular thumbnail with a top-left badge. Append a caption as the last child. */
 lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, const char *filename,
                                     int32_t width, int32_t height, int32_t thumb_size);
 

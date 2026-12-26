@@ -123,14 +123,12 @@ static lv_obj_t *grid_tile(lv_obj_t *parent, const ps_file_entry *file, const ps
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    (void)ps_print_badged_thumb_box(card.body, file->thumbnail, raw_name(file), geom->thumb_w,
-                                    geom->thumb_h, geom->thumb_size);
+    lv_obj_t *media = ps_print_badged_thumb_box(card.body, file->thumbnail, raw_name(file),
+                                                geom->thumb_w, geom->thumb_h, geom->thumb_size);
 
-    scrim = ps_ui_m3_overlay_scrim_create(card.body);
+    scrim = media ? ps_ui_m3_overlay_scrim_create(media) : NULL;
     if (scrim) {
-        lv_obj_set_size(scrim, geom->thumb_w, LV_SIZE_CONTENT);
-        lv_obj_set_floating(scrim, true);
-        lv_obj_align(scrim, LV_ALIGN_BOTTOM_MID, 0, 0);
+        lv_obj_set_size(scrim, LV_PCT(100), LV_SIZE_CONTENT);
         lv_obj_set_clickable(scrim, false);
         lv_obj_set_event_bubble(scrim, true);
         ps_print_smart_title(raw_name(file), title, sizeof(title));

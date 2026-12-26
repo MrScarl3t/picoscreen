@@ -7,45 +7,42 @@
  */
 #include "ui/ps_ui_util.h"
 
-#include "ui/widgets/ps_ui_widgets.h"
-static void cube_tri(lv_layer_t *layer, lv_color_t color, lv_opa_t opa, int x1, int y1, int x2,
-                     int y2, int x3, int y3) {
-    lv_draw_triangle_dsc_t dsc;
-    lv_draw_triangle_dsc_init(&dsc);
-    dsc.base.layer = layer;
-    dsc.color = color;
-    dsc.opa = opa;
-    dsc.p[0].x = x1;
-    dsc.p[0].y = y1;
-    dsc.p[1].x = x2;
-    dsc.p[1].y = y2;
-    dsc.p[2].x = x3;
-    dsc.p[2].y = y3;
-    lv_draw_triangle(layer, &dsc);
-}
-
 static void cube_draw(lv_event_t *e) {
+    static const uint8_t edges[][2] = {
+        {0, 1}, {1, 2}, {2, 3}, {3, 0}, {1, 4}, {2, 5}, {3, 6}, {4, 5}, {5, 6},
+    };
     lv_obj_t *obj = lv_event_get_current_target(e);
     lv_layer_t *layer = lv_event_get_layer(e);
     lv_area_t a;
     lv_obj_get_coords(obj, &a);
-    int x = a.x1;
-    int y = a.y1;
-    int w = lv_area_get_width(&a);
-    int h = lv_area_get_height(&a);
-    int cx = x + w / 2;
-    int top = y + 1;
-    int mid = y + h * 3 / 10;
-    int mid2 = y + h * 55 / 100;
-    int low = y + h * 8 / 10;
-    int bot = y + h - 1;
-    lv_color_t c = ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY);
-    cube_tri(layer, c, LV_OPA_50, cx, top, x + w - 2, mid, cx, mid2);
-    cube_tri(layer, c, LV_OPA_50, cx, top, cx, mid2, x + 2, mid);
-    cube_tri(layer, c, LV_OPA_30, x + 2, mid, cx, mid2, cx, bot);
-    cube_tri(layer, c, LV_OPA_30, x + 2, mid, cx, bot, x + 2, low);
-    cube_tri(layer, c, LV_OPA_70, x + w - 2, mid, cx, mid2, cx, bot);
-    cube_tri(layer, c, LV_OPA_70, x + w - 2, mid, cx, bot, x + w - 2, low);
+    int32_t size = lv_area_get_width(&a);
+    if (size < 8)
+        return;
+
+    int32_t max_span = ps_ui_m3_scale_px(64);
+    int32_t span = LV_MIN(size * 3 / 4, max_span);
+    int32_t cx = a.x1 + size / 2;
+    int32_t top = a.y1 + (size - span) / 2;
+    int32_t left = cx - span / 2;
+    int32_t right = cx + span / 2;
+    int32_t upper = top + span / 4;
+    int32_t lower = top + span * 3 / 4;
+    const lv_point_precise_t points[] = {
+        {cx, top},      {right, upper},   {cx, top + span / 2}, {left, upper},
+        {right, lower}, {cx, top + span}, {left, lower},
+    };
+
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY);
+    line.width = LV_MAX(1, span / 24);
+    line.round_start = 1;
+    line.round_end = 1;
+    for (size_t i = 0; i < sizeof(edges) / sizeof(edges[0]); i++) {
+        line.p1 = points[edges[i][0]];
+        line.p2 = points[edges[i][1]];
+        lv_draw_line(layer, &line);
+    }
 }
 
 lv_obj_t *ps_ui_cube(lv_obj_t *parent, int32_t size) {

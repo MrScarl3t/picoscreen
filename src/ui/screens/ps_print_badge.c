@@ -73,13 +73,26 @@ lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, con
     lv_obj_set_clickable(holder, false);
     lv_obj_set_event_bubble(holder, true);
     ps_ui_transparent(holder);
-    thumb = ps_ui_thumb_box(holder, thumb_key, width, height);
-    if (thumb)
+    lv_obj_set_flex_flow(holder, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(holder, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_START,
+                          LV_FLEX_ALIGN_START);
+
+    thumb = ps_ui_thumb_image_box(holder, thumb_key, width, height);
+    if (thumb) {
+        lv_obj_set_floating(thumb, true);
         lv_obj_align(thumb, LV_ALIGN_CENTER, 0, 0);
+    }
     badge = ps_print_type_badge(holder, filename);
     if (badge) {
-        lv_obj_set_floating(badge, true);
-        lv_obj_align(badge, LV_ALIGN_TOP_LEFT, inset, inset);
+        ps_ui_m3_num(badge, LV_STYLE_MARGIN_TOP, inset, 0);
+        ps_ui_m3_num(badge, LV_STYLE_MARGIN_LEFT, inset, 0);
+    }
+    if (!thumb) {
+        /* Let the badge and caption take their measured heights before sizing the cube. */
+        ps_ui_m3_style_apply_bg(holder, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
+        lv_obj_t *fallback = ps_ui_thumb_box(holder, NULL, width, 0);
+        if (fallback)
+            lv_obj_set_flex_grow(fallback, 1);
     }
     return holder;
 }

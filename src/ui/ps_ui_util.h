@@ -158,6 +158,8 @@ lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, ps_ui_m3_role_t bg
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);
 void ps_ui_job_thumb_key(char *key, size_t capacity, const char *host, uint16_t port,
                          const char *filename);
+/* Centred contain thumbnail, or NULL when the cached image cannot be shown. */
+lv_obj_t *ps_ui_thumb_image_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height);
 /* Arbitrary width x height centred contain thumbnail; empty key falls back to a cube. */
 lv_obj_t *ps_ui_thumb_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height);
 /* Finished part thumbnail with a tier- and setting-gated active layer reveal. */

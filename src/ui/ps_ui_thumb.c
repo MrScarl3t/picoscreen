@@ -219,16 +219,16 @@ lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size) {
     return wrap;
 }
 
-lv_obj_t *ps_ui_thumb_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height) {
-    ps_thumb_image *image;
-    lv_obj_t *wrap;
+lv_obj_t *ps_ui_thumb_image_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height) {
     if (!parent)
         return NULL;
-    image = thumb_image_new(key);
-    if (image == NULL)
-        return thumb_fallback_box(parent, width, height);
-    wrap = thumb_image_wrap(parent, image, width, height);
-    if (wrap == NULL)
-        return thumb_fallback_box(parent, width, height);
-    return wrap;
+    ps_thumb_image *image = thumb_image_new(key);
+    return image ? thumb_image_wrap(parent, image, width, height) : NULL;
+}
+
+lv_obj_t *ps_ui_thumb_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height) {
+    if (!parent)
+        return NULL;
+    lv_obj_t *wrap = ps_ui_thumb_image_box(parent, key, width, height);
+    return wrap ? wrap : thumb_fallback_box(parent, width, height);
 }
