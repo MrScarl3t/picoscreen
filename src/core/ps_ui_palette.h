@@ -1,6 +1,6 @@
 /*
- * Purpose: first-party HSL tonal palette generator and sRGB contrast helpers.
- * Ownership: pure C11 helpers; callers own the output role table.
+ * Purpose: sRGB conversion, blending, contrast, and HSL color-picker conversion.
+ * Ownership: pure C11 helpers; callers own all input and output values.
  * Thread/reentrancy: pure functions, no shared mutable state.
  * Allocation/lifetime: no allocation and no globals.
  * Related: core/ps_ui_palette.c, ui/ps_ui_m3.c.
@@ -51,11 +51,6 @@ typedef enum {
     PS_UI_PALETTE_ROLE_COUNT
 } ps_ui_palette_role_t;
 
-typedef struct {
-    double hue;    /* 0..360, rounded seed hue */
-    double chroma; /* 0..1 tonal chroma scale (fades neutral seeds out) */
-} ps_ui_palette_seed_t;
-
 uint32_t ps_ui_color_rgb_u32(uint8_t r, uint8_t g, uint8_t b);
 void ps_ui_color_rgb_split(uint32_t rgb, uint8_t *r, uint8_t *g, uint8_t *b);
 void ps_ui_color_srgb_to_xyz01(uint32_t rgb, double xyz[3]);
@@ -68,10 +63,6 @@ uint32_t ps_ui_color_ensure_contrast(uint32_t fg, uint32_t bg, double target);
 uint32_t ps_ui_color_blend(uint32_t a, uint32_t b, double t);
 
 uint32_t ps_ui_palette_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct);
-void ps_ui_palette_seed(uint32_t seed_rgb, ps_ui_palette_seed_t *out);
-uint32_t ps_ui_palette_hue_tone(double hue, double sat, double light, double chroma);
-uint32_t ps_ui_palette_tone(const ps_ui_palette_seed_t *seed, double sat, double light);
-void ps_ui_palette_build(uint32_t seed_rgb, bool dark, uint32_t out[PS_UI_PALETTE_ROLE_COUNT]);
 
 #ifdef __cplusplus
 }

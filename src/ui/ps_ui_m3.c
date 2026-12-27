@@ -9,6 +9,7 @@
 
 #include "core/ps_budget.h"
 #include "core/ps_ui_palette.h"
+#include "m3_dynamic_color_hct.h"
 #include "m3_roboto_fonts.h"
 #include "ui/ps_ui_symbol_fonts.h"
 
@@ -247,8 +248,56 @@ int32_t ps_ui_m3_tokens_scale_pct(void) {
     return s_scale_pct;
 }
 
+static void update_colors(lv_color_t inverse_primary);
+
+static uint32_t hct_rgb(m3_hct_palette_t palette, double tone) {
+    lv_color_t color = m3_hct_palette_tone(palette, tone);
+    return ps_ui_color_rgb_u32(color.red, color.green, color.blue);
+}
+
 static void build_palette(void) {
-    ps_ui_palette_build(s_seed, s_mode == PS_UI_M3_MODE_DARK, s_colors);
+    bool dark = s_mode == PS_UI_M3_MODE_DARK;
+    m3_hct_palette_t primary = m3_hct_palette_from_seed(ps_ui_m3_color_from_rgb(s_seed));
+    m3_hct_palette_t secondary = {primary.hue, fmin(primary.chroma, 20.0)};
+    m3_hct_palette_t tertiary = {primary.hue + 60.0, fmin(primary.chroma, 32.0)};
+    m3_hct_palette_t neutral = {primary.hue, fmin(primary.chroma, 6.0)};
+    m3_hct_palette_t neutral_variant = {primary.hue, fmin(primary.chroma, 12.0)};
+    m3_hct_palette_t error = {25.0, 70.0};
+    m3_hct_palette_t warning = {70.0, 50.0};
+    m3_hct_palette_t success = {145.0, 48.0};
+
+#define ACCENT(ROLE, palette)                                                          \
+    s_colors[PS_UI_M3_ROLE_##ROLE] = hct_rgb(palette, dark ? 80.0 : 40.0);             \
+    s_colors[PS_UI_M3_ROLE_ON_##ROLE] = hct_rgb(palette, dark ? 20.0 : 100.0);         \
+    s_colors[PS_UI_M3_ROLE_##ROLE##_CONTAINER] = hct_rgb(palette, dark ? 30.0 : 90.0); \
+    s_colors[PS_UI_M3_ROLE_ON_##ROLE##_CONTAINER] = hct_rgb(palette, dark ? 90.0 : 10.0)
+    ACCENT(PRIMARY, primary);
+    ACCENT(SECONDARY, secondary);
+    ACCENT(TERTIARY, tertiary);
+    ACCENT(ERROR, error);
+#undef ACCENT
+
+    uint32_t surface = hct_rgb(neutral, dark ? 6.0 : 98.0);
+    s_colors[PS_UI_M3_ROLE_SURFACE] = surface;
+    s_colors[PS_UI_M3_ROLE_SURFACE_LOW] = hct_rgb(neutral, dark ? 10.0 : 96.0);
+    s_colors[PS_UI_M3_ROLE_SURFACE_CONTAINER] = hct_rgb(neutral, dark ? 12.0 : 94.0);
+    s_colors[PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH] = hct_rgb(neutral, dark ? 17.0 : 92.0);
+    s_colors[PS_UI_M3_ROLE_ON_SURFACE] =
+        ps_ui_color_ensure_contrast(hct_rgb(neutral, dark ? 90.0 : 10.0), surface, 4.5);
+    s_colors[PS_UI_M3_ROLE_ON_SURFACE_VARIANT] =
+        ps_ui_color_ensure_contrast(hct_rgb(neutral_variant, dark ? 80.0 : 30.0), surface, 4.5);
+    s_colors[PS_UI_M3_ROLE_OUTLINE] =
+        ps_ui_color_ensure_contrast(hct_rgb(neutral_variant, dark ? 60.0 : 50.0), surface, 3.0);
+    s_colors[PS_UI_M3_ROLE_OUTLINE_VARIANT] = hct_rgb(neutral_variant, dark ? 30.0 : 80.0);
+
+    s_colors[PS_UI_M3_ROLE_WARNING] = hct_rgb(warning, dark ? 80.0 : 40.0);
+    s_colors[PS_UI_M3_ROLE_ON_WARNING] = ps_ui_color_best_on(s_colors[PS_UI_M3_ROLE_WARNING]);
+    s_colors[PS_UI_M3_ROLE_SUCCESS] = hct_rgb(success, dark ? 65.0 : 40.0);
+    s_colors[PS_UI_M3_ROLE_ON_SUCCESS] = ps_ui_color_best_on(s_colors[PS_UI_M3_ROLE_SUCCESS]);
+    s_colors[PS_UI_M3_ROLE_SHADOW] = 0;
+    s_colors[PS_UI_M3_ROLE_SCRIM] = 0;
+
+    update_colors(m3_hct_palette_tone(primary, dark ? 40.0 : 80.0));
 }
 
 static void apply_metrics(void) {
@@ -331,11 +380,13 @@ static void apply_styles(void) {
 }
 
 void ps_ui_m3_tokens_init(uint32_t seed_rgb, ps_ui_m3_mode_t mode) {
+    bool palette_changed = !s_style_ready || seed_rgb != s_seed || mode != s_mode;
     s_seed = seed_rgb;
     s_mode = mode;
     if (!s_style_ready)
         init_styles();
-    build_palette();
+    if (palette_changed)
+        build_palette();
     apply_styles();
 }
 
@@ -741,7 +792,7 @@ uint32_t ps_ui_m3_motion_duration(ps_ui_m3_spring_kind_t spring, uint32_t base_m
     return scaled > UINT32_MAX ? UINT32_MAX : (uint32_t)scaled;
 }
 
-static void update_colors(void) {
+static void update_colors(lv_color_t inverse_primary) {
     m3_colors_t *c = &s_ctx.colors;
     c->primary = role_color(PS_UI_M3_ROLE_PRIMARY);
     c->on_primary = role_color(PS_UI_M3_ROLE_ON_PRIMARY);
@@ -773,7 +824,7 @@ static void update_colors(void) {
     c->surface_container_highest = role_color(PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
     c->inverse_surface = role_color(PS_UI_M3_ROLE_ON_SURFACE);
     c->inverse_on_surface = role_color(PS_UI_M3_ROLE_SURFACE);
-    c->inverse_primary = role_color(PS_UI_M3_ROLE_PRIMARY);
+    c->inverse_primary = inverse_primary;
     c->outline = role_color(PS_UI_M3_ROLE_OUTLINE);
     c->outline_variant = role_color(PS_UI_M3_ROLE_OUTLINE_VARIANT);
     c->scrim = role_color(PS_UI_M3_ROLE_SCRIM);
@@ -809,7 +860,6 @@ static m3_motion_t resolve_motion(void) {
 void ps_ui_m3_update(void) {
     s_ctx.density.dpi = 160.0f;
     s_ctx.density.font_scale = (float)ps_ui_m3_tokens_scale_pct() / 100.0f;
-    update_colors();
     s_ctx.motion = resolve_motion();
     sync_motion_suspend();
     s_generation++;

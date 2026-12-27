@@ -12,12 +12,13 @@
 #include "lvgl.h"
 
 #include "core/ps_budget.h"
+#include "core/ps_ui_palette.h"
 #include "ps_test_util.h"
 #include "test_m3e_interactions.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
-static void check_mode(ps_ui_m3_mode_t mode) {
-    ps_ui_m3_tokens_init(0x6750A4, mode);
+static void check_mode(uint32_t seed, ps_ui_m3_mode_t mode) {
+    ps_ui_m3_tokens_init(seed, mode);
     PS_CHECK(ps_ui_m3_role_contrast(PS_UI_M3_ROLE_ON_SURFACE, PS_UI_M3_ROLE_SURFACE) >= 4.5);
     PS_CHECK(ps_ui_m3_role_contrast(PS_UI_M3_ROLE_ON_SURFACE_VARIANT, PS_UI_M3_ROLE_SURFACE) >=
              4.5);
@@ -27,9 +28,20 @@ static void check_mode(ps_ui_m3_mode_t mode) {
     PS_CHECK(ps_ui_m3_role_rgb(PS_UI_M3_ROLE_PRIMARY) != ps_ui_m3_role_rgb(PS_UI_M3_ROLE_SURFACE));
     PS_CHECK(ps_ui_m3_role_rgb((ps_ui_m3_role_t)PS_UI_M3_ROLE_COUNT) == 0);
     PS_CHECK(ps_ui_m3_role_rgb((ps_ui_m3_role_t)-1) == 0);
+
+    const m3_colors_t *colors = &ps_ui_m3_context()->colors;
+    uint32_t inverse_primary = lv_color_to_u32(colors->inverse_primary);
+    uint32_t inverse_surface = lv_color_to_u32(colors->inverse_surface);
+    double primary_luminance = ps_ui_color_luminance(lv_color_to_u32(colors->primary));
+    double inverse_luminance = ps_ui_color_luminance(inverse_primary);
+    PS_CHECK(mode == PS_UI_M3_MODE_DARK ? inverse_luminance < primary_luminance
+                                        : inverse_luminance > primary_luminance);
+    PS_CHECK(ps_ui_color_contrast(inverse_primary, inverse_surface) >= 4.5);
+
     /* Same seed and mode must retheme deterministically. */
     uint32_t first = ps_ui_m3_role_rgb(PS_UI_M3_ROLE_PRIMARY);
-    ps_ui_m3_tokens_retheme(0x6750A4, mode);
+    ps_ui_m3_tokens_set_mode(mode == PS_UI_M3_MODE_DARK ? PS_UI_M3_MODE_LIGHT : PS_UI_M3_MODE_DARK);
+    ps_ui_m3_tokens_retheme(seed, mode);
     PS_CHECK(first == ps_ui_m3_role_rgb(PS_UI_M3_ROLE_PRIMARY));
 }
 
@@ -268,8 +280,10 @@ void test_ps_ui_m3_expressive(void);
 
 int main(void) {
     lv_init();
-    check_mode(PS_UI_M3_MODE_DARK);
-    check_mode(PS_UI_M3_MODE_LIGHT);
+    check_mode(PS_UI_PALETTE_DEFAULT_SEED, PS_UI_M3_MODE_DARK);
+    check_mode(PS_UI_PALETTE_DEFAULT_SEED, PS_UI_M3_MODE_LIGHT);
+    check_mode(0x6750A4, PS_UI_M3_MODE_DARK);
+    check_mode(0x6750A4, PS_UI_M3_MODE_LIGHT);
     check_scale();
 
     PS_CHECK(ps_ui_m3_space(0) == 0);
