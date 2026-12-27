@@ -231,21 +231,18 @@ void ps_modal_dryer_open(lv_obj_t *parent) {
 
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     if (cancel) {
-        lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     if (s_drying) {
         lv_obj_t *stop =
             ps_modal_footer_button(dialog, PS_UI_TR(dryer_stop), PS_UI_M3_BUTTON_FILLED);
         if (stop) {
-            lv_obj_set_ext_click_area(stop, 8);
             lv_obj_add_event_cb(stop, stop_pressed, LV_EVENT_CLICKED, dialog);
         }
     } else {
         lv_obj_t *start =
             ps_modal_footer_button(dialog, PS_UI_TR(dryer_start), PS_UI_M3_BUTTON_FILLED);
         if (start) {
-            lv_obj_set_ext_click_area(start, 8);
             lv_obj_add_event_cb(start, start_pressed, LV_EVENT_CLICKED, dialog);
         }
     }

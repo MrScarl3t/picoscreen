@@ -41,7 +41,6 @@ static void style_footer_button(lv_obj_t *button) {
     lv_obj_set_height(button, ps_ui_m3_scale_px(40));
     lv_obj_set_width(button, LV_PCT(30));
     lv_obj_set_flex_grow(button, 0);
-    lv_obj_set_ext_click_area(button, 4);
     ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(12));
 }
 

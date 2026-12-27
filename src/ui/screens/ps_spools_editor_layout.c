@@ -50,7 +50,6 @@ void ps_spools_editor_style_footer(lv_obj_t *button, ps_ui_m3_role_t fg) {
     lv_obj_t *label = button ? lv_obj_get_child(button, 0) : NULL;
     if (button) {
         lv_obj_set_height(button, ps_ui_m3_scale_px(36));
-        lv_obj_set_ext_click_area(button, 6);
     }
     if (label) {
         ps_ui_m3_style_apply_fg(label, fg);

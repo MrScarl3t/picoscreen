@@ -391,7 +391,6 @@ void ps_modal_camera_open(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TONAL);
     if (close) {
         lv_obj_set_width(close, LV_PCT(30));
-        lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     camera_update_labels();

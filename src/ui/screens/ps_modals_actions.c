@@ -277,7 +277,6 @@ void ps_modal_estop_offline(lv_obj_t *parent) {
 
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_FILLED);
     if (close) {
-        lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
     }
     ps_modal_finish(dialog);

@@ -129,7 +129,6 @@ void ps_spools_pick_open(lv_obj_t *parent, const ps_ui_ctx *ctx, ps_spool_pick_c
 
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     if (cancel) {
-        lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     ps_modal_finish(dialog);

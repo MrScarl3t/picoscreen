@@ -229,14 +229,12 @@ void ps_spools_item_open(lv_obj_t *parent, const ps_ui_ctx *ctx, uint32_t spool_
 
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);
     if (close) {
-        lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     if (ps_spools_host_count() > 0) {
         lv_obj_t *edit =
             ps_modal_footer_button(dialog, PS_UI_TR(printer_edit), PS_UI_M3_BUTTON_TONAL);
         if (edit) {
-            lv_obj_set_ext_click_area(edit, 8);
             lv_obj_add_event_cb(edit, edit_pressed, LV_EVENT_CLICKED, dialog);
         }
     }

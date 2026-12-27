@@ -126,8 +126,9 @@ void ps_fbdev_clear(ps_fbdev *fb) {
         memset(fb->row_buf, 0, row_bytes);
         alpha = ps_fbdev_alpha_bits(fb);
         if (alpha != 0) {
+            uint32_t *row = (uint32_t *)(void *)fb->row_buf;
             for (x = 0; x < fb->phys_w; x++) {
-                memcpy(fb->row_buf + (size_t)x * 4u, &alpha, sizeof(alpha));
+                row[x] = alpha;
             }
         }
         for (y = 0; y < fb->phys_h; y++) {

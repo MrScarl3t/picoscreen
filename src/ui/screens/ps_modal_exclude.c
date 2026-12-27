@@ -195,7 +195,6 @@ void ps_modal_exclude(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TONAL);
     if (close) {
         lv_obj_set_width(close, LV_PCT(30));
-        lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_pressed, LV_EVENT_CLICKED, dialog);
     }
     ps_ui_pad_horizontal(body, lv_obj_get_style_width(body, LV_PART_SCROLLBAR) + ps_ui_m3_space(1));

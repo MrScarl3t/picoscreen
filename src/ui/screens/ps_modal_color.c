@@ -239,11 +239,9 @@ void ps_modal_color_open(lv_obj_t *parent) {
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     if (cancel) {
-        lv_obj_set_ext_click_area(cancel, 8);
         lv_obj_add_event_cb(cancel, cancel_clicked, LV_EVENT_CLICKED, dialog);
     }
     if (apply) {
-        lv_obj_set_ext_click_area(apply, 8);
         lv_obj_add_event_cb(apply, apply_clicked, LV_EVENT_CLICKED, st);
     }
     update_preview(st);
