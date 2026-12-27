@@ -171,15 +171,13 @@ void check_delete_registration_failure(void) {
     test_ui_fill_live(&model, false, true);
     ps_ui_ctx ctx = {.model = &model};
     const delete_failure_site sites[] = {
-        FAIL_DELETE_TEMP,         FAIL_DELETE_GRAPH,
+        FAIL_DELETE_TEMP,          FAIL_DELETE_GRAPH,
 #if PS_THUMB_SLOTS > 0
         FAIL_DELETE_THUMB,
 #endif
-        FAIL_DELETE_FAULT,        FAIL_DELETE_LOCK,
-        FAIL_DELETE_GUIDE,        FAIL_DELETE_KEYBOARD_TEXT,
-        FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACROS_PANE,
-        FAIL_DELETE_WIDGET_SPOOL, FAIL_DELETE_WIDGET_MESH,
-        FAIL_DELETE_WIDGET_TEMP_DIALOG,
+        FAIL_DELETE_FAULT,         FAIL_DELETE_LOCK,         FAIL_DELETE_GUIDE,
+        FAIL_DELETE_KEYBOARD_TEXT, FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACROS_PANE,
+        FAIL_DELETE_WIDGET_SPOOL,  FAIL_DELETE_WIDGET_MESH,  FAIL_DELETE_WIDGET_TEMP_DIALOG,
     };
 #if PS_THUMB_SLOTS > 0
     const char *thumb_key = "fault-test.png";
