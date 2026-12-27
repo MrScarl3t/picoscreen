@@ -37,22 +37,12 @@ void ps_print_badge_roles(ps_print_file_type type, ps_ui_m3_role_t *bg, ps_ui_m3
 }
 
 lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename) {
-    ps_print_file_type type;
-    ps_ui_m3_role_t bg = PS_UI_M3_ROLE_ERROR_CONTAINER;
-    ps_ui_m3_role_t fg = PS_UI_M3_ROLE_ON_ERROR_CONTAINER;
-    lv_obj_t *badge;
     if (!parent)
         return NULL;
-    type = ps_print_file_type_of(filename);
+    ps_print_file_type type = ps_print_file_type_of(filename);
+    ps_ui_m3_role_t bg, fg;
     ps_print_badge_roles(type, &bg, &fg);
-    badge = ps_ui_chip(parent, ps_print_file_type_label(type), bg, fg);
-    if (!badge)
-        return NULL;
-    ps_ui_pad(badge, ps_ui_m3_space(1), 0, 0);
-    ps_ui_pad_horizontal(badge, ps_ui_m3_space(2));
-    lv_obj_set_clickable(badge, false);
-    lv_obj_set_event_bubble(badge, true);
-    return badge;
+    return ps_ui_text_tag(parent, ps_print_file_type_label(type), bg, fg);
 }
 
 lv_obj_t *ps_print_badged_thumb_box(lv_obj_t *parent, const char *thumb_key, const char *filename,

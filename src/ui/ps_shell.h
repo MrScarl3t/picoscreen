@@ -22,6 +22,9 @@ typedef void (*ps_shell_nav_cb)(int32_t index);
 
 void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp,
                     ps_shell_nav_cb on_nav);
+/* Adds a top app bar to pages with header chrome. The widget owns its template state. */
+lv_obj_t *ps_shell_top_app_bar(lv_obj_t *parent, const char *title, void (*back)(void *),
+                               void *user);
 lv_obj_t *ps_shell_content(void);
 /* Layout-reserving USB strip slot above the screen page; NULL when hidden. */
 lv_obj_t *ps_shell_usb_slot(void);

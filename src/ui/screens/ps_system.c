@@ -10,6 +10,7 @@
 #include "config/ps_policy.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
+#include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
@@ -64,19 +65,33 @@ static ps_system_section parent_section(ps_system_section section) {
     }
 }
 
-static void back_pressed(lv_event_t *e) {
-    (void)e;
+static void system_back(void *user) {
+    (void)user;
     if (ps_ui_nav_back())
         return;
     ps_system_section_set(parent_section(ps_system_section_current()));
     ps_ui_refresh_screen();
 }
 
-static void help_pressed(lv_event_t *e) {
-    (void)e;
+static void system_help(void *user) {
+    (void)user;
     ps_system_section current = ps_system_section_current();
     ps_system_section_set(current == PS_SYS_GUIDE ? PS_SYS_COUNT : PS_SYS_GUIDE);
     ps_ui_refresh_screen();
+}
+
+static void back_pressed(void *user) {
+    lv_async_call(system_back, user);
+}
+
+static void help_pressed(lv_event_t *e) {
+    lv_async_call(system_help, lv_event_get_user_data(e));
+}
+
+static void header_deleted(lv_event_t *e) {
+    lv_obj_t *head = lv_event_get_current_target(e);
+    lv_async_call_cancel(system_back, head);
+    lv_async_call_cancel(system_help, head);
 }
 
 static void power_pressed(lv_event_t *e) {
@@ -88,46 +103,39 @@ static void build_header(lv_obj_t *root, const ps_ui_ctx *ctx) {
     ps_system_section section = ps_system_section_current();
     lv_obj_t *head = ps_ui_row(root);
     lv_obj_set_width(head, LV_PCT(100));
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(head, 0, 0, ps_ui_m3_space(1));
+    ps_ui_pad(head, 0, 0, 0);
+    lv_obj_add_event_cb(head, header_deleted, LV_EVENT_DELETE, NULL);
 
-    lv_obj_t *left = ps_ui_row(head);
-    lv_obj_set_flex_grow(left, 1);
-    lv_obj_set_flex_align(left, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(left, 0, 0, ps_ui_m3_space(1));
-    if (section != PS_SYS_COUNT) {
-        char back_text[64];
-        snprintf(back_text, sizeof(back_text), LV_SYMBOL_LEFT "  %s", PS_UI_TR(back));
-        lv_obj_t *back = ps_ui_m3_button_create(left, back_text, PS_UI_M3_BUTTON_STANDARD);
-        lv_obj_set_height(back, ps_ui_m3_scale_px(32));
-        ps_ui_dense(back);
-        lv_obj_set_ext_click_area(back, 8);
-        lv_obj_add_event_cb(back, back_pressed, LV_EVENT_CLICKED, NULL);
-    }
     const char *title =
         section == PS_SYS_COUNT ? PS_UI_TR(system_settings) : ps_system_section_title(section);
-    lv_obj_t *label = ps_ui_label(left, title, PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
-    lv_obj_set_flex_grow(label, 1);
-    ps_ui_single_line(label);
-    ps_ui_text_font(label, ps_ui_m3_font_base(16));
+    lv_obj_t *bar =
+        ps_shell_top_app_bar(head, title, section == PS_SYS_COUNT ? NULL : back_pressed, head);
+    if (bar) {
+        lv_obj_set_width(bar, 0);
+        lv_obj_set_flex_grow(bar, 1);
+    }
 
+    /* The template's built-in action glyphs don't include Help or Power. */
+    int32_t action_size = ps_ui_m3_scale_px(40);
+    int32_t hit_pad = ps_ui_m3_scale_px(4);
     lv_obj_t *actions = ps_ui_row(head);
-    ps_ui_pad(actions, 0, 0, ps_ui_m3_space(1));
+    ps_ui_pad(actions, 0, 0, 2 * hit_pad);
+    ps_ui_pad_horizontal(actions, hit_pad);
+    lv_obj_set_height(actions, action_size + 2 * hit_pad);
     lv_obj_t *help = ps_ui_m3_button_create(actions, "?", PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_dense(help);
-    ps_ui_compact_button(help, ps_ui_m3_scale_px(34));
-    lv_obj_set_ext_click_area(help, 8);
-    lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, NULL);
+    ps_ui_compact_button(help, action_size);
+    lv_obj_set_ext_click_area(help, hit_pad);
+    lv_obj_add_event_cb(help, help_pressed, LV_EVENT_CLICKED, head);
 
     char power_text[48];
     snprintf(power_text, sizeof(power_text), LV_SYMBOL_POWER " %s", PS_UI_TR(power));
     lv_obj_t *power = ps_ui_action_button(actions, power_text, PS_UI_M3_BUTTON_TONAL, false,
                                           power_pressed, (void *)ctx);
     ps_ui_dense(power);
-    lv_obj_set_size(power, LV_SIZE_CONTENT, ps_ui_m3_scale_px(34));
+    lv_obj_set_size(power, LV_SIZE_CONTENT, action_size);
     ps_ui_text_font(lv_obj_get_child(power, 0), ps_ui_m3_font_base(12));
-    lv_obj_set_ext_click_area(power, 7);
+    lv_obj_set_ext_click_area(power, hit_pad);
 }
 
 static bool health_good(const ps_ui_model *m) {

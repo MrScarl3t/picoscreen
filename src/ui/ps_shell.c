@@ -1,17 +1,16 @@
 /*
- * Purpose: Implements adaptive rail/bar shell, E-STOP, banners, and USB banner slot.
+ * Purpose: Implements adaptive rail/bar shell, top app bars, E-STOP, and banner slots.
  * Ownership: Static chrome pointers owned by this module; rebuilt per screen.
  * Threading: Single UI thread only.
- * Lifetime: LVGL-owned objects; banner slots use static label/container objects.
+ * Lifetime: LVGL-owned objects; app bar state is freed with its widget.
  * Related: ui/ps_shell.h, ui/ps_usb_banner.c, ui/screens.def, ui/widgets/ps_ui_nav.h
  */
 #include "ui/ps_shell.h"
 
-#include <string.h>
-
 #include "config/ps_policy.h"
 #include "core/ps_intent.h"
 #include "m3_tpl_navigation_bar.h"
+#include "m3_tpl_top_app_bar.h"
 
 #include "ui/ps_shell_banners.h"
 #include "ui/ps_shell_estop.h"
@@ -19,8 +18,6 @@
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
-#include "ui/screens/ps_modals.h"
-#include "ui/screens/ps_system_pages.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
 static lv_obj_t *s_content;
@@ -29,9 +26,8 @@ static lv_obj_t *s_usb_slot;
 static lv_obj_t *s_alert_dot;
 static ps_shell_nav_cb s_on_nav;
 static bool s_suppress;
-static bool s_badge;
 
-static void paint_nav(lv_obj_t *nav) {
+static void paint_nav(lv_obj_t *nav, bool has_alerts) {
     if (!nav)
         return;
     uint32_t mask = 0;
@@ -40,24 +36,27 @@ static void paint_nav(lv_obj_t *nav) {
             mask |= 1u << i;
     }
     ps_ui_m3_nav_set_visible_mask(nav, mask);
-    lv_obj_t *anchor = s_badge ? ps_ui_m3_nav_item_icon_anchor(nav, PS_SCREEN_ID_system) : NULL;
+    lv_obj_t *anchor = has_alerts ? ps_ui_m3_nav_item_icon_anchor(nav, PS_SCREEN_ID_system) : NULL;
     if (s_alert_dot && lv_obj_get_parent(s_alert_dot) != anchor)
         lv_obj_delete(s_alert_dot);
     if (anchor && !s_alert_dot) {
-        s_alert_dot = ps_ui_dot(anchor, PS_UI_M3_ROLE_WARNING, ps_ui_m3_scale_px(8));
+        s_alert_dot = ps_ui_status_badge(anchor, true, 0);
+        if (!s_alert_dot)
+            return;
         lv_obj_null_on_delete(&s_alert_dot);
-        ps_ui_m3_num(s_alert_dot, LV_STYLE_BORDER_WIDTH, 1, 0);
-        ps_ui_m3_num(s_alert_dot, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
-        ps_ui_m3_role(s_alert_dot, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_SURFACE, 0);
-        lv_obj_align(s_alert_dot, LV_ALIGN_TOP_RIGHT, -ps_ui_m3_scale_px(2), ps_ui_m3_scale_px(2));
+        int32_t size = ps_ui_m3_scale_px(8);
+        lv_obj_set_size(s_alert_dot, size, size);
+        /* The rail indicator clips its corners. Keep the dot within the anchor. */
+        int32_t inset = ps_ui_m3_scale_px(4);
+        lv_obj_set_ignore_layout(s_alert_dot, true);
+        lv_obj_align(s_alert_dot, LV_ALIGN_TOP_RIGHT, -inset, inset);
     }
     if (s_alert_dot)
         lv_obj_move_foreground(s_alert_dot);
 }
 
 void ps_shell_sync_model(const ps_ui_model *model) {
-    s_badge = model && model->alert_count > 0;
-    paint_nav(s_nav);
+    paint_nav(s_nav, model && model->alert_count > 0);
 }
 
 static void nav_deleted(lv_event_t *e) {
@@ -75,6 +74,57 @@ static void nav_changed(lv_event_t *e) {
     s_suppress = false;
 }
 
+static void top_app_bar_untrack(lv_event_t *e) {
+    m3_tpl_top_app_bar_state_t *state = lv_event_get_user_data(e);
+    ps_ui_m3_untrack_timer(state->clock);
+}
+
+static void top_app_bar_deleted(lv_event_t *e) {
+    m3_tpl_top_app_bar_state_t *state = lv_event_get_user_data(e);
+    /* The template's earlier delete callback clears its root and timer. */
+    m3_tpl_top_app_bar_destroy(state);
+    lv_free(state);
+}
+
+static void top_app_bar_gate_motion(lv_event_t *e) {
+    lv_event_code_t code = lv_event_get_code(e);
+    if (code != LV_EVENT_PRESSED && code != LV_EVENT_RELEASED && code != LV_EVENT_PRESS_LOST)
+        return;
+    m3_top_app_bar_control_t *control = lv_event_get_user_data(e);
+    if (ps_ui_m3_motion_suspended() && (code == LV_EVENT_PRESSED || !control->ripple.active))
+        lv_event_stop_processing(e);
+}
+
+lv_obj_t *ps_shell_top_app_bar(lv_obj_t *parent, const char *title, void (*back)(void *),
+                               void *user) {
+    m3_tpl_top_app_bar_state_t *state = lv_malloc_zeroed(sizeof(*state));
+    if (!state)
+        return NULL;
+    const m3_tpl_top_app_bar_cfg_t cfg = {
+        .variant = M3_TOP_APP_BAR_SMALL,
+        .title = title,
+        .navigation = {back ? M3_TOP_APP_BAR_ICON_BACK : M3_TOP_APP_BAR_ICON_NONE, back, user},
+    };
+    lv_obj_t *bar = m3_tpl_top_app_bar_create(parent, ps_ui_m3_context(), state, &cfg);
+    if (!bar ||
+        !lv_obj_add_event_cb(bar, top_app_bar_untrack, LV_EVENT_DELETE | LV_EVENT_PREPROCESS,
+                             state) ||
+        !lv_obj_add_event_cb(bar, top_app_bar_deleted, LV_EVENT_DELETE, state)) {
+        m3_tpl_top_app_bar_destroy(state);
+        lv_free(state);
+        return NULL;
+    }
+    ps_ui_m3_track_timer(state->clock);
+    if (back) {
+        lv_obj_add_event_cb(state->navigation.hit, top_app_bar_gate_motion,
+                            LV_EVENT_ALL | LV_EVENT_PREPROCESS, &state->navigation);
+        lv_group_t *group = lv_group_get_default();
+        if (group)
+            lv_group_add_obj(group, state->navigation.hit);
+    }
+    return bar;
+}
+
 void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp,
                     ps_shell_nav_cb on_nav) {
     (void)bp;
@@ -86,7 +136,6 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
     bool bottom = disp_h > disp_w && (int)PS_SCREEN_ID_COUNT <= M3_NAVIGATION_BAR_MAX_ITEMS;
     bool narrow = disp_w <= 480 && disp_h <= 320;
     bool compact = disp_h <= 320;
-    s_badge = model && model->alert_count > 0;
     const ps_ui_m3_nav_item_t items[] = {
 #define X(id, icon, title, symbol, guard, tier) \
     {symbol, PS_TR(nav_##id, model ? model->language : 0), icon},
@@ -134,7 +183,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
             lv_obj_set_flex_grow(s_nav, 1);
             lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
             ps_ui_m3_nav_set_change_cb(s_nav, nav_changed);
-            paint_nav(s_nav);
+            ps_shell_sync_model(model);
         }
         ps_shell_build_estop(side, true, narrow);
     }
@@ -169,7 +218,7 @@ void ps_shell_build(lv_obj_t *parent, const ps_ui_model *model, ps_breakpoint bp
             lv_obj_set_flex_grow(s_nav, 1);
             lv_obj_add_event_cb(s_nav, nav_deleted, LV_EVENT_DELETE, NULL);
             ps_ui_m3_nav_set_change_cb(s_nav, nav_changed);
-            paint_nav(s_nav);
+            ps_shell_sync_model(model);
         }
         ps_shell_build_estop(bottom_row, false, false);
     }

@@ -129,13 +129,8 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
         ps_ui_caption(head, PS_UI_TR(alerts_active_title), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_flex_grow(cap, 1);
     ps_ui_text_font(cap, ps_ui_m3_font_base(10));
-    char count[12];
-    snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
-    bool active = model->alert_count > 0;
-    ps_ui_chip(head, count,
-               active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_CONTAINER,
-               active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    if (!active) {
+    ps_ui_status_badge(head, false, model->alert_count);
+    if (model->alert_count == 0) {
         lv_obj_t *empty = ps_ui_label(body, PS_UI_TR(alerts_empty), PS_UI_M3_TEXT_BODY,
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(empty, LV_PCT(100));

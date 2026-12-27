@@ -1,12 +1,13 @@
 /*
- * Purpose: segmented pill bars, chip labels, and pill surface helpers.
+ * Purpose: segmented pill bars, chip labels, and status tags and badges.
  * Ownership: creates children of the caller's parent; caller owns the tree.
  * Thread/reentrancy: single UI thread only.
- * Allocation/lifetime: borrowed LVGL object pointers; no module state.
+ * Allocation/lifetime: borrowed LVGL objects; badge state is freed with its widget.
  * Related: ui/ps_ui_util.h, ui/widgets/ps_ui_inputs.h
  */
 #include "ui/ps_ui_util.h"
 
+#include "m3_tpl_badge.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/widgets/ps_ui_widgets.h"
@@ -31,6 +32,56 @@ lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role
     ps_ui_m3_num(chip, LV_STYLE_PAD_TOP, ps_ui_m3_space(1), 0);
     ps_ui_m3_num(chip, LV_STYLE_PAD_BOTTOM, ps_ui_m3_space(1), 0);
     return chip;
+}
+
+lv_obj_t *ps_ui_text_tag(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
+                         ps_ui_m3_role_t fg_role) {
+    lv_obj_t *tag = lv_obj_create(parent);
+    if (!tag)
+        return NULL;
+    lv_obj_set_size(tag, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_scrollable(tag, false);
+    lv_obj_set_clickable(tag, false);
+    lv_obj_set_event_bubble(tag, true);
+    lv_obj_set_flex_flow(tag, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(tag, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_m3_style_apply_fill(tag, bg_role);
+    lv_obj_add_style(tag, &s_chip_style, 0);
+    ps_ui_pad(tag, ps_ui_m3_space(1), 0, 0);
+    ps_ui_pad_horizontal(tag, ps_ui_m3_space(2));
+
+    lv_obj_t *label = ps_ui_m3_label_create(tag, text, PS_UI_M3_TEXT_MICRO, fg_role);
+    if (!label) {
+        lv_obj_delete(tag);
+        return NULL;
+    }
+    lv_obj_set_event_bubble(label, true);
+    return tag;
+}
+
+static void status_badge_deleted(lv_event_t *e) {
+    m3_tpl_badge_state_t *state = lv_event_get_user_data(e);
+    /* The template's earlier delete callback clears its root and timer. */
+    m3_tpl_badge_destroy(state);
+    lv_free(state);
+}
+
+lv_obj_t *ps_ui_status_badge(lv_obj_t *parent, bool dot, uint32_t count) {
+    m3_tpl_badge_state_t *state = lv_malloc_zeroed(sizeof(*state));
+    if (!state)
+        return NULL;
+    const m3_tpl_badge_cfg_t cfg = {.variant = dot ? M3_BADGE_DOT : M3_BADGE_COUNT, .count = count};
+    lv_obj_t *badge = m3_tpl_badge_create(parent, ps_ui_m3_context(), state, &cfg);
+    if (!badge || !lv_obj_add_event_cb(badge, status_badge_deleted, LV_EVENT_DELETE, state)) {
+        m3_tpl_badge_destroy(state);
+        lv_free(state);
+        return NULL;
+    }
+    if (!dot && count == 0) {
+        ps_ui_m3_role(badge, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_SURFACE_CONTAINER, 0);
+        ps_ui_m3_role(state->label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE_VARIANT, 0);
+    }
+    return badge;
 }
 
 static lv_obj_t *segment_create(lv_obj_t *parent, const char *const *labels, uint32_t count,

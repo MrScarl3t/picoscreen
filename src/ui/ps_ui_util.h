@@ -143,6 +143,11 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
 /* Pill chip label with token colours (no click behaviour). */
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
                      ps_ui_m3_role_t fg_role);
+/* Small non-interactive text tag with a token-coloured container. */
+lv_obj_t *ps_ui_text_tag(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
+                         ps_ui_m3_role_t fg_role);
+/* Material status dot or count. The widget owns its template state. */
+lv_obj_t *ps_ui_status_badge(lv_obj_t *parent, bool dot, uint32_t count);
 
 /* Module guards: a zero mask means "unspecified" and keeps the module enabled. */
 bool ps_ui_module_enabled(const ps_ui_model *model, ps_module_id id);

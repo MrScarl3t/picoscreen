@@ -1,5 +1,17 @@
 #include "ps_ui_test_harness.h"
 
+static void check_file_type_tag(lv_obj_t *content, const char *text, ps_ui_m3_role_t bg_role) {
+    lv_obj_t *label = test_ui_find_label_text(content, text, false);
+    PS_CHECK(label != NULL);
+    if (!label)
+        return;
+    lv_obj_t *tag = lv_obj_get_parent(label);
+    PS_CHECK(!lv_obj_is_clickable(tag));
+    PS_CHECK(lv_obj_is_event_bubble(label) && lv_obj_is_event_bubble(tag));
+    PS_CHECK(
+        lv_color_eq(lv_obj_get_style_bg_color(tag, LV_PART_MAIN), ps_ui_m3_role_color(bg_role)));
+}
+
 void check_print_titles_and_badges(int32_t w, int32_t h) {
     static const char *const raws[] = {"base+miffy+box_PLA_0.16mm_2h35m.gcode", "model.3mf",
                                        "notes.txt", "blob.bin"};
@@ -10,7 +22,6 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
     lv_obj_t *content;
     lv_obj_t *layer;
     lv_obj_t *card;
-    lv_obj_t *badge;
     char out[96];
     char ext_name[32];
     file_intent_capture cap;
@@ -87,30 +98,10 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(content, "base+miffy+box_PLA_0.16mm_2h35m.gcode", false) ==
              NULL);
     PS_CHECK(test_ui_count_label_text(content, "GCODE", false) >= 1);
-    PS_CHECK(test_ui_find_label_text(content, "3MF", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "TXT", false) != NULL);
-    PS_CHECK(test_ui_find_label_text(content, "N/A", false) != NULL);
-
-    badge = test_ui_find_label_text(content, "GCODE", false);
-    PS_CHECK(badge != NULL);
-    if (badge) {
-        PS_CHECK(!lv_obj_is_clickable(badge));
-        PS_CHECK(lv_obj_is_event_bubble(badge));
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY_CONTAINER)));
-    }
-    badge = test_ui_find_label_text(content, "3MF", false);
-    if (badge)
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             ps_ui_m3_role_color(PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
-    badge = test_ui_find_label_text(content, "TXT", false);
-    if (badge)
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_HIGH)));
-    badge = test_ui_find_label_text(content, "N/A", false);
-    if (badge)
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                             ps_ui_m3_role_color(PS_UI_M3_ROLE_ERROR_CONTAINER)));
+    check_file_type_tag(content, "GCODE", PS_UI_M3_ROLE_PRIMARY_CONTAINER);
+    check_file_type_tag(content, "3MF", PS_UI_M3_ROLE_SECONDARY_CONTAINER);
+    check_file_type_tag(content, "TXT", PS_UI_M3_ROLE_SURFACE_HIGH);
+    check_file_type_tag(content, "N/A", PS_UI_M3_ROLE_ERROR_CONTAINER);
 
     card = tile_card_for_label(content, "base miffy box");
     PS_CHECK(card != NULL);

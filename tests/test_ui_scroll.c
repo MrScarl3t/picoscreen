@@ -1,5 +1,7 @@
 #include "ps_ui_test_harness.h"
 
+#include "m3_material_symbols_subset.h"
+
 void check_scroll_preservation(void) {
     ps_ui_model model;
     test_ui_fill_live(&model, false, true);
@@ -68,9 +70,38 @@ void check_scroll_preservation(void) {
     ps_system_section_set(PS_SYS_COUNT);
 }
 
+static lv_obj_t *find_visible_image(lv_obj_t *obj, const void *src) {
+    if (!obj || lv_obj_is_hidden(obj))
+        return NULL;
+    if (lv_obj_check_type(obj, &lv_image_class) && lv_image_get_src(obj) == src)
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *found = find_visible_image(lv_obj_get_child(obj, (int32_t)i), src);
+        if (found)
+            return found;
+    }
+    return NULL;
+}
+
+static void click_system_back(void) {
+    lv_obj_t *reference = lv_image_create(lv_layer_top());
+    bool applied = m3_material_symbol_apply(reference, M3_MATERIAL_SYMBOL_ARROW_BACK,
+                                            ps_ui_m3_context()->density, lv_color_black());
+    const void *src = applied ? lv_image_get_src(reference) : NULL;
+    if (reference)
+        lv_obj_delete(reference);
+    lv_obj_t *glyph = src ? find_visible_image(ps_shell_content(), src) : NULL;
+    PS_CHECK(glyph != NULL);
+    if (!glyph)
+        return;
+    lv_obj_t *back = lv_obj_get_parent(glyph);
+    PS_CHECK(lv_obj_is_clickable(back));
+    lv_obj_send_event(back, LV_EVENT_CLICKED, NULL);
+    test_ui_advance_ms(20);
+}
+
 void check_nav_return_stack(void) {
     ps_ui_model model;
-    lv_obj_t *back;
     test_ui_fill_live(&model, false, true);
     model.active_screen = PS_SCREEN_ID_home;
     ps_ui_set_screen_subtab(PS_SCREEN_ID_home, 0);
@@ -86,10 +117,7 @@ void check_nav_return_stack(void) {
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
     PS_CHECK(ps_system_section_current() == PS_SYS_RELIABILITY);
     PS_CHECK(ps_ui_nav_depth() == 1);
-    back = test_ui_find_label_text(ps_shell_content(), LV_SYMBOL_LEFT "  Back", false);
-    PS_CHECK(back != NULL);
-    if (back)
-        lv_obj_send_event(lv_obj_get_parent(back), LV_EVENT_CLICKED, NULL);
+    click_system_back();
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_home);
     PS_CHECK(ps_ui_nav_depth() == 0);
 
@@ -97,10 +125,7 @@ void check_nav_return_stack(void) {
     ps_system_section_set(PS_SYS_RELIABILITY);
     ps_ui_show_screen(PS_SCREEN_ID_system);
     lv_obj_update_layout(ps_shell_content());
-    back = test_ui_find_label_text(ps_shell_content(), LV_SYMBOL_LEFT "  Back", false);
-    PS_CHECK(back != NULL);
-    if (back)
-        lv_obj_send_event(lv_obj_get_parent(back), LV_EVENT_CLICKED, NULL);
+    click_system_back();
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
     PS_CHECK(ps_system_section_current() == PS_SYS_SAFETY);
 
@@ -131,10 +156,7 @@ void check_nav_return_stack(void) {
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_system);
     PS_CHECK(ps_system_section_current() == PS_SYS_MMU);
     PS_CHECK(ps_ui_nav_depth() == 1);
-    back = test_ui_find_label_text(ps_shell_content(), LV_SYMBOL_LEFT "  Back", false);
-    PS_CHECK(back != NULL);
-    if (back)
-        lv_obj_send_event(lv_obj_get_parent(back), LV_EVENT_CLICKED, NULL);
+    click_system_back();
     PS_CHECK(ps_ui_model_get()->active_screen == PS_SCREEN_ID_spools);
     PS_CHECK(ps_ui_screen_subtab(PS_SCREEN_ID_spools) == 1);
     PS_CHECK(ps_ui_nav_depth() == 0);

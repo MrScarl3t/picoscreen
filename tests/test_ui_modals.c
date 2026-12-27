@@ -226,7 +226,8 @@ void check_alerts_modal(int32_t w, int32_t h) {
     PS_CHECK(test_ui_find_label_text(layer, "M16 alert event", false) != NULL);
     ack = test_ui_find_label_text(layer, "Acknowledge", false);
     PS_CHECK(ack != NULL);
-    lv_obj_t *badge = test_ui_find_label_text(layer, "0", false);
+    lv_obj_t *badge_label = test_ui_find_label_text(layer, "0", false);
+    lv_obj_t *badge = badge_label ? lv_obj_get_parent(badge_label) : NULL;
     PS_CHECK(badge && lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
                                   ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_CONTAINER)));
     lv_obj_t *dialog = title ? lv_obj_get_parent(lv_obj_get_parent(title)) : NULL;

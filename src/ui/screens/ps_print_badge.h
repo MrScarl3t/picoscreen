@@ -16,7 +16,7 @@
 
 /* Role pair used for a file-type badge (opaque container + contrasting text). */
 void ps_print_badge_roles(ps_print_file_type type, ps_ui_m3_role_t *bg, ps_ui_m3_role_t *fg);
-/* Non-clickable, event-bubbling pill label for the file's type ("GCODE", "3MF", "TXT", "N/A"). */
+/* Non-clickable text tag for the file's type ("GCODE", "3MF", "TXT", "N/A"). */
 lv_obj_t *ps_print_type_badge(lv_obj_t *parent, const char *filename);
 /* Square full-bleed thumbnail with a compact file-type badge overlaid top-left. */
 lv_obj_t *ps_print_badged_thumb(lv_obj_t *parent, const char *thumb_key, const char *filename,

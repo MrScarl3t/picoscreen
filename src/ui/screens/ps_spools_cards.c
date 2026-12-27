@@ -70,16 +70,15 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
 }
 
 static void act_pill(lv_obj_t *parent, bool active) {
-    lv_obj_t *pill =
-        ps_ui_chip(parent, active ? "ACT" : "", PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY);
+    const char *text = active ? "ACT" : "";
+    lv_obj_t *pill = ps_ui_text_tag(parent, text, PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY);
     if (!pill)
         return;
-    int32_t text_height = lv_font_get_line_height(lv_obj_get_style_text_font(pill, 0));
-    lv_obj_set_size(pill, ps_ui_m3_scale_px(30), LV_MAX(ps_ui_m3_scale_px(16), text_height));
+    lv_obj_set_width(pill, ps_ui_m3_scale_px(30));
+    ps_ui_min_height(pill, ps_ui_m3_scale_px(16));
     ps_ui_pad(pill, 0, 0, 0);
-    ps_ui_text_center(pill);
     if (!active)
-        ps_ui_transparent(pill);
+        ps_ui_m3_num(pill, LV_STYLE_OPA, LV_OPA_TRANSP, 0);
 }
 
 lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot, bool list,
