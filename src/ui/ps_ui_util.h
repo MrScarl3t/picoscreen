@@ -164,6 +164,11 @@ ps_thumb_cache *ps_ui_thumb_cache(void);
 
 /* Rounded single-row box with role background and optional outline. */
 lv_obj_t *ps_ui_surface_box(lv_obj_t *parent, int32_t height, ps_ui_m3_role_t bg, bool outline);
+/* Template-backed divider, surface container, and compact key-value list row. */
+lv_obj_t *ps_ui_m3_divider(lv_obj_t *parent, bool vertical, float inset_dp);
+lv_obj_t *ps_ui_m3_surface(lv_obj_t *parent, ps_ui_m3_role_t bg, int32_t radius_dp,
+                           int32_t padding_dp, bool outlined);
+lv_obj_t *ps_ui_m3_kv_item(lv_obj_t *parent, const char *key, const char *value);
 
 /* Thumbnail image from the shared cache, or a monochrome file icon fallback. */
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size);

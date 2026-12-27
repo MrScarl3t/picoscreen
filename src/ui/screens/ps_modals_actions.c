@@ -150,10 +150,14 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
 }
 
 static void alerts_event_row(lv_obj_t *body, const ps_ui_event *event) {
-    lv_obj_t *row = ps_ui_col(body);
-    ps_ui_m3_style_apply_bg(row, PS_UI_M3_ROLE_SURFACE_LOW);
-    ps_ui_m3_style_apply_shape(row, PS_UI_M3_SHAPE_SM);
+    lv_obj_t *row = ps_ui_m3_surface(body, PS_UI_M3_ROLE_SURFACE_LOW, 8, 8, false);
+    if (!row)
+        return;
+    lv_obj_set_scrollable(row, false);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
     ps_ui_pad(row, ps_ui_m3_space(2), ps_ui_m3_space(1), 0);
     lv_obj_t *title =
         ps_ui_label(row, event->title[0] ? event->title : PS_UI_TR(alerts_event_fallback),
@@ -216,6 +220,7 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_scrollbar_gutter(body);
 
     alerts_active_section(body, ctx->model);
+    (void)ps_ui_m3_divider(body, false, 0);
     alerts_section_caption(body, PS_UI_TR(alerts_recent_title));
     size_t count = ps_ui_events_snapshot(s_alert_events, ALERTS_EVENT_ROWS);
     if (count == 0) {

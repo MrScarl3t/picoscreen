@@ -150,16 +150,7 @@ static inline ps_card_parts ps_sys_card(lv_obj_t *parent) {
 
 /* Label/value row; the value ellipsises instead of wrapping. */
 static inline void ps_sys_info(lv_obj_t *body, const char *label, const char *value) {
-    lv_obj_t *row = ps_ui_row(body);
-    lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    lv_obj_t *left =
-        ps_ui_label(row, label, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_single_line(left);
-    lv_obj_t *right = ps_ui_label(row, value, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    lv_obj_set_width(right, LV_PCT(58));
-    lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
+    (void)ps_ui_m3_kv_item(body, label, value);
 }
 
 /* Content-width 34 px action button with a 48 px effective touch target (34 + 2*7). */
@@ -184,16 +175,15 @@ static inline void ps_sys_note(lv_obj_t *body, const char *text) {
 
 /* Content-height token-coloured row tile used by recovery, events, and guide rows. */
 static inline lv_obj_t *ps_sys_tile(lv_obj_t *parent, ps_ui_m3_role_t bg) {
-    lv_obj_t *box = lv_obj_create(parent);
+    lv_obj_t *box = ps_ui_m3_surface(parent, bg, 8, 4, true);
+    if (!box)
+        return NULL;
     lv_obj_set_scrollable(box, false);
     lv_obj_set_width(box, LV_PCT(100));
     lv_obj_set_height(box, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
     ps_ui_pad(box, ps_ui_m3_space(1), ps_ui_m3_space(1), 0);
-    ps_ui_m3_style_apply_bg(box, bg);
-    ps_ui_m3_style_apply_outline(box, PS_UI_M3_ROLE_OUTLINE_VARIANT);
-    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_SM);
     return box;
 }
 
