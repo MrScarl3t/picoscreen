@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "core/ps_files.h"
+#include "core/ps_str.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_modals.h"
 #include "ui/screens/ps_print_actions.h"
@@ -31,11 +32,6 @@ static const char *raw_name(const ps_file_entry *file) {
     return file->name[0] != '\0' ? file->name : file->path;
 }
 
-static void set_str(char *dst, size_t cap, const char *src) {
-    if (dst && cap)
-        snprintf(dst, cap, "%s", src ? src : "");
-}
-
 static void tile_pressed(lv_event_t *e) {
     const ps_file_entry *file = lv_event_get_user_data(e);
     if (!file)
@@ -50,16 +46,16 @@ static void fill_index(const ps_ui_model *m) {
         if (!ps_print_folder_direct(&m->files[i]))
             continue;
         memset(&entry, 0, sizeof(entry));
-        set_str(entry.path, sizeof(entry.path), m->files[i].path);
-        set_str(entry.name, sizeof(entry.name), m->files[i].name);
-        set_str(entry.thumbnail, sizeof(entry.thumbnail), m->files[i].thumbnail);
-        set_str(entry.filament_type, sizeof(entry.filament_type), m->files[i].filament_type);
+        ps_copy_text(entry.path, sizeof(entry.path), m->files[i].path);
+        ps_copy_text(entry.name, sizeof(entry.name), m->files[i].name);
+        ps_copy_text(entry.thumbnail, sizeof(entry.thumbnail), m->files[i].thumbnail);
+        ps_copy_text(entry.filament_type, sizeof(entry.filament_type), m->files[i].filament_type);
         entry.size = m->files[i].size;
         entry.modified = m->files[i].modified;
         entry.estimated_s = m->files[i].minutes * 60u;
         entry.filament_g = m->files[i].grams;
         if (entry.path[0] == '\0')
-            set_str(entry.path, sizeof(entry.path), entry.name);
+            ps_copy_text(entry.path, sizeof(entry.path), entry.name);
         (void)ps_files_add(&s_files, &entry);
     }
     ps_files_apply(&s_files, ps_print_query(), ps_print_sort());

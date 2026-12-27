@@ -82,10 +82,9 @@ static ps_thumb_image *thumb_image_new(const char *key) {
         return NULL;
     cache = ps_ui_thumb_cache();
     /* Widget metadata only: pixel data stays aliased in the pinned cache slot. */
-    image = malloc(sizeof(*image));
+    image = calloc(1, sizeof(*image));
     if (image == NULL)
         return NULL;
-    memset(image, 0, sizeof(*image));
     image->cache = cache;
     if (!ps_thumb_cache_retain(cache, key, &image->view)) {
         free(image);

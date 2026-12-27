@@ -94,8 +94,6 @@ static void render_log(lv_obj_t *box, const ps_ui_model *model) {
         lv_obj_t *label = lv_obj_get_child(box, (int32_t)i);
         if (!label) {
             label = ps_ui_label(box, text, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
-            /* Wrap at break characters, splitting overwide tokens onto continuation rows.
-             * The audited "time" text came from the input; the cap only removes a suffix. */
             lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
             lv_obj_set_size(label, LV_PCT(100), LV_SIZE_CONTENT);
         } else if (strcmp(lv_label_get_text(label), text) != 0) {

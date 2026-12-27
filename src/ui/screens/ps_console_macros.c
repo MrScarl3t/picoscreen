@@ -2,7 +2,7 @@
  * Purpose: Builds the Console Macros tab grid and the Terminal-only quick command row.
  * Ownership: Creates children under the caller's parent; static grid/toggle refs only.
  * Threading: Single UI thread; clicks submit gcode intents through ps_ui_intent.
- * Lifetime: Each macro button owns a name copy until widget deletion.
+ * Lifetime: Macro button labels own their name text; widgets are LVGL-owned.
  * Related: ui/screens/ps_console.c, ps_console_macros.h, ps_console_commands.h
  */
 #include "ui/screens/ps_console_macros.h"
@@ -138,7 +138,9 @@ static bool contains_ci(const char *text, const char *needle) {
 }
 
 static void macro_run(lv_event_t *e) {
-    const char *name = lv_event_get_user_data(e);
+    lv_obj_t *btn = lv_event_get_current_target(e);
+    lv_obj_t *label = btn ? lv_obj_get_child(btn, 0) : NULL;
+    const char *name = label ? lv_label_get_text(label) : NULL;
     if (!name || *macro_unavailable(ps_ui_model_get()))
         return;
     static const char *const risky[] = {"CALIBRATE", "RESTART", "SHUTDOWN", "HOME", "BED_MESH"};
@@ -152,21 +154,10 @@ static void macro_run(lv_event_t *e) {
     (void)ps_ui_intent_submit_console_gcode(name, confirm);
 }
 
-static void macro_button_deleted(lv_event_t *e) {
-    lv_free(lv_event_get_user_data(e));
-}
-
 static bool macro_add_button(lv_obj_t *grid, const char *name) {
-    size_t length = strlen(name) + 1;
-    char *owned = lv_malloc(length);
-    if (!owned)
-        return false;
-    memcpy(owned, name, length);
     lv_obj_t *button = ps_ui_m3_button_create(grid, name, PS_UI_M3_BUTTON_TONAL);
-    if (!button) {
-        lv_free(owned);
+    if (!button)
         return false;
-    }
     lv_obj_set_size(button, LV_PCT(48), ps_ui_m3_scale_px(48));
     lv_obj_t *label = lv_obj_get_child(button, 0);
     ps_ui_text_font(label, ps_ui_m3_font_base(12));
@@ -174,14 +165,8 @@ static bool macro_add_button(lv_obj_t *grid, const char *name) {
     lv_obj_set_width(label, LV_PCT(100));
     ps_ui_text_center(label);
     macro_bind_gate(button, NULL);
-    if (!lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, owned)) {
+    if (!lv_obj_add_event_cb(button, macro_run, LV_EVENT_CLICKED, NULL)) {
         lv_obj_delete(button);
-        lv_free(owned);
-        return false;
-    }
-    if (!lv_obj_add_event_cb(button, macro_button_deleted, LV_EVENT_DELETE, owned)) {
-        lv_obj_delete(button);
-        lv_free(owned);
         return false;
     }
     return true;

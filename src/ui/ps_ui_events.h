@@ -34,6 +34,10 @@ void ps_ui_events_record(const char *title, const char *detail);
 /* Copies newest-first events into out up to max; returns the number written. */
 size_t ps_ui_events_snapshot(ps_ui_event *out, size_t max);
 
+/* Returns the newest-first event at index, or NULL if out of range.
+ * Borrowed pointer stays valid until the next ps_ui_events_record call. */
+const ps_ui_event *ps_ui_events_at(size_t index);
+
 /* Marks every stored event acknowledged without clearing faults. */
 void ps_ui_events_acknowledge_all(void);
 

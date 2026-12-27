@@ -219,17 +219,14 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         ps_modal_footer_button(dialog, PS_UI_TR(alerts_event_history), PS_UI_M3_BUTTON_OUTLINED);
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);
     if (ack) {
-        lv_obj_set_ext_click_area(ack, 8);
         lv_obj_add_event_cb(ack, alerts_ack, LV_EVENT_CLICKED, NULL);
         if (!ps_ui_events_has_unread())
             lv_obj_add_state(ack, LV_STATE_DISABLED);
     }
     if (history) {
-        lv_obj_set_ext_click_area(history, 8);
         lv_obj_add_event_cb(history, alerts_history, LV_EVENT_CLICKED, NULL);
     }
     if (close) {
-        lv_obj_set_ext_click_area(close, 8);
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
     }
     /* Measure the footer before assigning the remaining height to the scrollable body. */

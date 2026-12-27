@@ -1,8 +1,8 @@
 /*
  * Purpose: Reliability & Recovery subpage: link status, recovery, reconnect, events.
- * Ownership: Appends content to caller's body; snapshot buffer is module-static.
+ * Ownership: Appends content to caller's body; events are borrowed during build.
  * Threading: Single UI thread; actions and refreshes run through LVGL callbacks.
- * Lifetime: LVGL-owned widgets; no heap; event snapshot uses static storage.
+ * Lifetime: LVGL-owned widgets; no heap or snapshot buffer.
  * Related: ui/screens/ps_system_pages.h, ui/ps_ui_events.h, ui/ps_ui_intent.h
  */
 #include "ui/screens/ps_system_pages.h"
@@ -20,7 +20,6 @@
 
 static const char *const s_retry_labels[] = {"3s", "5s", "10s", "20s"};
 static const int32_t s_retry_values[] = {3, 5, 10, 20};
-static ps_ui_event s_snapshot[PS_UI_EVENTS_MAX];
 static bool s_refresh_queued;
 static bool s_registering_observers;
 
@@ -198,13 +197,16 @@ static void events_card(lv_obj_t *body) {
     ps_sys_note(card.body, PS_UI_TR(event_history_note));
     ps_sys_action(card.body, PS_UI_TR(acknowledge_all), ack_all_pressed, NULL,
                   PS_UI_M3_BUTTON_TONAL);
-    size_t count = ps_ui_events_snapshot(s_snapshot, PS_UI_EVENTS_MAX);
+    size_t count = ps_ui_events_count();
     if (count == 0) {
         ps_sys_note(card.body, PS_UI_TR(no_events_yet));
         return;
     }
-    for (size_t i = 0; i < count; i++)
-        add_event_row(card.body, &s_snapshot[i]);
+    for (size_t i = 0; i < count; i++) {
+        const ps_ui_event *event = ps_ui_events_at(i);
+        if (event)
+            add_event_row(card.body, event);
+    }
 }
 
 void ps_system_build_recovery_page(lv_obj_t *body, const ps_ui_ctx *ctx) {

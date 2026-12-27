@@ -2,7 +2,7 @@
  * Purpose: Parses, serializes, and atomically saves the bounded picoscreen.cfg format.
  * Ownership: Input text, output buffers, and paths are caller-owned; no global state.
  * Threading: Not thread-safe when sharing one ps_settings instance; otherwise reentrant.
- * Lifetime: Results are copied into caller storage; ps_cfg_save uses no heap.
+ * Lifetime: Results are copied into caller storage; ps_cfg_save allocates a temporary buffer.
  * Related: config/ps_settings.h, config/settings.def.
  */
 #ifndef PS_CFG_H

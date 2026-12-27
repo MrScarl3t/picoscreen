@@ -29,11 +29,6 @@ static const maint_item s_maint[] = {
     {PS_TR_maint_motion_lubrication, PS_TR_maint_service_instructions, 300},
 };
 
-static void add_heading(lv_obj_t *body, const char *text) {
-    lv_obj_t *label = ps_ui_label(body, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(label, ps_ui_m3_font_base(12));
-}
-
 static int32_t model_hours(const ps_ui_model *model, int index) {
     if (index == 0)
         return model->maint_carbon_h;
@@ -83,7 +78,7 @@ void ps_system_build_maintenance_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
 
         ps_card_parts card = ps_sys_card(body);
         int32_t language = ctx->model->language;
-        add_heading(card.body, ps_tr(s_maint[i].name, language));
+        ps_sys_heading(card.body, ps_tr(s_maint[i].name, language));
         char text[96];
         snprintf(text, sizeof(text), PS_UI_TR(maint_hours_format), (int)hours, (int)interval);
         ps_sys_note(card.body, text);
@@ -156,24 +151,24 @@ void ps_system_build_backup_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
         return;
     if (!ps_policy_allow_config_ui()) {
         ps_card_parts card = ps_sys_card(body);
-        add_heading(card.body, PS_UI_TR(settings_backup_heading));
+        ps_sys_heading(card.body, PS_UI_TR(settings_backup_heading));
         ps_sys_note(card.body, PS_UI_TR(config_backup_disabled));
         return;
     }
     ps_card_parts export_card = ps_sys_card(body);
-    add_heading(export_card.body, PS_UI_TR(settings_backup_heading));
+    ps_sys_heading(export_card.body, PS_UI_TR(settings_backup_heading));
     ps_sys_note(export_card.body, PS_UI_TR(export_preferences_note));
     ps_sys_action(export_card.body, PS_UI_TR(export_settings_action), export_pressed, NULL,
                   PS_UI_M3_BUTTON_TONAL);
 
     ps_card_parts restore_card = ps_sys_card(body);
-    add_heading(restore_card.body, PS_UI_TR(restore_settings_heading));
+    ps_sys_heading(restore_card.body, PS_UI_TR(restore_settings_heading));
     ps_sys_note(restore_card.body, PS_UI_TR(restore_preferences_note));
     ps_sys_action(restore_card.body, PS_UI_TR(restore_settings_heading), import_pressed, NULL,
                   PS_UI_M3_BUTTON_OUTLINED);
 
     ps_card_parts reset_card = ps_sys_card(body);
-    add_heading(reset_card.body, PS_UI_TR(factory_defaults_heading));
+    ps_sys_heading(reset_card.body, PS_UI_TR(factory_defaults_heading));
     ps_sys_note(reset_card.body, PS_UI_TR(reset_ui_note));
     ps_sys_action(reset_card.body, PS_UI_TR(reset_ui_preferences_action), reset_pressed, NULL,
                   PS_UI_M3_BUTTON_OUTLINED);
@@ -211,11 +206,11 @@ void ps_system_build_guide_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
     const ps_ui_model *model = ps_ui_model_get();
     int32_t language = model ? model->language : 0;
     ps_card_parts tips = ps_sys_card(body);
-    add_heading(tips.body, PS_UI_TR(quick_tour_heading));
+    ps_sys_heading(tips.body, PS_UI_TR(quick_tour_heading));
     ps_sys_note(tips.body, PS_UI_TR(quick_tour_note));
     ps_sys_action(tips.body, PS_UI_TR(start_tour_action), tips_open_pressed, NULL,
                   PS_UI_M3_BUTTON_FILLED);
-    add_heading(body, PS_UI_TR(setup_checklist_heading));
+    ps_sys_heading(body, PS_UI_TR(setup_checklist_heading));
     for (size_t i = 0; i < sizeof(s_guide) / sizeof(s_guide[0]); i++) {
         if (s_guide[i].target == PS_SYS_BACKUP && !ps_policy_allow_config_ui())
             continue;

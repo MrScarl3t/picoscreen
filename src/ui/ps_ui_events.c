@@ -55,6 +55,13 @@ size_t ps_ui_events_snapshot(ps_ui_event *out, size_t max) {
     return written;
 }
 
+const ps_ui_event *ps_ui_events_at(size_t index) {
+    if (index >= s_count)
+        return NULL;
+    size_t offset = (s_head + PS_UI_EVENTS_MAX - 1u - index) % PS_UI_EVENTS_MAX;
+    return &s_events[offset];
+}
+
 void ps_ui_events_acknowledge_all(void) {
     for (size_t i = 0; i < s_count; i++) {
         size_t offset = (s_head + PS_UI_EVENTS_MAX - 1u - i) % PS_UI_EVENTS_MAX;
