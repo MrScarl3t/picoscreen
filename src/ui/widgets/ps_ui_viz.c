@@ -17,8 +17,8 @@
 #define PS_UI_M3_GRAPH_POINTS 128
 #define PS_UI_M3_GRAPH_MAX_SERIES 6
 #define PS_UI_M3_GRAPH_GRIDLINES 4
-#define PS_UI_M3_GRAPH_TICK_UNIT 5
-#define PS_UI_M3_GRAPH_SPAN_UNIT (PS_UI_M3_GRAPH_TICK_UNIT * (PS_UI_M3_GRAPH_GRIDLINES - 1))
+#define PS_UI_M3_GRAPH_INTERVALS (PS_UI_M3_GRAPH_GRIDLINES - 1)
+#define PS_UI_M3_GRAPH_EMPTY_MAX (50 * PS_UI_M3_GRAPH_INTERVALS)
 #define PS_UI_M3_DIAL_COMPACT 96
 #define PS_UI_M3_DIAL_LARGE 120
 #define PS_UI_M3_DIAL_STROKE 8
@@ -150,7 +150,7 @@ static void ps_ui_m3__graph_apply_range(ps_ui_m3_graph_state_t *st, int32_t min,
     for (int i = 0; i < PS_UI_M3_GRAPH_GRIDLINES; i++) {
         if (!st->grid[i])
             continue;
-        int32_t v = (int32_t)lround((double)max - span * i / (PS_UI_M3_GRAPH_GRIDLINES - 1));
+        int32_t v = (int32_t)lround((double)max - span * i / PS_UI_M3_GRAPH_INTERVALS);
         lv_label_set_text_fmt(st->grid[i], "%d", (int)v);
     }
 }
@@ -175,21 +175,40 @@ static void scan_series(const ps_ui_m3_graph_state_t *st, lv_chart_series_t *ser
 static void update_sample_range(ps_ui_m3_graph_state_t *st) {
     int32_t mn = st->sample_min, mx = st->sample_max;
     if (mn > mx) {
-        if (st->ymin != 0 || st->ymax != 105)
-            ps_ui_m3__graph_apply_range(st, 0, 105);
+        if (st->ymin != 0 || st->ymax != PS_UI_M3_GRAPH_EMPTY_MAX)
+            ps_ui_m3__graph_apply_range(st, 0, PS_UI_M3_GRAPH_EMPTY_MAX);
         return;
     }
-    int32_t lo = mn < 10 ? 0 : mn - 10;
-    if (lo > INT32_MAX - 10)
-        lo = INT32_MAX - 10;
+    int32_t lo = mn >= 0 && mn < 10 ? 0 : mn < INT32_MIN + 10 ? INT32_MIN : mn - 10;
     int32_t hi = mx > INT32_MAX - 15 ? INT32_MAX : mx + 15;
-    /* Round outward so each evenly spaced gridline lands on a multiple of five. */
-    lo -= lo % PS_UI_M3_GRAPH_TICK_UNIT;
+    const int64_t tick_steps[] = {5, 10, 20, 50};
     int64_t span = (int64_t)hi - lo;
-    int64_t steps = (span + PS_UI_M3_GRAPH_SPAN_UNIT - 1) / PS_UI_M3_GRAPH_SPAN_UNIT;
-    int64_t snapped_hi = lo + steps * PS_UI_M3_GRAPH_SPAN_UNIT;
-    if (snapped_hi <= INT32_MAX)
-        hi = (int32_t)snapped_hi;
+    int64_t step = 0;
+    for (unsigned i = 0;; i++) {
+        if (i < sizeof(tick_steps) / sizeof(tick_steps[0])) {
+            step = tick_steps[i];
+        } else if (step == 50) {
+            int64_t span_unit = 50 * PS_UI_M3_GRAPH_INTERVALS;
+            step = ((span + span_unit - 1) / span_unit) * 50;
+            if (step < 100)
+                step = 100;
+        } else {
+            step += 50;
+        }
+        int64_t remainder = lo % step;
+        int64_t snapped_lo = lo - remainder;
+        if (remainder < 0)
+            snapped_lo -= step;
+        int64_t snapped_hi = snapped_lo + PS_UI_M3_GRAPH_INTERVALS * step;
+        /* Aligning the lower bound can consume part of the candidate span. */
+        if (snapped_hi < hi)
+            continue;
+        if (snapped_lo >= INT32_MIN && snapped_hi <= INT32_MAX) {
+            lo = (int32_t)snapped_lo;
+            hi = (int32_t)snapped_hi;
+        }
+        break;
+    }
     if (lo != st->ymin || hi != st->ymax)
         ps_ui_m3__graph_apply_range(st, lo, hi);
 }
