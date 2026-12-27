@@ -7,7 +7,8 @@
 #ifndef M3_FOCUS_ENCODER_NAV_H
 #define M3_FOCUS_ENCODER_NAV_H
 
-#include "m3_core.h"
+#include <lvgl/lvgl.h>
+#include <stdbool.h>
 
 /* Bind a keypad or encoder to group. Pass NULL group to detach the device.
  * Return false for a NULL device or any other input type. */

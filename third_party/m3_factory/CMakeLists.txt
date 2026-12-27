@@ -30,7 +30,8 @@ endif()
 
 add_library(m3_factory STATIC core/m3_dp.c core/m3_color.c core/m3_type.c core/m3_roboto_fonts.c
     core/m3_shape.c core/m3_motion.c core/m3_ripple.c core/m3_theme.c core/m3_elevation.c
-    core/m3_field.c)
+    core/m3_field.c core/m3_a11y_hooks.c core/m3_focus_encoder_nav.c core/m3_dynamic_color_hct.c
+    core/m3_material_symbols_subset.c core/m3_ime_bridge.c)
 add_library(m3 ALIAS m3_factory)
 target_include_directories(m3_factory PUBLIC core templates)
 target_link_libraries(m3_factory PUBLIC lvgl m)
@@ -84,20 +85,9 @@ if(M3_FACTORY_STANDALONE)
 endif()
 
 m3_test(adaptive_window_class)
-
-target_sources(m3_factory PRIVATE core/m3_a11y_hooks.c)
 m3_test(a11y_hooks)
-
-target_sources(m3_factory PRIVATE core/m3_focus_encoder_nav.c)
 m3_test(focus_encoder_nav)
-
-target_sources(m3_factory PRIVATE core/m3_dynamic_color_hct.c)
 m3_test(dynamic_color_hct)
-
 m3_test(rtl_layout)
-
-target_sources(m3_factory PRIVATE core/m3_material_symbols_subset.c)
 m3_test(material_symbols_subset)
-
-target_sources(m3_factory PRIVATE core/m3_ime_bridge.c)
 m3_test(ime_bridge)

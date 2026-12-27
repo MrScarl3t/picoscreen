@@ -7,7 +7,8 @@
 #ifndef M3_RTL_LAYOUT_H
 #define M3_RTL_LAYOUT_H
 
-#include "m3_core.h"
+#include <lvgl/lvgl.h>
+#include <stdbool.h>
 
 /* Set LTR or RTL on the layout scope. AUTO is reserved for text detection. */
 static inline bool m3_rtl_layout_is_rtl(const lv_obj_t *scope) {

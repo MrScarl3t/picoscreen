@@ -7,8 +7,9 @@
 #ifndef M3_IME_BRIDGE_H
 #define M3_IME_BRIDGE_H
 
-#include "m3_core.h"
+#include <lvgl/lvgl.h>
 
+#include <stdbool.h>
 #include <stdint.h>
 
 typedef bool (*m3_ime_commit_cb_t)(void *user, const char *text);

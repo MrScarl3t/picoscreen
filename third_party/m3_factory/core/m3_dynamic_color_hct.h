@@ -7,7 +7,7 @@
 #ifndef M3_DYNAMIC_COLOR_HCT_H
 #define M3_DYNAMIC_COLOR_HCT_H
 
-#include "m3_core.h"
+#include <lvgl/lvgl.h>
 
 typedef struct {
     double hue;

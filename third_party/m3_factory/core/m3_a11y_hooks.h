@@ -7,7 +7,7 @@
 #ifndef M3_A11Y_HOOKS_H
 #define M3_A11Y_HOOKS_H
 
-#include "m3_core.h"
+#include <lvgl/lvgl.h>
 #include <stdint.h>
 
 typedef enum {

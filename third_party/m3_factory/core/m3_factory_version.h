@@ -7,6 +7,6 @@
 #ifndef M3_FACTORY_VERSION_H
 #define M3_FACTORY_VERSION_H
 
-#define M3_FACTORY_VERSION "1.5.0_3"
+#define M3_FACTORY_VERSION "1.5.0_4"
 
 #endif

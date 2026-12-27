@@ -2,12 +2,14 @@
  * Ownership: Caller owns the image object. The atlas is immutable.
  * Threading: Apply glyphs on the LVGL display thread.
  * Lifetime: The image follows its parent. Atlas data has static lifetime.
- * Related: m3_core.h and docs/material_symbols_subset.md.
+ * Related: m3_dp.h and docs/material_symbols_subset.md.
  */
 #ifndef M3_MATERIAL_SYMBOLS_SUBSET_H
 #define M3_MATERIAL_SYMBOLS_SUBSET_H
 
-#include "m3_core.h"
+#include "m3_dp.h"
+#include <lvgl/lvgl.h>
+#include <stdbool.h>
 
 typedef enum {
     M3_MATERIAL_SYMBOL_SEARCH = 0,

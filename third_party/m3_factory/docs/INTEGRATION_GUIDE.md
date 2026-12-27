@@ -12,9 +12,11 @@ bubblewrap. The memory framebuffer path needs no display server or SDL.
   (https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0-sources.jar).
   PicoScreen-specific behavior comes from the approved local golden sample.
   Scroll field and side sheet are project adaptations.
-- The native seed palette uses gamut-limited CIELAB tones. The seven polygon
-  profiles are native approximations. The gallery uses LVGL Montserrat bitmaps,
-  approximating sp with the nearest baked size, and keeps weight in the tokens.
+- The native seed palette uses CAM16 + CIE L* HCT tonal palettes
+  (`core/m3_dynamic_color_hct.c`). The seven polygon profiles are native
+  approximations. Typography uses baked Roboto bitmap fonts
+  (`core/m3_roboto_fonts.c`), with LVGL Montserrat enabled only as a `#if`
+  fallback, keeping weight in the tokens.
 - PNG checks decode the exact six presets, inspect the stage independently of the
   toolbar and check exact decoded duplicate stages. The Sol pass assesses visual fidelity.
 
