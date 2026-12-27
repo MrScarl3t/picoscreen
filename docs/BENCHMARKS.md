@@ -61,30 +61,28 @@ Current build with the 3×2 file grid and full physical `dp` scaling:
 - RSS/HWM come from `/proc/self/status` (`VmRSS`, `VmHWM`), PSS and
   `Private_Dirty` from `/proc/self/smaps_rollup`, and CPU from `getrusage`.
   `frames` counts fbdev flush callbacks (LVGL partial render flushes).
-- The idle UI is static, so ten flushes over five seconds (initial paint plus
-  low-rate refs) is expected.
 
 ## Host RSS and CPU (800x480, 5 s)
 
-Each binary reports its tier's RSS budget from the tier table. The benchmark
-checks the median of the end-of-run RSS samples. Balanced requires RSS below
-10 MiB. A median of 10239 KiB passes and 10240 KiB fails. This target applies
-only to the benchmark. The app imposes no process-wide runtime RSS cap.
+`scripts/bench-tiers.sh` results for commit `5e1c8b6`. The script checks
+median end-of-run RSS against each tier's benchmark budget. Balanced
+requires RSS below 10 MiB. A median of 10239 KiB passes and 10240 KiB fails.
+A budget of 0 means the script applies no RSS threshold for that tier.
 
-| Tier | RSS KiB | HWM KiB | PSS KiB | Private dirty KiB | CPU % | Frames | Budget KiB | Result |
+| Tier | RSS KiB | HWM KiB | PSS KiB | Private dirty KiB | `cpu_pct_x10` | Frames | Budget KiB | Result |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| ultra-eco | 2060 | 2060 | 2056 | 2056 | 0.0 | 10 | 3584 | pass |
-| eco | 2092 | 2092 | 2088 | 2088 | 0.1 | 10 | 5120 | pass |
-| balanced | 2144 | 2144 | 2140 | 2140 | 0.0 | 10 | 10239 | pass |
-| pro | 2236 | 2236 | 2232 | 2232 | 0.1 | 10 | - | pass |
-| full | 2248 | 2248 | 2244 | 2244 | 0.1 | 10 | - | pass |
+| ultra-eco | 2652 | 2652 | 2648 | 2648 | 2 | 20 | 3584 | pass |
+| eco | 2628 | 2628 | 2624 | 2624 | 2 | 20 | 5120 | pass |
+| balanced | 2628 | 2628 | 2624 | 2624 | 4 | 35 | 10239 | pass |
+| pro | 2636 | 2636 | 2632 | 2632 | 4 | 46 | 0 | pass |
+| full | 2640 | 2640 | 2636 | 2636 | 5 | 46 | 0 | pass |
 
-All five tiers pass: `ultra-eco` uses about 57% of 3.5 MiB, `eco` about 41% of
-5 MiB, and `balanced` about 2.1 MiB, far below the 10 MiB roof and the roughly
-15 MiB footprint of other touchscreen UIs. Tier differences at idle are
-mostly compile-time cache budget: `pro` adds the update/power models and `full`
-adds the 2 MiB thumbnail cache and diagnostics struct. The dominant fixed costs
-remain the LVGL heap, UI model, and 10% draw buffer (76.8 KiB at 800x480).
+`cpu_pct_x10` reports tenths of a percentage point. The static `bench-full`
+binary reports `text=1717366`, `data=864`, `bss=2695492`, and `dec=4413722`
+bytes.
+
+`auto_tier()` in `packaging/get-picoscreen.sh` still caps auto-selection at
+`balanced`.
 
 ## Cross-built stripped artifacts
 
