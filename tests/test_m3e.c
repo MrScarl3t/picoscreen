@@ -152,9 +152,13 @@ static void check_nav_click(void) {
     PS_CHECK(screen != NULL);
     PS_CHECK(nav != NULL);
     PS_CHECK(ps_ui_m3_nav_selected(nav) == 0);
-    button = lv_obj_get_child(nav, 2);
+    ps_ui_m3_nav_set_visible_mask(nav, (1u << 0) | (1u << 2));
+    PS_CHECK(ps_ui_m3_nav_item_icon_anchor(nav, 1) == NULL);
+    lv_obj_t *icon = ps_ui_m3_nav_item_icon_anchor(nav, 2);
+    button = icon ? lv_obj_get_parent(icon) : NULL;
     PS_CHECK(button != NULL);
-    lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
+    if (button)
+        lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
     PS_CHECK(ps_ui_m3_nav_selected(nav) == 2);
     lv_obj_delete(screen);
     lv_display_delete(display);

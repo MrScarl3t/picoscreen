@@ -107,12 +107,12 @@ static void check_nav_badge(ps_ui_model *model, int32_t scale) {
     lv_obj_t *shell = lv_obj_get_parent(ps_shell_content());
     lv_obj_t *side = lv_obj_get_child(shell, 0);
     lv_obj_t *nav = lv_obj_get_child(side, 0);
-    lv_obj_t *system = lv_obj_get_child(nav, PS_SCREEN_ID_system);
-    lv_obj_t *pill = lv_obj_get_child(system, 0);
-    lv_obj_t *dot = lv_obj_get_child(pill, 1);
+    lv_obj_t *pill = ps_ui_m3_nav_item_icon_anchor(nav, PS_SCREEN_ID_system);
+    lv_obj_t *dot = pill ? lv_obj_get_child(pill, -1) : NULL;
     PS_CHECK(dot != NULL);
     if (dot) {
         lv_obj_update_layout(shell);
+        PS_CHECK(lv_obj_get_width(dot) == ps_ui_m3_scale_px(8));
         check_unclipped(dot, pill);
     }
     model->alert_count = 0;

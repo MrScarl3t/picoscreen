@@ -1,8 +1,8 @@
 /*
  * Purpose: adaptive Material 3 navigation rail (wide) / bottom bar (compact) with selectable items.
- * Ownership: nav owns its item copy and buttons; caller owns the item label strings.
+ * Ownership: nav owns its item copy and template; caller owns the item strings.
  * Thread/reentrancy: single UI thread only; callbacks are not reentrant.
- * Allocation/lifetime: one state block allocated at create and freed on widget delete.
+ * Allocation/lifetime: the template and its state are freed on widget delete.
  * Related: ui/ps_ui_m3.h, ui/ps_shell.c
  */
 #ifndef PS_UI_NAV_H
@@ -42,11 +42,15 @@ void ps_ui_m3_nav_set_change_cb(lv_obj_t *nav, lv_event_cb_t cb);
  * states; pass PS_UI_M3_ROLE_COUNT to restore the default selected/unselected role. */
 void ps_ui_m3_nav_set_item_fg_role(lv_obj_t *nav, size_t index, ps_ui_m3_role_t role);
 
-/* Hides item labels and enlarges the symbol for a 44 px icon-only rail. */
+/* Filters destinations by their original item index without changing selection IDs. */
+void ps_ui_m3_nav_set_visible_mask(lv_obj_t *nav, uint32_t mask);
+/* Returns the current icon container for a visible destination or NULL. */
+lv_obj_t *ps_ui_m3_nav_item_icon_anchor(const lv_obj_t *nav, size_t index);
+
+/* Hides item labels and uses 44 dp icon-only rail rows. */
 void ps_ui_m3_nav_set_icon_only(lv_obj_t *nav, bool icon_only);
 
-/* Compact rail toggle: true uses 40 px compact items with labels hidden and a
- * primary-container selected pill; false restores desktop metrics and labels.
+/* Compact rail toggle: true uses 40 dp items with labels hidden by default.
  * Use ps_ui_m3_nav_set_labels_visible() to show labels inside compact mode. */
 void ps_ui_m3_nav_set_compact(lv_obj_t *nav, bool compact);
 
