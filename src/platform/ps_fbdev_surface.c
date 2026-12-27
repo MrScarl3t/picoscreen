@@ -64,8 +64,6 @@ ps_err_t ps_fbdev_open_memory_ex(ps_fbdev *fb, int32_t width, int32_t height, ui
     fb->stride = (int32_t)stride;
     fb->bpp = bpp;
     fb->rotation = rotation;
-    fb->width = width;
-    fb->height = height;
     if (bpp == 16) {
         fb->r_off = 11;
         fb->r_len = 5;
@@ -103,9 +101,9 @@ static void clear_buf(uint8_t *buf, const ps_fbdev *fb) {
         return;
     }
     for (y = 0; y < fb->phys_h; y++) {
-        uint8_t *row = buf + (size_t)y * (size_t)fb->stride;
+        uint32_t *row = (uint32_t *)(void *)(buf + (size_t)y * (size_t)fb->stride);
         for (x = 0; x < fb->phys_w; x++) {
-            memcpy(row + (size_t)x * 4u, &alpha, sizeof(alpha));
+            row[x] = alpha;
         }
     }
 }

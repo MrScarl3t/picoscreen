@@ -70,9 +70,11 @@ static void append_string(builder *out, const char *text) {
             append_text(out, escaped);
         } else if (character < 0x20u) {
             append_format(out, "\\u%04x", (unsigned)character);
+        } else if (out->used + 1 >= out->capacity) {
+            out->ok = false;
         } else {
-            char single[2] = {(char)character, '\0'};
-            append_text(out, single);
+            out->buffer[out->used++] = (char)character;
+            out->buffer[out->used] = '\0';
         }
     }
     append_text(out, "\"");

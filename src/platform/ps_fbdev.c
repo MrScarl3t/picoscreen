@@ -74,6 +74,7 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     struct fb_var_screeninfo var;
     struct fb_fix_screeninfo fix;
     size_t length;
+    size_t path_len;
     void *mem;
     int fd;
     if (fb == NULL || !rotation_valid(rotation)) {
@@ -87,7 +88,8 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
             return PS_ERR_IO;
         }
     }
-    if (strlen(path) >= sizeof(fb->path)) {
+    path_len = strlen(path);
+    if (path_len >= sizeof(fb->path)) {
         return PS_ERR_INVALID;
     }
     fd = open(path, O_RDWR | O_CLOEXEC);
@@ -138,7 +140,7 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     }
     fb->rotation = rotation;
     set_logical_size(fb);
-    memcpy(fb->path, path, strlen(path) + 1);
+    memcpy(fb->path, path, path_len + 1);
     fb->smem_len = fix.smem_len;
     fb->mem_size = length;
     fb->mem_owned = false;
@@ -154,7 +156,6 @@ ps_err_t ps_fbdev_open(ps_fbdev *fb, const char *path, int32_t rotation) {
     }
     mem = mmap(NULL, length, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (mem == MAP_FAILED) {
-        free(fb->row_buf);
         close(fd);
         memset(fb, 0, sizeof(*fb));
         fb->fd = -1;

@@ -42,9 +42,9 @@ static ps_err_t send_request(int fd, ps_tls_conn *tls, const char *request, size
     return PS_OK;
 }
 
-static size_t find_header_end(const char *raw, size_t length) {
+static size_t find_header_end(const char *raw, size_t start, size_t length) {
     size_t index;
-    for (index = 0; index + 3 < length; index++) {
+    for (index = start; index + 3 < length; index++) {
         if (raw[index] == '\r' && raw[index + 1] == '\n' && raw[index + 2] == '\r' &&
             raw[index + 3] == '\n') {
             return index + 4;
@@ -78,6 +78,7 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
     char *raw;
     ps_http_chunk_cursor chunks = {0};
     size_t raw_length = 0;
+    size_t header_scan_offset = 0;
     size_t header_length = 0;
     bool header_parsed = false;
     bool chunked = false;
@@ -151,8 +152,9 @@ ps_err_t ps_http_get(const ps_url *url, const char *path, const char *token,
             raw_length += (size_t)received;
         }
         if (!header_parsed) {
-            size_t found = find_header_end(raw, raw_length);
+            size_t found = find_header_end(raw, header_scan_offset, raw_length);
             if (found == 0) {
+                header_scan_offset = raw_length > 3 ? raw_length - 3 : 0;
                 if (raw_length > PS_HTTP_MAX_HEADER || eof) {
                     result = eof ? PS_ERR_IO : PS_ERR_TOO_LARGE;
                 }
