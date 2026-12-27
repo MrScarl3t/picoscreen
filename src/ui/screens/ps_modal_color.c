@@ -276,9 +276,15 @@ static void rainbow_pressed(lv_event_t *e) {
 static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active, const char *label) {
     lv_obj_t *button = ps_ui_m3_button_create(parent, label, PS_UI_M3_BUTTON_TONAL);
     ps_ui_compact_button(button, size + ps_ui_m3_scale_px(12));
-    lv_obj_set_width(button, ps_ui_m3_scale_px(58));
+    int32_t spacing = ps_ui_m3_scale_px(4);
+    int32_t padding = ps_ui_m3_scale_px(8);
+    ps_ui_pad(button, spacing, spacing, 0);
+    ps_ui_pad_horizontal(button, padding);
     lv_obj_set_flex_flow(button, LV_FLEX_FLOW_COLUMN);
-    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
+    lv_obj_t *text = lv_obj_get_child(button, 0);
+    ps_ui_text_font(text, ps_ui_m3_font_base(10));
+    int32_t label_width = text ? lv_obj_get_self_width(text) : 0;
+    lv_obj_set_width(button, LV_MAX(ps_ui_m3_scale_px(58), label_width + 2 * padding));
     ps_ui_m3_button_set_checked(button, active);
     return button;
 }
@@ -308,7 +314,7 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
             lv_obj_add_state(button, LV_STATE_DISABLED);
     }
     lv_obj_t *rainbow = seed_button(parent, button_size, !matched && current != 0, PS_UI_TR(hue));
-    lv_obj_t *pill = ps_ui_m3_rainbow_pill_create(rainbow, swatch_size + 2, (swatch_size * 2) / 3);
+    lv_obj_t *pill = ps_ui_m3_rainbow_pill_create(rainbow, swatch_size, swatch_size);
     lv_obj_set_clickable(pill, false);
     lv_obj_set_event_bubble(pill, true);
     lv_obj_add_event_cb(rainbow, rainbow_pressed, LV_EVENT_CLICKED, NULL);

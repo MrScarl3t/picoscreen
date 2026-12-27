@@ -591,6 +591,10 @@ lv_obj_t *ps_ui_m3_slider_safe_create(lv_obj_t *parent, int32_t min, int32_t max
     inputs_pad_hor(slider, ps_ui_m3_scale_px(-5), LV_PART_KNOB | LV_STATE_PRESSED);
     inputs_pad_ver(slider, ps_ui_m3_scale_px(10), LV_PART_KNOB | LV_STATE_PRESSED);
     ps_ui_m3_num(slider, LV_STYLE_BORDER_WIDTH, 0, LV_PART_KNOB);
+    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_WIDTH, ps_ui_m3_scale_px(2), LV_PART_KNOB);
+    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_PAD, 0, LV_PART_KNOB);
+    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_OPA, LV_OPA_COVER, LV_PART_KNOB);
+    ps_ui_m3_role(slider, LV_STYLE_OUTLINE_COLOR, PS_UI_M3_ROLE_SURFACE, LV_PART_KNOB);
     ps_ui_m3_num(slider, LV_STYLE_SHADOW_WIDTH, 0, LV_PART_KNOB);
     inputs_pad_all(slider, 0, LV_PART_INDICATOR);
     gesture_t *gesture = lv_malloc_zeroed(sizeof(*gesture));
