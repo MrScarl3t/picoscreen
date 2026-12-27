@@ -24,7 +24,14 @@
 /* U+2022 BULLET: the only separator glyph present in the baked Montserrat fonts. */
 #define META_DOT " \xE2\x80\xA2 "
 
-static ps_file_list s_files;
+typedef struct ui_file_cache {
+    ps_file_entry entries[PS_UI_FILES_MAX];
+    uint16_t visible[PS_UI_FILES_MAX];
+    uint16_t count;
+    uint16_t visible_count;
+} ui_file_cache;
+
+static ui_file_cache s_files;
 
 static const char *raw_name(const ps_file_entry *file) {
     if (!file)
@@ -39,8 +46,92 @@ static void tile_pressed(lv_event_t *e) {
     ps_modal_print(ps_ui_layer(), file->path[0] != '\0' ? file->path : file->name);
 }
 
+static const char *path_basename(const char *path) {
+    const char *slash = strrchr(path, '/');
+    return slash != NULL ? slash + 1 : path;
+}
+
+static int compare_name(const ps_file_entry *left, const ps_file_entry *right) {
+    size_t index = 0;
+    while (left->name[index] != '\0' && right->name[index] != '\0') {
+        char a = ps_lower_ascii(left->name[index]);
+        char b = ps_lower_ascii(right->name[index]);
+        if (a != b)
+            return a < b ? -1 : 1;
+        index++;
+    }
+    if (left->name[index] == right->name[index])
+        return 0;
+    return left->name[index] == '\0' ? -1 : 1;
+}
+
+static int compare_entries(const ps_file_entry *left, const ps_file_entry *right,
+                           ps_file_sort sort) {
+    int result = 0;
+    if (sort == PS_FILE_SORT_NEWEST) {
+        result =
+            left->modified == right->modified ? 0 : (left->modified > right->modified ? -1 : 1);
+    } else if (sort == PS_FILE_SORT_OLDEST) {
+        result =
+            left->modified == right->modified ? 0 : (left->modified < right->modified ? -1 : 1);
+    } else if (sort == PS_FILE_SORT_SIZE) {
+        result = left->size == right->size ? 0 : (left->size > right->size ? -1 : 1);
+    } else if (sort == PS_FILE_SORT_DURATION) {
+        result = left->estimated_s == right->estimated_s
+                     ? 0
+                     : (left->estimated_s > right->estimated_s ? -1 : 1);
+    }
+    if (result == 0)
+        result = compare_name(left, right);
+    if (result == 0)
+        result = strcmp(left->path, right->path);
+    return result;
+}
+
+static void cache_add(const ps_file_entry *entry) {
+    const char *name;
+    ps_file_entry copy;
+    if (s_files.count >= PS_UI_FILES_MAX || !ps_file_path_safe(entry->path))
+        return;
+    name = entry->name[0] != '\0' ? entry->name : path_basename(entry->path);
+    if (name[0] == '\0')
+        return;
+    memset(&copy, 0, sizeof(copy));
+    if (!ps_copy_text(copy.path, sizeof(copy.path), entry->path) ||
+        !ps_copy_text(copy.name, sizeof(copy.name), name) ||
+        !ps_copy_text(copy.filament_type, sizeof(copy.filament_type), entry->filament_type) ||
+        !ps_copy_text(copy.thumbnail, sizeof(copy.thumbnail), entry->thumbnail))
+        return;
+    copy.size = entry->size;
+    copy.modified = entry->modified;
+    copy.estimated_s = entry->estimated_s;
+    copy.filament_mm = entry->filament_mm;
+    copy.filament_g = entry->filament_g;
+    s_files.entries[s_files.count++] = copy;
+}
+
+static void cache_apply(const char *query, ps_file_sort sort) {
+    s_files.visible_count = 0;
+    for (uint16_t i = 0; i < s_files.count; i++) {
+        const ps_file_entry *e = &s_files.entries[i];
+        if (!query || query[0] == '\0' || ps_contains_ci(e->name, query) ||
+            ps_contains_ci(e->path, query))
+            s_files.visible[s_files.visible_count++] = i;
+    }
+    for (uint16_t i = 1; i < s_files.visible_count; i++) {
+        uint16_t key = s_files.visible[i];
+        uint16_t j = i;
+        while (j > 0 && compare_entries(&s_files.entries[s_files.visible[j - 1]],
+                                        &s_files.entries[key], sort) > 0) {
+            s_files.visible[j] = s_files.visible[j - 1];
+            j--;
+        }
+        s_files.visible[j] = key;
+    }
+}
+
 static void fill_index(const ps_ui_model *m) {
-    ps_files_init(&s_files);
+    memset(&s_files, 0, sizeof(s_files));
     for (uint8_t i = 0; i < m->file_count && i < PS_UI_FILES_MAX; i++) {
         ps_file_entry entry;
         if (!ps_print_folder_direct(&m->files[i]))
@@ -56,9 +147,9 @@ static void fill_index(const ps_ui_model *m) {
         entry.filament_g = m->files[i].grams;
         if (entry.path[0] == '\0')
             ps_copy_text(entry.path, sizeof(entry.path), entry.name);
-        (void)ps_files_add(&s_files, &entry);
+        cache_add(&entry);
     }
-    ps_files_apply(&s_files, ps_print_query(), ps_print_sort());
+    cache_apply(ps_print_query(), ps_print_sort());
 }
 
 static void append_meta(char *buf, size_t cap, const char *part) {
@@ -255,9 +346,8 @@ static lv_obj_t *files_content(lv_obj_t *parent, const ps_ui_model *m) {
         return content;
     }
     for (uint16_t i = 0; i < s_files.visible_count; i++) {
-        const ps_file_entry *file = ps_files_at(&s_files, i);
-        if (file)
-            (void)file_card(content, file, &grid, &geom);
+        const ps_file_entry *file = &s_files.entries[s_files.visible[i]];
+        (void)file_card(content, file, &grid, &geom);
     }
     return content;
 }
