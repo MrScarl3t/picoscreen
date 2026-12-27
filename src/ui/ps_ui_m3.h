@@ -108,7 +108,6 @@ void ps_ui_m3_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape);
 int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape);
 int32_t ps_ui_m3_space(int32_t units);
 /* Density for first-party layout values expressed in dp. */
-m3_density_t ps_ui_m3_layout_density(void);
 int32_t ps_ui_m3_scale_px(int32_t px);
 bool ps_ui_m3_compact(void);
 bool ps_ui_m3_dark(void);
@@ -123,53 +122,27 @@ uint32_t ps_ui_m3_darken_rgb(uint32_t rgb, float t);
 /* Token table lifecycle and metrics. */
 void ps_ui_m3_tokens_init(uint32_t seed_rgb, ps_ui_m3_mode_t mode);
 void ps_ui_m3_tokens_retheme(uint32_t seed_rgb, ps_ui_m3_mode_t mode);
-void ps_ui_m3_tokens_set_seed(uint32_t seed_rgb);
 void ps_ui_m3_tokens_set_mode(ps_ui_m3_mode_t mode);
 uint32_t ps_ui_m3_tokens_seed(void);
 ps_ui_m3_mode_t ps_ui_m3_tokens_mode(void);
-ps_ui_m3_mode_t ps_ui_m3_mode(void);
 void ps_ui_m3_tokens_set_font_family(ps_ui_m3_font_family_t family);
 ps_ui_m3_font_family_t ps_ui_m3_tokens_font_family(void);
 const lv_font_t *ps_ui_m3_tokens_font_resolve(const lv_font_t *font);
 void ps_ui_m3_tokens_set_scale_pct(int32_t pct);
 int32_t ps_ui_m3_tokens_scale_pct(void);
-int32_t ps_ui_m3_tokens_scale_px(int32_t px);
-int32_t ps_ui_m3_tokens_panel_dp(int32_t pixels);
 int32_t ps_ui_m3_panel_dp(int32_t pixels);
 bool ps_ui_m3_tokens_compact(void);
 void ps_ui_m3_tokens_set_compact(bool compact);
-uint32_t ps_ui_m3_tokens_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct);
 uint32_t ps_ui_m3_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct);
-uint32_t ps_ui_m3_tokens_color_hex(ps_ui_m3_color_role_t role);
-uint32_t ps_ui_m3_color_hex(ps_ui_m3_color_role_t role);
-lv_color_t ps_ui_m3_tokens_color(ps_ui_m3_color_role_t role);
-double ps_ui_m3_tokens_role_contrast(ps_ui_m3_color_role_t fg, ps_ui_m3_color_role_t bg);
 double ps_ui_m3_role_contrast(ps_ui_m3_color_role_t fg, ps_ui_m3_color_role_t bg);
-int32_t ps_ui_m3_tokens_shape_card_radius(void);
-int32_t ps_ui_m3_tokens_shape_modal_radius(void);
 int32_t ps_ui_m3_shape_card_radius(void);
-int32_t ps_ui_m3_shape_modal_radius(void);
 
 /* Shared styles: borrowed const tables, refreshed in place on retheme or scale change. */
-const lv_style_t *ps_ui_m3_tokens_bg_style(ps_ui_m3_color_role_t role);
-const lv_style_t *ps_ui_m3_tokens_fg_style(ps_ui_m3_color_role_t role);
-const lv_style_t *ps_ui_m3_tokens_outline_style(ps_ui_m3_color_role_t role);
-const lv_style_t *ps_ui_m3_tokens_shape_style(ps_ui_m3_shape_t shape);
-const lv_style_t *ps_ui_m3_tokens_text_style(ps_ui_m3_text_role_t role);
 const lv_style_t *ps_ui_m3_bg_style(ps_ui_m3_color_role_t role);
 const lv_style_t *ps_ui_m3_fg_style(ps_ui_m3_color_role_t role);
-const lv_style_t *ps_ui_m3_outline_style(ps_ui_m3_color_role_t role);
-const lv_style_t *ps_ui_m3_shape_style(ps_ui_m3_shape_t shape);
 const lv_style_t *ps_ui_m3_text_style(ps_ui_m3_text_role_t role);
 
 /* Shared style wrappers for migrated callers. */
-void ps_ui_m3_tokens_style_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_style_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_style_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_style_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_style_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape);
-void ps_ui_m3_tokens_style_apply_text(lv_obj_t *obj, ps_ui_m3_text_role_t text_role,
-                                      ps_ui_m3_color_role_t color_role);
 void ps_ui_m3_style_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
 void ps_ui_m3_style_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role);
 void ps_ui_m3_style_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
@@ -177,17 +150,8 @@ void ps_ui_m3_style_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role);
 void ps_ui_m3_style_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape);
 void ps_ui_m3_style_apply_text(lv_obj_t *obj, ps_ui_m3_text_role_t text_role,
                                ps_ui_m3_color_role_t color_role);
-void ps_ui_m3_tokens_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role);
-void ps_ui_m3_tokens_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape);
-lv_obj_t *ps_ui_m3_tokens_label_create(lv_obj_t *parent, const char *text,
-                                       ps_ui_m3_text_role_t text_role,
-                                       ps_ui_m3_color_role_t color_role);
 lv_obj_t *ps_ui_m3_label_create(lv_obj_t *parent, const char *text, ps_ui_m3_text_role_t text_role,
                                 ps_ui_m3_color_role_t color_role);
-lv_obj_t *ps_ui_m3_tokens_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height);
 lv_obj_t *ps_ui_m3_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height);
 
 /* Motion policy, spring paths, and speed scaling. */
@@ -195,7 +159,6 @@ void ps_ui_m3_motion_set_mode(ps_ui_m3_motion_mode_t mode);
 ps_ui_m3_motion_mode_t ps_ui_m3_motion_mode(void);
 bool ps_ui_m3_motion_suspended(void);
 void ps_ui_m3_motion_set_decorations_paused(bool paused);
-bool ps_ui_m3_motion_decorations_enabled(void);
 void ps_ui_m3_motion_set_speed(uint32_t percent);
 int32_t ps_ui_m3_motion_get_speed(void);
 lv_anim_path_cb_t ps_ui_m3_motion_path(ps_ui_m3_spring_kind_t spring);
@@ -211,10 +174,6 @@ void ps_ui_m3_untrack_timer(lv_timer_t *timer);
 const lv_font_t *ps_ui_m3_font_px(int32_t px, uint16_t weight);
 const lv_font_t *ps_ui_m3_font_base(int32_t px);
 const lv_font_t *ps_ui_m3_font_resolve(const lv_font_t *legacy);
-
-/* Material Symbols Outlined helper for migrated chrome. */
-lv_obj_t *ps_ui_m3_symbol(lv_obj_t *parent, m3_material_symbol_t glyph, float slot_dp,
-                          float live_dp, ps_ui_m3_color_role_t role);
 
 /* Local style helpers shared by migrated shell and overlay modules. */
 void ps_ui_m3_num(lv_obj_t *obj, lv_style_prop_t prop, int32_t value, lv_style_selector_t sel);

@@ -11,6 +11,8 @@
 #include "core/ps_ui_palette.h"
 #include "m3_dynamic_color_hct.h"
 #include "m3_roboto_fonts.h"
+#include "src/core/lv_obj_private.h"
+#include "src/core/lv_obj_style_private.h"
 #include "ui/ps_ui_symbol_fonts.h"
 
 #include <math.h>
@@ -32,7 +34,7 @@ static const m3_corner_t s_corners[PS_UI_M3_SHAPE_COUNT] = {
 
 static uint32_t s_colors[PS_UI_M3_ROLE_COUNT];
 static lv_style_t s_bg[PS_UI_M3_ROLE_COUNT];
-static lv_style_t s_fill[PS_UI_M3_ROLE_COUNT];
+static lv_style_t s_surface_fill;
 static lv_style_t s_fg[PS_UI_M3_ROLE_COUNT];
 static lv_style_t s_outline[PS_UI_M3_ROLE_COUNT];
 static lv_style_t s_text[PS_UI_M3_TEXT_COUNT];
@@ -209,16 +211,12 @@ static const lv_font_t *tokens_font_resolve(const lv_font_t *font) {
     return family_font(font_for_scaled_base((float)base, font_scale_pct(), 0));
 }
 
-m3_density_t ps_ui_m3_layout_density(void) {
+static m3_density_t layout_density(void) {
     return (m3_density_t){.dpi = 160.0F * (float)s_scale_pct / 100.0F, .font_scale = 1.0F};
 }
 
 int32_t ps_ui_m3_scale_px(int32_t px) {
-    return m3_dp(ps_ui_m3_layout_density(), (float)px);
-}
-
-int32_t ps_ui_m3_tokens_scale_px(int32_t px) {
-    return ps_ui_m3_scale_px(px);
+    return m3_dp(layout_density(), (float)px);
 }
 
 int32_t ps_ui_m3_panel_dp(int32_t pixels) {
@@ -226,10 +224,6 @@ int32_t ps_ui_m3_panel_dp(int32_t pixels) {
         return 0;
     m3_density_t inverse_density = {.dpi = 16000.0F / (float)s_scale_pct};
     return m3_dp(inverse_density, (float)pixels);
-}
-
-int32_t ps_ui_m3_tokens_panel_dp(int32_t pixels) {
-    return ps_ui_m3_panel_dp(pixels);
 }
 
 void ps_ui_m3_tokens_set_scale_pct(int32_t pct) {
@@ -342,10 +336,6 @@ static void init_styles(void) {
         lv_style_set_bg_color(&s_bg[i], white);
         lv_style_set_border_width(&s_bg[i], 0);
 
-        lv_style_init(&s_fill[i]);
-        lv_style_set_bg_opa(&s_fill[i], LV_OPA_COVER);
-        lv_style_set_bg_color(&s_fill[i], white);
-
         lv_style_init(&s_fg[i]);
         lv_style_set_text_color(&s_fg[i], black);
 
@@ -360,6 +350,9 @@ static void init_styles(void) {
     }
     for (int32_t i = 0; i < PS_UI_M3_SHAPE_COUNT; i++)
         lv_style_init(&s_shape[i]);
+    lv_style_init(&s_surface_fill);
+    lv_style_set_bg_opa(&s_surface_fill, LV_OPA_COVER);
+    lv_style_set_bg_color(&s_surface_fill, white);
     apply_metrics();
     s_style_ready = true;
 }
@@ -368,10 +361,11 @@ static void apply_styles(void) {
     for (int32_t i = 0; i < PS_UI_M3_ROLE_COUNT; i++) {
         lv_color_t c = ps_ui_m3_color_from_rgb(s_colors[i]);
         lv_style_set_bg_color(&s_bg[i], c);
-        lv_style_set_bg_color(&s_fill[i], c);
         lv_style_set_text_color(&s_fg[i], c);
         lv_style_set_border_color(&s_outline[i], c);
     }
+    lv_style_set_bg_color(&s_surface_fill,
+                          ps_ui_m3_color_from_rgb(s_colors[PS_UI_M3_ROLE_SURFACE]));
     lv_color_t surface_text = ps_ui_m3_color_from_rgb(s_colors[PS_UI_M3_ROLE_ON_SURFACE]);
     for (int32_t i = 0; i < PS_UI_M3_TEXT_COUNT; i++)
         lv_style_set_text_color(&s_text[i], surface_text);
@@ -393,10 +387,6 @@ void ps_ui_m3_tokens_retheme(uint32_t seed_rgb, ps_ui_m3_mode_t mode) {
     ps_ui_m3_tokens_init(seed_rgb, mode);
 }
 
-void ps_ui_m3_tokens_set_seed(uint32_t seed_rgb) {
-    ps_ui_m3_tokens_init(seed_rgb, s_mode);
-}
-
 void ps_ui_m3_tokens_set_mode(ps_ui_m3_mode_t mode) {
     ps_ui_m3_tokens_init(s_seed, mode);
 }
@@ -409,78 +399,24 @@ ps_ui_m3_mode_t ps_ui_m3_tokens_mode(void) {
     return s_mode;
 }
 
-ps_ui_m3_mode_t ps_ui_m3_mode(void) {
-    return s_mode;
-}
-
-uint32_t ps_ui_m3_tokens_color_hex(ps_ui_m3_color_role_t role) {
-    return PS_UI_M3_ROLE_OK(role) ? s_colors[role] : 0;
-}
-
-uint32_t ps_ui_m3_color_hex(ps_ui_m3_color_role_t role) {
-    return ps_ui_m3_tokens_color_hex(role);
-}
-
-lv_color_t ps_ui_m3_tokens_color(ps_ui_m3_color_role_t role) {
-    return lv_color_make((uint8_t)((ps_ui_m3_tokens_color_hex(role) >> 16) & 0xFFu),
-                         (uint8_t)((ps_ui_m3_tokens_color_hex(role) >> 8) & 0xFFu),
-                         (uint8_t)(ps_ui_m3_tokens_color_hex(role) & 0xFFu));
-}
-
-double ps_ui_m3_tokens_role_contrast(ps_ui_m3_color_role_t fg, ps_ui_m3_color_role_t bg) {
-    return ps_ui_color_contrast(ps_ui_m3_tokens_color_hex(fg), ps_ui_m3_tokens_color_hex(bg));
-}
-
 double ps_ui_m3_role_contrast(ps_ui_m3_color_role_t fg, ps_ui_m3_color_role_t bg) {
-    return ps_ui_m3_tokens_role_contrast(fg, bg);
-}
-
-uint32_t ps_ui_m3_tokens_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct) {
-    return ps_ui_palette_hsl_to_rgb(hue_deg, sat_pct, light_pct);
+    return ps_ui_color_contrast(ps_ui_m3_role_rgb(fg), ps_ui_m3_role_rgb(bg));
 }
 
 uint32_t ps_ui_m3_hsl_to_rgb(double hue_deg, double sat_pct, double light_pct) {
     return ps_ui_palette_hsl_to_rgb(hue_deg, sat_pct, light_pct);
 }
 
-const lv_style_t *ps_ui_m3_tokens_bg_style(ps_ui_m3_color_role_t role) {
+const lv_style_t *ps_ui_m3_bg_style(ps_ui_m3_color_role_t role) {
     return PS_UI_M3_ROLE_OK(role) ? &s_bg[role] : &s_bg[PS_UI_M3_ROLE_SURFACE];
 }
 
-const lv_style_t *ps_ui_m3_tokens_fg_style(ps_ui_m3_color_role_t role) {
+const lv_style_t *ps_ui_m3_fg_style(ps_ui_m3_color_role_t role) {
     return PS_UI_M3_ROLE_OK(role) ? &s_fg[role] : &s_fg[PS_UI_M3_ROLE_ON_SURFACE];
 }
 
-const lv_style_t *ps_ui_m3_tokens_outline_style(ps_ui_m3_color_role_t role) {
-    return PS_UI_M3_ROLE_OK(role) ? &s_outline[role] : &s_outline[PS_UI_M3_ROLE_OUTLINE];
-}
-
-const lv_style_t *ps_ui_m3_tokens_shape_style(ps_ui_m3_shape_t shape) {
-    return PS_UI_M3_SHAPE_OK(shape) ? &s_shape[shape] : &s_shape[PS_UI_M3_SHAPE_MD];
-}
-
-const lv_style_t *ps_ui_m3_tokens_text_style(ps_ui_m3_text_role_t role) {
-    return PS_UI_M3_TEXT_OK(role) ? &s_text[role] : &s_text[PS_UI_M3_TEXT_BODY];
-}
-
-const lv_style_t *ps_ui_m3_bg_style(ps_ui_m3_color_role_t role) {
-    return ps_ui_m3_tokens_bg_style(role);
-}
-
-const lv_style_t *ps_ui_m3_fg_style(ps_ui_m3_color_role_t role) {
-    return ps_ui_m3_tokens_fg_style(role);
-}
-
-const lv_style_t *ps_ui_m3_outline_style(ps_ui_m3_color_role_t role) {
-    return ps_ui_m3_tokens_outline_style(role);
-}
-
-const lv_style_t *ps_ui_m3_shape_style(ps_ui_m3_shape_t shape) {
-    return ps_ui_m3_tokens_shape_style(shape);
-}
-
 const lv_style_t *ps_ui_m3_text_style(ps_ui_m3_text_role_t role) {
-    return ps_ui_m3_tokens_text_style(role);
+    return PS_UI_M3_TEXT_OK(role) ? &s_text[role] : &s_text[PS_UI_M3_TEXT_BODY];
 }
 
 int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape) {
@@ -488,7 +424,7 @@ int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape) {
     /* LVGL resolves the full radius against the object's short edge at draw time. */
     if (corner == M3_CORNER_FULL)
         return LV_RADIUS_CIRCLE;
-    return m3_dp(ps_ui_m3_layout_density(), m3_corner_dp(corner, 0.0F));
+    return m3_dp(layout_density(), m3_corner_dp(corner, 0.0F));
 }
 
 int32_t ps_ui_m3_space(int32_t units) {
@@ -519,104 +455,62 @@ int32_t ps_ui_m3_shape_card_radius(void) {
     return ps_ui_m3_shape_radius(ps_ui_m3_tokens_compact() ? PS_UI_M3_SHAPE_MD : PS_UI_M3_SHAPE_LG);
 }
 
-int32_t ps_ui_m3_shape_modal_radius(void) {
-    return ps_ui_m3_shape_radius(ps_ui_m3_tokens_compact() ? PS_UI_M3_SHAPE_LG : PS_UI_M3_SHAPE_XL);
-}
-
-int32_t ps_ui_m3_tokens_shape_card_radius(void) {
-    return ps_ui_m3_shape_card_radius();
-}
-
-int32_t ps_ui_m3_tokens_shape_modal_radius(void) {
-    return ps_ui_m3_shape_modal_radius();
+static void replace_role_style(lv_obj_t *obj, const lv_style_t *table, ps_ui_m3_color_role_t role,
+                               ps_ui_m3_color_role_t fallback) {
+    if (!obj)
+        return;
+    const lv_style_t *next = &table[PS_UI_M3_ROLE_OK(role) ? role : fallback];
+    uintptr_t lo = (uintptr_t)table;
+    uintptr_t hi = (uintptr_t)(table + PS_UI_M3_ROLE_COUNT);
+    for (uint32_t i = obj->style_cnt; i > 0; i--) {
+        const lv_obj_style_t *entry = &obj->styles[i - 1];
+        if (entry->selector != 0 || entry->is_local || entry->is_theme || entry->is_trans)
+            continue;
+        uintptr_t addr = (uintptr_t)entry->style;
+        if (addr >= lo && addr < hi && entry->style != next)
+            lv_obj_remove_style(obj, entry->style, 0);
+    }
+    lv_obj_add_style(obj, next, 0);
 }
 
 void ps_ui_m3_style_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    if (obj)
-        lv_obj_add_style(
-            obj, PS_UI_M3_ROLE_OK(role) ? &s_fill[role] : &s_fill[PS_UI_M3_ROLE_SURFACE], 0);
+    if (!obj)
+        return;
+    if (role == PS_UI_M3_ROLE_SURFACE || !PS_UI_M3_ROLE_OK(role)) {
+        lv_obj_remove_local_style_prop(obj, LV_STYLE_BG_COLOR, 0);
+        lv_obj_remove_local_style_prop(obj, LV_STYLE_BG_OPA, 0);
+        lv_obj_add_style(obj, &s_surface_fill, 0);
+        return;
+    }
+    lv_obj_remove_style(obj, &s_surface_fill, 0);
+    ps_ui_m3_num(obj, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_role(obj, LV_STYLE_BG_COLOR, role, 0);
 }
 
 void ps_ui_m3_style_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    if (!obj)
-        return;
-    for (int i = 0; i < PS_UI_M3_ROLE_COUNT; i++)
-        lv_obj_remove_style(obj, &s_bg[i], 0);
-    lv_obj_add_style(obj, ps_ui_m3_tokens_bg_style(role), 0);
+    replace_role_style(obj, s_bg, role, PS_UI_M3_ROLE_SURFACE);
 }
 
 void ps_ui_m3_style_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    if (!obj)
-        return;
-    for (int i = 0; i < PS_UI_M3_ROLE_COUNT; i++)
-        lv_obj_remove_style(obj, &s_fg[i], 0);
-    lv_obj_add_style(obj, ps_ui_m3_tokens_fg_style(role), 0);
+    replace_role_style(obj, s_fg, role, PS_UI_M3_ROLE_ON_SURFACE);
 }
 
 void ps_ui_m3_style_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    if (!obj)
-        return;
-    for (int i = 0; i < PS_UI_M3_ROLE_COUNT; i++)
-        lv_obj_remove_style(obj, &s_outline[i], 0);
-    lv_obj_add_style(obj, ps_ui_m3_tokens_outline_style(role), 0);
+    replace_role_style(obj, s_outline, role, PS_UI_M3_ROLE_OUTLINE);
 }
 
 void ps_ui_m3_style_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape) {
     if (obj)
-        lv_obj_add_style(obj, ps_ui_m3_tokens_shape_style(shape), 0);
+        lv_obj_add_style(
+            obj, PS_UI_M3_SHAPE_OK(shape) ? &s_shape[shape] : &s_shape[PS_UI_M3_SHAPE_MD], 0);
 }
 
 void ps_ui_m3_style_apply_text(lv_obj_t *obj, ps_ui_m3_text_role_t text_role,
                                ps_ui_m3_color_role_t color_role) {
     if (!obj)
         return;
-    lv_obj_add_style(obj, ps_ui_m3_tokens_text_style(text_role), 0);
-    lv_obj_add_style(obj, ps_ui_m3_tokens_fg_style(color_role), 0);
-}
-
-void ps_ui_m3_tokens_style_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_bg(obj, role);
-}
-
-void ps_ui_m3_tokens_style_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_fill(obj, role);
-}
-
-void ps_ui_m3_tokens_style_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_fg(obj, role);
-}
-
-void ps_ui_m3_tokens_style_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_outline(obj, role);
-}
-
-void ps_ui_m3_tokens_style_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape) {
-    ps_ui_m3_style_apply_shape(obj, shape);
-}
-
-void ps_ui_m3_tokens_style_apply_text(lv_obj_t *obj, ps_ui_m3_text_role_t text_role,
-                                      ps_ui_m3_color_role_t color_role) {
-    ps_ui_m3_style_apply_text(obj, text_role, color_role);
-}
-
-void ps_ui_m3_tokens_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_bg(obj, role);
-}
-
-void ps_ui_m3_tokens_apply_fill(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_fill(obj, role);
-}
-
-void ps_ui_m3_tokens_apply_fg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_fg(obj, role);
-}
-
-void ps_ui_m3_tokens_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
-    ps_ui_m3_style_apply_outline(obj, role);
-}
-
-void ps_ui_m3_tokens_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape) {
-    ps_ui_m3_style_apply_shape(obj, shape);
+    lv_obj_add_style(obj, ps_ui_m3_text_style(text_role), 0);
+    lv_obj_add_style(obj, ps_ui_m3_fg_style(color_role), 0);
 }
 
 lv_obj_t *ps_ui_m3_label_create(lv_obj_t *parent, const char *text, ps_ui_m3_text_role_t text_role,
@@ -627,12 +521,6 @@ lv_obj_t *ps_ui_m3_label_create(lv_obj_t *parent, const char *text, ps_ui_m3_tex
     ps_ui_m3_style_apply_text(label, text_role, color_role);
     lv_label_set_text(label, text ? text : "");
     return label;
-}
-
-lv_obj_t *ps_ui_m3_tokens_label_create(lv_obj_t *parent, const char *text,
-                                       ps_ui_m3_text_role_t text_role,
-                                       ps_ui_m3_color_role_t color_role) {
-    return ps_ui_m3_label_create(parent, text, text_role, color_role);
 }
 
 lv_obj_t *ps_ui_m3_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height) {
@@ -684,10 +572,6 @@ lv_obj_t *ps_ui_m3_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t 
         ps_ui_m3_num(band, LV_STYLE_RADIUS, 0, 0);
     }
     return pill;
-}
-
-lv_obj_t *ps_ui_m3_tokens_rainbow_pill_create(lv_obj_t *parent, int32_t width, int32_t height) {
-    return ps_ui_m3_rainbow_pill_create(parent, width, height);
 }
 
 /* Motion solver and policy. */
@@ -768,10 +652,6 @@ void ps_ui_m3_motion_set_decorations_paused(bool paused) {
         return;
     s_motion_decorations_paused = paused;
     notify_indicator_motion();
-}
-
-bool ps_ui_m3_motion_decorations_enabled(void) {
-    return s_motion_mode == PS_UI_M3_MOTION_EXPRESSIVE && !s_motion_decorations_paused;
 }
 
 void ps_ui_m3_motion_set_speed(uint32_t percent) {
@@ -987,23 +867,6 @@ const lv_font_t *ps_ui_m3_tokens_font_resolve(const lv_font_t *font) {
     return tokens_font_resolve(font);
 }
 
-lv_obj_t *ps_ui_m3_symbol(lv_obj_t *parent, m3_material_symbol_t glyph, float slot_dp,
-                          float live_dp, ps_ui_m3_color_role_t role) {
-    if (!parent)
-        return NULL;
-    lv_obj_t *image = lv_image_create(parent);
-    if (!image)
-        return NULL;
-    float live = live_dp > 0.0f ? live_dp : (slot_dp > 0.0f ? slot_dp : 20.0f);
-    if (!m3_material_symbol_apply_sized(image, glyph, s_ctx.density, role_color(role), live)) {
-        lv_obj_delete(image);
-        return NULL;
-    }
-    if (slot_dp > 0.0f && m3_dp(s_ctx.density, slot_dp) > m3_dp(s_ctx.density, live))
-        lv_obj_center(image);
-    return image;
-}
-
 void ps_ui_m3_num(lv_obj_t *obj, lv_style_prop_t prop, int32_t value, lv_style_selector_t sel) {
     if (!obj)
         return;
@@ -1046,7 +909,7 @@ lv_color_t ps_ui_m3_role_color(ps_ui_m3_color_role_t role) {
 }
 
 uint32_t ps_ui_m3_role_rgb(ps_ui_m3_color_role_t role) {
-    return ps_ui_m3_tokens_color_hex(role);
+    return PS_UI_M3_ROLE_OK(role) ? s_colors[role] : 0;
 }
 
 void ps_ui_m3_apply_bg(lv_obj_t *obj, ps_ui_m3_color_role_t role) {
@@ -1074,7 +937,8 @@ bool ps_ui_m3_dark(void) {
 }
 
 bool ps_ui_m3_decorations_enabled(void) {
-    return !s_frozen && resolve_motion() == M3_EXPRESSIVE && ps_ui_m3_motion_decorations_enabled();
+    return !s_frozen && resolve_motion() == M3_EXPRESSIVE &&
+           s_motion_mode == PS_UI_M3_MOTION_EXPRESSIVE && !s_motion_decorations_paused;
 }
 
 uint32_t ps_ui_m3_generation(void) {
