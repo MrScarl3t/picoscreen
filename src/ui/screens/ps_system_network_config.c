@@ -12,6 +12,8 @@
 #include <string.h>
 
 #include "config/ps_policy.h"
+#include "m3_ime_bridge.h"
+#include "m3_tpl_text_field.h"
 #include "net/ps_addr.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -21,6 +23,14 @@
 #include "ui/screens/ps_system_pages_int.h"
 #include "ui/screens/ps_text_keyboard.h"
 #include "ui/widgets/ps_ui_widgets.h"
+
+typedef struct net_field_state {
+    m3_tpl_text_field_state_t field;
+    m3_ime_bridge_t ime;
+    uint64_t ime_session;
+    lv_obj_t *mirror;
+    bool syncing;
+} net_field_state;
 
 enum { F_IFACE, F_IP, F_GW, F_DNS1, F_DNS2, NET_FIELDS };
 
@@ -90,13 +100,145 @@ static void cfg_load(const char *iface, const char *ip, const char *gateway) {
     s_ip_mode = saved.ip_mode;
     s_dns_mode = saved.dns_mode;
 }
-static lv_obj_t *new_textarea(lv_obj_t *parent, const char *text, const char *placeholder) {
-    lv_obj_t *ta = lv_textarea_create(parent);
+static bool net_ime_commit(void *user, const char *text) {
+    net_field_state *st = user;
+    if (!st || !st->field.root || !text)
+        return false;
+    m3_tpl_text_field_select(&st->field, 0, st->field.length);
+    if (st->field.anchor == st->field.cursor && !*text)
+        return true;
+    return m3_tpl_text_field_replace_selection(&st->field, text);
+}
+static void net_text_changed(const char *text, void *user) {
+    net_field_state *st = user;
+    if (!st || st->syncing || !st->mirror)
+        return;
+    st->syncing = true;
+    lv_textarea_set_text(st->mirror, text ? text : "");
+    st->syncing = false;
+}
+static void net_mirror_changed(lv_event_t *e) {
+    net_field_state *st = lv_event_get_user_data(e);
+    if (!st || st->syncing || !st->field.root)
+        return;
+    const char *text = lv_textarea_get_text(st->mirror);
+    st->syncing = true;
+    if (st->ime_session) {
+        (void)m3_ime_bridge_commit(&st->ime, st->ime_session, text ? text : "");
+    } else {
+        m3_tpl_text_field_select(&st->field, 0, st->field.length);
+        if (st->field.anchor != st->field.cursor || (text && *text))
+            (void)m3_tpl_text_field_replace_selection(&st->field, text ? text : "");
+    }
+    st->syncing = false;
+}
+static void net_mirror_focus(lv_event_t *e) {
+    net_field_state *st = lv_event_get_user_data(e);
+    if (!st || !st->field.root)
+        return;
+    if (lv_event_get_code(e) == LV_EVENT_FOCUSED) {
+        (void)lv_obj_send_event(st->field.root, LV_EVENT_FOCUSED, NULL);
+        if (!st->ime_session)
+            st->ime_session = m3_ime_bridge_open(&st->ime, st->field.root, net_ime_commit, st);
+    } else {
+        m3_ime_bridge_close(&st->ime);
+        st->ime_session = 0;
+        (void)lv_obj_send_event(st->field.root, LV_EVENT_DEFOCUSED, NULL);
+    }
+}
+static void net_field_delete(lv_event_t *e) {
+    net_field_state *st = lv_event_get_user_data(e);
+    if (!st)
+        return;
+    m3_ime_bridge_close(&st->ime);
+    st->ime_session = 0;
+    if (st->mirror) {
+        lv_obj_remove_event_cb_with_user_data(st->mirror, net_mirror_changed, st);
+        lv_obj_remove_event_cb_with_user_data(st->mirror, net_mirror_focus, st);
+        st->mirror = NULL;
+    }
+    lv_free(st);
+}
+static lv_obj_t *new_textarea(lv_obj_t *parent, const char *label, const char *text,
+                              const char *placeholder, bool compact) {
+    lv_obj_t *slot = lv_obj_create(parent);
+    lv_obj_remove_style_all(slot);
+    lv_obj_set_scrollable(slot, false);
+    if (compact) {
+        int32_t h = ps_ui_m3_scale_px(40);
+        lv_obj_set_width(slot, 0);
+        lv_obj_set_flex_grow(slot, 1);
+        lv_obj_set_height(slot, h);
+    } else {
+        lv_obj_set_size(slot, LV_PCT(100), LV_SIZE_CONTENT);
+    }
+    lv_obj_t *ta = lv_textarea_create(slot);
     lv_textarea_set_one_line(ta, true);
     lv_textarea_set_placeholder_text(ta, placeholder ? placeholder : "");
     lv_textarea_set_text(ta, text ? text : "");
-    lv_obj_set_width(ta, LV_PCT(100));
-    ps_ui_input_style(ta);
+    lv_obj_set_scrollbar_mode(ta, LV_SCROLLBAR_MODE_OFF);
+    net_field_state *st = lv_malloc_zeroed(sizeof(*st));
+    if (st) {
+        const m3_tpl_text_field_cfg_t cfg = {
+            .variant = M3_TEXT_FIELD_OUTLINED,
+            .label = compact ? (placeholder ? placeholder : "") : (label ? label : ""),
+            .text = text ? text : "",
+            .changed = net_text_changed,
+            .user = st,
+            .read_only = compact,
+        };
+        lv_obj_t *root = m3_tpl_text_field_create(slot, ps_ui_m3_context(), &st->field, &cfg);
+        if (!root || !lv_obj_add_event_cb(root, net_field_delete, LV_EVENT_DELETE, st)) {
+            m3_tpl_text_field_destroy(&st->field);
+            lv_free(st);
+            lv_obj_set_width(ta, LV_PCT(100));
+            ps_ui_input_style(ta);
+            return ta;
+        }
+        st->mirror = ta;
+        ps_ui_m3_num(root, LV_STYLE_MAX_WIDTH, LV_COORD_MAX, 0);
+        if (compact) {
+            int32_t h = ps_ui_m3_scale_px(40);
+            const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(14));
+            int32_t line_h = lv_font_get_line_height(font);
+            int32_t inset = m3_dp(st->field.ctx->density, 16);
+            lv_label_set_text(st->field.floating, "");
+            lv_obj_set_hidden(st->field.floating, true);
+            lv_obj_set_hidden(st->field.supporting, true);
+            ps_ui_m3_num(root, LV_STYLE_PAD_TOP, 0, 0);
+            ps_ui_m3_num(root, LV_STYLE_PAD_ROW, 0, 0);
+            lv_obj_set_ext_draw_size(st->field.face, 0);
+            lv_obj_set_size(root, LV_PCT(100), h);
+            st->field.field_height = h;
+            lv_obj_set_height(st->field.face, h);
+            lv_obj_set_height(st->field.viewport, line_h);
+            ps_ui_m3_num(st->field.row, LV_STYLE_PAD_TOP, 0, 0);
+            ps_ui_m3_num(st->field.row, LV_STYLE_PAD_BOTTOM, 0, 0);
+            ps_ui_m3_num(st->field.row, LV_STYLE_PAD_LEFT, inset, 0);
+            ps_ui_text_font(st->field.label, font);
+            ps_ui_text_font(st->field.value, font);
+            ps_ui_m3_num(st->field.label, LV_STYLE_MAX_WIDTH, LV_PCT(96), 0);
+            lv_label_set_long_mode(st->field.label, LV_LABEL_LONG_DOT);
+            lv_obj_set_pos(st->field.label, inset, (h - line_h) / 2);
+            lv_obj_update_layout(root);
+            lv_obj_set_size(ta, LV_PCT(100), LV_PCT(100));
+            ps_ui_transparent(ta);
+            ps_ui_m3_num(ta, LV_STYLE_OPA, LV_OPA_TRANSP, LV_PART_MAIN);
+            ps_ui_m3_num(ta, LV_STYLE_TEXT_OPA, LV_OPA_TRANSP, LV_PART_MAIN);
+            ps_ui_m3_num(ta, LV_STYLE_TEXT_OPA, LV_OPA_TRANSP, LV_PART_TEXTAREA_PLACEHOLDER);
+            ps_ui_m3_num(ta, LV_STYLE_BG_OPA, LV_OPA_TRANSP, LV_PART_CURSOR);
+            lv_obj_move_foreground(ta);
+            lv_obj_set_ext_click_area(ta, ps_ui_m3_scale_px(4));
+        } else {
+            lv_obj_set_hidden(ta, true);
+        }
+        lv_obj_add_event_cb(ta, net_mirror_changed, LV_EVENT_VALUE_CHANGED, st);
+        lv_obj_add_event_cb(ta, net_mirror_focus, LV_EVENT_FOCUSED, st);
+        lv_obj_add_event_cb(ta, net_mirror_focus, LV_EVENT_DEFOCUSED, st);
+    } else {
+        lv_obj_set_width(ta, LV_PCT(100));
+        ps_ui_input_style(ta);
+    }
     return ta;
 }
 static void ip_sel(lv_event_t *e) {
@@ -136,8 +278,8 @@ static void field_clicked(lv_event_t *e) {
     s_kb_index = index;
     lv_obj_add_event_cb(dialog, kb_closed, LV_EVENT_DELETE, NULL);
     lv_obj_t *body = ps_ui_m3_modal_body(dialog);
-    s_kb_input =
-        new_textarea(body, s_field_data[index], ps_tr(s_field_placeholders[index], language));
+    s_kb_input = new_textarea(body, ps_tr(s_field_names[index], language), s_field_data[index],
+                              ps_tr(s_field_placeholders[index], language), false);
     lv_textarea_set_max_length(s_kb_input, sizeof(s_field_data[index]) - 1);
     if (ps_text_keyboard(body, s_kb_input) == NULL) {
         ps_ui_m3_modal_close(dialog);
@@ -237,14 +379,8 @@ void ps_system_network_build_config(lv_obj_t *parent, const char *iface, const c
                                         PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         lv_obj_set_width(label, LV_PCT(22));
         ps_ui_single_line(label);
-        lv_obj_t *ta =
-            new_textarea(field, s_field_data[i], ps_tr(s_field_placeholders[i], language));
-        lv_obj_set_width(ta, 0);
-        lv_obj_set_flex_grow(ta, 1);
-        lv_obj_set_height(ta, ps_ui_m3_scale_px(40));
-        lv_obj_set_ext_click_area(ta, ps_ui_m3_scale_px(4));
-        lv_obj_set_scrollbar_mode(ta, LV_SCROLLBAR_MODE_OFF);
-        ps_ui_text_font(ta, ps_ui_m3_font_base(14));
+        lv_obj_t *ta = new_textarea(field, ps_tr(s_field_names[i], language), s_field_data[i],
+                                    ps_tr(s_field_placeholders[i], language), true);
         lv_obj_add_event_cb(ta, field_clicked, LV_EVENT_CLICKED, (void *)(intptr_t)i);
     }
     if (!any_editable) {

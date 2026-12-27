@@ -7,6 +7,8 @@
  */
 #include "app/ps_app_wifi.h"
 #include "config/ps_policy.h"
+#include "m3_ime_bridge.h"
+#include "m3_tpl_secure_text_field.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -18,6 +20,14 @@
 #include "ui/widgets/ps_ui_widgets.h"
 #include <stdio.h>
 #include <string.h>
+
+typedef struct wifi_pass_state {
+    m3_tpl_secure_text_field_state_t field;
+    m3_ime_bridge_t ime;
+    uint64_t ime_session;
+    lv_obj_t *mirror;
+    bool syncing;
+} wifi_pass_state;
 
 #define NET_AP_MAX PS_WIFI_JOB_AP_MAX
 static ps_wifi_ap s_aps[NET_AP_MAX];
@@ -126,6 +136,78 @@ static void disconnect_pressed(lv_event_t *e) {
         ps_ui_toast_show(PS_UI_TR(net_disconnect_failed), 2200, true);
     ps_sys_refresh_async();
 }
+static void pass_sync_mirror(wifi_pass_state *st) {
+    if (!st || st->syncing || !st->mirror)
+        return;
+    st->syncing = true;
+    lv_textarea_set_text(st->mirror, st->field.text);
+    st->syncing = false;
+}
+static bool pass_ime_commit(void *user, const char *text) {
+    wifi_pass_state *st = user;
+    return st && st->field.root && m3_tpl_secure_text_field_insert(&st->field, text);
+}
+static size_t pass_codepoints(const char *text, size_t bytes) {
+    size_t count = 0;
+    for (size_t i = 0; i < bytes; i++) {
+        if (((unsigned char)text[i] & 0xC0u) != 0x80u)
+            count++;
+    }
+    return count;
+}
+static void pass_mirror_changed(lv_event_t *e) {
+    wifi_pass_state *st = lv_event_get_user_data(e);
+    if (!st || st->syncing || !st->field.root)
+        return;
+    const char *next = lv_textarea_get_text(st->mirror);
+    if (!next)
+        next = "";
+    size_t next_len = strlen(next);
+    size_t common = 0;
+    while (common < st->field.length && common < next_len && st->field.text[common] == next[common])
+        common++;
+    while (common > 0 && ((unsigned char)next[common] & 0xC0u) == 0x80u)
+        common--;
+    st->syncing = true;
+    size_t keep_cp = pass_codepoints(st->field.text, common);
+    size_t cur_cp = pass_codepoints(st->field.text, st->field.length);
+    m3_tpl_secure_text_field_set_caret(&st->field, cur_cp);
+    while (cur_cp > keep_cp) {
+        if (!m3_tpl_secure_text_field_backspace(&st->field))
+            break;
+        cur_cp--;
+    }
+    if (next[common]) {
+        if (st->ime_session)
+            (void)m3_ime_bridge_commit(&st->ime, st->ime_session, next + common);
+        else
+            (void)m3_tpl_secure_text_field_insert(&st->field, next + common);
+    }
+    st->syncing = false;
+}
+static void pass_field_event(lv_event_t *e) {
+    wifi_pass_state *st = lv_event_get_user_data(e);
+    lv_event_code_t code = lv_event_get_code(e);
+    if (!st)
+        return;
+    if (code == LV_EVENT_FOCUSED) {
+        if (!st->ime_session && st->field.root)
+            st->ime_session = m3_ime_bridge_open(&st->ime, st->field.root, pass_ime_commit, st);
+    } else if (code == LV_EVENT_DEFOCUSED) {
+        m3_ime_bridge_close(&st->ime);
+        st->ime_session = 0;
+    } else if (code == LV_EVENT_KEY) {
+        pass_sync_mirror(st);
+    } else if (code == LV_EVENT_DELETE) {
+        m3_ime_bridge_close(&st->ime);
+        st->ime_session = 0;
+        if (st->mirror) {
+            lv_obj_remove_event_cb_with_user_data(st->mirror, pass_mirror_changed, st);
+            st->mirror = NULL;
+        }
+        lv_free(st);
+    }
+}
 static void connect_deleted(lv_event_t *e) {
     (void)e;
     s_connect_dialog = s_pass_input = NULL;
@@ -157,10 +239,27 @@ static void connect_pressed(lv_event_t *e) {
         s_pass_input = lv_textarea_create(body);
         lv_textarea_set_one_line(s_pass_input, true);
         lv_textarea_set_placeholder_text(s_pass_input, PS_UI_TR(wifi_password));
-        lv_obj_set_width(s_pass_input, LV_PCT(100));
-        ps_ui_input_style(s_pass_input);
         lv_textarea_set_password_mode(s_pass_input, true);
         lv_textarea_set_max_length(s_pass_input, 64);
+        wifi_pass_state *st = lv_malloc_zeroed(sizeof(*st));
+        if (st) {
+            const m3_tpl_secure_text_field_cfg_t cfg = {.label = PS_UI_TR(wifi_password)};
+            lv_obj_t *root =
+                m3_tpl_secure_text_field_create(body, ps_ui_m3_context(), &st->field, &cfg);
+            if (!root || !lv_obj_add_event_cb(root, pass_field_event, LV_EVENT_ALL, st)) {
+                m3_tpl_secure_text_field_destroy(&st->field);
+                lv_free(st);
+                lv_obj_set_width(s_pass_input, LV_PCT(100));
+                ps_ui_input_style(s_pass_input);
+            } else {
+                st->mirror = s_pass_input;
+                lv_obj_set_hidden(s_pass_input, true);
+                lv_obj_add_event_cb(s_pass_input, pass_mirror_changed, LV_EVENT_VALUE_CHANGED, st);
+            }
+        } else {
+            lv_obj_set_width(s_pass_input, LV_PCT(100));
+            ps_ui_input_style(s_pass_input);
+        }
         ps_text_keyboard(body, s_pass_input);
     }
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);

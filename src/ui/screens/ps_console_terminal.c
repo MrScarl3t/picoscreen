@@ -1,5 +1,8 @@
 #include "ui/screens/ps_console_terminal.h"
 #include "config/ps_policy.h"
+#include "m3_ime_bridge.h"
+#include "m3_tpl_scroll_field.h"
+#include "m3_tpl_text_field.h"
 #include "ui/ps_subjects.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -21,6 +24,13 @@ typedef struct terminal_anchor {
     int32_t index;
     int32_t offset;
 } terminal_anchor;
+typedef struct terminal_input_state {
+    m3_tpl_text_field_state_t field;
+    m3_ime_bridge_t ime;
+    uint64_t ime_session;
+    lv_obj_t *mirror;
+    bool syncing;
+} terminal_input_state;
 static lv_obj_t *s_log_box;
 static lv_obj_t *s_input;
 static lv_obj_t *s_keyboard;
@@ -126,9 +136,161 @@ static void sync_send(void) {
     if (s_send && s_input)
         lv_obj_set_state(s_send, LV_STATE_DISABLED, !send_available(lv_textarea_get_text(s_input)));
 }
+static bool terminal_ime_commit(void *user, const char *text) {
+    terminal_input_state *st = user;
+    if (!st || !st->field.root || !text)
+        return false;
+    m3_tpl_text_field_select(&st->field, 0, st->field.length);
+    if (st->field.anchor == st->field.cursor && !*text)
+        return true;
+    return m3_tpl_text_field_replace_selection(&st->field, text);
+}
+static void terminal_text_changed(const char *text, void *user) {
+    terminal_input_state *st = user;
+    if (!st || st->syncing || !st->mirror)
+        return;
+    st->syncing = true;
+    lv_textarea_set_text(st->mirror, text ? text : "");
+    st->syncing = false;
+    sync_send();
+}
+static void terminal_mirror_changed(lv_event_t *e) {
+    terminal_input_state *st = lv_event_get_user_data(e);
+    if (!st || st->syncing || !st->field.root) {
+        sync_send();
+        return;
+    }
+    const char *text = lv_textarea_get_text(st->mirror);
+    st->syncing = true;
+    if (st->ime_session) {
+        (void)m3_ime_bridge_commit(&st->ime, st->ime_session, text ? text : "");
+    } else {
+        m3_tpl_text_field_select(&st->field, 0, st->field.length);
+        if (st->field.anchor != st->field.cursor || (text && *text))
+            (void)m3_tpl_text_field_replace_selection(&st->field, text ? text : "");
+    }
+    st->syncing = false;
+    sync_send();
+}
+static void terminal_mirror_focus(lv_event_t *e) {
+    terminal_input_state *st = lv_event_get_user_data(e);
+    if (!st || !st->field.root)
+        return;
+    bool focused = lv_event_get_code(e) == LV_EVENT_FOCUSED;
+    if (focused) {
+        (void)lv_obj_send_event(st->field.root, LV_EVENT_FOCUSED, NULL);
+        if (!st->ime_session)
+            st->ime_session = m3_ime_bridge_open(&st->ime, st->field.root, terminal_ime_commit, st);
+    } else {
+        m3_ime_bridge_close(&st->ime);
+        st->ime_session = 0;
+        (void)lv_obj_send_event(st->field.root, LV_EVENT_DEFOCUSED, NULL);
+    }
+}
+static void terminal_field_delete(lv_event_t *e) {
+    terminal_input_state *st = lv_event_get_user_data(e);
+    if (!st)
+        return;
+    m3_ime_bridge_close(&st->ime);
+    st->ime_session = 0;
+    if (st->mirror) {
+        lv_obj_remove_event_cb_with_user_data(st->mirror, terminal_mirror_changed, st);
+        lv_obj_remove_event_cb_with_user_data(st->mirror, terminal_mirror_focus, st);
+        st->mirror = NULL;
+    }
+    lv_free(st);
+}
+static void scroll_state_free(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
 static void input_changed(lv_event_t *e) {
     (void)e;
     sync_send();
+}
+static void style_compact_text_field(m3_tpl_text_field_state_t *tf, int32_t height,
+                                     const lv_font_t *font) {
+    int32_t line_h = lv_font_get_line_height(font);
+    int32_t inset = m3_dp(tf->ctx->density, 16);
+    int32_t y = (height - line_h) / 2;
+    lv_label_set_text(tf->floating, "");
+    lv_obj_set_hidden(tf->floating, true);
+    lv_obj_set_hidden(tf->supporting, true);
+    ps_ui_m3_num(tf->root, LV_STYLE_MAX_WIDTH, LV_COORD_MAX, 0);
+    ps_ui_m3_num(tf->root, LV_STYLE_PAD_TOP, 0, 0);
+    ps_ui_m3_num(tf->root, LV_STYLE_PAD_ROW, 0, 0);
+    lv_obj_set_ext_draw_size(tf->face, 0);
+    lv_obj_set_size(tf->root, LV_PCT(100), height);
+    tf->field_height = height;
+    lv_obj_set_height(tf->face, height);
+    lv_obj_set_height(tf->viewport, line_h);
+    ps_ui_m3_num(tf->row, LV_STYLE_PAD_TOP, 0, 0);
+    ps_ui_m3_num(tf->row, LV_STYLE_PAD_BOTTOM, 0, 0);
+    ps_ui_m3_num(tf->row, LV_STYLE_PAD_LEFT, inset, 0);
+    ps_ui_m3_num(tf->row, LV_STYLE_PAD_RIGHT, m3_dp(tf->ctx->density, 12), 0);
+    ps_ui_text_font(tf->label, font);
+    ps_ui_text_font(tf->value, font);
+    ps_ui_m3_num(tf->label, LV_STYLE_MAX_WIDTH, LV_PCT(96), 0);
+    lv_label_set_long_mode(tf->label, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(tf->label, inset, y);
+    lv_obj_update_layout(tf->root);
+}
+static lv_obj_t *log_box(lv_obj_t *parent) {
+    lv_obj_t *box = lv_obj_create(parent);
+    m3_density_t d = ps_ui_m3_context()->density;
+    lv_obj_set_size(box, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_scrollable(box, true);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    ps_ui_transparent(box);
+    ps_ui_m3_role(box, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_BG_OPA, LV_OPA_60, LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_WIDTH, m3_dp(d, 3), LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_RADIUS, m3_dp(d, 1.5f), LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_PAD_RIGHT, m3_dp(d, 2), LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_PAD_TOP, m3_dp(d, 4), LV_PART_SCROLLBAR);
+    ps_ui_m3_num(box, LV_STYLE_PAD_BOTTOM, m3_dp(d, 4), LV_PART_SCROLLBAR);
+    ps_ui_pad(box, ps_ui_m3_space(1), 0, 0);
+    lv_obj_add_event_cb(box, log_layout_changed, LV_EVENT_LAYOUT_CHANGED, NULL);
+    return box;
+}
+static lv_obj_t *log_viewport(lv_obj_t *parent, int32_t min_height) {
+    lv_obj_t *host = NULL;
+    m3_tpl_scroll_field_state_t *sf = lv_malloc_zeroed(sizeof(*sf));
+    if (sf) {
+        const m3_tpl_scroll_field_cfg_t cfg = {.empty_text = ""};
+        host = m3_tpl_scroll_field_create(parent, ps_ui_m3_context(), sf, &cfg);
+        if (!host || !lv_obj_add_event_cb(host, scroll_state_free, LV_EVENT_DELETE, sf)) {
+            m3_tpl_scroll_field_destroy(sf);
+            lv_free(sf);
+            host = NULL;
+        } else {
+            lv_obj_set_size(host, LV_PCT(100), 0);
+            lv_obj_set_flex_grow(host, 1);
+            ps_ui_min_height(host, min_height);
+            lv_obj_set_scrollable(host, false);
+            lv_obj_set_clickable(host, false);
+            lv_obj_set_click_focusable(host, false);
+            lv_obj_set_hidden(sf->content, true);
+            lv_obj_set_hidden(sf->empty, true);
+            if (sf->clock)
+                lv_timer_pause(sf->clock);
+            ps_ui_m3_style_apply_outline(host, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+        }
+    }
+    if (!host) {
+        host = lv_obj_create(parent);
+        lv_obj_set_size(host, LV_PCT(100), 0);
+        lv_obj_set_flex_grow(host, 1);
+        ps_ui_min_height(host, min_height);
+        lv_obj_set_scrollable(host, false);
+        ps_ui_m3_style_apply_bg(host, PS_UI_M3_ROLE_SURFACE_LOW);
+        ps_ui_m3_style_apply_outline(host, PS_UI_M3_ROLE_OUTLINE_VARIANT);
+        ps_ui_m3_style_apply_shape(host, PS_UI_M3_SHAPE_MD);
+        ps_ui_pad(host, 0, 0, 0);
+    }
+    return log_box(host);
 }
 static void link_changed(lv_observer_t *observer, lv_subject_t *subject) {
     (void)observer;
@@ -223,22 +385,6 @@ static void keyboard_toggled(lv_event_t *e) {
         lv_obj_scroll_to_y(pane, 0, LV_ANIM_OFF);
     }
 }
-static lv_obj_t *log_box(lv_obj_t *parent) {
-    lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_set_width(box, LV_PCT(100));
-    lv_obj_set_flex_grow(box, 1);
-    lv_obj_set_scrollable(box, true);
-    lv_obj_set_scroll_dir(box, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_ACTIVE);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_m3_style_apply_bg(box, PS_UI_M3_ROLE_SURFACE_LOW);
-    ps_ui_m3_style_apply_outline(box, PS_UI_M3_ROLE_OUTLINE_VARIANT);
-    ps_ui_m3_style_apply_shape(box, PS_UI_M3_SHAPE_MD);
-    ps_ui_pad(box, ps_ui_m3_space(1), 0, 0);
-    lv_obj_add_event_cb(box, log_layout_changed, LV_EVENT_LAYOUT_CHANGED, NULL);
-    return box;
-}
 static void console_changed(lv_observer_t *observer, lv_subject_t *subject) {
     (void)subject;
     render_log(lv_observer_get_target_obj(observer), ps_ui_model_get());
@@ -252,36 +398,59 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_scroll_dir(pane, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(pane, LV_SCROLLBAR_MODE_OFF);
     ps_ui_pad(pane, 0, ps_ui_m3_space(1), 0);
-    s_log_box = log_box(pane);
-    lv_obj_set_height(s_log_box, 0);
     const lv_font_t *log_font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(10));
-    ps_ui_min_height(s_log_box, lv_font_get_line_height(log_font) + ps_ui_m3_space(2));
+    s_log_box = log_viewport(pane, lv_font_get_line_height(log_font) + ps_ui_m3_space(2));
     lv_obj_t *row = ps_ui_row(pane);
+    int32_t field_h = ps_ui_m3_scale_px(36);
     lv_obj_set_width(row, LV_PCT(100));
-    lv_obj_set_height(row, ps_ui_m3_scale_px(36));
+    lv_obj_set_height(row, field_h);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_obj_t *field = lv_obj_create(row);
+    lv_obj_remove_style_all(field);
     lv_obj_set_width(field, 0);
     lv_obj_set_flex_grow(field, 1);
-    lv_obj_set_height(field, ps_ui_m3_scale_px(36));
+    lv_obj_set_height(field, field_h);
     lv_obj_set_scrollable(field, false);
-    lv_obj_set_flex_flow(field, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(field, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(field, ps_ui_m3_space(1), 0, 0);
-    ps_ui_m3_style_apply_bg(field, PS_UI_M3_ROLE_SURFACE_LOW);
-    ps_ui_m3_style_apply_outline(field, PS_UI_M3_ROLE_OUTLINE_VARIANT);
-    ps_ui_m3_style_apply_shape(field, PS_UI_M3_SHAPE_SM);
+    const char *placeholder = "Send G-code (G28, M105, PID_CALIBRATE)";
+    const lv_font_t *input_font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(12));
     lv_obj_t *input = lv_textarea_create(field);
     lv_textarea_set_one_line(input, true);
-    lv_textarea_set_placeholder_text(input, "Send G-code (G28, M105, PID_CALIBRATE)");
-    lv_obj_set_width(input, LV_PCT(100));
-    ps_ui_input_style(input);
-    ps_ui_transparent(input);
-    lv_obj_set_height(input, LV_PCT(100));
-    ps_ui_text_font(input, ps_ui_m3_font_base(12));
+    lv_textarea_set_placeholder_text(input, placeholder);
+    lv_obj_set_size(input, LV_PCT(100), LV_PCT(100));
+    ps_ui_text_font(input, input_font);
     lv_obj_set_ext_click_area(input, ps_ui_m3_scale_px(10));
+    terminal_input_state *st = lv_malloc_zeroed(sizeof(*st));
+    if (st) {
+        const m3_tpl_text_field_cfg_t tf_cfg = {
+            .variant = M3_TEXT_FIELD_OUTLINED,
+            .label = placeholder,
+            .changed = terminal_text_changed,
+            .user = st,
+        };
+        lv_obj_t *tf_root =
+            m3_tpl_text_field_create(field, ps_ui_m3_context(), &st->field, &tf_cfg);
+        if (!tf_root || !lv_obj_add_event_cb(tf_root, terminal_field_delete, LV_EVENT_DELETE, st)) {
+            m3_tpl_text_field_destroy(&st->field);
+            lv_free(st);
+            ps_ui_input_style(input);
+        } else {
+            st->mirror = input;
+            style_compact_text_field(&st->field, field_h, input_font);
+            ps_ui_transparent(input);
+            ps_ui_m3_num(input, LV_STYLE_OPA, LV_OPA_TRANSP, LV_PART_MAIN);
+            ps_ui_m3_num(input, LV_STYLE_TEXT_OPA, LV_OPA_TRANSP, LV_PART_MAIN);
+            ps_ui_m3_num(input, LV_STYLE_TEXT_OPA, LV_OPA_TRANSP, LV_PART_TEXTAREA_PLACEHOLDER);
+            ps_ui_m3_num(input, LV_STYLE_BG_OPA, LV_OPA_TRANSP, LV_PART_CURSOR);
+            lv_obj_move_foreground(input);
+            lv_obj_add_event_cb(input, terminal_mirror_changed, LV_EVENT_VALUE_CHANGED, st);
+            lv_obj_add_event_cb(input, terminal_mirror_focus, LV_EVENT_FOCUSED, st);
+            lv_obj_add_event_cb(input, terminal_mirror_focus, LV_EVENT_DEFOCUSED, st);
+        }
+    } else {
+        ps_ui_input_style(input);
+    }
     s_input = input;
     lv_obj_t *kb = ps_ui_m3_button_create(row, LV_SYMBOL_KEYBOARD, PS_UI_M3_BUTTON_OUTLINED);
     ps_ui_dense(kb);
@@ -293,6 +462,18 @@ lv_obj_t *ps_console_terminal_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_dense(send);
     lv_obj_set_height(send, ps_ui_m3_scale_px(32));
     lv_obj_set_ext_click_area(send, ps_ui_m3_space(2));
+    if (lv_obj_get_child(send, 0)) {
+        ps_ui_m3_role(lv_obj_get_child(send, 0), LV_STYLE_TEXT_COLOR,
+                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT, LV_STATE_DISABLED);
+        ps_ui_m3_num(lv_obj_get_child(send, 0), LV_STYLE_TEXT_OPA, LV_OPA_COVER, LV_STATE_DISABLED);
+    }
+    lv_obj_t *send_face = ps_ui_m3_button_face(send);
+    if (send_face) {
+        ps_ui_m3_role(send_face, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT,
+                      LV_STATE_DISABLED);
+        ps_ui_m3_num(send_face, LV_STYLE_BORDER_WIDTH, 1, LV_STATE_DISABLED);
+        ps_ui_m3_num(send_face, LV_STYLE_BORDER_OPA, LV_OPA_COVER, LV_STATE_DISABLED);
+    }
     lv_obj_add_event_cb(send, send_pressed, LV_EVENT_CLICKED, input);
     lv_obj_add_event_cb(input, send_pressed, LV_EVENT_READY, input);
     s_send = send;
