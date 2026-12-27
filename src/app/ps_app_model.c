@@ -92,101 +92,12 @@ void ps_app_model_apply_identity(ps_app *app) {
 }
 
 static void model_reset_snapshot(ps_snapshot *snap) {
-    snap->printer.host[0] = '\0';
-    snap->printer.port = 0;
-    snap->printer.name[0] = '\0';
+    memset(snap, 0, sizeof(*snap));
     snap->state = PS_PRINT_UNKNOWN;
-    snap->hotend.present = false;
-    snap->hotend.current_c = 0.0f;
-    snap->hotend.target_c = 0.0f;
-    snap->bed.present = false;
-    snap->bed.current_c = 0.0f;
-    snap->bed.target_c = 0.0f;
-    snap->chamber.present = false;
-    snap->chamber.current_c = 0.0f;
-    snap->chamber.target_c = 0.0f;
-    snap->progress = 0.0f;
-    snap->speed_factor = 0.0f;
-    snap->flow_factor = 0.0f;
-    snap->print_duration_s = 0;
-    snap->estimated_total_s = 0;
-    snap->file_position = 0;
-    snap->homed_axes = 0;
-    snap->host_temp.present = false;
-    snap->host_temp.current_c = 0.0f;
-    snap->mcu_temp.present = false;
-    snap->mcu_temp.current_c = 0.0f;
-    snap->mcu_temp_priority = 0;
-    snap->fan.present = false;
-    snap->fan.percent = 0.0f;
-    snap->light_present = false;
-    snap->light_on = false;
-    snap->light_percent = 0;
-    snap->z_offset_present = false;
-    snap->z_offset_mm = 0.0f;
-    snap->layers_present = false;
-    snap->layer = 0;
-    snap->total_layers = 0;
-    snap->filament_used_valid = false;
-    snap->filament_used_mm = 0.0f;
-    snap->excluded_count = 0;
-    snap->object_count = 0;
-    snap->pressure_advance_valid = false;
-    snap->pressure_advance = 0.0f;
-    snap->max_accel_valid = false;
-    snap->max_accel = 0.0f;
-    snap->max_velocity_valid = false;
-    snap->max_velocity = 0.0f;
-    snap->mesh_valid = false;
-    snap->mesh_rows = 0;
-    snap->mesh_cols = 0;
-    snap->mesh_profile[0] = '\0';
-    snap->sequence = 0;
-    snap->updated_monotonic_ms = 0;
-    snap->filename[0] = '\0';
-    snap->message[0] = '\0';
 }
 
 static void model_reset_calibration(ps_calibration *cal) {
-    cal->seen = false;
-    cal->bed_mesh_present = false;
-    cal->mesh_min_valid = false;
-    cal->mesh_max_valid = false;
-    cal->mesh_count_valid = false;
-    cal->mesh_min_x = 0.0f;
-    cal->mesh_min_y = 0.0f;
-    cal->mesh_max_x = 0.0f;
-    cal->mesh_max_y = 0.0f;
-    cal->probe_count_x = 0;
-    cal->probe_count_y = 0;
-    cal->mesh_algorithm[0] = '\0';
-    cal->input_shaper_present = false;
-    cal->shaper_x_valid = false;
-    cal->shaper_y_valid = false;
-    cal->shaper_type_x[0] = '\0';
-    cal->shaper_type_y[0] = '\0';
-    cal->shaper_freq_x = 0.0f;
-    cal->shaper_freq_y = 0.0f;
-    cal->probe_present = false;
-    cal->probe_z_valid = false;
-    cal->probe_section[0] = '\0';
-    cal->probe_z_offset = 0.0f;
-    cal->extruder_present = false;
-    cal->extruder_control[0] = '\0';
-    cal->extruder_pa_valid = false;
-    cal->extruder_pa = 0.0f;
-    cal->extruder_nozzle_valid = false;
-    cal->extruder_nozzle = 0.0f;
-    cal->extruder_max_temp_valid = false;
-    cal->extruder_max_temp = 0.0f;
-    cal->bed_present = false;
-    cal->bed_control[0] = '\0';
-    cal->bed_pid_valid = false;
-    cal->pid_kp = 0.0f;
-    cal->pid_ki = 0.0f;
-    cal->pid_kd = 0.0f;
-    cal->bed_max_temp_valid = false;
-    cal->bed_max_temp = 0.0f;
+    memset(cal, 0, sizeof(*cal));
 }
 
 static void model_reset_fields(ps_ui_model *m) {

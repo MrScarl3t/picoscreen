@@ -737,7 +737,8 @@ typedef struct {
     lv_obj_t *stop;
     lv_obj_t *line;
     lv_timer_t *timer;
-    lv_point_precise_t points[PS_UI_INPUTS_WAVY_POINTS];
+    lv_point_precise_t *points;
+    lv_point_precise_t flat_points[2];
     float phase;
     int32_t value;
     int32_t active_width;
@@ -751,23 +752,29 @@ static bool wavy_can_run(const wavy_state_t *state) {
 }
 
 static void wavy_points_update(wavy_state_t *state, bool wave) {
+    if (!state || !state->line)
+        return;
     const float center = (float)ps_ui_m3_scale_px(10);
-    const float amp = wave ? (float)ps_ui_m3_scale_px(3) : 0.0f;
+    bool use_wave = wave && state->points != NULL;
+    const float amp = use_wave ? (float)ps_ui_m3_scale_px(3) : 0.0f;
     const float freq = 6.283185307f / (float)ps_ui_m3_scale_px(44);
     const int32_t radius = ps_ui_m3_scale_px(2);
     const int32_t span = LV_MAX(0, state->active_width - 2 * radius);
-    unsigned count = wave ? PS_UI_INPUTS_WAVY_POINTS : 2;
+    lv_point_precise_t *pts = use_wave ? state->points : state->flat_points;
+    unsigned count = use_wave ? PS_UI_INPUTS_WAVY_POINTS : 2;
     for (unsigned i = 0; i < count; ++i) {
         float x = (float)span * (float)i / (float)(count - 1);
-        state->points[i].x = x + radius;
-        state->points[i].y = center + amp * sinf(x * freq - state->phase);
+        pts[i].x = x + radius;
+        pts[i].y = center + amp * sinf(x * freq - state->phase);
     }
-    lv_line_set_points_mutable(state->line, state->points, count);
+    lv_line_set_points_mutable(state->line, pts, count);
 }
 
 static void wavy_timer_cb(lv_timer_t *timer) {
     wavy_state_t *state = lv_timer_get_user_data(timer);
-    if (!wavy_can_run(state)) {
+    if (!state)
+        return;
+    if (!wavy_can_run(state) || !state->points) {
         lv_timer_pause(timer);
         state->timer_running = false;
         wavy_points_update(state, false);
@@ -792,8 +799,13 @@ static void wavy_geometry(wavy_state_t *state) {
 
 static void wavy_draw_cb(lv_event_t *event) {
     wavy_state_t *state = lv_event_get_user_data(event);
-    if (!wavy_can_run(state) || state->timer_running)
+    if (!state || !wavy_can_run(state) || state->timer_running)
         return;
+    if (!state->points) {
+        state->points = lv_malloc_zeroed(sizeof(*state->points) * PS_UI_INPUTS_WAVY_POINTS);
+        if (!state->points)
+            return;
+    }
     if (state->timer) {
         lv_timer_resume(state->timer);
     } else {
@@ -819,6 +831,10 @@ static void wavy_delete_cb(lv_event_t *event) {
         ps_ui_m3_untrack_timer(state->timer);
         lv_timer_delete(state->timer);
         state->timer = NULL;
+    }
+    if (state->points) {
+        lv_free(state->points);
+        state->points = NULL;
     }
     lv_free(state);
 }

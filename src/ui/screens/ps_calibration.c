@@ -309,28 +309,32 @@ static void finish_calibration(bool defer_close) {
         ps_calibration_close();
 }
 
-static void process_pending(void *unused) {
-    (void)unused;
-    if (!s_pending || !s_root)
-        return;
-    s_pending = false;
+static void record_sample(int32_t raw_x, int32_t raw_y, bool defer_close) {
     if (s_count < 0 || s_count >= CAL_POINTS)
         return;
     int32_t w = 0, h = 0, lx = 0, ly = 0, px = 0, py = 0, pw = 0, ph = 0;
     layer_size(&w, &h);
     logical_target(s_count, w, h, &lx, &ly);
     logical_to_physical(lx, ly, w, h, &px, &py, &pw, &ph);
-    s_samples[s_count].raw_x = s_pending_raw_x;
-    s_samples[s_count].raw_y = s_pending_raw_y;
+    s_samples[s_count].raw_x = raw_x;
+    s_samples[s_count].raw_y = raw_y;
     s_samples[s_count].px = px;
     s_samples[s_count].py = py;
     s_phys_w = pw;
     s_phys_h = ph;
     s_count++;
     if (s_count >= CAL_POINTS)
-        finish_calibration(true);
+        finish_calibration(defer_close);
     else
         progress_update();
+}
+
+static void process_pending(void *unused) {
+    (void)unused;
+    if (!s_pending || !s_root)
+        return;
+    s_pending = false;
+    record_sample(s_pending_raw_x, s_pending_raw_y, true);
 }
 
 static bool point_in_rect(const lv_obj_t *obj, int32_t x, int32_t y) {
@@ -346,10 +350,6 @@ static bool point_in_rect(const lv_obj_t *obj, int32_t x, int32_t y) {
 static void accept_press(int32_t raw_x, int32_t raw_y, bool defer) {
     if (s_count < 0 || s_count >= CAL_POINTS)
         return;
-    int32_t w = 0, h = 0, lx = 0, ly = 0, px = 0, py = 0, pw = 0, ph = 0;
-    layer_size(&w, &h);
-    logical_target(s_count, w, h, &lx, &ly);
-    logical_to_physical(lx, ly, w, h, &px, &py, &pw, &ph);
     if (defer) {
         s_pending_raw_x = raw_x;
         s_pending_raw_y = raw_y;
@@ -357,17 +357,7 @@ static void accept_press(int32_t raw_x, int32_t raw_y, bool defer) {
         lv_async_call(process_pending, NULL);
         return;
     }
-    s_samples[s_count].raw_x = raw_x;
-    s_samples[s_count].raw_y = raw_y;
-    s_samples[s_count].px = px;
-    s_samples[s_count].py = py;
-    s_phys_w = pw;
-    s_phys_h = ph;
-    s_count++;
-    if (s_count >= CAL_POINTS)
-        finish_calibration(false);
-    else
-        progress_update();
+    record_sample(raw_x, raw_y, false);
 }
 
 void ps_calibration_feed(int32_t raw_x, int32_t raw_y, bool pressed) {
