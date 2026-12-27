@@ -214,8 +214,12 @@ void ps_modal_preheat(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     st->presets = ps_ui_m3_connected_group_create(body);
     lv_obj_set_width(st->presets, LV_PCT(100));
     const ps_material_preset *preset;
-    for (uint8_t i = 0; (preset = ps_intent_preset(i)) != NULL; i++)
-        preheat_segment(st->presets, preset->name, i == 0, preheat_pick_preset, st);
+    const lv_font_t *font = ps_ui_m3_font_base(LV_MAX(12, ps_ui_m3_scale_px(12)));
+    for (uint8_t i = 0; (preset = ps_intent_preset(i)) != NULL; i++) {
+        lv_obj_t *button =
+            preheat_segment(st->presets, preset->name, i == 0, preheat_pick_preset, st);
+        ps_ui_m3_ptr(lv_obj_get_child(button, 0), LV_STYLE_TEXT_FONT, font, 0);
+    }
 
     st->targets = ps_ui_m3_label_create(body, "", PS_UI_M3_TEXT_BODY, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_width(st->targets, LV_PCT(100));

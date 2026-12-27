@@ -130,13 +130,15 @@ lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t co
                         uint32_t active, lv_event_cb_t cb);
 /* Distribute the available width equally across the segment's choices. */
 void ps_ui_segment_fill(lv_obj_t *bar);
-/* Select a tab and animate its active pill when model motion is enabled. */
+/* Access an individual tab for event bindings and toggle its enabled state. */
+lv_obj_t *ps_ui_segment_item(lv_obj_t *bar, uint32_t index);
+void ps_ui_segment_set_disabled(lv_obj_t *bar, uint32_t index, bool disabled);
+/* Select a tab and animate its indicator when motion is enabled. */
 void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active);
 /* Animate a newly displayed tab pane according to the model motion setting. */
 void ps_ui_tab_transition(lv_obj_t *pane);
 
-/* Content-width toolbar variant: 26 px pills with small label typography.
- * Two fit on one 438 px line; callback user_data is the index. */
+/* Content-width toolbar variant. Callback user_data is the tab index. */
 lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uint8_t count,
                                 uint8_t selected, lv_event_cb_t cb);
 

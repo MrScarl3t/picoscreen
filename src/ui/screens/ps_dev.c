@@ -152,12 +152,7 @@ static void build_profile(lv_obj_t *root, const ps_ui_model *m) {
     uint8_t active = (profile >= 0 && profile <= 3) ? (uint8_t)profile : 0u;
     const char *labels[] = {PS_UI_TR(profile_eco), PS_UI_TR(profile_balanced), PS_UI_TR(full),
                             PS_UI_TR(profile_custom)};
-    lv_obj_t *seg = ps_ui_segment_compact(card.body, labels, 4, active, profile_selected);
-    if (!seg)
-        return;
-    ps_ui_segment_fill(seg);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_height(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(28));
+    ps_ui_segment(card.body, labels, 4, active, profile_selected);
 }
 
 static void add_metric(lv_obj_t *body, const char *name, const char *value) {

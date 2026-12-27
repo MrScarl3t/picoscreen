@@ -61,24 +61,29 @@ static void check_tab_transition(ps_ui_model *model) {
     model->motion_level = 0;
     ps_ui_set_model(model);
     lv_obj_t *bar = ps_ui_segment(lv_screen_active(), labels, 2, 0, NULL);
-    lv_obj_t *first = lv_obj_get_child(bar, 0);
-    lv_obj_t *second = lv_obj_get_child(bar, 1);
+    lv_obj_t *first = ps_ui_segment_item(bar, 0);
+    lv_obj_t *second = ps_ui_segment_item(bar, 1);
+    lv_obj_t *indicator = lv_obj_get_child(lv_obj_get_parent(first), -1);
     ps_ui_segment_select(bar, 0, 1);
+    lv_obj_update_layout(bar);
     PS_CHECK(!lv_obj_has_state(first, LV_STATE_CHECKED));
     PS_CHECK(lv_obj_has_state(second, LV_STATE_CHECKED));
-    PS_CHECK(lv_obj_get_style_bg_opa(second, LV_PART_MAIN) == LV_OPA_COVER);
+    PS_CHECK(lv_obj_get_x(indicator) == lv_obj_get_x(second));
     model->motion_level = 2;
     ps_ui_set_model(model);
     ps_ui_segment_select(bar, 1, 0);
-    bool animated = ps_ui_m3_motion_mode() != PS_UI_M3_MOTION_OFF;
+    lv_obj_update_layout(bar);
+    bool animated = ps_ui_m3_context()->motion != M3_REDUCED;
     PS_CHECK(lv_obj_has_state(first, LV_STATE_CHECKED));
-    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == ps_ui_m3_scale_px(animated ? 8 : 20));
+    PS_CHECK(lv_obj_get_x(indicator) == lv_obj_get_x(animated ? second : first));
     test_ui_advance_ms(400);
-    PS_CHECK(lv_obj_get_style_radius(first, LV_PART_MAIN) == ps_ui_m3_scale_px(20));
+    lv_obj_update_layout(bar);
+    PS_CHECK(lv_obj_get_x(indicator) == lv_obj_get_x(first));
     model->animations = false;
     ps_ui_set_model(model);
     ps_ui_segment_select(bar, 0, 1);
-    PS_CHECK(lv_obj_get_style_bg_opa(second, LV_PART_MAIN) == LV_OPA_COVER);
+    lv_obj_update_layout(bar);
+    PS_CHECK(lv_obj_get_x(indicator) == lv_obj_get_x(second));
     lv_obj_delete(bar);
 }
 

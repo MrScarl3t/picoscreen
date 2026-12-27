@@ -101,11 +101,6 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *seg =
         ps_ui_segment(root, kalico ? pills_kalico : pills_classic, 4, s_sub_tab, sub_selected);
     ps_ui_segment_fill(seg);
-    lv_obj_set_height(seg, ps_ui_m3_scale_px(32));
-    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
-        lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
-        lv_obj_set_height(chip, ps_ui_m3_scale_px(24));
-    }
 
     lv_obj_t *notice = ps_ui_caption(root, "", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(notice, LV_PCT(100));

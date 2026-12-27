@@ -122,12 +122,8 @@ static void camera_update_gating(void) {
         lv_obj_set_state(s_cam.capture_btn, LV_STATE_DISABLED, !frame);
     if (s_cam.reset_btn)
         lv_obj_set_state(s_cam.reset_btn, LV_STATE_DISABLED, !live);
-    if (s_cam.source_bar) {
-        lv_obj_set_state(s_cam.source_bar, LV_STATE_DISABLED, !live);
-        for (uint32_t i = 0; i < lv_obj_get_child_count(s_cam.source_bar); i++)
-            lv_obj_set_state(lv_obj_get_child(s_cam.source_bar, (int32_t)i), LV_STATE_DISABLED,
-                             !live);
-    }
+    for (uint32_t i = 0; i < 2; i++)
+        ps_ui_segment_set_disabled(s_cam.source_bar, i, !live);
     camera_update_labels();
 }
 

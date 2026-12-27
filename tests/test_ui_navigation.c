@@ -142,19 +142,12 @@ void check_m17_keyboard(int32_t w, int32_t h) {
 
 int checked_tab_count(lv_obj_t *content) {
     static const char *const NAMES[] = {"Terminal", "Tune", "Calibrate", "Macros"};
-    lv_obj_t *bar = NULL;
     int count = 0;
     for (int i = 0; i < 4; i++) {
-        lv_obj_t *label = test_ui_find_label_text(content, NAMES[i], false);
-        lv_obj_t *chip = label ? lv_obj_get_parent(label) : NULL;
-        if (!chip)
-            continue;
-        if (!bar)
-            bar = lv_obj_get_parent(chip);
-        if (lv_obj_has_state(chip, LV_STATE_CHECKED))
+        lv_obj_t *tab = test_ui_label_button(content, NAMES[i]);
+        if (tab && lv_obj_has_state(tab, LV_STATE_CHECKED))
             count++;
     }
-    (void)bar;
     return count;
 }
 
@@ -178,10 +171,8 @@ void check_m17_console_tabs(void) {
     test_ui_click_label_button(content, "Tune");
     lv_obj_update_layout(content);
     PS_CHECK(checked_tab_count(content) == 1);
-    PS_CHECK(lv_obj_has_state(lv_obj_get_parent(test_ui_find_label_text(content, "Tune", false)),
-                              LV_STATE_CHECKED));
-    PS_CHECK(!lv_obj_has_state(
-        lv_obj_get_parent(test_ui_find_label_text(content, "Terminal", false)), LV_STATE_CHECKED));
+    PS_CHECK(lv_obj_has_state(test_ui_label_button(content, "Tune"), LV_STATE_CHECKED));
+    PS_CHECK(!lv_obj_has_state(test_ui_label_button(content, "Terminal"), LV_STATE_CHECKED));
     label = test_ui_find_label_text(content, "STATUS", false);
     PS_CHECK(label == NULL);
     test_ui_click_label_button(content, "Macros");

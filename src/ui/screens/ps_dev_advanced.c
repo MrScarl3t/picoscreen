@@ -138,8 +138,6 @@ static void render_editor(void) {
         const char *const labels[] = {PS_UI_TR(off), PS_UI_TR(on)};
         lv_obj_t *seg = ps_ui_segment(s_editor, labels, 2, strcmp(value, "true") == 0, apply_value);
         ps_ui_segment_fill(seg);
-        for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-            lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     } else {
         s_stepper = ps_ui_m3_stepper_create(s_editor, meta->minimum, meta->maximum,
                                             (int32_t)strtol(value, NULL, 10));

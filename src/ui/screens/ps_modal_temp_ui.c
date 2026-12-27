@@ -46,7 +46,8 @@ static void make_preset(lv_obj_t *parent, temp_state *st, int index, int32_t hei
     lv_obj_set_width(btn, LV_PCT(31));
     lv_obj_t *label = lv_obj_get_child(btn, 0);
     ps_ui_text_center(label);
-    ps_ui_text_font(label, ps_ui_m3_font_base(10));
+    ps_ui_m3_ptr(label, LV_STYLE_TEXT_FONT, ps_ui_m3_font_base(LV_MAX(12, ps_ui_m3_scale_px(12))),
+                 0);
     lv_obj_set_user_data(btn, (void *)(intptr_t)index);
     st->preset_boxes[index] = btn;
     st->preset_labels[index] = label;

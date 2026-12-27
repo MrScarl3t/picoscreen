@@ -146,10 +146,7 @@ static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_m
         labels[i] = ps_tr(card_def->labels[i], language);
     lv_obj_t *seg = ps_ui_segment(card.body, labels, card_def->count,
                                   card_active(card_def->field, m), card_def->cb);
-    lv_obj_set_width(seg, LV_PCT(100));
     ps_ui_segment_fill(seg);
-    for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
 }
 
 static const char *field_policy_key(dev_field field) {

@@ -60,13 +60,6 @@ static void info_row(lv_obj_t *body, const char *label, const char *value) {
     lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
 }
 
-static void touch_chips(lv_obj_t *seg) {
-    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
-        lv_obj_set_height(lv_obj_get_child(seg, (int32_t)i), 40);
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), 4);
-    }
-}
-
 static int32_t index_arg(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
     return (index >= 0 && index <= 4) ? index : 0;
@@ -97,9 +90,7 @@ static void build_welcome(lv_obj_t *body) {
     if (ps_policy_setting_key_allowed("ui.language")) {
         static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
         language = (language >= 0 && language <= 4) ? language : 0;
-        lv_obj_t *seg = ps_ui_segment(wrap, langs, 5, (uint32_t)language, language_selected);
-        lv_obj_set_width(seg, LV_SIZE_CONTENT);
-        touch_chips(seg);
+        ps_ui_segment_compact(wrap, langs, 5, (uint8_t)language, language_selected);
     }
     lv_obj_t *note = ps_ui_caption(wrap, PS_UI_TR(estop_note), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(note, LV_PCT(90));
@@ -203,8 +194,7 @@ static void build_finish(lv_obj_t *body) {
                           PS_UI_M3_ROLE_ON_SURFACE);
         const char *fonts[] = {PS_UI_TR(font_sans), PS_UI_TR(font_mono)};
         lv_obj_t *seg = ps_ui_segment(box, fonts, 2, model->font == 2 ? 1u : 0u, font_selected);
-        lv_obj_set_width(seg, LV_PCT(100));
-        touch_chips(seg);
+        ps_ui_segment_fill(seg);
     } else {
         (void)ps_ui_label(box, PS_UI_TR(font_locked), PS_UI_M3_TEXT_CAPTION,
                           PS_UI_M3_ROLE_ON_SURFACE_VARIANT);

@@ -325,6 +325,7 @@ static bool ps_temp_build_presets(lv_obj_t *left, ps_temp_state_t *st, bool comp
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_m3_num(row, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(1), 0);
+    const lv_font_t *font = ps_ui_m3_font_base(LV_MAX(12, ps_ui_m3_scale_px(12)));
     for (int i = 0; i < 3; i++) {
         lv_obj_t *chip = lv_obj_create(row);
         if (!chip)
@@ -346,7 +347,7 @@ static bool ps_temp_build_presets(lv_obj_t *left, ps_temp_state_t *st, bool comp
         lv_obj_set_ext_click_area(chip, 8);
         lv_obj_set_user_data(chip, (void *)(intptr_t)PS_TEMP_PRESETS[i]);
         lv_obj_t *label =
-            ps_temp_label_px(chip, PS_TEMP_PRESET_NAMES[i], 10, 400, PS_UI_M3_ROLE_ON_SURFACE);
+            ps_temp_label_create(chip, PS_TEMP_PRESET_NAMES[i], font, PS_UI_M3_ROLE_ON_SURFACE);
         if (!label)
             return false;
         lv_obj_center(label);

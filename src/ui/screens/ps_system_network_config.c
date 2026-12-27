@@ -191,15 +191,6 @@ static void apply_pressed(lv_event_t *e) {
                      !ok);
     ps_sys_refresh_async();
 }
-static void enlarge_segment(lv_obj_t *seg) {
-    if (!seg)
-        return;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
-        lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
-        lv_obj_set_height(chip, ps_ui_m3_scale_px(38));
-        lv_obj_set_ext_click_area(chip, ps_ui_m3_scale_px(5));
-    }
-}
 void ps_system_network_config_set_refresh(void (*refresh)(void)) {
     s_refresh_network = refresh;
 }
@@ -227,7 +218,6 @@ void ps_system_network_build_config(lv_obj_t *parent, const char *iface, const c
             lv_obj_t *seg = lv_obj_get_child(modes, (int32_t)i);
             lv_obj_set_width(seg, 0);
             lv_obj_set_flex_grow(seg, 1);
-            enlarge_segment(seg);
         }
         any_editable = true;
     }

@@ -426,6 +426,27 @@ static void check_compact_hitboxes(lv_obj_t *row, const char *name) {
     PS_CHECK(!overlap);
 }
 
+static void check_tab_hitboxes(lv_obj_t *bar) {
+    lv_obj_t *first = ps_ui_segment_item(bar, 0);
+    lv_obj_t *second = ps_ui_segment_item(bar, 1);
+    PS_CHECK(first != NULL && second != NULL);
+    if (!first || !second)
+        return;
+
+    test_ui_advance_ms(20);
+    lv_obj_update_layout(bar);
+    lv_area_t a, b;
+    lv_obj_get_coords(first, &a);
+    lv_obj_get_coords(second, &b);
+    PS_CHECK(a.x2 < b.x1);
+    PS_CHECK(a.y2 - a.y1 + 1 >= 48);
+    PS_CHECK(b.y2 - b.y1 + 1 >= 48);
+    lv_point_t edge = {.x = a.x2, .y = a.y1};
+    PS_CHECK(lv_indev_search_obj(lv_screen_active(), &edge) == first);
+    edge = (lv_point_t){.x = b.x1, .y = b.y2};
+    PS_CHECK(lv_indev_search_obj(lv_screen_active(), &edge) == second);
+}
+
 static void check_compact_control_hitboxes(void) {
     static const char *const labels[] = {"One", "Two"};
     lv_obj_t *parent = lv_obj_create(lv_screen_active());
@@ -439,9 +460,8 @@ static void check_compact_control_hitboxes(void) {
 
     bool compact = ps_ui_m3_tokens_compact();
     ps_ui_m3_tokens_set_compact(true);
-    check_compact_hitboxes(ps_ui_segment(parent, labels, 2, 0, NULL), "Segment hitboxes");
-    check_compact_hitboxes(ps_ui_segment_compact(parent, labels, 2, 0, NULL),
-                           "Compact segment hitboxes");
+    check_tab_hitboxes(ps_ui_segment(parent, labels, 2, 0, NULL));
+    check_tab_hitboxes(ps_ui_segment_compact(parent, labels, 2, 0, NULL));
 
     lv_obj_t *filter = ps_ui_m3_filter_bar_create(parent);
     PS_CHECK(filter != NULL);

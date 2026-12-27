@@ -7,15 +7,18 @@
  */
 #include "ui/widgets/ps_ui_inputs.h"
 
+#include "m3_tpl_chip.h"
 #include "m3_tpl_loading_indicator.h"
 #include "m3_tpl_progress.h"
 #include "m3_tpl_slider.h"
+#include "src/misc/lv_timer_private.h"
 #include "ui/ps_ui_m3.h"
 #include "ui/widgets/ps_ui_button.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 static void inputs_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, value, sel);
@@ -27,11 +30,6 @@ static void inputs_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel
 static void inputs_pad_hor(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, value, sel);
     ps_ui_m3_num(obj, LV_STYLE_PAD_RIGHT, value, sel);
-}
-
-static void inputs_pad_ver(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
-    ps_ui_m3_num(obj, LV_STYLE_PAD_TOP, value, sel);
-    ps_ui_m3_num(obj, LV_STYLE_PAD_BOTTOM, value, sel);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -175,75 +173,64 @@ void ps_ui_m3_stepper_set_step(lv_obj_t *stepper, int32_t step) {
 /* Chip bar and keyboard                                                     */
 /* ------------------------------------------------------------------------- */
 
-static void chip_indicator_tick(void *bar, int32_t value) {
-    (void)value;
-    lv_obj_invalidate(bar);
-}
+typedef struct {
+    m3_tpl_chip_state_t tpl;
+    lv_timer_cb_t tick;
+    char label[];
+} chip_bar_state_t;
 
-static void chip_indicator_draw(lv_event_t *e) {
-    lv_obj_t *bar = lv_event_get_current_target(e);
-    lv_anim_t *anim = lv_anim_get(bar, chip_indicator_tick);
-    if (!anim)
-        return;
-    lv_obj_t *from = lv_obj_get_child(bar, (int32_t)(uintptr_t)lv_anim_get_user_data(anim));
-    if (!from)
-        return;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
-        lv_obj_t *to = lv_obj_get_child(bar, (int32_t)i);
-        if (!lv_obj_has_state(to, LV_STATE_CHECKED))
-            continue;
-        lv_area_t a, b;
-        lv_obj_get_coords(from, &a);
-        lv_obj_get_coords(to, &b);
-        int32_t t = LV_CLAMP(anim->current_value, 0, 1000);
-        lv_area_t pill = {a.x1 + (b.x1 - a.x1) * t / 1000, a.y1 + (b.y1 - a.y1) * t / 1000,
-                          a.x2 + (b.x2 - a.x2) * t / 1000, a.y2 + (b.y2 - a.y2) * t / 1000};
-        lv_draw_rect_dsc_t dsc;
-        lv_draw_rect_dsc_init(&dsc);
-        dsc.bg_color = ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY_CONTAINER);
-        dsc.bg_opa = LV_OPA_COVER;
-        dsc.radius = lv_obj_get_style_radius(to, LV_PART_MAIN);
-        lv_draw_rect(lv_event_get_layer(e), &dsc, &pill);
-        break;
+static void chip_bar_tick(lv_timer_t *timer) {
+    chip_bar_state_t *state = lv_timer_get_user_data(timer);
+    m3_tpl_chip_state_t *tpl = &state->tpl;
+    bool quiet = ps_ui_m3_motion_suspended() || !lv_obj_is_visible(tpl->root);
+    if (quiet) {
+        tpl->selection.position = tpl->selection.target;
+        tpl->selection.velocity = 0.0f;
+        tpl->effects.position = tpl->effects.target;
+        tpl->effects.velocity = 0.0f;
+        tpl->ripple.active = false;
+        lv_obj_set_hidden(tpl->ripple.dot, true);
     }
+    state->tick(timer);
 }
 
-static void chip_indicator_done(lv_anim_t *anim) {
-    lv_obj_t *bar = anim->var;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++)
-        ps_ui_m3_num(lv_obj_get_child(bar, (int32_t)i), LV_STYLE_BG_OPA, LV_OPA_COVER,
-                     LV_STATE_CHECKED);
-    lv_obj_invalidate(bar);
+static void chip_bar_deleted(lv_event_t *event) {
+    m3_tpl_chip_state_t *state = lv_event_get_user_data(event);
+    m3_tpl_chip_destroy(state);
+    lv_free(state);
+}
+
+static void chip_bar_activated(void *user) {
+    m3_tpl_chip_state_t *state = user;
+    lv_obj_t *chip = state->root;
+    lv_obj_set_state(chip, LV_STATE_CHECKED, state->cfg.selected);
+    if (lv_obj_send_event(chip, LV_EVENT_VALUE_CHANGED, NULL) == LV_RESULT_OK)
+        lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
 }
 
 void ps_ui_m3_chip_bar_select(lv_obj_t *bar, uint32_t previous, uint32_t active,
                               uint32_t duration) {
     if (!bar || active >= lv_obj_get_child_count(bar))
         return;
-    lv_anim_delete(bar, chip_indicator_tick);
-    bool animate = duration && previous != active && previous < lv_obj_get_child_count(bar);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
+
+    uint32_t count = lv_obj_get_child_count(bar);
+    bool animate = duration && previous != active && previous < count;
+    m3_context_t reduced = *ps_ui_m3_context();
+    reduced.motion = M3_REDUCED;
+    for (uint32_t i = 0; i < count; i++) {
         lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
-        lv_obj_set_state(chip, LV_STATE_CHECKED, i == active);
-        lv_obj_t *text = lv_obj_get_child(chip, 0);
-        if (text)
-            lv_obj_set_state(text, LV_STATE_CHECKED, i == active);
-        ps_ui_m3_num(chip, LV_STYLE_BG_OPA, animate ? LV_OPA_TRANSP : LV_OPA_COVER,
-                     LV_STATE_CHECKED);
+        m3_tpl_chip_state_t *state = lv_obj_get_user_data(chip);
+        if (!state || state->cfg.selected == (i == active))
+            continue;
+        m3_tpl_chip_cfg_t cfg = state->cfg;
+        cfg.selected = i == active;
+        const m3_context_t *ctx = state->ctx;
+        if (!animate)
+            state->ctx = &reduced;
+        m3_tpl_chip_sync(state, &cfg);
+        state->ctx = ctx;
+        lv_obj_set_state(chip, LV_STATE_CHECKED, cfg.selected);
     }
-    if (!animate)
-        return;
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, bar);
-    lv_anim_set_exec_cb(&anim, chip_indicator_tick);
-    lv_anim_set_values(&anim, 0, 1000);
-    lv_anim_set_duration(&anim, duration);
-    lv_anim_set_path_cb(&anim, lv_anim_path_ease_out);
-    lv_anim_set_user_data(&anim, (void *)(uintptr_t)previous);
-    lv_anim_set_completed_cb(&anim, chip_indicator_done);
-    if (!lv_anim_start(&anim))
-        chip_indicator_done(&anim);
 }
 
 lv_obj_t *ps_ui_m3_chip_bar_create(lv_obj_t *parent) {
@@ -263,7 +250,6 @@ lv_obj_t *ps_ui_m3_chip_bar_create(lv_obj_t *parent) {
     ps_ui_m3_num(bar, LV_STYLE_PAD_ROW, 2, 0);
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_add_event_cb(bar, chip_indicator_draw, LV_EVENT_DRAW_MAIN_END, NULL);
     return bar;
 }
 
@@ -279,43 +265,37 @@ lv_obj_t *ps_ui_m3_chip_bar_add(lv_obj_t *bar, const char *label, bool selected,
                                 void *user_data) {
     if (!bar)
         return NULL;
-    lv_obj_t *chip = lv_button_create(bar);
-    if (!chip)
+    const char *text = label ? label : "";
+    size_t length = strlen(text) + 1;
+    if (length > SIZE_MAX - sizeof(chip_bar_state_t))
         return NULL;
-    lv_obj_set_scrollable(chip, false);
-    lv_obj_set_checkable(chip, true);
-    ps_ui_m3_num(chip, LV_STYLE_MIN_HEIGHT, 32, 0);
-    lv_obj_set_ext_click_area(chip, 8);
-    ps_ui_m3_num(chip, LV_STYLE_MIN_WIDTH, 0, 0);
-    inputs_pad_hor(chip, ps_ui_m3_space(3), 0);
-    inputs_pad_ver(chip, 2, 0);
-    ps_ui_m3_num(chip, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    int32_t radius = lv_obj_get_style_radius(bar, 0) - lv_obj_get_style_pad_top(bar, 0) -
-                     lv_obj_get_style_border_width(bar, 0);
-    ps_ui_m3_num(chip, LV_STYLE_RADIUS, LV_MAX(0, radius), 0);
-    ps_ui_m3_num(chip, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(chip, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(chip, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(chip, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    lv_obj_add_style(chip, ps_ui_m3_bg_style(PS_UI_M3_ROLE_PRIMARY_CONTAINER), LV_STATE_CHECKED);
-    ps_ui_m3_num(chip, LV_STYLE_BG_OPA, LV_OPA_COVER, LV_STATE_CHECKED);
-    ps_ui_m3_num(chip, LV_STYLE_RADIUS, LV_MAX(0, radius), LV_STATE_CHECKED);
-    lv_obj_t *text = ps_ui_m3_label_create(chip, label ? label : "", PS_UI_M3_TEXT_BODY,
-                                           PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    if (!text) {
-        lv_obj_delete(chip);
+    chip_bar_state_t *owner = lv_malloc(sizeof(*owner) + length);
+    if (!owner)
+        return NULL;
+    m3_tpl_chip_state_t *state = &owner->tpl;
+    memcpy(owner->label, text, length);
+
+    const m3_tpl_chip_cfg_t cfg = {
+        .variant = M3_CHIP_FILTER,
+        .label = owner->label,
+        .activate = chip_bar_activated,
+        .user = state,
+        .selected = selected,
+    };
+    lv_obj_t *chip = m3_tpl_chip_create(bar, ps_ui_m3_context(), state, &cfg);
+    if (!chip || !lv_obj_add_event_cb(chip, chip_bar_deleted, LV_EVENT_DELETE, state)) {
+        m3_tpl_chip_destroy(state);
+        lv_free(state);
         return NULL;
     }
-    lv_obj_add_style(text, ps_ui_m3_fg_style(PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER), LV_STATE_CHECKED);
-    lv_obj_center(text);
-    if (selected) {
-        lv_obj_add_state(chip, LV_STATE_CHECKED);
-        lv_obj_add_state(text, LV_STATE_CHECKED);
+    lv_group_remove_obj(state->remove_target);
+    owner->tick = state->clock->timer_cb;
+    lv_timer_set_cb(state->clock, chip_bar_tick);
+    lv_obj_set_state(chip, LV_STATE_CHECKED, selected);
+    if (cb && !lv_obj_add_event_cb(chip, cb, LV_EVENT_CLICKED, user_data)) {
+        m3_tpl_chip_destroy(state);
+        return NULL;
     }
-    lv_obj_add_event_cb(chip, chip_toggle_cb, LV_EVENT_VALUE_CHANGED, text);
-    lv_obj_add_event_cb(chip, chip_toggle_cb, LV_EVENT_STYLE_CHANGED, text);
-    if (cb)
-        lv_obj_add_event_cb(chip, cb, LV_EVENT_CLICKED, user_data);
     return chip;
 }
 

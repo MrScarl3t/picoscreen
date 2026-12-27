@@ -107,8 +107,14 @@ static inline bool ps_sys_policy_gate(lv_obj_t *obj, bool allowed, bool *locked)
 static inline void ps_sys_policy_segment(lv_obj_t *seg, const char *title, const char *key,
                                          bool *locked) {
     ps_sys_describe_segment(seg, key);
-    if (ps_sys_policy_gate(seg, ps_policy_setting_key_allowed(key), locked))
+    if (ps_policy_setting_key_allowed(key)) {
         ps_modal_reset_attach_segment(seg, title, key, NULL);
+        return;
+    }
+    if (locked)
+        *locked = true;
+    for (uint32_t i = 0; ps_ui_segment_item(seg, i); i++)
+        ps_ui_segment_set_disabled(seg, i, true);
 }
 
 /* Labelled full-width segmented control row on the 4 px grid. */
@@ -119,8 +125,6 @@ static inline lv_obj_t *ps_sys_segment_row(lv_obj_t *body, const char *title,
     lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
     lv_obj_set_width(seg, LV_PCT(100));
     ps_ui_segment_fill(seg);
-    for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     return seg;
 }
 

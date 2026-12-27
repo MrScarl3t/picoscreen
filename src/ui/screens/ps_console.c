@@ -54,12 +54,12 @@ static void console_deleted(lv_event_t *e) {
 
 static void tab_selected(lv_event_t *e) {
     int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    if (!ps_policy_allow_terminal() || (index == 2 && !ps_policy_allow_calibration()))
+    if (!ps_policy_allow_terminal())
         return;
+    if (index == 2 && !ps_policy_allow_calibration())
+        index = 3;
     if (ps_ui_subtab_pressed(PS_SCREEN_ID_console, index))
         return;
-    lv_obj_t *chip = lv_event_get_current_target(e);
-    ps_ui_segment_select(lv_obj_get_parent(chip), (uint32_t)console_tab(), (uint32_t)index);
     ps_console_show_tab(index);
     if (s_root && index != s_pane_tab) {
         console_mount(s_root, index);
@@ -89,12 +89,6 @@ static void console_mount(lv_obj_t *root, int32_t tab) {
     }
 }
 
-static void tiny(lv_obj_t *obj) {
-    ps_ui_text_font(obj, ps_ui_m3_font_base(10));
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
-        ps_ui_text_font(lv_obj_get_child(obj, (int32_t)i), ps_ui_m3_font_base(10));
-}
-
 /* High dot is U+2022: the bundled Montserrat subsets have no U+00B7 glyph. */
 static void badge_text(const ps_ui_model *model, char *out, size_t cap) {
     const char *fw = ps_firmware_name(model->firmware);
@@ -109,7 +103,6 @@ static void badge_text(const ps_ui_model *model, char *out, size_t cap) {
 lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *root;
     char badge[48];
-    lv_obj_t *seg;
     if (!ps_policy_allow_terminal()) {
         root = ps_ui_col(parent);
         lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
@@ -130,14 +123,13 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(top, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
     const char *tabs[] = {"Terminal", "Tune", "Calibrate", "Macros"};
     int32_t tab = console_tab();
-    seg = ps_ui_segment(top, tabs, 4, (uint32_t)tab, tab_selected);
-    lv_obj_set_width(seg, LV_SIZE_CONTENT);
-    lv_obj_set_height(seg, ps_ui_m3_scale_px(32));
-    lv_obj_set_flex_flow(seg, LV_FLEX_FLOW_ROW);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++)
-        tiny(lv_obj_get_child(seg, (int32_t)i));
-    if (!ps_policy_allow_calibration() && lv_obj_get_child_count(seg) > 2)
-        lv_obj_set_hidden(lv_obj_get_child(seg, 2), true);
+    bool calibration = ps_policy_allow_calibration();
+    if (!calibration) {
+        tabs[2] = tabs[3];
+        if (tab == 3)
+            tab = 2;
+    }
+    ps_ui_segment_compact(top, tabs, calibration ? 4 : 3, (uint8_t)tab, tab_selected);
 
     lv_obj_t *right = ps_ui_row(top);
     lv_obj_set_width(right, LV_SIZE_CONTENT);

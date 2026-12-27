@@ -54,16 +54,8 @@ ps_card_parts ps_ui_card_std(lv_obj_t *parent, const char *title, ps_ui_m3_card_
 
 lv_obj_t *ps_ui_tab_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
                         uint32_t active, lv_event_cb_t clicked) {
-    lv_obj_t *bar = ps_ui_m3_connected_group_create(parent);
-    for (uint32_t i = 0; i < count; ++i) {
-        lv_obj_t *button = ps_ui_m3_connected_group_add(bar, labels[i], i == active, clicked,
-                                                        (void *)(uintptr_t)i);
-        lv_obj_t *label = lv_obj_get_child(button, 0);
-        lv_obj_set_width(button, 0);
-        lv_obj_set_flex_grow(button, 1);
-        lv_obj_set_width(label, LV_PCT(100));
-        lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-    }
+    lv_obj_t *bar = ps_ui_segment(parent, labels, count, active, clicked);
+    ps_ui_segment_fill(bar);
     return bar;
 }
 

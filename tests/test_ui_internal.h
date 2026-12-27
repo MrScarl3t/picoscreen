@@ -9,6 +9,7 @@ void test_ui_render_system_pages(int32_t, int32_t);
 int test_ui_distinct_colors(int32_t, int32_t);
 lv_obj_t *test_ui_find_label_text(lv_obj_t *, const char *, bool);
 int test_ui_count_label_text(lv_obj_t *, const char *, bool);
+lv_obj_t *test_ui_label_button(lv_obj_t *, const char *);
 void test_ui_click_label_button(lv_obj_t *, const char *);
 lv_obj_t *test_ui_find_textarea(lv_obj_t *);
 void check_m17_autocomplete(int32_t, int32_t);

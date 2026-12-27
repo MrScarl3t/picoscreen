@@ -97,14 +97,6 @@ static void rotation_card(lv_obj_t *row, int32_t degrees, const char *name, bool
     lv_obj_add_event_cb(card, rotation_selected, LV_EVENT_CLICKED, (void *)(intptr_t)degrees);
 }
 
-static void disable_tree(lv_obj_t *obj) {
-    if (!obj)
-        return;
-    lv_obj_add_state(obj, LV_STATE_DISABLED);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
-        lv_obj_add_state(lv_obj_get_child(obj, (int32_t)i), LV_STATE_DISABLED);
-}
-
 void ps_wizard_build_orientation_step(lv_obj_t *body) {
     const ps_ui_model *m = ps_ui_model_get();
     bool rotation_ok = ps_policy_setting_key_allowed("ui.display_rotate");
@@ -142,10 +134,9 @@ void ps_wizard_build_orientation_step(lv_obj_t *body) {
     lv_obj_t *seg = ps_ui_segment(body, sizes, 5, (uint32_t)diag_index(m->screen_diagonal_tenths),
                                   screen_size_selected);
     lv_obj_set_width(seg, LV_PCT(100));
-    for (uint32_t i = 0; seg && i < lv_obj_get_child_count(seg); i++)
-        lv_obj_set_ext_click_area(lv_obj_get_child(seg, (int32_t)i), ps_ui_m3_scale_px(9));
     if (!size_ok) {
-        disable_tree(seg);
+        for (uint32_t i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++)
+            ps_ui_segment_set_disabled(seg, i, true);
         (void)ps_ui_label(body, PS_UI_TR(screen_size_locked), PS_UI_M3_TEXT_CAPTION,
                           PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     }

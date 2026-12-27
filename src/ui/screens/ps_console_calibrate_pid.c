@@ -76,11 +76,10 @@ static lv_obj_t *feedforward_card(lv_obj_t *parent, const ps_ui_model *model) {
         lv_obj_t *selector =
             ps_ui_segment(card.body, labels, LV_MIN(model->toolheads, PS_PREHEAT_TOOL_COUNT), 0,
                           feed_tool_selected);
-        lv_obj_set_size(selector, LV_PCT(100), ps_ui_m3_scale_px(32));
-        for (uint8_t i = 0; i < lv_obj_get_child_count(selector); i++) {
-            lv_obj_set_state(lv_obj_get_child(selector, i), LV_STATE_DISABLED,
-                             !ps_intent_preheat_tool_available(&model->caps, i));
-        }
+        ps_ui_segment_fill(selector);
+        for (uint8_t i = 0; i < LV_MIN(model->toolheads, PS_PREHEAT_TOOL_COUNT); i++)
+            ps_ui_segment_set_disabled(selector, i,
+                                       !ps_intent_preheat_tool_available(&model->caps, i));
     }
     lv_obj_t *row = ps_ui_row(card.body);
     lv_obj_set_width(row, LV_PCT(100));

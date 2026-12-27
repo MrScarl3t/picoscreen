@@ -11,6 +11,7 @@
 
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_util.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
 #define RESET_MAX_BINDINGS 96
@@ -125,9 +126,7 @@ void ps_modal_reset_attach(lv_obj_t *button, const char *setting_name, const cha
 
 void ps_modal_reset_attach_segment(lv_obj_t *segment, const char *setting_name, const char *key,
                                    lv_event_cb_t on_applied) {
-    if (!segment)
-        return;
-    uint32_t count = lv_obj_get_child_count(segment);
-    for (uint32_t i = 0; i < count; i++)
-        ps_modal_reset_attach(lv_obj_get_child(segment, (int32_t)i), setting_name, key, on_applied);
+    lv_obj_t *tab;
+    for (uint32_t i = 0; (tab = ps_ui_segment_item(segment, i)) != NULL; i++)
+        ps_modal_reset_attach(tab, setting_name, key, on_applied);
 }

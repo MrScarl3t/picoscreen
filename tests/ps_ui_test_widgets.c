@@ -122,11 +122,21 @@ bool effectively_visible(lv_obj_t *obj) {
     return true;
 }
 
-void test_ui_click_label_button(lv_obj_t *root, const char *label_text) {
+lv_obj_t *test_ui_label_button(lv_obj_t *root, const char *label_text) {
     lv_obj_t *label = test_ui_find_label_text(root, label_text, false);
-    PS_CHECK(label != NULL);
-    if (label)
-        lv_obj_send_event(lv_obj_get_parent(label), LV_EVENT_CLICKED, NULL);
+    lv_obj_t *parent = label ? lv_obj_get_parent(label) : NULL;
+    for (lv_obj_t *obj = parent; obj && obj != root; obj = lv_obj_get_parent(obj)) {
+        if (lv_obj_is_clickable(obj) || lv_obj_has_state(obj, LV_STATE_DISABLED))
+            return obj;
+    }
+    return parent;
+}
+
+void test_ui_click_label_button(lv_obj_t *root, const char *label_text) {
+    lv_obj_t *button = test_ui_label_button(root, label_text);
+    PS_CHECK(button != NULL);
+    if (button)
+        lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
 }
 
 int count_buttons(lv_obj_t *obj) {
