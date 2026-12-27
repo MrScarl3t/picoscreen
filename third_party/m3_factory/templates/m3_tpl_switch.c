@@ -342,6 +342,10 @@ lv_obj_t *m3_tpl_switch_create(lv_obj_t *parent, const m3_context_t *ctx,
     snap(&state->position, cfg->checked ? 1.0f : 0.0f);
     snap(&state->diameter, cfg->checked ? ON_THUMB : OFF_THUMB);
     m3_tpl_switch_sync(state, cfg);
+    lv_group_t *group = lv_group_get_default();
+    if (group != NULL) {
+        lv_group_add_obj(group, state->root);
+    }
     return state->root;
 }
 

@@ -559,8 +559,12 @@ void m3_tpl_text_field_sync(m3_tpl_text_field_state_t *state, const m3_tpl_text_
     state->field_height = max_i32(m3_dp(d, 56), top + row_height + m3_dp(d, 6));
     lv_obj_set_height(state->viewport, row_height);
     lv_obj_set_height(state->face, state->field_height);
+    int32_t bottom = outlined(state) ? 0 : m3_dp(d, 4);
     lv_obj_set_style_pad_top(state->row, top, 0);
-    lv_obj_set_style_pad_bottom(state->row, outlined(state) ? 0 : m3_dp(d, 4), 0);
+    lv_obj_set_style_pad_bottom(state->row, bottom, 0);
+    int32_t icon_offset_y = (bottom - top) / 2;
+    lv_obj_set_style_translate_y(state->leading, icon_offset_y, 0);
+    lv_obj_set_style_translate_y(state->trailing, icon_offset_y, 0);
     const int32_t top_room = m3_field_top_room(d, floating_font);
     lv_obj_set_style_pad_top(state->root, outlined(state) ? top_room : 0, 0);
     lv_obj_set_ext_draw_size(state->face, top_room + m3_dp(d, 1));

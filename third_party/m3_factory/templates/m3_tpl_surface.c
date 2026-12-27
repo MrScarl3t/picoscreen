@@ -18,25 +18,28 @@ static lv_color_t surface_fill(const m3_colors_t *colors, m3_surface_tone_t tone
     }
 }
 
-static void surface_apply_elevation(const m3_tpl_surface_state_t *state) {
-    static const struct {
-        float width_dp;
-        float offset_dp;
-    } shadows[] = {
-        {0, 0}, {4, 1}, {8, 2}, {12, 3}, {16, 4}, {20, 6},
-    };
-    int32_t elevation = state->cfg.elevation;
-    if (elevation < 0) {
-        elevation = 0;
-    } else if (elevation > 5) {
-        elevation = 5;
+static m3_elevation_t surface_elevation_level(int32_t elevation) {
+    if (elevation <= 0) {
+        return M3_ELEVATION_0;
     }
-    lv_obj_t *root = state->root;
-    m3_density_t density = state->ctx->density;
-    lv_obj_set_style_shadow_color(root, state->ctx->colors.shadow, 0);
-    lv_obj_set_style_shadow_width(root, m3_dp(density, shadows[elevation].width_dp), 0);
-    lv_obj_set_style_shadow_offset_y(root, m3_dp(density, shadows[elevation].offset_dp), 0);
-    lv_obj_set_style_shadow_opa(root, elevation == 0 ? LV_OPA_TRANSP : LV_OPA_30, 0);
+    switch (elevation) {
+    case 1:
+        return M3_ELEVATION_1;
+    case 2:
+        return M3_ELEVATION_2;
+    case 3:
+        return M3_ELEVATION_3;
+    case 4:
+    case 5:
+    default:
+        return M3_ELEVATION_6;
+    }
+}
+
+static void surface_apply_elevation(const m3_tpl_surface_state_t *state) {
+    const m3_elevation_t level = surface_elevation_level(state->cfg.elevation);
+    m3_elevation_apply(state->root, state->ctx->density, state->ctx->colors.shadow, level,
+                       level == M3_ELEVATION_0);
 }
 
 static void surface_apply_container(const m3_tpl_surface_state_t *state) {

@@ -506,10 +506,7 @@ lv_obj_t *m3_tpl_dialog_create(lv_obj_t *parent, const m3_context_t *ctx,
     lv_obj_set_style_radius(state->panel, m3_dp(ctx->density, 28.0f), 0);
     lv_obj_set_style_bg_color(state->panel, ctx->colors.surface_container_high, 0);
     lv_obj_set_style_bg_opa(state->panel, LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_color(state->panel, ctx->colors.shadow, 0);
-    lv_obj_set_style_shadow_opa(state->panel, LV_OPA_30, 0);
-    lv_obj_set_style_shadow_width(state->panel, m3_dp(ctx->density, 20.0f), 0);
-    lv_obj_set_style_shadow_offset_y(state->panel, m3_dp(ctx->density, 4.0f), 0);
+    m3_elevation_apply(state->panel, ctx->density, ctx->colors.shadow, M3_ELEVATION_6, false);
     lv_obj_set_clickable(state->panel, true);
     lv_obj_set_click_focusable(state->panel, false);
     lv_obj_set_scrollable(state->panel, true);

@@ -37,43 +37,6 @@ static float morph_amount(uint32_t elapsed, m3_motion_t motion) {
     return m3_lerp(position, 1.0f, settle * settle * (3.0f - 2.0f * settle));
 }
 
-static float shape_boundary(unsigned shape, float angle) {
-    switch (shape % M3_SHAPE_COUNT) {
-    case 0:
-        /* Soft burst: eight shallow rounded lobes. */
-        return 0.84f + 0.16f * cosf(8.0f * angle);
-    case 1:
-        /* Nine-sided cookie: nine rounded petals. */
-        return 0.78f + 0.22f * cosf(9.0f * angle);
-    case 2: {
-        /* Pentagon: straight edges between five rounded corners. */
-        const float sector = 6.28318530718f / 5.0f;
-        const float local = fmodf(angle + 0.5f * sector, sector) - 0.5f * sector;
-        return cosf(3.14159265359f / 5.0f) / cosf(local);
-    }
-    case 3: {
-        /* Pill: superellipse with broad flattened sides. */
-        const float c = fabsf(cosf(angle));
-        const float s = fabsf(sinf(angle)) / 0.58f;
-        const float c2 = c * c;
-        const float s2 = s * s;
-        return 1.0f / sqrtf(sqrtf(c2 * c2 + s2 * s2));
-    }
-    case 4:
-        /* Sunny: eight pointed rays with sharp valleys. */
-        return 0.68f + 0.32f * fabsf(cosf(4.0f * angle));
-    case 5:
-        /* Four-sided cookie: four deep rounded lobes. */
-        return 0.70f + 0.30f * cosf(4.0f * angle);
-    default: {
-        /* Oval: elongated ellipse. */
-        const float c = cosf(angle);
-        const float s = sinf(angle);
-        return 1.0f / sqrtf(c * c + (s * s) / (0.66f * 0.66f));
-    }
-    }
-}
-
 static void rasterize_mask(m3_tpl_loading_indicator_state_t *state, const float *vx,
                            const float *vy) {
     const int32_t size = state->mask_size;
@@ -150,21 +113,13 @@ static void update_shape(m3_tpl_loading_indicator_state_t *state) {
     state->rotation_cos = cosf(radians);
     state->rotation_sin = sinf(radians);
 
-    const float step = 6.28318530718f / (float)M3_SHAPE_POINTS;
+    m3_shape_morph(state->points, from, to, amount, radius);
     const float half = (float)state->mask_size * 0.5f;
     float vx[M3_SHAPE_POINTS];
     float vy[M3_SHAPE_POINTS];
     for (unsigned i = 0U; i < M3_SHAPE_POINTS; ++i) {
-        const float angle = (float)i * step;
-        const float factor =
-            m3_lerp(shape_boundary(from, angle), shape_boundary(to, angle), amount);
-        const float r = radius * factor;
-        const float px = r * cosf(angle);
-        const float py = r * sinf(angle);
-        state->points[i] = (lv_point_precise_t){
-            .x = (lv_value_precise_t)lroundf(px),
-            .y = (lv_value_precise_t)lroundf(py),
-        };
+        const float px = (float)state->points[i].x;
+        const float py = (float)state->points[i].y;
         vx[i] = half + px * state->rotation_cos - py * state->rotation_sin;
         vy[i] = half + px * state->rotation_sin + py * state->rotation_cos;
     }

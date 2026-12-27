@@ -51,10 +51,8 @@ static void chip_paint(m3_tpl_chip_state_t *state) {
     lv_obj_set_style_border_color(state->face, chip_border_color(state), LV_PART_MAIN);
     lv_obj_set_style_border_opa(state->face, borderless ? LV_OPA_TRANSP : chip_alpha(1.0f - shape),
                                 LV_PART_MAIN);
-    lv_obj_set_style_shadow_width(state->face, elevated && !disabled ? m3_dp(d, 3) : 0,
-                                  LV_PART_MAIN);
-    lv_obj_set_style_shadow_color(state->face, colors->shadow, LV_PART_MAIN);
-    lv_obj_set_style_shadow_opa(state->face, LV_OPA_20, LV_PART_MAIN);
+    m3_elevation_apply(state->face, d, colors->shadow, elevated ? M3_ELEVATION_1 : M3_ELEVATION_0,
+                       disabled);
     lv_obj_set_style_text_color(state->label, state->ink, LV_PART_MAIN);
     lv_obj_set_style_text_color(state->icon, state->ink, LV_PART_MAIN);
     lv_obj_set_style_image_recolor(state->icon, state->ink, LV_PART_MAIN);

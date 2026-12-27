@@ -456,10 +456,7 @@ lv_obj_t *m3_tpl_pull_to_refresh_create(lv_obj_t *parent, const m3_context_t *ct
     lv_obj_set_floating(state->indicator, true);
     lv_obj_set_click_focusable(state->indicator, false);
     lv_obj_set_style_bg_opa(state->indicator, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_set_style_shadow_color(state->indicator, ctx->colors.shadow, LV_PART_MAIN);
-    lv_obj_set_style_shadow_width(state->indicator, m3_dp(ctx->density, 6), LV_PART_MAIN);
-    lv_obj_set_style_shadow_offset_y(state->indicator, m3_dp(ctx->density, 2), LV_PART_MAIN);
-    lv_obj_set_style_shadow_opa(state->indicator, LV_OPA_30, LV_PART_MAIN);
+    m3_elevation_apply(state->indicator, ctx->density, ctx->colors.shadow, M3_ELEVATION_6, false);
     lv_obj_add_event_cb(state->indicator, draw_indicator, LV_EVENT_DRAW_MAIN, state);
     if (!allocate_mask(state)) {
         m3_tpl_pull_to_refresh_destroy(state);

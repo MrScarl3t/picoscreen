@@ -1,5 +1,6 @@
 #include "m3_tpl_multiline_text_field.h"
 
+#include <math.h>
 #include <string.h>
 
 const char *m3_tpl_multiline_text_field_get_text(const m3_tpl_multiline_text_field_state_t *state) {
@@ -21,10 +22,19 @@ static void draw_box(lv_event_t *event) {
         return;
 
     const bool disabled = state->cfg.disabled;
+    const bool focused = state->focused && !disabled;
+    const lv_color_t accent = m3_field_accent(colors, state->cfg.error, focused, disabled);
     if (state->cfg.variant != M3_MULTILINE_TEXT_FIELD_OUTLINED) {
+        const lv_opa_t tint =
+            disabled ? LV_OPA_TRANSP
+                     : (lv_opa_t)lroundf(LV_CLAMP(0.0f, state->effects.position, 1.0f) *
+                                         (float)m3_state_alpha(M3_FOCUS));
+        const lv_color_t fill = disabled
+                                    ? colors->on_surface
+                                    : lv_color_mix(accent, colors->surface_container_highest, tint);
         m3_field_paint_t paint = {
             .variant = M3_FIELD_FILLED,
-            .fill = disabled ? colors->on_surface : colors->surface_container_highest,
+            .fill = fill,
             .surface = colors->surface,
             .fill_opa = disabled ? M3_DISABLED_CONTAINER : LV_OPA_COVER,
             .show_underline = false,
@@ -33,10 +43,9 @@ static void draw_box(lv_event_t *event) {
         return;
     }
 
-    const bool focused = state->focused && !disabled;
     m3_field_paint_t paint = {
         .variant = M3_FIELD_OUTLINED,
-        .stroke = m3_field_accent(colors, state->cfg.error, focused, disabled),
+        .stroke = accent,
         .stroke_opa = disabled ? M3_DISABLED_CONTAINER : LV_OPA_COVER,
         .stroke_dp = focused ? M3_FIELD_STROKE_FOCUS_DP : M3_FIELD_STROKE_IDLE_DP,
         .show_underline = false,
@@ -350,6 +359,40 @@ static void end_drag(m3_tpl_multiline_text_field_state_t *state) {
     lv_obj_set_scroll_chain_ver(state->root, true);
 }
 
+static void wake_clock(m3_tpl_multiline_text_field_state_t *state) {
+    if (state->clock && !state->ticking) {
+        state->last_tick = lv_tick_get();
+        state->ticking = true;
+        lv_timer_reset(state->clock);
+        lv_timer_resume(state->clock);
+    }
+}
+
+static void tick(lv_timer_t *timer) {
+    m3_tpl_multiline_text_field_state_t *state = lv_timer_get_user_data(timer);
+    const uint32_t now = lv_tick_get();
+    const float seconds = fminf((float)(now - state->last_tick) * 0.001f, 0.05f);
+    state->last_tick = now;
+    (void)m3_spring_step(&state->effects, seconds);
+    const bool settled = fabsf(state->effects.position - state->effects.target) < 0.001f &&
+                         fabsf(state->effects.velocity) < 0.01f;
+    if (settled) {
+        state->effects.position = state->effects.target;
+        state->effects.velocity = 0.0f;
+    }
+    const lv_color_t ink =
+        m3_field_accent(&state->ctx->colors, state->cfg.error,
+                        state->focused && !state->cfg.disabled, state->cfg.disabled);
+    if (state->ripple.active) {
+        (void)m3_ripple_tick(&state->ripple, now, ink, state->ctx->motion == M3_REDUCED);
+    }
+    lv_obj_invalidate(state->plate);
+    if (settled && !state->ripple.active) {
+        state->ticking = false;
+        lv_timer_pause(timer);
+    }
+}
+
 static void field_event(lv_event_t *event) {
     m3_tpl_multiline_text_field_state_t *state = lv_event_get_user_data(event);
     const lv_event_code_t code = lv_event_get_code(event);
@@ -357,6 +400,9 @@ static void field_event(lv_event_t *event) {
         lv_obj_remove_event_cb(state->value, value_resized);
         lv_obj_remove_event_cb(state->plate, draw_box);
         lv_obj_remove_event_cb(state->root, field_event);
+        if (state->clock) {
+            lv_timer_delete(state->clock);
+        }
         lv_free(state->text);
         *state = (m3_tpl_multiline_text_field_state_t){0};
         return;
@@ -370,9 +416,16 @@ static void field_event(lv_event_t *event) {
         if (!state->focused)
             end_drag(state);
         state->moving_vertically = false;
+        m3_spring_target(&state->effects, state->focused ? 1.0f : 0.0f, state->ctx->motion,
+                         M3_FAST_EFFECTS);
+        if (state->ctx->motion != M3_REDUCED) {
+            wake_clock(state);
+        }
         refresh(state);
         break;
     case LV_EVENT_PRESSED:
+        m3_ripple_press(&state->ripple, lv_tick_get());
+        wake_clock(state);
         select_at_pointer(state, event, false);
         break;
     case LV_EVENT_PRESSING:
@@ -381,6 +434,10 @@ static void field_event(lv_event_t *event) {
         break;
     case LV_EVENT_RELEASED:
     case LV_EVENT_PRESS_LOST:
+        if (state->ripple.active && !state->ripple.lifting) {
+            m3_ripple_release(&state->ripple, lv_tick_get());
+            wake_clock(state);
+        }
         end_drag(state);
         break;
     case LV_EVENT_KEY:
@@ -428,7 +485,9 @@ lv_obj_t *m3_tpl_multiline_text_field_create(lv_obj_t *parent, const m3_context_
     state->plate = m3_box(state->face);
     lv_obj_set_size(state->plate, lv_pct(100), lv_pct(100));
     lv_obj_set_style_radius(state->plate, m3_dp(d, 4), 0);
+    lv_obj_set_style_clip_corner(state->plate, true, 0);
     lv_obj_set_click_focusable(state->plate, false);
+    m3_ripple_init(&state->ripple, state->plate);
     lv_obj_add_event_cb(state->plate, draw_box, LV_EVENT_DRAW_MAIN_BEGIN, state);
 
     lv_obj_t *body = m3_box(state->face);
@@ -462,6 +521,9 @@ lv_obj_t *m3_tpl_multiline_text_field_create(lv_obj_t *parent, const m3_context_
     lv_obj_set_style_pad_hor(state->supporting, m3_dp(d, 16), 0);
     lv_obj_add_event_cb(state->value, value_resized, LV_EVENT_SIZE_CHANGED, state);
     lv_obj_add_event_cb(state->root, field_event, LV_EVENT_ALL, state);
+    state->clock = lv_timer_create(tick, 16, state);
+    if (state->clock)
+        lv_timer_pause(state->clock);
     m3_tpl_multiline_text_field_sync(state, cfg);
     lv_group_t *group = lv_group_get_default();
     if (group)
@@ -504,6 +566,13 @@ void m3_tpl_multiline_text_field_sync(m3_tpl_multiline_text_field_state_t *state
     lv_obj_set_state(state->root, LV_STATE_DISABLED, cfg->disabled);
     if (cfg->disabled) {
         state->focused = false;
+        state->ripple.active = false;
+        state->ripple.lifting = false;
+        if (state->ripple.dot)
+            lv_obj_set_hidden(state->ripple.dot, true);
+        state->effects.position = 0.0f;
+        state->effects.target = 0.0f;
+        state->effects.velocity = 0.0f;
         end_drag(state);
     } else if (lv_obj_has_state(state->root, LV_STATE_FOCUSED)) {
         state->focused = true;

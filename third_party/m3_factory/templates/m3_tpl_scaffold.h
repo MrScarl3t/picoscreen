@@ -2,7 +2,7 @@
  * Ownership: Caller owns state and context. LVGL owns the slots and their children.
  * Threading: Create, sync, and destroy on the LVGL thread only.
  * Lifetime: Keep state and context alive until the scaffold or its parent is deleted.
- * Related: m3_core.h, tests/test_scaffold.c, and queue/specs/scaffold.md. */
+ * Related: m3_core.h and tests/test_scaffold.c. */
 #ifndef M3_TPL_SCAFFOLD_H
 #define M3_TPL_SCAFFOLD_H
 

@@ -13,19 +13,37 @@ float m3_lerp(float a, float b, float t) {
 static float boundary(unsigned shape, float angle) {
     switch (shape % M3_SHAPE_COUNT) {
     case 0:
-        return 1;
+        /* Soft burst: eight shallow rounded lobes. */
+        return 0.84F + 0.16F * cosf(8.0F * angle);
     case 1:
-        return 0.80F + 0.20F * cosf(4 * angle);
-    case 2:
-        return 0.82F + 0.18F * cosf(6 * angle);
-    case 3:
-        return 0.85F + 0.15F * cosf(3 * angle);
+        /* Nine-sided cookie: nine rounded petals. */
+        return 0.78F + 0.22F * cosf(9.0F * angle);
+    case 2: {
+        /* Pentagon: straight edges between five rounded corners. */
+        const float sector = 6.28318530718F / 5.0F;
+        const float local = fmodf(angle + 0.5F * sector, sector) - 0.5F * sector;
+        return cosf(3.14159265359F / 5.0F) / cosf(local);
+    }
+    case 3: {
+        /* Pill: superellipse with broad flattened sides. */
+        const float c = fabsf(cosf(angle));
+        const float s = fabsf(sinf(angle)) / 0.58F;
+        const float c2 = c * c;
+        const float s2 = s * s;
+        return 1.0F / sqrtf(sqrtf(c2 * c2 + s2 * s2));
+    }
     case 4:
-        return 0.88F + 0.12F * sinf(4 * angle);
+        /* Sunny: eight pointed rays with sharp valleys. */
+        return 0.68F + 0.32F * fabsf(cosf(4.0F * angle));
     case 5:
-        return 0.76F + 0.24F * cosf(8 * angle);
-    default:
-        return 0.83F + 0.17F * cosf(5 * angle);
+        /* Four-sided cookie: four deep rounded lobes. */
+        return 0.70F + 0.30F * cosf(4.0F * angle);
+    default: {
+        /* Oval: elongated ellipse. */
+        const float c = cosf(angle);
+        const float s = sinf(angle);
+        return 1.0F / sqrtf(c * c + (s * s) / (0.66F * 0.66F));
+    }
     }
 }
 

@@ -1,5 +1,6 @@
 #include "m3_tpl_exposed_dropdown_menu.h"
 
+#include <math.h>
 #include <string.h>
 
 static lv_obj_t *make_label(lv_obj_t *parent, m3_density_t d, m3_type_role_t role) {
@@ -83,8 +84,43 @@ static void paint_field(m3_tpl_exposed_dropdown_menu_state_t *state) {
         state->cfg.open ? M3_MATERIAL_SYMBOL_ARROW_DROP_UP : M3_MATERIAL_SYMBOL_ARROW_DROP_DOWN;
     (void)m3_material_symbol_apply(state->arrow, glyph, d, accent);
     lv_obj_align(state->arrow, LV_ALIGN_RIGHT_MID, m3_dp(d, 36), 0);
+    m3_focus_ring(state->root, d, c->primary, state->focused && !state->cfg.disabled);
     position_value(state);
     lv_obj_invalidate(state->root);
+}
+
+static void wake_clock(m3_tpl_exposed_dropdown_menu_state_t *state) {
+    if (state->clock) {
+        state->last_tick = lv_tick_get();
+        lv_timer_resume(state->clock);
+    }
+}
+
+static void detach_row_ripple(m3_tpl_exposed_dropdown_menu_state_t *state) {
+    if (!state->row_ripple.dot) {
+        return;
+    }
+    state->row_ripple.active = false;
+    state->row_ripple.lifting = false;
+    lv_obj_set_hidden(state->row_ripple.dot, true);
+    if (state->overlay && lv_obj_get_parent(state->row_ripple.dot) != state->overlay) {
+        lv_obj_set_parent(state->row_ripple.dot, state->overlay);
+    }
+}
+
+static bool spring_settled(const m3_spring_t *spring) {
+    return fabsf(spring->position - spring->target) < 0.001f && fabsf(spring->velocity) < 0.01f;
+}
+
+static void apply_open_motion(m3_tpl_exposed_dropdown_menu_state_t *state) {
+    if (!state->popup) {
+        return;
+    }
+    const float pos = LV_CLAMP(0.0f, state->open_spring.position, 1.0f);
+    const int32_t shift =
+        (int32_t)lroundf((1.0f - pos) * (float)m3_dp(state->ctx->density, state->above ? 8 : -8));
+    lv_obj_set_style_translate_y(state->popup, shift, 0);
+    lv_obj_set_style_opa(state->popup, (lv_opa_t)lroundf(pos * (float)LV_OPA_COVER), 0);
 }
 
 static void viewport_resized(lv_event_t *event) {
@@ -93,12 +129,16 @@ static void viewport_resized(lv_event_t *event) {
 }
 
 static void set_highlight(m3_tpl_exposed_dropdown_menu_state_t *state, lv_obj_t *row) {
+    const m3_density_t d = state->ctx->density;
+    const lv_color_t ring = state->ctx->colors.primary;
     if (state->highlight) {
         lv_obj_set_state(state->highlight, LV_STATE_USER_1, false);
+        m3_focus_ring(state->highlight, d, ring, false);
     }
     state->highlight = row;
     if (row) {
         lv_obj_set_state(row, LV_STATE_USER_1, true);
+        m3_focus_ring(row, d, ring, true);
         lv_obj_scroll_to_view(row, LV_ANIM_OFF);
     }
 }
@@ -106,8 +146,27 @@ static void set_highlight(m3_tpl_exposed_dropdown_menu_state_t *state, lv_obj_t 
 static void close_popup(m3_tpl_exposed_dropdown_menu_state_t *state) {
     state->cfg.open = false;
     set_highlight(state, NULL);
-    lv_obj_set_hidden(state->overlay, true);
-    lv_timer_pause(state->clock);
+    if (state->row_ripple.active && !state->row_ripple.lifting) {
+        m3_ripple_release(&state->row_ripple, lv_tick_get());
+    }
+    if (state->ctx->motion == M3_REDUCED || !state->overlay || lv_obj_is_hidden(state->overlay)) {
+        state->closing = false;
+        state->open_spring.position = 0.0f;
+        state->open_spring.velocity = 0.0f;
+        state->open_spring.target = 0.0f;
+        apply_open_motion(state);
+        detach_row_ripple(state);
+        if (state->overlay) {
+            lv_obj_set_hidden(state->overlay, true);
+        }
+        if (!state->anchor_ripple.active) {
+            lv_timer_pause(state->clock);
+        }
+    } else {
+        state->closing = true;
+        m3_spring_target(&state->open_spring, 0.0f, state->ctx->motion, M3_FAST_SPATIAL);
+        wake_clock(state);
+    }
     paint_field(state);
 }
 
@@ -150,8 +209,37 @@ static bool place_popup(m3_tpl_exposed_dropdown_menu_state_t *state) {
 
 static void follow_anchor(lv_timer_t *timer) {
     m3_tpl_exposed_dropdown_menu_state_t *state = lv_timer_get_user_data(timer);
-    if (!place_popup(state)) {
+    const uint32_t now = lv_tick_get();
+    const float seconds = fminf((float)(now - state->last_tick) * 0.001f, 0.05f);
+    state->last_tick = now;
+    const bool reduced = state->ctx->motion == M3_REDUCED;
+    if (state->cfg.open && !place_popup(state)) {
         close_popup(state);
+    }
+    if (!spring_settled(&state->open_spring)) {
+        (void)m3_spring_step(&state->open_spring, seconds);
+        if (spring_settled(&state->open_spring)) {
+            state->open_spring.position = state->open_spring.target;
+            state->open_spring.velocity = 0.0f;
+        }
+        apply_open_motion(state);
+    }
+    if (state->closing && spring_settled(&state->open_spring)) {
+        state->closing = false;
+        detach_row_ripple(state);
+        if (state->overlay) {
+            lv_obj_set_hidden(state->overlay, true);
+        }
+    }
+    if (state->anchor_ripple.active) {
+        (void)m3_ripple_tick(&state->anchor_ripple, now, state->ctx->colors.primary, reduced);
+    }
+    if (state->row_ripple.active) {
+        (void)m3_ripple_tick(&state->row_ripple, now, state->row_ripple_ink, reduced);
+    }
+    if (!state->cfg.open && !state->closing && !state->anchor_ripple.active &&
+        !state->row_ripple.active) {
+        lv_timer_pause(timer);
     }
 }
 
@@ -171,8 +259,30 @@ static void choose(m3_tpl_exposed_dropdown_menu_state_t *state, lv_obj_t *row) {
     }
 }
 
-static void row_clicked(lv_event_t *event) {
-    choose(lv_event_get_user_data(event), lv_event_get_current_target(event));
+static void row_event(lv_event_t *event) {
+    m3_tpl_exposed_dropdown_menu_state_t *state = lv_event_get_user_data(event);
+    if (!state->ctx || !state->root) {
+        return;
+    }
+    lv_obj_t *row = lv_event_get_current_target(event);
+    const lv_event_code_t code = lv_event_get_code(event);
+    if (code == LV_EVENT_CLICKED) {
+        choose(state, row);
+    } else if (code == LV_EVENT_PRESSED && state->row_ripple.dot) {
+        const m3_tpl_exposed_dropdown_menu_item_t *item = lv_obj_get_user_data(row);
+        const bool selected =
+            item && state->cfg.has_selection && item->id == state->cfg.selected_id;
+        state->row_ripple_ink =
+            selected ? state->ctx->colors.on_secondary_container : state->ctx->colors.on_surface;
+        lv_obj_set_parent(state->row_ripple.dot, row);
+        m3_ripple_press(&state->row_ripple, lv_tick_get());
+        wake_clock(state);
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        if (state->row_ripple.active && !state->row_ripple.lifting) {
+            m3_ripple_release(&state->row_ripple, lv_tick_get());
+            wake_clock(state);
+        }
+    }
 }
 
 static unsigned char fold_ascii(unsigned char c) {
@@ -216,11 +326,12 @@ static void add_row(m3_tpl_exposed_dropdown_menu_state_t *state,
     lv_obj_set_style_bg_color(row, bg, 0);
     lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
     if (enabled) {
+        lv_obj_set_style_clip_corner(row, true, 0);
         lv_obj_set_style_bg_color(row, lv_color_mix(ink, bg, m3_state_alpha(M3_HOVER)),
                                   LV_STATE_HOVERED);
         lv_obj_set_style_bg_color(row, lv_color_mix(ink, bg, m3_state_alpha(M3_FOCUS)),
                                   LV_STATE_USER_1);
-        lv_obj_add_event_cb(row, row_clicked, LV_EVENT_CLICKED, state);
+        lv_obj_add_event_cb(row, row_event, LV_EVENT_ALL, state);
     }
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -245,6 +356,7 @@ static void open_popup(m3_tpl_exposed_dropdown_menu_state_t *state) {
         return;
     }
     state->highlight = NULL;
+    detach_row_ripple(state);
     lv_obj_clean(state->popup);
     for (size_t i = 0; i < state->cfg.count; ++i) {
         const m3_tpl_exposed_dropdown_menu_item_t *item = &state->cfg.items[i];
@@ -261,11 +373,20 @@ static void open_popup(m3_tpl_exposed_dropdown_menu_state_t *state) {
         return;
     }
     state->cfg.open = true;
+    state->closing = false;
     lv_obj_move_foreground(state->overlay);
     lv_obj_set_hidden(state->overlay, false);
     lv_obj_update_layout(state->popup);
     lv_obj_scroll_to_y(state->popup, 0, LV_ANIM_OFF);
-    lv_timer_resume(state->clock);
+    if (state->ctx->motion == M3_REDUCED) {
+        state->open_spring.position = 1.0f;
+        state->open_spring.velocity = 0.0f;
+        state->open_spring.target = 1.0f;
+    } else {
+        m3_spring_target(&state->open_spring, 1.0f, state->ctx->motion, M3_FAST_SPATIAL);
+    }
+    apply_open_motion(state);
+    wake_clock(state);
     paint_field(state);
 }
 
@@ -370,7 +491,15 @@ static void field_event(lv_event_t *event) {
             paint_field(state);
         }
     } else if (!state->cfg.disabled && state->overlay) {
-        if (code == LV_EVENT_CLICKED) {
+        if (code == LV_EVENT_PRESSED) {
+            m3_ripple_press(&state->anchor_ripple, lv_tick_get());
+            wake_clock(state);
+        } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+            if (state->anchor_ripple.active && !state->anchor_ripple.lifting) {
+                m3_ripple_release(&state->anchor_ripple, lv_tick_get());
+                wake_clock(state);
+            }
+        } else if (code == LV_EVENT_CLICKED) {
             activate_field(state);
         } else if (code == LV_EVENT_KEY) {
             field_key(state, lv_event_get_key(event));
@@ -384,8 +513,12 @@ static void overlay_event(lv_event_t *event) {
         state->popup = NULL;
         state->overlay = NULL;
         state->highlight = NULL;
+        state->row_ripple = (m3_ripple_t){0};
         state->cfg.open = false;
-        lv_timer_pause(state->clock);
+        state->closing = false;
+        if (!state->anchor_ripple.active) {
+            lv_timer_pause(state->clock);
+        }
         if (state->root) {
             paint_field(state);
         }
@@ -438,6 +571,7 @@ static void create_popup(m3_tpl_exposed_dropdown_menu_state_t *state) {
     m3_elevation_apply(popup, d, c->shadow, M3_ELEVATION_3, false);
     lv_obj_set_overflow_visible(popup, false);
     lv_obj_set_flex_flow(popup, LV_FLEX_FLOW_COLUMN);
+    m3_ripple_init(&state->row_ripple, state->overlay);
 }
 
 lv_obj_t *m3_tpl_exposed_dropdown_menu_create(lv_obj_t *parent, const m3_context_t *ctx,
@@ -450,6 +584,7 @@ lv_obj_t *m3_tpl_exposed_dropdown_menu_create(lv_obj_t *parent, const m3_context
     lv_obj_set_size(root, lv_pct(100), m3_dp(d, 56));
     lv_obj_set_style_max_width(root, m3_dp(d, 320), 0);
     lv_obj_add_event_cb(root, draw_plate, LV_EVENT_DRAW_MAIN, state);
+    m3_ripple_init(&state->anchor_ripple, root);
 
     state->label = make_field_label(root, d, true);
     lv_obj_set_width(state->label, lv_pct(100));
@@ -491,6 +626,7 @@ void m3_tpl_exposed_dropdown_menu_sync(m3_tpl_exposed_dropdown_menu_state_t *sta
         close_popup(state);
     }
     if (state->popup) {
+        detach_row_ripple(state);
         lv_obj_clean(state->popup);
     }
     state->cfg = next;

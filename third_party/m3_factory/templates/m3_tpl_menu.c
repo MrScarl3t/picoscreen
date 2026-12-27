@@ -501,11 +501,7 @@ lv_obj_t *m3_tpl_menu_create(lv_obj_t *parent, const m3_context_t *ctx, m3_tpl_m
     lv_obj_set_style_width(state->popup, m3_dp(d, 3), LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(state->popup, LV_OPA_COVER, 0);
     lv_obj_set_style_clip_corner(state->popup, true, 0);
-    lv_obj_set_style_shadow_color(state->popup, ctx->colors.shadow, 0);
-    lv_obj_set_style_shadow_width(state->popup, m3_dp(d, 3), 0);
-    lv_obj_set_style_shadow_offset_y(state->popup, m3_dp(d, 1), 0);
-    lv_obj_set_style_shadow_spread(state->popup, 0, 0);
-    lv_obj_set_style_shadow_opa(state->popup, LV_OPA_30, 0);
+    m3_elevation_apply(state->popup, d, ctx->colors.shadow, M3_ELEVATION_3, false);
     lv_obj_set_flex_flow(state->popup, LV_FLEX_FLOW_COLUMN);
     lv_obj_add_event_cb(state->popup, popup_deleted, LV_EVENT_DELETE, state);
 

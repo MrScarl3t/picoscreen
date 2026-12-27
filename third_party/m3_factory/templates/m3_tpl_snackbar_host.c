@@ -1,5 +1,6 @@
 #include "m3_tpl_snackbar_host.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -115,12 +116,71 @@ static void update_badge(m3_tpl_snackbar_host_state_t *state) {
     lv_obj_align(state->badge_label, LV_ALIGN_CENTER, 0, 0);
 }
 
+static void wake_clock(m3_tpl_snackbar_host_state_t *state) {
+    if (state->clock && !state->ticking) {
+        state->last_tick = lv_tick_get();
+        state->ticking = true;
+        lv_timer_reset(state->clock);
+        lv_timer_resume(state->clock);
+    }
+}
+
+static void apply_slide(m3_tpl_snackbar_host_state_t *state) {
+    lv_obj_set_style_translate_y(state->root, (int32_t)lroundf(state->slide.position), 0);
+    if (!state->active && !state->moving) {
+        lv_obj_set_hidden(state->root, true);
+    }
+}
+
+static void slide_to(m3_tpl_snackbar_host_state_t *state, float target) {
+    m3_spring_target(&state->slide, target, state->ctx->motion, M3_DEFAULT_SPATIAL);
+    state->moving = state->clock && state->ctx->motion != M3_REDUCED;
+    if (state->moving) {
+        wake_clock(state);
+    } else {
+        state->slide.position = target;
+        state->slide.velocity = 0.0f;
+    }
+    apply_slide(state);
+}
+
+static void tick(lv_timer_t *timer) {
+    m3_tpl_snackbar_host_state_t *state = lv_timer_get_user_data(timer);
+    const uint32_t now = lv_tick_get();
+    const uint32_t elapsed = now - state->last_tick;
+    state->last_tick = now;
+    if (state->moving) {
+        const float seconds = (float)LV_MIN(elapsed, 50U) / 1000.0f;
+        (void)m3_spring_step(&state->slide, seconds);
+        if (fabsf(state->slide.position - state->slide.target) < 0.1f &&
+            fabsf(state->slide.velocity) < 1.0f) {
+            state->slide.position = state->slide.target;
+            state->slide.velocity = 0.0f;
+            state->moving = false;
+        }
+        apply_slide(state);
+    }
+    const bool reduced = state->ctx->motion == M3_REDUCED;
+    if (state->action_ripple.active) {
+        (void)m3_ripple_tick(&state->action_ripple, now, state->ctx->colors.inverse_primary,
+                             reduced);
+    }
+    if (state->dismiss_ripple.active) {
+        (void)m3_ripple_tick(&state->dismiss_ripple, now, state->ctx->colors.inverse_on_surface,
+                             reduced);
+    }
+    if (!state->moving && !state->action_ripple.active && !state->dismiss_ripple.active) {
+        state->ticking = false;
+        lv_timer_pause(timer);
+    }
+}
+
 static void present_next(m3_tpl_snackbar_host_state_t *state) {
     if (!state->head) {
-        lv_obj_set_hidden(state->root, true);
         lv_label_set_text_static(state->message, "");
         lv_label_set_text_static(state->action_label, "");
         update_badge(state);
+        slide_to(state, (float)m3_dp(state->ctx->density, 24));
         return;
     }
 
@@ -139,6 +199,9 @@ static void present_next(m3_tpl_snackbar_host_state_t *state) {
     update_badge(state);
     size_action(state);
     lv_obj_set_hidden(state->root, false);
+    state->slide.position = (float)m3_dp(d, 24);
+    state->slide.velocity = 0.0f;
+    slide_to(state, 0.0f);
 
     if (item->timeout_ms) {
         lv_timer_set_period(state->timeout, item->timeout_ms);
@@ -155,6 +218,13 @@ static bool finish(m3_tpl_snackbar_host_state_t *state, bool action) {
 
     lv_timer_pause(state->timeout);
     state->active = NULL;
+    const uint32_t now = lv_tick_get();
+    if (state->action_ripple.active && !state->action_ripple.lifting) {
+        m3_ripple_release(&state->action_ripple, now);
+    }
+    if (state->dismiss_ripple.active && !state->dismiss_ripple.lifting) {
+        m3_ripple_release(&state->dismiss_ripple, now);
+    }
     void (*callback)(void *) = action ? entry->item.action : entry->item.dismiss;
     void *user = entry->item.user;
     present_next(state);
@@ -169,19 +239,59 @@ static void expire(lv_timer_t *timer) {
     (void)finish(lv_timer_get_user_data(timer), false);
 }
 
-static void control_clicked(lv_event_t *event) {
+static void control_event(lv_event_t *event) {
     m3_tpl_snackbar_host_state_t *state = lv_event_get_user_data(event);
+    if (!state->ctx || !state->root) {
+        return;
+    }
     lv_obj_t *control = lv_event_get_current_target(event);
-    if (!lv_obj_is_hidden(control)) {
-        (void)finish(state, control == state->action);
+    const bool action = control == state->action;
+    m3_ripple_t *ripple = action ? &state->action_ripple : &state->dismiss_ripple;
+    const lv_color_t ink =
+        action ? state->ctx->colors.inverse_primary : state->ctx->colors.inverse_on_surface;
+    const lv_event_code_t code = lv_event_get_code(event);
+    switch (code) {
+    case LV_EVENT_PRESSED:
+        if (state->active) {
+            m3_ripple_press(ripple, lv_tick_get());
+            wake_clock(state);
+        }
+        break;
+    case LV_EVENT_RELEASED:
+    case LV_EVENT_PRESS_LOST:
+        if (ripple->active && !ripple->lifting) {
+            m3_ripple_release(ripple, lv_tick_get());
+            wake_clock(state);
+        }
+        break;
+    case LV_EVENT_FOCUSED:
+    case LV_EVENT_DEFOCUSED:
+        m3_focus_ring(control, state->ctx->density, ink, code == LV_EVENT_FOCUSED);
+        break;
+    case LV_EVENT_CLICKED:
+        if (!lv_obj_is_hidden(control)) {
+            (void)finish(state, action);
+        }
+        break;
+    default:
+        break;
     }
 }
 
 static void on_delete(lv_event_t *event) {
     m3_tpl_snackbar_host_state_t *state = lv_event_get_user_data(event);
     lv_obj_remove_event_cb(state->root, on_resize);
+    if (state->action) {
+        lv_obj_remove_event_cb(state->action, control_event);
+    }
+    if (state->dismiss) {
+        lv_obj_remove_event_cb(state->dismiss, control_event);
+    }
     if (state->timeout) {
         lv_timer_delete(state->timeout);
+    }
+    if (state->clock) {
+        lv_timer_delete(state->clock);
     }
     if (state->active) {
         lv_label_set_text_static(state->message, "");
@@ -196,17 +306,15 @@ static void on_delete(lv_event_t *event) {
     *state = (m3_tpl_snackbar_host_state_t){0};
 }
 
-static lv_obj_t *make_control(m3_tpl_snackbar_host_state_t *state, lv_color_t ink) {
+static lv_obj_t *make_control(m3_tpl_snackbar_host_state_t *state, m3_ripple_t *ripple) {
     m3_density_t d = state->ctx->density;
     lv_obj_t *control = m3_box(state->root);
     lv_obj_set_clickable(control, true);
     lv_obj_set_click_focusable(control, true);
     lv_obj_set_style_radius(control, m3_dp(d, 20), 0);
-    lv_obj_set_style_bg_color(control, ink, 0);
-    lv_obj_set_style_bg_opa(control, m3_state_alpha(M3_PRESS), LV_STATE_PRESSED);
-    lv_obj_set_style_outline_color(control, ink, LV_STATE_FOCUS_KEY);
-    lv_obj_set_style_outline_width(control, m3_dp(d, 2), LV_STATE_FOCUS_KEY);
-    lv_obj_add_event_cb(control, control_clicked, LV_EVENT_CLICKED, state);
+    lv_obj_set_style_clip_corner(control, true, 0);
+    m3_ripple_init(ripple, control);
+    lv_obj_add_event_cb(control, control_event, LV_EVENT_ALL, state);
     lv_group_t *group = lv_group_get_default();
     if (group) {
         lv_group_add_obj(group, control);
@@ -247,7 +355,7 @@ lv_obj_t *m3_tpl_snackbar_host_create(lv_obj_t *parent, const m3_context_t *ctx,
     lv_obj_set_flex_grow(state->message, 1);
     lv_obj_set_style_pad_top(state->message, 0, 0);
     lv_obj_set_style_pad_bottom(state->message, 0, 0);
-    state->action = make_control(state, ctx->colors.inverse_primary);
+    state->action = make_control(state, &state->action_ripple);
     lv_obj_set_height(state->action, m3_dp(d, 40));
     lv_obj_set_style_min_height(state->action, m3_dp(d, 40), 0);
     lv_obj_set_style_pad_top(state->action, 0, 0);
@@ -281,7 +389,7 @@ lv_obj_t *m3_tpl_snackbar_host_create(lv_obj_t *parent, const m3_context_t *ctx,
     lv_obj_align(state->badge_label, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_hidden(state->badge, true);
 
-    state->dismiss = make_control(state, ctx->colors.inverse_on_surface);
+    state->dismiss = make_control(state, &state->dismiss_ripple);
     lv_obj_set_size(state->dismiss, m3_dp(d, 40), m3_dp(d, 40));
     lv_obj_set_style_pad_top(state->dismiss, 0, 0);
     lv_obj_set_style_pad_bottom(state->dismiss, 0, 0);
@@ -295,11 +403,14 @@ lv_obj_t *m3_tpl_snackbar_host_create(lv_obj_t *parent, const m3_context_t *ctx,
     lv_obj_add_event_cb(root, on_resize, LV_EVENT_SIZE_CHANGED, state);
     lv_obj_add_event_cb(root, on_delete, LV_EVENT_DELETE, state);
     state->timeout = lv_timer_create(expire, 1, state);
-    if (!state->timeout) {
+    state->clock = lv_timer_create(tick, 16, state);
+    if (!state->timeout || !state->clock) {
         lv_obj_delete(root);
         return NULL;
     }
     lv_timer_pause(state->timeout);
+    lv_timer_pause(state->clock);
+    state->slide.position = (float)m3_dp(d, 24);
     return root;
 }
 

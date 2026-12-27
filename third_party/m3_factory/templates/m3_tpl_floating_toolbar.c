@@ -345,10 +345,8 @@ lv_obj_t *m3_tpl_floating_toolbar_create(lv_obj_t *parent, const m3_context_t *c
 }
 
 static void apply_shadow(lv_obj_t *obj, const m3_context_t *ctx, bool docked) {
-    lv_obj_set_style_shadow_color(obj, ctx->colors.shadow, 0);
-    lv_obj_set_style_shadow_width(obj, docked ? 0 : m3_dp(ctx->density, 12), 0);
-    lv_obj_set_style_shadow_offset_y(obj, docked ? 0 : m3_dp(ctx->density, 4), 0);
-    lv_obj_set_style_shadow_opa(obj, docked ? LV_OPA_TRANSP : LV_OPA_30, 0);
+    m3_elevation_apply(obj, ctx->density, ctx->colors.shadow,
+                       docked ? M3_ELEVATION_0 : M3_ELEVATION_6, docked);
 }
 
 static void target(m3_spring_t *spring, float value, m3_motion_t motion, bool initial) {

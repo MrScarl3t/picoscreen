@@ -2,7 +2,7 @@
  * Ownership: Caller owns state and context. Host owns queued text and its timer.
  * Threading: Call on the LVGL thread only.
  * Lifetime: Keep state and context alive until destroy or parent deletion.
- * Related: m3_core.h, queue/specs/snackbar_host.md and tests/test_snackbar_host.c. */
+ * Related: m3_core.h and tests/test_snackbar_host.c. */
 #ifndef M3_TPL_SNACKBAR_HOST_H
 #define M3_TPL_SNACKBAR_HOST_H
 
@@ -35,11 +35,15 @@ struct m3_snackbar_host_entry;
 
 typedef struct {
     lv_obj_t *root, *message, *action, *action_label, *dismiss, *badge, *badge_label;
-    lv_timer_t *timeout;
+    lv_timer_t *timeout, *clock;
     const m3_context_t *ctx;
     m3_tpl_snackbar_host_cfg_t cfg;
     struct m3_snackbar_host_entry *active, *head, *tail;
     size_t pending;
+    m3_spring_t slide;
+    m3_ripple_t action_ripple, dismiss_ripple;
+    uint32_t last_tick;
+    bool ticking, moving;
 } m3_tpl_snackbar_host_state_t;
 
 lv_obj_t *m3_tpl_snackbar_host_create(lv_obj_t *parent, const m3_context_t *ctx,

@@ -642,22 +642,18 @@ static void demo_row(lv_obj_t *stage, const m3_context_t *ctx, const char *capti
 void m3_tpl_tabs_demo(lv_obj_t *stage, const m3_context_t *ctx) {
     static const m3_tabs_item_t primary[] = {
         {.label = "Home", .icon = LV_SYMBOL_HOME},
-        {.label = "Updates"},
-        {.icon = LV_SYMBOL_OK},
-        {.label = "Archive", .disabled = true},
+        {.label = "Updates", .icon = LV_SYMBOL_LIST},
+        {.label = "Saved", .icon = LV_SYMBOL_SAVE},
+        {.label = "Archive", .icon = "archive", .disabled = true},
     };
     static const m3_tabs_item_t secondary[] = {
         {.label = "Today"},
-        {.label = "Week", .icon = LV_SYMBOL_LIST},
+        {.label = "Week"},
         {.label = "Month"},
     };
     static const m3_tabs_item_t scrolling[] = {
-        {.label = "Overview"},
-        {.label = "Activity"},
-        {.label = "Media", .icon = LV_SYMBOL_IMAGE},
-        {.label = "Downloads", .icon = LV_SYMBOL_DOWNLOAD},
-        {.label = "Shared"},
-        {.label = "Archive", .disabled = true},
+        {.label = "Overview"},  {.label = "Activity"}, {.label = "Media"},
+        {.label = "Downloads"}, {.label = "Shared"},   {.label = "Archive", .disabled = true},
     };
 
     const m3_tpl_tabs_cfg_t fixed_primary = {

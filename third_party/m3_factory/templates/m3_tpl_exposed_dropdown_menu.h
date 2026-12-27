@@ -32,7 +32,11 @@ typedef struct {
     lv_timer_t *clock;
     const m3_context_t *ctx;
     m3_tpl_exposed_dropdown_menu_cfg_t cfg;
-    bool focused, filtering, above;
+    m3_spring_t open_spring;
+    m3_ripple_t anchor_ripple, row_ripple;
+    lv_color_t row_ripple_ink;
+    uint32_t last_tick;
+    bool focused, filtering, above, closing;
 } m3_tpl_exposed_dropdown_menu_state_t;
 
 /* Item IDs must be unique. Pass single-line UTF-8 labels and text.

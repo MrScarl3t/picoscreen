@@ -49,11 +49,9 @@ static void refresh_color(m3_tpl_button_state_t *s) {
     lv_obj_set_style_border_width(s->face, variant == M3_BUTTON_OUTLINED ? m3_dp(d, 1) : 0, 0);
     lv_obj_set_style_border_color(s->face, s->cfg.disabled ? c->on_surface : c->outline, 0);
     lv_obj_set_style_border_opa(s->face, s->cfg.disabled ? M3_DISABLED_CONTAINER : LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(
-        s->face, variant == M3_BUTTON_ELEVATED && !s->cfg.disabled ? m3_dp(d, 1) : 0, 0);
-    lv_obj_set_style_shadow_offset_y(s->face, m3_dp(d, 1), 0);
-    lv_obj_set_style_shadow_opa(s->face, LV_OPA_20, 0);
-    lv_obj_set_style_shadow_color(s->face, c->shadow, 0);
+    m3_elevation_apply(s->face, d, c->shadow,
+                       variant == M3_BUTTON_ELEVATED ? M3_ELEVATION_1 : M3_ELEVATION_0,
+                       s->cfg.disabled);
     lv_obj_set_style_text_color(s->label, s->ink, 0);
     lv_obj_set_style_text_color(s->icon, s->ink, 0);
     lv_obj_set_style_image_recolor(s->icon, s->ink, 0);
@@ -197,6 +195,10 @@ lv_obj_t *m3_tpl_button_create(lv_obj_t *parent, const m3_context_t *ctx, m3_tpl
     lv_obj_add_event_cb(s->root, handle, LV_EVENT_ALL, s);
     s->clock = lv_timer_create(animate, 16, s);
     m3_tpl_button_sync(s, cfg);
+    lv_group_t *group = lv_group_get_default();
+    if (group != NULL) {
+        lv_group_add_obj(group, s->root);
+    }
     return s->root;
 }
 
@@ -255,7 +257,7 @@ void m3_tpl_button_demo(lv_obj_t *stage, const m3_context_t *ctx) {
         {"Tonal", M3_BUTTON_TONAL, M3_BUTTON_S, true, false, false},
         {"Outlined", M3_BUTTON_OUTLINED, M3_BUTTON_S, false, false, false},
         {"Elevated", M3_BUTTON_ELEVATED, M3_BUTTON_S, false, false, false},
-        {"Text", M3_BUTTON_TEXT, M3_BUTTON_S, false, false, true},
+        {"Text", M3_BUTTON_TEXT, M3_BUTTON_S, false, false, false},
         {"Disabled", M3_BUTTON_ELEVATED, M3_BUTTON_S, false, true, false},
     };
     lv_obj_t *wrap = m3_box(stage);

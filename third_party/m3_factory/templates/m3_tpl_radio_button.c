@@ -243,6 +243,10 @@ lv_obj_t *m3_tpl_radio_button_create(lv_obj_t *parent, const m3_context_t *ctx,
     }
     lv_obj_add_event_cb(state->root, radio_event, LV_EVENT_ALL, state);
     m3_tpl_radio_button_sync(state, &initial);
+    lv_group_t *group = lv_group_get_default();
+    if (group != NULL) {
+        lv_group_add_obj(group, state->root);
+    }
     return state->root;
 }
 

@@ -5,20 +5,9 @@ Use the factory as an isolated CMake project. The default LVGL source is
 Dependencies are LVGL 9.6, CMake, Ninja, a C11 compiler, libpng, Python 3 and
 bubblewrap. The memory framebuffer path needs no display server or SDL.
 
-- Scripts: scripts/run_loop.sh --dry-run, scripts/run_loop.sh --only divider,
-  scripts/run_loop.sh --limit 3, scripts/verify_component.sh --all.
-- STOP is checked before each component. Remove it to resume. DONE items are
-  skipped. Retry a quarantined item explicitly with --only NAME.
-- Put an authenticated Codex CLI on PATH. The runner starts a fresh
-  `codex exec` session for each attempt, using `gpt-6.2-sol` with `high` effort
-  by default. Override those with `--model ID` and `--effort LEVEL`. Set
-  `M3_SESSION_TIMEOUT` to override the 1200-second session timeout.
-- The loop stages the spec, reference and owned files in an isolated workspace.
-  It copies back only the component's template header, source and test. The external
-  gate handles registration and builds. Attempt logs are saved as `codex.log`
-  under `.runtime/attempts.*`, or under `quarantine/NAME/` after three failed gates.
-- A Codex authentication or account-limit error stops the loop and leaves the
-  component PENDING. Resolve the error and use the printed resume command.
+- Verification gate: `scripts/verify_component.sh --all` (or pass a single
+  enabled component name). It checks formatting and policy, builds/tests Release
+  and ASan/UBSan, and updates `screenshots/`.
 - The scale and cards use the AndroidX Material 3 1.5.0 source archive
   (https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0-sources.jar).
   PicoScreen-specific behavior comes from the approved local golden sample.

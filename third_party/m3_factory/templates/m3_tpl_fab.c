@@ -242,7 +242,8 @@ void m3_tpl_fab_sync(m3_tpl_fab_state_t *state, const m3_tpl_fab_cfg_t *cfg) {
     lv_obj_set_style_text_color(state->label, state->ink, 0);
     lv_obj_set_style_image_recolor(state->icon, state->ink, 0);
     lv_obj_set_style_image_opa(state->icon, cfg->disabled ? M3_DISABLED_CONTENT : LV_OPA_COVER, 0);
-    lv_obj_set_style_shadow_width(state->face, cfg->disabled ? 0 : m3_dp(density, 12), 0);
+    m3_elevation_apply(state->face, density, state->ctx->colors.shadow, M3_ELEVATION_6,
+                       cfg->disabled);
     lv_obj_set_clickable(state->face, !cfg->disabled);
     lv_obj_set_click_focusable(state->face, !cfg->disabled);
     lv_obj_set_state(state->face, LV_STATE_DISABLED, cfg->disabled);
@@ -271,9 +272,6 @@ lv_obj_t *m3_tpl_fab_create(lv_obj_t *parent, const m3_context_t *ctx, m3_tpl_fa
     lv_obj_set_style_align(state->face, LV_ALIGN_RIGHT_MID, 0);
     lv_obj_set_style_bg_opa(state->face, LV_OPA_COVER, 0);
     lv_obj_set_style_clip_corner(state->face, true, 0);
-    lv_obj_set_style_shadow_color(state->face, ctx->colors.shadow, 0);
-    lv_obj_set_style_shadow_opa(state->face, LV_OPA_30, 0);
-    lv_obj_set_style_shadow_offset_y(state->face, m3_dp(ctx->density, 3), 0);
 
     state->wash = m3_box(state->face);
     lv_obj_set_clickable(state->wash, false);

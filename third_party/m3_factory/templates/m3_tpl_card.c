@@ -156,10 +156,8 @@ static void card_apply_surface(m3_tpl_card_state_t *state) {
     lv_obj_set_style_border_color(state->root, stroke, 0);
     lv_obj_set_style_border_opa(state->root, LV_OPA_COVER, 0);
     lv_obj_set_style_border_post(state->root, true, 0);
-    lv_obj_set_style_shadow_color(state->root, colors->shadow, 0);
-    lv_obj_set_style_shadow_width(state->root, elevated ? m3_dp(density, 1) : 0, 0);
-    lv_obj_set_style_shadow_offset_y(state->root, elevated ? m3_dp(density, 1) : 0, 0);
-    lv_obj_set_style_shadow_opa(state->root, elevated ? LV_OPA_30 : LV_OPA_TRANSP, 0);
+    m3_elevation_apply(state->root, density, colors->shadow,
+                       elevated ? M3_ELEVATION_1 : M3_ELEVATION_0, state->cfg.disabled);
 }
 
 void m3_tpl_card_sync(m3_tpl_card_state_t *state, const m3_tpl_card_cfg_t *cfg) {

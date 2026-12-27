@@ -27,12 +27,15 @@ typedef struct {
 
 typedef struct {
     lv_obj_t *root, *face, *plate, *viewport, *value, *caret, *label, *hint, *supporting;
+    lv_timer_t *clock;
     const m3_context_t *ctx;
     m3_tpl_multiline_text_field_cfg_t cfg;
     char *text;
-    uint32_t length, anchor, cursor;
+    uint32_t length, anchor, cursor, last_tick;
     int32_t scroll_y, column_x;
-    bool focused, dragging, moving_vertically;
+    m3_spring_t effects;
+    m3_ripple_t ripple;
+    bool focused, dragging, moving_vertically, ticking;
 } m3_tpl_multiline_text_field_state_t;
 
 lv_obj_t *m3_tpl_multiline_text_field_create(lv_obj_t *parent, const m3_context_t *ctx,
