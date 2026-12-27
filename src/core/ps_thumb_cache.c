@@ -10,22 +10,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#if PS_THUMB_SLOTS > 0
-/* Allocate on first use. Neither the decoder nor cache views retain pointers
- * into this process-lifetime workspace after a synchronous decode. */
-typedef struct decode_workspace {
-    ps_png_scratch scratch;
-    uint8_t pixels[PS_THUMB_TILE_BYTES];
-} decode_workspace;
-
-static decode_workspace *workspace(void) {
-    static decode_workspace *buffer;
-    if (buffer == NULL)
-        buffer = malloc(sizeof(*buffer));
-    return buffer;
-}
-#endif
-
 static uint32_t next_generation(uint32_t current) {
     current++;
     return current == 0 ? 1u : current;
@@ -83,16 +67,17 @@ size_t ps_thumb_cache_used_bytes(const ps_thumb_cache *cache) {
 ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, size_t length,
                                   uint8_t *pixels, uint16_t width, uint16_t height) {
 #if PS_THUMB_SLOTS > 0
-    decode_workspace *work;
+    ps_png_scratch *scratch;
     ps_err_t error;
     if (cache == NULL) {
         return PS_ERR_INVALID;
     }
-    work = workspace();
-    if (work == NULL) {
+    scratch = malloc(sizeof(*scratch));
+    if (scratch == NULL) {
         return PS_ERR_NOMEM;
     }
-    error = ps_png_decode_rgb565a8(png, length, pixels, width, height, &work->scratch);
+    error = ps_png_decode_rgb565a8(png, length, pixels, width, height, scratch);
+    free(scratch);
     return error;
 #else
     (void)cache;
@@ -108,7 +93,10 @@ ps_err_t ps_thumb_decode_rgb565a8(ps_thumb_cache *cache, const uint8_t *png, siz
 ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const uint8_t *png,
                                 size_t length) {
 #if PS_THUMB_SLOTS > 0
-    decode_workspace *work;
+    ps_png_scratch *scratch;
+    uint8_t *dest;
+    bool preserve;
+    size_t alloc_size;
     size_t index;
     size_t free_target = PS_THUMB_SLOTS;
     size_t match = PS_THUMB_SLOTS;
@@ -153,20 +141,27 @@ ps_err_t ps_thumb_cache_put_png(ps_thumb_cache *cache, const char *key, const ui
     if (target == PS_THUMB_SLOTS) {
         return PS_ERR_BUSY;
     }
-    work = workspace();
-    if (work == NULL)
+    /* Decode directly into empty slots; stage only when an active slot must stay intact. */
+    preserve = cache->slots[target].used;
+    alloc_size = sizeof(*scratch) + (preserve ? PS_THUMB_TILE_BYTES : 0u);
+    scratch = malloc(alloc_size);
+    if (scratch == NULL)
         return PS_ERR_NOMEM;
-    error = ps_png_decode_rgb565a8(png, length, work->pixels, PS_THUMB_TILE, PS_THUMB_TILE,
-                                   &work->scratch);
-    if (error != PS_OK)
+    dest = preserve ? (uint8_t *)(scratch + 1) : cache->pixels[target].bytes;
+    error = ps_png_decode_rgb565a8(png, length, dest, PS_THUMB_TILE, PS_THUMB_TILE, scratch);
+    if (error != PS_OK) {
+        free(scratch);
         return error;
-    if (!cache->slots[target].used) {
+    }
+    if (!preserve) {
         cache->slots[target].used = true;
         cache->used_slots++;
+    } else {
+        memcpy(cache->pixels[target].bytes, dest, PS_THUMB_TILE_BYTES);
     }
+    free(scratch);
     cache->generation = next_generation(cache->generation);
     cache->slots[target].generation = cache->generation;
-    memcpy(cache->pixels[target].bytes, work->pixels, PS_THUMB_TILE_BYTES);
     memcpy(cache->slots[target].key, key, key_length + 1);
     cache->slots[target].age = ++cache->clock;
     return PS_OK;

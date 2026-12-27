@@ -19,6 +19,7 @@
 #include <string.h>
 
 #define CAMERA_BUFFER_SIZE (128u * 1024u + PS_HTTP_MAX_HEADER + 2u)
+#define CAMERA_PIXEL_ELEMENTS (PS_CAMERA_TILE * PS_CAMERA_TILE * 3u / 2u)
 
 static const ps_http_timeouts camera_timeouts = {3000, 3000, 3000, 3000};
 static ps_url configured_printer;
@@ -26,7 +27,8 @@ static char configured_token[PS_HTTP_MAX_TOKEN];
 
 struct ps_camera_fetch {
     ps_http_async request;
-    ps_http_response response;
+    ps_http_response *response;
+    ps_png_scratch *png_scratch;
     ps_url printer;
     ps_camera_entry entries[PS_CAMERA_MAX];
     ps_url media_url;
@@ -34,8 +36,8 @@ struct ps_camera_fetch {
     ps_camera_jpeg jpeg;
     lv_image_dsc_t source_image;
     lv_image_dsc_t image;
-    uint16_t pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
-    uint16_t view_pixels[PS_CAMERA_TILE * PS_CAMERA_TILE * 3 / 2];
+    uint16_t pixels[CAMERA_PIXEL_ELEMENTS];
+    uint16_t *view_pixels;
     int user_rotation;
     bool user_flip_h;
     bool user_flip_v;
@@ -86,6 +88,8 @@ static void stop(ps_camera_fetch *cam) {
     cam->path = NULL;
     free(cam->buffer);
     cam->buffer = NULL;
+    free(cam->response);
+    cam->response = NULL;
 }
 
 static void orient_point(int x, int y, int w, int h, int rotation, bool flip_h, bool flip_v,
@@ -121,6 +125,35 @@ static void orient_point(int x, int y, int w, int h, int rotation, bool flip_h, 
     }
 }
 
+static bool transform_is_identity(int w0, int h0, int entry_rotation, bool entry_flip_h,
+                                  bool entry_flip_v, int user_rotation, bool user_flip_h,
+                                  bool user_flip_v, int w1, int h1, int w2, int h2) {
+    int dx0, dy0, dw1, dh1, dx, dy, dw2, dh2;
+    if (w2 != w0 || h2 != h0)
+        return false;
+    orient_point(0, 0, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &dx0, &dy0, &dw1, &dh1);
+    orient_point(dx0, dy0, w1, h1, user_rotation, user_flip_h, user_flip_v, &dx, &dy, &dw2, &dh2);
+    if (dx != 0 || dy != 0)
+        return false;
+    if (w0 > 1) {
+        orient_point(1, 0, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &dx0, &dy0, &dw1,
+                     &dh1);
+        orient_point(dx0, dy0, w1, h1, user_rotation, user_flip_h, user_flip_v, &dx, &dy, &dw2,
+                     &dh2);
+        if (dx != 1 || dy != 0)
+            return false;
+    }
+    if (h0 > 1) {
+        orient_point(0, 1, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &dx0, &dy0, &dw1,
+                     &dh1);
+        orient_point(dx0, dy0, w1, h1, user_rotation, user_flip_h, user_flip_v, &dx, &dy, &dw2,
+                     &dh2);
+        if (dx != 0 || dy != 1)
+            return false;
+    }
+    return true;
+}
+
 static void apply_view_transform(ps_camera_fetch *cam) {
     int w0 = (int)cam->source_image.header.w;
     int h0 = (int)cam->source_image.header.h;
@@ -140,6 +173,21 @@ static void apply_view_transform(ps_camera_fetch *cam) {
     orient_point(0, 0, w0, h0, entry_rotation, entry_flip_h, entry_flip_v, &x0, &y0, &w1, &h1);
     orient_point(0, 0, w1, h1, cam->user_rotation, cam->user_flip_h, cam->user_flip_v, &x1, &y1,
                  &w2, &h2);
+    if (transform_is_identity(w0, h0, entry_rotation, entry_flip_h, entry_flip_v,
+                              cam->user_rotation, cam->user_flip_h, cam->user_flip_v, w1, h1, w2,
+                              h2)) {
+        cam->image = cam->source_image;
+        free(cam->view_pixels);
+        cam->view_pixels = NULL;
+        return;
+    }
+    if (!cam->view_pixels) {
+        cam->view_pixels = malloc(CAMERA_PIXEL_ELEMENTS * sizeof(cam->view_pixels[0]));
+        if (!cam->view_pixels) {
+            cam->image = cam->source_image;
+            return;
+        }
+    }
     alpha = cam->source_image.header.cf == LV_COLOR_FORMAT_RGB565A8;
     count = (size_t)w0 * (size_t)h0;
     src_rgb = cam->pixels;
@@ -184,6 +232,8 @@ void ps_camera_fetch_set_transform(ps_camera_fetch *cam, int rotation, bool flip
 void ps_camera_fetch_destroy(ps_camera_fetch *cam) {
     if (cam) {
         stop(cam);
+        free(cam->view_pixels);
+        free(cam->png_scratch);
         free(cam);
     }
 }
@@ -262,7 +312,9 @@ bool ps_camera_fetch_start(ps_camera_fetch *cam, bool next) {
     cam->image = (lv_image_dsc_t){0};
     cam->source_image = (lv_image_dsc_t){0};
     cam->buffer = malloc(CAMERA_BUFFER_SIZE);
-    if (!cam->buffer) {
+    cam->response = malloc(sizeof(*cam->response));
+    if (!cam->buffer || !cam->response) {
+        stop(cam);
         cam->status = "Camera preview unavailable";
         return false;
     }
@@ -276,11 +328,11 @@ bool ps_camera_fetch_start(ps_camera_fetch *cam, bool next) {
 }
 
 static bool finish_list(ps_camera_fetch *cam) {
-    if (!ps_http_async_step(&cam->request, &cam->response))
+    if (!ps_http_async_step(&cam->request, cam->response))
         return false;
     if (ps_http_async_error(&cam->request) == PS_OK)
         ps_camera_catalog_read(cam->entries, &cam->count, &cam->printer, cam->next_list - 1,
-                               cam->response.body, cam->response.body_length);
+                               cam->response->body, cam->response->body_length);
     cam->listing = false;
     if (cam->next_list != PS_CAMERA_MAINSAIL)
         select_camera(cam, 0);
@@ -288,7 +340,7 @@ static bool finish_list(ps_camera_fetch *cam) {
 }
 
 bool ps_camera_fetch_step(ps_camera_fetch *cam) {
-    if (!cam || !cam->buffer)
+    if (!cam || !cam->buffer || !cam->response)
         return true;
     if (cam->listing)
         return finish_list(cam);
@@ -307,19 +359,20 @@ bool ps_camera_fetch_step(ps_camera_fetch *cam) {
     const char *body = NULL;
     size_t length;
     if (cam->reading_stream) {
-        if (!ps_http_async_step_prefix(&cam->request, &cam->response, cam->buffer,
+        if (!ps_http_async_step_prefix(&cam->request, cam->response, cam->buffer,
                                        CAMERA_BUFFER_SIZE, ps_camera_jpeg_prefix, &cam->jpeg))
             return false;
         body = cam->buffer + cam->request.header_length + cam->jpeg.start;
         length = cam->jpeg.length;
     } else {
-        if (!ps_http_async_step_buffered(&cam->request, &cam->response, cam->buffer,
+        if (!ps_http_async_step_buffered(&cam->request, cam->response, cam->buffer,
                                          CAMERA_BUFFER_SIZE, &body))
             return false;
-        length = cam->response.body_length;
+        length = cam->response->body_length;
     }
-    if (ps_http_async_error(&cam->request) != PS_OK || cam->response.status != 200 ||
-        ps_camera_decode((const uint8_t *)body, length, cam->pixels, &cam->source_image) != PS_OK)
+    if (ps_http_async_error(&cam->request) != PS_OK || cam->response->status != 200 ||
+        ps_camera_decode_with_scratch((const uint8_t *)body, length, cam->pixels,
+                                      &cam->source_image, &cam->png_scratch) != PS_OK)
         return !advance(cam);
     apply_view_transform(cam);
     cam->ready = true;

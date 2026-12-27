@@ -101,7 +101,7 @@ static uint32_t png_dimension(const uint8_t *field) {
 }
 
 static ps_err_t decode_png(const uint8_t *body, size_t length, uint16_t *pixels,
-                           lv_image_dsc_t *image) {
+                           lv_image_dsc_t *image, ps_png_scratch **scratch_slot) {
     if (length < 33 || memcmp(body + 12, "IHDR", 4) != 0)
         return PS_ERR_PROTOCOL;
     uint32_t width = png_dimension(body + 16), height = png_dimension(body + 20);
@@ -109,19 +109,28 @@ static ps_err_t decode_png(const uint8_t *body, size_t length, uint16_t *pixels,
         return PS_ERR_PROTOCOL;
     if (width > PS_PNG_SRC_MAX || height > PS_PNG_SRC_MAX)
         return PS_ERR_TOO_LARGE;
-    ps_png_scratch *scratch = malloc(sizeof(*scratch));
-    if (!scratch)
-        return PS_ERR_NOMEM;
+    ps_png_scratch *scratch = scratch_slot ? *scratch_slot : NULL;
+    bool owned = scratch == NULL;
+    if (owned) {
+        scratch = malloc(sizeof(*scratch));
+        if (!scratch)
+            return PS_ERR_NOMEM;
+        if (scratch_slot) {
+            *scratch_slot = scratch;
+            owned = false;
+        }
+    }
     preview(image, pixels, width, height, PS_THUMB_TILE, LV_COLOR_FORMAT_RGB565A8);
     ps_err_t error = ps_png_decode_rgb565a8(body, length, (uint8_t *)pixels, image->header.w,
                                             image->header.h, scratch);
-    free(scratch);
+    if (owned)
+        free(scratch);
     return error;
 }
 #endif
 
-ps_err_t ps_camera_decode(const uint8_t *body, size_t length, uint16_t *pixels,
-                          lv_image_dsc_t *image) {
+ps_err_t ps_camera_decode_with_scratch(const uint8_t *body, size_t length, uint16_t *pixels,
+                                       lv_image_dsc_t *image, ps_png_scratch **scratch) {
     static const uint8_t jpeg_magic[] = {255, 216};
     if (length >= sizeof(jpeg_magic) && !memcmp(body, jpeg_magic, sizeof(jpeg_magic))) {
         ps_camera_jpeg jpeg = {.body = body, .length = length, .pixels = pixels, .image = image};
@@ -130,7 +139,14 @@ ps_err_t ps_camera_decode(const uint8_t *body, size_t length, uint16_t *pixels,
 #if PS_TIER_ID >= 2
     static const uint8_t png_magic[] = {137, 80, 78, 71, 13, 10, 26, 10};
     if (length >= sizeof(png_magic) && !memcmp(body, png_magic, sizeof(png_magic)))
-        return decode_png(body, length, pixels, image);
+        return decode_png(body, length, pixels, image, scratch);
+#else
+    (void)scratch;
 #endif
     return PS_ERR_UNSUPPORTED;
+}
+
+ps_err_t ps_camera_decode(const uint8_t *body, size_t length, uint16_t *pixels,
+                          lv_image_dsc_t *image) {
+    return ps_camera_decode_with_scratch(body, length, pixels, image, NULL);
 }
