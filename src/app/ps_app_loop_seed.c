@@ -10,6 +10,8 @@
 #define PS_CONSOLE_STORE_PATH "/server/gcode_store?count=40"
 #define PS_CONSOLE_STORE_MS 900
 #define PS_CONSOLE_STORE_RETRY_MS 15000
+/* Centauri/Cosmos readonly and custom probe paths precede generic printer.cfg;
+ * keep order intact until hardware probe unification is scheduled. */
 static const struct {
     const char *path;
     bool kinematics;
@@ -24,7 +26,8 @@ void ps_app_seed_console(ps_app *app, bool live, int64_t now) {
     ps_http_timeouts timeouts;
     if (!live) {
         app->console_seeded = false;
-        ps_http_async_abort(&app->seed_job);
+        if (ps_http_async_active(&app->seed_job))
+            ps_http_async_abort(&app->seed_job);
         return;
     }
     if (ps_http_async_active(&app->seed_job) && app->seed_owner != PS_SEED_CONSOLE)
@@ -63,7 +66,8 @@ bool ps_app_seed_config(ps_app *app, bool live) {
     ps_http_timeouts timeouts;
     if (!live) {
         app->config_probe = 0;
-        ps_http_async_abort(&app->seed_job);
+        if (ps_http_async_active(&app->seed_job))
+            ps_http_async_abort(&app->seed_job);
         return false;
     }
     if (ps_http_async_active(&app->seed_job)) {
@@ -82,6 +86,7 @@ bool ps_app_seed_config(ps_app *app, bool live) {
             ps_session_apply_calibration_cfg(&app->session, app->startup_resp.body,
                                              app->startup_resp.body_length);
         }
+        ps_http_async_abort(&app->seed_job);
         app->config_probe++;
         return updated;
     }

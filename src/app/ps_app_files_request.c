@@ -9,7 +9,6 @@
 
 #include <inttypes.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include "net/ps_files_net.h"
@@ -17,6 +16,44 @@
 
 /* Cache keys stay unique across file versions and printer client resets. */
 static uint64_t thumb_serial;
+
+/* Single poll-loop owner: scratch buffers are never used concurrently. */
+static union {
+    ps_file_entry old_files[PS_UI_FILES_MAX];
+    ps_history history;
+    ps_job_queue queue;
+} s_scratch;
+
+static bool history_equal(const ps_history *a, const ps_history *b) {
+    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated) {
+        return false;
+    }
+    for (uint16_t i = 0; i < a->count && i < PS_HISTORY_MAX; i++) {
+        const ps_history_entry *x = &a->entries[i];
+        const ps_history_entry *y = &b->entries[i];
+        if (x->duration_s != y->duration_s || x->filament_mm != y->filament_mm ||
+            x->ended != y->ended || strcmp(x->name, y->name) != 0 ||
+            strcmp(x->status, y->status) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static bool queue_equal(const ps_job_queue *a, const ps_job_queue *b) {
+    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated) {
+        return false;
+    }
+    for (uint16_t i = 0; i < a->count && i < PS_QUEUE_MAX; i++) {
+        const ps_queue_entry *x = &a->entries[i];
+        const ps_queue_entry *y = &b->entries[i];
+        if (x->estimated_s != y->estimated_s || x->filament_mm != y->filament_mm ||
+            x->added != y->added || strcmp(x->name, y->name) != 0) {
+            return false;
+        }
+    }
+    return true;
+}
 
 void ps_app_files_start_list(ps_app_files *files, int64_t now) {
     ps_http_timeouts timeouts;
@@ -160,17 +197,11 @@ bool ps_app_files_start_next_meta(ps_app_files *files, int64_t now) {
 void ps_app_files_list_done(ps_app_files *files, int64_t now) {
     uint16_t old_count = ps_app_files_visible_count(files);
     uint16_t old_done = files->meta_done;
-    ps_file_entry *old = old_count ? malloc(old_count * sizeof(*old)) : NULL;
-    if (old_count && !old) {
-        files->list_refresh_pending = true;
-        files->next_list_ms = now + PS_FILES_RETRY_MS;
-        return;
-    }
+    ps_file_entry *old = s_scratch.old_files;
     for (uint16_t i = 0; i < old_count; i++)
         old[i] = *ps_files_at(&files->list, i);
     if (ps_parse_file_list(files->response->body, files->response->body_length, &files->list) !=
         PS_OK) {
-        free(old);
         files->list_refresh_pending = true;
         files->next_list_ms = now + PS_FILES_RETRY_MS;
         return;
@@ -194,7 +225,6 @@ void ps_app_files_list_done(ps_app_files *files, int64_t now) {
             break;
         }
     }
-    free(old);
     files->have_list = true;
     if (!files->list_refresh_pending)
         files->next_list_ms = now + PS_FILES_REFRESH_MS;
@@ -250,35 +280,33 @@ bool ps_app_files_finish_meta(ps_app_files *files, int64_t now) {
 }
 
 bool ps_app_files_finish_history(ps_app_files *files, int64_t now) {
-    ps_history *parsed = malloc(sizeof(*parsed));
-    if (!parsed ||
-        ps_parse_history(files->response->body, files->response->body_length, parsed) != PS_OK) {
-        free(parsed);
+    ps_history *parsed = &s_scratch.history;
+    if (ps_parse_history(files->response->body, files->response->body_length, parsed) != PS_OK) {
         files->next_history_ms = now + PS_FILES_HISTORY_RETRY_MS;
         return false;
     }
-    files->history = *parsed;
-    free(parsed);
+    if (!files->have_history || !history_equal(parsed, &files->history)) {
+        files->history = *parsed;
+    }
     files->have_history = files->history.available;
     files->next_history_ms = now + PS_FILES_HISTORY_REFRESH_MS;
     return files->have_history;
 }
 
 bool ps_app_files_finish_queue(ps_app_files *files, ps_ui_model *model, int64_t now) {
-    ps_job_queue *parsed = malloc(sizeof(*parsed));
-    if (!parsed ||
-        ps_parse_job_queue(files->response->body, files->response->body_length, parsed) != PS_OK) {
-        free(parsed);
+    ps_job_queue *parsed = &s_scratch.queue;
+    if (ps_parse_job_queue(files->response->body, files->response->body_length, parsed) != PS_OK) {
         files->next_queue_ms = now + PS_FILES_QUEUE_RETRY_MS;
         return false;
     }
     bool changed = !ps_app_files_same_queue(parsed, model);
-    files->queue = *parsed;
+    if (!files->have_queue || changed || !queue_equal(parsed, &files->queue)) {
+        files->queue = *parsed;
+    }
     files->have_queue = true;
     files->next_queue_ms = now + PS_FILES_QUEUE_REFRESH_MS;
     if (changed)
-        ps_app_files_copy_queue(parsed, model);
-    free(parsed);
+        ps_app_files_copy_queue(&files->queue, model);
     return changed;
 }
 

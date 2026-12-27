@@ -17,8 +17,18 @@
 #define PS_USB_REFRESH_MS 10000
 #define PS_USB_RETRY_MS 5000
 
+static bool usb_files_equal(const ps_ui_file *a, const ps_ui_file *b, uint16_t count) {
+    return count == 0 || memcmp(a, b, count * sizeof(*a)) == 0;
+}
+
 static void copy_usb(ps_app_usb *usb, ps_ui_model *model) {
-    memcpy(model->usb_files, usb->files, sizeof(usb->files));
+    if (usb->file_count > 0) {
+        memcpy(model->usb_files, usb->files, usb->file_count * sizeof(usb->files[0]));
+    }
+    if (model->usb_file_count > usb->file_count) {
+        memset(&model->usb_files[usb->file_count], 0,
+               (size_t)(model->usb_file_count - usb->file_count) * sizeof(model->usb_files[0]));
+    }
     model->usb_file_count = usb->file_count;
 }
 
@@ -32,26 +42,22 @@ static void start_list(ps_app_usb *usb, int64_t now) {
 }
 
 static bool list_done(ps_app_usb *usb, ps_ui_model *model, int64_t now) {
-    ps_file_list *list = malloc(sizeof(*list));
+    static ps_file_list s_list;
     ps_ui_file *files = usb->files;
+    uint16_t prev_count = usb->file_count;
     uint16_t count, index;
     bool changed;
-    if (list == NULL) {
+    ps_files_init(&s_list);
+    if (ps_parse_file_list(usb->response->body, usb->response->body_length, &s_list) != PS_OK) {
         usb->next_list_ms = now + PS_USB_RETRY_MS;
         return false;
     }
-    ps_files_init(list);
-    if (ps_parse_file_list(usb->response->body, usb->response->body_length, list) != PS_OK) {
-        free(list);
-        usb->next_list_ms = now + PS_USB_RETRY_MS;
-        return false;
-    }
-    ps_files_apply(list, "", PS_FILE_SORT_NEWEST);
-    memset(files, 0, sizeof(usb->files));
-    count = list->visible_count > PS_UI_USB_FILES_MAX ? PS_UI_USB_FILES_MAX : list->visible_count;
+    ps_files_apply(&s_list, "", PS_FILE_SORT_NEWEST);
+    count = s_list.visible_count > PS_UI_USB_FILES_MAX ? PS_UI_USB_FILES_MAX : s_list.visible_count;
     for (index = 0; index < count; index++) {
-        const ps_file_entry *entry = ps_files_at(list, index);
+        const ps_file_entry *entry = ps_files_at(&s_list, index);
         ps_ui_file *target = &files[index];
+        memset(target, 0, sizeof(*target));
         snprintf(target->name, sizeof(target->name), "%s", entry->name);
         snprintf(target->path, sizeof(target->path), "%s", entry->path);
         snprintf(target->thumbnail, sizeof(target->thumbnail), "%s", entry->thumbnail);
@@ -61,9 +67,10 @@ static bool list_done(ps_app_usb *usb, ps_ui_model *model, int64_t now) {
         target->minutes = entry->estimated_s / 60u;
         target->grams = entry->filament_g;
     }
-    free(list);
-    changed =
-        model->usb_file_count != count || memcmp(model->usb_files, files, sizeof(usb->files)) != 0;
+    if (prev_count > count) {
+        memset(&files[count], 0, (size_t)(prev_count - count) * sizeof(files[0]));
+    }
+    changed = model->usb_file_count != count || !usb_files_equal(model->usb_files, files, count);
     usb->file_count = (uint8_t)count;
     usb->have_list = true;
     usb->next_list_ms = now + PS_USB_REFRESH_MS;
@@ -116,7 +123,7 @@ bool ps_app_usb_reapply(ps_app_usb *usb, ps_ui_model *model) {
         return false;
     }
     if (model->usb_file_count == usb->file_count &&
-        memcmp(model->usb_files, usb->files, sizeof(usb->files)) == 0) {
+        usb_files_equal(model->usb_files, usb->files, usb->file_count)) {
         return false;
     }
     copy_usb(usb, model);

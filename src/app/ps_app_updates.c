@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "config/ps_policy.h"
 #include "core/ps_time.h"
 #include "net/ps_updates_net.h"
 
@@ -21,12 +22,13 @@
 
 static bool updates_differ(const ps_update_status *a, const ps_update_status *b) {
     uint8_t index;
-    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated ||
-        a->busy != b->busy) {
+    if (a->enabled != b->enabled || a->count != b->count || a->available != b->available ||
+        a->truncated != b->truncated || a->busy != b->busy) {
         return true;
     }
     for (index = 0; index < a->count && index < PS_UPDATE_COMPONENT_MAX; index++) {
         if (a->components[index].state != b->components[index].state ||
+            a->components[index].detached != b->components[index].detached ||
             a->components[index].commits_behind != b->components[index].commits_behind ||
             strcmp(a->components[index].name, b->components[index].name) != 0 ||
             strcmp(a->components[index].current, b->components[index].current) != 0 ||
@@ -39,7 +41,8 @@ static bool updates_differ(const ps_update_status *a, const ps_update_status *b)
 
 static bool power_differ(const ps_power_devices *a, const ps_power_devices *b) {
     uint8_t index;
-    if (a->count != b->count || a->available != b->available || a->truncated != b->truncated) {
+    if (a->enabled != b->enabled || a->count != b->count || a->available != b->available ||
+        a->truncated != b->truncated) {
         return true;
     }
     for (index = 0; index < a->count && index < PS_POWER_DEVICE_MAX; index++) {
@@ -124,14 +127,17 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
         return false;
     }
     if (!live) {
-        ps_http_async_abort(&updates->job);
+        if (ps_http_async_active(&updates->job)) {
+            ps_http_async_abort(&updates->job);
+        }
         updates->busy = false;
         updates->refreshing = false;
         updates->next_ms = 0;
         updates->power_unavailable = false;
         return false;
     }
-    if (!refresh_rpc_pending && ps_updates_take_refresh_request() && updates->enabled) {
+    if (!refresh_rpc_pending && ps_updates_take_refresh_request() && updates->enabled &&
+        ps_policy_allow_updates_ui()) {
         if (ps_http_async_active(&updates->job)) {
             ps_http_async_abort(&updates->job);
         }
@@ -140,7 +146,12 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
         updates->next_ms = 0;
         updates->refreshing = true;
     }
-    if (!updates->enabled) {
+    if (!updates->enabled || !ps_policy_allow_updates_ui()) {
+        if (ps_http_async_active(&updates->job)) {
+            ps_http_async_abort(&updates->job);
+        }
+        updates->busy = false;
+        updates->refreshing = false;
         return false;
     }
     if (ps_http_async_active(&updates->job)) {
@@ -157,8 +168,10 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
             if (ps_parse_update_status(updates->response->body, updates->response->body_length,
                                        &parsed) == PS_OK) {
                 changed = updates_differ(&parsed, out_updates);
-                updates->updates = parsed;
-                *out_updates = parsed;
+                if (changed) {
+                    updates->updates = parsed;
+                    *out_updates = parsed;
+                }
             }
         }
         if (updates->stage == 0 &&
@@ -172,16 +185,24 @@ bool ps_app_updates_step(ps_app_updates *updates, bool live, bool refresh_rpc_pe
             updates->next_ms = now + PS_UPDATES_REFRESH_MS;
         } else if (error == PS_OK) {
             ps_power_devices parsed;
+            ps_err_t parse_err;
             ps_power_devices_init(&parsed);
-            if (ps_parse_power_devices(updates->response->body, updates->response->body_length,
-                                       &parsed) == PS_OK) {
+            parse_err = ps_parse_power_devices(updates->response->body,
+                                               updates->response->body_length, &parsed);
+            if (parse_err == PS_OK) {
                 changed = power_differ(&parsed, out_power);
-                updates->power = parsed;
-                *out_power = parsed;
+                if (changed) {
+                    updates->power = parsed;
+                    *out_power = parsed;
+                }
+            } else if (parse_err == PS_ERR_UNSUPPORTED) {
+                updates->power_unavailable = true;
             }
             updates->next_ms = now + PS_UPDATES_REFRESH_MS;
         } else if (error == PS_ERR_UNSUPPORTED || error == PS_ERR_HTTP) {
-            if (error == PS_ERR_HTTP && updates->response->status == 404) {
+            int status = updates->response->status;
+            if (error == PS_ERR_UNSUPPORTED || status == 400 || status == 404 || status == 405 ||
+                status == 501) {
                 updates->power_unavailable = true;
             }
             updates->next_ms = now + PS_UPDATES_REFRESH_MS;
