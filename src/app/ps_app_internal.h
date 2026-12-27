@@ -2,7 +2,7 @@
  * Purpose: Shares the runtime context between the app loop and LVGL display glue.
  * Ownership: ps_app_run owns every field; display helpers borrow the context.
  * Threading: Single-threaded LVGL/render thread only.
- * Lifetime: Pointers live for one ps_app_run call; no heap beyond draw buffers.
+ * Lifetime: Pointers live for one ps_app_run call; async HTTP raw buffers are transient.
  * Related: app/ps_app.c, app/ps_app_display.c, ui/ps_ui.h.
  */
 #ifndef PS_APP_INTERNAL_H
@@ -120,6 +120,7 @@ typedef struct ps_app {
     int64_t config_save_due_ms;
     bool ui_refresh_pending;
     uint64_t ui_model_hash;
+    uint32_t ui_sync_console_seq;
     bool ui_model_hash_valid;
 } ps_app;
 

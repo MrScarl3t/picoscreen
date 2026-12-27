@@ -2,7 +2,7 @@
  * Purpose: Runs one HTTP GET/POST without blocking the single poll() loop.
  * Ownership: Owns its socket only; the response belongs to the caller.
  * Threading: Single-threaded; one job per descriptor at a time.
- * Lifetime: Buffers are struct members; abort/complete closes the socket.
+ * Lifetime: Raw buffer is heap-allocated while active; abort/complete closes the socket.
  * Related: net/ps_http_async.h, net/ps_http_internal.h.
  */
 #include "net/ps_http_async.h"
@@ -11,6 +11,7 @@
 #include "net/ps_tls.h"
 #include <errno.h>
 #include <poll.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -66,6 +67,8 @@ static bool finish(ps_http_async *job, ps_err_t error) {
     job->fd = -1;
     job->state = PS_HTTP_ASYNC_IDLE;
     job->error = error;
+    free(job->raw);
+    job->raw = NULL;
     memset(job->request, 0, sizeof(job->request));
     return true;
 }
@@ -205,6 +208,8 @@ static bool step(ps_http_async *job, ps_http_response *response, char *raw, size
             job->state = PS_HTTP_ASYNC_RECEIVING;
             break;
         }
+        if (data == NULL)
+            return finish(job, PS_ERR_IO);
         ssize_t sent = job->tls.active
                            ? ps_tls_write(&job->tls, data + *offset, length - *offset)
                            : send(job->fd, data + *offset, length - *offset, MSG_NOSIGNAL);
@@ -219,8 +224,15 @@ static bool step(ps_http_async *job, ps_http_response *response, char *raw, size
         if (*offset < length)
             return false;
     }
-    if (job->state == PS_HTTP_ASYNC_RECEIVING)
+    if (job->state == PS_HTTP_ASYNC_RECEIVING) {
+        if (raw == NULL) {
+            job->raw = malloc(PS_HTTP_MAX_RAW);
+            if (job->raw == NULL)
+                return finish(job, PS_ERR_NOMEM);
+            raw = job->raw;
+        }
         return receive_ready(job, response, raw, capacity, reader, ctx);
+    }
     return false;
 }
 
@@ -229,7 +241,7 @@ bool ps_http_async_step(ps_http_async *job, ps_http_response *response) {
         return true;
     if (response == NULL)
         return finish(job, PS_ERR_INVALID);
-    return step(job, response, job->raw, sizeof(job->raw), NULL, NULL);
+    return step(job, response, job->raw, PS_HTTP_MAX_RAW, NULL, NULL);
 }
 
 bool ps_http_async_step_buffered(ps_http_async *job, ps_http_response *response, char *buffer,

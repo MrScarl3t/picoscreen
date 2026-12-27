@@ -173,8 +173,7 @@ ps_err_t ps_app_loop(ps_app *app) {
                 bool pending = app->ui_refresh_pending;
                 ps_app_config_tick(app, step_now);
                 if (pending && !app->ui_refresh_pending) {
-                    app->ui_model_hash = ps_app_loop_model_fingerprint(&app->model);
-                    app->ui_model_hash_valid = true;
+                    app->ui_model_hash_valid = false;
                 }
             }
             ps_power_step(&app->power, &app->backlight, step_now);

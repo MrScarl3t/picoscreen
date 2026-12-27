@@ -107,7 +107,6 @@ static void test_reset_and_reuse(void) {
     char base[64];
     memset(&job, 0x5A, sizeof(job));
     job.request[0] = 'Q';
-    job.raw[0] = 'R';
     ps_http_async_reset(&job);
     PS_CHECK(job.fd == -1);
     PS_CHECK(job.state == PS_HTTP_ASYNC_IDLE);
@@ -122,7 +121,7 @@ static void test_reset_and_reuse(void) {
     PS_CHECK(job.tls.fd == -1);
     PS_CHECK(!job.tls.active);
     PS_CHECK(job.request[0] == '\0');
-    PS_CHECK(job.raw[0] == 'R');
+    PS_CHECK(job.raw == NULL);
     PS_CHECK(ps_mock_start(&server, RESPONSE_ONE, strlen(RESPONSE_ONE), 0, 0) == PS_OK);
     ps_mock_url(&server, base, sizeof(base));
     PS_CHECK(ps_url_parse(base, &url) == PS_OK);

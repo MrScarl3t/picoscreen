@@ -2,7 +2,7 @@
  * Purpose: Declares a non-blocking HTTP GET/POST state machine for the poll loop.
  * Ownership: Caller owns the state and the response buffer it fills.
  * Threading: Driven by one poll() loop; no background work.
- * Lifetime: begin/abort bound one descriptor; buffers are fixed-size members.
+ * Lifetime: begin/abort bound one descriptor; raw buffer is allocated only while active.
  * Related: net/ps_http.c, net/ps_http_connect.c, app/ps_app_files.c.
  */
 #ifndef PS_HTTP_ASYNC_H
@@ -37,7 +37,7 @@ typedef struct ps_http_async {
     size_t request_sent;
     size_t post_length;
     size_t post_sent;
-    char raw[PS_HTTP_MAX_RAW];
+    char *raw;
     size_t raw_length;
     size_t header_length;
     bool header_ready;

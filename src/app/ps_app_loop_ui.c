@@ -24,31 +24,103 @@
 #define PS_HASH_OFFSET 1469598103934665603ULL
 #define PS_HASH_PRIME 1099511628211ULL
 
+/* Dirty bits for writers driven by ps_app_loop_sync_ui.
+ * Session/maintenance writes are deduplicated via ps_app_loop_model_fingerprint()
+ * (covering only ps_app_sync.c + maint_* fields); all other writers already
+ * verify changes or request a full screen refresh. */
+enum {
+    PS_UI_DIRTY_NONE = 0,
+    PS_UI_DIRTY_SEED = 1u << 0,
+    PS_UI_DIRTY_SESSION = 1u << 1,
+    PS_UI_DIRTY_FILES = 1u << 2,
+    PS_UI_DIRTY_USB = 1u << 3,
+    PS_UI_DIRTY_ALERTS = 1u << 4,
+    PS_UI_DIRTY_SPOOLS = 1u << 5,
+    PS_UI_DIRTY_UPDATES = 1u << 6,
+    PS_UI_DIRTY_DIAG = 1u << 7,
+    PS_UI_DIRTY_HOST = 1u << 8,
+    PS_UI_DIRTY_MAINT = 1u << 9,
+};
+
 void ps_app_model_observe_print(ps_app *app);
 bool ps_app_model_sync_alerts(ps_ui_model *model);
 
-uint64_t ps_app_loop_model_fingerprint(ps_ui_model *model) {
-    uint64_t sequence = model->snap.sequence;
-    int64_t updated = model->snap.updated_monotonic_ms;
-    const uint8_t *bytes = (const uint8_t *)model;
-    uint64_t hash = PS_HASH_OFFSET;
-    size_t index;
-    /* Sequence/timestamp change on every status frame even when values repeat. */
-    model->snap.sequence = 0;
-    model->snap.updated_monotonic_ms = 0;
-    for (index = 0; index < sizeof(*model); index++) {
+static uint64_t hash_bytes(uint64_t hash, const void *data, size_t size) {
+    const uint8_t *bytes = (const uint8_t *)data;
+    for (size_t index = 0; index < size; index++) {
         hash ^= bytes[index];
         hash *= PS_HASH_PRIME;
     }
-    model->snap.sequence = sequence;
-    model->snap.updated_monotonic_ms = updated;
     return hash;
 }
 
-static void apply_ui_model(ps_app *app, bool refresh, uint64_t hash) {
+#define HASH_FIELD(h, f) hash_bytes((h), &(f), sizeof(f))
+
+uint64_t ps_app_loop_model_fingerprint(const ps_ui_model *model) {
+    uint64_t hash = PS_HASH_OFFSET;
+    const size_t seq_off = offsetof(ps_snapshot, sequence);
+    const size_t after_ts =
+        offsetof(ps_snapshot, updated_monotonic_ms) + sizeof(model->snap.updated_monotonic_ms);
+    const uint8_t *snap_bytes = (const uint8_t *)&model->snap;
+    /* Sequence/timestamp change on every status frame even when values repeat. */
+    hash = hash_bytes(hash, snap_bytes, seq_off);
+    if (after_ts < sizeof(model->snap)) {
+        hash = hash_bytes(hash, snap_bytes + after_ts, sizeof(model->snap) - after_ts);
+    }
+    hash = HASH_FIELD(hash, model->caps);
+    hash = HASH_FIELD(hash, model->firmware);
+    hash = HASH_FIELD(hash, model->moonraker_version);
+    hash = HASH_FIELD(hash, model->klipper_version);
+    hash = HASH_FIELD(hash, model->cal);
+    hash = HASH_FIELD(hash, model->eta_s);
+    hash = HASH_FIELD(hash, model->z_offset);
+    hash = HASH_FIELD(hash, model->z_offset_valid);
+    hash = HASH_FIELD(hash, model->layer);
+    hash = HASH_FIELD(hash, model->layers);
+    hash = HASH_FIELD(hash, model->layers_valid);
+    hash = HASH_FIELD(hash, model->mcu_temp_c);
+    hash = HASH_FIELD(hash, model->mcu_temp_valid);
+    hash = HASH_FIELD(hash, model->host_temp_c);
+    hash = HASH_FIELD(hash, model->host_temp_valid);
+    hash = HASH_FIELD(hash, model->fans);
+    hash = HASH_FIELD(hash, model->fan_count);
+    hash = HASH_FIELD(hash, model->fans_valid);
+    hash = HASH_FIELD(hash, model->light_on);
+    hash = HASH_FIELD(hash, model->light_valid);
+    hash = HASH_FIELD(hash, model->excluded_count);
+    if (model->excluded_count > 0) {
+        size_t count = model->excluded_count <= PS_UI_EXCLUDED_MAX ? model->excluded_count
+                                                                   : PS_UI_EXCLUDED_MAX;
+        hash = hash_bytes(hash, model->excluded, count * sizeof(model->excluded[0]));
+    }
+    hash = HASH_FIELD(hash, model->object_count);
+    if (model->object_count > 0) {
+        size_t count =
+            model->object_count <= PS_UI_OBJECTS_MAX ? model->object_count : PS_UI_OBJECTS_MAX;
+        hash = hash_bytes(hash, model->objects, count * sizeof(model->objects[0]));
+    }
+    hash = HASH_FIELD(hash, model->console_count);
+    hash = HASH_FIELD(hash, model->console_seq);
+    hash = HASH_FIELD(hash, model->generation);
+    hash = HASH_FIELD(hash, model->kinematics);
+    hash = HASH_FIELD(hash, model->control_enabled);
+    hash = HASH_FIELD(hash, model->klippy_state);
+    hash = HASH_FIELD(hash, model->klippy_shutdown);
+    hash = HASH_FIELD(hash, model->link_state);
+    hash = HASH_FIELD(hash, model->link_stale);
+    hash = HASH_FIELD(hash, model->maint_carbon_h);
+    hash = HASH_FIELD(hash, model->maint_nozzle_h);
+    hash = HASH_FIELD(hash, model->maint_lube_h);
+    return hash;
+}
+
+static void apply_ui_model(ps_app *app, bool refresh, uint64_t hash, bool hash_valid) {
     ps_ui_set_model(&app->model);
-    app->ui_model_hash = hash;
-    app->ui_model_hash_valid = true;
+    if (hash_valid) {
+        app->ui_model_hash = hash;
+        app->ui_sync_console_seq = app->model.console_seq;
+    }
+    app->ui_model_hash_valid = hash_valid;
     if (refresh) {
         ps_ui_refresh_screen();
     }
@@ -130,7 +202,7 @@ static void sync_install(ps_app *app, int64_t now) {
 #endif
 
 void ps_app_loop_sync_ui(ps_app *app) {
-    bool ui_changed = false;
+    uint32_t dirty = PS_UI_DIRTY_NONE;
     bool refresh_screen = false;
     const ps_session_status *status = ps_session_status_get(&app->session);
     bool live = status != NULL && status->state == PS_SESSION_LIVE;
@@ -141,28 +213,41 @@ void ps_app_loop_sync_ui(ps_app *app) {
         if (live_cal != NULL && live_cal->seen) {
             app->model.cal = *live_cal;
         }
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_SEED;
         refresh_screen = true;
     }
     if (app->session_ready && ps_app_model_sync(&app->model, &app->session, now, &app->sequence,
                                                 &app->link_seen, &app->stale_seen)) {
-        ui_changed = true;
-        (void)ps_app_files_reapply(&app->files, &app->model);
-        (void)ps_app_usb_reapply(&app->usb, &app->model);
+        dirty |= PS_UI_DIRTY_SESSION;
+        if (ps_app_files_reapply(&app->files, &app->model)) {
+            dirty |= PS_UI_DIRTY_FILES;
+        }
+        if (ps_app_usb_reapply(&app->usb, &app->model)) {
+            dirty |= PS_UI_DIRTY_USB;
+        }
     }
-    ps_app_model_observe_print(app);
+    {
+        int32_t prev_carbon = app->model.maint_carbon_h;
+        int32_t prev_nozzle = app->model.maint_nozzle_h;
+        int32_t prev_lube = app->model.maint_lube_h;
+        ps_app_model_observe_print(app);
+        if (app->model.maint_carbon_h != prev_carbon || app->model.maint_nozzle_h != prev_nozzle ||
+            app->model.maint_lube_h != prev_lube) {
+            dirty |= PS_UI_DIRTY_MAINT;
+        }
+    }
     if (ps_app_model_sync_alerts(&app->model)) {
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_ALERTS;
         refresh_screen = true;
     }
-    if (live && (!app->caps_live || ui_changed))
+    if (live && (!app->caps_live || dirty != PS_UI_DIRTY_NONE))
         app->caps_live = ps_app_caps_persist(app, true);
     else if (!live)
         app->caps_live = false;
     if (app->session_ready) {
-        uint32_t dirty = ps_session_take_dirty(&app->session);
-        if (dirty != 0)
-            ps_app_files_note_dirty(&app->files, dirty);
+        uint32_t session_dirty = ps_session_take_dirty(&app->session);
+        if (session_dirty != 0)
+            ps_app_files_note_dirty(&app->files, session_dirty);
     }
     if (now >= app->next_usb_poll_ms) {
         app->next_usb_poll_ms = now + PS_USB_MOUNT_POLL_MS;
@@ -178,14 +263,14 @@ void ps_app_loop_sync_ui(ps_app *app) {
             }
             if (changed) {
                 app->usb.next_list_ms = 0;
-                ui_changed = true;
+                dirty |= PS_UI_DIRTY_USB;
                 refresh_screen = true;
             }
         }
     }
 #if PS_TIER_ID >= 3
     if (app->session_ready && ps_app_spools_step(&app->spools, live, now, &app->model.spools)) {
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_SPOOLS;
         refresh_screen = true;
     }
 #endif
@@ -193,7 +278,7 @@ void ps_app_loop_sync_ui(ps_app *app) {
     if (ps_app_updates_check_step(&app->updates, &app->options.settings, now)) {
         ps_app_updates_copy_check_model(&app->updates, &app->model);
         ps_app_install_copy_model(app);
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_UPDATES;
         refresh_screen = true;
     }
     sync_install(app, now);
@@ -209,7 +294,7 @@ void ps_app_loop_sync_ui(ps_app *app) {
             app->model.update_pending = ps_updates_pending(&app->model.updates);
             app->model.updates_refreshing = refreshing;
             app->model.updates_installing = installing;
-            ui_changed = true;
+            dirty |= PS_UI_DIRTY_UPDATES;
             refresh_screen = true;
         }
     }
@@ -221,7 +306,7 @@ void ps_app_loop_sync_ui(ps_app *app) {
         if (restart_required != app->model.update_restart_required) {
             app->model.update_restart_required = restart_required;
             refresh_screen = true;
-            ui_changed = true;
+            dirty |= PS_UI_DIRTY_UPDATES;
         }
 #endif
         const ps_ui_model *ui_model = ps_ui_model_get();
@@ -249,33 +334,44 @@ void ps_app_loop_sync_ui(ps_app *app) {
             ps_diag_sample(&app->diag, &inputs);
             app->model.diag = app->diag;
             if (memcmp(&previous, &app->model.diag, sizeof(previous)) != 0) {
-                ui_changed = true;
+                dirty |= PS_UI_DIRTY_DIAG;
                 refresh_screen = true;
             }
         }
     }
     if (ps_host_metrics_poll(&app->model.host_metrics)) {
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_HOST;
         if (ps_ui_model_get()->active_screen == PS_SCREEN_ID_system &&
             ps_system_section_current() == PS_SYS_HEALTH)
             refresh_screen = true;
     }
     if (ps_app_files_step(&app->files, &app->model, live, now)) {
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_FILES;
         refresh_screen = true;
     }
     bool usb_changed = ps_app_usb_step(&app->usb, &app->model, live, now);
     bool usb_refreshing = ps_app_usb_fd(&app->usb) >= 0;
     if (usb_changed || usb_refreshing != app->model.usb_refreshing) {
         app->model.usb_refreshing = usb_refreshing;
-        ui_changed = true;
+        dirty |= PS_UI_DIRTY_USB;
         refresh_screen = true;
     }
-    if (ui_changed || refresh_screen) {
-        uint64_t hash = ps_app_loop_model_fingerprint(&app->model);
-        bool changed = !app->ui_model_hash_valid || hash != app->ui_model_hash;
-        if (changed || refresh_screen) {
-            apply_ui_model(app, refresh_screen, hash);
+    if (dirty != PS_UI_DIRTY_NONE || refresh_screen) {
+        bool non_session_dirty = (dirty & ~(PS_UI_DIRTY_SESSION | PS_UI_DIRTY_MAINT)) != 0;
+        if (refresh_screen || non_session_dirty) {
+            if ((dirty & (PS_UI_DIRTY_SESSION | PS_UI_DIRTY_MAINT)) != 0) {
+                apply_ui_model(app, refresh_screen, ps_app_loop_model_fingerprint(&app->model),
+                               true);
+            } else {
+                apply_ui_model(app, refresh_screen, 0, false);
+            }
+        } else {
+            uint64_t hash = ps_app_loop_model_fingerprint(&app->model);
+            bool changed = !app->ui_model_hash_valid || hash != app->ui_model_hash ||
+                           app->model.console_seq != app->ui_sync_console_seq;
+            if (changed) {
+                apply_ui_model(app, false, hash, true);
+            }
         }
     }
 }

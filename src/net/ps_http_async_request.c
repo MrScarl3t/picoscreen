@@ -11,6 +11,7 @@
 #include "net/ps_tls.h"
 #include "ps_build_config.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -27,6 +28,7 @@ void ps_http_async_reset(ps_http_async *job) {
     job->post_length = 0;
     job->post_sent = 0;
     memset(job->request, 0, sizeof(job->request));
+    job->raw = NULL;
     job->raw_length = 0;
     job->header_length = 0;
     job->header_ready = false;
@@ -139,6 +141,11 @@ ps_err_t ps_http_async_begin_post(ps_http_async *job, const ps_url *url, const c
         return result;
     result = start_job(job, url, NULL, timeouts, request, length);
     if (result == PS_OK) {
+        job->raw = malloc(PS_HTTP_MAX_RAW);
+        if (job->raw == NULL) {
+            ps_http_async_abort(job);
+            return PS_ERR_NOMEM;
+        }
         memcpy(job->raw, body, body_length);
         job->post_length = body_length;
     }
@@ -152,5 +159,7 @@ void ps_http_async_abort(ps_http_async *job) {
         ps_tls_close(&job->tls);
     if (job->fd > 0)
         close(job->fd);
+    free(job->raw);
+    job->raw = NULL;
     ps_http_async_reset(job);
 }

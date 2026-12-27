@@ -10,7 +10,7 @@
 
 #include "app/ps_app_internal.h"
 
-uint64_t ps_app_loop_model_fingerprint(ps_ui_model *model);
+uint64_t ps_app_loop_model_fingerprint(const ps_ui_model *model);
 void ps_app_loop_sync_ui(ps_app *app);
 
 #endif /* PS_APP_LOOP_INTERNAL_H */

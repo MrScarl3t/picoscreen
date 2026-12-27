@@ -96,5 +96,6 @@ void ps_app_reset_runtime(ps_app *app) {
     app->config_save_due_ms = 0;
     app->ui_refresh_pending = false;
     app->ui_model_hash = 0;
+    app->ui_sync_console_seq = 0;
     app->ui_model_hash_valid = false;
 }
