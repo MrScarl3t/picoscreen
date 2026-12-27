@@ -59,20 +59,31 @@ static void check_motion_paths(void) {
     }
 }
 
+typedef struct {
+    lv_obj_t *delete_target;
+    int hits;
+} snackbar_action_test_t;
+
 static void snackbar_action_cb(void *user_data) {
-    int *hits = user_data;
-    ++*hits;
+    snackbar_action_test_t *action = user_data;
+    action->hits++;
+    if (action->delete_target)
+        lv_obj_delete(action->delete_target);
 }
 
-static void check_snackbar_alignment(lv_obj_t *layer, const char *message, bool two_lines) {
-    int hits = 0;
+static void check_snackbar_alignment(lv_obj_t *layer, const char *message, bool two_lines,
+                                     bool delete_in_action) {
+    snackbar_action_test_t action = {0};
     bool deleted = false;
-    lv_obj_t *bar = ps_ui_m3_snackbar_create(layer, message, 0, "OK", snackbar_action_cb, &hits);
+    lv_obj_t *bar = ps_ui_m3_snackbar_create(layer, message, 0, "OK", snackbar_action_cb, &action);
     PS_CHECK(bar != NULL);
+    if (delete_in_action)
+        action.delete_target = bar;
     lv_obj_add_event_cb(bar, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
-    lv_obj_t *label = lv_obj_get_child(bar, 0);
-    lv_obj_t *button = lv_obj_get_child(bar, 1);
-    lv_obj_t *action_label = lv_obj_get_child(button, 0);
+    lv_obj_t *row = lv_obj_get_child(bar, 0);
+    lv_obj_t *label = lv_obj_get_child(row, 0);
+    lv_obj_t *button = lv_obj_get_child(row, 1);
+    lv_obj_t *action_label = lv_obj_get_child_by_type(button, 0, &lv_label_class);
     lv_obj_update_layout(bar);
 
     lv_area_t message_area, action_area, bar_area;
@@ -89,7 +100,7 @@ static void check_snackbar_alignment(lv_obj_t *layer, const char *message, bool 
 
     lv_obj_send_event(button, LV_EVENT_CLICKED, NULL);
     PS_CHECK(deleted);
-    PS_CHECK(hits == 1);
+    PS_CHECK(action.hits == 1);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
 }
 
@@ -107,36 +118,45 @@ static void check_toast(void) {
     lv_obj_t *layer = lv_layer_top();
     ps_ui_m3_motion_mode_t mode = ps_ui_m3_motion_mode();
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
-    check_snackbar_alignment(layer, "Saved", false);
-    check_snackbar_alignment(layer, "Settings saved\nReady to print", true);
+    ps_ui_m3_update();
+    check_snackbar_alignment(layer, "Saved", false, false);
+    check_snackbar_alignment(layer, "Settings saved\nReady to print", true, true);
     ps_ui_m3_motion_set_mode(mode);
-    lv_obj_t *toast = ps_ui_m3_toast_create(layer, "Saved", 10);
+    ps_ui_m3_update();
+    const m3_context_t *ctx = ps_ui_m3_context();
+    bool animated = ctx->motion != M3_REDUCED;
+    lv_obj_t *toast = ps_ui_m3_toast_create(layer, "Saved", 80);
     PS_CHECK(toast != NULL);
     PS_CHECK(lv_obj_get_parent(toast) == layer);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);
-    PS_CHECK(lv_obj_get_style_radius(toast, 0) == ps_ui_m3_scale_px(10));
+    PS_CHECK(lv_obj_get_style_radius(toast, 0) == m3_dp(ctx->density, 4));
     PS_CHECK(lv_obj_get_style_border_width(toast, 0) == 0);
     PS_CHECK(lv_obj_get_style_opa(toast, 0) == LV_OPA_COVER);
     PS_CHECK(lv_obj_get_style_bg_opa(toast, 0) == LV_OPA_COVER);
     int32_t initial_y = lv_obj_get_style_translate_y(toast, 0);
-    PS_CHECK(initial_y > 0);
+    PS_CHECK(animated ? initial_y > 0 : initial_y == 0);
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
     advance_ms(55);
+    PS_CHECK(!deleted);
     int32_t mid_y = lv_obj_get_style_translate_y(toast, 0);
-    PS_CHECK(mid_y > 0 && mid_y < initial_y);
-    advance_ms(185);
-    PS_CHECK(!deleted);
-    PS_CHECK(lv_obj_get_style_translate_y(toast, 0) == 0);
-    advance_ms(30);
-    PS_CHECK(!deleted);
+    PS_CHECK(animated ? mid_y > 0 && mid_y < initial_y : mid_y == 0);
     lv_anim_delete_all();
-    advance_ms(200);
+    advance_ms(1000);
     PS_CHECK(deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
 
     toast = ps_ui_m3_toast_create(layer, "Dismiss", 10);
-    lv_obj_send_event(lv_obj_get_child(toast, 1), LV_EVENT_CLICKED, NULL);
+    lv_obj_t *row = lv_obj_get_child(toast, 0);
+    lv_obj_send_event(lv_obj_get_child(row, 1), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(lv_obj_get_child_count(layer) == 0);
+
+    lv_obj_t *parent = lv_obj_create(layer);
+    toast = ps_ui_m3_toast_create(parent, "Pending", 10);
+    deleted = false;
+    lv_obj_add_event_cb(toast, toast_deleted_cb, LV_EVENT_DELETE, &deleted);
+    lv_obj_delete(parent);
+    PS_CHECK(deleted);
     advance_ms(500);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
     lv_display_delete(display);

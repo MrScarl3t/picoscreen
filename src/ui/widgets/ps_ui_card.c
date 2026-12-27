@@ -3,14 +3,15 @@
  * Ownership: widget objects belong to the caller's LVGL tree; snackbar owns its state.
  * Threading: single UI thread only; LVGL object helpers are not reentrant.
  * Allocation/lifetime: LVGL-owned; snackbar state and timer freed on delete.
- * Related: ui/widgets/ps_ui_card.h, ui/ps_ui_m3.h, core/ps_ui_palette.h
+ * Related: ui/widgets/ps_ui_card.h, ui/ps_ui_m3.h, m3_tpl_snackbar.h
  */
 #include "ui/widgets/ps_ui_card.h"
 
-#include "core/ps_ui_palette.h"
+#include "m3_tpl_snackbar.h"
 #include "ui/ps_ui_m3.h"
 
 #include <stdint.h>
+#include <string.h>
 
 /* -------------------------------------------------------------------------- */
 /* Card                                                                       */
@@ -497,146 +498,55 @@ lv_obj_t *ps_ui_m3_overlay_scrim_create(lv_obj_t *parent) {
 /* -------------------------------------------------------------------------- */
 
 typedef struct {
-    lv_timer_t *timer;
+    m3_tpl_snackbar_state_t tpl;
+    lv_timer_t *clock;
+    lv_timer_t *cleanup;
     ps_ui_m3_confirm_cb_t action;
     void *user_data;
+    bool invoking_action;
 } snackbar_state_t;
 
-static void snackbar_slide_exec(void *var, int32_t y) {
-    ps_ui_m3_num((lv_obj_t *)var, LV_STYLE_TRANSLATE_Y, y, 0);
-}
-
-static void snackbar_slide(lv_obj_t *bar, int32_t from, int32_t to, uint32_t ms) {
-    lv_anim_t anim;
-    lv_anim_init(&anim);
-    lv_anim_set_var(&anim, bar);
-    lv_anim_set_exec_cb(&anim, snackbar_slide_exec);
-    lv_anim_set_values(&anim, from, to);
-    lv_anim_set_duration(&anim, ms);
-    lv_anim_set_path_cb(&anim, ps_ui_m3_motion_path(PS_UI_M3_SPRING_EFFECTS));
-    lv_anim_start(&anim);
-}
-
-static int32_t snackbar_slide_distance(lv_obj_t *bar) {
-    return lv_obj_get_height(bar) + ps_ui_m3_scale_px(16);
-}
-
 static void snackbar_delete_cb(lv_event_t *event) {
-    lv_obj_t *bar = lv_event_get_target(event);
     snackbar_state_t *state = lv_event_get_user_data(event);
-    if (bar)
-        lv_obj_set_user_data(bar, NULL);
-    if (!state)
-        return;
-    if (state->timer)
-        lv_timer_delete(state->timer);
-    lv_free(state);
+    ps_ui_m3_untrack_timer(state->clock);
+    if (state->cleanup)
+        lv_timer_delete(state->cleanup);
+    /* The template's earlier delete callback has already cleared its root. */
+    m3_tpl_snackbar_destroy(&state->tpl);
+    if (!state->invoking_action)
+        lv_free(state);
 }
 
-static void snackbar_delete_elapsed(lv_timer_t *timer) {
-    lv_obj_t *bar = lv_timer_get_user_data(timer);
-    snackbar_state_t *state = bar ? lv_obj_get_user_data(bar) : NULL;
-    if (!bar)
-        return;
-    if (state)
-        state->timer = NULL;
-    lv_obj_delete(bar);
-}
-
-static void snackbar_dismiss_elapsed(lv_timer_t *timer) {
-    lv_obj_t *bar = lv_timer_get_user_data(timer);
-    snackbar_state_t *state = bar ? lv_obj_get_user_data(bar) : NULL;
-    if (!bar || !state)
-        return;
-    state->timer = NULL;
-    uint32_t exit_ms = ps_ui_m3_motion_duration(PS_UI_M3_SPRING_EFFECTS, 180);
-    if (exit_ms)
-        state->timer = lv_timer_create(snackbar_delete_elapsed, exit_ms, bar);
-    if (!state->timer) {
-        lv_obj_delete(bar);
-        return;
+static void snackbar_action(void *user) {
+    snackbar_state_t *state = user;
+    if (state->action) {
+        state->invoking_action = true;
+        lv_obj_set_hidden(state->tpl.root, true);
+        state->action(state->user_data);
+        state->invoking_action = false;
     }
-    lv_timer_set_repeat_count(state->timer, 1);
-    /* Keep dismissal independent of the animation list being cleared. */
-    snackbar_slide(bar, lv_obj_get_style_translate_y(bar, 0), snackbar_slide_distance(bar),
-                   exit_ms);
+
+    /* The action may have deleted the snackbar or its parent. */
+    if (state->tpl.root)
+        m3_tpl_snackbar_destroy(&state->tpl);
+    else
+        lv_free(state);
 }
 
-static void snackbar_action_clicked(lv_event_t *event) {
-    lv_obj_t *bar = lv_event_get_user_data(event);
-    snackbar_state_t *state = bar ? lv_obj_get_user_data(bar) : NULL;
-    if (!state)
-        return;
-    ps_ui_m3_confirm_cb_t callback = state->action;
-    void *user_data = state->user_data;
-    lv_obj_delete(bar);
-    if (callback)
-        callback(user_data);
+static void snackbar_cleanup_elapsed(lv_timer_t *timer) {
+    snackbar_state_t *state = lv_timer_get_user_data(timer);
+    if (!state->tpl.moving || ps_ui_m3_motion_suspended())
+        m3_tpl_snackbar_destroy(&state->tpl);
 }
 
-static uint32_t snackbar_blend(uint32_t base, uint32_t tint, uint32_t percent) {
-    uint32_t rgb = 0;
-    for (unsigned shift = 0; shift <= 16; shift += 8) {
-        uint32_t from = (base >> shift) & 255U;
-        uint32_t to = (tint >> shift) & 255U;
-        rgb |= ((from * (100U - percent) + to * percent) / 100U) << shift;
+static void snackbar_dismiss(void *user) {
+    snackbar_state_t *state = user;
+    if (state->tpl.moving && !ps_ui_m3_motion_suspended()) {
+        state->cleanup = lv_timer_create(snackbar_cleanup_elapsed, 16, state);
+        if (state->cleanup)
+            return;
     }
-    return rgb;
-}
-
-static lv_obj_t *snackbar_button_create(lv_obj_t *parent, const char *label, uint32_t accent,
-                                        bool compact) {
-    lv_obj_t *btn = lv_button_create(parent);
-    if (!btn)
-        return NULL;
-    lv_obj_set_scrollable(btn, false);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(compact ? 32 : 44), 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(compact ? 40 : 64), 0);
-    int32_t pad_h = ps_ui_m3_scale_px(compact ? 8 : 16);
-    int32_t pad_v = ps_ui_m3_scale_px(compact ? 4 : 8);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_LEFT, pad_h, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_RIGHT, pad_h, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_TOP, pad_v, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_BOTTOM, pad_v, 0);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(12), 0);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, ps_ui_m3_scale_px(compact ? 8 : 6));
-    lv_obj_t *text = ps_ui_m3_label_create(btn, label ? label : "", PS_UI_M3_TEXT_LABEL,
-                                           PS_UI_M3_ROLE_ON_SURFACE);
-    if (!text) {
-        lv_obj_delete(btn);
-        return NULL;
-    }
-    ps_ui_m3_rgb(text, LV_STYLE_TEXT_COLOR, accent, 0);
-    if (compact) {
-        const lv_font_t *font = ps_ui_m3_tokens_font_resolve(ps_ui_m3_font_base(10));
-        if (font)
-            ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, font, 0);
-    }
-    lv_obj_center(text);
-    return btn;
-}
-
-static void snackbar_align_action(lv_obj_t *bar, lv_obj_t *label, lv_obj_t *button) {
-    lv_obj_t *button_label = lv_obj_get_child(button, 0);
-    if (!button_label)
-        return;
-    lv_obj_update_layout(bar);
-    lv_area_t message_area, action_area;
-    lv_obj_get_coords(label, &message_area);
-    lv_obj_get_coords(button_label, &action_area);
-    int32_t center_delta = (message_area.y1 + message_area.y2) - (action_area.y1 + action_area.y2);
-    ps_ui_m3_num(button, LV_STYLE_TRANSLATE_Y, center_delta / 2, 0);
+    m3_tpl_snackbar_destroy(&state->tpl);
 }
 
 lv_obj_t *ps_ui_m3_snackbar_create(lv_obj_t *parent, const char *text, uint32_t duration_ms,
@@ -647,85 +557,41 @@ lv_obj_t *ps_ui_m3_snackbar_create(lv_obj_t *parent, const char *text, uint32_t 
     snackbar_state_t *state = lv_malloc_zeroed(sizeof(*state));
     if (!state)
         return NULL;
-    lv_obj_t *bar = lv_obj_create(parent);
-    if (!bar) {
-        lv_free(state);
-        return NULL;
-    }
     state->action = action;
     state->user_data = user_data;
-    lv_obj_set_user_data(bar, state);
-    if (!lv_obj_add_event_cb(bar, snackbar_delete_cb, LV_EVENT_DELETE, state)) {
-        lv_obj_set_user_data(bar, NULL);
-        lv_obj_delete(bar);
+
+    const m3_context_t *ctx = ps_ui_m3_context();
+    if (duration_ms && ctx->motion != M3_REDUCED) {
+        uint32_t enter_ms = ps_ui_m3_motion_duration(PS_UI_M3_SPRING_EFFECTS, 240);
+        duration_ms += LV_MIN(enter_ms, UINT32_MAX - duration_ms);
+    }
+    const m3_tpl_snackbar_cfg_t cfg = {
+        .message = text,
+        .action_label = action_label,
+        .action = snackbar_action,
+        .dismiss = snackbar_dismiss,
+        .user = state,
+        .timeout_ms = duration_ms,
+        .multiline = text && strchr(text, '\n'),
+    };
+    lv_obj_t *bar = m3_tpl_snackbar_create(parent, ctx, &state->tpl, &cfg);
+    if (!bar || !lv_obj_add_event_cb(bar, snackbar_delete_cb, LV_EVENT_DELETE, state)) {
+        m3_tpl_snackbar_destroy(&state->tpl);
         lv_free(state);
         return NULL;
     }
-
-    bool dark = ps_ui_m3_dark();
-    uint32_t seed = ps_ui_m3_tokens_seed();
-    uint32_t bg_base =
-        dark ? ((230u << 16) | (225u << 8) | 229u) : ((49u << 16) | (48u << 8) | 51u);
-    uint32_t bg = snackbar_blend(bg_base, seed, dark ? 14U : 18U);
-    uint32_t fg = dark ? ((27u << 16) | (27u << 8) | 31u) : ((245u << 16) | (243u << 8) | 247u);
-    uint32_t white = (255u << 16) | (255u << 8) | 255u;
-    uint32_t accent = dark ? ps_ui_m3_role_rgb(PS_UI_M3_ROLE_PRIMARY_CONTAINER)
-                           : snackbar_blend(seed, white, 42U);
-    accent = ps_ui_color_ensure_contrast(accent, bg, 4.5);
-
-    lv_obj_set_scrollable(bar, false);
-    lv_obj_set_ignore_layout(bar, true);
-    lv_obj_set_size(bar, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    ps_ui_m3_num(bar, LV_STYLE_MAX_WIDTH, LV_PCT(94), 0);
-    ps_ui_m3_rgb(bar, LV_STYLE_BG_COLOR, bg, 0);
-    ps_ui_m3_num(bar, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_num(bar, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(bar, LV_STYLE_RADIUS, ps_ui_m3_scale_px(10), 0);
-    int32_t pad_h = ps_ui_m3_scale_px(16);
-    int32_t pad_v = ps_ui_m3_scale_px(10);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_LEFT, pad_h, 0);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_RIGHT, pad_h, 0);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_TOP, pad_v, 0);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_BOTTOM, pad_v, 0);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -ps_ui_m3_scale_px(16));
-
-    lv_obj_t *label = ps_ui_m3_label_create(bar, text ? text : "", PS_UI_M3_TEXT_CAPTION,
-                                            PS_UI_M3_ROLE_ON_SURFACE);
-    if (!label) {
-        lv_obj_delete(bar);
+    if (duration_ms && !state->tpl.timeout) {
+        m3_tpl_snackbar_destroy(&state->tpl);
         return NULL;
     }
-    int32_t label_max = lv_display_get_horizontal_resolution(lv_obj_get_display(bar)) * 6 / 10;
-    ps_ui_m3_num(label, LV_STYLE_MAX_WIDTH, label_max, 0);
-    ps_ui_m3_rgb(label, LV_STYLE_TEXT_COLOR, fg, 0);
-    if (action_label) {
-        bool compact = ps_ui_m3_compact();
-        lv_obj_t *button = snackbar_button_create(bar, action_label, accent, compact);
-        if (button) {
-            snackbar_align_action(bar, label, button);
-            if (!lv_obj_add_event_cb(button, snackbar_action_clicked, LV_EVENT_CLICKED, bar))
-                lv_obj_delete(button);
-        }
-    }
 
-    uint32_t enter_ms = ps_ui_m3_motion_duration(PS_UI_M3_SPRING_EFFECTS, 240);
-    if (duration_ms) {
-        uint32_t wait_ms =
-            duration_ms > UINT32_MAX - enter_ms ? UINT32_MAX : duration_ms + enter_ms;
-        state->timer = lv_timer_create(snackbar_dismiss_elapsed, wait_ms, bar);
-        if (!state->timer) {
-            lv_obj_delete(bar);
-            return NULL;
-        }
-        lv_timer_set_repeat_count(state->timer, 1);
-    }
-    if (enter_ms) {
-        lv_obj_update_layout(bar);
-        snackbar_slide(bar, snackbar_slide_distance(bar), 0, enter_ms);
-    }
+    lv_obj_set_ignore_layout(bar, true);
+    lv_obj_set_width(bar, LV_PCT(94));
+    lv_obj_align(bar, LV_ALIGN_BOTTOM_MID, 0, -ps_ui_m3_scale_px(16));
+    lv_obj_set_ext_click_area(state->tpl.action, m3_dp(ctx->density, 8));
+
+    state->clock = state->tpl.clock;
+    ps_ui_m3_track_timer(state->clock);
     return bar;
 }
 
