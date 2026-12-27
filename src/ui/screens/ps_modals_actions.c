@@ -11,6 +11,7 @@
 #include <stdio.h>
 
 #include "core/ps_time.h"
+#include "ui/ps_shell.h"
 #include "ui/ps_ui_events.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -81,7 +82,8 @@ static void alerts_deleted(lv_event_t *e) {
 }
 
 static void alerts_ack(lv_event_t *e) {
-    (void)e;
+    if (lv_obj_has_state(lv_event_get_current_target(e), LV_STATE_DISABLED))
+        return;
     ps_ui_notify_setting(PS_UI_SETTING_ACK_EVENTS, 1);
     if (s_alert_dialog)
         ps_ui_m3_modal_close(s_alert_dialog);
@@ -130,8 +132,9 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
     char count[12];
     snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
     bool active = model->alert_count > 0;
-    ps_ui_chip(head, count, active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_HIGH,
-               active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE);
+    ps_ui_chip(head, count,
+               active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_CONTAINER,
+               active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     if (!active) {
         lv_obj_t *empty = ps_ui_label(body, PS_UI_TR(alerts_empty), PS_UI_M3_TEXT_BODY,
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
@@ -187,9 +190,29 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(alerts_modal_title));
     if (!dialog)
         return;
+    if (!lv_obj_add_event_cb(dialog, alerts_deleted, LV_EVENT_DELETE, NULL)) {
+        ps_ui_m3_modal_close(dialog);
+        return;
+    }
     s_alert_dialog = dialog;
     s_alert_ctx = ctx;
-    lv_obj_add_event_cb(dialog, alerts_deleted, LV_EVENT_DELETE, NULL);
+
+    /* Leave a margin inside the content area while the scrim covers the full layer. */
+    int32_t margin = ps_ui_m3_scale_px(16);
+    int32_t left = margin;
+    lv_obj_t *content = parent == ps_ui_layer() ? ps_shell_content() : NULL;
+    if (content) {
+        lv_obj_update_layout(content);
+        lv_area_t content_area, parent_area;
+        lv_obj_get_coords(content, &content_area);
+        lv_obj_get_coords(parent, &parent_area);
+        left += LV_MAX(0, content_area.x1 - parent_area.x1);
+    }
+    lv_obj_t *viewport = lv_obj_get_parent(dialog);
+    ps_ui_m3_num(viewport, LV_STYLE_PAD_LEFT, left, 0);
+    ps_ui_m3_num(viewport, LV_STYLE_PAD_RIGHT, margin, 0);
+    ps_ui_m3_num(dialog, LV_STYLE_MAX_WIDTH, LV_PCT(100), 0);
+
     lv_obj_t *body = ps_ui_m3_modal_body(dialog);
     lv_obj_set_width(body, LV_PCT(100));
     lv_obj_set_scroll_elastic(body, false);
@@ -211,6 +234,12 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
     lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(footer, 0, ps_ui_m3_space(2), ps_ui_m3_space(2));
+    ps_ui_m3_apply_bg(footer, PS_UI_M3_ROLE_SURFACE_CONTAINER);
+    ps_ui_m3_num(footer, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_role(footer, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, 0);
+    ps_ui_m3_num(footer, LV_STYLE_BORDER_WIDTH, 1, 0);
+    ps_ui_m3_num(footer, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_num(footer, LV_STYLE_BORDER_SIDE, LV_BORDER_SIDE_TOP, 0);
     lv_obj_t *ack =
         ps_modal_footer_button(dialog, PS_UI_TR(alerts_acknowledge), PS_UI_M3_BUTTON_TONAL);
     lv_obj_t *history =
@@ -218,7 +247,7 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *close = ps_modal_footer_button(dialog, PS_UI_TR(close), PS_UI_M3_BUTTON_TEXT);
     if (ack) {
         lv_obj_add_event_cb(ack, alerts_ack, LV_EVENT_CLICKED, NULL);
-        if (!ps_ui_events_has_unread())
+        if (ctx->model->alert_count == 0 || !ps_ui_events_has_unread())
             lv_obj_add_state(ack, LV_STATE_DISABLED);
     }
     if (history) {
@@ -227,6 +256,8 @@ void ps_modal_alerts(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (close) {
         lv_obj_add_event_cb(close, close_modal, LV_EVENT_CLICKED, dialog);
     }
+    ps_ui_pad(dialog, margin, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(footer, LV_STYLE_MARGIN_TOP, 0, 0);
     /* Measure the footer before assigning the remaining height to the scrollable body. */
     ps_modal_finish(dialog);
 }

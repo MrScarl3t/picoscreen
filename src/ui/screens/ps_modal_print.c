@@ -298,20 +298,28 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         ps_ui_fit(status);
     }
 
-    lv_obj_t *del = ps_ui_m3_button_create(body, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_DANGER);
-    lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
-    char delete_path[PS_INTENT_PATH_MAX];
-    bool can_delete =
-        ps_print_action_can_delete(model) &&
-        ps_print_action_path(delete_path, sizeof(delete_path), "gcodes", st->relative);
-    if (del && !can_delete)
-        lv_obj_add_state(del, LV_STATE_DISABLED);
-
+    lv_obj_set_flex_flow(ps_ui_m3_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_t *del =
+        ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_DANGER);
+    if (del) {
+        ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
+        ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_10, LV_STATE_PRESSED);
+        ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_TRANSP, LV_STATE_DISABLED);
+        ps_ui_m3_role(del, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ERROR, 0);
+        ps_ui_m3_apply_fg(lv_obj_get_child(del, 0), PS_UI_M3_ROLE_ERROR);
+        lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
+        char delete_path[PS_INTENT_PATH_MAX];
+        if (!ps_print_action_can_delete(model) ||
+            !ps_print_action_path(delete_path, sizeof(delete_path), "gcodes", st->relative))
+            lv_obj_add_state(del, LV_STATE_DISABLED);
+    }
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
-    lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
-    lv_obj_t *queue = NULL;
+    if (cancel) {
+        ps_ui_m3_apply_fg(lv_obj_get_child(cancel, 0), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
+        lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
+    }
     if (ps_ui_queue_available(model)) {
-        queue = ps_modal_footer_button(dialog, "+ Queue", PS_UI_M3_BUTTON_TONAL);
+        lv_obj_t *queue = ps_modal_footer_button(dialog, "+ Queue", PS_UI_M3_BUTTON_TONAL);
         if (queue) {
             lv_obj_add_event_cb(queue, queue_pressed, LV_EVENT_CLICKED, st);
             if (!can_queue)
@@ -319,9 +327,12 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         }
     }
     lv_obj_t *start = ps_modal_footer_button(dialog, "Print", PS_UI_M3_BUTTON_FILLED);
-    lv_obj_add_event_cb(start, print_start, LV_EVENT_CLICKED, st);
-    lv_obj_set_flex_grow(start, 1);
-    if (start && !can_print)
-        lv_obj_add_state(start, LV_STATE_DISABLED);
+    if (start) {
+        lv_obj_add_event_cb(start, print_start, LV_EVENT_CLICKED, st);
+        lv_obj_set_flex_grow(start, 1);
+        if (!can_print)
+            lv_obj_add_state(start, LV_STATE_DISABLED);
+    }
+    ps_ui_pad(dialog, ps_ui_m3_scale_px(compact ? 16 : 24), ps_ui_m3_space(2), ps_ui_m3_space(2));
     ps_modal_finish(dialog);
 }

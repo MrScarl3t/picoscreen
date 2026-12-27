@@ -102,6 +102,7 @@ void check_m21_macros_tab(int32_t w, int32_t h) {
         PS_CHECK(test_ui_find_label_text(content, PS_UI_TR(macro_no_matches), false) != NULL);
         PS_CHECK(test_ui_find_label_text(content, "USER_MACRO", false) == NULL);
         lv_textarea_set_text(search, "hOmE");
+        lv_obj_update_layout(content);
         PS_CHECK(test_ui_find_label_text(content, "HOME_SAFE", false) != NULL);
         test_ui_click_label_button(content, "HOME_SAFE");
         PS_CHECK(capture.calls == 1);

@@ -77,7 +77,8 @@ static void check_stats_theme(int32_t w, int32_t h, ps_ui_m3_mode_t theme) {
     lv_obj_clean(layer);
     test_ui_click_label_button(ps_shell_content(), PS_UI_TR(stats));
     lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "Print statistics", false) != NULL);
+    lv_obj_t *title = test_ui_find_label_text(layer, "Print statistics", false);
+    PS_CHECK(title != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "Printing", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "68%", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "1h 12m", false) != NULL);
@@ -90,17 +91,14 @@ static void check_stats_theme(int32_t w, int32_t h, ps_ui_m3_mode_t theme) {
     PS_CHECK(test_ui_find_label_text(layer, "204.0 g", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "0h 40m", false) != NULL);
     lv_obj_t *scrim = lv_obj_get_child(layer, 0);
-    if (scrim) {
-        lv_obj_t *dialog = lv_obj_get_child(scrim, 0);
-        PS_CHECK(dialog != NULL);
-        if (dialog) {
-            lv_area_t bounds;
-            lv_obj_get_coords(scrim, &bounds);
-            lv_obj_t *body = ps_ui_m3_modal_body(dialog);
-            PS_CHECK(lv_obj_get_scroll_bottom(body) == 0);
-            PS_CHECK(!lv_obj_is_scrollable(body));
-            check_stats_fits(dialog, &bounds);
-        }
+    if (scrim && title) {
+        lv_obj_t *dialog = lv_obj_get_parent(lv_obj_get_parent(title));
+        lv_area_t bounds;
+        lv_obj_get_coords(scrim, &bounds);
+        lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+        PS_CHECK(lv_obj_get_scroll_bottom(body) == 0);
+        PS_CHECK(!lv_obj_is_scrollable(body));
+        check_stats_fits(dialog, &bounds);
     }
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm(theme == PS_UI_M3_MODE_LIGHT ? "m16-stats-modal-light" : "m16-stats-modal", w,
@@ -221,25 +219,30 @@ void check_alerts_modal(int32_t w, int32_t h) {
     lv_obj_clean(layer);
     ps_modal_alerts(layer, ps_ui_ctx_get());
     lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "System Alerts & Notifications", false) != NULL);
+    const char *heading = "System Alerts & Notifications";
+    lv_obj_t *title = test_ui_find_label_text(layer, heading, false);
+    PS_CHECK(title != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "RECENT EVENTS", false) != NULL);
     PS_CHECK(test_ui_find_label_text(layer, "M16 alert event", false) != NULL);
     ack = test_ui_find_label_text(layer, "Acknowledge", false);
     PS_CHECK(ack != NULL);
     lv_obj_t *badge = test_ui_find_label_text(layer, "0", false);
     PS_CHECK(badge && lv_color_eq(lv_obj_get_style_bg_color(badge, LV_PART_MAIN),
-                                  ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_HIGH)));
-    lv_obj_t *scrim = lv_obj_get_child(layer, 0);
-    lv_obj_t *dialog = scrim ? lv_obj_get_child(scrim, 0) : NULL;
+                                  ps_ui_m3_role_color(PS_UI_M3_ROLE_SURFACE_CONTAINER)));
+    lv_obj_t *dialog = title ? lv_obj_get_parent(lv_obj_get_parent(title)) : NULL;
     if (dialog && ack) {
         lv_obj_t *body = ps_ui_m3_modal_body(dialog);
         lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
-        lv_area_t body_area, footer_area, dialog_area;
+        lv_area_t body_area, footer_area, dialog_area, content_area;
         lv_obj_get_coords(body, &body_area);
         lv_obj_get_coords(footer, &footer_area);
         lv_obj_get_coords(dialog, &dialog_area);
+        lv_obj_get_coords(ps_shell_content(), &content_area);
+        PS_CHECK(dialog_area.x1 >= content_area.x1 + ps_ui_m3_scale_px(16));
         PS_CHECK(body_area.y2 < footer_area.y1 && footer_area.y2 <= dialog_area.y2);
-        PS_CHECK(!lv_obj_has_state(lv_obj_get_parent(ack), LV_STATE_DISABLED));
+        PS_CHECK(lv_obj_get_style_bg_opa(footer, LV_PART_MAIN) == LV_OPA_COVER);
+        PS_CHECK(lv_obj_get_style_border_side(footer, LV_PART_MAIN) == LV_BORDER_SIDE_TOP);
+        PS_CHECK(lv_obj_has_state(lv_obj_get_parent(ack), LV_STATE_DISABLED));
         PS_CHECK(lv_obj_get_scroll_bottom(body) > 0);
         lv_obj_scroll_to_y(body, lv_obj_get_scroll_bottom(body), LV_ANIM_OFF);
         lv_area_t scrolled_footer;
@@ -253,8 +256,19 @@ void check_alerts_modal(int32_t w, int32_t h) {
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
     if (ack)
         lv_obj_send_event(lv_obj_get_parent(ack), LV_EVENT_CLICKED, NULL);
-    lv_obj_update_layout(layer);
-    PS_CHECK(test_ui_find_label_text(layer, "System Alerts & Notifications", false) == NULL);
+    PS_CHECK(test_ui_find_label_text(layer, heading, false) != NULL);
+    PS_CHECK(ps_ui_events_has_unread());
+    ps_ui_m3_modal_close(dialog);
+
+    model.alert_count = 1;
+    snprintf(model.alerts[0], sizeof(model.alerts[0]), "%s", "M16 active alert");
+    ps_ui_set_model(&model);
+    ps_modal_alerts(layer, ps_ui_ctx_get());
+    ack = test_ui_find_label_text(layer, "Acknowledge", false);
+    PS_CHECK(ack && !lv_obj_has_state(lv_obj_get_parent(ack), LV_STATE_DISABLED));
+    if (ack)
+        lv_obj_send_event(lv_obj_get_parent(ack), LV_EVENT_CLICKED, NULL);
+    PS_CHECK(test_ui_find_label_text(layer, heading, false) == NULL);
     count = ps_ui_events_snapshot(events, PS_UI_EVENTS_MAX);
     PS_CHECK(count > 0 && events[0].acknowledged);
     PS_CHECK(!ps_ui_events_has_unread());

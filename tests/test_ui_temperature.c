@@ -13,7 +13,8 @@ static void toast_delete_cb(lv_event_t *e) {
 }
 
 static const char *toast_text(lv_obj_t *toast) {
-    lv_obj_t *label = toast ? lv_obj_get_child(toast, 0) : NULL;
+    lv_obj_t *row = toast ? lv_obj_get_child(toast, 0) : NULL;
+    lv_obj_t *label = row ? lv_obj_get_child(row, 0) : NULL;
     return label && lv_obj_check_type(label, &lv_label_class) ? lv_label_get_text(label) : "";
 }
 void check_command_feedback_toast(void) {
@@ -114,7 +115,7 @@ void check_temp_apply_toast(void) {
     bool deleted = false;
     lv_obj_add_event_cb(toast, toast_delete_cb, LV_EVENT_DELETE, &deleted);
     int32_t initial_y = lv_obj_get_style_translate_y(toast, 0);
-    bool slides = ps_ui_m3_motion_mode() != PS_UI_M3_MOTION_OFF;
+    bool slides = ps_ui_m3_context()->motion != M3_REDUCED;
     PS_CHECK(slides ? initial_y > 0 : initial_y == 0);
     test_ui_advance_ms(70);
     if (slides)
@@ -123,7 +124,7 @@ void check_temp_apply_toast(void) {
     test_ui_advance_ms(70);
     PS_CHECK(!deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 1);
-    test_ui_advance_ms(2800);
+    test_ui_advance_ms(slides ? 3400 : 2800);
     PS_CHECK(deleted);
     PS_CHECK(lv_obj_get_child_count(layer) == 0);
 

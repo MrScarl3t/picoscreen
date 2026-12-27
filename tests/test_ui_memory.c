@@ -48,7 +48,8 @@ lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb
         else if (s_fail_delete == FAIL_DELETE_LOCK && user_data == NULL)
             match = lv_obj_get_parent(obj) == s_fail_parent;
         else if (s_fail_delete == FAIL_DELETE_GUIDE && user_data == NULL) {
-            lv_obj_t *scrim = lv_obj_get_parent(obj);
+            lv_obj_t *root = lv_obj_get_parent(obj);
+            lv_obj_t *scrim = root ? lv_obj_get_parent(root) : NULL;
             match = scrim && lv_obj_get_parent(scrim) == s_fail_parent;
         } else if (s_fail_delete == FAIL_DELETE_KEYBOARD_TEXT && user_data == NULL)
             match = obj == s_fail_obj;

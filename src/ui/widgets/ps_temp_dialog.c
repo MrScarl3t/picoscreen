@@ -7,7 +7,7 @@
  */
 #include "ui/widgets/ps_temp_dialog.h"
 
-#include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_ui_modal.h"
 
 #include <math.h>
 #include <stdbool.h>
@@ -405,50 +405,6 @@ static lv_obj_t *ps_temp_step_pill_create(lv_obj_t *parent, const char *text) {
     return pill;
 }
 
-static bool ps_temp_build_head(lv_obj_t *dialog, const char *title, bool compact) {
-    lv_obj_t *head = ps_temp_container_create(dialog, LV_FLEX_FLOW_ROW);
-    if (!head)
-        return false;
-    lv_obj_set_width(head, LV_PCT(100));
-    lv_obj_set_height(head, LV_SIZE_CONTENT);
-    lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
-                          LV_FLEX_ALIGN_CENTER);
-    ps_ui_m3_num(head, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
-    lv_obj_t *title_label = ps_temp_label_px(head, title ? title : "Temperature", compact ? 12 : 20,
-                                             500, PS_UI_M3_ROLE_ON_SURFACE);
-    if (!title_label)
-        return false;
-    lv_label_set_long_mode(title_label, LV_LABEL_LONG_WRAP);
-    lv_obj_set_flex_grow(title_label, 1);
-
-    lv_obj_t *close = ps_temp_button_create(head, "X", PS_TEMP_BUTTON_TEXT, compact);
-    if (!close)
-        return false;
-    int32_t close_size = ps_ui_m3_scale_px(32);
-    if (close_size < 32)
-        close_size = 32;
-    lv_obj_set_size(close, close_size, close_size);
-    ps_ui_m3_num(close, LV_STYLE_MIN_WIDTH, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_MIN_HEIGHT, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_PAD_LEFT, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_PAD_RIGHT, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_PAD_TOP, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_PAD_BOTTOM, 0, 0);
-    ps_ui_m3_num(close, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-    ps_ui_m3_apply_bg(close, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
-    ps_ui_m3_num(close, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_num(close, LV_STYLE_BORDER_WIDTH, 0, 0);
-    lv_obj_set_ext_click_area(close, 8);
-    lv_obj_t *close_label = lv_obj_get_child(close, 0);
-    if (close_label) {
-        ps_ui_m3_apply_fg(close_label, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
-        const lv_font_t *font = ps_ui_m3_font_px(16, 400);
-        if (font)
-            ps_ui_m3_ptr(close_label, LV_STYLE_TEXT_FONT, font, 0);
-    }
-    return ps_temp_add_cb(close, ps_temp_close_clicked, LV_EVENT_CLICKED, dialog);
-}
-
 static bool ps_temp_add_stepper(lv_obj_t *parent, ps_temp_state_t *st, const char *text, int delta,
                                 int32_t size, bool compact) {
     lv_obj_t *btn = ps_temp_button_create(parent, text, PS_TEMP_BUTTON_TONAL, compact);
@@ -599,11 +555,8 @@ static bool ps_temp_build_keypad(lv_obj_t *body, ps_temp_state_t *st, bool compa
 }
 
 static bool ps_temp_build_body(lv_obj_t *dialog, ps_temp_state_t *st, bool compact) {
-    lv_obj_t *body = ps_temp_container_create(dialog, LV_FLEX_FLOW_ROW);
-    if (!body)
-        return false;
-    lv_obj_set_width(body, LV_PCT(100));
-    lv_obj_set_height(body, LV_SIZE_CONTENT);
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW);
     ps_ui_m3_num(body, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
     lv_obj_set_flex_align(body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
@@ -613,13 +566,7 @@ static bool ps_temp_build_body(lv_obj_t *dialog, ps_temp_state_t *st, bool compa
 }
 
 static bool ps_temp_build_footer(lv_obj_t *dialog, ps_temp_state_t *st, bool compact) {
-    lv_obj_t *footer = ps_temp_container_create(dialog, LV_FLEX_FLOW_ROW);
-    if (!footer)
-        return false;
-    lv_obj_set_width(footer, LV_PCT(100));
-    lv_obj_set_height(footer, LV_SIZE_CONTENT);
-    lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    ps_ui_m3_num(footer, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
+    lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
     lv_obj_t *cancel = ps_temp_button_create(footer, "Cancel", PS_TEMP_BUTTON_TEXT, compact);
     if (!cancel)
         return false;
@@ -634,52 +581,15 @@ static bool ps_temp_build_footer(lv_obj_t *dialog, ps_temp_state_t *st, bool com
 
 lv_obj_t *ps_temp_dialog_create(lv_obj_t *parent, const char *title, float initial,
                                 ps_temp_apply_cb_t on_apply, void *user_data) {
-    if (!parent)
-        return NULL;
     bool compact = ps_ui_m3_compact();
-    lv_obj_t *scrim = lv_obj_create(parent);
-    if (!scrim)
+    lv_obj_t *dialog =
+        ps_ui_m3_modal_create_with_close_label(parent, title ? title : "Temperature", "X");
+    if (!dialog)
         return NULL;
-    lv_obj_set_scrollable(scrim, false);
-    lv_obj_set_ignore_layout(scrim, true);
-    lv_obj_set_size(scrim, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_pos(scrim, 0, 0);
-    ps_ui_m3_apply_bg(scrim, PS_UI_M3_ROLE_SCRIM);
-    ps_ui_m3_num(scrim, LV_STYLE_BG_OPA, LV_OPA_60, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_RADIUS, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_PAD_LEFT, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_PAD_RIGHT, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_PAD_TOP, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_PAD_BOTTOM, 0, 0);
-
-    lv_obj_t *dialog = lv_obj_create(scrim);
-    if (!dialog) {
-        lv_obj_delete(scrim);
-        return NULL;
-    }
-    lv_obj_set_scrollable(dialog, false);
-    lv_obj_set_width(dialog, LV_PCT(82));
-    lv_obj_set_height(dialog, LV_SIZE_CONTENT);
-    ps_ui_m3_num(dialog, LV_STYLE_MAX_WIDTH, 440, 0);
-    lv_obj_center(dialog);
-    ps_ui_m3_apply_bg(dialog, PS_UI_M3_ROLE_SURFACE_CONTAINER);
-    ps_ui_m3_apply_shape(dialog, PS_UI_M3_SHAPE_XXL);
-    int32_t pad = compact ? ps_ui_m3_space(3) : ps_ui_m3_space(6);
-    ps_ui_m3_num(dialog, LV_STYLE_RADIUS, compact ? 18 : 22, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_PAD_LEFT, pad, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_PAD_RIGHT, pad, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_PAD_TOP, pad, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_PAD_BOTTOM, pad, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_PAD_ROW, compact ? ps_ui_m3_space(2) : ps_ui_m3_space(4), 0);
-    ps_ui_m3_num(dialog, LV_STYLE_SHADOW_WIDTH, 8, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_SHADOW_OPA, LV_OPA_20, 0);
-    ps_ui_m3_color(dialog, LV_STYLE_SHADOW_COLOR, ps_ui_m3_role_color(PS_UI_M3_ROLE_SHADOW), 0);
-    lv_obj_set_flex_flow(dialog, LV_FLEX_FLOW_COLUMN);
 
     ps_temp_state_t *st = lv_malloc_zeroed(sizeof(*st));
     if (!st) {
-        lv_obj_delete(scrim);
+        ps_ui_m3_modal_close(dialog);
         return NULL;
     }
     st->on_apply = on_apply;
@@ -690,13 +600,12 @@ lv_obj_t *ps_temp_dialog_create(lv_obj_t *parent, const char *title, float initi
     if (!ps_temp_add_cb(dialog, ps_temp_dialog_deleted, LV_EVENT_DELETE, st)) {
         lv_obj_set_user_data(dialog, NULL);
         lv_free(st);
-        lv_obj_delete(scrim);
+        ps_ui_m3_modal_close(dialog);
         return NULL;
     }
 
-    if (!ps_temp_build_head(dialog, title, compact) || !ps_temp_build_body(dialog, st, compact) ||
-        !ps_temp_build_footer(dialog, st, compact)) {
-        lv_obj_delete(scrim);
+    if (!ps_temp_build_body(dialog, st, compact) || !ps_temp_build_footer(dialog, st, compact)) {
+        ps_ui_m3_modal_close(dialog);
         return NULL;
     }
 
@@ -725,9 +634,5 @@ float ps_temp_dialog_get_value(lv_obj_t *dialog) {
 }
 
 void ps_temp_dialog_close(lv_obj_t *dialog) {
-    if (!dialog)
-        return;
-    lv_obj_t *scrim = lv_obj_get_parent(dialog);
-    if (scrim)
-        lv_obj_delete(scrim);
+    ps_ui_m3_modal_close(dialog);
 }

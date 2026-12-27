@@ -158,13 +158,37 @@ void check_m21_file_action_popups(int32_t w, int32_t h) {
     layer = ps_ui_layer();
     PS_CHECK(test_ui_find_label_text(layer, meta_expected, false) != NULL);
     lv_obj_t *print_label = test_ui_find_label_text(layer, "Print", false);
+    lv_obj_t *queue_label = test_ui_find_label_text(layer, "+ Queue", false);
+    lv_obj_t *cancel_label = test_ui_find_label_text(layer, "Cancel", false);
     PS_CHECK(print_label != NULL);
-    if (print_label)
-        PS_CHECK(!lv_obj_has_state(lv_obj_get_parent(print_label), LV_STATE_DISABLED));
+    PS_CHECK(queue_label != NULL);
+    PS_CHECK(cancel_label && lv_color_eq(lv_obj_get_style_text_color(cancel_label, LV_PART_MAIN),
+                                         ps_ui_m3_role_color(PS_UI_M3_ROLE_ON_SURFACE_VARIANT)));
+    if (print_label) {
+        lv_obj_t *button = lv_obj_get_parent(print_label);
+        PS_CHECK(!lv_obj_has_state(button, LV_STATE_DISABLED));
+        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN),
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY)));
+    }
+    if (queue_label) {
+        lv_obj_t *button = lv_obj_get_parent(queue_label);
+        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN),
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
+    }
     lv_obj_t *delete_label = test_ui_find_label_text(layer, "Delete", false);
     PS_CHECK(delete_label != NULL);
-    if (delete_label)
-        PS_CHECK(!lv_obj_has_state(lv_obj_get_parent(delete_label), LV_STATE_DISABLED));
+    if (delete_label) {
+        lv_obj_t *button = lv_obj_get_parent(delete_label);
+        lv_obj_t *footer = lv_obj_get_parent(button);
+        lv_obj_t *dialog = lv_obj_get_parent(footer);
+        PS_CHECK(!lv_obj_has_state(button, LV_STATE_DISABLED));
+        PS_CHECK(lv_obj_get_style_bg_opa(button, LV_PART_MAIN) == LV_OPA_TRANSP);
+        PS_CHECK(lv_color_eq(lv_obj_get_style_text_color(delete_label, LV_PART_MAIN),
+                             ps_ui_m3_role_color(PS_UI_M3_ROLE_ERROR)));
+        PS_CHECK(footer == ps_ui_m3_modal_footer(dialog));
+        PS_CHECK(lv_obj_get_style_pad_left(dialog, LV_PART_MAIN) ==
+                 ps_ui_m3_scale_px(ps_ui_m3_tokens_compact() ? 16 : 24));
+    }
     lv_refr_now(lv_display_get_default());
     test_ui_dump_ppm("m21-file-popup", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);

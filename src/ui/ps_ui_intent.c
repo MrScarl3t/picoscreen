@@ -33,16 +33,20 @@ static void toast_deleted(lv_event_t *e) {
         s_toast = NULL;
 }
 
+static void clear_toast(void) {
+    lv_obj_t *toast = s_toast;
+    s_toast = NULL;
+    if (toast)
+        lv_obj_delete(toast);
+}
+
 void ps_ui_toast_show(const char *text, uint32_t duration_ms, bool error) {
     lv_obj_t *layer = ps_ui_layer();
     if (layer == NULL) {
         ps_shell_banner(text, error);
         return;
     }
-    if (s_toast) {
-        lv_obj_delete(s_toast);
-        s_toast = NULL;
-    }
+    clear_toast();
     s_toast = ps_ui_m3_toast_create(layer, text, duration_ms);
     if (s_toast == NULL) {
         ps_shell_banner(text, error);
@@ -234,6 +238,8 @@ static ps_err_t submit(ps_command_intent intent, bool confirm, bool track_consol
     if (!intent.confirmed &&
         (confirm ||
          ps_intent_needs_confirm(&intent, model == NULL ? PS_PRINT_UNKNOWN : model->snap.state))) {
+        /* Release earlier command feedback before allocating the confirmation modal. */
+        clear_toast();
         pending_confirmation *pending = lv_malloc(sizeof(*pending));
         if (!pending)
             return PS_ERR_NOMEM;

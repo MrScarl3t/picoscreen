@@ -21,6 +21,9 @@ typedef void (*ps_ui_m3_confirm_cb_t)(void *user_data);
 
 /* Creates a centered modal dialog under parent; title may be NULL. */
 lv_obj_t *ps_ui_m3_modal_create(lv_obj_t *parent, const char *title);
+/* Creates a centered modal with a caller-supplied close button label. */
+lv_obj_t *ps_ui_m3_modal_create_with_close_label(lv_obj_t *parent, const char *title,
+                                                 const char *close_label);
 /* Sets an explicit dialog width, including its maximum-width constraint. */
 void ps_ui_m3_modal_set_width(lv_obj_t *dialog, int32_t width);
 /* Updates the header title label; NULL clears the text. */
@@ -31,7 +34,7 @@ void ps_ui_m3_modal_set_compact(lv_obj_t *dialog, bool compact);
 lv_obj_t *ps_ui_m3_modal_body(lv_obj_t *dialog);
 /* Returns the dialog footer action row, or NULL when dialog is NULL. */
 lv_obj_t *ps_ui_m3_modal_footer(lv_obj_t *dialog);
-/* Deletes the dialog's scrim parent, removing the whole modal tree. */
+/* Deletes the scrim and the entire modal tree. */
 void ps_ui_m3_modal_close(lv_obj_t *dialog);
 
 /* Creates a confirm dialog; user_data is borrowed. */

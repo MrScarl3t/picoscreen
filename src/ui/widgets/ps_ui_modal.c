@@ -1,15 +1,22 @@
 /*
  * Purpose: generic modal scrim/dialog and confirm dialog implementation.
- * Ownership: dialogs own their scrim; callback state freed on dialog delete.
+ * Ownership: the scrim owns the dialog template and its caller-built content.
  * Thread/reentrancy: single UI thread only; callbacks are not reentrant.
- * Allocation/lifetime: confirm state allocated per dialog and freed once.
+ * Allocation/lifetime: template state freed on scrim delete; confirm state on panel delete.
  * Related: ui/widgets/ps_ui_modal.h, ui/ps_ui_m3.h
  */
 #include "ui/widgets/ps_ui_modal.h"
 
-#include "ui/ps_ui_m3.h"
+#include "m3_tpl_dialog.h"
+#include "m3_tpl_scrim.h"
 
 typedef enum { PS_MODAL_BUTTON_TEXT = 0, PS_MODAL_BUTTON_FILLED } ps_modal_button_variant_t;
+
+typedef struct {
+    m3_tpl_scrim_state_t scrim;
+    m3_tpl_dialog_state_t dialog;
+    lv_obj_t *footer;
+} modal_state_t;
 
 typedef struct {
     ps_ui_m3_confirm_cb_t on_confirm;
@@ -138,92 +145,116 @@ static lv_obj_t *ps_modal_box_create(lv_obj_t *parent, lv_flex_flow_t flow) {
     return box;
 }
 
-static bool ps_modal_build_head(lv_obj_t *dialog, const char *title) {
+static bool ps_modal_build_head(lv_obj_t *dialog, lv_obj_t *title_label, const char *close_label) {
     lv_obj_t *head = ps_modal_box_create(dialog, LV_FLEX_FLOW_ROW);
     if (!head)
         return false;
+    lv_obj_move_to_index(head, 0);
     lv_obj_set_flex_align(head, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_m3_num(head, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
 
-    lv_obj_t *title_label = ps_ui_m3_label_create(head, title ? title : "", PS_UI_M3_TEXT_TITLE,
-                                                  PS_UI_M3_ROLE_ON_SURFACE);
-    if (!title_label)
+    lv_obj_set_parent(title_label, head);
+    if (lv_obj_get_parent(title_label) != head)
         return false;
-    lv_label_set_long_mode(title_label, LV_LABEL_LONG_WRAP);
+    lv_obj_set_hidden(title_label, false);
+    lv_obj_remove_local_style_prop(title_label, LV_STYLE_TEXT_FONT, 0);
+    lv_obj_remove_local_style_prop(title_label, LV_STYLE_TEXT_LETTER_SPACE, 0);
+    lv_obj_remove_local_style_prop(title_label, LV_STYLE_TEXT_LINE_SPACE, 0);
+    lv_obj_remove_local_style_prop(title_label, LV_STYLE_TEXT_COLOR, 0);
+    ps_ui_m3_apply_fg(title_label, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(title_label, 1);
 
-    lv_obj_t *close = ps_modal_button_create(head, LV_SYMBOL_CLOSE, PS_MODAL_BUTTON_TEXT);
+    lv_obj_t *close = ps_modal_button_create(head, close_label, PS_MODAL_BUTTON_TEXT);
     if (!close)
         return false;
-    lv_obj_t *close_label = lv_obj_get_child(close, 0);
-    if (close_label) {
+    lv_obj_t *text = lv_obj_get_child(close, 0);
+    if (text) {
         const lv_font_t *font = ps_ui_m3_font_resolve(ps_ui_m3_font_base(16));
         if (font)
-            ps_ui_m3_ptr(close_label, LV_STYLE_TEXT_FONT, font, 0);
+            ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, font, 0);
     }
     if (!lv_obj_add_event_cb(close, ps_modal_close_event, LV_EVENT_CLICKED, dialog))
         return false;
     return true;
 }
 
-static bool ps_modal_build_body(lv_obj_t *dialog) {
-    lv_obj_t *body = ps_modal_box_create(dialog, LV_FLEX_FLOW_COLUMN);
-    if (!body)
-        return false;
+static void ps_modal_prepare_body(lv_obj_t *body, void *user) {
+    (void)user;
     ps_ui_m3_num(body, LV_STYLE_PAD_ROW, ps_ui_m3_space(2), 0);
-    return true;
 }
 
-static bool ps_modal_build_footer(lv_obj_t *dialog) {
+static lv_obj_t *ps_modal_build_footer(lv_obj_t *dialog) {
     lv_obj_t *footer = ps_modal_box_create(dialog, LV_FLEX_FLOW_ROW);
     if (!footer)
-        return false;
+        return NULL;
     lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_m3_num(footer, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
-    return true;
+    return footer;
+}
+
+static void ps_modal_scrim_deleted(lv_event_t *e) {
+    modal_state_t *st = lv_event_get_user_data(e);
+    m3_tpl_dialog_destroy(&st->dialog);
+    lv_free(st);
+}
+
+static modal_state_t *ps_modal_state(lv_obj_t *dialog) {
+    return dialog ? lv_obj_get_user_data(lv_obj_get_parent(dialog)) : NULL;
+}
+
+lv_obj_t *ps_ui_m3_modal_create_with_close_label(lv_obj_t *parent, const char *title,
+                                                 const char *close_label) {
+    if (!parent)
+        return NULL;
+    modal_state_t *st = lv_malloc_zeroed(sizeof(*st));
+    if (!st)
+        return NULL;
+    const m3_context_t *ctx = ps_ui_m3_context();
+    const m3_tpl_scrim_cfg_t scrim_cfg = {.visible = true};
+    lv_obj_update_layout(parent);
+    lv_obj_t *scrim = m3_tpl_scrim_create(parent, ctx, &st->scrim, &scrim_cfg);
+    if (!scrim || !lv_obj_add_event_cb(scrim, ps_modal_scrim_deleted, LV_EVENT_DELETE, st)) {
+        m3_tpl_scrim_destroy(&st->scrim);
+        lv_free(st);
+        return NULL;
+    }
+
+    /* The outer scrim handles modality and keeps the dialog under the caller's parent. */
+    const m3_tpl_dialog_cfg_t dialog_cfg = {.build_content = ps_modal_prepare_body, .open = true};
+    lv_obj_t *root = m3_tpl_dialog_create(scrim, ctx, &st->dialog, &dialog_cfg);
+    if (!root) {
+        lv_obj_delete(scrim);
+        return NULL;
+    }
+    lv_obj_set_user_data(root, st);
+    lv_obj_set_size(root, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_align(root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *dialog = st->dialog.panel;
+    /* Caller-built actions open immediately and do not need the template's ripple clock. */
+    lv_timer_pause(st->dialog.clock);
+    ps_ui_m3_num(dialog, LV_STYLE_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_num(dialog, LV_STYLE_TRANSLATE_Y, 0, 0);
+    lv_obj_set_scrollable(dialog, false);
+    lv_obj_set_width(dialog, LV_PCT(82));
+    ps_ui_m3_num(dialog, LV_STYLE_MAX_WIDTH, 440, 0);
+    lv_obj_remove_local_style_prop(dialog, LV_STYLE_BG_COLOR, 0);
+    ps_ui_m3_apply_bg(dialog, PS_UI_M3_ROLE_SURFACE_CONTAINER);
+
+    /* The template action row uses text buttons. Callers supply their own button roles. */
+    st->footer = ps_modal_build_footer(dialog);
+    if (!st->footer || !ps_modal_build_head(dialog, st->dialog.headline, close_label)) {
+        lv_obj_delete(scrim);
+        return NULL;
+    }
+    ps_ui_m3_modal_set_title(dialog, title);
+    apply_compact(dialog, ps_ui_m3_compact());
+    return dialog;
 }
 
 lv_obj_t *ps_ui_m3_modal_create(lv_obj_t *parent, const char *title) {
-    if (!parent)
-        return NULL;
-    lv_obj_t *scrim = lv_obj_create(parent);
-    if (!scrim)
-        return NULL;
-    lv_obj_set_scrollable(scrim, false);
-    lv_obj_set_ignore_layout(scrim, true);
-    lv_obj_set_size(scrim, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_pos(scrim, 0, 0);
-    ps_ui_m3_apply_bg(scrim, PS_UI_M3_ROLE_SCRIM);
-    ps_ui_m3_num(scrim, LV_STYLE_BG_OPA, LV_OPA_60, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(scrim, LV_STYLE_RADIUS, 0, 0);
-    ps_modal_pad_all(scrim, 0);
-
-    lv_obj_t *dialog = lv_obj_create(scrim);
-    if (!dialog) {
-        lv_obj_delete(scrim);
-        return NULL;
-    }
-    lv_obj_set_scrollable(dialog, false);
-    lv_obj_set_width(dialog, LV_PCT(82));
-    lv_obj_set_height(dialog, LV_SIZE_CONTENT);
-    ps_ui_m3_num(dialog, LV_STYLE_MAX_WIDTH, 440, 0);
-    lv_obj_center(dialog);
-    ps_ui_m3_apply_bg(dialog, PS_UI_M3_ROLE_SURFACE_CONTAINER);
-    ps_ui_m3_apply_shape(dialog, PS_UI_M3_SHAPE_XXL);
-    ps_ui_m3_num(dialog, LV_STYLE_SHADOW_WIDTH, 8, 0);
-    ps_ui_m3_num(dialog, LV_STYLE_SHADOW_OPA, LV_OPA_20, 0);
-    ps_ui_m3_role(dialog, LV_STYLE_SHADOW_COLOR, PS_UI_M3_ROLE_SHADOW, 0);
-    lv_obj_set_flex_flow(dialog, LV_FLEX_FLOW_COLUMN);
-
-    if (!ps_modal_build_head(dialog, title) || !ps_modal_build_body(dialog) ||
-        !ps_modal_build_footer(dialog)) {
-        lv_obj_delete(scrim);
-        return NULL;
-    }
-    apply_compact(dialog, ps_ui_m3_compact());
-    return dialog;
+    return ps_ui_m3_modal_create_with_close_label(parent, title, LV_SYMBOL_CLOSE);
 }
 
 void ps_ui_m3_modal_set_compact(lv_obj_t *dialog, bool compact) {
@@ -239,28 +270,25 @@ void ps_ui_m3_modal_set_width(lv_obj_t *dialog, int32_t width) {
 }
 
 void ps_ui_m3_modal_set_title(lv_obj_t *dialog, const char *title) {
-    if (!dialog)
-        return;
-    lv_obj_t *head = lv_obj_get_child(dialog, 0);
-    lv_obj_t *label = head ? lv_obj_get_child(head, 0) : NULL;
-    if (label)
-        lv_label_set_text(label, title ? title : "");
+    modal_state_t *st = ps_modal_state(dialog);
+    if (st)
+        lv_label_set_text(st->dialog.headline, title ? title : "");
 }
 
 lv_obj_t *ps_ui_m3_modal_body(lv_obj_t *dialog) {
-    return dialog ? lv_obj_get_child(dialog, 1) : NULL;
+    modal_state_t *st = ps_modal_state(dialog);
+    return st ? st->dialog.custom : NULL;
 }
 
 lv_obj_t *ps_ui_m3_modal_footer(lv_obj_t *dialog) {
-    return dialog ? lv_obj_get_child(dialog, 2) : NULL;
+    modal_state_t *st = ps_modal_state(dialog);
+    return st ? st->footer : NULL;
 }
 
 void ps_ui_m3_modal_close(lv_obj_t *dialog) {
-    if (!dialog)
-        return;
-    lv_obj_t *scrim = lv_obj_get_parent(dialog);
-    if (scrim)
-        lv_obj_delete(scrim);
+    modal_state_t *st = ps_modal_state(dialog);
+    if (st && st->scrim.root)
+        m3_tpl_scrim_destroy(&st->scrim);
 }
 
 static void confirm_delete(lv_event_t *e) {

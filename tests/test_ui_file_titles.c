@@ -145,8 +145,14 @@ void check_print_titles_and_badges(int32_t w, int32_t h) {
         PS_CHECK(delete_label != NULL &&
                  !lv_obj_has_state(lv_obj_get_parent(delete_label), LV_STATE_DISABLED));
         lv_obj_t *mesh_label = test_ui_find_label_text(layer, "Bed Mesh", false);
-        if (mesh_label)
-            PS_CHECK(lv_obj_has_state(lv_obj_get_parent(mesh_label), LV_STATE_DISABLED));
+        PS_CHECK(mesh_label != NULL);
+        if (mesh_label) {
+            /* The segmented template places its label in a row inside the visual face. */
+            lv_obj_t *row = lv_obj_get_parent(mesh_label);
+            lv_obj_t *face = lv_obj_get_parent(row);
+            lv_obj_t *segment = lv_obj_get_parent(face);
+            PS_CHECK(lv_obj_has_state(segment, LV_STATE_DISABLED));
+        }
         if (print_label)
             lv_obj_send_event(lv_obj_get_parent(print_label), LV_EVENT_CLICKED, NULL);
         if (queue_label)
