@@ -17,13 +17,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RENDER = os.environ.get("PS_UI_RENDER_DIR", "/tmp/picoscreen-uiref")
 
 DARK = {
-    "surface": (0x0F, 0x12, 0x18),
-    "surface_low": (0x15, 0x19, 0x22),
-    "container": (0x1B, 0x20, 0x2B),
-    "high": (0x24, 0x2A, 0x38),
-    "primary": (0x93, 0xC5, 0xFD),
-    "primary_container": (0x1E, 0x3A, 0x8A),
-    "error": (0xDC, 0x26, 0x26),
+    "surface": (0x10, 0x10, 0x18),
+    "surface_low": (0x18, 0x18, 0x20),
+    "container": (0x18, 0x1C, 0x20),
+    "high": (0x28, 0x28, 0x28),
+    "primary": (0xA8, 0xC4, 0xF8),
+    "primary_container": (0x00, 0x40, 0x90),
+    "error": (0xF8, 0xB4, 0xA8),
 }
 
 FAILS = []
@@ -132,7 +132,8 @@ def nav_checks(tier="balanced"):
     w, h, _ = img
     rail = 74
     for x in range(1, rail + 24):
-        if not near(pixel(img, x, h // 2), DARK["surface_low"], 12):
+        surf_rows = sum(1 for y in range(h) if near(pixel(img, x, y), DARK["surface"], 4))
+        if surf_rows >= h // 2:
             rail = x
             break
     # Group rows containing any lit pixel inside the rail interior; the UI-04
@@ -140,7 +141,7 @@ def nav_checks(tier="balanced"):
     rows = []
     for y in range(h):
         lit = any(not near(pixel(img, x, y), DARK["surface_low"], 12)
-                  for x in range(4, max(5, rail - 6)))
+                  for x in range(4, max(5, rail - 2)))
         rows.append(lit)
     runs = []
     start = None
@@ -158,7 +159,7 @@ def nav_checks(tier="balanced"):
     min_items = 5 if tier in ("ultra-eco", "eco") else 6
     check("nav.item_count", len(runs) >= min_items,
           "clusters=%d required=%d" % (len(runs), min_items))
-    # E-STOP must be fully inside the frame (red pixels near the bottom).
+    # E-STOP must be fully inside the frame (M3 error pill near the bottom).
     red = [y for y in range(h) if near(pixel(img, max(4, rail // 2), y), DARK["error"], 30)]
     check("nav.estop_visible", bool(red) and red[-1] < h - 2)
 
@@ -182,9 +183,23 @@ def modal_checks():
         check("modal.render", False, "missing temp-modal-532x300.ppm")
         return
     w, h, _ = img
-    # The modal body sits above the scrim: find its horizontal extent on the mid row.
-    row = h // 2
-    xs = [x for x in range(w) if near(pixel(img, x, row), DARK["container"], 12)]
+    # Use the dialog's vertical shadow/border columns so underlying cards
+    # showing through the translucent scrim do not inflate the width.
+    span = max(1, h - 80)
+    border = [
+        x for x in range(w)
+        if sum(
+            1 for y in range(40, h - 40)
+            if sum(pixel(img, x, y)) <= 0x40 and not near(pixel(img, x, y), DARK["surface"], 2)
+        ) * 10 >= span * 6
+    ]
+    left = [x for x in border if x < w // 2]
+    right = [x for x in border if x > w // 2]
+    if left and right:
+        xs = [left[-1], right[0]]
+    else:
+        row = h // 2
+        xs = [x for x in range(w) if near(pixel(img, x, row), DARK["container"], 12)]
     check("modal.width", bool(xs) and 240 <= (xs[-1] - xs[0]) <= 500,
           "width=%d" % ((xs[-1] - xs[0]) if xs else 0))
     check("modal.inside", bool(xs) and xs[0] > 2 and xs[-1] < w - 3)

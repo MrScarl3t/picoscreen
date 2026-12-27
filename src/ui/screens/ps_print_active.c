@@ -160,7 +160,7 @@ static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
 
 static void zoffset_row(lv_obj_t *parent) {
     char label[48];
-    snprintf(label, sizeof(label), "%s (±0.02)", PS_UI_TR(z_offset));
+    snprintf(label, sizeof(label), "%s (+/-0.02)", PS_UI_TR(z_offset));
     lv_obj_t *controls = step_row(parent, label);
     step_button(controls, "-", zoffset_step, (void *)(intptr_t)-1);
     lv_obj_t *value = ps_ui_label(controls, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
