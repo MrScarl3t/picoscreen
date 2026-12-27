@@ -141,21 +141,29 @@ static ps_err_t save_user_config(const char *path, const char *buffer, size_t le
 }
 
 ps_err_t ps_cfg_save(const char *path, const ps_settings *settings) {
-    char *buffer;
+    char stack_buf[4096];
+    char *buffer = stack_buf;
+    bool heap = false;
     size_t length = 0;
     ps_err_t result;
     if (path == NULL || path[0] == '\0' || strlen(path) >= 252 || settings == NULL) {
         return PS_ERR_INVALID;
     }
-    buffer = malloc(PS_CFG_SAVE_BUFFER_MAX);
-    if (buffer == NULL)
-        return PS_ERR_NOMEM;
-    result = ps_cfg_write(settings, buffer, PS_CFG_SAVE_BUFFER_MAX, &length);
+    result = ps_cfg_write(settings, buffer, sizeof(stack_buf), &length);
+    if (result == PS_ERR_TOO_LARGE) {
+        buffer = malloc(PS_CFG_SAVE_BUFFER_MAX);
+        if (buffer == NULL)
+            return PS_ERR_NOMEM;
+        heap = true;
+        result = ps_cfg_write(settings, buffer, PS_CFG_SAVE_BUFFER_MAX, &length);
+    }
     if (result != PS_OK) {
-        free(buffer);
+        if (heap)
+            free(buffer);
         return result;
     }
     result = save_user_config(path, buffer, length);
-    free(buffer);
+    if (heap)
+        free(buffer);
     return result;
 }

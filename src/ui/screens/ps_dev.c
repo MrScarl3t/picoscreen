@@ -220,14 +220,10 @@ static void build_cfg_preview(lv_obj_t *root) {
     lv_obj_set_ext_click_area(export_btn, 4);
     lv_obj_add_event_cb(export_btn, export_cfg_pressed, LV_EVENT_CLICKED, NULL);
 
-    const size_t capacity = 2048;
-    char *buf = malloc(capacity);
-    size_t n = 0;
-    if (buf) {
-        buf[0] = '\0';
-        n = ps_ui_cfg_preview(buf, capacity);
-        buf[n < capacity ? n : capacity - 1] = '\0';
-    }
+    char buf[2048];
+    buf[0] = '\0';
+    size_t n = ps_ui_cfg_preview(buf, sizeof(buf));
+    buf[n < sizeof(buf) ? n : sizeof(buf) - 1] = '\0';
 
     lv_obj_t *box = lv_obj_create(card.body);
     lv_obj_set_width(box, LV_PCT(100));
@@ -241,7 +237,6 @@ static void build_cfg_preview(lv_obj_t *root) {
     ps_ui_pad(box, ps_ui_m3_space(1), 0, 0);
     lv_obj_t *text = ps_ui_label(box, n ? buf : PS_UI_TR(dev_cfg_preview_unavailable),
                                  PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
-    free(buf);
     ps_ui_text_font(text, ps_ui_m3_font_base(10));
     lv_obj_set_width(text, LV_PCT(100));
     lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);

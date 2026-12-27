@@ -407,17 +407,34 @@ static void check_compact_hitboxes(lv_obj_t *row, const char *name) {
         lv_obj_get_coords(button, &visual);
         lv_obj_get_click_area(button, &candidate);
 
-        /* Bound the points LVGL accepts after the hit-test event. */
+        /* Probe centerlines and candidate corners to bound LVGL's accepted hit area. */
         hit[i] = visual;
-        for (lv_point_t p = {.y = candidate.y1}; p.y <= candidate.y2; ++p.y) {
-            for (p.x = candidate.x1; p.x <= candidate.x2; ++p.x) {
-                if (!lv_obj_hit_test(button, &p))
-                    continue;
-                hit[i].x1 = LV_MIN(hit[i].x1, p.x);
-                hit[i].x2 = LV_MAX(hit[i].x2, p.x);
+        lv_point_t mid = {.x = (visual.x1 + visual.x2) / 2, .y = (visual.y1 + visual.y2) / 2};
+        for (lv_point_t p = {.x = mid.x, .y = candidate.y1}; p.y <= candidate.y2; ++p.y) {
+            if (lv_obj_hit_test(button, &p)) {
                 hit[i].y1 = LV_MIN(hit[i].y1, p.y);
                 hit[i].y2 = LV_MAX(hit[i].y2, p.y);
             }
+        }
+        for (lv_point_t p = {.x = candidate.x1, .y = mid.y}; p.x <= candidate.x2; ++p.x) {
+            if (lv_obj_hit_test(button, &p)) {
+                hit[i].x1 = LV_MIN(hit[i].x1, p.x);
+                hit[i].x2 = LV_MAX(hit[i].x2, p.x);
+            }
+        }
+        const lv_point_t corners[4] = {
+            {.x = candidate.x1, .y = candidate.y1},
+            {.x = candidate.x2, .y = candidate.y1},
+            {.x = candidate.x1, .y = candidate.y2},
+            {.x = candidate.x2, .y = candidate.y2},
+        };
+        for (size_t c = 0; c < 4; ++c) {
+            if (!lv_obj_hit_test(button, &corners[c]))
+                continue;
+            hit[i].x1 = LV_MIN(hit[i].x1, corners[c].x);
+            hit[i].x2 = LV_MAX(hit[i].x2, corners[c].x);
+            hit[i].y1 = LV_MIN(hit[i].y1, corners[c].y);
+            hit[i].y2 = LV_MAX(hit[i].y2, corners[c].y);
         }
         PS_CHECK(hit[i].y1 < visual.y1 && hit[i].y2 > visual.y2);
         PS_CHECK(hit[i].y2 - hit[i].y1 + 1 >= 48);
