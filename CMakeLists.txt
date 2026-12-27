@@ -520,8 +520,7 @@ target_link_libraries(picoscreen PRIVATE ps_app)
 add_executable(picoscreen-sim
   sim/picoscreen_sim.c
   sim/ps_sim_display.c
-  sim/ps_sim_cli.c
-  sim/ps_mock.c)
+  sim/ps_sim_cli.c)
 target_include_directories(picoscreen-sim PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sim")
 target_link_libraries(picoscreen-sim PRIVATE ps_app ps_ui ps_net m)
 
