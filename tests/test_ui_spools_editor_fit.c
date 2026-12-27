@@ -9,7 +9,7 @@ static void check_children(lv_obj_t *parent) {
     lv_obj_get_content_coords(parent, &viewport);
     for (uint32_t i = 0; i < lv_obj_get_child_count(parent); i++) {
         lv_obj_t *child = lv_obj_get_child(parent, i);
-        if (lv_obj_is_hidden(child))
+        if (lv_obj_is_hidden(child) || lv_obj_is_floating(child))
             continue;
         lv_area_t bounds;
         lv_obj_get_coords(child, &bounds);

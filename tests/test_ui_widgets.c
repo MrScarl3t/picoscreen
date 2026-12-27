@@ -37,8 +37,7 @@ static lv_obj_t *widget_control(lv_obj_t *root, const char *text) {
     return label ? lv_obj_get_parent(label) : NULL;
 }
 
-static void widget_check_target(lv_obj_t *root, const char *text) {
-    lv_obj_t *control = widget_control(root, text);
+static void widget_check_target_obj(lv_obj_t *control) {
     PS_CHECK(control != NULL);
     if (!control)
         return;
@@ -48,6 +47,25 @@ static void widget_check_target(lv_obj_t *root, const char *text) {
     int32_t height = area.y2 - area.y1 + 1;
     PS_CHECK(width >= 48);
     PS_CHECK(height >= 48);
+}
+
+static void widget_check_target(lv_obj_t *root, const char *text) {
+    widget_check_target_obj(widget_control(root, text));
+}
+
+static lv_obj_t *widget_find_stepper(lv_obj_t *obj, int delta) {
+    if (!obj)
+        return NULL;
+    lv_obj_t *first = lv_obj_get_child(obj, 0);
+    if (lv_obj_is_clickable(obj) && lv_obj_get_user_data(obj) == (void *)(intptr_t)delta &&
+        (!first || !lv_obj_check_type(first, &lv_label_class)))
+        return obj;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *match = widget_find_stepper(lv_obj_get_child(obj, (int32_t)i), delta);
+        if (match)
+            return match;
+    }
+    return NULL;
 }
 
 static uint32_t spool_checksum(const lv_image_dsc_t *dsc) {
@@ -228,10 +246,12 @@ static void check_mesh_widget(void) {
 }
 
 static void check_temp_dialog_targets(lv_obj_t *dialog) {
-    static const char *const targets[] = {"1 °", "5 °", "10 °", "PLA", "PETG",   "ABS",  "-",
-                                          "+",   "1",   "0",    "<",   "Cancel", "Done", "X"};
+    static const char *const targets[] = {"1°", "5°", "10°", "PLA",    "PETG", "ABS",
+                                          "1",  "0",  "<",   "Cancel", "Done", "X"};
     for (size_t i = 0; i < sizeof(targets) / sizeof(targets[0]); i++)
         widget_check_target(dialog, targets[i]);
+    widget_check_target_obj(widget_find_stepper(dialog, -1));
+    widget_check_target_obj(widget_find_stepper(dialog, 1));
 }
 
 static int s_temp_apply_calls;
@@ -260,7 +280,7 @@ static void check_temp_dialog_widget(void) {
         return;
     }
     lv_obj_update_layout(parent);
-    PS_CHECK(widget_find_label(dialog, "100 °C") != NULL);
+    PS_CHECK(widget_find_label(dialog, "100°C") != NULL);
     PS_CHECK(widget_find_label(dialog, ".") == NULL);
     check_temp_dialog_targets(dialog);
 
@@ -274,16 +294,16 @@ static void check_temp_dialog_widget(void) {
             lv_obj_send_event(key, LV_EVENT_CLICKED, NULL);
     }
     PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - 123.0f) < 1e-5f);
-    PS_CHECK(widget_find_label(dialog, "123 °C") != NULL);
-    PS_CHECK(widget_find_label(dialog, "Apply 123 °C") != NULL);
+    PS_CHECK(widget_find_label(dialog, "123°C") != NULL);
+    PS_CHECK(widget_find_label(dialog, "Apply 123°C") != NULL);
     ps_temp_dialog_set_value(dialog, 123.7f);
     PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - 124.0f) < 1e-5f);
-    PS_CHECK(widget_find_label(dialog, "124 °C") != NULL);
+    PS_CHECK(widget_find_label(dialog, "124°C") != NULL);
 
     /* Stepper + hold behavior and bounds. */
-    lv_obj_t *step = widget_control(dialog, "10 °");
-    lv_obj_t *minus = widget_control(dialog, "-");
-    lv_obj_t *plus = widget_control(dialog, "+");
+    lv_obj_t *step = widget_control(dialog, "10°");
+    lv_obj_t *minus = widget_find_stepper(dialog, -1);
+    lv_obj_t *plus = widget_find_stepper(dialog, 1);
     PS_CHECK(step && minus && plus);
     if (step && minus && plus) {
         lv_obj_send_event(step, LV_EVENT_CLICKED, NULL);
@@ -322,8 +342,8 @@ static void check_temp_dialog_widget(void) {
             PS_CHECK(fabsf(ps_temp_dialog_get_value(dialog) - presets[i].value) < 1e-5f);
         }
     }
-    PS_CHECK(widget_find_label(dialog, "Apply 260 °C") != NULL);
-    lv_obj_t *apply = widget_control(dialog, "Apply 260 °C");
+    PS_CHECK(widget_find_label(dialog, "Apply 260°C") != NULL);
+    lv_obj_t *apply = widget_control(dialog, "Apply 260°C");
     PS_CHECK(apply != NULL);
     s_temp_apply_calls = 0;
     s_temp_apply_value = 0.0f;
@@ -357,7 +377,7 @@ static void check_temp_dialog_widget(void) {
     PS_CHECK(dialog != NULL);
     if (dialog) {
         lv_obj_update_layout(parent);
-        PS_CHECK(widget_find_label(dialog, "180 °C") != NULL);
+        PS_CHECK(widget_find_label(dialog, "180°C") != NULL);
         check_temp_dialog_targets(dialog);
         lv_obj_t *close = widget_control(dialog, "X");
         PS_CHECK(close != NULL);

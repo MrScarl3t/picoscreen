@@ -80,8 +80,13 @@ static lv_obj_t *segment_bar(lv_obj_t *root, const char *anchor) {
     lv_obj_t *label = test_ui_find_label_text(root, anchor, false);
     if (!label)
         return NULL;
-    lv_obj_t *chip = lv_obj_get_parent(label);
-    return chip ? lv_obj_get_parent(chip) : NULL;
+    lv_obj_t *content = lv_obj_get_parent(label);
+    lv_obj_t *tab = content ? lv_obj_get_parent(content) : NULL;
+    lv_obj_t *rail = tab ? lv_obj_get_parent(tab) : NULL;
+    lv_obj_t *bar = rail ? lv_obj_get_parent(rail) : NULL;
+    if (bar && lv_obj_get_user_data(bar) && ps_ui_segment_item(bar, 0))
+        return bar;
+    return tab;
 }
 
 static void check_segment_selected(lv_obj_t *root, const char *anchor, const char *expected) {
@@ -91,13 +96,12 @@ static void check_segment_selected(lv_obj_t *root, const char *anchor, const cha
         return;
     int checked = 0;
     bool expected_checked = false;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
-        lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
+    lv_obj_t *chip;
+    for (uint32_t i = 0; (chip = ps_ui_segment_item(bar, i)) != NULL; i++) {
         if (!lv_obj_has_state(chip, LV_STATE_CHECKED))
             continue;
         checked++;
-        lv_obj_t *text = lv_obj_get_child(chip, 0);
-        expected_checked = text && strcmp(lv_label_get_text(text), expected) == 0;
+        expected_checked = test_ui_find_label_text(chip, expected, false) != NULL;
     }
     PS_CHECK(checked == 1);
     PS_CHECK(expected_checked);
@@ -292,23 +296,25 @@ static unsigned mesh_timer_count(void) {
 
 static void check_mesh_refresh_cancel(void) {
     lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    unsigned base = mesh_timer_count();
     lv_obj_t *first = ps_console_mesh_pane(parent, ps_ui_ctx_get());
     ps_ui_model *model = (ps_ui_model *)ps_ui_model_get();
     int32_t sequence = lv_subject_get_int(ps_subj_mesh_seq);
     unsigned timers = mesh_timer_count();
+    unsigned pane_timers = timers - base;
     bool valid = model->snap.mesh_valid;
     PS_CHECK(valid);
     model->snap.mesh_valid = false;
     lv_subject_set_int(ps_subj_mesh_seq, ++sequence);
     PS_CHECK(mesh_timer_count() == timers + 1);
     lv_obj_t *second = ps_console_mesh_pane(parent, ps_ui_ctx_get());
-    PS_CHECK(mesh_timer_count() == timers);
+    PS_CHECK(mesh_timer_count() == timers + pane_timers);
     lv_obj_delete(first);
     model->snap.mesh_valid = valid;
     lv_subject_set_int(ps_subj_mesh_seq, ++sequence);
     PS_CHECK(mesh_timer_count() == timers + 1);
     lv_obj_delete(second);
-    PS_CHECK(mesh_timer_count() == timers);
+    PS_CHECK(mesh_timer_count() == base);
     lv_obj_delete(parent);
 }
 

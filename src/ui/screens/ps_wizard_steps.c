@@ -60,15 +60,18 @@ static void info_row(lv_obj_t *body, const char *label, const char *value) {
     lv_label_set_long_mode(right, LV_LABEL_LONG_DOT);
 }
 
-static int32_t index_arg(lv_event_t *e) {
-    int32_t index = (int32_t)(intptr_t)lv_event_get_user_data(e);
-    return (index >= 0 && index <= 4) ? index : 0;
+static lv_obj_t *choice_row(lv_obj_t *parent) {
+    lv_obj_t *row = ps_ui_row(parent);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    return row;
 }
 
-static void language_selected(lv_event_t *e) {
+static void language_selected(void *user) {
     if (!ps_policy_setting_key_allowed("ui.language"))
         return;
-    ps_ui_notify_setting(PS_UI_SETTING_LANGUAGE, index_arg(e));
+    ps_ui_notify_setting(PS_UI_SETTING_LANGUAGE, (int32_t)(intptr_t)user);
     lv_async_call(s_wizard_rebuild, NULL);
 }
 
@@ -90,7 +93,11 @@ static void build_welcome(lv_obj_t *body) {
     if (ps_policy_setting_key_allowed("ui.language")) {
         static const char *const langs[] = {"EN", "NL", "DE", "FR", "ES"};
         language = (language >= 0 && language <= 4) ? language : 0;
-        ps_ui_segment_compact(wrap, langs, 5, (uint8_t)language, language_selected);
+        lv_obj_t *row = choice_row(wrap);
+        ps_ui_radio_group *group = ps_ui_m3_radio_group_create(row);
+        for (int32_t i = 0; i < 5; i++)
+            ps_ui_m3_radio_create(row, group, langs[i], i == language, false, language_selected,
+                                  (void *)(intptr_t)i);
     }
     lv_obj_t *note = ps_ui_caption(wrap, PS_UI_TR(estop_note), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(note, LV_PCT(90));
@@ -128,22 +135,13 @@ static void build_network(lv_obj_t *body) {
     info_row(box, PS_UI_TR(toolheads), value);
 }
 
-static void theme_selected(lv_event_t *e) {
-    ps_ui_m3_mode_t target = (ps_ui_m3_mode_t)(intptr_t)lv_event_get_user_data(e);
+static void theme_selected(void *user) {
+    ps_ui_m3_mode_t target = (ps_ui_m3_mode_t)(intptr_t)user;
     if (!ps_policy_setting_key_allowed("theme.theme_mode"))
         return;
     const ps_ui_model *model = ps_ui_model_get();
     if (model != NULL && target != model->theme)
         lv_async_call(apply_theme_async, (void *)(intptr_t)target);
-}
-
-static void mode_button(lv_obj_t *row, const char *text, bool active, ps_ui_m3_mode_t mode) {
-    lv_obj_t *button = ps_ui_m3_button_create(
-        row, text, active ? PS_UI_M3_BUTTON_FILLED : PS_UI_M3_BUTTON_OUTLINED);
-    lv_obj_set_flex_grow(button, 1);
-    lv_obj_set_height(button, 48);
-    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(12));
-    lv_obj_add_event_cb(button, theme_selected, LV_EVENT_CLICKED, (void *)(intptr_t)mode);
 }
 
 static void build_theme(lv_obj_t *body) {
@@ -160,11 +158,13 @@ static void build_theme(lv_obj_t *body) {
         return;
     }
     if (mode_ok) {
-        lv_obj_t *modes = ps_ui_row(box);
-        lv_obj_set_width(modes, LV_PCT(100));
+        lv_obj_t *modes = choice_row(box);
         ps_ui_pad(modes, 0, 0, ps_ui_m3_space(2));
-        mode_button(modes, PS_UI_TR(night_dark), dark, PS_UI_M3_MODE_DARK);
-        mode_button(modes, PS_UI_TR(day_light), !dark, PS_UI_M3_MODE_LIGHT);
+        ps_ui_radio_group *group = ps_ui_m3_radio_group_create(modes);
+        ps_ui_m3_radio_create(modes, group, PS_UI_TR(night_dark), dark, false, theme_selected,
+                              (void *)(intptr_t)PS_UI_M3_MODE_DARK);
+        ps_ui_m3_radio_create(modes, group, PS_UI_TR(day_light), !dark, false, theme_selected,
+                              (void *)(intptr_t)PS_UI_M3_MODE_LIGHT);
     }
     if (seed_ok) {
         (void)ps_ui_label(box, PS_UI_TR(accent_seed), PS_UI_M3_TEXT_CAPTION,
@@ -177,10 +177,10 @@ static void build_theme(lv_obj_t *body) {
     }
 }
 
-static void font_selected(lv_event_t *e) {
+static void font_selected(void *user) {
     if (!ps_policy_setting_key_allowed("theme.font"))
         return;
-    ps_ui_notify_setting(PS_UI_SETTING_FONT, index_arg(e) == 1 ? 2 : 1);
+    ps_ui_notify_setting(PS_UI_SETTING_FONT, (int32_t)(intptr_t)user);
     lv_async_call(s_wizard_rebuild, NULL);
 }
 
@@ -192,9 +192,12 @@ static void build_finish(lv_obj_t *body) {
     if (ps_policy_setting_key_allowed("theme.font")) {
         (void)ps_ui_label(box, PS_UI_TR(typography_font), PS_UI_M3_TEXT_CAPTION,
                           PS_UI_M3_ROLE_ON_SURFACE);
-        const char *fonts[] = {PS_UI_TR(font_sans), PS_UI_TR(font_mono)};
-        lv_obj_t *seg = ps_ui_segment(box, fonts, 2, model->font == 2 ? 1u : 0u, font_selected);
-        ps_ui_segment_fill(seg);
+        lv_obj_t *row = choice_row(box);
+        ps_ui_radio_group *group = ps_ui_m3_radio_group_create(row);
+        ps_ui_m3_radio_create(row, group, PS_UI_TR(font_sans), model->font != 2, false,
+                              font_selected, (void *)(intptr_t)1);
+        ps_ui_m3_radio_create(row, group, PS_UI_TR(font_mono), model->font == 2, false,
+                              font_selected, (void *)(intptr_t)2);
     } else {
         (void)ps_ui_label(box, PS_UI_TR(font_locked), PS_UI_M3_TEXT_CAPTION,
                           PS_UI_M3_ROLE_ON_SURFACE_VARIANT);

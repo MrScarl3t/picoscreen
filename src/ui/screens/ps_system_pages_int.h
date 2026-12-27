@@ -122,9 +122,7 @@ static inline lv_obj_t *ps_sys_segment_row(lv_obj_t *body, const char *title,
                                            const char *const *labels, uint32_t count,
                                            uint32_t active, lv_event_cb_t cb) {
     (void)ps_sys_heading(body, title);
-    lv_obj_t *seg = ps_ui_segment(body, labels, count, active, cb);
-    lv_obj_set_width(seg, LV_PCT(100));
-    ps_ui_segment_fill(seg);
+    lv_obj_t *seg = ps_ui_option_bar(body, labels, count, active, cb);
     return seg;
 }
 

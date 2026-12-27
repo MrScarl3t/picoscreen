@@ -12,10 +12,21 @@
 #include <stdint.h>
 
 #include "lvgl.h"
+#include "m3_tpl_checkbox.h"
+#include "m3_tpl_switch.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+typedef struct ps_ui_radio_group ps_ui_radio_group;
+
+lv_obj_t *ps_ui_m3_switch_create(lv_obj_t *parent, const m3_tpl_switch_cfg_t *cfg,
+                                 m3_tpl_switch_state_t **out_state);
+lv_obj_t *ps_ui_m3_checkbox_create(lv_obj_t *parent, const m3_tpl_checkbox_cfg_t *cfg);
+ps_ui_radio_group *ps_ui_m3_radio_group_create(lv_obj_t *parent);
+lv_obj_t *ps_ui_m3_radio_create(lv_obj_t *parent, ps_ui_radio_group *group, const char *label,
+                                bool selected, bool disabled, void (*activate)(void *), void *user);
 
 lv_obj_t *ps_ui_m3_slider_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value);
 bool ps_ui_m3_is_slider(const lv_obj_t *obj);

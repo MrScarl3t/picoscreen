@@ -32,6 +32,7 @@ typedef enum {
 lv_obj_t *ps_ui_m3_button_create(lv_obj_t *parent, const char *label,
                                  ps_ui_m3_button_variant_t variant);
 void ps_ui_m3_button_set_label(lv_obj_t *button, const char *label);
+lv_obj_t *ps_ui_m3_button_face(lv_obj_t *button);
 void ps_ui_m3_button_set_checked(lv_obj_t *button, bool checked);
 bool ps_ui_m3_button_get_checked(const lv_obj_t *button);
 lv_obj_t *ps_ui_m3_icon_button_create(lv_obj_t *parent, m3_material_symbol_t symbol,

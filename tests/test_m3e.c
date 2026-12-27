@@ -254,19 +254,19 @@ static void check_graph_dial(void) {
     PS_CHECK(ps_ui_m3_series_rgb(PS_UI_M3_SERIES_T0) == 0xEF4444u);
     PS_CHECK(ps_ui_m3_series_rgb(PS_UI_M3_SERIES_BED) == 0x38BDF8u);
 
-    /* Auto-range keeps the grid aligned to multiples of five. */
+    /* Auto-range snaps grid ticks to nice intervals from {5, 10, 20, 50}. */
     ps_ui_m3_temp_graph_set_auto(graph, true);
-    PS_CHECK(strcmp(graph_grid_text(graph, 1), "70") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 1), "100") == 0);
     ps_ui_m3_graph_push_series(a, 203);
     PS_CHECK(strcmp(graph_grid_text(graph, 0), "220") == 0);
     PS_CHECK(strcmp(graph_grid_text(graph, 1), "210") == 0);
     PS_CHECK(strcmp(graph_grid_text(graph, 2), "200") == 0);
     PS_CHECK(strcmp(graph_grid_text(graph, 3), "190") == 0);
     ps_ui_m3_graph_push_series(a, 251);
-    PS_CHECK(strcmp(graph_grid_text(graph, 0), "280") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 0), "300") == 0);
     PS_CHECK(strcmp(graph_grid_text(graph, 1), "250") == 0);
-    PS_CHECK(strcmp(graph_grid_text(graph, 2), "220") == 0);
-    PS_CHECK(strcmp(graph_grid_text(graph, 3), "190") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 2), "200") == 0);
+    PS_CHECK(strcmp(graph_grid_text(graph, 3), "150") == 0);
 
     dial = ps_ui_m3_temp_dial_create(screen, 0, 300);
     PS_CHECK(dial != NULL);

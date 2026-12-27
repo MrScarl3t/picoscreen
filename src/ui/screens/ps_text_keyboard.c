@@ -190,20 +190,32 @@ lv_obj_t *ps_text_keyboard(lv_obj_t *parent, lv_obj_t *textarea) {
         ps_ui_pad(row, 0, 0, 4);
         for (int col = 0; col < KB_COLS; col++) {
             int index = row_index * KB_COLS + col;
-            lv_obj_t *button = ps_ui_m3_button_create(row, "", PS_UI_M3_BUTTON_OUTLINED);
+            lv_obj_t *button = lv_obj_create(row);
             if (!button)
                 continue;
-            ps_ui_dense(button);
-            ps_ui_compact_button(button, 30);
-            ps_ui_min_height(button, 30);
+            lv_obj_set_scrollable(button, false);
+            lv_obj_set_clickable(button, true);
             lv_obj_set_height(button, 30);
             lv_obj_set_width(button, 0);
             lv_obj_set_flex_grow(button, 1);
-            ps_ui_button_fit(button);
-            ps_ui_text_font(button, ps_ui_m3_font_base(12));
-            lv_obj_t *label = lv_obj_get_child(button, 0);
-            if (label)
+            lv_obj_set_flex_flow(button, LV_FLEX_FLOW_ROW);
+            lv_obj_set_flex_align(button, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            ps_ui_pad(button, 0, 0, 0);
+            ps_ui_m3_num(button, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
+            ps_ui_m3_num(button, LV_STYLE_BG_OPA, LV_OPA_20, LV_STATE_PRESSED);
+            ps_ui_m3_role(button, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_PRIMARY, LV_STATE_PRESSED);
+            ps_ui_m3_num(button, LV_STYLE_BORDER_WIDTH, 1, 0);
+            ps_ui_m3_num(button, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
+            ps_ui_m3_role(button, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE, 0);
+            ps_ui_m3_num(button, LV_STYLE_RADIUS, ps_ui_m3_scale_px(8), 0);
+            lv_obj_t *label = lv_label_create(button);
+            if (label) {
+                lv_obj_set_clickable(label, false);
+                lv_label_set_text(label, "");
+                ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE, 0);
                 ps_ui_text_font(label, ps_ui_m3_font_base(12));
+            }
             lv_obj_set_ext_click_area(button, 9);
             lv_obj_add_event_cb(button, key_pressed, LV_EVENT_CLICKED, (void *)(intptr_t)index);
             s_buttons[index] = button;

@@ -8,7 +8,6 @@
 #include "ui/ps_ui_util.h"
 
 #include "m3_tpl_badge.h"
-#include "m3_tpl_chip.h"
 #include "m3_tpl_tabs.h"
 #include "src/misc/lv_timer_private.h"
 #include "ui/ps_ui.h"
@@ -25,44 +24,27 @@ static const lv_style_const_prop_t s_chip_props[] = {
 };
 static LV_STYLE_CONST_INIT(s_chip_style, s_chip_props);
 
-static void chip_deleted(lv_event_t *event) {
-    m3_tpl_chip_state_t *state = lv_event_get_user_data(event);
-    m3_tpl_chip_destroy(state);
-    lv_free(state);
-}
-
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
                      ps_ui_m3_role_t fg_role) {
-    m3_tpl_chip_state_t *state = lv_malloc(sizeof(*state));
-    if (!state)
+    lv_obj_t *chip = lv_obj_create(parent);
+    if (!chip)
         return NULL;
-    const m3_tpl_chip_cfg_t cfg = {
-        .variant = M3_CHIP_ASSIST,
-        .label = text,
-        .disabled = true,
-    };
-    lv_obj_t *chip = m3_tpl_chip_create(parent, ps_ui_m3_context(), state, &cfg);
-    if (!chip || !lv_obj_add_event_cb(chip, chip_deleted, LV_EVENT_DELETE, state)) {
-        if (chip)
-            m3_tpl_chip_destroy(state);
-        lv_free(state);
+    lv_obj_set_size(chip, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_scrollable(chip, false);
+    lv_obj_set_clickable(chip, false);
+    lv_obj_set_flex_flow(chip, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(chip, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_m3_style_apply_fill(chip, bg_role);
+    lv_obj_add_style(chip, &s_chip_style, 0);
+    ps_ui_pad(chip, ps_ui_m3_space(1), 0, 0);
+    ps_ui_pad_horizontal(chip, ps_ui_m3_space(2));
+
+    lv_obj_t *label = ps_ui_m3_label_create(chip, text ? text : "", PS_UI_M3_TEXT_CAPTION, fg_role);
+    if (!label) {
+        lv_obj_delete(chip);
         return NULL;
     }
-
-    /* Status labels keep their content width, tonal roles and passive behavior. */
-    lv_group_remove_obj(state->action);
-    lv_group_remove_obj(state->remove_target);
-    lv_timer_pause(state->clock);
-    ps_ui_m3_role(state->face, LV_STYLE_BG_COLOR, bg_role, 0);
-    ps_ui_m3_num(state->face, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-    ps_ui_m3_role(state->label, LV_STYLE_TEXT_COLOR, fg_role, 0);
-    ps_ui_text_font(state->label, ps_ui_m3_font_base(12));
-    int32_t width = lv_obj_get_self_width(state->label) + 2 * ps_ui_m3_space(2);
-    int32_t height = lv_obj_get_self_height(state->label) + 2 * ps_ui_m3_space(1);
-    lv_obj_set_size(chip, width, height);
-    lv_obj_set_size(state->action, LV_PCT(100), LV_PCT(100));
-    lv_obj_set_size(state->face, LV_PCT(100), LV_PCT(100));
-    lv_obj_center(state->label);
+    ps_ui_text_font(label, ps_ui_m3_font_base(12));
     return chip;
 }
 
@@ -157,8 +139,12 @@ static void tabs_deleted(lv_event_t *event) {
 }
 
 lv_obj_t *ps_ui_segment_item(lv_obj_t *bar, uint32_t index) {
-    m3_tpl_tabs_state_t *state = bar ? lv_obj_get_user_data(bar) : NULL;
-    if (!state || index >= state->cfg.count)
+    if (!bar)
+        return NULL;
+    m3_tpl_tabs_state_t *state = lv_obj_get_user_data(bar);
+    if (!state)
+        return lv_obj_get_child(bar, (int32_t)index);
+    if (index >= state->cfg.count)
         return NULL;
     /* The template places the divider first and the indicator after the tabs. */
     return lv_obj_get_child(state->rail, (int32_t)index + 1);
@@ -276,9 +262,110 @@ lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uin
     return segment_create(parent, labels, count, selected, cb, true);
 }
 
+static void option_style_item(lv_obj_t *item, bool checked) {
+    lv_obj_set_state(item, LV_STATE_CHECKED, checked);
+    ps_ui_m3_num(item, LV_STYLE_BG_OPA, checked ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+    if (checked)
+        ps_ui_m3_role(item, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_SECONDARY_CONTAINER, 0);
+    lv_obj_t *label = lv_obj_get_child(item, 0);
+    if (label) {
+        lv_obj_set_state(label, LV_STATE_CHECKED, checked);
+        ps_ui_m3_role(
+            label, LV_STYLE_TEXT_COLOR,
+            checked ? PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE_VARIANT, 0);
+    }
+}
+
+static void option_clicked(lv_event_t *event) {
+    lv_obj_t *item = lv_event_get_current_target(event);
+    lv_obj_t *bar = lv_obj_get_parent(item);
+    if (!bar)
+        return;
+    uint32_t count = lv_obj_get_child_count(bar);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_obj_t *sibling = lv_obj_get_child(bar, (int32_t)i);
+        option_style_item(sibling, sibling == item);
+    }
+}
+
+lv_obj_t *ps_ui_option_bar(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                           uint32_t active, lv_event_cb_t cb) {
+    if (!parent || (count && !labels))
+        return NULL;
+    lv_obj_t *bar = lv_obj_create(parent);
+    if (!bar)
+        return NULL;
+    lv_obj_set_user_data(bar, NULL);
+    lv_obj_set_size(bar, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_scrollable(bar, false);
+    lv_obj_set_clickable(bar, false);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_m3_style_apply_fill(bar, PS_UI_M3_ROLE_SURFACE_LOW);
+    ps_ui_m3_num(bar, LV_STYLE_BORDER_WIDTH, 1, 0);
+    ps_ui_m3_num(bar, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
+    ps_ui_m3_role(bar, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, 0);
+    ps_ui_m3_num(bar, LV_STYLE_RADIUS, ps_ui_m3_scale_px(16), 0);
+    ps_ui_pad(bar, ps_ui_m3_space(1), ps_ui_m3_space(1), 2);
+    int32_t height = ps_ui_m3_scale_px(ps_ui_m3_compact() ? 28 : 34);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_obj_t *item = lv_obj_create(bar);
+        if (!item)
+            break;
+        lv_obj_set_size(item, 0, height);
+        lv_obj_set_flex_grow(item, 1);
+        lv_obj_set_scrollable(item, false);
+        lv_obj_set_clickable(item, true);
+        lv_obj_set_flex_flow(item, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(item, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        ps_ui_m3_num(item, LV_STYLE_BORDER_WIDTH, 0, 0);
+        ps_ui_m3_num(item, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
+        ps_ui_m3_num(item, LV_STYLE_OPA, M3_DISABLED_CONTENT, LV_STATE_DISABLED);
+        ps_ui_pad(item, 0, 0, 0);
+        lv_obj_t *label =
+            ps_ui_m3_label_create(item, labels[i] ? labels[i] : "", PS_UI_M3_TEXT_CAPTION,
+                                  PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
+        if (label) {
+            lv_obj_set_width(label, LV_PCT(100));
+            ps_ui_text_font(label, ps_ui_m3_font_base(12));
+            ps_ui_text_center(label);
+            ps_ui_fit(label);
+        }
+        option_style_item(item, i == active);
+        lv_obj_add_event_cb(item, tabs_guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS,
+                            NULL);
+        lv_obj_add_event_cb(item, option_clicked, LV_EVENT_CLICKED, NULL);
+        if (cb)
+            lv_obj_add_event_cb(item, cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
+    }
+    return bar;
+}
+
 void ps_ui_segment_set_disabled(lv_obj_t *bar, uint32_t index, bool disabled) {
-    m3_tpl_tabs_state_t *state = bar ? lv_obj_get_user_data(bar) : NULL;
-    if (!state || index >= state->cfg.count)
+    if (!bar)
+        return;
+    m3_tpl_tabs_state_t *state = lv_obj_get_user_data(bar);
+    if (!state) {
+        lv_obj_t *item = lv_obj_get_child(bar, (int32_t)index);
+        if (!item)
+            return;
+        lv_obj_set_state(item, LV_STATE_DISABLED, disabled);
+        lv_obj_t *label = lv_obj_get_child(item, 0);
+        if (label)
+            lv_obj_set_state(label, LV_STATE_DISABLED, disabled);
+        uint32_t count = lv_obj_get_child_count(bar);
+        bool all_disabled = count > 0;
+        for (uint32_t i = 0; i < count; i++) {
+            if (!lv_obj_has_state(lv_obj_get_child(bar, (int32_t)i), LV_STATE_DISABLED)) {
+                all_disabled = false;
+                break;
+            }
+        }
+        lv_obj_set_state(bar, LV_STATE_DISABLED, all_disabled);
+        return;
+    }
+    if (index >= state->cfg.count)
         return;
     m3_tabs_item_t *items = ((tabs_state_t *)state)->items;
     if (items[index].disabled == disabled)

@@ -305,6 +305,11 @@ void ps_ui_m3_button_set_label(lv_obj_t *button, const char *label) {
         lv_label_set_text(text, label ? label : "");
 }
 
+lv_obj_t *ps_ui_m3_button_face(lv_obj_t *button) {
+    m3_tpl_button_state_t *tpl = button ? button_event_data(button, button_state_changed) : NULL;
+    return tpl ? tpl->face : button;
+}
+
 void ps_ui_m3_button_set_checked(lv_obj_t *button, bool checked) {
     if (!button)
         return;
@@ -815,7 +820,7 @@ static void connected_sync(m3_tpl_button_group_state_t *tpl, m3_tpl_button_group
                                        lv_obj_get_style_text_font(segment->label, 0)};
         cfg->segments[i].label = lv_label_get_text(segment->label);
         cfg->segments[i].disabled = lv_obj_has_state(segment->touch, LV_STATE_DISABLED);
-        if (!animate) {
+        if (!animate || ps_ui_m3_motion_suspended()) {
             float target = (cfg->selected_mask & (UINT32_C(1) << i)) ? 1.0f : 0.0f;
             segment->selection.position = target;
             segment->selection.target = target;

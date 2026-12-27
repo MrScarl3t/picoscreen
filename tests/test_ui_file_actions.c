@@ -167,12 +167,12 @@ void check_m21_file_action_popups(int32_t w, int32_t h) {
     if (print_label) {
         lv_obj_t *button = lv_obj_get_parent(print_label);
         PS_CHECK(!lv_obj_has_state(button, LV_STATE_DISABLED));
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN),
+        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(ps_ui_m3_button_face(button), LV_PART_MAIN),
                              ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY)));
     }
     if (queue_label) {
         lv_obj_t *button = lv_obj_get_parent(queue_label);
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN),
+        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(ps_ui_m3_button_face(button), LV_PART_MAIN),
                              ps_ui_m3_role_color(PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
     }
     lv_obj_t *delete_label = test_ui_find_label_text(layer, "Delete", false);

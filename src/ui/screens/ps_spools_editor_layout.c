@@ -21,9 +21,11 @@ void ps_spools_editor_prepare(lv_obj_t *dialog) {
     int32_t width = lv_obj_get_width(scrim) - ps_ui_m3_space(2) * 2;
     ps_ui_m3_modal_set_width(dialog, LV_MIN(width, ps_ui_m3_scale_px(720)));
     ps_ui_m3_modal_set_compact(dialog, true);
-    ps_ui_pad(dialog, ps_ui_m3_space(2), ps_ui_m3_space(1), ps_ui_m3_space(1));
-    ps_ui_pad(ps_ui_m3_modal_body(dialog), 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
-    ps_ui_pad(ps_ui_m3_modal_footer(dialog), 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
+    bool compact = ps_ui_m3_compact();
+    int32_t vpad = compact ? 2 : ps_ui_m3_space(1);
+    ps_ui_pad(dialog, compact ? ps_ui_m3_space(1) : ps_ui_m3_space(2), vpad, vpad);
+    ps_ui_pad(ps_ui_m3_modal_body(dialog), 0, vpad, compact ? 2 : ps_ui_m3_space(1));
+    ps_ui_pad(ps_ui_m3_modal_footer(dialog), 0, vpad, compact ? 2 : ps_ui_m3_space(1));
 }
 
 void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_cb_t cb,
@@ -38,7 +40,7 @@ void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_
     ps_ui_text_font(caption, ps_ui_m3_font_base(10));
     lv_obj_t *button = ps_ui_m3_button_create(row, label, PS_UI_M3_BUTTON_TONAL);
     ps_ui_dense(button);
-    lv_obj_set_height(button, ps_ui_m3_scale_px(32));
+    lv_obj_set_height(button, ps_ui_m3_scale_px(ps_ui_m3_compact() ? 26 : 32));
     ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(button, 8);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, NULL);
@@ -49,7 +51,7 @@ void ps_spools_editor_build_group(lv_obj_t *parent, const char *label, lv_event_
 void ps_spools_editor_style_footer(lv_obj_t *button, ps_ui_m3_role_t fg) {
     lv_obj_t *label = button ? lv_obj_get_child(button, 0) : NULL;
     if (button) {
-        lv_obj_set_height(button, ps_ui_m3_scale_px(36));
+        lv_obj_set_height(button, ps_ui_m3_scale_px(ps_ui_m3_compact() ? 30 : 36));
     }
     if (label) {
         ps_ui_m3_style_apply_fg(label, fg);

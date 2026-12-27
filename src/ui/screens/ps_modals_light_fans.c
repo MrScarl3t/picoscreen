@@ -19,17 +19,37 @@ typedef struct {
     lv_obj_t *dialog;
     lv_obj_t *slider;
     lv_obj_t *value_label;
+    m3_tpl_switch_state_t *power;
 } light_state;
 
 static void light_deleted(lv_event_t *e) {
     lv_free(lv_event_get_user_data(e));
 }
 
-static void light_quick(lv_event_t *e) {
-    lv_obj_t *btn = lv_event_get_current_target(e);
+static void light_sync_power(light_state *light) {
+    if (!light->power)
+        return;
+    m3_tpl_switch_cfg_t cfg = light->power->cfg;
+    bool checked = ps_ui_m3_slider_get_target(light->slider) > 0;
+    if (cfg.checked != checked) {
+        cfg.checked = checked;
+        m3_tpl_switch_sync(light->power, &cfg);
+    }
+}
+
+static void light_brightness_changed(lv_event_t *e) {
+    light_sync_power(lv_event_get_user_data(e));
+}
+
+static void light_power_changed(bool checked, void *user) {
+    light_state *light = user;
+    ps_ui_m3_slider_animate_to(light->slider, checked ? 100 : 0, 240);
+}
+
+static void light_half(lv_event_t *e) {
     light_state *light = lv_event_get_user_data(e);
-    int value = (int)(uintptr_t)lv_obj_get_user_data(btn);
-    ps_ui_m3_slider_animate_to(light->slider, value, 240);
+    ps_ui_m3_slider_animate_to(light->slider, 50, 240);
+    light_sync_power(light);
 }
 
 static void light_apply(lv_event_t *e) {
@@ -42,7 +62,7 @@ static void light_apply(lv_event_t *e) {
 
 void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     (void)ctx;
-    light_state *light = lv_malloc(sizeof(*light));
+    light_state *light = lv_malloc_zeroed(sizeof(*light));
     if (!light)
         return;
     lv_obj_t *dialog = ps_modal_open(parent, PS_UI_TR(light));
@@ -55,24 +75,29 @@ void ps_modal_light(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_pad(body, 0, ps_ui_m3_space(2), ps_ui_m3_space(1));
     int pct = lv_subject_get_int(ps_subj_light_pct);
     light->dialog = dialog;
-    lv_obj_add_event_cb(dialog, light_deleted, LV_EVENT_DELETE, light);
+    if (!lv_obj_add_event_cb(dialog, light_deleted, LV_EVENT_DELETE, light)) {
+        lv_free(light);
+        ps_ui_m3_modal_close(dialog);
+        return;
+    }
     light->slider =
         ps_modal_slider_block(body, PS_UI_TR(brightness), 0, 100, pct, "%", &light->value_label);
     lv_obj_add_event_cb(light->slider, ps_modal_slider_label_cb, LV_EVENT_VALUE_CHANGED,
                         light->value_label);
+    lv_obj_add_event_cb(light->slider, light_brightness_changed, LV_EVENT_VALUE_CHANGED, light);
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
-    const char *labels[] = {PS_UI_TR(off), "50%", PS_UI_TR(on)};
-    const uintptr_t values[] = {0, 50, 100};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = ps_ui_m3_button_create(row, labels[i], PS_UI_M3_BUTTON_TONAL);
-        lv_obj_set_flex_grow(btn, 1);
-        lv_obj_set_width(btn, 0);
-        ps_ui_dense(btn);
-        lv_obj_set_height(btn, ps_modal_action_height());
-        lv_obj_set_user_data(btn, (void *)values[i]);
-        lv_obj_add_event_cb(btn, light_quick, LV_EVENT_CLICKED, light);
-    }
+    ps_ui_label(row, PS_UI_TR(light), PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
+    const m3_tpl_switch_cfg_t power = {
+        .checked = pct > 0,
+        .show_icon = true,
+        .change = light_power_changed,
+        .user = light,
+    };
+    ps_ui_m3_switch_create(row, &power, &light->power);
+    lv_obj_t *half = ps_ui_m3_button_create(row, "50%", PS_UI_M3_BUTTON_TONAL);
+    lv_obj_set_height(half, ps_modal_action_height());
+    lv_obj_add_event_cb(half, light_half, LV_EVENT_CLICKED, light);
     lv_obj_t *apply = ps_modal_footer_button(dialog, PS_UI_TR(apply), PS_UI_M3_BUTTON_FILLED);
     lv_obj_add_event_cb(apply, light_apply, LV_EVENT_CLICKED, light);
     ps_modal_finish(dialog);

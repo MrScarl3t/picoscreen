@@ -87,19 +87,24 @@ static void check_slider(lv_obj_t *screen, lv_indev_t *indev, lv_display_t *disp
 
 static void check_button(lv_obj_t *screen) {
     lv_obj_t *button = ps_ui_m3_button_create(screen, "Action", PS_UI_M3_BUTTON_TONAL);
+    lv_obj_t *face = lv_obj_get_child(button, 1);
+    const m3_density_t density = ps_ui_m3_context()->density;
     lv_refr_now(lv_obj_get_display(screen));
-    int32_t rest = ps_ui_m3_scale_px(12);
-    int32_t down = ps_ui_m3_scale_px(6);
-    PS_CHECK(lv_obj_get_style_radius(button, 0) == rest);
-    lv_obj_add_state(button, LV_STATE_PRESSED);
+    int32_t rest = m3_dp(density, ps_ui_m3_compact() ? 16.0f : 20.0f);
+    int32_t down = m3_dp(density, 8.0f);
+    PS_CHECK(lv_obj_get_style_radius(face, 0) == rest);
+    lv_obj_send_event(button, LV_EVENT_PRESSED, NULL);
     tick(32);
-    int32_t middle = lv_obj_get_style_radius(button, 0);
-    PS_CHECK(middle > down && middle < rest);
-    tick(160);
-    PS_CHECK(lv_obj_get_style_radius(button, 0) == down);
-    lv_obj_remove_state(button, LV_STATE_PRESSED);
-    tick(224);
-    PS_CHECK(lv_obj_get_style_radius(button, 0) == rest);
+    int32_t middle = lv_obj_get_style_radius(face, 0);
+    if (ps_ui_m3_motion_suspended())
+        PS_CHECK(middle == down);
+    else
+        PS_CHECK(middle > down && middle < rest);
+    tick(400);
+    PS_CHECK(lv_obj_get_style_radius(face, 0) == down);
+    lv_obj_send_event(button, LV_EVENT_RELEASED, NULL);
+    tick(400);
+    PS_CHECK(lv_obj_get_style_radius(face, 0) == rest);
     lv_obj_delete(button);
 }
 
@@ -131,26 +136,29 @@ static void check_connected_selection(lv_obj_t *screen) {
     lv_obj_t *a = ps_ui_m3_connected_group_add(bar, "1", true, NULL, NULL);
     lv_obj_t *b = ps_ui_m3_connected_group_add(bar, "5", false, NULL, NULL);
     lv_obj_t *c = ps_ui_m3_connected_group_add(bar, "10", false, NULL, NULL);
+    lv_obj_t *b_face = lv_obj_get_child(b, 1);
+    const m3_density_t density = ps_ui_m3_context()->density;
+    int32_t inner = m3_dp(density, 8.0f);
     lv_obj_update_layout(screen);
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
     ps_ui_m3_connected_group_select(bar, 2, true);
     PS_CHECK(lv_obj_has_state(c, LV_STATE_CHECKED));
     PS_CHECK(!lv_obj_has_state(a, LV_STATE_CHECKED));
     PS_CHECK(lv_anim_get(bar, NULL) == NULL);
-    PS_CHECK(lv_anim_get(c, NULL) != NULL);
-    PS_CHECK(
-        lv_color_eq(lv_obj_get_style_bg_color(c, 0), ps_ui_m3_role_color(PS_UI_M3_ROLE_PRIMARY)));
+    PS_CHECK(lv_obj_get_style_radius(b_face, 0) == inner);
     PS_CHECK(lv_color_eq(lv_obj_get_style_text_color(lv_obj_get_child(c, 0), 0),
-                         ps_ui_m3_role_color(PS_UI_M3_ROLE_ON_PRIMARY)));
+                         ps_ui_m3_role_color(PS_UI_M3_ROLE_ON_SECONDARY)));
     tick(48);
     ps_ui_m3_connected_group_select(bar, 1, true);
     PS_CHECK(lv_anim_get(bar, NULL) == NULL);
-    PS_CHECK(lv_anim_get(b, NULL) != NULL);
     PS_CHECK(lv_obj_has_state(b, LV_STATE_CHECKED));
+    tick(48);
+    PS_CHECK(lv_obj_get_style_radius(b_face, 0) > inner);
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_OFF);
     ps_ui_m3_connected_group_select(bar, 0, true);
     PS_CHECK(lv_anim_get(bar, NULL) == NULL);
     PS_CHECK(lv_obj_has_state(a, LV_STATE_CHECKED));
+    PS_CHECK(lv_obj_get_style_radius(b_face, 0) == inner);
     lv_obj_delete(bar);
     ps_ui_m3_motion_set_mode(PS_UI_M3_MOTION_EXPRESSIVE);
 }

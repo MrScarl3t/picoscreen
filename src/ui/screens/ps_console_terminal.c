@@ -160,12 +160,13 @@ static int32_t scroll_width(void) {
     lv_text_get_size(&off, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
     return LV_MAX(on.x, off.x) + ps_ui_m3_scale_px(16);
 }
-static void scroll_pressed(lv_event_t *e) {
-    lv_obj_t *toggle = lv_event_get_current_target(e);
-    s_auto_scroll = ps_ui_m3_button_get_checked(toggle);
+static void scroll_changed(bool checked, void *user) {
+    lv_obj_t *label = user;
+    s_auto_scroll = checked;
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
-    ps_ui_m3_button_set_label(toggle, text);
+    if (label)
+        lv_label_set_text(label, text);
     if (s_auto_scroll && s_log_box) {
         lv_obj_update_layout(s_log_box);
         follow_latest(s_log_box);
@@ -173,23 +174,30 @@ static void scroll_pressed(lv_event_t *e) {
 }
 void ps_console_terminal_tools(lv_obj_t *parent) {
     lv_obj_t *clear = ps_ui_m3_button_create(parent, PS_UI_TR(clear), PS_UI_M3_BUTTON_OUTLINED);
+    if (clear) {
+        ps_ui_dense(clear);
+        lv_obj_set_height(clear, ps_ui_m3_scale_px(32));
+        lv_obj_set_ext_click_area(clear, ps_ui_m3_space(2));
+        ps_ui_text_font(lv_obj_get_child(clear, 0), ps_ui_m3_font_base(10));
+        lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
+    }
+
+    m3_tpl_switch_cfg_t cfg = {.checked = s_auto_scroll, .change = scroll_changed};
+    m3_tpl_switch_state_t *state;
+    lv_obj_t *scroll = ps_ui_m3_switch_create(parent, &cfg, &state);
+    if (!scroll)
+        return;
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
-    lv_obj_t *scroll = ps_ui_m3_toggle_button_create(parent, text, s_auto_scroll);
-    lv_obj_t *const tools[] = {clear, scroll};
-    for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i) {
-        if (!tools[i])
-            continue;
-        ps_ui_dense(tools[i]);
-        lv_obj_set_height(tools[i], ps_ui_m3_scale_px(32));
-        lv_obj_set_ext_click_area(tools[i], ps_ui_m3_space(2));
-        ps_ui_text_font(lv_obj_get_child(tools[i], 0), ps_ui_m3_font_base(10));
-    }
-    if (clear)
-        lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
-    if (scroll) {
-        lv_obj_set_width(scroll, scroll_width());
-        lv_obj_add_event_cb(scroll, scroll_pressed, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *label =
+        ps_ui_m3_label_create(scroll, text, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
+    if (label) {
+        int32_t offset = m3_dp(ps_ui_m3_context()->density, 56);
+        lv_obj_set_width(scroll, offset + scroll_width());
+        ps_ui_text_font(label, ps_ui_m3_font_base(10));
+        lv_obj_align(label, LV_ALIGN_LEFT_MID, offset, 0);
+        cfg.user = label;
+        m3_tpl_switch_sync(state, &cfg);
     }
 }
 static void send_pressed(lv_event_t *e) {

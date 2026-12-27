@@ -2,7 +2,7 @@
  * Purpose: Builds Print tabs and header controls; owns filter state.
  * Ownership: Creates widgets under the shell content parent; tab/filter state is static.
  * Threading: Single UI thread only.
- * Lifetime: Widgets are LVGL-owned; the search dialog closes with its layer.
+ * Lifetime: Widgets and filter dialogs are LVGL-owned by their respective parents.
  * Related: ui/screens/ps_print_files.c, ui/screens/ps_print_active.c
  */
 #include <stdio.h>
@@ -19,6 +19,12 @@
 #include "ui/widgets/ps_ui_widgets.h"
 
 static ps_file_sort s_sort = PS_FILE_SORT_NEWEST;
+static const char *const sort_labels[] = {
+    [PS_FILE_SORT_NEWEST] = "Newest",
+    [PS_FILE_SORT_OLDEST] = "Oldest",
+    [PS_FILE_SORT_NAME] = "A-Z",
+    [PS_FILE_SORT_SIZE] = "Size",
+};
 static char s_query[48];
 static lv_obj_t *s_search_modal;
 static int32_t s_tab_from = -1;
@@ -118,23 +124,62 @@ static void schedule_show_tab(int32_t tab) {
     s_show_tab_pending = lv_async_call(show_tab_async, NULL) == LV_RESULT_OK;
 }
 
+typedef struct {
+    lv_obj_t *dialog;
+    ps_file_sort sort;
+} sort_choice;
+
+static void sort_choices_deleted(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+static void sort_selected(void *user) {
+    const sort_choice *choice = user;
+    s_sort = choice->sort;
+    ps_ui_m3_modal_close(choice->dialog);
+    schedule_refresh();
+}
+
+static void sort_close(lv_event_t *e) {
+    ps_ui_m3_modal_close(lv_event_get_user_data(e));
+}
+
 static void sort_pressed(lv_event_t *e) {
     (void)e;
-    switch (s_sort) {
-    case PS_FILE_SORT_NEWEST:
-        s_sort = PS_FILE_SORT_OLDEST;
-        break;
-    case PS_FILE_SORT_OLDEST:
-        s_sort = PS_FILE_SORT_NAME;
-        break;
-    case PS_FILE_SORT_NAME:
-        s_sort = PS_FILE_SORT_SIZE;
-        break;
-    default:
-        s_sort = PS_FILE_SORT_NEWEST;
-        break;
+    const ps_file_sort options[] = {
+        PS_FILE_SORT_NEWEST,
+        PS_FILE_SORT_OLDEST,
+        PS_FILE_SORT_NAME,
+        PS_FILE_SORT_SIZE,
+    };
+    const size_t count = sizeof(options) / sizeof(options[0]);
+    sort_choice *choices = lv_malloc(count * sizeof(*choices));
+    if (!choices)
+        return;
+    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), "Sort by");
+    if (!dialog || !lv_obj_add_event_cb(dialog, sort_choices_deleted, LV_EVENT_DELETE, choices)) {
+        lv_free(choices);
+        if (dialog)
+            ps_ui_m3_modal_close(dialog);
+        return;
     }
-    schedule_refresh();
+    ps_ui_m3_modal_set_compact(dialog, ps_ui_m3_tokens_compact());
+    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
+    lv_obj_set_width(body, LV_PCT(100));
+    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW_WRAP);
+    ps_ui_radio_group *group = ps_ui_m3_radio_group_create(body);
+    for (size_t i = 0; i < count; i++) {
+        ps_file_sort sort = options[i];
+        choices[i] = (sort_choice){.dialog = dialog, .sort = sort};
+        lv_obj_t *radio = ps_ui_m3_radio_create(body, group, sort_labels[sort], s_sort == sort,
+                                                false, sort_selected, &choices[i]);
+        if (radio)
+            lv_obj_set_width(radio, LV_PCT(46));
+    }
+    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
+    if (cancel)
+        lv_obj_add_event_cb(cancel, sort_close, LV_EVENT_CLICKED, dialog);
+    ps_modal_finish(dialog);
 }
 
 static void search_deleted(lv_event_t *e) {
@@ -257,14 +302,10 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
              (unsigned)(m ? m->file_count : 0));
     ps_ui_chip(row, count_text, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    static const char *const sort_labels[] = {
-        [PS_FILE_SORT_NEWEST] = "Newest " LV_SYMBOL_DOWN,
-        [PS_FILE_SORT_OLDEST] = "Oldest " LV_SYMBOL_DOWN,
-        [PS_FILE_SORT_NAME] = "A-Z " LV_SYMBOL_DOWN,
-        [PS_FILE_SORT_SIZE] = "Size " LV_SYMBOL_DOWN,
-    };
-    lv_obj_t *sort = ps_ui_action_button(row, sort_labels[s_sort], PS_UI_M3_BUTTON_OUTLINED, false,
-                                         sort_pressed, NULL);
+    char sort_text[24];
+    snprintf(sort_text, sizeof(sort_text), "%s " LV_SYMBOL_DOWN, sort_labels[s_sort]);
+    lv_obj_t *sort =
+        ps_ui_action_button(row, sort_text, PS_UI_M3_BUTTON_OUTLINED, false, sort_pressed, NULL);
     tune_button(sort, compact ? 72 : ps_ui_m3_space(26), compact);
     lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
     if (sort_label)

@@ -13,12 +13,19 @@ lv_obj_t *find_vertical_scrollable(lv_obj_t *obj) {
     }
     return NULL;
 }
+static bool is_rainbow_pill_obj(lv_obj_t *pill) {
+    if (!pill || lv_obj_get_child_count(pill) != 7)
+        return false;
+    lv_obj_t *band = lv_obj_get_child(pill, 0);
+    return band && lv_obj_get_child_count(band) == 0 && !lv_obj_is_clickable(pill);
+}
+
 lv_obj_t *find_rainbow_button(lv_obj_t *obj) {
     if (!obj)
         return NULL;
-    if (lv_obj_check_type(obj, &lv_button_class)) {
+    if (lv_obj_is_clickable(obj) || lv_obj_has_state(obj, LV_STATE_DISABLED)) {
         lv_obj_t *pill = lv_obj_get_child(obj, -1);
-        if (pill && lv_obj_get_child_count(pill) == 7)
+        if (is_rainbow_pill_obj(pill))
             return obj;
     }
     for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
@@ -34,7 +41,7 @@ lv_obj_t *rainbow_pill(lv_obj_t *content) {
     if (!button)
         return NULL;
     lv_obj_t *pill = lv_obj_get_child(button, -1);
-    return pill && lv_obj_get_child_count(pill) == 7 ? pill : NULL;
+    return is_rainbow_pill_obj(pill) ? pill : NULL;
 }
 
 void collect_sliders(lv_obj_t *obj, lv_obj_t **out, int *count, int max) {

@@ -2,24 +2,20 @@
  * Purpose: Move / Home modal with jog steps, homing rows, and extrude actions.
  * Ownership: Creates one modal subtree under the given layer parent.
  * Threading: Single UI thread; callbacks submit intents through ps_ui_intent_submit.
- * Lifetime: Modal objects self-delete on close; state is file-static only.
+ * Lifetime: Jog radio controls follow the modal; the chosen step persists.
  * Related: ui/screens/ps_modals_actions.c, ui/screens/ps_modals.h
  */
 #include "ui/screens/ps_modals.h"
-
-#include <string.h>
 
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
 static int s_step = 10;
-static lv_obj_t *s_step_buttons[3];
 static lv_obj_t *s_dialog;
 static void motion_deleted(lv_event_t *e) {
     (void)e;
     s_dialog = NULL;
-    memset(s_step_buttons, 0, sizeof(s_step_buttons));
 }
 
 static void motion_jog(lv_event_t *e) {
@@ -47,12 +43,8 @@ static void motion_motors_off(lv_event_t *e) {
     (void)e;
 }
 
-static void motion_step(lv_event_t *e) {
-    int index = (int)(uintptr_t)lv_event_get_user_data(e);
-    static const int STEPS[] = {1, 10, 50};
-    s_step = STEPS[index];
-    for (int i = 0; i < 3; i++)
-        ps_ui_m3_button_set_checked(s_step_buttons[i], i == index);
+static void motion_step(void *user) {
+    s_step = (int)(uintptr_t)user;
 }
 
 static void extrude_confirmed(void *user_data) {
@@ -118,14 +110,14 @@ void ps_modal_motion(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     lv_obj_t *steps = ps_ui_row(body);
     lv_obj_set_width(steps, LV_PCT(100));
+    lv_obj_set_flex_flow(steps, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(steps, 0, 0, ps_ui_m3_space(1));
     const char *LABELS[] = {"1 mm", "10 mm", "50 mm"};
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *btn = ps_modal_action_button(steps, LABELS[i], motion_step, (uintptr_t)i,
-                                               PS_UI_M3_BUTTON_OUTLINED);
-        s_step_buttons[i] = btn;
-        ps_ui_m3_button_set_checked(btn, s_step == (i == 0 ? 1 : (i == 1 ? 10 : 50)));
-    }
+    const int values[] = {1, 10, 50};
+    ps_ui_radio_group *group = ps_ui_m3_radio_group_create(steps);
+    for (int i = 0; i < 3; i++)
+        ps_ui_m3_radio_create(steps, group, LABELS[i], s_step == values[i], false, motion_step,
+                              (void *)(uintptr_t)values[i]);
 
     ps_modal_action_button(steps, PS_UI_TR(all), motion_home, PS_HOME_ALL,
                            PS_UI_M3_BUTTON_OUTLINED);

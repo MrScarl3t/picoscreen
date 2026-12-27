@@ -240,8 +240,8 @@ void check_tab_memory_and_retap(void) {
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(ps_ui_screen_subtab(PS_SCREEN_ID_console) == 1);
     PS_CHECK(checked_tab_count(ps_shell_content()) == 1);
-    lv_obj_t *tune = test_ui_find_label_text(ps_shell_content(), "Tune", false);
-    PS_CHECK(tune != NULL && lv_obj_has_state(lv_obj_get_parent(tune), LV_STATE_CHECKED));
+    lv_obj_t *tune = test_ui_label_button(ps_shell_content(), "Tune");
+    PS_CHECK(tune != NULL && lv_obj_has_state(tune, LV_STATE_CHECKED));
     ps_ui_show_screen(PS_SCREEN_ID_system);
     PS_CHECK(ps_system_section_current() == PS_SYS_DISPLAY);
     ps_ui_show_screen(PS_SCREEN_ID_print);
@@ -258,18 +258,17 @@ void check_tab_memory_and_retap(void) {
     /* Console sub-tab double-tap within 450 ms jumps back to Terminal. */
     ps_ui_show_screen(PS_SCREEN_ID_console);
     lv_obj_update_layout(ps_shell_content());
-    lv_obj_t *tune_chip = test_ui_find_label_text(ps_shell_content(), "Tune", false);
+    lv_obj_t *tune_chip = test_ui_label_button(ps_shell_content(), "Tune");
     PS_CHECK(tune_chip != NULL);
     if (tune_chip) {
-        lv_obj_t *chip = lv_obj_get_parent(tune_chip);
-        lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
-        lv_obj_send_event(chip, LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(tune_chip, LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(tune_chip, LV_EVENT_CLICKED, NULL);
     }
     lv_obj_update_layout(ps_shell_content());
     PS_CHECK(ps_ui_screen_subtab(PS_SCREEN_ID_console) == 0);
     PS_CHECK(checked_tab_count(ps_shell_content()) == 1);
-    lv_obj_t *term = test_ui_find_label_text(ps_shell_content(), "Terminal", false);
-    PS_CHECK(term != NULL && lv_obj_has_state(lv_obj_get_parent(term), LV_STATE_CHECKED));
+    lv_obj_t *term = test_ui_label_button(ps_shell_content(), "Terminal");
+    PS_CHECK(term != NULL && lv_obj_has_state(term, LV_STATE_CHECKED));
     lv_obj_t *status = test_ui_find_label_text(ps_shell_content(), "STATUS", false);
     PS_CHECK(status != NULL && effectively_visible(status));
 

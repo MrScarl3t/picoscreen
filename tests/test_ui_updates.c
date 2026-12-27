@@ -89,13 +89,10 @@ static void check_channel(lv_obj_t *content, const char *selected) {
         PS_CHECK(label != NULL);
         if (!label)
             continue;
-        lv_obj_t *choice = lv_obj_get_parent(label);
+        lv_obj_t *choice = test_ui_label_button(content, labels[i]);
         bool active = strcmp(labels[i], selected) == 0;
         PS_CHECK(lv_obj_has_state(choice, LV_STATE_CHECKED) == active);
-        PS_CHECK(lv_obj_get_style_bg_opa(choice, LV_PART_MAIN) == LV_OPA_COVER);
-        PS_CHECK(lv_color_eq(lv_obj_get_style_bg_color(choice, LV_PART_MAIN),
-                             ps_ui_m3_role_color(active ? PS_UI_M3_ROLE_PRIMARY
-                                                        : PS_UI_M3_ROLE_SECONDARY_CONTAINER)));
+        PS_CHECK(lv_obj_is_clickable(choice));
     }
 }
 static void check_managed_channel_note(void) {

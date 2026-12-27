@@ -67,13 +67,13 @@ static lv_obj_t *material_row(lv_obj_t *parent) {
     lv_obj_t *row = ps_ui_row(parent);
     lv_obj_set_width(row, LV_PCT(100));
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_pad(row, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
+    ps_ui_pad(row, 0, ps_ui_m3_compact() ? 2 : ps_ui_m3_space(1), ps_ui_m3_space(1));
     return row;
 }
 
 static void compact(lv_obj_t *button) {
     ps_ui_dense(button);
-    lv_obj_set_height(button, ps_ui_m3_scale_px(32));
+    lv_obj_set_height(button, ps_ui_m3_scale_px(ps_ui_m3_compact() ? 26 : 32));
     ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(10));
     lv_obj_set_ext_click_area(button, 8);
 }

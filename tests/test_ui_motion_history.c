@@ -163,7 +163,7 @@ void check_history_and_motion(int32_t w, int32_t h) {
         lv_obj_t *card = lv_obj_get_parent(lv_obj_get_parent(chip));
         check_unclipped(chip, card);
         PS_CHECK(lv_obj_get_height(card) <= lv_obj_get_height(lv_obj_get_parent(card)));
-        lv_obj_scroll_to_view(card, LV_ANIM_OFF);
+        lv_obj_scroll_to_view_recursive(card, LV_ANIM_OFF);
         lv_obj_update_layout(chip);
         check_unclipped(card, NULL);
     }

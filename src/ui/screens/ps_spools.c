@@ -122,7 +122,20 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
     if (spools_tab() == 1) {
         static const char *const sorts[] = {"ID", "Rem%", "Mat", "Color"};
         toolbar_divider(row);
-        (void)ps_ui_segment(row, sorts, 4, (uint32_t)ps_spools_host_sort(), sort_pressed);
+        lv_obj_t *sorts_bar =
+            ps_ui_option_bar(row, sorts, 4, (uint32_t)ps_spools_host_sort(), sort_pressed);
+        if (sorts_bar) {
+            lv_obj_set_width(sorts_bar, LV_SIZE_CONTENT);
+            for (uint32_t i = 0; i < lv_obj_get_child_count(sorts_bar); i++) {
+                lv_obj_t *item = lv_obj_get_child(sorts_bar, (int32_t)i);
+                lv_obj_set_flex_grow(item, 0);
+                lv_obj_set_size(item, LV_SIZE_CONTENT, ps_ui_m3_scale_px(30));
+                ps_ui_pad_horizontal(item, ps_ui_m3_space(2));
+                lv_obj_t *label = lv_obj_get_child(item, 0);
+                if (label)
+                    lv_obj_set_width(label, LV_SIZE_CONTENT);
+            }
+        }
     }
     if (spools_tab() == 1)
         mounted_label(row, ctx->model);

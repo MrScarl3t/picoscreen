@@ -10,6 +10,7 @@
 #include "m3_tpl_chip.h"
 #include "m3_tpl_loading_indicator.h"
 #include "m3_tpl_progress.h"
+#include "m3_tpl_radio_button.h"
 #include "m3_tpl_slider.h"
 #include "src/misc/lv_timer_private.h"
 #include "ui/ps_ui_m3.h"
@@ -19,6 +20,130 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+static void control_state_delete(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+static void switch_click(lv_event_t *e) {
+    /* Pointer/keypad clicks follow the template's press and release events. */
+    if (lv_event_get_param(e))
+        return;
+    lv_obj_t *root = lv_event_get_current_target(e);
+    if (lv_obj_send_event(root, LV_EVENT_PRESSED, NULL) == LV_RESULT_OK)
+        lv_obj_send_event(root, LV_EVENT_RELEASED, NULL);
+}
+
+lv_obj_t *ps_ui_m3_switch_create(lv_obj_t *parent, const m3_tpl_switch_cfg_t *cfg,
+                                 m3_tpl_switch_state_t **out_state) {
+    if (out_state)
+        *out_state = NULL;
+    m3_tpl_switch_state_t *state = lv_malloc(sizeof(*state));
+    if (!state)
+        return NULL;
+    lv_obj_t *root = m3_tpl_switch_create(parent, ps_ui_m3_context(), state, cfg);
+    if (!root || !lv_obj_add_event_cb(root, control_state_delete, LV_EVENT_DELETE, state)) {
+        m3_tpl_switch_destroy(state);
+        lv_free(state);
+        return NULL;
+    }
+    lv_obj_set_state(root, LV_STATE_DISABLED, cfg->disabled);
+    lv_obj_add_event_cb(root, switch_click, LV_EVENT_CLICKED, NULL);
+    if (out_state)
+        *out_state = state;
+    return root;
+}
+
+lv_obj_t *ps_ui_m3_checkbox_create(lv_obj_t *parent, const m3_tpl_checkbox_cfg_t *cfg) {
+    m3_tpl_checkbox_state_t *state = lv_malloc(sizeof(*state));
+    if (!state)
+        return NULL;
+    lv_obj_t *root = m3_tpl_checkbox_create(parent, ps_ui_m3_context(), state, cfg);
+    if (!root || !lv_obj_add_event_cb(root, control_state_delete, LV_EVENT_DELETE, state)) {
+        m3_tpl_checkbox_destroy(state);
+        lv_free(state);
+        return NULL;
+    }
+    return root;
+}
+
+struct ps_ui_radio_group {
+    m3_radio_group_t tpl;
+    uint32_t refs;
+};
+
+typedef struct {
+    m3_tpl_radio_button_state_t tpl;
+    ps_ui_radio_group *group;
+} radio_state;
+
+static void radio_group_release(ps_ui_radio_group *group) {
+    if (--group->refs == 0)
+        lv_free(group);
+}
+
+static void radio_group_delete(lv_event_t *e) {
+    radio_group_release(lv_event_get_user_data(e));
+}
+
+static void radio_delete(lv_event_t *e) {
+    radio_state *state = lv_event_get_user_data(e);
+    radio_group_release(state->group);
+    lv_free(state);
+}
+
+ps_ui_radio_group *ps_ui_m3_radio_group_create(lv_obj_t *parent) {
+    ps_ui_radio_group *group = lv_malloc_zeroed(sizeof(*group));
+    if (!group)
+        return NULL;
+    if (!lv_obj_add_event_cb(parent, radio_group_delete, LV_EVENT_DELETE, group)) {
+        lv_free(group);
+        return NULL;
+    }
+    group->refs = 1;
+    return group;
+}
+
+lv_obj_t *ps_ui_m3_radio_create(lv_obj_t *parent, ps_ui_radio_group *group, const char *label,
+                                bool selected, bool disabled, void (*activate)(void *),
+                                void *user) {
+    if (!group)
+        return NULL;
+    radio_state *state = lv_malloc(sizeof(*state));
+    if (!state)
+        return NULL;
+    state->group = group;
+    const m3_tpl_radio_button_cfg_t cfg = {
+        .group = &group->tpl,
+        .activate = activate,
+        .user = user,
+        .selected = selected,
+        .disabled = disabled,
+    };
+    const m3_context_t *ctx = ps_ui_m3_context();
+    lv_obj_t *root = m3_tpl_radio_button_create(parent, ctx, &state->tpl, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, radio_delete, LV_EVENT_DELETE, state)) {
+        m3_tpl_radio_button_destroy(&state->tpl);
+        lv_free(state);
+        return NULL;
+    }
+    group->refs++;
+    lv_obj_set_scrollable(root, false);
+    if (label) {
+        lv_obj_t *caption = ps_ui_m3_label_create(root, label, PS_UI_M3_TEXT_CAPTION,
+                                                  disabled ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT
+                                                           : PS_UI_M3_ROLE_ON_SURFACE);
+        if (caption) {
+            const lv_font_t *font = lv_obj_get_style_text_font(caption, LV_PART_MAIN);
+            int32_t offset = m3_dp(ctx->density, 40);
+            lv_point_t size;
+            lv_text_get_size(&size, label, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            lv_obj_set_width(root, LV_MAX(m3_dp(ctx->density, 48), offset + size.x));
+            lv_obj_align(caption, LV_ALIGN_LEFT_MID, offset, 0);
+        }
+    }
+    return root;
+}
 
 static void inputs_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, value, sel);
@@ -251,14 +376,6 @@ lv_obj_t *ps_ui_m3_chip_bar_create(lv_obj_t *parent) {
     lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     return bar;
-}
-
-static void chip_toggle_cb(lv_event_t *e) {
-    lv_obj_t *chip = lv_event_get_target(e);
-    lv_obj_t *text = lv_event_get_user_data(e);
-    if (!text)
-        return;
-    lv_obj_set_state(text, LV_STATE_CHECKED, lv_obj_has_state(chip, LV_STATE_CHECKED));
 }
 
 lv_obj_t *ps_ui_m3_chip_bar_add(lv_obj_t *bar, const char *label, bool selected, lv_event_cb_t cb,

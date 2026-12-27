@@ -166,7 +166,7 @@ void check_temp_stepper(void) {
         lv_obj_t *buttons[] = {lv_obj_get_parent(minus), lv_obj_get_parent(plus)};
 
         if (i == 0) {
-            PS_CHECK(strcmp(lv_label_get_text(st->readout), "100 °C") == 0);
+            PS_CHECK(strcmp(lv_label_get_text(st->readout), "100°C") == 0);
             for (int tool = 1; tool < 4; tool++) {
                 char name[8];
                 snprintf(name, sizeof(name), "T%d", tool);
@@ -189,7 +189,7 @@ void check_temp_stepper(void) {
                 PS_CHECK(st->active == 1);
                 lv_obj_send_event(st->pills[0], LV_EVENT_CLICKED, NULL);
                 PS_CHECK(st->active == 0);
-                PS_CHECK(strcmp(lv_label_get_text(st->readout), "100 °C") == 0);
+                PS_CHECK(strcmp(lv_label_get_text(st->readout), "100°C") == 0);
             }
             int target = initial[i];
             for (size_t j = 0; j < sizeof(steps) / sizeof(steps[0]); j++) {
@@ -304,7 +304,7 @@ static void check_preheat_tool_colors(lv_obj_t *modal) {
     lv_color_t colors[PS_PREHEAT_TOOL_COUNT];
     for (uint8_t i = 0; i < PS_PREHEAT_TOOL_COUNT; i++) {
         lv_obj_t *chip = preheat_button(modal, tools[i]);
-        lv_obj_t *dot = chip ? lv_obj_get_child(chip, 1) : NULL;
+        lv_obj_t *dot = chip ? lv_obj_get_child(chip, -1) : NULL;
         PS_CHECK(dot != NULL);
         if (!dot)
             return;
@@ -340,15 +340,15 @@ void check_adaptive_preheat(void) {
     lv_obj_clean(layer);
     ps_ui_intent_set_control(true);
 
-    check_preheat_choice(layer, 0, "PLA 205 °C\nBed 60 °C", "PLA", 0, true);
+    check_preheat_choice(layer, 0, "PLA 205°C\nBed 60°C", "PLA", 0, true);
 #if PS_TIER_ID >= 3
-    check_preheat_choice(layer, 1, "Loaded: PETG 240 °C", NULL, 1, false);
-    check_preheat_choice(layer, 2, "Loaded: ABS 260 °C", NULL, 2, false);
+    check_preheat_choice(layer, 1, "Loaded: PETG 240°C", NULL, 1, false);
+    check_preheat_choice(layer, 2, "Loaded: ABS 260°C", NULL, 2, false);
 #else
-    check_preheat_choice(layer, 1, "PETG 240 °C", "PETG", 1, false);
-    check_preheat_choice(layer, 2, "ABS 260 °C", "ABS", 2, false);
+    check_preheat_choice(layer, 1, "PETG 240°C", "PETG", 1, false);
+    check_preheat_choice(layer, 2, "ABS 260°C", "ABS", 2, false);
 #endif
-    check_preheat_choice(layer, 3, "TPU 230 °C", "TPU", 3, false);
+    check_preheat_choice(layer, 3, "TPU 230°C", "TPU", 3, false);
 
     model.caps.object_count = 1;
     model.caps.flags &= ~PS_CAP_HEATER_BED;
@@ -370,9 +370,9 @@ void check_adaptive_preheat(void) {
     }
     lv_obj_clean(layer);
 #if PS_TIER_ID >= 3
-    check_preheat_choice(layer, 0, "Loaded: ABS 260 °C", NULL, 2, false);
+    check_preheat_choice(layer, 0, "Loaded: ABS 260°C", NULL, 2, false);
 #else
-    check_preheat_choice(layer, 0, "PLA 205 °C", "PLA", 0, false);
+    check_preheat_choice(layer, 0, "PLA 205°C", "PLA", 0, false);
 #endif
     ps_ui_intent_set_control(false);
 }

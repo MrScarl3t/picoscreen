@@ -300,13 +300,15 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
 
     lv_obj_set_flex_flow(ps_ui_m3_modal_footer(dialog), LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_t *del =
-        ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_DANGER);
+        ps_modal_footer_button(dialog, PS_UI_TR(printer_delete), PS_UI_M3_BUTTON_OUTLINED);
     if (del) {
+        lv_obj_t *face = ps_ui_m3_button_face(del);
         ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-        ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_10, LV_STATE_PRESSED);
-        ps_ui_m3_num(del, LV_STYLE_BG_OPA, LV_OPA_TRANSP, LV_STATE_DISABLED);
-        ps_ui_m3_role(del, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ERROR, 0);
-        ps_ui_m3_apply_fg(lv_obj_get_child(del, 0), PS_UI_M3_ROLE_ERROR);
+        ps_ui_m3_num(face, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
+        ps_ui_m3_num(face, LV_STYLE_BG_OPA, LV_OPA_10, LV_STATE_PRESSED);
+        ps_ui_m3_num(face, LV_STYLE_BG_OPA, LV_OPA_TRANSP, LV_STATE_DISABLED);
+        ps_ui_m3_role(face, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ERROR, 0);
+        ps_ui_m3_role(lv_obj_get_child(del, 0), LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ERROR, 0);
         lv_obj_add_event_cb(del, delete_pressed, LV_EVENT_CLICKED, st);
         char delete_path[PS_INTENT_PATH_MAX];
         if (!ps_print_action_can_delete(model) ||
@@ -315,7 +317,8 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
     }
     lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
     if (cancel) {
-        ps_ui_m3_apply_fg(lv_obj_get_child(cancel, 0), PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
+        ps_ui_m3_role(lv_obj_get_child(cancel, 0), LV_STYLE_TEXT_COLOR,
+                      PS_UI_M3_ROLE_ON_SURFACE_VARIANT, 0);
         lv_obj_add_event_cb(cancel, close_print, LV_EVENT_CLICKED, dialog);
     }
     if (ps_ui_queue_available(model)) {

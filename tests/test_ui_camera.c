@@ -188,12 +188,12 @@ void check_m19_camera(int32_t w, int32_t h) {
     test_ui_dump_ppm("m19-camera", w, h);
     PS_CHECK(test_ui_distinct_colors(w, h) >= 3);
 
-    lv_obj_t *overview = test_ui_find_label_text(layer, "Overview", false);
+    lv_obj_t *overview = test_ui_label_button(layer, "Overview");
     lv_obj_t *timelapse = test_ui_find_label_text(layer, "Timelapse: On", false);
     lv_obj_t *capture = test_ui_find_label_text(layer, "Capture frame", false);
     lv_obj_t *refresh = test_ui_find_label_text(layer, "Refresh", false);
     lv_obj_t *reset = test_ui_find_label_text(layer, "Reset frames", false);
-    PS_CHECK(overview && lv_obj_has_state(lv_obj_get_parent(overview), LV_STATE_DISABLED));
+    PS_CHECK(overview && lv_obj_has_state(overview, LV_STATE_DISABLED));
     PS_CHECK(timelapse && lv_obj_has_state(lv_obj_get_parent(timelapse), LV_STATE_DISABLED));
     PS_CHECK(capture && lv_obj_has_state(lv_obj_get_parent(capture), LV_STATE_DISABLED));
     PS_CHECK(refresh && lv_obj_has_state(lv_obj_get_parent(refresh), LV_STATE_DISABLED));

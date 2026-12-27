@@ -2,7 +2,7 @@
  * Purpose: Wizard header, capability summary, job_queue notice, and guide toggle helpers.
  * Ownership: Appends children to caller parents; guide checkbox state is one static bool.
  * Threading: Single UI thread only; callbacks update static state synchronously.
- * Lifetime: LVGL-owned widgets; guide state resets when wizard closes (no heap).
+ * Lifetime: Checkbox state follows its widget; the guide preference resets on close.
  * Related: ps_wizard.c, ps_wizard_int.h, ps_guide_tour.h, ps_ui_util.h
  */
 #include "ui/screens/ps_wizard_int.h"
@@ -51,17 +51,9 @@ static const wizard_cap s_caps[] = {
 
 static bool s_guide_enabled = true;
 
-static void guide_label(bool enabled, char *text, size_t size) {
-    snprintf(text, size, "%s%s", enabled ? LV_SYMBOL_OK " " : "  ", PS_UI_TR(guide_tips));
-}
-
-static void guide_toggle_cb(lv_event_t *e) {
-    lv_obj_t *btn = lv_event_get_target(e);
-    s_guide_enabled = !s_guide_enabled;
-    char text[128];
-    guide_label(s_guide_enabled, text, sizeof(text));
-    ps_ui_m3_button_set_label(btn, text);
-    ps_ui_m3_button_set_checked(btn, s_guide_enabled);
+static void guide_changed(m3_checkbox_value_t value, void *user) {
+    (void)user;
+    s_guide_enabled = value == M3_CHECKBOX_CHECKED;
 }
 
 bool ps_wizard_guide_enabled(void) {
@@ -73,19 +65,20 @@ void ps_wizard_guide_reset(void) {
 }
 
 lv_obj_t *ps_wizard_build_guide_toggle(lv_obj_t *parent) {
-    char text[128];
-    guide_label(s_guide_enabled, text, sizeof(text));
-    lv_obj_t *btn = ps_ui_m3_button_create(parent, text, PS_UI_M3_BUTTON_OUTLINED);
-    if (!btn)
+    const m3_tpl_checkbox_cfg_t cfg = {
+        .value = s_guide_enabled ? M3_CHECKBOX_CHECKED : M3_CHECKBOX_UNCHECKED,
+        .label = PS_UI_TR(guide_tips),
+        .change = guide_changed,
+    };
+    lv_obj_t *checkbox = ps_ui_m3_checkbox_create(parent, &cfg);
+    if (!checkbox)
         return NULL;
-    lv_obj_set_height(btn, 48);
-    lv_obj_set_ext_click_area(btn, 4);
-    ps_ui_text_font(lv_obj_get_child(btn, 0),
+    lv_obj_t *label = lv_obj_get_child(checkbox, 1);
+    ps_ui_text_font(label,
                     ps_ui_m3_tokens_compact() ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(12));
-    ps_ui_button_fit(btn);
-    ps_ui_m3_button_set_checked(btn, s_guide_enabled);
-    lv_obj_add_event_cb(btn, guide_toggle_cb, LV_EVENT_CLICKED, NULL);
-    return btn;
+    lv_obj_set_flex_grow(label, 1);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
+    return checkbox;
 }
 
 void ps_wizard_build_header(lv_obj_t *parent, int32_t step) {

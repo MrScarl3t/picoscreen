@@ -13,4 +13,8 @@
 #undef LV_FONT_DEFAULT
 #define LV_FONT_DEFAULT LV_FONT_DEFAULT_UNSCII_16
 
+/* Migrated M3 template controls use more objects and timers per screen than 224 KiB allows. */
+#undef LV_MEM_SIZE
+#define LV_MEM_SIZE (320 * 1024)
+
 #endif

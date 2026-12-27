@@ -79,15 +79,13 @@ static void capture_final_views(ps_ui_m3_mode_t theme) {
         render_view(PS_SCREEN_ID_home, false, true, theme, "temp-modal");
         ps_ui_set_screen_subtab(PS_SCREEN_ID_print, PS_PRINT_TAB_FILES);
         render_view(PS_SCREEN_ID_print, false, false, theme, "print-files");
-        lv_obj_t *sort = test_ui_find_label_text(ps_shell_content(), "Newest", true);
-        if (!sort)
-            sort = test_ui_find_label_text(ps_shell_content(), "Oldest", true);
-        PS_CHECK(sort != NULL);
-        if (sort) {
-            lv_obj_send_event(lv_obj_get_parent(sort), LV_EVENT_CLICKED, NULL);
-            test_ui_advance_ms(1);
-            capture_frame("print-files-sorted", w, h);
-        }
+        bool newest = ps_print_sort() == PS_FILE_SORT_NEWEST;
+        test_ui_click_label_button(ps_shell_content(),
+                                   newest ? "Newest " LV_SYMBOL_DOWN : "Oldest " LV_SYMBOL_DOWN);
+        test_ui_click_label_button(ps_ui_layer(), newest ? "Oldest" : "Newest");
+        test_ui_advance_ms(1);
+        PS_CHECK(ps_print_sort() == (newest ? PS_FILE_SORT_OLDEST : PS_FILE_SORT_NEWEST));
+        capture_frame("print-files-sorted", w, h);
         check_history_and_motion(w, h);
         render_view(PS_SCREEN_ID_print, true, false, theme, "print-active");
         ps_ui_set_screen_subtab(PS_SCREEN_ID_console, 0);
