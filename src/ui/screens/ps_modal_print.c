@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "m3_tpl_segmented_button.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
@@ -17,14 +18,20 @@
 #include "ui/screens/ps_print_titles.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
+enum {
+    PRINT_BED_MESH = 1u << 0,
+    PRINT_LEVEL = 1u << 1,
+    PRINT_PURGE_LINE = 1u << 2,
+    PRINT_OPTION_COUNT = 3,
+};
+
 typedef struct {
     lv_obj_t *dialog;
+    m3_tpl_segmented_button_state_t toggles;
     char target[PS_UI_PATH_MAX];
     char display[PS_FILENAME_MAX];
     char relative[PS_UI_PATH_MAX];
-    bool mesh;
-    bool level;
-    bool purge;
+    uint32_t options;
     bool unsupported;
 } print_state;
 
@@ -115,7 +122,10 @@ static const ps_ui_file *find_file(const ps_ui_model *model, const char *path) {
 }
 
 static void free_print_state(lv_event_t *e) {
-    lv_free(lv_event_get_user_data(e));
+    print_state *st = lv_event_get_user_data(e);
+    ps_ui_m3_untrack_timer(st->toggles.clock);
+    m3_tpl_segmented_button_destroy(&st->toggles);
+    lv_free(st);
 }
 
 static void queue_pressed(lv_event_t *e) {
@@ -128,26 +138,60 @@ static void queue_pressed(lv_event_t *e) {
         ps_ui_m3_modal_close(st->dialog);
 }
 
-static void print_toggle(lv_event_t *e) {
-    print_state *st = lv_event_get_user_data(e);
+static uint32_t print_options_supported(const ps_ui_model *model) {
+    uint32_t caps = model ? model->caps.flags : 0;
+    return ((caps & PS_CAP_BED_MESH) ? PRINT_BED_MESH : 0u) |
+           ((caps & PS_CAP_GCODE_MOVE) ? PRINT_LEVEL : 0u) |
+           ((caps & PS_CAP_PURGE_LINE) ? PRINT_PURGE_LINE : 0u);
+}
+
+static void print_toggle(uint32_t selected, void *user) {
+    print_state *st = user;
     const ps_ui_model *model = ps_ui_model_get();
-    lv_obj_t *chip = lv_event_get_target(e);
-    bool on = lv_obj_has_state(chip, LV_STATE_CHECKED);
-    int index = (int)lv_obj_get_index(chip);
-    if (!st || !ps_print_action_can_start(model, st->target))
+    uint32_t allowed = !st->unsupported && ps_print_action_can_start(model, st->target)
+                           ? print_options_supported(model)
+                           : 0;
+    st->options = (st->options & ~allowed) | (selected & allowed);
+    if (selected != st->options) {
+        m3_tpl_segmented_button_cfg_t cfg = st->toggles.cfg;
+        cfg.selected = st->options;
+        m3_tpl_segmented_button_sync(&st->toggles, &cfg);
+    }
+}
+
+static void print_toggle_pressed(lv_event_t *e) {
+    /* A suspended ripple cannot finish, so leave it idle while motion is off. */
+    if (ps_ui_m3_motion_suspended())
+        lv_event_stop_processing(e);
+}
+
+static void print_options_create(lv_obj_t *body, print_state *st, const ps_ui_model *model,
+                                 bool can_print) {
+    st->options = print_options_supported(model);
+    lv_obj_update_layout(body);
+    const m3_tpl_segmented_button_cfg_t cfg = {
+        .items =
+            {
+                {.label = PS_UI_TR(bed_mesh),
+                 .disabled = !can_print || !(st->options & PRINT_BED_MESH)},
+                {.label = "Level", .disabled = !can_print || !(st->options & PRINT_LEVEL)},
+                {.label = PS_UI_TR(purge_line),
+                 .disabled = !can_print || !(st->options & PRINT_PURGE_LINE)},
+            },
+        .count = PRINT_OPTION_COUNT,
+        .selected = st->options,
+        .segment_width_dp =
+            (uint16_t)LV_MAX(48, lv_obj_get_content_width(body) / PRINT_OPTION_COUNT),
+        .multiple = true,
+        .change = print_toggle,
+        .user = st,
+    };
+    if (!m3_tpl_segmented_button_create(body, ps_ui_m3_context(), &st->toggles, &cfg))
         return;
-    if (index == 0 && !(model->caps.flags & PS_CAP_BED_MESH))
-        return;
-    if (index == 1 && !(model->caps.flags & PS_CAP_GCODE_MOVE))
-        return;
-    if (index == 2 && !(model->caps.flags & PS_CAP_PURGE_LINE))
-        return;
-    if (index == 0)
-        st->mesh = on;
-    else if (index == 1)
-        st->level = on;
-    else
-        st->purge = on;
+    ps_ui_m3_track_timer(st->toggles.clock);
+    for (size_t i = 0; i < cfg.count; ++i)
+        lv_obj_add_event_cb(st->toggles.segments[i].touch, print_toggle_pressed,
+                            LV_EVENT_PRESSED | LV_EVENT_PREPROCESS, NULL);
 }
 
 static void print_start(lv_event_t *e) {
@@ -155,8 +199,10 @@ static void print_start(lv_event_t *e) {
     const ps_ui_model *model = ps_ui_model_get();
     if (!st || st->unsupported || !ps_print_action_can_start(model, st->target))
         return;
-    ps_err_t err =
-        ps_ui_intent_submit(ps_intent_print_start_ex(st->target, st->mesh, st->level, st->purge));
+    uint32_t options = st->options & print_options_supported(model);
+    ps_err_t err = ps_ui_intent_submit(
+        ps_intent_print_start_ex(st->target, (options & PRINT_BED_MESH) != 0,
+                                 (options & PRINT_LEVEL) != 0, (options & PRINT_PURGE_LINE) != 0));
     if (err == PS_OK || err == PS_ERR_CONFIRM_REQUIRED)
         ps_ui_m3_modal_close(st->dialog);
 }
@@ -217,7 +263,11 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
                                                        : target);
     st->unsupported = ps_print_file_type_of(st->display) == PS_PRINT_FILE_UNKNOWN ||
                       !ps_print_action_is_gcode(st->target);
-    lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st);
+    if (!lv_obj_add_event_cb(dialog, free_print_state, LV_EVENT_DELETE, st)) {
+        lv_free(st);
+        ps_ui_m3_modal_close(dialog);
+        return;
+    }
 
     bool can_control = ps_print_action_can_control(model);
     bool can_print = !st->unsupported && ps_print_action_can_start(model, st->target);
@@ -236,19 +286,7 @@ void ps_modal_print(lv_obj_t *parent, const char *filename) {
         lv_obj_set_width(locked, LV_PCT(100));
         ps_ui_fit(locked);
     }
-    st->mesh = model && (model->caps.flags & PS_CAP_BED_MESH);
-    st->level = model && (model->caps.flags & PS_CAP_GCODE_MOVE);
-    st->purge = model && (model->caps.flags & PS_CAP_PURGE_LINE);
-    lv_obj_t *chips = ps_ui_m3_filter_bar_create(body);
-    const char *labels[] = {PS_UI_TR(bed_mesh), "Level", PS_UI_TR(purge_line)};
-    const uint32_t cap_flags[] = {PS_CAP_BED_MESH, PS_CAP_GCODE_MOVE, PS_CAP_PURGE_LINE};
-    bool selected[] = {st->mesh, st->level, st->purge};
-    lv_obj_t *toggles[3];
-    for (int i = 0; i < 3; i++) {
-        toggles[i] = ps_ui_m3_filter_bar_add(chips, labels[i], selected[i], print_toggle, st);
-        if (toggles[i] && (!can_print || !model || !(model->caps.flags & cap_flags[i])))
-            lv_obj_add_state(toggles[i], LV_STATE_DISABLED);
-    }
+    print_options_create(body, st, model, can_print);
 
     lv_obj_t *status = NULL;
     if (printing) {

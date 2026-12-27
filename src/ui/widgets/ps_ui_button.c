@@ -517,10 +517,14 @@ static lv_obj_t *bar_button(lv_obj_t *bar, const char *label) {
     set_pad_hor(button, ps_ui_m3_scale_px(8), 0);
     ps_ui_m3_num(button, LV_STYLE_OUTLINE_WIDTH, ps_ui_m3_scale_px(1), LV_STATE_FOCUS_KEY);
     ps_ui_m3_role(button, LV_STYLE_OUTLINE_COLOR, PS_UI_M3_ROLE_OUTLINE, LV_STATE_FOCUS_KEY);
+    ps_ui_m3_num(button, LV_STYLE_BORDER_WIDTH, 0, LV_STATE_CHECKED);
+    ps_ui_m3_num(button, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_CHECKED | LV_STATE_FOCUS_KEY);
     lv_obj_t *text =
         ps_ui_m3_label_create(button, label, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     if (!text)
         return button;
+    lv_obj_set_scrollable(text, false);
+    ps_ui_m3_num(text, LV_STYLE_TEXT_DECOR, LV_TEXT_DECOR_NONE, LV_STATE_CHECKED);
     ps_ui_m3_num(text, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
     ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
                  ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);
