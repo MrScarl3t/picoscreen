@@ -11,6 +11,7 @@
 #include "m3_tpl_progress.h"
 #include "m3_tpl_slider.h"
 #include "ui/ps_ui_m3.h"
+#include "ui/widgets/ps_ui_button.h"
 
 #include <math.h>
 #include <stdint.h>
@@ -75,65 +76,11 @@ static void step_click(lv_event_t *e) {
     stepper_refresh(st);
 }
 
-static lv_obj_t *inputs_tonal_button_create(lv_obj_t *parent, const char *label) {
-    if (!parent)
-        return NULL;
-    bool compact = ps_ui_m3_compact();
-    lv_obj_t *btn = lv_button_create(parent);
-    if (!btn)
-        return NULL;
-    lv_obj_set_scrollable(btn, false);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(compact ? 32 : 44), 0);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(compact ? 40 : 64), 0);
-    inputs_pad_hor(btn, ps_ui_m3_scale_px(compact ? 8 : 16), 0);
-    inputs_pad_ver(btn, ps_ui_m3_scale_px(compact ? 4 : 8), 0);
-    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, ps_ui_m3_scale_px(compact ? 8 : 6));
-    ps_ui_m3_apply_bg(btn, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(12), 0);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_80, LV_STATE_PRESSED);
-    lv_obj_t *text = ps_ui_m3_label_create(btn, label, PS_UI_M3_TEXT_LABEL,
-                                           PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
-    if (!text) {
-        lv_obj_delete(btn);
-        return NULL;
-    }
-    if (compact)
-        ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(ps_ui_m3_font_base(10)), 0);
-    ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
-                 ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);
-    lv_obj_center(text);
-    ps_ui_m3_role(btn, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_PRIMARY, LV_STATE_CHECKED);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_COVER, LV_STATE_CHECKED);
-    ps_ui_m3_role(text, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_PRIMARY, LV_STATE_CHECKED);
-    ps_ui_m3_role(btn, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, (LV_OPA_COVER * 12 + 50) / 100, LV_STATE_DISABLED);
-    ps_ui_m3_role(btn, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_OPA, LV_OPA_20, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_RECOLOR_OPA, LV_OPA_TRANSP, LV_STATE_DISABLED);
-    ps_ui_m3_role(text, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
-    ps_ui_m3_num(text, LV_STYLE_TEXT_OPA, LV_OPA_70, LV_STATE_DISABLED);
-    return btn;
-}
-
-static void add_step_button(lv_obj_t *row, stepper_state_t *st, const char *text, int32_t sign) {
-    lv_obj_t *btn = inputs_tonal_button_create(row, text);
+static void add_step_button(lv_obj_t *row, stepper_state_t *st, m3_material_symbol_t symbol,
+                            int32_t sign) {
+    lv_obj_t *btn = ps_ui_m3_icon_button_create(row, symbol, PS_UI_M3_BUTTON_TONAL);
     if (!btn)
         return;
-    lv_obj_set_size(btn, 48, 48);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, 48, 0);
-    lv_obj_set_ext_click_area(btn, 8);
     step_ctx_t *ctx = lv_malloc(sizeof(*ctx));
     if (!ctx)
         return;
@@ -188,7 +135,7 @@ lv_obj_t *ps_ui_m3_stepper_create(lv_obj_t *parent, int32_t min, int32_t max, in
         return NULL;
     }
 
-    add_step_button(row, st, "-", -1);
+    add_step_button(row, st, M3_MATERIAL_SYMBOL_REMOVE, -1);
     st->label = ps_ui_m3_label_create(row, "", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
     if (!st->label) {
         lv_obj_delete(row);
@@ -196,7 +143,7 @@ lv_obj_t *ps_ui_m3_stepper_create(lv_obj_t *parent, int32_t min, int32_t max, in
     }
     lv_obj_set_width(st->label, 48);
     ps_ui_m3_num(st->label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
-    add_step_button(row, st, "+", 1);
+    add_step_button(row, st, M3_MATERIAL_SYMBOL_ADD, 1);
     stepper_refresh(st);
     return row;
 }

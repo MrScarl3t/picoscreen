@@ -1,211 +1,300 @@
 /*
  * Purpose: Implements Material 3 buttons, bars, hold, split, and toolbar widgets.
  * Ownership: LVGL parent tree owns widgets; caller owns callbacks and toolbar descriptors.
- * Threading: Single UI thread; hold state is allocated at create and freed on delete.
- * Allocation/lifetime: LVGL objects; hold state freed on delete, no per-frame allocation.
+ * Threading: Single UI thread.
+ * Allocation/lifetime: Template and hold state are freed with the LVGL root.
  * Related: ui/widgets/ps_ui_button.h, ui/ps_ui_m3.h
  */
 #include "ui/widgets/ps_ui_button.h"
 
+#include "m3_tpl_button.h"
+#include "m3_tpl_button_group.h"
+#include "m3_tpl_floating_toolbar.h"
+#include "m3_tpl_icon_button.h"
+#include "m3_tpl_split_button.h"
+#include "m3_tpl_toggle_button.h"
 #include "src/core/lv_obj_event_private.h"
-
-typedef struct {
-    ps_ui_m3_color_role_t bg;
-    ps_ui_m3_color_role_t fg;
-    bool solid;
-    bool outline;
-    bool danger;
-    bool emphasis;
-    int32_t radius;
-} variant_style_t;
-
-static variant_style_t variant_style(ps_ui_m3_button_variant_t variant) {
-    variant_style_t st = {
-        PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY, true, false, false, true, 12};
-    switch (variant) {
-    case PS_UI_M3_BUTTON_TONAL:
-        st.bg = PS_UI_M3_ROLE_SECONDARY_CONTAINER;
-        st.fg = PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER;
-        st.emphasis = false;
-        break;
-    case PS_UI_M3_BUTTON_OUTLINED:
-        st.bg = PS_UI_M3_ROLE_SURFACE;
-        st.fg = PS_UI_M3_ROLE_ON_SURFACE;
-        st.solid = false;
-        st.outline = true;
-        st.emphasis = false;
-        break;
-    case PS_UI_M3_BUTTON_TEXT:
-        st.bg = PS_UI_M3_ROLE_SURFACE;
-        st.fg = PS_UI_M3_ROLE_PRIMARY;
-        st.solid = false;
-        st.emphasis = false;
-        break;
-    case PS_UI_M3_BUTTON_STANDARD:
-        st.bg = PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH;
-        st.fg = PS_UI_M3_ROLE_ON_SURFACE;
-        st.outline = true;
-        st.emphasis = false;
-        break;
-    case PS_UI_M3_BUTTON_DANGER:
-    case PS_UI_M3_BUTTON_ESTOP:
-        st.bg = PS_UI_M3_ROLE_ERROR;
-        st.fg = PS_UI_M3_ROLE_ON_ERROR;
-        st.outline = true;
-        st.danger = true;
-        break;
-    case PS_UI_M3_BUTTON_PILL:
-        st.radius = LV_RADIUS_CIRCLE;
-        break;
-    case PS_UI_M3_BUTTON_FILLED:
-    default:
-        break;
-    }
-    return st;
-}
-
-/* Integer RGB scaling so a danger border is a darker red, never a bright ring. */
-static uint32_t shade_rgb(uint32_t rgb, uint32_t num, uint32_t den) {
-    uint32_t r = (((rgb >> 16) & 0xFFu) * num / den) & 0xFFu;
-    uint32_t g = (((rgb >> 8) & 0xFFu) * num / den) & 0xFFu;
-    uint32_t b = ((rgb & 0xFFu) * num / den) & 0xFFu;
-    return (r << 16) | (g << 8) | b;
-}
-
-static const lv_style_prop_t s_radius_props[] = {LV_STYLE_RADIUS, LV_STYLE_PROP_INV};
-static lv_style_transition_dsc_t s_radius_pressed = {
-    .props = s_radius_props, .path_xcb = NULL, .time = 0};
-static lv_style_transition_dsc_t s_radius_released = {
-    .props = s_radius_props, .path_xcb = NULL, .time = 0};
-
-static void update_radius_transitions(void) {
-    s_radius_pressed.path_xcb = ps_ui_m3_motion_path(PS_UI_M3_SPRING_EFFECTS);
-    s_radius_pressed.time = ps_ui_m3_motion_duration(PS_UI_M3_SPRING_EFFECTS, 120);
-    s_radius_released.path_xcb = ps_ui_m3_motion_path(PS_UI_M3_SPRING_SPATIAL);
-    s_radius_released.time = ps_ui_m3_motion_duration(PS_UI_M3_SPRING_SPATIAL, 180);
-}
-
-static void apply_morph(lv_obj_t *button) {
-    update_radius_transitions();
-    ps_ui_m3_num(button, LV_STYLE_RADIUS, ps_ui_m3_scale_px(6), LV_STATE_PRESSED);
-    ps_ui_m3_ptr(button, LV_STYLE_TRANSITION, &s_radius_pressed, LV_STATE_PRESSED);
-    ps_ui_m3_ptr(button, LV_STYLE_TRANSITION, &s_radius_released, LV_STATE_DEFAULT);
-}
-
-static void apply_variant(lv_obj_t *btn, const variant_style_t *st) {
-    if (st->solid)
-        ps_ui_m3_style_apply_bg(btn, st->bg);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, st->solid ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
-    if (st->outline) {
-        uint32_t border = st->danger ? shade_rgb(ps_ui_m3_color_hex(PS_UI_M3_ROLE_ERROR), 3, 4)
-                                     : ps_ui_m3_color_hex(PS_UI_M3_ROLE_OUTLINE_VARIANT);
-        ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 1, 0);
-        ps_ui_m3_num(btn, LV_STYLE_BORDER_OPA, LV_OPA_COVER, 0);
-        ps_ui_m3_rgb(btn, LV_STYLE_BORDER_COLOR, border, 0);
-    } else {
-        ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 0, 0);
-        ps_ui_m3_num(btn, LV_STYLE_BORDER_OPA, LV_OPA_TRANSP, 0);
-    }
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS,
-                 st->radius == LV_RADIUS_CIRCLE ? st->radius : ps_ui_m3_scale_px(st->radius), 0);
-    /* Focus/checked states must never draw a white or primary ring. */
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUS_KEY);
-}
-
-static void button_label_state_cb(lv_event_t *e) {
-    lv_obj_t *button = lv_event_get_current_target(e);
-    lv_obj_t *label = lv_event_get_user_data(e);
-    lv_obj_set_state(label, LV_STATE_CHECKED, lv_obj_has_state(button, LV_STATE_CHECKED));
-    lv_obj_set_state(label, LV_STATE_DISABLED, lv_obj_has_state(button, LV_STATE_DISABLED));
-}
+#include "src/misc/lv_timer_private.h"
 
 static void set_pad_hor(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, value, sel);
     ps_ui_m3_num(obj, LV_STYLE_PAD_RIGHT, value, sel);
 }
 
-static void set_pad_ver(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
+static void set_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
+    set_pad_hor(obj, value, sel);
     ps_ui_m3_num(obj, LV_STYLE_PAD_TOP, value, sel);
     ps_ui_m3_num(obj, LV_STYLE_PAD_BOTTOM, value, sel);
 }
 
-static void set_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
-    set_pad_hor(obj, value, sel);
-    set_pad_ver(obj, value, sel);
+static void template_free(lv_event_t *event) {
+    lv_free(lv_event_get_user_data(event));
 }
 
-static void allow_child_shadows(lv_obj_t *obj, int32_t ext_px) {
-    lv_obj_set_overflow_visible(obj, true);
-    lv_obj_set_ext_draw_size(obj, ext_px);
-    lv_obj_refresh_ext_draw_size(obj);
+typedef struct {
+    lv_obj_t *root;
+    lv_timer_cb_t tick;
+    void *state;
+    void (*settle)(void *state);
+} button_clock_t;
+
+static void button_clock_tick(lv_timer_t *clock) {
+    button_clock_t *gate = lv_timer_get_user_data(clock);
+    bool suspend = ps_ui_m3_motion_suspended() || !lv_obj_is_visible(gate->root);
+    if (suspend) {
+        lv_timer_pause(clock);
+        if (!gate->settle)
+            return;
+        gate->settle(gate->state);
+    }
+
+    /* The template ticks use their own state as timer user data. */
+    lv_timer_set_user_data(clock, gate->state);
+    gate->tick(clock);
+    lv_timer_set_user_data(clock, gate);
 }
 
-static lv_obj_t *make_button(lv_obj_t *parent, const char *label,
-                             ps_ui_m3_button_variant_t variant) {
-    variant_style_t st = variant_style(variant);
-    bool compact = ps_ui_m3_compact();
-    bool estop = variant == PS_UI_M3_BUTTON_ESTOP;
-    int32_t min_h = estop ? (compact ? 44 : 48) : (compact ? 32 : 44);
+static bool gate_button_clock(lv_obj_t *root, lv_timer_t *clock, void (*settle)(void *)) {
+    if (!clock)
+        return true;
+    button_clock_t *gate = lv_malloc(sizeof(*gate));
+    if (!gate)
+        return false;
+    *gate = (button_clock_t){root, clock->timer_cb, lv_timer_get_user_data(clock), settle};
+    if (!lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, gate)) {
+        lv_free(gate);
+        return false;
+    }
+    lv_timer_set_user_data(clock, gate);
+    lv_timer_set_cb(clock, button_clock_tick);
+    return true;
+}
 
-    lv_obj_t *btn = lv_button_create(parent);
-    if (!btn)
-        return NULL;
-    lv_obj_set_scrollable(btn, false);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(min_h), 0);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(compact ? 40 : 64), 0);
-    set_pad_hor(btn, ps_ui_m3_scale_px(compact ? 8 : 16), 0);
-    set_pad_ver(btn, ps_ui_m3_scale_px(compact ? 4 : 8), 0);
-    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(
-        btn, ps_ui_m3_scale_px(compact ? 8 : 6)); /* >= 48 px compact touch target */
-    apply_variant(btn, &st);
-    apply_morph(btn);
-    if (st.solid)
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_80, LV_STATE_PRESSED);
-    lv_obj_t *text = ps_ui_m3_label_create(btn, label, PS_UI_M3_TEXT_LABEL, st.fg);
-    if (!text)
-        return btn;
-    if (compact || st.emphasis)
-        ps_ui_m3_ptr(
-            text, LV_STYLE_TEXT_FONT,
-            ps_ui_m3_tokens_font_resolve(compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(16)),
-            0);
-    ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
-                 ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);
-    lv_obj_center(text);
-    if (!st.danger) {
+static void settle_ripple(m3_ripple_t *ripple) {
+    ripple->active = false;
+    ripple->lifting = false;
+    if (ripple->dot)
+        lv_obj_set_hidden(ripple->dot, true);
+}
+
+static void settle_spring(m3_spring_t *spring) {
+    spring->position = spring->target;
+    spring->velocity = 0;
+}
+
+static void button_settle(void *state) {
+    m3_tpl_button_state_t *tpl = state;
+    settle_spring(&tpl->corner);
+    settle_ripple(&tpl->ripple);
+}
+
+static void icon_settle(void *state) {
+    m3_tpl_icon_button_state_t *tpl = state;
+    settle_spring(&tpl->corner);
+    settle_ripple(&tpl->ripple);
+}
+
+static void toggle_settle(void *state) {
+    m3_tpl_toggle_button_state_t *tpl = state;
+    settle_spring(&tpl->corner);
+    settle_ripple(&tpl->ripple);
+}
+
+static void group_settle(void *state) {
+    m3_tpl_button_group_state_t *tpl = state;
+    for (unsigned i = 0; i < tpl->cfg.count; ++i) {
+        settle_spring(&tpl->segments[i].selection);
+        settle_ripple(&tpl->segments[i].ripple);
+    }
+}
+
+static void split_settle(void *state) {
+    m3_tpl_split_button_state_t *tpl = state;
+    settle_spring(&tpl->leading.joint);
+    settle_spring(&tpl->trailing.joint);
+    settle_ripple(&tpl->leading.ripple);
+    settle_ripple(&tpl->trailing.ripple);
+    lv_obj_invalidate(tpl->leading.face);
+    lv_obj_invalidate(tpl->trailing.face);
+}
+
+static void child_draw_extent(lv_event_t *event) {
+    int32_t *extent = lv_event_get_param(event);
+    *extent = LV_MAX(*extent, ps_ui_m3_scale_px(8));
+}
+
+static void allow_child_draw(lv_obj_t *root) {
+    lv_obj_set_overflow_visible(root, true);
+    lv_obj_add_event_cb(root, child_draw_extent, LV_EVENT_REFR_EXT_DRAW_SIZE, NULL);
+    lv_obj_refresh_ext_draw_size(root);
+}
+
+static void *button_event_data(lv_obj_t *obj, lv_event_cb_t callback) {
+    for (uint32_t i = 0; i < lv_obj_get_event_count(obj); ++i) {
+        lv_event_dsc_t *event = lv_obj_get_event_dsc(obj, i);
+        if (lv_event_dsc_get_cb(event) == callback)
+            return lv_event_dsc_get_user_data(event);
+    }
+    return NULL;
+}
+
+static void guard_disabled_click(lv_event_t *event) {
+    if (lv_obj_has_state(lv_event_get_current_target(event), LV_STATE_DISABLED))
+        lv_event_stop_processing(event);
+}
+
+static void draw_button_face(lv_event_t *event) {
+    lv_obj_t *face = lv_event_get_user_data(event);
+    lv_obj_redraw(lv_event_get_layer(event), face);
+}
+
+static void fit_button_face(lv_event_t *event) {
+    lv_obj_t *root = lv_event_get_current_target(event);
+    lv_obj_t *face = lv_event_get_user_data(event);
+    lv_obj_set_size(face, lv_obj_get_width(root), lv_obj_get_height(root));
+}
+
+static void expose_button_label(lv_obj_t *root, lv_obj_t *face, lv_obj_t *label) {
+    /* Existing callers use child zero for the label, and style and resize the touch root.
+     * Paint the template face in the root's draw pass so it stays behind that label. */
+    lv_obj_set_parent(label, root);
+    lv_obj_move_to_index(label, 0);
+    lv_obj_center(label);
+    lv_obj_set_floating(face, true);
+    ps_ui_m3_num(face, LV_STYLE_OPA_LAYERED, LV_OPA_TRANSP, 0);
+    lv_obj_add_event_cb(root, draw_button_face, LV_EVENT_DRAW_MAIN_END, face);
+    lv_obj_add_event_cb(root, fit_button_face, LV_EVENT_SIZE_CHANGED, face);
+    allow_child_draw(root);
+}
+
+static m3_button_variant_t button_variant(ps_ui_m3_button_variant_t variant) {
+    switch (variant) {
+    case PS_UI_M3_BUTTON_TONAL:
+    case PS_UI_M3_BUTTON_STANDARD:
+        return M3_BUTTON_TONAL;
+    case PS_UI_M3_BUTTON_OUTLINED:
+        return M3_BUTTON_OUTLINED;
+    case PS_UI_M3_BUTTON_TEXT:
+        return M3_BUTTON_TEXT;
+    default:
+        return M3_BUTTON_FILLED;
+    }
+}
+
+static void apply_button_overrides(m3_tpl_button_state_t *tpl, ps_ui_m3_button_variant_t variant) {
+    lv_obj_t *face = tpl->face;
+    lv_obj_t *label = tpl->label;
+    bool danger = variant == PS_UI_M3_BUTTON_DANGER || variant == PS_UI_M3_BUTTON_ESTOP;
+    if (danger) {
+        ps_ui_m3_role(face, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ERROR, LV_STATE_USER_1);
+        ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_ERROR, LV_STATE_USER_1);
+        ps_ui_m3_num(face, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_USER_1);
+        ps_ui_m3_num(face, LV_STYLE_BORDER_WIDTH, 1, LV_STATE_USER_1);
+        ps_ui_m3_color(face, LV_STYLE_BORDER_COLOR,
+                       lv_color_mix(lv_color_black(), tpl->ctx->colors.error, LV_OPA_30),
+                       LV_STATE_USER_1);
+    } else if (variant == PS_UI_M3_BUTTON_STANDARD) {
+        ps_ui_m3_role(face, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+                      LV_STATE_USER_1);
+        ps_ui_m3_role(face, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, LV_STATE_USER_1);
+        ps_ui_m3_num(face, LV_STYLE_BORDER_WIDTH, 1, LV_STATE_USER_1);
+        ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_USER_1);
+    }
+    if (danger || variant == PS_UI_M3_BUTTON_STANDARD) {
+        lv_obj_add_state(face, LV_STATE_USER_1);
+        lv_obj_add_state(label, LV_STATE_USER_1);
+    }
+
+    if (!danger) {
         bool tonal = variant == PS_UI_M3_BUTTON_TONAL;
-        ps_ui_m3_role(btn, LV_STYLE_BG_COLOR,
+        ps_ui_m3_role(face, LV_STYLE_BG_COLOR,
                       tonal ? PS_UI_M3_ROLE_PRIMARY : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
                       LV_STATE_CHECKED);
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_COVER, LV_STATE_CHECKED);
-        lv_obj_add_style(text,
-                         ps_ui_m3_fg_style(tonal ? PS_UI_M3_ROLE_ON_PRIMARY
-                                                 : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER),
-                         LV_STATE_CHECKED);
+        ps_ui_m3_num(face, LV_STYLE_BG_OPA, LV_OPA_COVER, LV_STATE_CHECKED);
+        ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR,
+                      tonal ? PS_UI_M3_ROLE_ON_PRIMARY : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER,
+                      LV_STATE_CHECKED);
     }
-    ps_ui_m3_role(btn, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_BG_OPA, st.solid ? (LV_OPA_COVER * 12 + 50) / 100 : LV_OPA_TRANSP,
+
+    ps_ui_m3_role(face, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ON_SURFACE,
+                  LV_STATE_DISABLED | LV_STATE_USER_1);
+    ps_ui_m3_num(face, LV_STYLE_BG_OPA,
+                 tpl->cfg.variant == M3_BUTTON_OUTLINED || tpl->cfg.variant == M3_BUTTON_TEXT
+                     ? LV_OPA_TRANSP
+                     : M3_DISABLED_CONTAINER,
                  LV_STATE_DISABLED);
-    ps_ui_m3_role(btn, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_OPA, LV_OPA_20, LV_STATE_DISABLED);
-    ps_ui_m3_num(btn, LV_STYLE_RECOLOR_OPA, LV_OPA_TRANSP, LV_STATE_DISABLED);
-    lv_obj_add_style(text, ps_ui_m3_fg_style(PS_UI_M3_ROLE_ON_SURFACE), LV_STATE_DISABLED);
-    ps_ui_m3_num(text, LV_STYLE_TEXT_OPA, LV_OPA_70, LV_STATE_DISABLED);
-    lv_obj_add_event_cb(btn, button_label_state_cb, LV_EVENT_STATE_CHANGED, text);
-    return btn;
+    ps_ui_m3_role(face, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
+    ps_ui_m3_role(face, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
+    ps_ui_m3_role(face, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_ON_SURFACE,
+                  LV_STATE_DISABLED | LV_STATE_USER_1);
+    ps_ui_m3_num(face, LV_STYLE_BORDER_OPA, M3_DISABLED_CONTAINER, LV_STATE_DISABLED);
+    ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE, LV_STATE_DISABLED);
+    ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SURFACE,
+                  LV_STATE_DISABLED | LV_STATE_USER_1);
+    ps_ui_m3_num(label, LV_STYLE_TEXT_OPA, LV_OPA_70, LV_STATE_DISABLED);
+}
+
+static void button_state_changed(lv_event_t *event) {
+    m3_tpl_button_state_t *tpl = lv_event_get_user_data(event);
+    lv_obj_t *root = tpl->root;
+    tpl->cfg.disabled = lv_obj_has_state(root, LV_STATE_DISABLED);
+    bool checked = lv_obj_has_state(root, LV_STATE_CHECKED);
+    lv_obj_set_state(tpl->face, LV_STATE_DISABLED, tpl->cfg.disabled);
+    lv_obj_set_state(tpl->face, LV_STATE_CHECKED, checked);
+    lv_obj_set_state(tpl->label, LV_STATE_DISABLED, tpl->cfg.disabled);
+    lv_obj_set_state(tpl->label, LV_STATE_CHECKED, checked);
 }
 
 lv_obj_t *ps_ui_m3_button_create(lv_obj_t *parent, const char *label,
                                  ps_ui_m3_button_variant_t variant) {
-    return make_button(parent, label, variant);
+    if (!parent)
+        return NULL;
+    m3_tpl_button_state_t *tpl = lv_malloc(sizeof(*tpl));
+    if (!tpl)
+        return NULL;
+    bool compact = ps_ui_m3_compact();
+    bool estop = variant == PS_UI_M3_BUTTON_ESTOP;
+    bool emphasis = variant == PS_UI_M3_BUTTON_FILLED || variant == PS_UI_M3_BUTTON_PILL ||
+                    variant == PS_UI_M3_BUTTON_DANGER || estop;
+    const m3_tpl_button_cfg_t cfg = {
+        .variant = button_variant(variant),
+        .size = compact ? M3_BUTTON_XS : M3_BUTTON_S,
+        .label = label,
+    };
+    lv_obj_t *root = m3_tpl_button_create(parent, ps_ui_m3_context(), tpl, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_button_destroy(tpl);
+        lv_free(tpl);
+        return NULL;
+    }
+
+    if (!tpl->clock || !gate_button_clock(root, tpl->clock, button_settle)) {
+        m3_tpl_button_destroy(tpl);
+        return NULL;
+    }
+
+    /* Keep PicoScreen's compact geometry and its bitmap font fallback for LV_SYMBOL glyphs. */
+    lv_obj_set_height(root, LV_SIZE_CONTENT);
+    int32_t min_height = estop ? (compact ? 44 : 48) : (compact ? 32 : 44);
+    ps_ui_m3_num(root, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(min_height), 0);
+    ps_ui_m3_num(root, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(compact ? 40 : 64), 0);
+    set_pad_all(root, ps_ui_m3_scale_px(compact ? 4 : 8), 0);
+    set_pad_hor(root, ps_ui_m3_scale_px(compact ? 8 : 16), 0);
+    lv_obj_set_flex_flow(root, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(root, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_scroll_on_focus(root, true);
+    lv_obj_set_ext_click_area(root, ps_ui_m3_scale_px(compact ? 8 : 6));
+    expose_button_label(root, tpl->face, tpl->label);
+    ps_ui_m3_ptr(tpl->label, LV_STYLE_TEXT_FONT,
+                 ps_ui_m3_font_resolve(ps_ui_m3_font_base(compact    ? 10
+                                                          : emphasis ? 16
+                                                                     : 14)),
+                 0);
+    apply_button_overrides(tpl, variant);
+    lv_obj_add_event_cb(root, button_state_changed, LV_EVENT_STATE_CHANGED, tpl);
+    lv_obj_add_event_cb(root, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+    lv_timer_pause(tpl->clock);
+    return root;
 }
 
 void ps_ui_m3_button_set_label(lv_obj_t *button, const char *label) {
@@ -229,49 +318,213 @@ bool ps_ui_m3_button_get_checked(const lv_obj_t *button) {
     return button && lv_obj_has_state((lv_obj_t *)button, LV_STATE_CHECKED);
 }
 
-lv_obj_t *ps_ui_m3_button_group_create(lv_obj_t *parent) {
-    lv_obj_t *group = lv_obj_create(parent);
-    if (!group)
+static void icon_disabled_changed(lv_event_t *event) {
+    m3_tpl_icon_button_state_t *tpl = lv_event_get_user_data(event);
+    bool disabled = lv_obj_has_state(tpl->root, LV_STATE_DISABLED);
+    if (tpl->cfg.disabled != disabled) {
+        m3_tpl_icon_button_cfg_t cfg = tpl->cfg;
+        int32_t width = lv_obj_get_style_width(tpl->root, 0);
+        int32_t height = lv_obj_get_style_height(tpl->root, 0);
+        cfg.disabled = disabled;
+        m3_tpl_icon_button_sync(tpl, &cfg);
+        lv_obj_set_size(tpl->root, width, height);
+    }
+}
+
+lv_obj_t *ps_ui_m3_icon_button_create(lv_obj_t *parent, m3_material_symbol_t symbol,
+                                      ps_ui_m3_button_variant_t variant) {
+    if (!parent || (unsigned)symbol >= M3_MATERIAL_SYMBOL_COUNT)
         return NULL;
-    lv_obj_set_scrollable(group, false);
-    lv_obj_set_size(group, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    ps_ui_m3_num(group, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(group, LV_STYLE_BORDER_WIDTH, 0, 0);
-    set_pad_all(group, 0, 0);
-    ps_ui_m3_num(group, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
+    m3_tpl_icon_button_state_t *tpl = lv_malloc(sizeof(*tpl));
+    if (!tpl)
+        return NULL;
+    m3_icon_button_variant_t style = M3_ICON_BUTTON_STANDARD;
+    switch (variant) {
+    case PS_UI_M3_BUTTON_TONAL:
+        style = M3_ICON_BUTTON_TONAL;
+        break;
+    case PS_UI_M3_BUTTON_OUTLINED:
+        style = M3_ICON_BUTTON_OUTLINED;
+        break;
+    case PS_UI_M3_BUTTON_FILLED:
+        style = M3_ICON_BUTTON_FILLED;
+        break;
+    default:
+        break;
+    }
+    m3_tpl_icon_button_cfg_t cfg = {
+        .variant = style, .size = M3_ICON_BUTTON_S, .width = M3_ICON_BUTTON_DEFAULT};
+    const m3_context_t *ctx = ps_ui_m3_context();
+    lv_obj_t *root = m3_tpl_icon_button_create(parent, ctx, tpl, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_icon_button_destroy(tpl);
+        lv_free(tpl);
+        return NULL;
+    }
+    if (!gate_button_clock(root, tpl->clock, icon_settle)) {
+        m3_tpl_icon_button_destroy(tpl);
+        return NULL;
+    }
+    if (m3_material_symbol_apply_sized(tpl->icon, symbol, ctx->density, tpl->ink, 24)) {
+        cfg.icon = lv_image_get_src(tpl->icon);
+        m3_tpl_icon_button_sync(tpl, &cfg);
+    }
+    lv_obj_add_event_cb(root, icon_disabled_changed, LV_EVENT_STATE_CHANGED, tpl);
+    lv_obj_add_event_cb(root, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+    return root;
+}
+
+static void toggle_changed(bool checked, void *user) {
+    m3_tpl_toggle_button_state_t *tpl = user;
+    lv_obj_set_state(tpl->root, LV_STATE_CHECKED, checked);
+}
+
+static void toggle_state_changed(lv_event_t *event) {
+    m3_tpl_toggle_button_state_t *tpl = lv_event_get_user_data(event);
+    lv_obj_t *root = tpl->root;
+    bool checked = lv_obj_has_state(root, LV_STATE_CHECKED);
+    bool disabled = lv_obj_has_state(root, LV_STATE_DISABLED);
+    if (tpl->cfg.checked == checked && tpl->cfg.disabled == disabled)
+        return;
+
+    int32_t width = lv_obj_get_style_width(root, 0);
+    int32_t height = lv_obj_get_style_height(root, 0);
+    int32_t face_width = lv_obj_get_style_width(tpl->face, 0);
+    int32_t face_height = lv_obj_get_style_height(tpl->face, 0);
+    const lv_font_t *font = lv_obj_get_style_text_font(tpl->label, 0);
+    m3_tpl_toggle_button_cfg_t cfg = tpl->cfg;
+    cfg.label = lv_label_get_text(tpl->label);
+    cfg.checked = checked;
+    cfg.disabled = disabled;
+    m3_tpl_toggle_button_sync(tpl, &cfg);
+    tpl->cfg.label = NULL;
+    lv_obj_set_size(root, width, height);
+    lv_obj_set_size(tpl->face, face_width, face_height);
+    ps_ui_m3_ptr(tpl->label, LV_STYLE_TEXT_FONT, font, 0);
+}
+
+lv_obj_t *ps_ui_m3_toggle_button_create(lv_obj_t *parent, const char *label, bool checked) {
+    if (!parent)
+        return NULL;
+    m3_tpl_toggle_button_state_t *tpl = lv_malloc(sizeof(*tpl));
+    if (!tpl)
+        return NULL;
+    const m3_tpl_toggle_button_cfg_t cfg = {
+        .variant = M3_TOGGLE_BUTTON_OUTLINED,
+        .size = M3_TOGGLE_BUTTON_XS,
+        .label = label,
+        .change = toggle_changed,
+        .user = tpl,
+        .square = true,
+        .checked = checked,
+    };
+    lv_obj_t *root = m3_tpl_toggle_button_create(parent, ps_ui_m3_context(), tpl, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_toggle_button_destroy(tpl);
+        lv_free(tpl);
+        return NULL;
+    }
+    if (!gate_button_clock(root, tpl->clock, toggle_settle)) {
+        m3_tpl_toggle_button_destroy(tpl);
+        return NULL;
+    }
+    expose_button_label(root, tpl->face, tpl->label);
+    lv_obj_set_state(root, LV_STATE_CHECKED, checked);
+    lv_obj_add_event_cb(root, toggle_state_changed, LV_EVENT_STATE_CHANGED, tpl);
+    lv_obj_add_event_cb(root, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+    return root;
+}
+
+static void connected_segment_state(lv_event_t *event);
+
+static void group_detach_segments(lv_event_t *event) {
+    m3_tpl_button_group_state_t *tpl = lv_event_get_user_data(event);
+    for (unsigned i = 0; i < tpl->cfg.count; ++i)
+        lv_obj_remove_event_cb(tpl->segments[i].touch, connected_segment_state);
+}
+
+static lv_obj_t *group_create(lv_obj_t *parent, m3_button_group_variant_t variant) {
+    if (!parent)
+        return NULL;
+    m3_tpl_button_group_state_t *tpl = lv_malloc(sizeof(*tpl));
+    if (!tpl)
+        return NULL;
+    const m3_tpl_button_group_cfg_t cfg = {.variant = variant};
+    lv_obj_t *group = m3_tpl_button_group_create(parent, ps_ui_m3_context(), tpl, &cfg);
+    if (!group || !lv_obj_add_event_cb(group, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_button_group_destroy(tpl);
+        lv_free(tpl);
+        return NULL;
+    }
+    if (!gate_button_clock(group, tpl->clock, group_settle)) {
+        m3_tpl_button_group_destroy(tpl);
+        return NULL;
+    }
+    if (!lv_obj_add_event_cb(group, group_detach_segments, LV_EVENT_DELETE | LV_EVENT_PREPROCESS,
+                             tpl)) {
+        m3_tpl_button_group_destroy(tpl);
+        return NULL;
+    }
+    lv_obj_set_size(group, variant == M3_BUTTON_GROUP_CONNECTED ? LV_PCT(100) : LV_SIZE_CONTENT,
+                    LV_SIZE_CONTENT);
+    ps_ui_m3_num(group, LV_STYLE_PAD_COLUMN,
+                 ps_ui_m3_scale_px(variant == M3_BUTTON_GROUP_CONNECTED ? 2 : 8), 0);
     ps_ui_m3_num(group, LV_STYLE_PAD_ROW, ps_ui_m3_space(2), 0);
-    lv_obj_set_flex_flow(group, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_flow(group, variant == M3_BUTTON_GROUP_CONNECTED ? LV_FLEX_FLOW_ROW
+                                                                     : LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(group, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     return group;
 }
 
+lv_obj_t *ps_ui_m3_button_group_create(lv_obj_t *parent) {
+    /* The spaced API accepts existing buttons, so its children use the LVGL flex layout. */
+    return group_create(parent, M3_BUTTON_GROUP_SPACED);
+}
+
 void ps_ui_m3_button_group_add(lv_obj_t *group, lv_obj_t *button) {
-    if (!group || !button)
-        return;
-    if (lv_obj_get_parent(button) != group)
+    if (group && button && lv_obj_get_parent(button) != group)
         lv_obj_set_parent(button, group);
 }
 
 lv_obj_t *ps_ui_m3_split_button_create(lv_obj_t *parent, const char *label,
                                        const char *menu_label) {
-    lv_obj_t *row = lv_obj_create(parent);
-    if (!row)
+    if (!parent)
         return NULL;
-    lv_obj_set_scrollable(row, false);
-    lv_obj_set_size(row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-    ps_ui_m3_num(row, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(row, LV_STYLE_BORDER_WIDTH, 0, 0);
-    set_pad_all(row, 0, 0);
-    ps_ui_m3_num(row, LV_STYLE_PAD_COLUMN, 2, 0);
-    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
-    ps_ui_m3_button_create(row, label, PS_UI_M3_BUTTON_FILLED);
-    lv_obj_t *menu_btn =
-        ps_ui_m3_button_create(row, menu_label ? menu_label : "v", PS_UI_M3_BUTTON_TONAL);
-    if (!menu_btn)
-        return row;
-    ps_ui_m3_num(menu_btn, LV_STYLE_MIN_WIDTH, 48, 0);
-    set_pad_hor(menu_btn, 8, 0);
-    return row;
+    m3_tpl_split_button_state_t *tpl = lv_malloc(sizeof(*tpl));
+    if (!tpl)
+        return NULL;
+    const m3_tpl_split_button_cfg_t cfg = {
+        .variant = M3_SPLIT_BUTTON_FILLED,
+        .size = ps_ui_m3_compact() ? M3_SPLIT_BUTTON_XS : M3_SPLIT_BUTTON_S,
+        .label = label,
+    };
+    lv_obj_t *root = m3_tpl_split_button_create(parent, ps_ui_m3_context(), tpl, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_split_button_destroy(tpl);
+        lv_free(tpl);
+        return NULL;
+    }
+    if (!gate_button_clock(root, tpl->clock, split_settle)) {
+        m3_tpl_split_button_destroy(tpl);
+        return NULL;
+    }
+    lv_obj_t *menu = tpl->trailing.face;
+    ps_ui_m3_num(menu, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(48), 0);
+    lv_obj_add_event_cb(tpl->leading.face, guard_disabled_click,
+                        LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+    lv_obj_add_event_cb(menu, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+    if (menu_label) {
+        lv_obj_t *text =
+            ps_ui_m3_label_create(menu, menu_label, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_PRIMARY);
+        if (!text) {
+            m3_tpl_split_button_destroy(tpl);
+            return NULL;
+        }
+        lv_obj_center(text);
+        lv_obj_set_hidden(tpl->chevron, true);
+    }
+    lv_timer_pause(tpl->clock);
+    return root;
 }
 
 /* Hold-to-confirm state and callbacks. */
@@ -317,14 +570,7 @@ static void hold_delete_cb(lv_event_t *e) {
 }
 
 static hold_state_t *hold_state(lv_obj_t *btn) {
-    hold_state_t *st = NULL;
-    for (uint32_t i = 0; i < lv_obj_get_event_count(btn); i++) {
-        lv_event_dsc_t *event = lv_obj_get_event_dsc(btn, i);
-        if (event && lv_event_dsc_get_cb(event) == hold_delete_cb) {
-            st = lv_event_dsc_get_user_data(event);
-            break;
-        }
-    }
+    hold_state_t *st = button_event_data(btn, hold_delete_cb);
     if (!st) {
         st = lv_malloc(sizeof(*st));
         if (!st)
@@ -363,79 +609,84 @@ void ps_ui_m3_hold_button_set_cb(lv_obj_t *button, lv_event_cb_t on_complete) {
         st->cb = on_complete;
 }
 
-/* Floating toolbar and paired action button. */
-static void elevation(lv_obj_t *obj) {
-    m3_elevation_apply_dp(obj, ps_ui_m3_layout_density(), ps_ui_m3_role_color(PS_UI_M3_ROLE_SHADOW),
-                          12.0F, 3.0F, false);
-    if (ps_ui_m3_dark())
-        ps_ui_m3_num(obj, LV_STYLE_SHADOW_OPA, LV_OPA_60, 0);
-}
-
-static lv_obj_t *toolbar_row(lv_obj_t *parent) {
-    lv_obj_t *obj = lv_obj_create(parent);
-    if (!obj)
-        return NULL;
-    lv_obj_remove_style_all(obj);
-    lv_obj_set_scrollable(obj, false);
-    lv_obj_set_clickable(obj, false);
-    lv_obj_set_flex_flow(obj, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(obj, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    return obj;
-}
-
-static lv_obj_t *toolbar_button(lv_obj_t *parent, const ps_ui_m3_toolbar_action_t *action,
-                                bool fab) {
-    ps_ui_m3_button_variant_t variant = fab                  ? PS_UI_M3_BUTTON_FILLED
-                                        : action->emphasized ? PS_UI_M3_BUTTON_TONAL
-                                                             : PS_UI_M3_BUTTON_TEXT;
-    lv_obj_t *button = ps_ui_m3_button_create(parent, action->icon, variant);
-    if (!button)
-        return NULL;
-    int32_t size = ps_ui_m3_scale_px(fab ? 44 : 34);
-    lv_obj_set_size(button, size, size);
-    ps_ui_m3_num(button, LV_STYLE_MIN_HEIGHT, 0, 0);
-    ps_ui_m3_num(button, LV_STYLE_MIN_WIDTH, 0, 0);
-    set_pad_all(button, 0, 0);
-    ps_ui_m3_num(button, LV_STYLE_RADIUS, ps_ui_m3_scale_px(fab ? 14 : 17), 0);
-    lv_obj_set_ext_click_area(button, ps_ui_m3_scale_px(fab ? 2 : 7));
+static void toolbar_bind_action(lv_obj_t *button, const ps_ui_m3_toolbar_action_t *action) {
     lv_obj_set_state(button, LV_STATE_DISABLED, action->disabled);
     if (action->clicked)
         lv_obj_add_event_cb(button, action->clicked, LV_EVENT_CLICKED, action->user_data);
-    if (fab)
-        elevation(button);
-    return button;
 }
 
 lv_obj_t *ps_ui_m3_floating_toolbar_create(lv_obj_t *parent,
                                            const ps_ui_m3_toolbar_action_t *actions, uint32_t count,
                                            const ps_ui_m3_toolbar_action_t *fab) {
-    lv_obj_t *outer = toolbar_row(parent);
-    if (!outer)
+    if (!parent)
         return NULL;
-    lv_obj_set_size(outer, LV_PCT(100), LV_SIZE_CONTENT);
-    ps_ui_m3_num(outer, LV_STYLE_PAD_COLUMN, ps_ui_m3_scale_px(10), 0);
-    allow_child_shadows(outer, ps_ui_m3_scale_px(18));
-
-    lv_obj_t *bar = toolbar_row(outer);
-    if (!bar)
-        return outer;
-    lv_obj_set_size(bar, LV_SIZE_CONTENT, ps_ui_m3_scale_px(44));
-    bool dark = ps_ui_m3_dark();
-    ps_ui_m3_style_apply_fill(bar,
-                              dark ? PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH : PS_UI_M3_ROLE_SURFACE);
-    ps_ui_m3_num(bar, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-    ps_ui_m3_num(bar, LV_STYLE_BORDER_WIDTH, dark ? 1 : 0, 0);
-    ps_ui_m3_role(bar, LV_STYLE_BORDER_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, 0);
-    ps_ui_m3_num(bar, LV_STYLE_BORDER_OPA, LV_OPA_40, 0);
-    set_pad_hor(bar, ps_ui_m3_scale_px(8), 0);
-    ps_ui_m3_num(bar, LV_STYLE_PAD_COLUMN, ps_ui_m3_scale_px(6), 0);
-    elevation(bar);
-    if (actions) {
-        for (uint32_t i = 0; i < count; ++i)
-            toolbar_button(bar, &actions[i], false);
+    if (!actions)
+        count = 0;
+    if (count > INT32_MAX / 64U)
+        return NULL;
+    m3_tpl_floating_toolbar_state_t *tpl = lv_malloc(sizeof(*tpl));
+    m3_floating_toolbar_action_t *items = count ? lv_malloc(count * sizeof(*items)) : NULL;
+    if (!tpl || (count && !items)) {
+        lv_free(tpl);
+        lv_free(items);
+        return NULL;
     }
-    if (fab)
-        toolbar_button(outer, fab, true);
+    lv_obj_t *outer = m3_box(parent);
+    lv_obj_set_size(outer, LV_PCT(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(outer, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_flex_align(outer, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    ps_ui_m3_num(outer, LV_STYLE_PAD_COLUMN, ps_ui_m3_space(2), 0);
+    ps_ui_m3_num(outer, LV_STYLE_PAD_ROW, ps_ui_m3_space(2), 0);
+    for (uint32_t i = 0; i < count; ++i)
+        items[i] = (m3_floating_toolbar_action_t){.label = actions[i].icon};
+
+    const m3_tpl_floating_toolbar_cfg_t cfg = {
+        .variant = M3_FLOATING_TOOLBAR_STANDARD,
+        .actions = items,
+        .action_count = count,
+    };
+    lv_obj_t *root = m3_tpl_floating_toolbar_create(outer, ps_ui_m3_context(), tpl, &cfg);
+    lv_free(items);
+    if (!root || !lv_obj_add_event_cb(root, template_free, LV_EVENT_DELETE, tpl)) {
+        m3_tpl_floating_toolbar_destroy(tpl);
+        lv_obj_delete(outer);
+        lv_free(tpl);
+        return NULL;
+    }
+    if (!gate_button_clock(root, tpl->clock, NULL)) {
+        lv_obj_delete(outer);
+        return NULL;
+    }
+    /* Include the floating bar in the card's flex layout while retaining its elevation. */
+    lv_obj_set_ignore_layout(root, false);
+    lv_obj_set_align(root, LV_ALIGN_DEFAULT);
+    allow_child_draw(root);
+    allow_child_draw(outer);
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_obj_t *item = lv_obj_get_child(tpl->bar, (int32_t)i);
+        lv_obj_t *label = lv_obj_get_child(item, -1);
+        ps_ui_m3_ptr(label, LV_STYLE_TEXT_FONT, ps_ui_m3_font_resolve(ps_ui_m3_font_base(16)), 0);
+        if (actions[i].emphasized && !actions[i].disabled) {
+            ps_ui_m3_style_apply_fill(item, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
+            ps_ui_m3_role(label, LV_STYLE_TEXT_COLOR, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER, 0);
+        }
+        ps_ui_m3_num(item, LV_STYLE_OPA, M3_DISABLED_CONTENT, LV_STATE_DISABLED);
+        lv_obj_add_event_cb(item, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS,
+                            NULL);
+        toolbar_bind_action(item, &actions[i]);
+    }
+    if (fab) {
+        /* The paired action can wrap below the bar on narrow print cards. */
+        lv_obj_t *button = ps_ui_m3_button_create(outer, fab->icon, PS_UI_M3_BUTTON_PILL);
+        if (button) {
+            int32_t size = ps_ui_m3_scale_px(48);
+            lv_obj_set_size(button, size, size);
+            ps_ui_m3_num(button, LV_STYLE_MIN_WIDTH, size, 0);
+            set_pad_all(button, 0, 0);
+            lv_obj_set_ext_click_area(button, 0);
+            toolbar_bind_action(button, fab);
+        }
+    }
     return outer;
 }
 
@@ -498,11 +749,7 @@ static lv_obj_t *bar_create(lv_obj_t *parent) {
 }
 
 lv_obj_t *ps_ui_m3_connected_group_create(lv_obj_t *parent) {
-    lv_obj_t *bar = bar_create(parent);
-    if (!bar)
-        return NULL;
-    ps_ui_m3_num(bar, LV_STYLE_PAD_COLUMN, ps_ui_m3_scale_px(3), 0);
-    return bar;
+    return group_create(parent, M3_BUTTON_GROUP_CONNECTED);
 }
 
 static lv_obj_t *bar_button(lv_obj_t *bar, const char *label) {
@@ -549,22 +796,108 @@ static void button_state(lv_obj_t *button, bool checked) {
         lv_obj_set_state(text, LV_STATE_CHECKED, checked);
 }
 
+typedef struct {
+    int32_t width, height;
+    const lv_font_t *font;
+} segment_layout_t;
+
+static void connected_sync(m3_tpl_button_group_state_t *tpl, m3_tpl_button_group_cfg_t *cfg,
+                           bool animate) {
+    lv_obj_t *root = tpl->root;
+    int32_t width = lv_obj_get_style_width(root, 0);
+    int32_t height = lv_obj_get_style_height(root, 0);
+    unsigned existing = tpl->cfg.count;
+    segment_layout_t layout[M3_BUTTON_GROUP_MAX_SEGMENTS];
+    for (unsigned i = 0; i < existing; ++i) {
+        m3_button_group_segment_state_t *segment = &tpl->segments[i];
+        layout[i] = (segment_layout_t){lv_obj_get_style_width(segment->touch, 0),
+                                       lv_obj_get_style_height(segment->touch, 0),
+                                       lv_obj_get_style_text_font(segment->label, 0)};
+        cfg->segments[i].label = lv_label_get_text(segment->label);
+        cfg->segments[i].disabled = lv_obj_has_state(segment->touch, LV_STATE_DISABLED);
+        if (!animate) {
+            float target = (cfg->selected_mask & (UINT32_C(1) << i)) ? 1.0f : 0.0f;
+            segment->selection.position = target;
+            segment->selection.target = target;
+            segment->selection.velocity = 0;
+        }
+    }
+    m3_tpl_button_group_sync(tpl, cfg);
+    lv_obj_set_size(root, width, height);
+    for (unsigned i = 0; i < tpl->cfg.count; ++i) {
+        m3_button_group_segment_state_t *segment = &tpl->segments[i];
+        /* The template copies the text into its LVGL label during sync. */
+        tpl->cfg.segments[i].label = NULL;
+        if (i < existing) {
+            lv_obj_set_size(segment->touch, layout[i].width, layout[i].height);
+            ps_ui_m3_ptr(segment->label, LV_STYLE_TEXT_FONT, layout[i].font, 0);
+        }
+    }
+}
+
+static void connected_segment_state(lv_event_t *event) {
+    m3_button_group_segment_state_t *segment = lv_event_get_user_data(event);
+    m3_tpl_button_group_state_t *tpl = segment->group;
+    lv_obj_t *button = segment->touch;
+    bool disabled = lv_obj_has_state(button, LV_STATE_DISABLED);
+    bool checked = lv_obj_has_state(button, LV_STATE_CHECKED);
+    uint32_t bit = UINT32_C(1) << segment->index;
+    uint32_t mask = checked ? tpl->cfg.selected_mask | bit : tpl->cfg.selected_mask & ~bit;
+    if (mask != tpl->cfg.selected_mask || disabled != tpl->cfg.segments[segment->index].disabled) {
+        m3_tpl_button_group_cfg_t cfg = tpl->cfg;
+        cfg.selected_mask = mask;
+        cfg.multi_select = true;
+        connected_sync(tpl, &cfg, false);
+        tpl->cfg.multi_select = false;
+    }
+    lv_obj_set_state(segment->label, LV_STATE_DISABLED, disabled);
+}
+
 static void connected_clicked(lv_event_t *event) {
     lv_obj_t *button = lv_event_get_current_target(event);
-    if (!lv_obj_has_state(button, LV_STATE_DISABLED))
-        ps_ui_m3_connected_group_select(lv_obj_get_parent(button), lv_obj_get_index(button), true);
+    ps_ui_m3_connected_group_select(lv_obj_get_parent(button), lv_obj_get_index(button), true);
 }
 
 lv_obj_t *ps_ui_m3_connected_group_add(lv_obj_t *bar, const char *label, bool selected,
                                        lv_event_cb_t clicked, void *user_data) {
-    lv_obj_t *button = bar_button(bar, label);
-    if (!button)
+    m3_tpl_button_group_state_t *tpl = bar ? button_event_data(bar, group_detach_segments) : NULL;
+    if (!tpl)
         return NULL;
-    button_roles(button, PS_UI_M3_ROLE_SECONDARY_CONTAINER, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER,
-                 false);
-    button_roles(button, PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY, true);
+    unsigned i = tpl->cfg.count;
+    lv_obj_t *button;
+    if (i < M3_BUTTON_GROUP_MAX_SEGMENTS) {
+        m3_tpl_button_group_cfg_t cfg = tpl->cfg;
+        cfg.count++;
+        cfg.multi_select = true;
+        cfg.segments[i].label = label;
+        if (selected)
+            cfg.selected_mask |= UINT32_C(1) << i;
+        connected_sync(tpl, &cfg, false);
+        tpl->cfg.multi_select = false;
+
+        m3_button_group_segment_state_t *segment = &tpl->segments[i];
+        button = segment->touch;
+        expose_button_label(button, segment->face, segment->label);
+        int32_t height = ps_ui_m3_compact() ? 32 : 38;
+        lv_obj_set_size(button, LV_SIZE_CONTENT, ps_ui_m3_scale_px(height));
+        set_pad_hor(button, ps_ui_m3_scale_px(8), 0);
+        lv_obj_set_scroll_on_focus(button, true);
+        lv_obj_set_ext_click_area(button, ps_ui_m3_scale_px((48 - height) / 2));
+        ps_ui_m3_ptr(segment->label, LV_STYLE_TEXT_FONT,
+                     ps_ui_m3_font_resolve(ps_ui_m3_font_base(10)), 0);
+        lv_obj_add_event_cb(button, connected_segment_state, LV_EVENT_STATE_CHANGED, segment);
+    } else {
+        /* Retain the incremental API for callers with more than eight segments. */
+        button = bar_button(bar, label);
+        if (!button)
+            return NULL;
+        button_roles(button, PS_UI_M3_ROLE_SECONDARY_CONTAINER,
+                     PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER, false);
+        button_roles(button, PS_UI_M3_ROLE_SECONDARY, PS_UI_M3_ROLE_ON_SECONDARY, true);
+        radius_exec(button, ps_ui_m3_scale_px(selected ? 20 : 8));
+    }
     button_state(button, selected);
-    radius_exec(button, ps_ui_m3_scale_px(selected ? 20 : 8));
+    lv_obj_add_event_cb(button, guard_disabled_click, LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
     lv_obj_add_event_cb(button, connected_clicked, LV_EVENT_CLICKED, NULL);
     if (clicked)
         lv_obj_add_event_cb(button, clicked, LV_EVENT_CLICKED, user_data);
@@ -574,12 +907,22 @@ lv_obj_t *ps_ui_m3_connected_group_add(lv_obj_t *bar, const char *label, bool se
 void ps_ui_m3_connected_group_select(lv_obj_t *bar, uint32_t active, bool animate) {
     if (!bar || active >= lv_obj_get_child_count(bar))
         return;
+    m3_tpl_button_group_state_t *tpl = button_event_data(bar, group_detach_segments);
+    if (!tpl)
+        return;
+    uint32_t mask = active < tpl->cfg.count ? UINT32_C(1) << active : 0;
+    if (tpl->cfg.selected_mask != mask || !animate) {
+        m3_tpl_button_group_cfg_t cfg = tpl->cfg;
+        cfg.selected_mask = mask;
+        connected_sync(tpl, &cfg, animate);
+    }
     for (uint32_t i = 0; i < lv_obj_get_child_count(bar); ++i) {
         lv_obj_t *button = lv_obj_get_child(bar, (int32_t)i);
         bool selected = i == active;
-        int32_t old_radius = lv_obj_get_style_radius(button, 0);
         button_state(button, selected);
-        radius_set(button, old_radius, ps_ui_m3_scale_px(selected ? 20 : 8), animate);
+        if (i >= tpl->cfg.count)
+            radius_set(button, lv_obj_get_style_radius(button, 0),
+                       ps_ui_m3_scale_px(selected ? 20 : 8), animate);
     }
 }
 

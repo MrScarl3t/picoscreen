@@ -34,6 +34,9 @@ lv_obj_t *ps_ui_m3_button_create(lv_obj_t *parent, const char *label,
 void ps_ui_m3_button_set_label(lv_obj_t *button, const char *label);
 void ps_ui_m3_button_set_checked(lv_obj_t *button, bool checked);
 bool ps_ui_m3_button_get_checked(const lv_obj_t *button);
+lv_obj_t *ps_ui_m3_icon_button_create(lv_obj_t *parent, m3_material_symbol_t symbol,
+                                      ps_ui_m3_button_variant_t variant);
+lv_obj_t *ps_ui_m3_toggle_button_create(lv_obj_t *parent, const char *label, bool checked);
 /* Extend a button vertically and reserve the required space in its flex row. */
 void ps_ui_m3_button_extend_in_row(lv_obj_t *button, int32_t outset);
 

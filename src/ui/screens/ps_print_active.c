@@ -78,15 +78,15 @@ static void zoffset_step(lv_event_t *e) {
     int32_t direction = (int32_t)(intptr_t)lv_event_get_user_data(e);
     (void)ps_ui_intent_submit(ps_intent_zoffset(direction > 0 ? 0.02f : -0.02f));
 }
-static lv_obj_t *step_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *data) {
+static void step_button(lv_obj_t *parent, const char *text, lv_event_cb_t cb, void *data) {
     lv_obj_t *button = ps_ui_m3_button_create(parent, text, PS_UI_M3_BUTTON_OUTLINED);
-    ps_ui_dense(button);
-    ps_ui_compact_button(button, ps_ui_m3_scale_px(32));
-    lv_obj_set_ext_click_area(button, ps_ui_m3_scale_px(8));
-    if (!s_can_control)
-        lv_obj_add_state(button, LV_STATE_DISABLED);
+    if (!button)
+        return;
+    ps_ui_compact_button(button, LV_MAX(48, ps_ui_m3_scale_px(48)));
+    lv_obj_set_ext_click_area(button, 0);
+    ps_ui_text_font(lv_obj_get_child(button, 0), ps_ui_m3_font_base(12));
+    lv_obj_set_state(button, LV_STATE_DISABLED, !s_can_control);
     lv_obj_add_event_cb(button, cb, LV_EVENT_CLICKED, data);
-    return button;
 }
 static void temp_pressed(lv_event_t *event) {
     ps_heater_target heater = (ps_heater_target)(intptr_t)lv_event_get_user_data(event);
@@ -125,50 +125,46 @@ static lv_obj_t *temp_tile(lv_obj_t *parent, const char *name, lv_subject_t *cur
     ps_ui_text_font(tgt, ps_ui_m3_font_base(10));
     return tile.card;
 }
-/* Shared 40 px card shell: wrapped label on the left, stepper slot on the right. */
 static lv_obj_t *step_row(lv_obj_t *parent, const char *label) {
     ps_card_parts row = ps_ui_card(parent, NULL, PS_UI_M3_CARD_STANDARD);
-    lv_obj_set_width(row.card, LV_PCT(100));
-    lv_obj_set_height(row.card, ps_ui_m3_scale_px(40));
+    lv_obj_set_size(row.card, LV_PCT(100), LV_SIZE_CONTENT);
     ps_ui_card_inset(&row, PS_UI_CARD_TIGHT);
     lv_obj_set_flex_flow(row.body, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(row.body, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+    lv_obj_set_flex_align(row.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_t *text = ps_ui_label(row.body, label, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    lv_label_set_long_mode(text, LV_LABEL_LONG_WRAP);
-    /* Keep tuning labels on one line in compact layouts (U17). */
-    lv_obj_set_width(text, ps_ui_m3_scale_px(72));
+    lv_obj_set_width(text, 0);
+    lv_obj_set_flex_grow(text, 1);
     lv_label_set_long_mode(text, LV_LABEL_LONG_DOT);
-    lv_obj_set_height(text, LV_SIZE_CONTENT);
     ps_ui_text_font(text, ps_ui_m3_font_base(10));
     lv_obj_t *controls = ps_ui_row(row.body);
-    ps_ui_pad(controls, 0, 0, ps_ui_m3_scale_px(3));
+    ps_ui_pad(controls, 0, 0, ps_ui_m3_space(1));
     return controls;
 }
-static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject, const char *fmt,
-                     ps_intent_kind kind) {
-    lv_obj_t *controls = step_row(parent, label);
-    step_button(controls, "-", tune_step, (void *)((uintptr_t)kind << 1));
-    lv_obj_t *value =
-        ps_ui_bind_int(controls, subject, fmt, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_center(value);
-    lv_obj_set_width(value, ps_ui_m3_scale_px(46));
-    step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u));
-}
-static void zoffset_row(lv_obj_t *parent) {
-    lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
-    lv_obj_t *minus = step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
-    lv_obj_set_width(minus, ps_ui_m3_scale_px(36));
-    ps_ui_text_font(lv_obj_get_child(minus, 0), ps_ui_m3_font_base(10));
-    lv_obj_t *value = ps_ui_label(controls, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
-    lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
+
+static void step_value(lv_obj_t *value) {
     ps_ui_single_line(value);
     ps_ui_text_center(value);
     lv_obj_set_width(value, ps_ui_m3_scale_px(56));
     ps_ui_text_font(value, ps_ui_m3_font_base(10));
-    lv_obj_t *plus = step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
-    lv_obj_set_width(plus, ps_ui_m3_scale_px(36));
-    ps_ui_text_font(lv_obj_get_child(plus, 0), ps_ui_m3_font_base(10));
+}
+
+static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject, const char *fmt,
+                     ps_intent_kind kind) {
+    lv_obj_t *controls = step_row(parent, label);
+    step_button(controls, "-", tune_step, (void *)((uintptr_t)kind << 1));
+    step_value(
+        ps_ui_bind_int(controls, subject, fmt, PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE));
+    step_button(controls, "+", tune_step, (void *)(((uintptr_t)kind << 1) | 1u));
+}
+
+static void zoffset_row(lv_obj_t *parent) {
+    lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
+    step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
+    lv_obj_t *value = ps_ui_label(controls, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
+    lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
+    step_value(value);
+    step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
 }
 static void lock_pressed(lv_event_t *e) {
     bool locked = ps_overlays_locked();
@@ -242,13 +238,13 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
 
     const ps_ui_m3_toolbar_action_t actions[] = {
         {LV_SYMBOL_HOME, toolbar_nav, (void *)(intptr_t)PS_SCREEN_ID_home, false, false},
-        {LV_SYMBOL_PLAY, pause_pressed, NULL, true, !s_can_control || !paused},
-        {LV_SYMBOL_PAUSE, pause_pressed, NULL, false, !s_can_control || paused},
+        {paused ? LV_SYMBOL_PLAY : LV_SYMBOL_PAUSE, pause_pressed, NULL, true, !s_can_control},
         {">_", toolbar_nav, (void *)(intptr_t)PS_SCREEN_ID_console, false, false},
     };
     const ps_ui_m3_toolbar_action_t cancel = {LV_SYMBOL_CLOSE, cancel_pressed, NULL, false,
                                               !s_can_control};
-    ps_ui_m3_floating_toolbar_create(job.body, actions, 4, &cancel);
+    ps_ui_m3_floating_toolbar_create(job.body, actions, sizeof(actions) / sizeof(actions[0]),
+                                     &cancel);
     return job.card;
 }
 
@@ -275,6 +271,9 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     } else {
         lv_obj_set_height(side, LV_PCT(100));
         lv_obj_set_flex_grow(side, 1);
+        lv_obj_set_scrollable(side, true);
+        lv_obj_set_scroll_dir(side, LV_DIR_VER);
+        lv_obj_set_scrollbar_mode(side, LV_SCROLLBAR_MODE_ACTIVE);
     }
     ps_ui_pad(side, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
 

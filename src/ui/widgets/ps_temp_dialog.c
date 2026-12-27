@@ -7,6 +7,7 @@
  */
 #include "ui/widgets/ps_temp_dialog.h"
 
+#include "ui/widgets/ps_ui_button.h"
 #include "ui/widgets/ps_ui_modal.h"
 
 #include <math.h>
@@ -25,12 +26,6 @@ static const int32_t PS_TEMP_STEPS[3] = {1, 5, 10};
 static const int32_t PS_TEMP_PRESETS[3] = {210, 240, 260};
 static const char *const PS_TEMP_PRESET_NAMES[3] = {"PLA", "PETG", "ABS"};
 
-typedef enum {
-    PS_TEMP_BUTTON_TEXT = 0,
-    PS_TEMP_BUTTON_TONAL,
-    PS_TEMP_BUTTON_FILLED
-} ps_temp_button_variant_t;
-
 typedef struct ps_temp_state {
     float value;
     float saved;
@@ -41,7 +36,6 @@ typedef struct ps_temp_state {
     lv_obj_t *display;
     lv_obj_t *state;
     lv_obj_t *apply;
-    lv_obj_t *step_pills[3];
     lv_timer_t *hold;
     ps_temp_apply_cb_t on_apply;
     void *user_data;
@@ -79,14 +73,6 @@ static int32_t ps_temp_parse_buf(const char *buf) {
         value = value * 10 + (c - '0');
     }
     return value;
-}
-
-static void ps_temp_set_button_label(lv_obj_t *button, const char *label) {
-    if (!button)
-        return;
-    lv_obj_t *text = lv_obj_get_child(button, 0);
-    if (text)
-        lv_label_set_text(text, label ? label : "");
 }
 
 static lv_obj_t *ps_temp_label_create(lv_obj_t *parent, const char *text, const lv_font_t *font,
@@ -141,12 +127,12 @@ static void ps_temp_update_display(ps_temp_state_t *st) {
             lv_label_set_text(st->state, "Unsaved target");
         if (st->apply) {
             snprintf(out, sizeof(out), "Apply %d°C", (int)parsed);
-            ps_temp_set_button_label(st->apply, out);
+            ps_ui_m3_button_set_label(st->apply, out);
         }
     } else {
         if (st->state)
             lv_label_set_text(st->state, st->value > 0.0f ? "Target set" : "Heater off");
-        ps_temp_set_button_label(st->apply, "Done");
+        ps_ui_m3_button_set_label(st->apply, "Done");
     }
 }
 
@@ -157,33 +143,6 @@ static void ps_temp_set_value_raw(ps_temp_state_t *st, float value) {
     st->value = (float)deg;
     ps_temp_set_buf(st, deg);
     ps_temp_update_display(st);
-}
-
-static void ps_temp_select_step(ps_temp_state_t *st, int index) {
-    if (!st || index < 0 || index >= 3)
-        return;
-    st->step = PS_TEMP_STEPS[index];
-    for (int i = 0; i < 3; i++) {
-        lv_obj_t *pill = st->step_pills[i];
-        if (!pill)
-            continue;
-        bool selected = i == index;
-        lv_obj_set_state(pill, LV_STATE_CHECKED, selected);
-        lv_obj_t *label = lv_obj_get_child(pill, 0);
-        if (label)
-            lv_obj_set_state(label, LV_STATE_CHECKED, selected);
-        if (selected) {
-            ps_ui_m3_apply_bg(pill, PS_UI_M3_ROLE_PRIMARY);
-            ps_ui_m3_num(pill, LV_STYLE_RADIUS, ps_ui_m3_scale_px(20), 0);
-            if (label)
-                ps_ui_m3_apply_fg(label, PS_UI_M3_ROLE_ON_PRIMARY);
-        } else {
-            ps_ui_m3_apply_bg(pill, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
-            ps_ui_m3_num(pill, LV_STYLE_RADIUS, ps_ui_m3_scale_px(8), 0);
-            if (label)
-                ps_ui_m3_apply_fg(label, PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
-        }
-    }
 }
 
 static void ps_temp_dialog_deleted(lv_event_t *e) {
@@ -251,13 +210,7 @@ static void ps_temp_step_clicked(lv_event_t *e) {
     lv_obj_t *pill = lv_event_get_target(e);
     if (!st || !pill)
         return;
-    int step = (int)(intptr_t)lv_obj_get_user_data(pill);
-    for (int i = 0; i < 3; i++) {
-        if (PS_TEMP_STEPS[i] == step) {
-            ps_temp_select_step(st, i);
-            return;
-        }
-    }
+    st->step = (int)(intptr_t)lv_obj_get_user_data(pill);
 }
 
 static void ps_temp_key_clicked(lv_event_t *e) {
@@ -295,73 +248,6 @@ static void ps_temp_key_clicked(lv_event_t *e) {
     ps_temp_update_display(st);
 }
 
-static lv_obj_t *ps_temp_button_create(lv_obj_t *parent, const char *label,
-                                       ps_temp_button_variant_t variant, bool compact) {
-    if (!parent)
-        return NULL;
-    ps_ui_m3_color_role_t bg_role = PS_UI_M3_ROLE_SURFACE;
-    ps_ui_m3_color_role_t fg_role = PS_UI_M3_ROLE_PRIMARY;
-    bool solid = false;
-    bool emphasis = false;
-    switch (variant) {
-    case PS_TEMP_BUTTON_TONAL:
-        bg_role = PS_UI_M3_ROLE_SECONDARY_CONTAINER;
-        fg_role = PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER;
-        solid = true;
-        break;
-    case PS_TEMP_BUTTON_FILLED:
-        bg_role = PS_UI_M3_ROLE_PRIMARY;
-        fg_role = PS_UI_M3_ROLE_ON_PRIMARY;
-        solid = true;
-        emphasis = true;
-        break;
-    case PS_TEMP_BUTTON_TEXT:
-    default:
-        break;
-    }
-    int32_t min_h = compact ? 32 : 44;
-    int32_t min_w = compact ? 40 : 64;
-    int32_t pad_h = ps_ui_m3_scale_px(compact ? 8 : 16);
-    int32_t pad_v = ps_ui_m3_scale_px(compact ? 4 : 8);
-    lv_obj_t *btn = lv_button_create(parent);
-    if (!btn)
-        return NULL;
-    lv_obj_set_scrollable(btn, false);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, min_h, 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, min_w, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_LEFT, pad_h, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_RIGHT, pad_h, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_TOP, pad_v, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_BOTTOM, pad_v, 0);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(12), 0);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, 8);
-    if (solid) {
-        ps_ui_m3_apply_bg(btn, bg_role);
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_80, LV_STATE_PRESSED);
-    } else {
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    }
-    int32_t label_px = compact ? 10 : (emphasis ? 16 : 14);
-    lv_obj_t *text = ps_temp_label_px(btn, label, label_px, 500, fg_role);
-    if (!text) {
-        lv_obj_delete(btn);
-        return NULL;
-    }
-    lv_obj_center(text);
-    return btn;
-}
-
 static lv_obj_t *ps_temp_container_create(lv_obj_t *parent, lv_flex_flow_t flow) {
     if (!parent)
         return NULL;
@@ -379,43 +265,13 @@ static lv_obj_t *ps_temp_container_create(lv_obj_t *parent, lv_flex_flow_t flow)
     return box;
 }
 
-static lv_obj_t *ps_temp_step_pill_create(lv_obj_t *parent, const char *text) {
-    if (!parent)
-        return NULL;
-    lv_obj_t *pill = lv_button_create(parent);
-    if (!pill)
-        return NULL;
-    lv_obj_remove_style_all(pill);
-    lv_obj_set_scrollable(pill, false);
-    ps_ui_m3_num(pill, LV_STYLE_PAD_LEFT, ps_ui_m3_scale_px(8), 0);
-    ps_ui_m3_num(pill, LV_STYLE_PAD_RIGHT, ps_ui_m3_scale_px(8), 0);
-    ps_ui_m3_num(pill, LV_STYLE_PAD_TOP, 0, 0);
-    ps_ui_m3_num(pill, LV_STYLE_PAD_BOTTOM, 0, 0);
-    ps_ui_m3_num(pill, LV_STYLE_BORDER_WIDTH, 0, 0);
-    ps_ui_m3_num(pill, LV_STYLE_OUTLINE_WIDTH, ps_ui_m3_scale_px(1), LV_STATE_FOCUS_KEY);
-    ps_ui_m3_color(pill, LV_STYLE_OUTLINE_COLOR, ps_ui_m3_role_color(PS_UI_M3_ROLE_OUTLINE),
-                   LV_STATE_FOCUS_KEY);
-    lv_obj_t *label = ps_temp_label_px(pill, text, 12, 500, PS_UI_M3_ROLE_ON_SURFACE);
-    if (!label) {
-        lv_obj_delete(pill);
-        return NULL;
-    }
-    ps_ui_m3_num(label, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_center(label);
-    return pill;
-}
-
-static bool ps_temp_add_stepper(lv_obj_t *parent, ps_temp_state_t *st, const char *text, int delta,
-                                int32_t size, bool compact) {
-    lv_obj_t *btn = ps_temp_button_create(parent, text, PS_TEMP_BUTTON_TONAL, compact);
+static bool ps_temp_add_stepper(lv_obj_t *parent, ps_temp_state_t *st, m3_material_symbol_t symbol,
+                                int delta, int32_t size) {
+    lv_obj_t *btn = ps_ui_m3_icon_button_create(parent, symbol, PS_UI_M3_BUTTON_TONAL);
     if (!btn)
         return false;
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_LEFT, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_PAD_RIGHT, 0, 0);
     lv_obj_set_size(btn, size, size);
-    lv_obj_set_ext_click_area(btn, 8);
+    lv_obj_set_ext_click_area(btn, (ps_ui_m3_scale_px(48) - size + 1) / 2);
     lv_obj_set_user_data(btn, (void *)(intptr_t)delta);
     if (!ps_temp_add_cb(btn, ps_temp_stepper_pressed, LV_EVENT_PRESSED, st))
         return false;
@@ -433,14 +289,13 @@ static bool ps_temp_build_steppers(lv_obj_t *left, ps_temp_state_t *st, bool com
     lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    int32_t size = compact ? 32 : 38;
-    if (!ps_temp_add_stepper(row, st, "-", -1, size, compact))
-        return false;
-    return ps_temp_add_stepper(row, st, "+", 1, size, compact);
+    int32_t size = ps_ui_m3_scale_px(compact ? 40 : 48);
+    return ps_temp_add_stepper(row, st, M3_MATERIAL_SYMBOL_REMOVE, -1, size) &&
+           ps_temp_add_stepper(row, st, M3_MATERIAL_SYMBOL_ADD, 1, size);
 }
 
 static bool ps_temp_build_steps(lv_obj_t *left, ps_temp_state_t *st, bool compact) {
-    lv_obj_t *row = ps_temp_container_create(left, LV_FLEX_FLOW_ROW);
+    lv_obj_t *row = ps_ui_m3_connected_group_create(left);
     if (!row)
         return false;
     lv_obj_set_size(row, LV_PCT(100), compact ? 32 : 36);
@@ -449,7 +304,7 @@ static bool ps_temp_build_steps(lv_obj_t *left, ps_temp_state_t *st, bool compac
     for (int i = 0; i < 3; i++) {
         char text[8];
         snprintf(text, sizeof(text), "%d°", (int)PS_TEMP_STEPS[i]);
-        lv_obj_t *pill = ps_temp_step_pill_create(row, text);
+        lv_obj_t *pill = ps_ui_m3_connected_group_add(row, text, i == 1, NULL, NULL);
         if (!pill)
             return false;
         lv_obj_set_flex_grow(pill, 1);
@@ -457,11 +312,9 @@ static bool ps_temp_build_steps(lv_obj_t *left, ps_temp_state_t *st, bool compac
         lv_obj_set_height(pill, LV_PCT(100));
         lv_obj_set_ext_click_area(pill, 8);
         lv_obj_set_user_data(pill, (void *)(intptr_t)PS_TEMP_STEPS[i]);
-        st->step_pills[i] = pill;
         if (!ps_temp_add_cb(pill, ps_temp_step_clicked, LV_EVENT_CLICKED, st))
             return false;
     }
-    ps_temp_select_step(st, 1);
     return true;
 }
 
@@ -541,7 +394,7 @@ static bool ps_temp_build_keypad(lv_obj_t *body, ps_temp_state_t *st, bool compa
                           LV_FLEX_ALIGN_CENTER);
     static const char *const keys[] = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "<"};
     for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
-        lv_obj_t *btn = ps_temp_button_create(pad, keys[i], PS_TEMP_BUTTON_TONAL, compact);
+        lv_obj_t *btn = ps_ui_m3_button_create(pad, keys[i], PS_UI_M3_BUTTON_TONAL);
         if (!btn)
             return false;
         lv_obj_set_width(btn, LV_PCT(31));
@@ -565,12 +418,12 @@ static bool ps_temp_build_body(lv_obj_t *dialog, ps_temp_state_t *st, bool compa
     return ps_temp_build_keypad(body, st, compact);
 }
 
-static bool ps_temp_build_footer(lv_obj_t *dialog, ps_temp_state_t *st, bool compact) {
+static bool ps_temp_build_footer(lv_obj_t *dialog, ps_temp_state_t *st) {
     lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
-    lv_obj_t *cancel = ps_temp_button_create(footer, "Cancel", PS_TEMP_BUTTON_TEXT, compact);
+    lv_obj_t *cancel = ps_ui_m3_button_create(footer, "Cancel", PS_UI_M3_BUTTON_TEXT);
     if (!cancel)
         return false;
-    st->apply = ps_temp_button_create(footer, "Done", PS_TEMP_BUTTON_FILLED, compact);
+    st->apply = ps_ui_m3_button_create(footer, "Done", PS_UI_M3_BUTTON_FILLED);
     if (!st->apply)
         return false;
     lv_obj_set_flex_grow(st->apply, 1);
@@ -604,7 +457,7 @@ lv_obj_t *ps_temp_dialog_create(lv_obj_t *parent, const char *title, float initi
         return NULL;
     }
 
-    if (!ps_temp_build_body(dialog, st, compact) || !ps_temp_build_footer(dialog, st, compact)) {
+    if (!ps_temp_build_body(dialog, st, compact) || !ps_temp_build_footer(dialog, st)) {
         ps_ui_m3_modal_close(dialog);
         return NULL;
     }

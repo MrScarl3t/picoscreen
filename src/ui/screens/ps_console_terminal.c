@@ -161,12 +161,11 @@ static int32_t scroll_width(void) {
     return LV_MAX(on.x, off.x) + ps_ui_m3_scale_px(16);
 }
 static void scroll_pressed(lv_event_t *e) {
-    s_auto_scroll = !s_auto_scroll;
     lv_obj_t *toggle = lv_event_get_current_target(e);
+    s_auto_scroll = ps_ui_m3_button_get_checked(toggle);
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
     ps_ui_m3_button_set_label(toggle, text);
-    ps_ui_m3_button_set_checked(toggle, s_auto_scroll);
     if (s_auto_scroll && s_log_box) {
         lv_obj_update_layout(s_log_box);
         follow_latest(s_log_box);
@@ -176,18 +175,22 @@ void ps_console_terminal_tools(lv_obj_t *parent) {
     lv_obj_t *clear = ps_ui_m3_button_create(parent, PS_UI_TR(clear), PS_UI_M3_BUTTON_OUTLINED);
     char text[64];
     scroll_caption(text, sizeof(text), s_auto_scroll);
-    lv_obj_t *scroll = ps_ui_m3_button_create(parent, text, PS_UI_M3_BUTTON_TONAL);
-    lv_obj_set_width(scroll, scroll_width());
+    lv_obj_t *scroll = ps_ui_m3_toggle_button_create(parent, text, s_auto_scroll);
     lv_obj_t *const tools[] = {clear, scroll};
     for (size_t i = 0; i < sizeof(tools) / sizeof(tools[0]); ++i) {
+        if (!tools[i])
+            continue;
         ps_ui_dense(tools[i]);
         lv_obj_set_height(tools[i], ps_ui_m3_scale_px(32));
         lv_obj_set_ext_click_area(tools[i], ps_ui_m3_space(2));
         ps_ui_text_font(lv_obj_get_child(tools[i], 0), ps_ui_m3_font_base(10));
     }
-    ps_ui_m3_button_set_checked(scroll, s_auto_scroll);
-    lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
-    lv_obj_add_event_cb(scroll, scroll_pressed, LV_EVENT_CLICKED, NULL);
+    if (clear)
+        lv_obj_add_event_cb(clear, clear_pressed, LV_EVENT_CLICKED, NULL);
+    if (scroll) {
+        lv_obj_set_width(scroll, scroll_width());
+        lv_obj_add_event_cb(scroll, scroll_pressed, LV_EVENT_CLICKED, NULL);
+    }
 }
 static void send_pressed(lv_event_t *e) {
     lv_obj_t *input = lv_event_get_user_data(e);

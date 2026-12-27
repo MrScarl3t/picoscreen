@@ -9,8 +9,7 @@
 
 #include "m3_tpl_dialog.h"
 #include "m3_tpl_scrim.h"
-
-typedef enum { PS_MODAL_BUTTON_TEXT = 0, PS_MODAL_BUTTON_FILLED } ps_modal_button_variant_t;
+#include "ui/widgets/ps_ui_button.h"
 
 typedef struct {
     m3_tpl_scrim_state_t scrim;
@@ -36,72 +35,6 @@ static void ps_modal_pad_all(lv_obj_t *obj, int32_t px) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_BOTTOM, px, 0);
 }
 
-static void ps_modal_pad_hor(lv_obj_t *obj, int32_t px) {
-    ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, px, 0);
-    ps_ui_m3_num(obj, LV_STYLE_PAD_RIGHT, px, 0);
-}
-
-static void ps_modal_pad_ver(lv_obj_t *obj, int32_t px) {
-    ps_ui_m3_num(obj, LV_STYLE_PAD_TOP, px, 0);
-    ps_ui_m3_num(obj, LV_STYLE_PAD_BOTTOM, px, 0);
-}
-
-static void ps_modal_focus_clear(lv_obj_t *obj) {
-    ps_ui_m3_num(obj, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(obj, LV_STYLE_OUTLINE_WIDTH, 0, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(obj, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUSED);
-    ps_ui_m3_num(obj, LV_STYLE_OUTLINE_OPA, LV_OPA_TRANSP, LV_STATE_FOCUS_KEY);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUSED);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_WIDTH, 0, LV_STATE_FOCUS_KEY);
-}
-
-static lv_obj_t *ps_modal_button_create(lv_obj_t *parent, const char *label,
-                                        ps_modal_button_variant_t variant) {
-    if (!parent)
-        return NULL;
-    bool compact = ps_ui_m3_compact();
-    bool solid = variant == PS_MODAL_BUTTON_FILLED;
-    ps_ui_m3_color_role_t fg_role = solid ? PS_UI_M3_ROLE_ON_PRIMARY : PS_UI_M3_ROLE_PRIMARY;
-    lv_obj_t *btn = lv_button_create(parent);
-    if (!btn)
-        return NULL;
-    lv_obj_set_scrollable(btn, false);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(compact ? 32 : 44), 0);
-    ps_ui_m3_num(btn, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(compact ? 40 : 64), 0);
-    ps_modal_pad_hor(btn, ps_ui_m3_scale_px(compact ? 8 : 16));
-    ps_modal_pad_ver(btn, ps_ui_m3_scale_px(compact ? 4 : 8));
-    ps_ui_m3_num(btn, LV_STYLE_SHADOW_WIDTH, 0, 0);
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(12), 0);
-    ps_ui_m3_num(btn, LV_STYLE_RADIUS, ps_ui_m3_scale_px(6), LV_STATE_PRESSED);
-    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_ext_click_area(btn, ps_ui_m3_scale_px(compact ? 8 : 6));
-    ps_modal_focus_clear(btn);
-    if (solid) {
-        ps_ui_m3_apply_bg(btn, PS_UI_M3_ROLE_PRIMARY);
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_80, LV_STATE_PRESSED);
-    } else {
-        ps_ui_m3_num(btn, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    }
-    ps_ui_m3_num(btn, LV_STYLE_BORDER_WIDTH, 0, 0);
-    lv_obj_t *text = ps_ui_m3_label_create(btn, label ? label : "", PS_UI_M3_TEXT_LABEL, fg_role);
-    if (!text) {
-        lv_obj_delete(btn);
-        return NULL;
-    }
-    if (compact || solid) {
-        const lv_font_t *font =
-            ps_ui_m3_font_resolve(compact ? ps_ui_m3_font_base(10) : ps_ui_m3_font_base(16));
-        if (font)
-            ps_ui_m3_ptr(text, LV_STYLE_TEXT_FONT, font, 0);
-    }
-    ps_ui_m3_num(text, LV_STYLE_TRANSLATE_Y,
-                 ps_ui_m3_tokens_font_family() == PS_UI_M3_FONT_MONO ? 0 : 1, 0);
-    lv_obj_center(text);
-    return btn;
-}
-
 /* Compact spacing: 18 px radius, 12 px padding, 12 px title, 32x32 close. */
 static void apply_compact(lv_obj_t *dialog, bool compact) {
     ps_ui_m3_num(dialog, LV_STYLE_RADIUS, compact ? 18 : 22, 0);
@@ -122,11 +55,6 @@ static void apply_compact(lv_obj_t *dialog, bool compact) {
         ps_ui_m3_num(close, LV_STYLE_MIN_WIDTH, 0, 0);
         ps_ui_m3_num(close, LV_STYLE_MIN_HEIGHT, 0, 0);
         ps_modal_pad_all(close, 0);
-        ps_ui_m3_num(close, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-        ps_ui_m3_apply_bg(close, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
-        ps_ui_m3_apply_fg(lv_obj_get_child(close, 0), PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER);
-        ps_ui_m3_num(close, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-        ps_ui_m3_num(close, LV_STYLE_BORDER_WIDTH, 0, 0);
         lv_obj_set_ext_click_area(close, compact ? 10 : 8);
     }
 }
@@ -165,7 +93,7 @@ static bool ps_modal_build_head(lv_obj_t *dialog, lv_obj_t *title_label, const c
     ps_ui_m3_apply_fg(title_label, PS_UI_M3_ROLE_ON_SURFACE);
     lv_obj_set_flex_grow(title_label, 1);
 
-    lv_obj_t *close = ps_modal_button_create(head, close_label, PS_MODAL_BUTTON_TEXT);
+    lv_obj_t *close = ps_ui_m3_button_create(head, close_label, PS_UI_M3_BUTTON_TONAL);
     if (!close)
         return false;
     lv_obj_t *text = lv_obj_get_child(close, 0);
@@ -372,11 +300,11 @@ lv_obj_t *ps_ui_m3_confirm_dialog_owned(lv_obj_t *parent, const char *title, con
 
     lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
     lv_obj_t *cancel = footer
-                           ? ps_modal_button_create(footer, cancel_label ? cancel_label : "Cancel",
-                                                    PS_MODAL_BUTTON_TEXT)
+                           ? ps_ui_m3_button_create(footer, cancel_label ? cancel_label : "Cancel",
+                                                    PS_UI_M3_BUTTON_TEXT)
                            : NULL;
-    lv_obj_t *ok = footer ? ps_modal_button_create(footer, confirm_label ? confirm_label : "OK",
-                                                   PS_MODAL_BUTTON_FILLED)
+    lv_obj_t *ok = footer ? ps_ui_m3_button_create(footer, confirm_label ? confirm_label : "OK",
+                                                   PS_UI_M3_BUTTON_FILLED)
                           : NULL;
     if (!cancel || !ok) {
         ps_ui_m3_modal_close(dialog);
