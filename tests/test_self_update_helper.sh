@@ -11,6 +11,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -102,6 +103,20 @@ cat "$PS_TEST_RELEASE/${1##*/}"
     return base + channel + ".json", digest, archive
 
 
+SLEEP_FIXTURES = ()
+
+
+def build_sleep_fixtures(work_dir):
+    src = work_dir / "fixture.c"
+    bins = []
+    for seconds in (1, 2, 3):
+        src.write_text(f"#include <unistd.h>\nint main(void) {{ for (;;) sleep({seconds}); }}\n")
+        out = work_dir / f"fixture-sleep-{seconds}"
+        subprocess.run(["cc", str(src), "-o", str(out)], check=True)
+        bins.append(out)
+    return tuple(bins)
+
+
 def guarded_transaction(server, fail_health=False, print_race=False, policy_race=None,
                         fail_publish=False, fail_service=False, optional_policy=False,
                         legacy_rollback=False, nightly_isa=None, successive=False,
@@ -125,12 +140,11 @@ def guarded_transaction(server, fail_health=False, print_race=False, policy_race
         config.write_bytes(b"keep this configuration\n")
         layout.write_bytes(b"keep this layout\n")
         policy.write_bytes(b"[policy]\nallow_updates_ui = true\n")
-        fixture = tree / "fixture.c"
-        fixture.write_text("#include <unistd.h>\nint main(void) { for (;;) sleep(1); }\n")
-        subprocess.run(["cc", str(fixture), "-o", str(binary)], check=True)
-        fixture.write_text("#include <unistd.h>\nint main(void) { for (;;) sleep(2); }\n")
+        shutil.copyfile(SLEEP_FIXTURES[0], binary)
+        binary.chmod(0o755)
         next_binary = tree / "next"
-        subprocess.run(["cc", str(fixture), "-o", str(next_binary)], check=True)
+        shutil.copyfile(SLEEP_FIXTURES[1], next_binary)
+        next_binary.chmod(0o755)
         old_bytes = binary.read_bytes()
         old_sha = hashlib.sha256(old_bytes).hexdigest()
         info.write_text(f"version={old_version}\ncommit={old_commit}\nisa={isa}\ntier={tier}\n"
@@ -321,9 +335,9 @@ printf '%s\n' "$pid" > "$PICOSCREEN_PREFIX/bin/.picoscreen-install.lock/display-
             for script in (getter, helper):
                 assert script.read_bytes() == wanted_scripts[script.name]
             if successive:
-                fixture.write_text("#include <unistd.h>\nint main(void) { for (;;) sleep(3); }\n")
                 newest_binary = tree / "newest"
-                subprocess.run(["cc", str(fixture), "-o", str(newest_binary)], check=True)
+                shutil.copyfile(SLEEP_FIXTURES[2], newest_binary)
+                newest_binary.chmod(0o755)
                 newest_scripts = {name: body + b"\n# updater version 0.0.3 fixture\n"
                                   for name, body in old_scripts.items()}
                 url, digest, _ = fixture_downloads(release, newest_binary.read_bytes(),
@@ -500,6 +514,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server, \
             env=env, capture_output=True, text=True, timeout=5)
         assert missing.returncode != 0 and "no artifact for mipsel full" in missing.stderr, missing
         assert (seeded / "bin/picoscreen").read_bytes() == b"next binary"
+    SLEEP_FIXTURES = build_sleep_fixtures(Path(scripts))
     guarded_transaction(server, successive=True)
     guarded_transaction(server, nightly_isa="armv7")
     guarded_transaction(server, nightly_isa="mipsel")

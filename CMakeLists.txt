@@ -538,16 +538,32 @@ endif()
 
 if(PS_BUILD_TESTS)
   enable_testing()
-  add_executable(test_self_update tests/test_self_update.c src/net/ps_self_update.c)
+  add_library(ps_self_update_net_obj OBJECT src/net/ps_self_update.c)
+  target_include_directories(ps_self_update_net_obj PRIVATE src)
+  target_compile_options(ps_self_update_net_obj PRIVATE -UNDEBUG -fno-lto)
+  add_library(ps_self_update_manifest_obj OBJECT src/app/ps_app_self_update_manifest.c)
+  target_include_directories(ps_self_update_manifest_obj PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
+  target_link_libraries(ps_self_update_manifest_obj PRIVATE ps_yyjson)
+  target_compile_options(ps_self_update_manifest_obj PRIVATE -UNDEBUG -fno-lto)
+  add_library(ps_self_update_ops_obj OBJECT
+    src/app/ps_app_self_update_install.c
+    src/app/ps_app_self_update_launch.c
+    src/app/ps_app_self_update_path.c)
+  target_include_directories(ps_self_update_ops_obj PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
+  target_link_libraries(ps_self_update_ops_obj PRIVATE ps_yyjson)
+  target_compile_options(ps_self_update_ops_obj PRIVATE -UNDEBUG -fno-lto)
+
+  add_executable(test_self_update tests/test_self_update.c
+    $<TARGET_OBJECTS:ps_self_update_net_obj>)
   target_include_directories(test_self_update PRIVATE src)
   target_compile_options(test_self_update PRIVATE -UNDEBUG)
   add_test(NAME self_update COMMAND test_self_update)
   add_executable(test_update_manifest tests/test_update_manifest.c tests/test_update_worker.c
-    src/app/ps_app_self_update.c src/app/ps_app_self_update_manifest.c
+    src/app/ps_app_self_update.c
     src/app/ps_app_self_update_identity.c
-    src/app/ps_app_self_update_install.c src/app/ps_app_self_update_launch.c
-    src/app/ps_app_self_update_path.c
-    src/net/ps_self_update.c)
+    $<TARGET_OBJECTS:ps_self_update_manifest_obj>
+    $<TARGET_OBJECTS:ps_self_update_ops_obj>
+    $<TARGET_OBJECTS:ps_self_update_net_obj>)
   target_include_directories(test_update_manifest PRIVATE ${PS_PUBLIC_INCLUDE_DIRS})
   target_link_libraries(test_update_manifest PRIVATE ps_yyjson)
   target_compile_options(test_update_manifest PRIVATE -UNDEBUG)
@@ -555,9 +571,10 @@ if(PS_BUILD_TESTS)
   add_test(NAME update_manifest COMMAND test_update_manifest
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/update_channel.json")
   add_executable(test_update_flow tests/test_update_flow.c
-    src/app/ps_app_self_update_flow.c src/app/ps_app_self_update_install.c
-    src/app/ps_app_self_update_launch.c src/app/ps_app_self_update_path.c
-    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+    src/app/ps_app_self_update_flow.c
+    $<TARGET_OBJECTS:ps_self_update_manifest_obj>
+    $<TARGET_OBJECTS:ps_self_update_ops_obj>
+    $<TARGET_OBJECTS:ps_self_update_net_obj>)
   target_include_directories(test_update_flow PRIVATE src "${CMAKE_BINARY_DIR}/generated")
   target_link_libraries(test_update_flow PRIVATE ps_yyjson)
   target_compile_options(test_update_flow PRIVATE -UNDEBUG -fno-lto)
@@ -570,12 +587,14 @@ if(PS_BUILD_TESTS)
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_get_picoscreen.sh")
   add_test(NAME self_update_helper
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_self_update_helper.sh")
+  set_tests_properties(self_update_helper PROPERTIES LABELS "slow")
   add_test(NAME moonraker_registration
     COMMAND sh "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_moonraker_registration.sh")
   add_test(NAME moonraker_zip
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_moonraker_zip.py")
   add_executable(test_generated_manifest tests/test_generated_manifest.c
-    src/app/ps_app_self_update_manifest.c src/net/ps_self_update.c)
+    $<TARGET_OBJECTS:ps_self_update_manifest_obj>
+    $<TARGET_OBJECTS:ps_self_update_net_obj>)
   target_include_directories(test_generated_manifest PRIVATE src)
   target_link_libraries(test_generated_manifest PRIVATE ps_yyjson)
   add_test(NAME release_manifest
