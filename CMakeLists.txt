@@ -603,6 +603,7 @@ if(PS_BUILD_TESTS)
   target_include_directories(ps_ws_mock_obj PRIVATE ${PS_PUBLIC_INCLUDE_DIRS} tests)
   target_compile_definitions(ps_ws_mock_obj PRIVATE
     PS_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+  target_link_libraries(ps_ws_mock_obj PRIVATE ps_net)
   foreach(_ps_test core str file_atomic cfg policy http moonraker layout intent ws ws_cmd ws_backoff files thumb_cache)
     add_executable(test_${_ps_test}
       tests/test_${_ps_test}.c

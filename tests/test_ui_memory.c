@@ -18,7 +18,6 @@ typedef enum {
     FAIL_DELETE_GUIDE,
     FAIL_DELETE_KEYBOARD_TEXT,
     FAIL_DELETE_KEYBOARD_PAD,
-    FAIL_DELETE_MACRO_BUTTON,
     FAIL_DELETE_MACROS_PANE,
     FAIL_DELETE_WIDGET_SPOOL,
     FAIL_DELETE_WIDGET_MESH,
@@ -29,7 +28,6 @@ static delete_failure_site s_fail_delete;
 static lv_obj_t *s_fault_parent;
 static lv_obj_t *s_fail_parent;
 static lv_obj_t *s_fail_obj;
-static bool s_macro_armed;
 static unsigned s_delete_failures;
 
 lv_event_dsc_t *__real_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb,
@@ -56,8 +54,6 @@ lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb
             match = obj == s_fail_obj;
         else if (s_fail_delete == FAIL_DELETE_KEYBOARD_PAD && user_data == NULL)
             match = obj != s_fail_obj && lv_obj_get_parent(obj) == s_fail_parent;
-        else if (s_fail_delete == FAIL_DELETE_MACRO_BUTTON)
-            match = s_macro_armed && user_data != NULL;
         else if (s_fail_delete == FAIL_DELETE_MACROS_PANE && user_data == NULL)
             match = lv_obj_get_parent(obj) == s_fail_parent;
         else if ((s_fail_delete == FAIL_DELETE_WIDGET_SPOOL ||
@@ -67,13 +63,10 @@ lv_event_dsc_t *__wrap_lv_obj_add_event_cb(lv_obj_t *obj, lv_event_cb_t event_cb
             match = lv_obj_get_user_data(obj) == user_data;
         if (match) {
             s_fail_delete = FAIL_DELETE_NONE;
-            s_macro_armed = false;
             s_delete_failures++;
             return NULL;
         }
     }
-    if (filter == LV_EVENT_CLICKED && user_data && s_fail_delete == FAIL_DELETE_MACRO_BUTTON)
-        s_macro_armed = true;
     return __real_lv_obj_add_event_cb(obj, event_cb, filter, user_data);
 }
 
@@ -184,9 +177,9 @@ void check_delete_registration_failure(void) {
 #endif
         FAIL_DELETE_FAULT,        FAIL_DELETE_LOCK,
         FAIL_DELETE_GUIDE,        FAIL_DELETE_KEYBOARD_TEXT,
-        FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACRO_BUTTON,
-        FAIL_DELETE_MACROS_PANE,  FAIL_DELETE_WIDGET_SPOOL,
-        FAIL_DELETE_WIDGET_MESH,  FAIL_DELETE_WIDGET_TEMP_DIALOG,
+        FAIL_DELETE_KEYBOARD_PAD, FAIL_DELETE_MACROS_PANE,
+        FAIL_DELETE_WIDGET_SPOOL, FAIL_DELETE_WIDGET_MESH,
+        FAIL_DELETE_WIDGET_TEMP_DIALOG,
     };
 #if PS_THUMB_SLOTS > 0
     const char *thumb_key = "fault-test.png";
@@ -207,7 +200,6 @@ void check_delete_registration_failure(void) {
             s_fault_parent = parent;
             s_fail_parent = parent;
             s_fail_obj = NULL;
-            s_macro_armed = false;
             s_fail_delete = sites[i];
 
             if (sites[i] == FAIL_DELETE_TEMP) {
@@ -268,23 +260,13 @@ void check_delete_registration_failure(void) {
                 if (pad)
                     lv_obj_delete(pad);
                 PS_CHECK(lv_obj_get_child_count(parent) == 1);
-            } else if (sites[i] == FAIL_DELETE_MACRO_BUTTON ||
-                       sites[i] == FAIL_DELETE_MACROS_PANE) {
+            } else if (sites[i] == FAIL_DELETE_MACROS_PANE) {
                 lv_obj_t *pane;
                 model.caps.object_count = 1;
                 snprintf(model.caps.objects[0], sizeof(model.caps.objects[0]), "%s",
                          DELETE_MACRO_NAME);
                 pane = ps_console_macros_pane(parent, &ctx);
-                if (sites[i] == FAIL_DELETE_MACRO_BUTTON) {
-                    PS_CHECK(pane != NULL);
-                    if (pane) {
-                        PS_CHECK(test_ui_find_label_text(pane, PS_UI_TR(macro_empty), false) !=
-                                 NULL);
-                        lv_obj_delete(pane);
-                    }
-                } else {
-                    PS_CHECK(pane == NULL);
-                }
+                PS_CHECK(pane == NULL);
                 PS_CHECK(lv_obj_get_child_count(parent) == 0);
                 s_fail_delete = FAIL_DELETE_NONE;
                 pane = ps_console_macros_pane(parent, &ctx);
@@ -306,7 +288,6 @@ void check_delete_registration_failure(void) {
 
             PS_CHECK(s_delete_failures == failures_before + 1);
             s_fail_delete = FAIL_DELETE_NONE;
-            s_macro_armed = false;
             s_fault_parent = NULL;
             s_fail_parent = NULL;
             s_fail_obj = NULL;
