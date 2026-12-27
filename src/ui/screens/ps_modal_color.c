@@ -283,6 +283,8 @@ static lv_obj_t *seed_button(lv_obj_t *parent, int32_t size, bool active, const 
     ps_ui_text_font(text, ps_ui_m3_font_base(10));
     int32_t label_width = text ? lv_obj_get_self_width(text) : 0;
     lv_obj_set_width(button, LV_MAX(ps_ui_m3_scale_px(58), label_width + 2 * padding));
+    ps_ui_m3_num(button, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(58), 0);
+    lv_obj_set_flex_grow(button, 1);
     ps_ui_m3_button_set_checked(button, active);
     return button;
 }
@@ -305,6 +307,7 @@ lv_obj_t *ps_modal_color_seed_row(lv_obj_t *parent, int32_t button_size, int32_t
             matched = true;
         lv_obj_t *button = seed_button(parent, button_size, rgb == current, presets[i].name);
         lv_obj_t *swatch = ps_ui_color_swatch(button, rgb, swatch_size);
+        ps_ui_m3_num(swatch, LV_STYLE_BORDER_WIDTH, 0, 0);
         lv_obj_set_clickable(swatch, false);
         lv_obj_set_event_bubble(swatch, true);
         lv_obj_add_event_cb(button, seed_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)rgb);

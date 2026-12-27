@@ -152,7 +152,7 @@ static void build_appearance(lv_obj_t *parent, const ps_ui_model *m) {
     lv_obj_set_width(seeds, LV_PCT(100));
     lv_obj_set_flex_flow(seeds, LV_FLEX_FLOW_ROW_WRAP);
     ps_ui_pad(seeds, 0, ps_ui_m3_space(1), ps_ui_m3_space(1));
-    (void)ps_modal_color_seed_row(seeds, ps_ui_m3_scale_px(34), ps_ui_m3_scale_px(20), true);
+    (void)ps_modal_color_seed_row(seeds, ps_ui_m3_scale_px(30), ps_ui_m3_scale_px(20), true);
     (void)ps_sys_policy_gate(seeds, ps_policy_setting_key_allowed("theme.seed_color"),
                              &s_policy_locked);
 }

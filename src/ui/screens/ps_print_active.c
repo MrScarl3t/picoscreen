@@ -159,12 +159,14 @@ static void tune_row(lv_obj_t *parent, const char *label, lv_subject_t *subject,
 }
 
 static void zoffset_row(lv_obj_t *parent) {
-    lv_obj_t *controls = step_row(parent, PS_UI_TR(z_offset));
-    step_button(controls, "-0.02", zoffset_step, (void *)(intptr_t)-1);
+    char label[48];
+    snprintf(label, sizeof(label), "%s (±0.02)", PS_UI_TR(z_offset));
+    lv_obj_t *controls = step_row(parent, label);
+    step_button(controls, "-", zoffset_step, (void *)(intptr_t)-1);
     lv_obj_t *value = ps_ui_label(controls, "", PS_UI_M3_TEXT_LABEL, PS_UI_M3_ROLE_ON_SURFACE);
     lv_label_bind_text(value, ps_subj_zoffset, "%s mm");
     step_value(value);
-    step_button(controls, "+0.02", zoffset_step, (void *)(intptr_t)1);
+    step_button(controls, "+", zoffset_step, (void *)(intptr_t)1);
 }
 static void lock_pressed(lv_event_t *e) {
     bool locked = ps_overlays_locked();
@@ -215,8 +217,8 @@ static lv_obj_t *job_card(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_width(name, LV_PCT(100));
     ps_ui_text_font(name, ps_ui_m3_font_base(12));
     ps_ui_chip(info, paused ? PS_UI_TR(paused_caps) : PS_UI_TR(printing_caps),
-               PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
-               paused ? PS_UI_M3_ROLE_WARNING : PS_UI_M3_ROLE_SUCCESS);
+               paused ? PS_UI_M3_ROLE_SECONDARY_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+               paused ? PS_UI_M3_ROLE_ON_SECONDARY_CONTAINER : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
 
     ps_ui_m3_wavy_progress_bind_value(ps_ui_m3_wavy_progress_create(job.body, 0), ps_subj_progress);
     lv_obj_t *layer = ps_ui_toolbar_row(job.body);

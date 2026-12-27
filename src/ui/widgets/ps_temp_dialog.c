@@ -365,6 +365,7 @@ static bool ps_temp_build_left(lv_obj_t *body, ps_temp_state_t *st, bool compact
     lv_obj_set_height(left, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
+    ps_ui_m3_num(left, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
     st->display = ps_temp_label_px(left, "0°C", compact ? 24 : 28, 400, PS_UI_M3_ROLE_PRIMARY);
     if (!st->display)
         return false;

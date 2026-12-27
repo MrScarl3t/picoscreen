@@ -74,9 +74,10 @@ static void act_pill(lv_obj_t *parent, bool active) {
     lv_obj_t *pill = ps_ui_text_tag(parent, text, PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY);
     if (!pill)
         return;
-    lv_obj_set_width(pill, ps_ui_m3_scale_px(30));
-    ps_ui_min_height(pill, ps_ui_m3_scale_px(16));
-    ps_ui_pad(pill, 0, 0, 0);
+    lv_obj_set_width(pill, LV_SIZE_CONTENT);
+    ps_ui_m3_num(pill, LV_STYLE_MIN_WIDTH, ps_ui_m3_scale_px(32), 0);
+    ps_ui_min_height(pill, ps_ui_m3_scale_px(18));
+    ps_ui_pad_horizontal(pill, ps_ui_m3_scale_px(4));
     if (!active)
         ps_ui_m3_num(pill, LV_STYLE_OPA, LV_OPA_TRANSP, 0);
 }
@@ -107,7 +108,8 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
     lv_obj_set_clickable(card.header, true);
     lv_obj_set_flex_align(card.header, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_height(card.header, ps_ui_m3_scale_px(22));
+    lv_obj_set_height(card.header, ps_ui_m3_scale_px(24));
+    ps_ui_pad_horizontal(card.header, ps_ui_m3_space(2));
     const char *name = card_title(slot, inventory);
     char title_text[32];
     const char *suffix = inventory ? NULL : strstr(name, " (T");
@@ -134,12 +136,15 @@ lv_obj_t *ps_spools_card_create(lv_obj_t *parent, const ps_spool_host_slot *slot
                           LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(card.body, 0, 1, 4);
 
+    int32_t viz_px = ring_px;
+    if (fill && !list && ring_px >= 100 && !ps_ui_m3_tokens_compact())
+        viz_px = ps_ui_m3_scale_px(164);
     lv_obj_t *ring_box = ps_ui_row(card.body);
-    lv_obj_set_size(ring_box, ring_px, ring_px);
+    lv_obj_set_size(ring_box, viz_px, viz_px);
     lv_obj_set_flex_align(ring_box, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     lv_obj_set_clickable(ring_box, false);
-    lv_obj_t *ring = ps_viz_spool_create(ring_box, ring_px);
+    lv_obj_t *ring = ps_viz_spool_create(ring_box, viz_px);
     ps_viz_spool_set_color(ring, slot->rgb);
     ps_viz_spool_set_active(ring, !inventory && slot->active);
     ps_viz_spool_set_value(ring, slot->has_pct ? (int32_t)slot->pct : 0);

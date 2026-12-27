@@ -252,6 +252,7 @@ static void build_grid(lv_obj_t *root, const ps_ui_ctx *ctx) {
     lv_obj_set_width(grid, LV_PCT(100));
     lv_obj_set_flex_grow(grid, 1);
     ps_ui_pad(grid, 0, ps_ui_m3_space(1), 0);
+    ps_ui_pad_horizontal(grid, ps_ui_m3_space(1));
 
     int visible_indices[8];
     int visible_count = 0;

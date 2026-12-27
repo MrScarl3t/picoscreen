@@ -79,7 +79,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     bool compact = ps_ui_m3_tokens_compact();
     int32_t gap = compact ? 4 : 8;
     int32_t pill_h = compact ? 24 : 30;
-    int32_t main_h = compact ? 82 : 112;
+    int32_t main_h = compact ? 88 : 124;
     lv_obj_t *dialog = ps_modal_open(parent, "Temperature");
     if (!dialog)
         return;

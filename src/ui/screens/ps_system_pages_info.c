@@ -52,10 +52,10 @@ void ps_system_build_about_page(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     char text[96];
     snprintf(text, sizeof(text), "v%s", PS_VERSION);
     lv_obj_t *version = ps_ui_m3_button_create(card.body, text, PS_UI_M3_BUTTON_TONAL);
-    lv_obj_set_width(version, LV_PCT(100));
+    lv_obj_set_width(version, LV_SIZE_CONTENT);
     ps_ui_dense(version);
-    lv_obj_set_height(version, 40);
-    lv_obj_set_ext_click_area(version, 4);
+    lv_obj_set_height(version, 34);
+    lv_obj_set_ext_click_area(version, 7);
 #if !PS_OEM_LOCK_DEV
     if (ps_policy_allow_dev_mode())
         lv_obj_add_event_cb(version, version_pressed, LV_EVENT_CLICKED, NULL);
