@@ -13,6 +13,7 @@
 #include <stdint.h>
 
 #include "config/ps_command_usage.h"
+#include "config/ps_modules.h"
 #include "core/ps_err.h"
 
 #include "config/settings.def"
@@ -34,16 +35,6 @@ typedef enum ps_setting_id {
 #undef X
         PS_SET_COUNT
 } ps_setting_id;
-
-typedef enum ps_module_id {
-#define X(id, key, section, def) PS_MODULE_##id,
-    PS_MODULES(X)
-#undef X
-        PS_MODULE_COUNT
-} ps_module_id;
-
-/* UI model sentinel distinguishes explicit all-off settings from legacy mock models. */
-#define PS_MODULE_CONFIGURED (1u << PS_MODULE_COUNT)
 
 typedef union ps_setting_storage {
     bool boolean;

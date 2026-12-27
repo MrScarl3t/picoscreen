@@ -11,11 +11,12 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "config/ps_settings.h"
+#include "config/ps_modules.h"
 #include "core/ps_thumb_cache.h"
-#include "ui/widgets/ps_ui_widgets.h"
-
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_types.h"
+#include "ui/widgets/ps_ui_button.h"
+#include "ui/widgets/ps_ui_card.h"
 
 #include "lvgl.h"
 

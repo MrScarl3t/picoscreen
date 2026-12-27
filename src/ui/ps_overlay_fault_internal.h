@@ -5,6 +5,7 @@
 /* Related: ui/ps_overlays.c, ui/ps_overlay_fault.c. */
 #ifndef PS_OVERLAY_FAULT_INTERNAL_H
 #define PS_OVERLAY_FAULT_INTERNAL_H
+#include "lvgl.h"
 #include "ui/ps_ui_types.h"
 void ps_overlay_fault_attach(lv_obj_t *layer);
 void ps_overlay_fault_update(const ps_ui_model *model);

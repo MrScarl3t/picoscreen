@@ -14,7 +14,7 @@
 #include "core/ps_err.h"
 #include "core/ps_types.h"
 #include "ps_build_config.h"
-#include "ui/widgets/ps_ui_widgets.h"
+#include "ui/ps_ui_mode.h"
 
 #if PS_TIER_ID >= 3
 #include "core/ps_spools.h"

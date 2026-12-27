@@ -8,6 +8,7 @@
 #ifndef PS_PRINT_BADGE_H
 #define PS_PRINT_BADGE_H
 
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_types.h"
 #include "ui/screens/ps_print_titles.h"
 

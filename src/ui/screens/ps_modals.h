@@ -11,7 +11,7 @@
 
 #include "core/ps_intent.h"
 #include "ui/ps_ui.h"
-#include "ui/widgets/ps_ui_widgets.h"
+#include "ui/widgets/ps_ui_button.h"
 
 /* Shared modal chrome: 92% width (280..440 px), compact padding, and a
    scrollable body when content exceeds the layer height. Footer buttons are

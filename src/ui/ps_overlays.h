@@ -10,6 +10,7 @@
 
 #include <stdbool.h>
 
+#include "lvgl.h"
 #include "ui/ps_ui_types.h"
 
 /* Attaches lazy overlay roots to the layer_top parent (rebuild-safe). */

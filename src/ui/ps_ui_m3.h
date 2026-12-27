@@ -13,6 +13,7 @@
 
 #include "lvgl.h"
 #include "m3_core.h"
+#include "ui/ps_ui_mode.h"
 
 typedef enum {
     PS_UI_M3_ROLE_PRIMARY = 0,
@@ -63,8 +64,6 @@ typedef enum {
     PS_UI_M3_SHAPE_FULL,
     PS_UI_M3_SHAPE_COUNT
 } ps_ui_m3_shape_t;
-
-typedef enum { PS_UI_M3_MODE_LIGHT = 0, PS_UI_M3_MODE_DARK } ps_ui_m3_mode_t;
 
 typedef enum {
     PS_UI_M3_TEXT_LABEL = 0,
