@@ -100,27 +100,31 @@ static ps_thumb_image *thumb_image_new(const char *key) {
     return image;
 }
 
-/* Consumes image on success (released via delete callback) and on failure. */
-static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32_t width,
-                                  int32_t height) {
-    lv_obj_t *wrap;
-    lv_obj_t *obj;
-    int32_t init_w;
-    int32_t init_h;
-    wrap = lv_obj_create(parent);
-    if (wrap == NULL) {
-        thumb_image_dispose(image);
+static lv_obj_t *thumb_media_wrap(lv_obj_t *parent, int32_t width, int32_t height) {
+    lv_obj_t *wrap = lv_obj_create(parent);
+    if (wrap == NULL)
         return NULL;
-    }
     lv_obj_set_size(wrap, width > 0 ? width : LV_PCT(100), height > 0 ? height : LV_PCT(100));
     lv_obj_set_scrollable(wrap, false);
     lv_obj_set_clickable(wrap, false);
     lv_obj_set_event_bubble(wrap, true);
-    ps_ui_pad(wrap, 0, 0, 0);
-    /* A light tonal scrim keeps dark transparent previews readable on dark cards. */
+    ps_ui_pad(wrap, ps_ui_m3_scale_px(4), 0, 0);
     ps_ui_m3_style_apply_bg(wrap, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
+    ps_ui_m3_style_apply_shape(wrap, PS_UI_M3_SHAPE_MD);
+    ps_ui_m3_num(wrap, LV_STYLE_CLIP_CORNER, 1, 0);
+    return wrap;
+}
 
-    obj = lv_image_create(wrap);
+/* Consumes image on success (released via delete callback) and on failure. */
+static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32_t width,
+                                  int32_t height) {
+    lv_obj_t *wrap = thumb_media_wrap(parent, width, height);
+    if (wrap == NULL) {
+        thumb_image_dispose(image);
+        return NULL;
+    }
+
+    lv_obj_t *obj = lv_image_create(wrap);
     if (obj == NULL) {
         lv_obj_delete(wrap);
         thumb_image_dispose(image);
@@ -138,20 +142,10 @@ static lv_obj_t *thumb_image_wrap(lv_obj_t *parent, ps_thumb_image *image, int32
     lv_obj_set_size(obj, LV_PCT(100), LV_PCT(100));
     /* Preserve the gcode aspect ratio: letterbox instead of stretching. */
     lv_image_set_inner_align(obj, LV_IMAGE_ALIGN_CONTAIN);
-    init_w = width > 0 ? width : lv_obj_get_content_width(wrap);
-    init_h = height > 0 ? height : lv_obj_get_content_height(wrap);
-    thumb_image_apply_scale(obj, image, init_w, init_h);
+    thumb_image_apply_scale(obj, image, lv_obj_get_content_width(obj),
+                            lv_obj_get_content_height(obj));
     lv_obj_add_event_cb(obj, thumb_image_size, LV_EVENT_SIZE_CHANGED, image);
     return wrap;
-}
-
-static lv_obj_t *thumb_fallback_fixed(lv_obj_t *parent, int32_t size) {
-    lv_obj_t *cube = ps_ui_cube(parent, size);
-    if (cube) {
-        lv_obj_set_clickable(cube, false);
-        lv_obj_set_event_bubble(cube, true);
-    }
-    return cube;
 }
 
 static void thumb_cube_resize(lv_event_t *e) {
@@ -167,31 +161,15 @@ static void thumb_cube_resize(lv_event_t *e) {
         return;
     w = lv_obj_get_content_width(wrap);
     h = lv_obj_get_content_height(wrap);
-    side = w < h ? w : h;
-    if (side < 1)
-        return;
+    side = LV_MAX(1, LV_MIN(w, h));
     lv_obj_set_size(cube, side, side);
-    lv_obj_align(cube, LV_ALIGN_CENTER, 0, 0);
 }
 
 static lv_obj_t *thumb_fallback_box(lv_obj_t *parent, int32_t width, int32_t height) {
-    lv_obj_t *wrap;
-    lv_obj_t *cube;
-    int32_t side;
-    wrap = lv_obj_create(parent);
+    lv_obj_t *wrap = thumb_media_wrap(parent, width, height);
     if (wrap == NULL)
         return NULL;
-    lv_obj_set_size(wrap, width > 0 ? width : LV_PCT(100), height > 0 ? height : LV_PCT(100));
-    lv_obj_set_scrollable(wrap, false);
-    lv_obj_set_clickable(wrap, false);
-    lv_obj_set_event_bubble(wrap, true);
-    ps_ui_pad(wrap, 0, 0, 0);
-    /* Keep fallback previews legible on dark cards as well as light cards. */
-    ps_ui_m3_style_apply_bg(wrap, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH);
-    side = (width > 0 && height > 0) ? (width < height ? width : height) : 1;
-    if (side < 1)
-        side = 1;
-    cube = ps_ui_cube(wrap, side);
+    lv_obj_t *cube = ps_ui_cube(wrap, 1);
     if (cube == NULL) {
         lv_obj_delete(wrap);
         return NULL;
@@ -199,23 +177,17 @@ static lv_obj_t *thumb_fallback_box(lv_obj_t *parent, int32_t width, int32_t hei
     lv_obj_set_clickable(cube, false);
     lv_obj_set_event_bubble(cube, true);
     lv_obj_align(cube, LV_ALIGN_CENTER, 0, 0);
-    if (width <= 0 || height <= 0)
-        lv_obj_add_event_cb(wrap, thumb_cube_resize, LV_EVENT_SIZE_CHANGED, NULL);
+    if (lv_obj_add_event_cb(wrap, thumb_cube_resize, LV_EVENT_SIZE_CHANGED, NULL) == NULL) {
+        lv_obj_delete(wrap);
+        return NULL;
+    }
     return wrap;
 }
 
 lv_obj_t *ps_ui_thumb(lv_obj_t *parent, const char *key, int32_t size) {
-    ps_thumb_image *image;
-    lv_obj_t *wrap;
-    if (!parent || size <= 0)
+    if (size <= 0)
         return NULL;
-    image = thumb_image_new(key);
-    if (image == NULL)
-        return thumb_fallback_fixed(parent, size);
-    wrap = thumb_image_wrap(parent, image, size, size);
-    if (wrap == NULL)
-        return thumb_fallback_fixed(parent, size);
-    return wrap;
+    return ps_ui_thumb_box(parent, key, size, size);
 }
 
 lv_obj_t *ps_ui_thumb_image_box(lv_obj_t *parent, const char *key, int32_t width, int32_t height) {
