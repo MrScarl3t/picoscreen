@@ -7,6 +7,8 @@
  */
 #include <stdio.h>
 
+#include "m3_tpl_menu.h"
+#include "m3_tpl_search_bar.h"
 #include "ui/ps_shell.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
@@ -125,61 +127,74 @@ static void schedule_show_tab(int32_t tab) {
 }
 
 typedef struct {
-    lv_obj_t *dialog;
-    ps_file_sort sort;
-} sort_choice;
+    m3_tpl_menu_state_t menu;
+    m3_menu_item_t items[4];
+} sort_menu_t;
 
-static void sort_choices_deleted(lv_event_t *e) {
+static void sort_menu_free(lv_event_t *e) {
     lv_free(lv_event_get_user_data(e));
 }
 
-static void sort_selected(void *user) {
-    const sort_choice *choice = user;
-    s_sort = choice->sort;
-    ps_ui_m3_modal_close(choice->dialog);
+static void sort_menu_activate(void *user, uint32_t id) {
+    (void)user;
+    if (id > PS_FILE_SORT_SIZE)
+        return;
+    s_sort = (ps_file_sort)id;
     schedule_refresh();
 }
 
-static void sort_close(lv_event_t *e) {
-    ps_ui_m3_modal_close(lv_event_get_user_data(e));
-}
-
-static void sort_pressed(lv_event_t *e) {
-    (void)e;
-    const ps_file_sort options[] = {
+static void sort_attach_menu(lv_obj_t *anchor, bool open) {
+    static const ps_file_sort options[] = {
         PS_FILE_SORT_NEWEST,
         PS_FILE_SORT_OLDEST,
         PS_FILE_SORT_NAME,
         PS_FILE_SORT_SIZE,
     };
     const size_t count = sizeof(options) / sizeof(options[0]);
-    sort_choice *choices = lv_malloc(count * sizeof(*choices));
-    if (!choices)
+    sort_menu_t *sm = lv_malloc_zeroed(sizeof(*sm));
+    if (!sm)
         return;
-    lv_obj_t *dialog = ps_modal_open(ps_ui_layer(), "Sort by");
-    if (!dialog || !lv_obj_add_event_cb(dialog, sort_choices_deleted, LV_EVENT_DELETE, choices)) {
-        lv_free(choices);
-        if (dialog)
-            ps_ui_m3_modal_close(dialog);
-        return;
-    }
-    ps_ui_m3_modal_set_compact(dialog, ps_ui_m3_tokens_compact());
-    lv_obj_t *body = ps_ui_m3_modal_body(dialog);
-    lv_obj_set_width(body, LV_PCT(100));
-    lv_obj_set_flex_flow(body, LV_FLEX_FLOW_ROW_WRAP);
-    ps_ui_radio_group *group = ps_ui_m3_radio_group_create(body);
     for (size_t i = 0; i < count; i++) {
         ps_file_sort sort = options[i];
-        choices[i] = (sort_choice){.dialog = dialog, .sort = sort};
-        lv_obj_t *radio = ps_ui_m3_radio_create(body, group, sort_labels[sort], s_sort == sort,
-                                                false, sort_selected, &choices[i]);
-        if (radio)
-            lv_obj_set_width(radio, LV_PCT(46));
+        bool checked = s_sort == sort;
+        sm->items[i] = (m3_menu_item_t){
+            .id = (uint32_t)sort,
+            .label = sort_labels[sort],
+            .checked = checked,
+            .leading_symbol = M3_MATERIAL_SYMBOL_CHECK,
+            .leading_has_symbol = checked,
+        };
     }
-    lv_obj_t *cancel = ps_modal_footer_button(dialog, PS_UI_TR(cancel), PS_UI_M3_BUTTON_TEXT);
-    if (cancel)
-        lv_obj_add_event_cb(cancel, sort_close, LV_EVENT_CLICKED, dialog);
-    ps_modal_finish(dialog);
+    const m3_tpl_menu_cfg_t cfg = {
+        .variant = M3_MENU_STANDARD,
+        .anchor = anchor,
+        .items = sm->items,
+        .count = count,
+        .activate = sort_menu_activate,
+        .user = sm,
+        .open = open,
+    };
+    lv_obj_t *root = m3_tpl_menu_create(anchor, ps_ui_m3_context(), &sm->menu, &cfg);
+    if (!root || !lv_obj_add_event_cb(root, sort_menu_free, LV_EVENT_DELETE, sm)) {
+        m3_tpl_menu_destroy(&sm->menu);
+        lv_free(sm);
+        return;
+    }
+    lv_obj_set_user_data(anchor, sm);
+}
+
+static void sort_pressed(lv_event_t *e) {
+    lv_obj_t *anchor = lv_event_get_current_target(e);
+    sort_menu_t *sm = anchor ? lv_obj_get_user_data(anchor) : NULL;
+    if (!sm) {
+        sort_attach_menu(anchor, true);
+        return;
+    }
+    if (!sm->menu.overlay) {
+        lv_obj_set_user_data(anchor, NULL);
+        m3_tpl_menu_destroy(&sm->menu);
+        sort_attach_menu(anchor, true);
+    }
 }
 
 static void search_deleted(lv_event_t *e) {
@@ -246,6 +261,15 @@ static void search_pressed(lv_event_t *e) {
     ps_modal_finish(s_search_modal);
 }
 
+static void search_bar_free(lv_event_t *e) {
+    lv_free(lv_event_get_user_data(e));
+}
+
+static void search_bar_activate(lv_event_t *e) {
+    lv_event_stop_processing(e);
+    search_pressed(NULL);
+}
+
 static void tab_pressed(lv_event_t *e) {
     int32_t tab = (int32_t)(intptr_t)lv_event_get_user_data(e);
     if (ps_ui_subtab_pressed(PS_SCREEN_ID_print, tab))
@@ -280,6 +304,7 @@ static void tab_bar(lv_obj_t *parent, const ps_ui_model *m) {
     if (tabs) {
         if (s_tab_from >= 0)
             ps_ui_m3_connected_group_select(tabs, active, true);
+        ps_ui_m3_num(tabs, LV_STYLE_PAD_COLUMN, ps_ui_m3_scale_px(6), 0);
         lv_obj_set_height(tabs, ps_ui_m3_scale_px(30));
         for (uint32_t i = 0; i < lv_obj_get_child_count(tabs); i++)
             lv_obj_set_ext_click_area(lv_obj_get_child(tabs, (int32_t)i), 9);
@@ -304,26 +329,52 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
                PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     char sort_text[24];
     snprintf(sort_text, sizeof(sort_text), "%s " LV_SYMBOL_DOWN, sort_labels[s_sort]);
-    lv_obj_t *sort =
-        ps_ui_action_button(row, sort_text, PS_UI_M3_BUTTON_OUTLINED, false, sort_pressed, NULL);
-    tune_button(sort, compact ? 72 : ps_ui_m3_space(26), compact);
-    lv_obj_t *sort_label = sort ? lv_obj_get_child(sort, 0) : NULL;
-    if (sort_label)
-        lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);
-
-    lv_obj_t *search = ps_ui_m3_button_create(row, s_query[0] ? s_query : PS_UI_TR(search),
-                                              PS_UI_M3_BUTTON_STANDARD);
-    lv_obj_set_flex_grow(search, 1);
-    lv_obj_set_width(search, 0);
-    lv_obj_set_height(search, compact ? 30 : ps_ui_m3_space(9));
-    ps_ui_button_fit(search);
-    if (compact) {
-        lv_obj_t *label = lv_obj_get_child(search, 0);
-        if (label)
-            ps_ui_text_font(label, ps_ui_m3_font_base(10));
+    lv_obj_t *sort = ps_ui_m3_button_create(row, sort_text, PS_UI_M3_BUTTON_OUTLINED);
+    if (sort) {
+        tune_button(sort, compact ? 80 : ps_ui_m3_space(28), compact);
+        lv_obj_t *sort_label = lv_obj_get_child(sort, 0);
+        if (sort_label) {
+            lv_label_set_long_mode(sort_label, LV_LABEL_LONG_CLIP);
+            ps_ui_m3_num(sort_label, LV_STYLE_TEXT_LETTER_SPACE, ps_ui_m3_scale_px(1), 0);
+        }
+        lv_obj_add_event_cb(sort, sort_pressed, LV_EVENT_CLICKED, NULL);
     }
-    lv_obj_set_ext_click_area(search, 9);
-    lv_obj_add_event_cb(search, search_pressed, LV_EVENT_CLICKED, NULL);
+
+    m3_tpl_search_bar_state_t *sb = lv_malloc_zeroed(sizeof(*sb));
+    if (sb) {
+        const m3_tpl_search_bar_cfg_t sb_cfg = {
+            .variant = M3_SEARCH_BAR_COLLAPSED,
+            .expanded_variant = M3_SEARCH_BAR_COLLAPSED,
+            .placeholder = PS_UI_TR(search),
+        };
+        lv_obj_t *root = m3_tpl_search_bar_create(row, ps_ui_m3_context(), sb, &sb_cfg);
+        if (!root || !lv_obj_add_event_cb(root, search_bar_free, LV_EVENT_DELETE, sb)) {
+            m3_tpl_search_bar_destroy(sb);
+            lv_free(sb);
+        } else {
+            int32_t h = compact ? 30 : ps_ui_m3_space(9);
+            if (s_query[0] != '\0')
+                m3_tpl_search_bar_set_query(sb, s_query);
+            if (sb->clock)
+                lv_timer_pause(sb->clock);
+            lv_obj_set_flex_grow(root, 1);
+            lv_obj_set_width(root, 0);
+            lv_obj_set_height(root, h);
+            lv_obj_set_height(sb->header, h);
+            lv_obj_set_size(sb->leading, h, h);
+            lv_obj_set_height(sb->input, h);
+            ps_ui_m3_num(root, LV_STYLE_RADIUS, h / 2, 0);
+            ps_ui_m3_num(sb->input, LV_STYLE_RADIUS, h / 2, 0);
+            if (compact && sb->text)
+                ps_ui_text_font(sb->text, ps_ui_m3_font_base(10));
+            lv_obj_set_ext_click_area(sb->input, 9);
+            lv_obj_set_ext_click_area(sb->leading, 9);
+            lv_obj_add_event_cb(sb->input, search_bar_activate,
+                                LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+            lv_obj_add_event_cb(sb->leading, search_bar_activate,
+                                LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+        }
+    }
     if (s_query[0] != '\0') {
         lv_obj_t *clear = ps_ui_m3_button_create(row, LV_SYMBOL_CLOSE, PS_UI_M3_BUTTON_TONAL);
         ps_ui_compact_button(clear, 30);

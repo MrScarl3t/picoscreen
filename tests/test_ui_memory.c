@@ -90,8 +90,13 @@ static int count_image_objects(lv_obj_t *obj) {
     int count = 0;
     if (!obj)
         return 0;
-    if (lv_obj_check_type(obj, &lv_image_class) && lv_image_get_src(obj) != NULL)
-        count++;
+    if (lv_obj_check_type(obj, &lv_image_class)) {
+        const void *src = lv_image_get_src(obj);
+        /* Count decoded file thumbnails only, skipping template Material symbol icons. */
+        if (src && lv_image_src_get_type(src) == LV_IMAGE_SRC_VARIABLE &&
+            ((const lv_image_dsc_t *)src)->header.cf == LV_COLOR_FORMAT_RGB565A8)
+            count++;
+    }
     for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++)
         count += count_image_objects(lv_obj_get_child(obj, (int32_t)i));
     return count;

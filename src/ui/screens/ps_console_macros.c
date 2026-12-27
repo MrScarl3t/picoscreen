@@ -11,6 +11,7 @@
 #include <strings.h>
 
 #include "config/ps_policy.h"
+#include "m3_tpl_search_bar.h"
 #include "ui/screens/ps_text_keyboard.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
@@ -26,6 +27,8 @@ static bool s_show_internal;
 static lv_obj_t *s_grid;
 static lv_obj_t *s_toggle;
 static lv_obj_t *s_search;
+static m3_tpl_search_bar_state_t *s_search_bar;
+static lv_obj_t *s_kb_toggle;
 
 static void quick_pick(lv_event_t *e) {
     lv_obj_t *input = lv_event_get_user_data(e);
@@ -235,10 +238,30 @@ static void macros_deleted(lv_event_t *e) {
     s_grid = NULL;
     s_toggle = NULL;
     s_search = NULL;
+    s_search_bar = NULL;
+    s_kb_toggle = NULL;
+}
+
+static void search_bar_free(lv_event_t *e) {
+    m3_tpl_search_bar_state_t *sb = lv_event_get_user_data(e);
+    if (s_search_bar == sb)
+        s_search_bar = NULL;
+    lv_free(sb);
+}
+
+static void search_bar_activate(lv_event_t *e) {
+    lv_event_stop_processing(e);
+    if (s_kb_toggle)
+        lv_obj_send_event(s_kb_toggle, LV_EVENT_CLICKED, NULL);
 }
 
 static void search_changed(lv_event_t *e) {
     (void)e;
+    if (s_search_bar && s_search) {
+        m3_tpl_search_bar_set_query(s_search_bar, lv_textarea_get_text(s_search));
+        if (s_search_bar->clock)
+            lv_timer_pause(s_search_bar->clock);
+    }
     rebuild_grid(ps_ui_model_get());
 }
 
@@ -283,15 +306,44 @@ lv_obj_t *ps_console_macros_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
         lv_obj_t *filter = ps_ui_row(pane);
         lv_obj_set_width(filter, LV_PCT(100));
         ps_ui_pad(filter, 0, 0, ps_ui_m3_space(1));
+        m3_tpl_search_bar_state_t *sb = lv_malloc_zeroed(sizeof(*sb));
+        if (sb) {
+            const m3_tpl_search_bar_cfg_t sb_cfg = {
+                .variant = M3_SEARCH_BAR_COLLAPSED,
+                .expanded_variant = M3_SEARCH_BAR_COLLAPSED,
+                .placeholder = PS_UI_TR(search),
+            };
+            lv_obj_t *root = m3_tpl_search_bar_create(filter, ps_ui_m3_context(), sb, &sb_cfg);
+            if (!root || !lv_obj_add_event_cb(root, search_bar_free, LV_EVENT_DELETE, sb)) {
+                m3_tpl_search_bar_destroy(sb);
+                lv_free(sb);
+            } else {
+                int32_t h = ps_ui_m3_scale_px(36);
+                s_search_bar = sb;
+                if (sb->clock)
+                    lv_timer_pause(sb->clock);
+                lv_obj_set_flex_grow(root, 1);
+                lv_obj_set_width(root, 0);
+                lv_obj_set_height(root, h);
+                lv_obj_set_height(sb->header, h);
+                lv_obj_set_size(sb->leading, h, h);
+                lv_obj_set_height(sb->input, h);
+                ps_ui_m3_num(root, LV_STYLE_RADIUS, h / 2, 0);
+                ps_ui_m3_num(sb->input, LV_STYLE_RADIUS, h / 2, 0);
+                lv_obj_set_ext_click_area(sb->input, 6);
+                lv_obj_set_ext_click_area(sb->leading, 6);
+                lv_obj_add_event_cb(sb->input, search_bar_activate,
+                                    LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+                lv_obj_add_event_cb(sb->leading, search_bar_activate,
+                                    LV_EVENT_CLICKED | LV_EVENT_PREPROCESS, NULL);
+            }
+        }
         s_search = lv_textarea_create(filter);
         lv_textarea_set_one_line(s_search, true);
-        lv_textarea_set_placeholder_text(s_search, PS_UI_TR(search));
-        ps_ui_input_style(s_search);
         lv_textarea_set_max_length(s_search, PS_OBJECT_NAME_MAX - MACRO_NAME_OFFSET - 1);
-        lv_obj_set_width(s_search, 0);
-        lv_obj_set_flex_grow(s_search, 1);
+        lv_obj_set_hidden(s_search, true);
         lv_obj_add_event_cb(s_search, search_changed, LV_EVENT_VALUE_CHANGED, NULL);
-        (void)ps_text_keyboard_toggle_button(filter, pane, s_search);
+        s_kb_toggle = ps_text_keyboard_toggle_button(filter, pane, s_search);
     }
 
     s_grid = lv_obj_create(pane);
