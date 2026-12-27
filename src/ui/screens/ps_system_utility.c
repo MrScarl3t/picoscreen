@@ -87,9 +87,8 @@ void ps_system_build_maintenance_page(lv_obj_t *body, const ps_ui_ctx *ctx) {
                              PS_UI_M3_ROLE_ON_WARNING);
         snprintf(text, sizeof(text), PS_UI_TR(maint_hours_remaining_format), (int)remaining);
         ps_sys_info(card.body, PS_UI_TR(metric_remaining), text);
-        lv_obj_t *bar = ps_ui_m3_bar_create(card.body);
-        lv_bar_set_range(bar, 0, interval);
-        lv_bar_set_value(bar, hours > interval ? interval : hours, LV_ANIM_OFF);
+        int32_t percent = LV_MIN(hours, interval) * 100 / interval;
+        ps_ui_m3_bar_set_value(ps_ui_m3_bar_create(card.body), percent);
         if (ps_policy_setting_key_allowed(maint_setting_key(i))) {
             ps_sys_action(card.body, PS_UI_TR(mark_serviced), mark_pressed, (void *)(intptr_t)i,
                           PS_UI_M3_BUTTON_TONAL);

@@ -733,13 +733,26 @@ static bool motion_should_suspend(void) {
     return s_motion_mode == PS_UI_M3_MOTION_OFF;
 }
 
-static void sync_motion_suspend(void) {
-    m3_motion_set_suspended(motion_should_suspend());
+static bool sync_motion_suspend(void) {
+    bool suspended = motion_should_suspend();
+    bool changed = suspended != m3_motion_is_suspended();
+    m3_motion_set_suspended(suspended);
+    return changed;
+}
+
+static void notify_indicator_motion(void) {
+    if (!lv_is_initialized())
+        return;
+    for (lv_display_t *display = lv_display_get_next(NULL); display;
+         display = lv_display_get_next(display))
+        lv_display_send_event(display, LV_EVENT_REFRESH, NULL);
 }
 
 void ps_ui_m3_motion_set_mode(ps_ui_m3_motion_mode_t mode) {
+    bool changed = s_motion_mode != mode;
     s_motion_mode = mode;
-    sync_motion_suspend();
+    if (sync_motion_suspend() || changed)
+        notify_indicator_motion();
 }
 
 ps_ui_m3_motion_mode_t ps_ui_m3_motion_mode(void) {
@@ -751,7 +764,10 @@ bool ps_ui_m3_motion_suspended(void) {
 }
 
 void ps_ui_m3_motion_set_decorations_paused(bool paused) {
+    if (s_motion_decorations_paused == paused)
+        return;
     s_motion_decorations_paused = paused;
+    notify_indicator_motion();
 }
 
 bool ps_ui_m3_motion_decorations_enabled(void) {
@@ -858,11 +874,14 @@ static m3_motion_t resolve_motion(void) {
 }
 
 void ps_ui_m3_update(void) {
+    m3_motion_t motion = resolve_motion();
+    bool changed = s_ctx.motion != motion;
     s_ctx.density.dpi = 160.0f;
     s_ctx.density.font_scale = (float)ps_ui_m3_tokens_scale_pct() / 100.0f;
-    s_ctx.motion = resolve_motion();
-    sync_motion_suspend();
+    s_ctx.motion = motion;
     s_generation++;
+    if (sync_motion_suspend() || changed)
+        notify_indicator_motion();
 }
 
 const m3_context_t *ps_ui_m3_context(void) {

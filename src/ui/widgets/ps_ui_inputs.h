@@ -45,6 +45,7 @@ bool ps_ui_m3_slider_is_animating(lv_obj_t *slider);
 int32_t ps_ui_m3_slider_get_target(lv_obj_t *slider);
 
 lv_obj_t *ps_ui_m3_ring_create(lv_obj_t *parent, int32_t size);
+lv_obj_t *ps_ui_m3_ring_create_variant(lv_obj_t *parent, int32_t size, bool wavy);
 void ps_ui_m3_ring_set_value(lv_obj_t *ring, int32_t percent);
 void ps_ui_m3_ring_bind_value(lv_obj_t *ring, lv_subject_t *subject);
 int32_t ps_ui_m3_ring_value(const lv_obj_t *ring);
@@ -56,7 +57,10 @@ int32_t ps_ui_m3_bar_value(const lv_obj_t *bar);
 lv_obj_t *ps_ui_m3_wavy_progress_create(lv_obj_t *parent, int32_t percent);
 void ps_ui_m3_wavy_progress_bind_value(lv_obj_t *obj, lv_subject_t *subject);
 void ps_ui_m3_wavy_progress_set_value(lv_obj_t *obj, int32_t percent);
+/* Pause wave motion on a linear indicator or a wavy ring. */
 void ps_ui_m3_wavy_progress_set_paused(lv_obj_t *obj, bool paused);
+
+lv_obj_t *ps_ui_m3_loading_indicator_create(lv_obj_t *parent, bool contained);
 
 #ifdef __cplusplus
 }

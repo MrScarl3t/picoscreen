@@ -7,15 +7,14 @@
  */
 #include "ui/widgets/ps_ui_inputs.h"
 
+#include "m3_tpl_loading_indicator.h"
+#include "m3_tpl_progress.h"
 #include "m3_tpl_slider.h"
 #include "ui/ps_ui_m3.h"
 
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
-
-#define PS_UI_INPUTS_WAVY_POINTS 128
-#define PS_UI_INPUTS_WAVY_FRAME_MS 16
 
 static void inputs_pad_all(lv_obj_t *obj, int32_t value, lv_style_selector_t sel) {
     ps_ui_m3_num(obj, LV_STYLE_PAD_LEFT, value, sel);
@@ -731,311 +730,240 @@ lv_obj_t *ps_ui_m3_slider_safe_create(lv_obj_t *parent, int32_t min, int32_t max
 }
 
 /* ------------------------------------------------------------------------- */
-/* Ring and bar progress                                                     */
+/* Progress and loading indicators                                           */
 /* ------------------------------------------------------------------------- */
 
-lv_obj_t *ps_ui_m3_ring_create(lv_obj_t *parent, int32_t size) {
-    if (size < 56)
-        size = 56;
-    lv_obj_t *root = lv_obj_create(parent);
-    if (!root)
-        return NULL;
-    lv_obj_set_clickable(root, false);
-    lv_obj_set_scrollable(root, false);
-    lv_obj_set_size(root, size, size);
-    ps_ui_m3_num(root, LV_STYLE_BG_OPA, LV_OPA_TRANSP, 0);
-    ps_ui_m3_num(root, LV_STYLE_BORDER_WIDTH, 0, 0);
-    inputs_pad_all(root, 0, 0);
+typedef struct {
+    m3_tpl_progress_state_t tpl;
+    int32_t percent;
+    bool wavy, paused;
+} progress_state_t;
 
-    lv_obj_t *arc = lv_arc_create(root);
-    if (!arc) {
-        lv_obj_delete(root);
+static bool indicator_motion_enabled(const lv_obj_t *obj) {
+    return !ps_ui_m3_motion_suspended() && ps_ui_m3_context()->motion != M3_REDUCED &&
+           lv_obj_is_visible(obj);
+}
+
+static bool indicator_watch(lv_obj_t *obj, lv_event_cb_t refresh, void *state) {
+    lv_display_t *display = lv_obj_get_display(obj);
+    /* The motion bridge sends REFRESH on policy changes. REFR_READY also catches
+     * visibility changes after layout without polling from a second timer. */
+    return lv_display_add_event_cb(display, refresh, LV_EVENT_REFRESH, state) &&
+           lv_display_add_event_cb(display, refresh, LV_EVENT_REFR_READY, state);
+}
+
+static void indicator_unwatch(lv_event_t *event, lv_event_cb_t refresh) {
+    lv_obj_t *obj = lv_event_get_current_target(event);
+    lv_display_remove_event_cb_with_user_data(lv_obj_get_display(obj), refresh,
+                                              lv_event_get_user_data(event));
+}
+
+static progress_state_t *progress_state(const lv_obj_t *obj) {
+    return obj ? lv_obj_get_user_data((lv_obj_t *)obj) : NULL;
+}
+
+static void progress_sync(progress_state_t *state) {
+    m3_tpl_progress_cfg_t cfg = state->tpl.cfg;
+    cfg.wavy = state->wavy && !state->paused && state->percent > 0 &&
+               ps_ui_m3_decorations_enabled() && indicator_motion_enabled(state->tpl.root);
+    cfg.value = (float)state->percent / 100.0f;
+    if (cfg.value == state->tpl.cfg.value && cfg.wavy == state->tpl.cfg.wavy)
+        return;
+
+    /* Model updates take effect immediately. Only the wave phase animates. */
+    state->tpl.value = (m3_spring_t){.position = cfg.value, .target = cfg.value};
+    m3_tpl_progress_sync(&state->tpl, &cfg);
+}
+
+static void progress_refresh(lv_event_t *event) {
+    progress_sync(lv_event_get_user_data(event));
+}
+
+static void progress_delete(lv_event_t *event) {
+    progress_state_t *state = lv_event_get_user_data(event);
+    if (state->wavy)
+        indicator_unwatch(event, progress_refresh);
+    lv_obj_set_user_data(lv_event_get_current_target(event), NULL);
+    /* The template's earlier DELETE handler has already cleared its root and clock. */
+    m3_tpl_progress_destroy(&state->tpl);
+    lv_free(state);
+}
+
+static lv_obj_t *progress_create(lv_obj_t *parent, m3_progress_variant_t variant, int32_t percent,
+                                 bool wavy) {
+    progress_state_t *state = lv_malloc_zeroed(sizeof(*state));
+    if (!state)
+        return NULL;
+    state->percent = LV_CLAMP(0, percent, 100);
+    state->wavy = wavy;
+    const m3_tpl_progress_cfg_t cfg = {
+        .variant = variant,
+        .value = (float)state->percent / 100.0f,
+    };
+    lv_obj_t *obj = m3_tpl_progress_create(parent, ps_ui_m3_context(), &state->tpl, &cfg);
+    /* The template registers draw and delete handlers. Its clock starts only
+     * after the wrapper has installed its own cleanup. */
+    if (!obj || lv_obj_get_event_count(obj) != 2 ||
+        !lv_obj_add_event_cb(obj, progress_delete, LV_EVENT_DELETE, state)) {
+        m3_tpl_progress_destroy(&state->tpl);
+        lv_free(state);
         return NULL;
     }
-    lv_obj_set_clickable(arc, false);
-    lv_obj_set_size(arc, size, size);
-    lv_obj_center(arc);
-    lv_obj_remove_style(arc, NULL, LV_PART_KNOB);
-    inputs_pad_all(arc, 0, 0);
-    ps_ui_m3_num(arc, LV_STYLE_ARC_WIDTH, 10, LV_PART_MAIN);
-    ps_ui_m3_num(arc, LV_STYLE_ARC_WIDTH, 10, LV_PART_INDICATOR);
-    ps_ui_m3_num(arc, LV_STYLE_ARC_ROUNDED, 1, LV_PART_MAIN);
-    ps_ui_m3_num(arc, LV_STYLE_ARC_ROUNDED, 1, LV_PART_INDICATOR);
-    ps_ui_m3_role(arc, LV_STYLE_ARC_COLOR, PS_UI_M3_ROLE_OUTLINE_VARIANT, LV_PART_MAIN);
-    ps_ui_m3_role(arc, LV_STYLE_ARC_COLOR, PS_UI_M3_ROLE_PRIMARY, LV_PART_INDICATOR);
-    lv_arc_set_rotation(arc, 0);
-    lv_arc_set_bg_angles(arc, 0, 359);
-    lv_arc_set_range(arc, 0, 100);
-    lv_arc_set_value(arc, 0);
+    lv_obj_set_user_data(obj, state);
+    if (wavy && !indicator_watch(obj, progress_refresh, state)) {
+        lv_obj_delete(obj);
+        return NULL;
+    }
+    return obj;
+}
 
+static void progress_set_value(lv_obj_t *obj, int32_t percent) {
+    progress_state_t *state = progress_state(obj);
+    if (!state)
+        return;
+    percent = LV_CLAMP(0, percent, 100);
+    if (state->percent == percent)
+        return;
+    state->percent = percent;
+    progress_sync(state);
+    if (state->tpl.cfg.variant == M3_PROGRESS_CIRCULAR) {
+        lv_obj_t *label = lv_obj_get_child_by_type(obj, 0, &lv_label_class);
+        if (label)
+            lv_label_set_text_fmt(label, "%d%%", (int)percent);
+    }
+}
+
+static int32_t progress_value(const lv_obj_t *obj) {
+    const progress_state_t *state = progress_state(obj);
+    return state ? state->percent : 0;
+}
+
+static void progress_bound_value(lv_observer_t *observer, lv_subject_t *subject) {
+    progress_set_value(lv_observer_get_target(observer), lv_subject_get_int(subject));
+}
+
+static void progress_bind_value(lv_obj_t *obj, lv_subject_t *subject) {
+    if (obj && subject)
+        lv_subject_add_observer_obj(subject, progress_bound_value, obj, NULL);
+}
+
+lv_obj_t *ps_ui_m3_ring_create_variant(lv_obj_t *parent, int32_t size, bool wavy) {
+    lv_obj_t *ring = progress_create(parent, M3_PROGRESS_CIRCULAR, 0, wavy);
+    if (!ring)
+        return NULL;
+
+    size = LV_MAX(size, 56);
+    ps_ui_m3_num(ring, LV_STYLE_MIN_WIDTH, size, 0);
+    ps_ui_m3_num(ring, LV_STYLE_MIN_HEIGHT, size, 0);
     lv_obj_t *label =
-        ps_ui_m3_label_create(root, "0%", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
+        ps_ui_m3_label_create(ring, "0%", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_ON_SURFACE);
     if (!label) {
-        lv_obj_delete(root);
+        lv_obj_delete(ring);
         return NULL;
     }
+    lv_obj_set_clickable(label, false);
     lv_obj_center(label);
-    return root;
+    return ring;
+}
+
+lv_obj_t *ps_ui_m3_ring_create(lv_obj_t *parent, int32_t size) {
+    return ps_ui_m3_ring_create_variant(parent, size, false);
 }
 
 void ps_ui_m3_ring_bind_value(lv_obj_t *ring, lv_subject_t *subject) {
-    if (!ring || !subject)
-        return;
-    lv_obj_t *arc = lv_obj_get_child(ring, 0);
-    lv_obj_t *label = lv_obj_get_child(ring, 1);
-    if (arc)
-        lv_arc_bind_value(arc, subject);
-    if (label)
-        lv_label_bind_text(label, subject, "%d%%");
+    progress_bind_value(ring, subject);
 }
 
 void ps_ui_m3_ring_set_value(lv_obj_t *ring, int32_t percent) {
-    if (!ring)
-        return;
-    if (percent < 0)
-        percent = 0;
-    if (percent > 100)
-        percent = 100;
-    lv_obj_t *arc = lv_obj_get_child(ring, 0);
-    lv_obj_t *label = lv_obj_get_child(ring, 1);
-    if (arc)
-        lv_arc_set_value(arc, percent);
-    if (label) {
-        char buf[8];
-        snprintf(buf, sizeof(buf), "%d%%", (int)percent);
-        lv_label_set_text(label, buf);
-    }
+    progress_set_value(ring, percent);
 }
 
 int32_t ps_ui_m3_ring_value(const lv_obj_t *ring) {
-    lv_obj_t *arc = ring ? lv_obj_get_child((lv_obj_t *)ring, 0) : NULL;
-    return arc ? lv_arc_get_value(arc) : 0;
+    return progress_value(ring);
 }
 
 lv_obj_t *ps_ui_m3_bar_create(lv_obj_t *parent) {
-    lv_obj_t *bar = lv_bar_create(parent);
-    if (!bar)
-        return NULL;
-    lv_obj_set_scrollable(bar, false);
-    lv_obj_set_width(bar, LV_PCT(100));
-    lv_obj_set_height(bar, 10);
-    inputs_pad_all(bar, 0, 0);
-    lv_obj_add_style(bar, ps_ui_m3_bg_style(PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
-    lv_obj_add_style(bar, ps_ui_m3_bg_style(PS_UI_M3_ROLE_PRIMARY), LV_PART_INDICATOR);
-    ps_ui_m3_num(bar, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    ps_ui_m3_num(bar, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
-    lv_bar_set_range(bar, 0, 100);
-    lv_bar_set_value(bar, 0, LV_ANIM_OFF);
+    lv_obj_t *bar = progress_create(parent, M3_PROGRESS_LINEAR, 0, false);
+    if (bar) {
+        lv_obj_set_width(bar, LV_PCT(100));
+        ps_ui_m3_num(bar, LV_STYLE_MIN_HEIGHT, 10, 0);
+    }
     return bar;
 }
 
 void ps_ui_m3_bar_set_value(lv_obj_t *bar, int32_t percent) {
-    if (!bar)
-        return;
-    if (percent < 0)
-        percent = 0;
-    if (percent > 100)
-        percent = 100;
-    lv_bar_set_value(bar, percent, LV_ANIM_OFF);
+    progress_set_value(bar, percent);
 }
 
 int32_t ps_ui_m3_bar_value(const lv_obj_t *bar) {
-    return bar ? lv_bar_get_value((lv_obj_t *)bar) : 0;
-}
-
-/* ------------------------------------------------------------------------- */
-/* Wavy progress                                                             */
-/* ------------------------------------------------------------------------- */
-
-typedef struct {
-    lv_obj_t *root;
-    lv_obj_t *inactive;
-    lv_obj_t *stop;
-    lv_obj_t *line;
-    lv_timer_t *timer;
-    lv_point_precise_t *points;
-    lv_point_precise_t flat_points[2];
-    float phase;
-    int32_t value;
-    int32_t active_width;
-    bool paused;
-    bool timer_running;
-} wavy_state_t;
-
-static bool wavy_can_run(const wavy_state_t *state) {
-    return !state->paused && state->active_width > 0 && ps_ui_m3_decorations_enabled() &&
-           lv_obj_is_visible(state->root);
-}
-
-static void wavy_points_update(wavy_state_t *state, bool wave) {
-    if (!state || !state->line)
-        return;
-    const float center = (float)ps_ui_m3_scale_px(10);
-    bool use_wave = wave && state->points != NULL;
-    const float amp = use_wave ? (float)ps_ui_m3_scale_px(3) : 0.0f;
-    const float freq = 6.283185307f / (float)ps_ui_m3_scale_px(44);
-    const int32_t radius = ps_ui_m3_scale_px(2);
-    const int32_t span = LV_MAX(0, state->active_width - 2 * radius);
-    lv_point_precise_t *pts = use_wave ? state->points : state->flat_points;
-    unsigned count = use_wave ? PS_UI_INPUTS_WAVY_POINTS : 2;
-    for (unsigned i = 0; i < count; ++i) {
-        float x = (float)span * (float)i / (float)(count - 1);
-        pts[i].x = x + radius;
-        pts[i].y = center + amp * sinf(x * freq - state->phase);
-    }
-    lv_line_set_points_mutable(state->line, pts, count);
-}
-
-static void wavy_timer_cb(lv_timer_t *timer) {
-    wavy_state_t *state = lv_timer_get_user_data(timer);
-    if (!state)
-        return;
-    if (!wavy_can_run(state) || !state->points) {
-        lv_timer_pause(timer);
-        state->timer_running = false;
-        wavy_points_update(state, false);
-        return;
-    }
-    state->phase += 0.11f;
-    if (state->phase >= 6.283185307f)
-        state->phase -= 6.283185307f;
-    wavy_points_update(state, true);
-}
-
-static void wavy_geometry(wavy_state_t *state) {
-    int32_t width = lv_obj_get_content_width(state->root);
-    int32_t split = (int32_t)((int64_t)width * state->value / 100);
-    int32_t gap = state->value > 0 && state->value < 100 ? ps_ui_m3_scale_px(8) : 0;
-    state->active_width = LV_MAX(0, split - gap);
-    lv_obj_set_hidden(state->line, state->active_width < ps_ui_m3_scale_px(4));
-    lv_obj_set_width(state->inactive, width - split);
-    lv_obj_set_hidden(state->stop, state->value == 100);
-    wavy_points_update(state, wavy_can_run(state));
-}
-
-static void wavy_draw_cb(lv_event_t *event) {
-    wavy_state_t *state = lv_event_get_user_data(event);
-    if (!state || !wavy_can_run(state) || state->timer_running)
-        return;
-    if (!state->points) {
-        state->points = lv_malloc_zeroed(sizeof(*state->points) * PS_UI_INPUTS_WAVY_POINTS);
-        if (!state->points)
-            return;
-    }
-    if (state->timer) {
-        lv_timer_resume(state->timer);
-    } else {
-        state->timer = lv_timer_create(wavy_timer_cb, PS_UI_INPUTS_WAVY_FRAME_MS, state);
-        if (state->timer)
-            ps_ui_m3_track_timer(state->timer);
-    }
-    state->timer_running = state->timer != NULL;
-}
-
-static void wavy_size_cb(lv_event_t *event) {
-    wavy_geometry(lv_event_get_user_data(event));
-}
-
-static void wavy_delete_cb(lv_event_t *event) {
-    lv_obj_t *obj = lv_event_get_target(event);
-    wavy_state_t *state = lv_event_get_user_data(event);
-    if (obj)
-        lv_obj_set_user_data(obj, NULL);
-    if (!state)
-        return;
-    if (state->timer) {
-        ps_ui_m3_untrack_timer(state->timer);
-        lv_timer_delete(state->timer);
-        state->timer = NULL;
-    }
-    if (state->points) {
-        lv_free(state->points);
-        state->points = NULL;
-    }
-    lv_free(state);
-}
-
-static lv_obj_t *wavy_track_part(lv_obj_t *parent, ps_ui_m3_color_role_t color) {
-    lv_obj_t *obj = lv_obj_create(parent);
-    if (!obj)
-        return NULL;
-    lv_obj_remove_style_all(obj);
-    lv_obj_set_scrollable(obj, false);
-    lv_obj_set_clickable(obj, false);
-    lv_obj_set_size(obj, ps_ui_m3_scale_px(4), ps_ui_m3_scale_px(4));
-    ps_ui_m3_role(obj, LV_STYLE_BG_COLOR, color, 0);
-    ps_ui_m3_num(obj, LV_STYLE_BG_OPA, LV_OPA_COVER, 0);
-    ps_ui_m3_num(obj, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, 0);
-    lv_obj_align(obj, LV_ALIGN_RIGHT_MID, 0, 0);
-    return obj;
+    return progress_value(bar);
 }
 
 lv_obj_t *ps_ui_m3_wavy_progress_create(lv_obj_t *parent, int32_t percent) {
-    lv_obj_t *root = lv_obj_create(parent);
-    if (!root)
-        return NULL;
-    wavy_state_t *state = lv_malloc_zeroed(sizeof(*state));
-    if (!state) {
-        lv_obj_delete(root);
-        return NULL;
+    lv_obj_t *obj = progress_create(parent, M3_PROGRESS_LINEAR, percent, true);
+    if (obj) {
+        lv_obj_set_width(obj, LV_PCT(100));
+        ps_ui_m3_num(obj, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(20), 0);
     }
-    state->root = root;
-    lv_obj_set_user_data(root, state);
-    lv_obj_remove_style_all(root);
-    lv_obj_set_scrollable(root, false);
-    lv_obj_set_clickable(root, false);
-    lv_obj_set_size(root, LV_PCT(100), ps_ui_m3_scale_px(20));
-    if (!lv_obj_add_event_cb(root, wavy_delete_cb, LV_EVENT_DELETE, state)) {
-        lv_obj_set_user_data(root, NULL);
-        lv_free(state);
-        lv_obj_delete(root);
-        return NULL;
-    }
-    state->inactive = wavy_track_part(root, PS_UI_M3_ROLE_SECONDARY_CONTAINER);
-    state->stop = wavy_track_part(root, PS_UI_M3_ROLE_PRIMARY);
-    state->line = lv_line_create(root);
-    if (!state->inactive || !state->stop || !state->line) {
-        lv_obj_delete(root);
-        return NULL;
-    }
-    ps_ui_m3_num(state->line, LV_STYLE_LINE_WIDTH, ps_ui_m3_scale_px(4), 0);
-    ps_ui_m3_role(state->line, LV_STYLE_LINE_COLOR, PS_UI_M3_ROLE_PRIMARY, 0);
-    ps_ui_m3_num(state->line, LV_STYLE_LINE_ROUNDED, 1, 0);
-    if (!lv_obj_add_event_cb(root, wavy_draw_cb, LV_EVENT_DRAW_MAIN, state) ||
-        !lv_obj_add_event_cb(root, wavy_size_cb, LV_EVENT_SIZE_CHANGED, state)) {
-        lv_obj_delete(root);
-        return NULL;
-    }
-    ps_ui_m3_wavy_progress_set_value(root, percent);
-    return root;
+    return obj;
 }
 
 void ps_ui_m3_wavy_progress_set_value(lv_obj_t *obj, int32_t percent) {
-    wavy_state_t *state = obj ? lv_obj_get_user_data(obj) : NULL;
-    if (!state)
-        return;
-    state->value = LV_CLAMP(0, percent, 100);
-    wavy_geometry(state);
+    progress_set_value(obj, percent);
 }
 
 void ps_ui_m3_wavy_progress_set_paused(lv_obj_t *obj, bool paused) {
-    wavy_state_t *state = obj ? lv_obj_get_user_data(obj) : NULL;
+    progress_state_t *state = progress_state(obj);
     if (!state || state->paused == paused)
         return;
     state->paused = paused;
-    if (paused && state->timer) {
-        lv_timer_pause(state->timer);
-        state->timer_running = false;
-    }
-    wavy_points_update(state, wavy_can_run(state));
-    lv_obj_invalidate(obj);
-}
-
-static void wavy_bound_value(lv_observer_t *observer, lv_subject_t *subject) {
-    ps_ui_m3_wavy_progress_set_value(lv_observer_get_target(observer), lv_subject_get_int(subject));
+    progress_sync(state);
 }
 
 void ps_ui_m3_wavy_progress_bind_value(lv_obj_t *obj, lv_subject_t *subject) {
-    if (obj && subject)
-        lv_subject_add_observer_obj(subject, wavy_bound_value, obj, NULL);
+    progress_bind_value(obj, subject);
+}
+
+static void loading_refresh(lv_event_t *event) {
+    m3_tpl_loading_indicator_state_t *state = lv_event_get_user_data(event);
+    m3_tpl_loading_indicator_cfg_t cfg = state->cfg;
+    cfg.reduced_motion = !indicator_motion_enabled(state->root);
+    if (cfg.reduced_motion != state->cfg.reduced_motion)
+        m3_tpl_loading_indicator_sync(state, &cfg);
+}
+
+static void loading_delete(lv_event_t *event) {
+    m3_tpl_loading_indicator_state_t *state = lv_event_get_user_data(event);
+    indicator_unwatch(event, loading_refresh);
+    /* The template releases its clock, mask and scanline before this handler. */
+    m3_tpl_loading_indicator_destroy(state);
+    lv_free(state);
+}
+
+lv_obj_t *ps_ui_m3_loading_indicator_create(lv_obj_t *parent, bool contained) {
+    if (!parent)
+        return NULL;
+    m3_tpl_loading_indicator_state_t *state = lv_malloc(sizeof(*state));
+    if (!state)
+        return NULL;
+    const m3_tpl_loading_indicator_cfg_t cfg = {
+        .variant = contained ? M3_LOADING_INDICATOR_CONTAINED : M3_LOADING_INDICATOR_PLAIN,
+        .reduced_motion = true,
+    };
+    lv_obj_t *obj = m3_tpl_loading_indicator_create(parent, ps_ui_m3_context(), state, &cfg);
+    if (!obj || lv_obj_get_event_count(obj) != 2 ||
+        !lv_obj_add_event_cb(obj, loading_delete, LV_EVENT_DELETE, state)) {
+        if (obj)
+            m3_tpl_loading_indicator_destroy(state);
+        /* If LVGL rejected the template's DELETE handler, it could not free these. */
+        lv_free(state->mask);
+        lv_free(state->scanline);
+        lv_free(state);
+        return NULL;
+    }
+    if (!indicator_watch(obj, loading_refresh, state)) {
+        lv_obj_delete(obj);
+        return NULL;
+    }
+    return obj;
 }
