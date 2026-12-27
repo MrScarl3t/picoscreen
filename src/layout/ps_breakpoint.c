@@ -8,6 +8,11 @@
 #include "layout/ps_breakpoint.h"
 
 ps_breakpoint ps_breakpoint_resolve(int32_t width, int32_t height) {
+    return ps_breakpoint_resolve_with_compact_width(width, height, width <= 600);
+}
+
+ps_breakpoint ps_breakpoint_resolve_with_compact_width(int32_t width, int32_t height,
+                                                       bool compact_width) {
     if (width <= 0 || height <= 0)
         return PS_BP_TINY;
     if (width <= 360)
@@ -28,7 +33,7 @@ ps_breakpoint ps_breakpoint_resolve(int32_t width, int32_t height) {
         return PS_BP_PORTRAIT;
     if (width - height < 40)
         return PS_BP_SQUARE;
-    if (width <= 600 || height <= 340)
+    if (compact_width || height <= 340)
         return PS_BP_COMPACT;
     return PS_BP_LANDSCAPE;
 }

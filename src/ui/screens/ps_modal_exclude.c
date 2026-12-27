@@ -115,11 +115,9 @@ static void list_row(lv_obj_t *list, const ps_ui_model *model, uint8_t index) {
     lv_obj_set_flex_grow(label, 1);
     ps_ui_fit(label);
     lv_obj_set_width(label, 0);
-    lv_obj_t *chip =
-        ps_ui_chip(row, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
-                   gone ? PS_UI_M3_ROLE_SURFACE_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
-                   gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
-    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+    ps_ui_chip(row, gone ? PS_UI_TR(exclude_status_excluded) : PS_UI_TR(exclude_status_active),
+               gone ? PS_UI_M3_ROLE_SURFACE_CONTAINER : PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+               gone ? PS_UI_M3_ROLE_ON_SURFACE_VARIANT : PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
 }
 
 static void section_caption(lv_obj_t *parent, const char *text) {

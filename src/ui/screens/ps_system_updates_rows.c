@@ -119,10 +119,8 @@ void ps_system_updates_row_available(lv_obj_t *parent, uint8_t index,
 }
 
 void ps_system_updates_status(lv_obj_t *row, const char *label, bool current) {
-    lv_obj_t *chip =
-        ps_ui_chip(row, label, current ? PS_UI_M3_ROLE_SUCCESS : PS_UI_M3_ROLE_SURFACE_HIGH,
-                   current ? PS_UI_M3_ROLE_ON_SUCCESS : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+    ps_ui_chip(row, label, current ? PS_UI_M3_ROLE_SUCCESS : PS_UI_M3_ROLE_SURFACE_HIGH,
+               current ? PS_UI_M3_ROLE_ON_SUCCESS : PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
 }
 
 void ps_system_updates_row_uptodate(lv_obj_t *parent, const ps_update_component *component) {

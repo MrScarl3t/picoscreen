@@ -56,7 +56,11 @@ static void quick_changed(lv_observer_t *observer, lv_subject_t *subject) {
         if (!chip)
             break;
         lv_obj_set_height(chip, ps_ui_m3_space(8));
-        ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
+        lv_obj_t *label = lv_obj_get_child(chip, 0);
+        if (label) {
+            lv_obj_remove_local_style_prop(label, LV_STYLE_TEXT_FONT, 0);
+            lv_obj_add_style(label, ps_ui_m3_text_style(PS_UI_M3_TEXT_MICRO), 0);
+        }
         lv_obj_set_ext_click_area(chip, ps_ui_m3_space(2));
         lv_obj_add_event_cb(chip, quick_pick, LV_EVENT_CLICKED, input);
     }

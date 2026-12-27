@@ -123,18 +123,13 @@ static void build_caps_row(lv_obj_t *parent, uint32_t flags) {
     for (size_t i = 0; i < sizeof(s_caps) / sizeof(s_caps[0]); i++) {
         if ((flags & s_caps[i].flag) == 0u)
             continue;
-        lv_obj_t *chip =
-            ps_ui_chip(row, ps_tr(s_caps[i].label, ps_ui_model_get()->language),
-                       PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+        ps_ui_chip(row, ps_tr(s_caps[i].label, ps_ui_model_get()->language),
+                   PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
         shown++;
     }
-    if (shown == 0) {
-        lv_obj_t *chip =
-            ps_ui_chip(row, PS_UI_TR(none_reported), PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
-                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
-    }
+    if (shown == 0)
+        ps_ui_chip(row, PS_UI_TR(none_reported), PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+                   PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
 }
 
 static void build_job_queue_notice(lv_obj_t *parent) {

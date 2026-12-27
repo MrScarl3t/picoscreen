@@ -256,9 +256,8 @@ lv_obj_t *ps_console_mesh_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *info = ps_ui_row(pane);
     lv_obj_set_width(info, LV_PCT(100));
     ps_ui_pad(info, 0, 0, ps_ui_m3_space(1));
-    lv_obj_t *front = ps_ui_chip(info, "FRONT - Y MIN", PS_UI_M3_ROLE_PRIMARY_CONTAINER,
-                                 PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
-    ps_ui_text_font(front, ps_ui_m3_font_base(10));
+    ps_ui_chip(info, "FRONT - Y MIN", PS_UI_M3_ROLE_PRIMARY_CONTAINER,
+               PS_UI_M3_ROLE_ON_PRIMARY_CONTAINER);
     lv_obj_t *labels = ps_ui_col(info);
     lv_obj_set_flex_grow(labels, 1);
     lv_obj_set_width(labels, 0);

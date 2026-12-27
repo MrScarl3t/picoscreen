@@ -135,7 +135,7 @@ void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active);
 /* Animate a newly displayed tab pane according to the model motion setting. */
 void ps_ui_tab_transition(lv_obj_t *pane);
 
-/* Content-width toolbar variant: 26 px pills, 10 px labels, 6 px ext click.
+/* Content-width toolbar variant: 26 px pills with small label typography.
  * Two fit on one 438 px line; callback user_data is the index. */
 lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uint8_t count,
                                 uint8_t selected, lv_event_cb_t cb);

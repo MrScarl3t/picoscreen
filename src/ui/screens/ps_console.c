@@ -146,7 +146,6 @@ lv_obj_t *ps_screen_console(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_t *pill = ps_ui_chip(right, badge, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     ps_ui_m3_style_apply_outline(pill, PS_UI_M3_ROLE_OUTLINE_VARIANT);
-    ps_ui_text_font(pill, ps_ui_m3_font_base(10));
 
     s_terminal_tools = ps_ui_row(right);
     lv_obj_set_width(s_terminal_tools, LV_SIZE_CONTENT);

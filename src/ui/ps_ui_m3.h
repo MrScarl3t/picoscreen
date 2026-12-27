@@ -107,6 +107,8 @@ void ps_ui_m3_apply_outline(lv_obj_t *obj, ps_ui_m3_color_role_t role);
 void ps_ui_m3_apply_shape(lv_obj_t *obj, ps_ui_m3_shape_t shape);
 int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape);
 int32_t ps_ui_m3_space(int32_t units);
+/* Density for first-party layout values expressed in dp. */
+m3_density_t ps_ui_m3_layout_density(void);
 int32_t ps_ui_m3_scale_px(int32_t px);
 bool ps_ui_m3_compact(void);
 bool ps_ui_m3_dark(void);

@@ -105,7 +105,6 @@ lv_obj_t *ps_console_calibrate_pane(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     for (uint32_t i = 0; i < lv_obj_get_child_count(seg); i++) {
         lv_obj_t *chip = lv_obj_get_child(seg, (int32_t)i);
         lv_obj_set_height(chip, ps_ui_m3_scale_px(24));
-        ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
     }
 
     lv_obj_t *notice = ps_ui_caption(root, "", PS_UI_M3_ROLE_ON_SURFACE_VARIANT);

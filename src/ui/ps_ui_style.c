@@ -77,8 +77,11 @@ ps_breakpoint ps_ui_resolve_breakpoint(void) {
     lv_display_t *disp = lv_display_get_default();
     if (!disp)
         return ps_ui_context.bp;
-    return ps_breakpoint_resolve(ps_ui_m3_panel_dp(lv_display_get_horizontal_resolution(disp)),
-                                 ps_ui_m3_panel_dp(lv_display_get_vertical_resolution(disp)));
+    int32_t width_dp = ps_ui_m3_panel_dp(lv_display_get_horizontal_resolution(disp));
+    int32_t height_dp = ps_ui_m3_panel_dp(lv_display_get_vertical_resolution(disp));
+    /* Material 3 uses < 600 dp. PicoScreen includes the boundary in compact. */
+    bool compact_width = m3_window_class((m3_density_t){.dpi = 160.0F}, width_dp - 1) == M3_COMPACT;
+    return ps_breakpoint_resolve_with_compact_width(width_dp, height_dp, compact_width);
 }
 
 void ps_home_graph_set_paused(bool paused) __attribute__((weak));

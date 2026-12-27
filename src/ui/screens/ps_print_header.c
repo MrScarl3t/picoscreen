@@ -255,10 +255,8 @@ static void file_controls(lv_obj_t *row, bool compact, const ps_ui_model *m) {
     char count_text[20];
     snprintf(count_text, sizeof(count_text), PS_UI_TR(print_file_count),
              (unsigned)(m ? m->file_count : 0));
-    lv_obj_t *count = ps_ui_chip(row, count_text, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
-                                 PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
-    if (count)
-        ps_ui_text_font(count, ps_ui_m3_font_base(10));
+    ps_ui_chip(row, count_text, PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+               PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     static const char *const sort_labels[] = {
         [PS_FILE_SORT_NEWEST] = "Newest " LV_SYMBOL_DOWN,
         [PS_FILE_SORT_OLDEST] = "Oldest " LV_SYMBOL_DOWN,

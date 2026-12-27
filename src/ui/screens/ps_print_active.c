@@ -321,9 +321,7 @@ lv_obj_t *ps_print_active_view(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_dense(stats);
     lv_obj_add_event_cb(stats, ps_modal_stats_pressed, LV_EVENT_CLICKED, (void *)ctx);
     if (!s_can_control)
-        ps_ui_text_font(ps_ui_chip(side, PS_UI_TR(controls_locked),
-                                   PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
-                                   PS_UI_M3_ROLE_ON_SURFACE_VARIANT),
-                        ps_ui_m3_font_base(12));
+        ps_ui_chip(side, PS_UI_TR(controls_locked), PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH,
+                   PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     return root;
 }

@@ -72,10 +72,12 @@ static void detail_text(char *buf, size_t cap, const ps_spool_host_slot *slot) {
 static void act_pill(lv_obj_t *parent, bool active) {
     lv_obj_t *pill =
         ps_ui_chip(parent, active ? "ACT" : "", PS_UI_M3_ROLE_PRIMARY, PS_UI_M3_ROLE_ON_PRIMARY);
-    lv_obj_set_size(pill, ps_ui_m3_scale_px(30), ps_ui_m3_scale_px(16));
+    if (!pill)
+        return;
+    int32_t text_height = lv_font_get_line_height(lv_obj_get_style_text_font(pill, 0));
+    lv_obj_set_size(pill, ps_ui_m3_scale_px(30), LV_MAX(ps_ui_m3_scale_px(16), text_height));
     ps_ui_pad(pill, 0, 0, 0);
     ps_ui_text_center(pill);
-    ps_ui_text_font(pill, ps_ui_m3_font_base(10));
     if (!active)
         ps_ui_transparent(pill);
 }

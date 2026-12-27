@@ -21,7 +21,9 @@ static LV_STYLE_CONST_INIT(s_chip_style, s_chip_props);
 
 lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role,
                      ps_ui_m3_role_t fg_role) {
-    lv_obj_t *chip = ps_ui_m3_label_create(parent, text, PS_UI_M3_TEXT_LABEL, fg_role);
+    lv_obj_t *chip = ps_ui_m3_label_create(parent, text, PS_UI_M3_TEXT_MICRO, fg_role);
+    if (!chip)
+        return NULL;
     lv_obj_add_style(chip, ps_ui_m3_bg_style(bg_role), 0);
     lv_obj_add_style(chip, &s_chip_style, 0);
     ps_ui_m3_num(chip, LV_STYLE_PAD_LEFT, ps_ui_m3_space(2), 0);
@@ -45,10 +47,6 @@ static lv_obj_t *segment_create(lv_obj_t *parent, const char *const *labels, uin
             break;
         lv_obj_set_height(chip, compact ? 26 : ps_ui_m3_scale_px(30));
         ps_ui_m3_button_extend_in_row(chip, compact ? 12 : 10);
-        if (compact) {
-            ps_ui_text_font(chip, ps_ui_m3_font_base(10));
-            ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
-        }
     }
     return bar;
 }

@@ -365,11 +365,10 @@ void ps_ui_m3_hold_button_set_cb(lv_obj_t *button, lv_event_cb_t on_complete) {
 
 /* Floating toolbar and paired action button. */
 static void elevation(lv_obj_t *obj) {
-    ps_ui_m3_role(obj, LV_STYLE_SHADOW_COLOR, PS_UI_M3_ROLE_SHADOW, 0);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_WIDTH, ps_ui_m3_scale_px(12), 0);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_OFFSET_Y, ps_ui_m3_scale_px(3), 0);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_SPREAD, 0, 0);
-    ps_ui_m3_num(obj, LV_STYLE_SHADOW_OPA, ps_ui_m3_dark() ? LV_OPA_60 : LV_OPA_30, 0);
+    m3_elevation_apply_dp(obj, ps_ui_m3_layout_density(), ps_ui_m3_role_color(PS_UI_M3_ROLE_SHADOW),
+                          12.0F, 3.0F, false);
+    if (ps_ui_m3_dark())
+        ps_ui_m3_num(obj, LV_STYLE_SHADOW_OPA, LV_OPA_60, 0);
 }
 
 static lv_obj_t *toolbar_row(lv_obj_t *parent) {
@@ -519,7 +518,7 @@ static lv_obj_t *bar_button(lv_obj_t *bar, const char *label) {
     ps_ui_m3_num(button, LV_STYLE_OUTLINE_WIDTH, ps_ui_m3_scale_px(1), LV_STATE_FOCUS_KEY);
     ps_ui_m3_role(button, LV_STYLE_OUTLINE_COLOR, PS_UI_M3_ROLE_OUTLINE, LV_STATE_FOCUS_KEY);
     lv_obj_t *text =
-        ps_ui_m3_label_create(button, label, PS_UI_M3_TEXT_CAPTION, PS_UI_M3_ROLE_ON_SURFACE);
+        ps_ui_m3_label_create(button, label, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE);
     if (!text)
         return button;
     ps_ui_m3_num(text, LV_STYLE_TEXT_ALIGN, LV_TEXT_ALIGN_CENTER, 0);

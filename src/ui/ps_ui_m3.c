@@ -23,7 +23,12 @@ typedef struct {
     bool paused_by_bridge;
 } ps_ui_m3_tracked_timer_t;
 
-static const int32_t s_shape_px[PS_UI_M3_SHAPE_COUNT] = {0, 4, 8, 12, 16, 20, 28, LV_RADIUS_CIRCLE};
+static const m3_corner_t s_corners[PS_UI_M3_SHAPE_COUNT] = {
+    [PS_UI_M3_SHAPE_NONE] = M3_CORNER_NONE, [PS_UI_M3_SHAPE_XS] = M3_CORNER_4,
+    [PS_UI_M3_SHAPE_SM] = M3_CORNER_8,      [PS_UI_M3_SHAPE_MD] = M3_CORNER_12,
+    [PS_UI_M3_SHAPE_LG] = M3_CORNER_16,     [PS_UI_M3_SHAPE_XL] = M3_CORNER_20,
+    [PS_UI_M3_SHAPE_XXL] = M3_CORNER_28,    [PS_UI_M3_SHAPE_FULL] = M3_CORNER_FULL,
+};
 
 static uint32_t s_colors[PS_UI_M3_ROLE_COUNT];
 static lv_style_t s_bg[PS_UI_M3_ROLE_COUNT];
@@ -48,8 +53,11 @@ static ps_ui_m3_motion_mode_t s_motion_mode = PS_UI_M3_MOTION_EXPRESSIVE;
 static uint32_t s_motion_speed_percent = 100u;
 static bool s_motion_decorations_paused;
 
-/* Order matches ps_ui_m3_text_role_t: LABEL, BODY, TITLE, HEADLINE, MICRO, CAPTION. */
-static const int32_t s_default_px[PS_UI_M3_TEXT_COUNT] = {14, 16, 20, 28, 10, 12};
+static const m3_type_role_t s_type_roles[PS_UI_M3_TEXT_COUNT] = {
+    [PS_UI_M3_TEXT_LABEL] = M3_LABEL_LARGE,  [PS_UI_M3_TEXT_BODY] = M3_BODY_LARGE,
+    [PS_UI_M3_TEXT_TITLE] = M3_TITLE_LARGE,  [PS_UI_M3_TEXT_HEADLINE] = M3_HEADLINE_MEDIUM,
+    [PS_UI_M3_TEXT_MICRO] = M3_LABEL_MEDIUM, [PS_UI_M3_TEXT_CAPTION] = M3_BODY_SMALL,
+};
 
 /* Roboto Regular sizes compiled with the large size tier opt-outs. */
 static const int32_t s_font_px[] = {10, 12, 14, 16, 18, 20, 22, 24, 28, 30, 34, 36};
@@ -153,27 +161,17 @@ static int32_t font_base_px(const lv_font_t *font) {
     return 0;
 }
 
-static const lv_font_t *font_for_scaled_base(int32_t base_px, int32_t scale_pct) {
-    if (base_px <= 0)
-        return NULL;
-    int32_t target = base_px * scale_pct;
+static const lv_font_t *font_for_scaled_base(float size_sp, int32_t scale_pct, int32_t min_px) {
+    m3_density_t density = {.font_scale = (float)scale_pct / 100.0F};
+    /* Compare at hundredth-pixel precision to preserve the bitmap font midpoints. */
+    int32_t target = m3_sp(density, size_sp * 100.0F);
     int32_t best = 0;
     for (int32_t i = 1; i < PS_UI_M3_FONT_ENTRIES; i++) {
         if (2 * target <= 100 * (s_font_px[best] + s_font_px[i]))
             break;
         best = i;
     }
-    return roboto_font_wrapped(s_font_px[best], 400);
-}
-
-static const lv_font_t *font_for_text_role(ps_ui_m3_text_role_t role, int32_t scale_pct) {
-    if (!PS_UI_M3_TEXT_OK(role))
-        role = PS_UI_M3_TEXT_BODY;
-    int32_t base_px = s_default_px[role];
-    /* Keep text readable on shallow panels while reserving 10 px for micro text. */
-    if (role != PS_UI_M3_TEXT_MICRO && base_px * scale_pct < 1200)
-        return roboto_font_wrapped(12, 400);
-    return font_for_scaled_base(base_px, scale_pct);
+    return roboto_font_wrapped(LV_MAX(min_px, s_font_px[best]), 400);
 }
 
 static const lv_font_t *family_font(const lv_font_t *font) {
@@ -208,17 +206,15 @@ static const lv_font_t *tokens_font_resolve(const lv_font_t *font) {
     int32_t base = font_base_px(font);
     if (base <= 0)
         return font;
-    return family_font(font_for_scaled_base(base, font_scale_pct()));
+    return family_font(font_for_scaled_base((float)base, font_scale_pct(), 0));
+}
+
+m3_density_t ps_ui_m3_layout_density(void) {
+    return (m3_density_t){.dpi = 160.0F * (float)s_scale_pct / 100.0F, .font_scale = 1.0F};
 }
 
 int32_t ps_ui_m3_scale_px(int32_t px) {
-    int64_t v = (int64_t)px * s_scale_pct;
-    v = v >= 0 ? (v + 50) / 100 : (v - 50) / 100;
-    if (v > INT32_MAX)
-        return INT32_MAX;
-    if (v < INT32_MIN)
-        return INT32_MIN;
-    return (int32_t)v;
+    return m3_dp(ps_ui_m3_layout_density(), (float)px);
 }
 
 int32_t ps_ui_m3_tokens_scale_px(int32_t px) {
@@ -226,7 +222,10 @@ int32_t ps_ui_m3_tokens_scale_px(int32_t px) {
 }
 
 int32_t ps_ui_m3_panel_dp(int32_t pixels) {
-    return pixels > 0 ? (int32_t)(((int64_t)pixels * 100 + s_scale_pct / 2) / s_scale_pct) : 0;
+    if (pixels <= 0)
+        return 0;
+    m3_density_t inverse_density = {.dpi = 16000.0F / (float)s_scale_pct};
+    return m3_dp(inverse_density, (float)pixels);
 }
 
 int32_t ps_ui_m3_tokens_panel_dp(int32_t pixels) {
@@ -302,20 +301,20 @@ static void build_palette(void) {
 
 static void apply_metrics(void) {
     int32_t pad = ps_ui_m3_scale_px(12);
-    int32_t radius = ps_ui_m3_scale_px(12);
+    int32_t radius = ps_ui_m3_shape_radius(PS_UI_M3_SHAPE_MD);
     for (int32_t i = 0; i < PS_UI_M3_ROLE_COUNT; i++) {
         lv_style_set_radius(&s_bg[i], radius);
         lv_style_set_pad_all(&s_bg[i], pad);
         lv_style_set_radius(&s_outline[i], radius);
     }
     for (int32_t i = 0; i < PS_UI_M3_TEXT_COUNT; i++) {
-        const lv_font_t *font = font_for_text_role((ps_ui_m3_text_role_t)i, font_scale_pct());
-        lv_style_set_text_font(&s_text[i], family_font(font));
+        m3_type_t type = m3_type(s_type_roles[i], false);
+        const lv_font_t *font = font_for_scaled_base(type.size, font_scale_pct(), 12);
+        /* Small chip labels keep the 12 px floor in mono mode as well. */
+        lv_style_set_text_font(&s_text[i], i == PS_UI_M3_TEXT_MICRO ? font : family_font(font));
     }
     for (int32_t i = 0; i < PS_UI_M3_SHAPE_COUNT; i++)
-        lv_style_set_radius(&s_shape[i], s_shape_px[i] == LV_RADIUS_CIRCLE
-                                             ? s_shape_px[i]
-                                             : ps_ui_m3_scale_px(s_shape_px[i]));
+        lv_style_set_radius(&s_shape[i], ps_ui_m3_shape_radius((ps_ui_m3_shape_t)i));
 }
 
 void ps_ui_m3_tokens_set_font_family(ps_ui_m3_font_family_t family) {
@@ -485,10 +484,11 @@ const lv_style_t *ps_ui_m3_text_style(ps_ui_m3_text_role_t role) {
 }
 
 int32_t ps_ui_m3_shape_radius(ps_ui_m3_shape_t shape) {
-    if (!PS_UI_M3_SHAPE_OK(shape))
-        return ps_ui_m3_scale_px(12);
-    return s_shape_px[shape] == LV_RADIUS_CIRCLE ? s_shape_px[shape]
-                                                 : ps_ui_m3_scale_px(s_shape_px[shape]);
+    m3_corner_t corner = s_corners[PS_UI_M3_SHAPE_OK(shape) ? shape : PS_UI_M3_SHAPE_MD];
+    /* LVGL resolves the full radius against the object's short edge at draw time. */
+    if (corner == M3_CORNER_FULL)
+        return LV_RADIUS_CIRCLE;
+    return m3_dp(ps_ui_m3_layout_density(), m3_corner_dp(corner, 0.0F));
 }
 
 int32_t ps_ui_m3_space(int32_t units) {
@@ -516,11 +516,11 @@ void ps_ui_m3_tokens_set_compact(bool compact) {
 }
 
 int32_t ps_ui_m3_shape_card_radius(void) {
-    return ps_ui_m3_scale_px(ps_ui_m3_tokens_compact() ? 12 : 16);
+    return ps_ui_m3_shape_radius(ps_ui_m3_tokens_compact() ? PS_UI_M3_SHAPE_MD : PS_UI_M3_SHAPE_LG);
 }
 
 int32_t ps_ui_m3_shape_modal_radius(void) {
-    return ps_ui_m3_scale_px(ps_ui_m3_tokens_compact() ? 18 : 22);
+    return ps_ui_m3_shape_radius(ps_ui_m3_tokens_compact() ? PS_UI_M3_SHAPE_LG : PS_UI_M3_SHAPE_XL);
 }
 
 int32_t ps_ui_m3_tokens_shape_card_radius(void) {

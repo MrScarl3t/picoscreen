@@ -130,10 +130,8 @@ static void alerts_active_section(lv_obj_t *body, const ps_ui_model *model) {
     char count[12];
     snprintf(count, sizeof(count), "%u", (unsigned)model->alert_count);
     bool active = model->alert_count > 0;
-    lv_obj_t *chip =
-        ps_ui_chip(head, count, active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_HIGH,
-                   active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE);
-    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+    ps_ui_chip(head, count, active ? PS_UI_M3_ROLE_ERROR_CONTAINER : PS_UI_M3_ROLE_SURFACE_HIGH,
+               active ? PS_UI_M3_ROLE_ON_ERROR_CONTAINER : PS_UI_M3_ROLE_ON_SURFACE);
     if (!active) {
         lv_obj_t *empty = ps_ui_label(body, PS_UI_TR(alerts_empty), PS_UI_M3_TEXT_BODY,
                                       PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
@@ -264,10 +262,8 @@ void ps_modal_estop_offline(lv_obj_t *parent) {
 
         lv_obj_t *badge = ps_ui_chip(notice, PS_UI_TR(estop_offline_chip), PS_UI_M3_ROLE_ERROR,
                                      PS_UI_M3_ROLE_ON_ERROR);
-        if (badge) {
-            ps_ui_text_font(badge, ps_ui_m3_font_base(10));
+        if (badge)
             lv_obj_set_clickable(badge, false);
-        }
         lv_obj_t *message =
             ps_ui_m3_label_create(notice, PS_UI_TR(estop_offline_body), PS_UI_M3_TEXT_BODY,
                                   PS_UI_M3_ROLE_ON_ERROR_CONTAINER);

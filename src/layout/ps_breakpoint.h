@@ -21,6 +21,9 @@ typedef enum ps_breakpoint {
 } ps_breakpoint;
 
 ps_breakpoint ps_breakpoint_resolve(int32_t width, int32_t height);
+/* Use a caller's width class for the compact-width fallback. */
+ps_breakpoint ps_breakpoint_resolve_with_compact_width(int32_t width, int32_t height,
+                                                       bool compact_width);
 const char *ps_breakpoint_name(ps_breakpoint bp);
 
 /* Portrait/square layouts use a bottom navigation bar instead of a rail. */

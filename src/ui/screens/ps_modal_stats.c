@@ -65,6 +65,10 @@ static void summarize(const ps_ui_model *m, stats_summary *s) {
     s->grams = grams;
 }
 
+static bool stats_shallow(lv_obj_t *obj) {
+    return lv_display_get_vertical_resolution(lv_obj_get_display(obj)) <= 320;
+}
+
 static lv_obj_t *metric_row(lv_obj_t *body) {
     lv_obj_t *row = ps_ui_row(body);
     lv_obj_set_width(row, LV_PCT(100));
@@ -76,6 +80,8 @@ static lv_obj_t *metric(lv_obj_t *row, const char *name, const char *value) {
     lv_obj_t *column = ps_ui_col(row);
     lv_obj_set_width(column, 0);
     lv_obj_set_flex_grow(column, 1);
+    if (stats_shallow(row))
+        ps_ui_m3_num(column, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
     lv_obj_t *label =
         ps_ui_label(column, name, PS_UI_M3_TEXT_MICRO, PS_UI_M3_ROLE_ON_SURFACE_VARIANT);
     lv_obj_set_width(label, LV_PCT(100));
@@ -244,7 +250,7 @@ void ps_modal_stats(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     if (!dialog)
         return;
     lv_obj_t *body = ps_ui_m3_modal_body(dialog);
-    if (lv_display_get_vertical_resolution(lv_obj_get_display(dialog)) <= 320)
+    if (stats_shallow(dialog))
         ps_ui_m3_num(body, LV_STYLE_PAD_ROW, ps_ui_m3_space(1), 0);
     current_job(body, m);
     recent_history(body, m);

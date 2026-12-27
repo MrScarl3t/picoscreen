@@ -126,8 +126,7 @@ static const dev_card k_cards[] = {
 static void add_chip(lv_obj_t *row, const char *prefix, ps_tr_key level, int32_t language) {
     char text[64];
     snprintf(text, sizeof(text), "%s %s", prefix, ps_tr(level, language));
-    lv_obj_t *chip = ps_ui_chip(row, text, impact_bg(level), impact_fg(level));
-    ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+    ps_ui_chip(row, text, impact_bg(level), impact_fg(level));
 }
 
 static void build_card(lv_obj_t *parent, const dev_card *card_def, const ps_ui_model *m) {
