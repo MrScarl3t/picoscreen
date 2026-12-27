@@ -7,6 +7,7 @@
  */
 #include "ui/widgets/ps_ui_inputs.h"
 
+#include "m3_tpl_slider.h"
 #include "ui/ps_ui_m3.h"
 
 #include <math.h>
@@ -34,41 +35,8 @@ static void inputs_pad_ver(lv_obj_t *obj, int32_t value, lv_style_selector_t sel
 }
 
 /* ------------------------------------------------------------------------- */
-/* Slider and stepper                                                        */
+/* Stepper                                                                   */
 /* ------------------------------------------------------------------------- */
-
-lv_obj_t *ps_ui_m3_slider_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value) {
-    lv_obj_t *slider = lv_slider_create(parent);
-    if (!slider)
-        return NULL;
-    lv_obj_set_width(slider, LV_PCT(100));
-    lv_obj_set_height(slider, 24);
-    lv_obj_set_ext_click_area(slider, 8);
-    inputs_pad_all(slider, 0, 0);
-    lv_obj_add_style(slider, ps_ui_m3_bg_style(PS_UI_M3_ROLE_SURFACE_CONTAINER_HIGH), LV_PART_MAIN);
-    lv_obj_add_style(slider, ps_ui_m3_bg_style(PS_UI_M3_ROLE_PRIMARY), LV_PART_INDICATOR);
-    lv_obj_add_style(slider, ps_ui_m3_bg_style(PS_UI_M3_ROLE_PRIMARY), LV_PART_KNOB);
-    ps_ui_m3_num(slider, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, LV_PART_MAIN);
-    ps_ui_m3_num(slider, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, LV_PART_INDICATOR);
-    ps_ui_m3_num(slider, LV_STYLE_RADIUS, LV_RADIUS_CIRCLE, LV_PART_KNOB);
-    inputs_pad_all(slider, 0, LV_PART_KNOB);
-    lv_slider_set_range(slider, min, max);
-    lv_slider_set_value(slider, value, LV_ANIM_OFF);
-    return slider;
-}
-
-static void slider_set_value(void *var, int32_t value);
-
-void ps_ui_m3_slider_set_value(lv_obj_t *slider, int32_t value) {
-    if (!slider)
-        return;
-    lv_anim_delete(slider, slider_set_value);
-    lv_slider_set_value(slider, value, LV_ANIM_OFF);
-}
-
-int32_t ps_ui_m3_slider_get_value(const lv_obj_t *slider) {
-    return slider ? lv_slider_get_value((lv_obj_t *)slider) : 0;
-}
 
 typedef struct {
     int32_t min, max, value, step;
@@ -424,14 +392,96 @@ lv_obj_t *ps_ui_m3_keyboard_create(lv_obj_t *parent, lv_obj_t *textarea) {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Safe slider                                                               */
+/* Slider                                                                    */
 /* ------------------------------------------------------------------------- */
 
 typedef struct {
-    int32_t x;
+    m3_tpl_slider_state_t tpl;
+    int32_t min, max, value;
     bool tracking;
-    bool dragged;
-} gesture_t;
+} slider_state_t;
+
+static void slider_event(lv_event_t *event);
+static void slider_set_value(void *var, int32_t value);
+
+static slider_state_t *slider_state(const lv_obj_t *slider) {
+    lv_obj_t *obj = (lv_obj_t *)slider;
+    if (!obj)
+        return NULL;
+    uint32_t count = lv_obj_get_event_count(obj);
+    for (uint32_t i = 0; i < count; i++) {
+        lv_event_dsc_t *event = lv_obj_get_event_dsc(obj, i);
+        if (lv_event_dsc_get_cb(event) == slider_event)
+            return lv_event_dsc_get_user_data(event);
+    }
+    return NULL;
+}
+
+bool ps_ui_m3_is_slider(const lv_obj_t *obj) {
+    return slider_state(obj) != NULL;
+}
+
+static void slider_changed(float value, void *user) {
+    slider_state_t *state = user;
+    /* A tap sets the template target immediately. RELEASED starts the wrapper glide. */
+    if (state->tpl.sliding)
+        return;
+    int64_t rounded = llroundf(value);
+    int32_t next = (int32_t)LV_CLAMP(state->min, rounded, state->max);
+    if (state->value != next) {
+        lv_anim_delete(state->tpl.root, slider_set_value);
+        state->value = next;
+        lv_obj_send_event(state->tpl.root, LV_EVENT_VALUE_CHANGED, NULL);
+    }
+}
+
+static m3_tpl_slider_cfg_t slider_config(slider_state_t *state, int32_t min, int32_t max,
+                                         int32_t value) {
+    state->min = LV_MIN(min, max);
+    state->max = LV_MAX(min, max);
+    state->value = LV_CLAMP(state->min, value, state->max);
+    m3_tpl_slider_cfg_t cfg = {
+        .min = (float)state->min,
+        .max = (float)state->max,
+        .value = (float)state->value,
+        .step = 1.0f,
+        .change = slider_changed,
+        .user = state,
+        .disabled = state->tpl.cfg.disabled,
+    };
+    if (cfg.max == cfg.min)
+        cfg.max = nextafterf(cfg.min, INFINITY);
+    return cfg;
+}
+
+static void slider_sync_value(slider_state_t *state, int32_t value) {
+    m3_tpl_slider_cfg_t cfg = state->tpl.cfg;
+    state->value = LV_CLAMP(state->min, value, state->max);
+    cfg.value = (float)state->value;
+    m3_tpl_slider_sync(&state->tpl, &cfg);
+}
+
+void ps_ui_m3_slider_set_value(lv_obj_t *slider, int32_t value) {
+    slider_state_t *state = slider_state(slider);
+    if (state) {
+        lv_anim_delete(slider, slider_set_value);
+        slider_sync_value(state, value);
+    }
+}
+
+void ps_ui_m3_slider_set_range(lv_obj_t *slider, int32_t min, int32_t max, int32_t value) {
+    slider_state_t *state = slider_state(slider);
+    if (state) {
+        lv_anim_delete(slider, slider_set_value);
+        m3_tpl_slider_cfg_t cfg = slider_config(state, min, max, value);
+        m3_tpl_slider_sync(&state->tpl, &cfg);
+    }
+}
+
+int32_t ps_ui_m3_slider_get_value(const lv_obj_t *slider) {
+    const slider_state_t *state = slider_state(slider);
+    return state ? state->value : 0;
+}
 
 static int32_t slider_ease_out(const lv_anim_t *a) {
     double t = a->duration > 0 ? (double)LV_CLAMP(0, a->act_time, a->duration) / a->duration : 1.0;
@@ -441,9 +491,10 @@ static int32_t slider_ease_out(const lv_anim_t *a) {
 }
 
 static lv_result_t slider_notify_value(lv_obj_t *slider, int32_t value) {
-    if (lv_slider_get_value(slider) == value)
+    slider_state_t *state = slider_state(slider);
+    if (!state || state->value == value)
         return LV_RESULT_OK;
-    lv_slider_set_value(slider, value, LV_ANIM_OFF);
+    slider_sync_value(state, value);
     return lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, NULL);
 }
 
@@ -461,16 +512,17 @@ static void slider_finish_value(lv_obj_t *slider, int32_t target) {
 }
 
 void ps_ui_m3_slider_animate_to(lv_obj_t *slider, int32_t target, uint32_t duration_ms) {
-    if (!slider)
+    slider_state_t *state = slider_state(slider);
+    if (!state)
         return;
-    int32_t start = lv_slider_get_value(slider);
-    target = LV_CLAMP(target, lv_slider_get_min_value(slider), lv_slider_get_max_value(slider));
+    int32_t start = state->value;
+    target = LV_CLAMP(state->min, target, state->max);
     lv_anim_delete(slider, slider_set_value);
     if (start == target) {
         lv_obj_send_event(slider, LV_EVENT_READY, NULL);
         return;
     }
-    if (!duration_ms || ps_ui_m3_motion_mode() == PS_UI_M3_MOTION_OFF) {
+    if (!duration_ms || ps_ui_m3_frozen() || ps_ui_m3_motion_mode() == PS_UI_M3_MOTION_OFF) {
         slider_finish_value(slider, target);
         return;
     }
@@ -496,120 +548,184 @@ int32_t ps_ui_m3_slider_get_target(lv_obj_t *slider) {
     return anim ? anim->end_value : ps_ui_m3_slider_get_value(slider);
 }
 
-static int32_t slider_from_pointer(lv_obj_t *slider, int32_t x) {
-    lv_area_t bounds;
-    lv_obj_get_coords(slider, &bounds);
-    int32_t length = LV_MAX(1, bounds.x2 - bounds.x1);
-    int32_t offset = LV_CLAMP(0, x - bounds.x1, length);
-    if (lv_obj_get_style_base_dir(slider, 0) == LV_BASE_DIR_RTL)
-        offset = length - offset;
-    int32_t min = lv_slider_get_min_value(slider);
-    int64_t range = (int64_t)lv_slider_get_max_value(slider) - min;
-    return (int32_t)(min + (range * offset + length / 2) / length);
+static void slider_draw_track(lv_event_t *event, const m3_tpl_slider_state_t *tpl) {
+    /* The pinned template draws a 6 dp gap. Use its handle and stop-dot layout
+     * with PicoScreen's 4 dp track gap. */
+    lv_area_t root, handle;
+    lv_obj_get_coords(tpl->root, &root);
+    lv_obj_get_coords(tpl->handle, &handle);
+    m3_density_t density = tpl->ctx->density;
+    int32_t gap = m3_dp(density, 4.0f);
+    int32_t height = LV_MIN(m3_dp(density, 16.0f), lv_area_get_height(&handle));
+    int32_t top = handle.y1 + lv_area_get_height(&handle) / 2 - height / 2;
+    lv_area_t active = {root.x1, top, handle.x1 - gap - 1, top + height - 1};
+    lv_area_t inactive = {handle.x2 + gap + 1, top, root.x2, top + height - 1};
+    const m3_colors_t *colors = &tpl->ctx->colors;
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    rect.radius = m3_dp(density, 8.0f);
+    rect.bg_color = tpl->cfg.disabled ? colors->on_surface : colors->primary;
+    rect.bg_opa = (lv_opa_t)(tpl->cfg.disabled ? M3_DISABLED_CONTENT : LV_OPA_COVER);
+    lv_layer_t *layer = lv_event_get_layer(event);
+    if (height > 0 && active.x1 <= active.x2)
+        lv_draw_rect(layer, &rect, &active);
+    rect.bg_color = tpl->cfg.disabled ? colors->on_surface : colors->secondary_container;
+    rect.bg_opa = (lv_opa_t)(tpl->cfg.disabled ? M3_DISABLED_CONTAINER : LV_OPA_COVER);
+    if (height > 0 && inactive.x1 <= inactive.x2)
+        lv_draw_rect(layer, &rect, &inactive);
 }
 
-static void slider_pressed(lv_event_t *event) {
-    lv_indev_t *indev = lv_event_get_indev(event);
-    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER)
+static void slider_settle_effects(m3_tpl_slider_state_t *tpl) {
+    if (!tpl->ticking || !ps_ui_m3_motion_suspended())
         return;
-    gesture_t *gesture = lv_event_get_user_data(event);
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
-    gesture->x = point.x;
-    gesture->tracking = true;
-    gesture->dragged = false;
-    lv_anim_delete(lv_event_get_current_target(event), slider_set_value);
+    lv_timer_pause(tpl->clock);
+    tpl->ticking = false;
+    tpl->ripple.active = false;
+    if (tpl->ripple.dot)
+        lv_obj_set_hidden(tpl->ripple.dot, true);
+    m3_spring_target(&tpl->handle_width, tpl->handle_width.target, M3_REDUCED, M3_FAST_EFFECTS);
+    m3_tpl_slider_sync(tpl, &tpl->cfg);
 }
 
-static void slider_pointer_event(lv_event_t *event) {
-    gesture_t *gesture = lv_event_get_user_data(event);
-    if (!gesture->tracking)
-        return;
-    lv_indev_t *indev = lv_event_get_indev(event);
-    if (!indev || lv_indev_get_type(indev) != LV_INDEV_TYPE_POINTER) {
-        gesture->tracking = false;
-        return;
-    }
+static void slider_pre_event(lv_event_t *event) {
     lv_obj_t *slider = lv_event_get_current_target(event);
-    lv_point_t point;
-    lv_indev_get_point(indev, &point);
-    lv_event_code_t code = lv_event_get_code(event);
-    bool terminal = code != LV_EVENT_PRESSING;
-    bool scrolling = lv_indev_get_scroll_obj(indev) != NULL;
-
-    /* Skip the native slider's immediate pointer assignment. Key events are
-     * unaffected. */
-    lv_event_stop_processing(event);
-    if (terminal) {
-        gesture->tracking = false;
-        /* Slider/base handlers are skipped for pointer release. */
-        lv_obj_remove_state(slider, LV_STATE_PRESSED);
-    }
-    if (scrolling || code == LV_EVENT_PRESS_LOST)
+    if (lv_event_get_target(event) != slider)
         return;
-    if (LV_ABS(point.x - gesture->x) > ps_ui_m3_scale_px(8))
-        gesture->dragged = true;
-    if (gesture->dragged) {
-        lv_obj_set_scroll_chain_ver(slider, false);
-        int32_t value = slider_from_pointer(slider, point.x);
-        if (terminal)
-            slider_finish_value(slider, value);
-        else
-            slider_set_value(slider, value);
-    } else if (terminal) {
-        ps_ui_m3_slider_animate_to(slider, slider_from_pointer(slider, point.x), 240);
+    slider_state_t *state = lv_event_get_user_data(event);
+    switch (lv_event_get_code(event)) {
+    case LV_EVENT_DRAW_MAIN:
+        slider_draw_track(event, &state->tpl);
+        lv_event_stop_processing(event);
+        break;
+    case LV_EVENT_DELETE:
+        lv_anim_delete(slider, slider_set_value);
+        ps_ui_m3_untrack_timer(state->tpl.clock);
+        break;
+    case LV_EVENT_PRESSED: {
+        lv_indev_t *indev = lv_event_get_indev(event);
+        state->tracking = indev && lv_indev_get_type(indev) == LV_INDEV_TYPE_POINTER;
+        if (state->tracking)
+            lv_anim_delete(slider, slider_set_value);
+        break;
+    }
+    case LV_EVENT_PRESSING:
+    case LV_EVENT_RELEASED: {
+        lv_indev_t *indev = lv_event_get_indev(event);
+        if (state->tracking && indev && lv_indev_get_scroll_obj(indev)) {
+            lv_event_stop_processing(event);
+            lv_obj_send_event(slider, LV_EVENT_PRESS_LOST, indev);
+        }
+        break;
+    }
+    default:
+        break;
     }
 }
 
-static void slider_delete_cb(lv_event_t *event) {
-    lv_anim_delete(lv_event_get_current_target(event), slider_set_value);
-    gesture_t *gesture = lv_event_get_user_data(event);
-    if (gesture)
-        lv_free(gesture);
+static void slider_event(lv_event_t *event) {
+    lv_obj_t *slider = lv_event_get_current_target(event);
+    if (lv_event_get_target(event) != slider)
+        return;
+    slider_state_t *state = lv_event_get_user_data(event);
+    m3_tpl_slider_state_t *tpl = &state->tpl;
+    switch (lv_event_get_code(event)) {
+    case LV_EVENT_DELETE:
+        /* The template's earlier DELETE handler has already cleared its root and timer. */
+        m3_tpl_slider_destroy(tpl);
+        lv_free(state);
+        break;
+    case LV_EVENT_STATE_CHANGED: {
+        bool disabled = lv_obj_has_state(slider, LV_STATE_DISABLED);
+        if (disabled != tpl->cfg.disabled) {
+            m3_tpl_slider_cfg_t cfg = tpl->cfg;
+            cfg.disabled = disabled;
+            if (disabled) {
+                lv_anim_delete(slider, slider_set_value);
+                state->tracking = false;
+                lv_obj_set_scroll_chain_ver(slider, true);
+            }
+            m3_tpl_slider_sync(tpl, &cfg);
+            slider_settle_effects(tpl);
+            if (disabled)
+                lv_obj_remove_state(slider, LV_STATE_PRESSED);
+        }
+        break;
+    }
+    case LV_EVENT_PRESSED:
+        slider_settle_effects(tpl);
+        break;
+    case LV_EVENT_PRESSING:
+        if (tpl->dragging)
+            lv_obj_set_scroll_chain_ver(slider, false);
+        break;
+    case LV_EVENT_PRESS_LOST:
+        state->tracking = false;
+        lv_obj_set_scroll_chain_ver(slider, true);
+        slider_settle_effects(tpl);
+        break;
+    case LV_EVENT_RELEASED:
+        if (!state->tracking)
+            break;
+        state->tracking = false;
+        lv_obj_set_scroll_chain_ver(slider, true);
+        slider_settle_effects(tpl);
+        if (tpl->sliding) {
+            int64_t target = llroundf(tpl->cfg.value);
+            int32_t value = (int32_t)LV_CLAMP(state->min, target, state->max);
+            slider_sync_value(state, state->value);
+            ps_ui_m3_slider_animate_to(slider, value, 240);
+        } else {
+            lv_obj_send_event(slider, LV_EVENT_READY, NULL);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+lv_obj_t *ps_ui_m3_slider_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value) {
+    slider_state_t *state = lv_malloc_zeroed(sizeof(*state));
+    if (!state)
+        return NULL;
+    m3_tpl_slider_cfg_t cfg = slider_config(state, min, max, value);
+    lv_obj_t *slider = m3_tpl_slider_create(parent, ps_ui_m3_context(), &state->tpl, &cfg);
+    if (!slider) {
+        lv_free(state);
+        return NULL;
+    }
+    if (lv_obj_get_event_count(slider) == 0) {
+        lv_timer_delete(state->tpl.clock);
+        m3_tpl_slider_destroy(&state->tpl);
+        lv_free(state);
+        return NULL;
+    }
+    if (!lv_obj_add_event_cb(slider, slider_pre_event, LV_EVENT_ALL | LV_EVENT_PREPROCESS, state) ||
+        !lv_obj_add_event_cb(slider, slider_event, LV_EVENT_ALL, state)) {
+        m3_tpl_slider_destroy(&state->tpl);
+        lv_free(state);
+        return NULL;
+    }
+    ps_ui_m3_track_timer(state->tpl.clock);
+    lv_obj_set_height(slider, m3_dp(state->tpl.ctx->density, 48.0f));
+    lv_obj_set_scroll_chain_hor(slider, false);
+    return slider;
 }
 
 lv_obj_t *ps_ui_m3_slider_safe_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value) {
+    if (!parent)
+        return NULL;
     lv_obj_t *wrapper = lv_obj_create(parent);
     if (!wrapper)
         return NULL;
     lv_obj_remove_style_all(wrapper);
     lv_obj_set_scrollable(wrapper, false);
     lv_obj_set_clickable(wrapper, false);
-    lv_obj_set_size(wrapper, LV_PCT(100), ps_ui_m3_scale_px(48));
+    lv_obj_set_size(wrapper, LV_PCT(100), LV_SIZE_CONTENT);
     inputs_pad_hor(wrapper, ps_ui_m3_scale_px(8), 0);
     lv_obj_t *slider = ps_ui_m3_slider_create(wrapper, min, max, value);
     if (!slider) {
         lv_obj_delete(wrapper);
         return NULL;
-    }
-    lv_obj_set_size(slider, LV_PCT(100), ps_ui_m3_scale_px(16));
-    lv_obj_center(slider);
-    lv_obj_set_ext_click_area(slider, ps_ui_m3_scale_px(16));
-    ps_ui_m3_role(slider, LV_STYLE_BG_COLOR, PS_UI_M3_ROLE_SECONDARY_CONTAINER, LV_PART_MAIN);
-    inputs_pad_hor(slider, ps_ui_m3_scale_px(-4), LV_PART_KNOB);
-    inputs_pad_ver(slider, ps_ui_m3_scale_px(8), LV_PART_KNOB);
-    inputs_pad_hor(slider, ps_ui_m3_scale_px(-5), LV_PART_KNOB | LV_STATE_PRESSED);
-    inputs_pad_ver(slider, ps_ui_m3_scale_px(10), LV_PART_KNOB | LV_STATE_PRESSED);
-    ps_ui_m3_num(slider, LV_STYLE_BORDER_WIDTH, 0, LV_PART_KNOB);
-    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_WIDTH, ps_ui_m3_scale_px(2), LV_PART_KNOB);
-    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_PAD, 0, LV_PART_KNOB);
-    ps_ui_m3_num(slider, LV_STYLE_OUTLINE_OPA, LV_OPA_COVER, LV_PART_KNOB);
-    ps_ui_m3_role(slider, LV_STYLE_OUTLINE_COLOR, PS_UI_M3_ROLE_SURFACE, LV_PART_KNOB);
-    ps_ui_m3_num(slider, LV_STYLE_SHADOW_WIDTH, 0, LV_PART_KNOB);
-    inputs_pad_all(slider, 0, LV_PART_INDICATOR);
-    gesture_t *gesture = lv_malloc_zeroed(sizeof(*gesture));
-    if (gesture) {
-        if (!lv_obj_add_event_cb(slider, slider_delete_cb, LV_EVENT_DELETE, gesture)) {
-            lv_free(gesture);
-        } else {
-            lv_obj_add_event_cb(slider, slider_pressed, LV_EVENT_PRESSED, gesture);
-            lv_obj_add_event_cb(slider, slider_pointer_event,
-                                LV_EVENT_PRESSING | LV_EVENT_PREPROCESS, gesture);
-            lv_obj_add_event_cb(slider, slider_pointer_event,
-                                LV_EVENT_RELEASED | LV_EVENT_PREPROCESS, gesture);
-            lv_obj_add_event_cb(slider, slider_pointer_event,
-                                LV_EVENT_PRESS_LOST | LV_EVENT_PREPROCESS, gesture);
-        }
     }
     return slider;
 }

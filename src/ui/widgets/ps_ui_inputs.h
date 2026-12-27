@@ -18,7 +18,10 @@ extern "C" {
 #endif
 
 lv_obj_t *ps_ui_m3_slider_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value);
+bool ps_ui_m3_is_slider(const lv_obj_t *obj);
+/* Model updates cancel an in-progress glide without emitting slider events. */
 void ps_ui_m3_slider_set_value(lv_obj_t *slider, int32_t value);
+void ps_ui_m3_slider_set_range(lv_obj_t *slider, int32_t min, int32_t max, int32_t value);
 int32_t ps_ui_m3_slider_get_value(const lv_obj_t *slider);
 
 lv_obj_t *ps_ui_m3_stepper_create(lv_obj_t *parent, int32_t min, int32_t max, int32_t value);

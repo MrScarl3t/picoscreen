@@ -40,7 +40,7 @@ lv_obj_t *rainbow_pill(lv_obj_t *content) {
 void collect_sliders(lv_obj_t *obj, lv_obj_t **out, int *count, int max) {
     if (!obj || *count >= max)
         return;
-    if (lv_obj_check_type(obj, &lv_slider_class)) {
+    if (ps_ui_m3_is_slider(obj)) {
         out[(*count)++] = obj;
         return;
     }

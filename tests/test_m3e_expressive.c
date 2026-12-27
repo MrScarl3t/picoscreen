@@ -36,36 +36,53 @@ static void input_at(lv_indev_t *indev, int32_t x, int32_t y, bool down) {
     lv_indev_read(indev);
 }
 
+static void slider_ready(lv_event_t *event) {
+    int *count = lv_event_get_user_data(event);
+    ++*count;
+}
+
 static void check_slider(lv_obj_t *screen, lv_indev_t *indev, lv_display_t *display) {
     lv_obj_t *slider = ps_ui_m3_slider_safe_create(screen, 0, 100, 10);
+    int ready = 0;
+    lv_obj_add_event_cb(slider, slider_ready, LV_EVENT_READY, &ready);
     lv_obj_update_layout(screen);
     lv_refr_now(display);
     lv_area_t area;
     lv_obj_get_coords(slider, &area);
     int32_t y = (area.y1 + area.y2) / 2;
-    int32_t x = area.x1 + (area.x2 - area.x1) * 3 / 4;
+    int32_t inset = m3_dp(ps_ui_m3_context()->density, 16.0f);
+    int32_t x = area.x1 + inset + ((area.x2 - area.x1 - 2 * inset) * 3 + 2) / 4;
 
     input_at(indev, x, y, true);
     input_at(indev, x, y, false);
     PS_CHECK(ps_ui_m3_slider_is_animating(slider));
-    PS_CHECK(lv_slider_get_value(slider) == 10);
+    PS_CHECK(ps_ui_m3_slider_get_value(slider) == 10);
+    PS_CHECK(ps_ui_m3_slider_get_target(slider) == 75);
+    PS_CHECK(ready == 0);
     tick(64);
-    PS_CHECK(lv_slider_get_value(slider) > 10 && lv_slider_get_value(slider) < 75);
+    int32_t value = ps_ui_m3_slider_get_value(slider);
+    PS_CHECK(value > 10 && value < 75);
     tick(240);
-    PS_CHECK(lv_slider_get_value(slider) == 75);
+    PS_CHECK(ps_ui_m3_slider_get_value(slider) == 75);
     PS_CHECK(!ps_ui_m3_slider_is_animating(slider));
+    PS_CHECK(ready == 1);
 
     input_at(indev, x, y, true);
     input_at(indev, (area.x1 + area.x2) / 2, y, true);
     PS_CHECK(!ps_ui_m3_slider_is_animating(slider));
-    PS_CHECK(lv_slider_get_value(slider) >= 49 && lv_slider_get_value(slider) <= 51);
+    value = ps_ui_m3_slider_get_value(slider);
+    PS_CHECK(value >= 49 && value <= 51);
+    PS_CHECK(ready == 1);
     input_at(indev, (area.x1 + area.x2) / 2, y, false);
+    PS_CHECK(ready == 2);
 
     ps_ui_m3_slider_animate_to(slider, 95, 240);
     tick(64);
-    PS_CHECK(lv_slider_get_value(slider) > 51 && lv_slider_get_value(slider) < 95);
+    value = ps_ui_m3_slider_get_value(slider);
+    PS_CHECK(value > 51 && value < 95);
     lv_obj_delete(lv_obj_get_parent(slider));
     tick(250);
+    PS_CHECK(ready == 2);
 }
 
 static void check_button(lv_obj_t *screen) {

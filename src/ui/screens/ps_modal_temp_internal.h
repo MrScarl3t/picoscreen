@@ -8,8 +8,6 @@
 #ifndef PS_MODAL_TEMP_INTERNAL_H
 #define PS_MODAL_TEMP_INTERNAL_H
 
-#include <stdbool.h>
-
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/widgets/ps_ui_widgets.h"
@@ -23,7 +21,6 @@ typedef struct {
     lv_obj_t *state_label;
     lv_obj_t *apply;
     lv_obj_t *slider;
-    bool syncing_slider;
     lv_obj_t *pills[3];
     lv_obj_t *step_pills[3];
     lv_obj_t *preset_boxes[6];

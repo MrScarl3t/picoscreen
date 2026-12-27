@@ -93,7 +93,7 @@ static void set_target(temp_state *st, int value) {
 
 void ps_temp_slider_changed(lv_event_t *event) {
     temp_state *st = lv_event_get_user_data(event);
-    if (!st || st->syncing_slider ||
+    if (!st ||
         (lv_event_get_code(event) != LV_EVENT_READY && ps_ui_m3_slider_is_animating(st->slider)))
         return;
     st->target[st->active] = ps_ui_m3_slider_get_value(st->slider);
@@ -141,10 +141,7 @@ void ps_temp_pick_heater(lv_event_t *e) {
         return;
     release_hold(st);
     st->active = heater;
-    st->syncing_slider = true;
-    lv_slider_set_range(st->slider, 0, ps_temp_heater_max(heater));
-    ps_ui_m3_slider_animate_to(st->slider, st->target[heater], 0);
-    st->syncing_slider = false;
+    ps_ui_m3_slider_set_range(st->slider, 0, ps_temp_heater_max(heater), st->target[heater]);
     ps_temp_paint(st);
 }
 
