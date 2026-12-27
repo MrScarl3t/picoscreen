@@ -65,6 +65,14 @@ lv_obj_t *ps_modal_footer_button(lv_obj_t *dialog, const char *label,
     int32_t height = ps_ui_m3_tokens_compact() ? 32 : 44;
     ps_ui_dense(button);
     lv_obj_set_height(button, height);
+    int32_t outset = ps_ui_m3_scale_px(height == 32 ? 8 : 6);
+    /* Use the dialog's existing spacing for the footer's enlarged touch area. */
+    int32_t bottom_growth = LV_MAX(0, outset - lv_obj_get_style_pad_bottom(footer, 0));
+    int32_t bottom = lv_obj_get_style_pad_bottom(dialog, 0);
+    ps_ui_m3_num(dialog, LV_STYLE_PAD_BOTTOM, LV_MAX(0, bottom - bottom_growth), 0);
+    ps_ui_m3_num(footer, LV_STYLE_MARGIN_TOP, -LV_MIN(outset, lv_obj_get_style_pad_row(dialog, 0)),
+                 0);
+    ps_ui_m3_button_extend_in_row(button, outset);
     /* Footer buttons keep their own text width; callers may grow one of them. */
     lv_obj_set_width(button, LV_SIZE_CONTENT);
     lv_obj_set_flex_grow(button, 0);

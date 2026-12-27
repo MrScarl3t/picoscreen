@@ -7,6 +7,8 @@
  */
 #include "ui/widgets/ps_ui_button.h"
 
+#include "src/core/lv_obj_event_private.h"
+
 typedef struct {
     ps_ui_m3_color_role_t bg;
     ps_ui_m3_color_role_t fg;
@@ -463,6 +465,27 @@ static void radius_set(lv_obj_t *button, int32_t from, int32_t to, bool animate)
         radius_exec(button, to);
 }
 
+static void row_button_hit_test(lv_event_t *event) {
+    lv_hit_test_info_t *hit = lv_event_get_hit_test_info(event);
+    lv_area_t visual;
+    lv_obj_get_coords(lv_event_get_current_target(event), &visual);
+    hit->res = hit->res && hit->point->x >= visual.x1 && hit->point->x <= visual.x2;
+}
+
+void ps_ui_m3_button_extend_in_row(lv_obj_t *button, int32_t outset) {
+    lv_obj_t *row = lv_obj_get_parent(button);
+    /* Reserve the vertical extension, including between tracks in wrapping rows. */
+    ps_ui_m3_num(row, LV_STYLE_PAD_TOP, LV_MAX(outset, lv_obj_get_style_pad_top(row, 0)), 0);
+    ps_ui_m3_num(row, LV_STYLE_PAD_BOTTOM, LV_MAX(outset, lv_obj_get_style_pad_bottom(row, 0)), 0);
+    ps_ui_m3_num(row, LV_STYLE_PAD_ROW, LV_MAX(2 * outset, lv_obj_get_style_pad_row(row, 0)), 0);
+    lv_obj_set_ext_click_area(button, outset);
+    /* LVGL's outset applies on both axes. Keep the extension inside this column. */
+    if (lv_obj_add_event_cb(button, row_button_hit_test, LV_EVENT_HIT_TEST, NULL))
+        lv_obj_set_adv_hittest(button, true);
+    else
+        lv_obj_set_ext_click_area(button, 0);
+}
+
 static lv_obj_t *bar_create(lv_obj_t *parent) {
     lv_obj_t *bar = lv_obj_create(parent);
     if (!bar)
@@ -586,6 +609,7 @@ lv_obj_t *ps_ui_m3_filter_bar_add(lv_obj_t *bar, const char *label, bool checked
     lv_obj_t *button = bar_button(bar, label);
     if (!button)
         return NULL;
+    ps_ui_m3_button_extend_in_row(button, ps_ui_m3_scale_px(ps_ui_m3_compact() ? 8 : 5));
     lv_obj_set_checkable(button, true);
     lv_obj_set_width(button, 0);
     lv_obj_set_flex_grow(button, 1);

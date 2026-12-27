@@ -31,18 +31,31 @@ lv_obj_t *ps_ui_chip(lv_obj_t *parent, const char *text, ps_ui_m3_role_t bg_role
     return chip;
 }
 
-lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
-                        uint32_t active, lv_event_cb_t cb) {
+static lv_obj_t *segment_create(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                                uint32_t active, lv_event_cb_t cb, bool compact) {
     lv_obj_t *bar = ps_ui_m3_connected_group_create(parent);
     if (!bar)
         return NULL;
+    if (compact)
+        lv_obj_set_width(bar, LV_SIZE_CONTENT);
     for (uint32_t i = 0; i < count; i++) {
         lv_obj_t *chip =
             ps_ui_m3_connected_group_add(bar, labels[i], i == active, cb, (void *)(intptr_t)i);
-        lv_obj_set_height(chip, ps_ui_m3_scale_px(30));
-        lv_obj_set_ext_click_area(chip, 10);
+        if (!chip)
+            break;
+        lv_obj_set_height(chip, compact ? 26 : ps_ui_m3_scale_px(30));
+        ps_ui_m3_button_extend_in_row(chip, compact ? 12 : 10);
+        if (compact) {
+            ps_ui_text_font(chip, ps_ui_m3_font_base(10));
+            ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
+        }
     }
     return bar;
+}
+
+lv_obj_t *ps_ui_segment(lv_obj_t *parent, const char *const *labels, uint32_t count,
+                        uint32_t active, lv_event_cb_t cb) {
+    return segment_create(parent, labels, count, active, cb, false);
 }
 
 void ps_ui_segment_fill(lv_obj_t *bar) {
@@ -62,19 +75,7 @@ void ps_ui_segment_fill(lv_obj_t *bar) {
 
 lv_obj_t *ps_ui_segment_compact(lv_obj_t *parent, const char *const *labels, uint8_t count,
                                 uint8_t selected, lv_event_cb_t cb) {
-    lv_obj_t *bar = ps_ui_segment(parent, labels, count, selected, cb);
-    if (!bar)
-        return NULL;
-    lv_obj_set_width(bar, LV_SIZE_CONTENT);
-    lv_obj_set_flex_grow(bar, 0);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(bar); i++) {
-        lv_obj_t *chip = lv_obj_get_child(bar, (int32_t)i);
-        lv_obj_set_height(chip, 26);
-        lv_obj_set_ext_click_area(chip, 12);
-        ps_ui_text_font(chip, ps_ui_m3_font_base(10));
-        ps_ui_text_font(lv_obj_get_child(chip, 0), ps_ui_m3_font_base(10));
-    }
-    return bar;
+    return segment_create(parent, labels, count, selected, cb, true);
 }
 
 static uint32_t tab_motion_duration(void) {

@@ -369,8 +369,111 @@ static void check_temp_dialog_widget(void) {
     lv_obj_delete(parent);
 }
 
+static void check_compact_hitboxes(lv_obj_t *row, const char *name) {
+    PS_CHECK(row != NULL);
+    if (!row)
+        return;
+
+    lv_obj_update_layout(row);
+    uint32_t count = lv_obj_get_child_count(row);
+    PS_CHECK(count == 2);
+    if (count != 2)
+        return;
+
+    lv_area_t hit[2];
+    for (uint32_t i = 0; i < count; ++i) {
+        lv_obj_t *button = lv_obj_get_child(row, (int32_t)i);
+        lv_area_t visual, candidate;
+        lv_obj_get_coords(button, &visual);
+        lv_obj_get_click_area(button, &candidate);
+
+        /* Bound the points LVGL accepts after the hit-test event. */
+        hit[i] = visual;
+        for (lv_point_t p = {.y = candidate.y1}; p.y <= candidate.y2; ++p.y) {
+            for (p.x = candidate.x1; p.x <= candidate.x2; ++p.x) {
+                if (!lv_obj_hit_test(button, &p))
+                    continue;
+                hit[i].x1 = LV_MIN(hit[i].x1, p.x);
+                hit[i].x2 = LV_MAX(hit[i].x2, p.x);
+                hit[i].y1 = LV_MIN(hit[i].y1, p.y);
+                hit[i].y2 = LV_MAX(hit[i].y2, p.y);
+            }
+        }
+        PS_CHECK(hit[i].y1 < visual.y1 && hit[i].y2 > visual.y2);
+        PS_CHECK(hit[i].y2 - hit[i].y1 + 1 >= 48);
+        lv_point_t edge = {.x = (visual.x1 + visual.x2) / 2, .y = hit[i].y1};
+        PS_CHECK(lv_indev_search_obj(lv_screen_active(), &edge) == button);
+        edge.y = hit[i].y2;
+        PS_CHECK(lv_indev_search_obj(lv_screen_active(), &edge) == button);
+
+        for (lv_obj_t *parent = row; parent; parent = lv_obj_get_parent(parent)) {
+            lv_area_t bounds;
+            lv_obj_get_coords(parent, &bounds);
+            if (hit[i].x1 < bounds.x1 || hit[i].y1 < bounds.y1 || hit[i].x2 > bounds.x2 ||
+                hit[i].y2 > bounds.y2) {
+                fprintf(stderr, "%s: button %u extends outside an ancestor\n", name, i);
+                PS_CHECK(false);
+                break;
+            }
+        }
+    }
+
+    /* LVGL coordinates include both endpoints. */
+    bool overlap = hit[0].x1 <= hit[1].x2 && hit[1].x1 <= hit[0].x2 && hit[0].y1 <= hit[1].y2 &&
+                   hit[1].y1 <= hit[0].y2;
+    if (overlap)
+        fprintf(stderr, "%s: adjacent hitboxes overlap\n", name);
+    PS_CHECK(!overlap);
+}
+
+static void check_compact_control_hitboxes(void) {
+    static const char *const labels[] = {"One", "Two"};
+    lv_obj_t *parent = lv_obj_create(lv_screen_active());
+    PS_CHECK(parent != NULL);
+    if (!parent)
+        return;
+    lv_obj_remove_style_all(parent);
+    lv_obj_set_size(parent, 532, 300);
+    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
+    lv_obj_update_layout(parent);
+
+    bool compact = ps_ui_m3_tokens_compact();
+    ps_ui_m3_tokens_set_compact(true);
+    check_compact_hitboxes(ps_ui_segment(parent, labels, 2, 0, NULL), "Segment hitboxes");
+    check_compact_hitboxes(ps_ui_segment_compact(parent, labels, 2, 0, NULL),
+                           "Compact segment hitboxes");
+
+    lv_obj_t *filter = ps_ui_m3_filter_bar_create(parent);
+    PS_CHECK(filter != NULL);
+    if (filter) {
+        ps_ui_m3_filter_bar_add(filter, labels[0], true, NULL, NULL);
+        ps_ui_m3_filter_bar_add(filter, labels[1], false, NULL, NULL);
+        check_compact_hitboxes(filter, "Filter bar hitboxes");
+    }
+
+    lv_obj_t *dialog = ps_modal_open(parent, "Compact footer");
+    PS_CHECK(dialog != NULL);
+    if (dialog) {
+        ps_modal_footer_button(dialog, "Cancel", PS_UI_M3_BUTTON_TEXT);
+        lv_obj_t *apply = ps_modal_footer_button(dialog, "Apply", PS_UI_M3_BUTTON_FILLED);
+        ps_modal_finish(dialog);
+        lv_obj_t *footer = ps_ui_m3_modal_footer(dialog);
+        check_compact_hitboxes(footer, "Modal footer hitboxes");
+        PS_CHECK(apply != NULL);
+        if (apply) {
+            lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW_WRAP);
+            lv_obj_set_flex_in_new_track(apply, true);
+            check_compact_hitboxes(footer, "Wrapped modal footer hitboxes");
+        }
+    }
+
+    ps_ui_m3_tokens_set_compact(compact);
+    lv_obj_delete(parent);
+}
+
 void check_phase3b_widgets(void) {
     check_spool_widget();
     check_mesh_widget();
     check_temp_dialog_widget();
+    check_compact_control_hitboxes();
 }

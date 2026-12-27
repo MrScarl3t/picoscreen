@@ -99,7 +99,8 @@ static void build_toolbar(lv_obj_t *parent, uint8_t slot_total, uint8_t tools,
                           const ps_ui_ctx *ctx) {
     const char *const tabs[] = {PS_UI_TR(toolheads), PS_UI_TR(spoolman)};
     lv_obj_t *row = ps_ui_row(parent);
-    lv_obj_set_size(row, LV_PCT(100), ps_ui_m3_scale_px(34));
+    lv_obj_set_size(row, LV_PCT(100), LV_SIZE_CONTENT);
+    ps_ui_m3_num(row, LV_STYLE_MIN_HEIGHT, ps_ui_m3_scale_px(34), 0);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     ps_ui_pad(row, 0, 0, ps_ui_m3_space(1));
     lv_obj_set_scrollable(row, true);
