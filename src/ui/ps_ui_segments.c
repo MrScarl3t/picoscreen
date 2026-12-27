@@ -90,8 +90,10 @@ void ps_ui_segment_select(lv_obj_t *bar, uint32_t previous, uint32_t active) {
 }
 
 static void pane_fade(void *pane, int32_t progress) {
+    int32_t tx = (LV_OPA_COVER - progress) / 32;
     ps_ui_m3_num(pane, LV_STYLE_OPA, progress, 0);
-    ps_ui_m3_num(pane, LV_STYLE_TRANSLATE_X, (LV_OPA_COVER - progress) / 32, 0);
+    if (lv_obj_get_style_translate_x(pane, 0) != tx)
+        ps_ui_m3_num(pane, LV_STYLE_TRANSLATE_X, tx, 0);
 }
 
 void ps_ui_tab_transition(lv_obj_t *pane) {
@@ -100,7 +102,10 @@ void ps_ui_tab_transition(lv_obj_t *pane) {
     lv_anim_delete(pane, pane_fade);
     uint32_t duration = tab_motion_duration();
     if (!duration) {
-        pane_fade(pane, LV_OPA_COVER);
+        if (lv_obj_get_style_opa(pane, 0) != LV_OPA_COVER)
+            ps_ui_m3_num(pane, LV_STYLE_OPA, LV_OPA_COVER, 0);
+        if (lv_obj_get_style_translate_x(pane, 0) != 0)
+            ps_ui_m3_num(pane, LV_STYLE_TRANSLATE_X, 0, 0);
         return;
     }
     lv_anim_t anim;

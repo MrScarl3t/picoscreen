@@ -10,7 +10,9 @@ lv_timer_t *ps_ui_timer_create(lv_timer_cb_t cb, uint32_t period, void *user_dat
         if (s_timers[i])
             continue;
         lv_timer_t *timer = lv_timer_create(cb, period, user_data);
-        if (timer && s_timers_dark)
+        if (!timer)
+            return NULL;
+        if (s_timers_dark)
             lv_timer_pause(timer);
         s_timers[i] = timer;
         return timer;

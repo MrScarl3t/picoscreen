@@ -13,6 +13,7 @@
 #include "config/ps_policy.h"
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
+#include "ui/ps_ui_m3.h"
 #include "ui/ps_ui_util.h"
 #include "ui/screens/ps_guide_tour.h"
 #include "ui/screens/ps_wizard_int.h"
@@ -28,6 +29,8 @@ static lv_timer_t *s_timer;
 static int32_t s_step = 1;
 static uint8_t s_stage;
 static void pulse_exec(void *var, int32_t value) {
+    if (ps_ui_m3_motion_suspended())
+        return;
     lv_obj_t *dot = var;
     lv_obj_set_size(dot, value, value);
     lv_obj_center(dot);
@@ -37,7 +40,7 @@ static void pulse_deleted(lv_event_t *e) {
 }
 
 static void pulse_start(lv_obj_t *dot) {
-    if (!dot)
+    if (!dot || ps_ui_m3_motion_suspended())
         return;
     lv_obj_add_event_cb(dot, pulse_deleted, LV_EVENT_DELETE, NULL);
     lv_anim_t anim;

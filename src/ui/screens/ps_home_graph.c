@@ -2,7 +2,7 @@
  * Purpose: Home temperature graph card: per-series pill legend, retained-history chart.
  * Ownership: Creates children under the caller's parent; state freed with the card.
  * Threading: Single UI thread only.
- * Lifetime: Widgets are LVGL-owned; ps_ui_apply() and a 1 s fallback timer refresh series.
+ * Lifetime: Widgets are LVGL-owned; ps_ui_apply() drives series updates via ps_home_graph_tick().
  * Related: ui/screens/ps_home.c, ui/ps_ui.h, ui/widgets/ps_ui_widgets.h
  */
 #include "ui/screens/ps_home_graph.h"
@@ -36,7 +36,6 @@ typedef struct graph_state {
     graph_pill pills[GRAPH_MAX_SERIES];
     int count;
     int64_t last_ms;
-    lv_timer_t *timer;
     bool paused;
 } graph_state;
 
@@ -196,22 +195,13 @@ static void push_history(graph_state *st) {
     st->last_ms = ps_ui_history_at(count - 1)->at_ms;
 }
 
-static void graph_tick(lv_timer_t *timer) {
-    graph_state *st = timer ? lv_timer_get_user_data(timer) : NULL;
-    if (st)
-        push_history(st);
-}
 void ps_home_graph_set_paused(bool paused) {
     s_paused = paused;
     if (!s_active)
         return;
     s_active->paused = paused;
-    if (!s_active->timer)
-        return;
-    if (paused)
-        lv_timer_pause(s_active->timer);
-    else
-        lv_timer_resume(s_active->timer);
+    if (!paused)
+        push_history(s_active);
 }
 void ps_home_graph_tick(void) {
     if (s_active && !s_active->paused)
@@ -224,8 +214,6 @@ static void graph_delete(lv_event_t *e) {
         return;
     if (s_active == st)
         s_active = NULL;
-    if (st->timer)
-        lv_timer_delete(st->timer);
     lv_free(st);
 }
 
@@ -278,8 +266,5 @@ lv_obj_t *ps_home_graph_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     if (!st->paused)
         push_history(st);
-    st->timer = lv_timer_create(graph_tick, 1000, st);
-    if (st->paused && st->timer)
-        lv_timer_pause(st->timer);
     return card.card;
 }
