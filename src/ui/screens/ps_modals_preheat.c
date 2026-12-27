@@ -105,10 +105,10 @@ static void preheat_paint(preheat_state *st) {
 
     char text[144];
     if (preheat_bed(st)) {
-        snprintf(text, sizeof(text), "%s %d °C\n%s %d °C", material, (int)preset->toolhead_c,
+        snprintf(text, sizeof(text), "%s %d°C\n%s %d°C", material, (int)preset->toolhead_c,
                  PS_UI_TR(bed), (int)preset->bed_c);
     } else {
-        snprintf(text, sizeof(text), "%s %d °C", material, (int)preset->toolhead_c);
+        snprintf(text, sizeof(text), "%s %d°C", material, (int)preset->toolhead_c);
     }
     lv_label_set_text(st->targets, text);
 }

@@ -28,7 +28,7 @@ static void make_pill(lv_obj_t *parent, temp_state *st, int heater, const char *
 
 static void make_step(lv_obj_t *parent, temp_state *st, int value, int32_t height) {
     char text[8];
-    snprintf(text, sizeof(text), "%d °", value);
+    snprintf(text, sizeof(text), "%d°", value);
     lv_obj_t *btn =
         ps_ui_m3_connected_group_add(parent, text, value == st->step, ps_temp_pick_step, st);
     lv_obj_set_flex_grow(btn, 1);
@@ -143,7 +143,7 @@ void ps_modal_temp(lv_obj_t *parent, const ps_ui_ctx *ctx, const char *title,
     ps_ui_pad(readout_row, 0, 0, gap);
     make_stepper(readout_row, st, "-", -1, compact);
     st->readout =
-        ps_ui_m3_label_create(readout_row, "0 °C", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_PRIMARY);
+        ps_ui_m3_label_create(readout_row, "0°C", PS_UI_M3_TEXT_TITLE, PS_UI_M3_ROLE_PRIMARY);
     lv_obj_set_flex_grow(st->readout, 1);
     lv_obj_set_width(st->readout, 0);
     ps_ui_text_center(st->readout);

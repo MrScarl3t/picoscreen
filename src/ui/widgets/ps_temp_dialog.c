@@ -133,14 +133,14 @@ static void ps_temp_update_display(ps_temp_state_t *st) {
     st->value = (float)parsed;
     char out[32];
     if (st->display) {
-        snprintf(out, sizeof(out), "%d °C", (int)parsed);
+        snprintf(out, sizeof(out), "%d°C", (int)parsed);
         lv_label_set_text(st->display, out);
     }
     if (st->value != st->saved) {
         if (st->state)
             lv_label_set_text(st->state, "Unsaved target");
         if (st->apply) {
-            snprintf(out, sizeof(out), "Apply %d °C", (int)parsed);
+            snprintf(out, sizeof(out), "Apply %d°C", (int)parsed);
             ps_temp_set_button_label(st->apply, out);
         }
     } else {
@@ -448,7 +448,7 @@ static bool ps_temp_build_steps(lv_obj_t *left, ps_temp_state_t *st, bool compac
     ps_ui_m3_num(row, LV_STYLE_PAD_COLUMN, ps_ui_m3_scale_px(3), 0);
     for (int i = 0; i < 3; i++) {
         char text[8];
-        snprintf(text, sizeof(text), "%d °", (int)PS_TEMP_STEPS[i]);
+        snprintf(text, sizeof(text), "%d°", (int)PS_TEMP_STEPS[i]);
         lv_obj_t *pill = ps_temp_step_pill_create(row, text);
         if (!pill)
             return false;
@@ -511,7 +511,7 @@ static bool ps_temp_build_left(lv_obj_t *body, ps_temp_state_t *st, bool compact
     lv_obj_set_height(left, LV_SIZE_CONTENT);
     lv_obj_set_flex_align(left, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    st->display = ps_temp_label_px(left, "0 °C", compact ? 24 : 28, 400, PS_UI_M3_ROLE_PRIMARY);
+    st->display = ps_temp_label_px(left, "0°C", compact ? 24 : 28, 400, PS_UI_M3_ROLE_PRIMARY);
     if (!st->display)
         return false;
     lv_obj_set_width(st->display, LV_PCT(100));

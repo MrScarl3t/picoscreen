@@ -33,7 +33,7 @@ static void tune_all_open(lv_event_t *e) {
         job->target = target;
         job->target_c = (float)ps_calibrate_heater_target_value(target);
         job->mpc = ps_calibrate_heater_use_mpc(model, target);
-        int written = snprintf(review + used, sizeof(review) - used, "\n%s: %s %d °C",
+        int written = snprintf(review + used, sizeof(review) - used, "\n%s: %s %d°C",
                                HEATER_LABELS[i], job->mpc ? "MPC" : "PID", (int)job->target_c);
         if (written < 0 || (size_t)written >= sizeof(review) - used)
             return;

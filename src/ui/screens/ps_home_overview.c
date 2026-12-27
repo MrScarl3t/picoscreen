@@ -14,6 +14,7 @@
 #include "ui/ps_ui.h"
 #include "ui/ps_ui_intent.h"
 #include "ui/ps_ui_util.h"
+#include "ui/screens/ps_print_titles.h"
 #include "ui/screens/ps_system_pages.h"
 #include "ui/widgets/ps_ui_widgets.h"
 
@@ -155,8 +156,14 @@ static void status_card(lv_obj_t *body, const ps_ui_ctx *ctx, bool compact) {
     ps_ui_text_font(right, ps_ui_m3_font_base(10));
     ps_ui_single_line(right);
 
-    if (m->snap.filename[0] != '\0') {
+    if (compact && m->snap.filename[0] != '\0') {
+        ps_print_smart_title(m->snap.filename, text, sizeof(text));
+        if (text[0] == '\0')
+            snprintf(text, sizeof(text), "%s", m->snap.filename);
+    } else if (m->snap.filename[0] != '\0') {
         snprintf(text, sizeof(text), "%s", m->snap.filename);
+    } else if (compact) {
+        snprintf(text, sizeof(text), "%s", m->kinematics[0] ? m->kinematics : PS_UI_TR(printer));
     } else {
         const char *kin = m->kinematics[0] ? m->kinematics : PS_UI_TR(printer);
         unsigned tools = m->toolheads ? m->toolheads : 1u;
@@ -253,7 +260,7 @@ lv_obj_t *ps_home_overview_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_ui_card_fill(&card);
     ps_ui_card_inset(&card, PS_UI_CARD_HOME);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    ps_ui_pad(card.body, 0, compact ? ps_ui_m3_scale_px(2) : ps_ui_m3_space(1), 0);
+    ps_ui_pad(card.body, 0, compact ? ps_ui_m3_scale_px(1) : ps_ui_m3_space(1), 0);
     if (mode == 2)
         actions_card(card.body, compact);
     else if (mode == 3)

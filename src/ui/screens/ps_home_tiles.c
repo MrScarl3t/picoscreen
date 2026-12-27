@@ -278,15 +278,23 @@ void ps_home_tiles(lv_obj_t *parent, const ps_ui_ctx *ctx) {
 
     for (uint8_t r = 0; r < rows; r++) {
         lv_obj_t *line = ps_ui_row(grid);
+        uint8_t c = 0;
         lv_obj_set_width(line, LV_PCT(100));
         lv_obj_set_flex_grow(line, 1);
         ps_ui_pad(line, 0, 0,
                   ps_ui_m3_tokens_compact() ? ps_ui_m3_scale_px(2) : ps_ui_m3_scale_px(3));
-        for (uint8_t c = 0; c < cols && index < count; c++, index++) {
+        for (; c < cols && index < count; c++, index++) {
             int id = ids[index];
             ps_tile t = tile_create(line, id, ctx);
             ps_home_tile_bind(t, id, ctx->model);
             lv_obj_add_event_cb(t.card.card, tile_pressed, LV_EVENT_CLICKED, (void *)(uintptr_t)id);
+        }
+        /* Reserve empty landscape slots so every row shares the same column widths. */
+        for (; cols == 4 && c < cols; c++) {
+            lv_obj_t *spacer = ps_ui_row(line);
+            lv_obj_set_size(spacer, 0, 0);
+            lv_obj_set_flex_grow(spacer, 1);
+            lv_obj_set_clickable(spacer, false);
         }
     }
 }

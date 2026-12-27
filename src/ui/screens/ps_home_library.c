@@ -181,13 +181,13 @@ static lv_obj_t *action_button(lv_obj_t *parent, const char *text,
 }
 
 /* Footer row pinned to the card bottom: standard + primary, side by side. */
-static void action_row(lv_obj_t *footer, const ps_ui_model *m) {
+static void action_row(lv_obj_t *footer, const ps_ui_model *m, int32_t inset) {
     char left[24];
     lv_obj_set_width(footer, LV_PCT(100));
     lv_obj_set_flex_flow(footer, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(footer, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
-    ps_ui_pad(footer, 0, 0, ps_ui_m3_scale_px(4));
+    ps_ui_pad(footer, inset, 0, ps_ui_m3_scale_px(4));
     if (ps_ui_queue_available(m) && m->queue_count > 0)
         snprintf(left, sizeof(left), "Queue (%u)", (unsigned)m->queue_count);
     else
@@ -199,15 +199,16 @@ static void action_row(lv_obj_t *footer, const ps_ui_model *m) {
 
 lv_obj_t *ps_home_library_card(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     ps_card_parts card = ps_ui_card_std(parent, NULL, PS_UI_M3_CARD_STANDARD);
+    bool compact = ps_ui_m3_tokens_compact();
     lv_obj_set_size(card.card, LV_PCT(100), LV_PCT(100));
     ps_ui_card_fill(&card);
-    ps_ui_card_inset(&card, PS_UI_CARD_COMPACT);
+    ps_ui_card_inset(&card, compact ? PS_UI_CARD_TIGHT : PS_UI_CARD_COMPACT);
     ps_ui_pad(card.body, 0, 0, 0);
     lv_obj_set_flex_align(card.body, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     (void)ps_ui_thumb_box(card.body, thumb_key(ctx->model), 0, 0);
     caption_pill(card.body, ctx->model);
-    action_row(card.footer, ctx->model);
+    action_row(card.footer, ctx->model, compact ? ps_ui_m3_scale_px(2) : 0);
     return card.card;
 }
 
@@ -226,6 +227,6 @@ lv_obj_t *ps_home_library_strip(lv_obj_t *parent, const ps_ui_ctx *ctx) {
     lv_obj_set_flex_grow(info, 1);
     lv_obj_set_width(info, 0);
     name_meta(info, ctx->model);
-    action_row(card.footer, ctx->model);
+    action_row(card.footer, ctx->model, 0);
     return card.card;
 }

@@ -48,7 +48,7 @@ void ps_temp_paint(temp_state *st) {
     int value = st->target[st->active];
     int saved = heater_saved(st, st->active);
     const ps_heater_state *sensor = heater_sensor(st, st->active);
-    snprintf(text, sizeof(text), "%d °C", value);
+    snprintf(text, sizeof(text), "%d°C", value);
     lv_label_set_text(st->readout, text);
     if (sensor->present)
         snprintf(text, sizeof(text), PS_UI_TR(temp_now_format), (int)sensor->current_c);
@@ -74,7 +74,7 @@ void ps_temp_paint(temp_state *st) {
         if (!st->preset_labels[i])
             continue;
         ps_ui_m3_button_set_checked(st->preset_boxes[i], preset_value(st, i) == value);
-        snprintf(text, sizeof(text), "%s %d °", i == 0 ? PS_UI_TR(off) : PS_TEMP_PRESET_NAMES[i],
+        snprintf(text, sizeof(text), "%s %d°", i == 0 ? PS_UI_TR(off) : PS_TEMP_PRESET_NAMES[i],
                  preset_value(st, i));
         lv_label_set_text(st->preset_labels[i], text);
     }
